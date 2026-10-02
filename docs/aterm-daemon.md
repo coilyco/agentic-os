@@ -27,7 +27,7 @@ aterm mcp                             # list_agents, send_message, session_statu
 
 **A session outlives its window.** Closing it detaches that client, and the harness runs on until `aterm close` sends SIGTERM, then SIGKILL after 3 seconds. Close refuses the caller's own session or one it runs inside, and without `--force` one holding Kai's draft or queued messages. `aterm attach` reattaches from any terminal and replays the last megabyte, minus queries it would answer again.
 
-**A launch the daemon starts has no window.** The web client's `launch` frame and `send --launch`/`--new` run `aterm --headless <role>`, where `_session` spawns and exits, leaving the session to a client or `aterm attach`.
+**A launch the daemon starts has no window.** The web client's `launch` frame and `send --launch`/`--new` run `aterm --headless <role>`, where `_session` spawns and exits, leaving the session to a client.
 
 **A holder owns each session's terminal, so the daemon is replaceable.** `aterm hold`, this binary once per session, detached, owns the PTY, the child and a 1 MB scrollback ring, and takes its spawn as one stdin line since the environment holds credentials. It listens at `hold/<name>-<hash>.sock` and speaks `aterm.hold.v1`. A daemon exiting by signal or crash leaves every session running (`--end-sessions` ends them). The next one adopts each, drops a socket nobody answers, and logs the exit of a session that ended meanwhile. An adopted session has a typing hold, and pending messages are lost.
 
@@ -39,7 +39,7 @@ aterm mcp                             # list_agents, send_message, session_statu
 
 ## `aterm send`
 
-**The sender is stamped by the daemon, never declared.** Each spawn gets a fresh `ATERM_SESSION_TOKEN`, replacing any inherited one. `send` presents it, and the daemon resolves the seat and types `[from <role> <identity>] <body>`. A token the daemon did not issue exits 2.
+**The sender is stamped by the daemon, never declared.** Each spawn gets a fresh `ATERM_SESSION_TOKEN`, replacing any inherited one. `send` presents it, and the daemon resolves the seat and types `[from <role> <identity>] <body>`.
 
 **A body cannot forge a second envelope.** A body line opening with `[from `, after leading space, gets a `\` in front. Every C0 control byte but tab, DEL, and C1 control shows in caret or `<U+XXXX>` notation, since an escape byte would end a bracketed paste.
 
@@ -55,12 +55,12 @@ aterm mcp                             # list_agents, send_message, session_statu
 
 `aterm.daemon.v1` is one JSON object per line over the socket, and one per text message over the websocket. Both sides open with `hello` and `welcome` naming the format, and a mismatch refuses. A request's `id` is echoed on the reply or on an `error` with `code`.
 
-* `spawn`, `attach`, `detach`, `input` and `output` (base64 `data`), `resize`, `exit` with `code`.
+* `spawn`, `attach`, `detach`, `input` and `output`, `resize`, `exit` with `code`.
 * `send` answers `sent` with the message state, waiting up to 3 seconds for delivery unless `launching`.
 * `status` with a `target` and `lines` answers `status`.
 * `close` with a `target` and optional `force` answers `closed` with the session and exit `code`.
 * `list` answers `sessions`, each with `state` and `quiet_seconds`. `subscribe` to channel `sessions` pushes the roster on every change, and `message` events carry each state change, never the body.
 * `whoami` resolves a token to its session. `roster` answers `aterm.roster.v1`, the launchable roles `aterm --list --json` prints. `launch` with a `role` and optional `seat` opens it headless, answering `launched`.
-* `ask` takes a `question`, `options` (`label`, `description`), `header`, `allow_other`, `multi`. The daemon stamps the asker and pushes `ask` to subscribers, replayed on subscribe. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells every client to drop the card. An asker leaving cancels its asks, 15 minutes times one out, and an answer takes the typing guard as Kai's input.
+* `ask` takes a `question`, `options` (`label`, `description`), `header`, `allow_other`, `multi`. The MCP `ask_choice` takes up to four `questions`, asked one card at a time. The daemon stamps the asker and pushes `ask` to subscribers, replayed on subscribe. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells every client to drop the card. An asker leaving cancels its asks, 15 minutes times one out, and an answer takes the typing guard as Kai's input.
 
 **Browsers get the client from `--client-dir` at `/`, and a websocket there.** Loopback is `127.0.0.1:7419` (`--websocket`) and refuses a non-loopback Host or Origin. The tailnet is HTTPS on this node's tailnet name, port 7419 (`--tailnet-port`). `tailscale whois` admits a peer, never the request: this node owner's untagged device or one tagged `tag:physical`. A websocket opens only from the served page or `https://coilyco.dev`.
