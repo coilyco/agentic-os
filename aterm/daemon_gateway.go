@@ -18,6 +18,10 @@ import (
 // `views` channel. See docs/aterm-daemon.md.
 const mcpAppsFeature = "mcp-apps"
 
+// mcpAppsEnv=1 in a launch's environment opts that session in to the gateway.
+// Off by default, so no seat's MCP path changes unless its launch asks.
+const mcpAppsEnv = "ATERM_MCP_APPS"
+
 const (
 	// uiExtension is the client capability that makes a server register
 	// UI-bearing tools, and uiMime what a view's resource must be.

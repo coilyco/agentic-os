@@ -261,6 +261,9 @@ func (d *daemon) addGateway(cl *client, message frame) error {
 	if message.Gateway == nil {
 		return withExit(exitUsage, errors.New("gateway_add carries a gateway"))
 	}
+	if !s.mcpApps {
+		return withExit(exitUsage, errors.New("this session did not opt in, so its MCP path stays as launched. Launch it with "+mcpAppsEnv+"=1"))
+	}
 	spec, err := d.registerGateway(s.name, message.Server, *message.Gateway)
 	if err != nil {
 		return err
