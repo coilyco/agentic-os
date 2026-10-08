@@ -58,8 +58,9 @@ type holdInfo struct {
 	Code   int  `json:"code,omitempty"`
 
 	// Kind and Cwd let a daemon adopting this holder tell a terminal from a seat.
-	Kind string `json:"kind,omitempty"`
-	Cwd  string `json:"cwd,omitempty"`
+	Kind  string `json:"kind,omitempty"`
+	Cwd   string `json:"cwd,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
 // modeTracker follows what a session's output asked of the terminal. The
@@ -300,6 +301,9 @@ func (h *holder) clientList() []*conn {
 func (h *holder) sendTo(clients []*conn, message frame) {
 	for _, c := range clients {
 		if err := c.write(message); err != nil {
+			// The client's connection stays open on its side and gets nothing
+			// more, so leave a trace in the holder log (COI-2515).
+			fmt.Fprintf(os.Stderr, "aterm hold: dropped a client after a failed %s write: %v\n", message.Type, err)
 			h.mu.Lock()
 			delete(h.clients, c)
 			h.mu.Unlock()
@@ -381,6 +385,7 @@ func (h *holder) attach(c *conn, message frame) error {
 		Code:        h.code,
 		Kind:        h.spec.Kind,
 		Cwd:         h.spec.Cwd,
+		Label:       h.spec.Label,
 	}
 	if err := c.write(frame{Type: "attached", ID: message.ID, Session: info.Name, PID: info.PID, Hold: &info}); err != nil {
 		return err

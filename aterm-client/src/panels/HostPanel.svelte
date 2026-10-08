@@ -36,7 +36,7 @@
 <section class="panel">
   {#if !host}
     <h1>Pick a host</h1>
-    <p class="lede">Sessions run on the host. This window only attaches to them. Pick one from the sidebar.</p>
+    <p class="lede">Sessions run on the host. This window only attaches to them. Pick one from the host list.</p>
     {#each silent as quiet (quiet.id)}
       <div class="alert" role="alert">
         {#if quiet.answered}
@@ -85,7 +85,7 @@
         <p class="lede">Reconnecting. {running} {running === 1 ? "seat was" : "seats were"} running when it stopped answering, and they show as they were.</p>
       {/if}
     {:else}
-      <p class="lede">{running} {running === 1 ? "seat" : "seats"} running. Pick a seat from the sidebar to open its terminal.</p>
+      <p class="lede">{running} {running === 1 ? "seat" : "seats"} running. Pick a seat from the list to open its terminal.</p>
     {/if}
   {/if}
   {#if !app.typing.allowed && host?.id === app.attachedHostId}
