@@ -22,12 +22,13 @@
 <div class="link" class:shown data-state={link.state}>
   <p class="line" role="status">
     {#if link.state === "reconnecting"}
-      <strong>{label} stopped answering.</strong> Reconnecting. Your seats stay as they were until it does.{#if link.attempt >= STILL_SILENT} Still no answer. On that machine, <code>aterm doctor</code> says why.{/if}
+      <strong>{label} is reconnecting.</strong>
+      <span class="extra">It stopped answering, and your seats stay as they were until it is back.{#if link.attempt >= STILL_SILENT} Still no answer. On that machine, <code>aterm doctor</code> says why.{/if}</span>
     {:else if link.state === "restored"}
-      <strong>{label} is back.</strong> Your seats are live again.
+      <strong>{label} is back.</strong> <span class="extra">Your seats are live again.</span>
     {/if}
     {#if app.newerBuild}
-      A newer aterm is ready. Reload to use it.
+      A newer aterm is ready. <span class="extra">Reload to use it.</span>
     {/if}
   </p>
   {#if link.state === "reconnecting"}
@@ -49,4 +50,11 @@
   .count { font-size: 13px; color: var(--muted); }
   .button { min-height: 44px; }
   .button:disabled { opacity: 0.5; cursor: default; }
+  /* A phone has no height to spare above the sheet, so the bar is one row. The words stay announced. */
+  @media (max-width: 720px) {
+    .link.shown { padding: 8px 16px; }
+    .line { flex-basis: 150px; }
+    .extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .count { display: none; }
+  }
 </style>

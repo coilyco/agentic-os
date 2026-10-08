@@ -79,7 +79,11 @@
   {:else}
     <h1>{host.label}</h1>
     {#if reconnecting() && host.id === app.attachedHostId}
-      <p class="lede">Reconnecting. {running} {running === 1 ? "seat was" : "seats were"} running when it stopped answering, and they show as they were.</p>
+      {#if running === 0}
+        <p class="lede">Reconnecting. Nothing was running when it stopped answering.</p>
+      {:else}
+        <p class="lede">Reconnecting. {running} {running === 1 ? "seat was" : "seats were"} running when it stopped answering, and they show as they were.</p>
+      {/if}
     {:else}
       <p class="lede">{running} {running === 1 ? "seat" : "seats"} running. Pick a seat from the sidebar to open its terminal.</p>
     {/if}
