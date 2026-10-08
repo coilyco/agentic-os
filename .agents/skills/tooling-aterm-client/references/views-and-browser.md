@@ -4,7 +4,7 @@ The side panel's Views and Browser tabs. Where they fit: [architecture.md](archi
 
 ## They wait on the daemon
 
-The side panel's Views and Browser tabs render from optional `views` and `browser` channels on `HostConnection`. The daemon serves `views` when its welcome lists `mcp-apps` ([mcp-apps-gateway.md](mcp-apps-gateway.md)). `browser` is still proposed, and a host without a feature makes its tab say so. The Demo host scripts only what the daemon does, so it has neither.
+The side panel's Views and Browser tabs render from optional `views` and `browser` channels on `HostConnection`. `DaemonHost` offers `views` only when `welcome.features` lists `mcp-apps` ([contract](mcp-apps-gateway.md)), and subscribes to the `views` channel then. It maps `view`, `view_update` and `view_closed` onto the view events, and a `view_call` rides the typing guard like `input`. No host has `browser` yet, and a tab without its channel says the host does not carry it. The Demo host scripts only what the daemon does, so it has neither.
 
 ## One sandboxed iframe per view
 
