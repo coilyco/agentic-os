@@ -4,7 +4,7 @@ The side panel's Views and Browser tabs. Where they fit: [architecture.md](archi
 
 ## They wait on the daemon
 
-The side panel's Views and Browser tabs render from optional `views` and `browser` channels on `HostConnection`. No host has them yet, because the daemon frames are proposed on `teable:coilyco/agentic-os#8220` and not yet contract, so both tabs say the host does not carry them. The Demo host scripts only what the daemon does, so it has neither.
+The side panel's Views and Browser tabs render from optional `views` and `browser` channels on `HostConnection`. The daemon serves `views` when its welcome lists `mcp-apps` ([mcp-apps-gateway.md](mcp-apps-gateway.md)). `browser` is still proposed, and a host without a feature makes its tab say so. The Demo host scripts only what the daemon does, so it has neither.
 
 ## One sandboxed iframe per view
 
