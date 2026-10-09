@@ -22,16 +22,29 @@ describe("what the plugin returns", () => {
   });
 
   it("refuses an enrollment or a signature missing a field, instead of sending half of one", () => {
-    expect(parseEnrolled({ key_id: "k", public_key: "p", attestation: "a" })).toEqual({ keyId: "k", publicKey: "p", attestation: "a" });
+    expect(parseEnrolled({ key_id: "k", public_key: "p", attestation: ["a"] })).toEqual({ keyId: "k", publicKey: "p", attestation: ["a"] });
     expect(() => parseEnrolled({ key_id: "k", public_key: "p" })).toThrow(DeviceKeyError);
     expect(parseSigned({ key_id: "k", signature: "s" })).toEqual({ keyId: "k", signature: "s" });
     expect(() => parseSigned({ key_id: "k", signature: "" })).toThrow(DeviceKeyError);
   });
 });
 
+describe("the attestation", () => {
+  it("is the certificate chain, leaf first, forwarded as the plugin returned it", () => {
+    const chain = ["MIIleaf", "MIIintermediate", "MIIroot"];
+    expect(parseEnrolled({ key_id: "k", public_key: "p", attestation: chain }).attestation).toEqual(chain);
+  });
+
+  it("is refused when it is empty, holds a non-string, or is not a list", () => {
+    for (const attestation of [[], ["ok", ""], ["ok", 7], "MIIone,MIItwo", null]) {
+      expect(() => parseEnrolled({ key_id: "k", public_key: "p", attestation })).toThrow(DeviceKeyError);
+    }
+  });
+});
+
 describe("the plugin calls", () => {
   it("name the command, and pass the challenge and the prompt the plugin signs", async () => {
-    const invoke = vi.fn().mockResolvedValueOnce({ enrolled: false, key_id: null, biometric: "ready" }).mockResolvedValueOnce({ key_id: "k", public_key: "p", attestation: "a" }).mockResolvedValueOnce({ key_id: "k", signature: "s" });
+    const invoke = vi.fn().mockResolvedValueOnce({ enrolled: false, key_id: null, biometric: "ready" }).mockResolvedValueOnce({ key_id: "k", public_key: "p", attestation: ["a"] }).mockResolvedValueOnce({ key_id: "k", signature: "s" });
     await keyStatus(invoke);
     await enrollKey(invoke, "CHAL");
     await signChallenge(invoke, "CHAL2", "Unlock");

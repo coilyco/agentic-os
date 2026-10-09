@@ -13,7 +13,8 @@ export interface KeyStatus {
 export interface EnrolledKey {
   keyId: string;
   publicKey: string;
-  attestation: string;
+  /** The certificate chain, leaf first, as the plugin returned it. */
+  attestation: string[];
 }
 
 export interface Signed {
@@ -52,9 +53,9 @@ export function parseEnrolled(raw: unknown): EnrolledKey {
   const { key_id, public_key, attestation } = (raw ?? {}) as Record<string, unknown>;
   const keyId = str(key_id);
   const publicKey = str(public_key);
-  const proof = str(attestation);
-  if (!keyId || !publicKey || !proof) throw new DeviceKeyError("The phone made a key the app could not read.");
-  return { keyId, publicKey, attestation: proof };
+  const chain = Array.isArray(attestation) && attestation.length > 0 && attestation.every((cert) => str(cert) !== null) ? (attestation as string[]) : null;
+  if (!keyId || !publicKey || !chain) throw new DeviceKeyError("The phone made a key the app could not read.");
+  return { keyId, publicKey, attestation: chain };
 }
 
 export function parseSigned(raw: unknown): Signed {

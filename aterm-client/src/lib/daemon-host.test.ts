@@ -838,7 +838,7 @@ describe("the device key", () => {
   function plugin(overrides: Record<string, unknown> = {}) {
     const answers: Record<string, unknown> = {
       status: { enrolled: false, key_id: null, biometric: "ready" },
-      enroll: { key_id: "k1", public_key: "PUB", attestation: "ATT" },
+      enroll: { key_id: "k1", public_key: "PUB", attestation: ["LEAF", "INTERMEDIATE", "ROOT"] },
       sign: { key_id: "k1", signature: "SIG" },
       ...overrides,
     };
@@ -884,7 +884,7 @@ describe("the device key", () => {
     socket.receive({ type: "device_enroll_challenge", id: lastSent(socket).id, challenge: "CHAL" });
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_enroll_finish"));
     expect(invoke).toHaveBeenCalledWith("plugin:devicekey|enroll", { challenge: "CHAL" });
-    expect(lastSent(socket)).toMatchObject({ public_key: "PUB", attestation: "ATT" });
+    expect(lastSent(socket)).toMatchObject({ public_key: "PUB", attestation: ["LEAF", "INTERMEDIATE", "ROOT"] });
     socket.receive({ type: "device_enrolled", id: lastSent(socket).id, key_id: "k1" });
     await expect(done).resolves.toBeUndefined();
     host.close();
