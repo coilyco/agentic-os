@@ -10,6 +10,12 @@ describe("harnessInputRows", () => {
     expect(harnessInputRows(screen)).toBe(5);
   });
 
+  it("finds the box as Claude Code draws it today: a labelled rule, a blank row, then one status line", () => {
+    const label = "─".repeat(60) + " seat ─";
+    const screen = ["✢ Recombining… (58m 6s · ↓ 233.4k tokens)", "  ⎿  Tip: Use /clear to start fresh", "     622218 tokens", label, "❯ ", "─".repeat(70), "", "  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent"];
+    expect(harnessInputRows(screen)).toBe(5);
+  });
+
   it("finds a rounded box with the prompt inside it", () => {
     const screen = [...text(10), "╭" + "─".repeat(38) + "╮", "│ > half a thought      │", "╰" + "─".repeat(38) + "╯", "  ? for shortcuts"];
     expect(harnessInputRows(screen)).toBe(4);
