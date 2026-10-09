@@ -4,6 +4,7 @@
   import "@xterm/xterm/css/xterm.css";
   import { onMount } from "svelte";
   import { envelopeRows } from "../lib/messages";
+  import { boxToReport } from "../lib/pty-size";
   import { screenRows } from "../lib/screen";
   import type { HostConnection, PeerMessage } from "../lib/protocol";
 
@@ -126,13 +127,18 @@
     terminal.open(host);
     panning = connection.ptySize === true;
     // This client's capacity is what its box can hold, which is not what xterm currently is.
-    const capacity = () => fit.proposeDimensions() ?? { rows: terminal.rows, cols: terminal.cols };
+    const own = () => ({ rows: terminal.rows, cols: terminal.cols });
+    let reported: { rows: number; cols: number } | undefined;
+    const capacity = () => fit.proposeDimensions() ?? own();
     if (!panning) fit.fit();
     const observer = new ResizeObserver(() => {
       if (connection.ptySize === true) {
         panning = true;
-        const box = capacity();
-        connection.resize(sessionId, box.rows, box.cols);
+        const box = boxToReport(fit.proposeDimensions(), true, own());
+        if (box && (box.rows !== reported?.rows || box.cols !== reported?.cols)) {
+          reported = box;
+          connection.resize(sessionId, box.rows, box.cols);
+        }
       } else {
         fit.fit();
         connection.resize(sessionId, terminal.rows, terminal.cols);
@@ -161,6 +167,7 @@
     // Subscribed first, so the replay the attach triggers is not missed.
     const box = capacity();
     connection.attach(sessionId, panning ? box.rows : terminal.rows, panning ? box.cols : terminal.cols);
+    if (panning) reported = box;
     return () => {
       unsubscribe();
       connection.detach(sessionId);
