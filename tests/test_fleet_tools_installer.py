@@ -5,8 +5,11 @@ import hashlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import tarfile
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -16,6 +19,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = REPO_ROOT / ".devcontainer" / "features" / "agentic-os-tools" / "install.sh"
 ARCHES = ("amd64", "arm64")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+SCRATCH = REPO_ROOT / ".test-scratch"
+
+
+@pytest.fixture
+def work() -> Iterator[Path]:
+    # Inside the repo, because a seat's guarded rm refuses paths outside its shadow.
+    SCRATCH.mkdir(exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix="installer-", dir=SCRATCH))
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
 
 
 def _bash(script: str, *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -73,8 +86,8 @@ def test_a_tool_without_a_pin_is_refused() -> None:
     assert "no pin for not-a-tool" in done.stderr
 
 
-def test_install_is_refused_off_linux(tmp_path: Path) -> None:
-    stub = tmp_path / "bin"
+def test_install_is_refused_off_linux(work: Path) -> None:
+    stub = work / "bin"
     stub.mkdir()
     (stub / "uname").write_text('#!/bin/sh\necho Darwin\n', encoding="utf-8")
     (stub / "uname").chmod(0o755)
@@ -85,11 +98,11 @@ def test_install_is_refused_off_linux(tmp_path: Path) -> None:
     assert "only Linux installs are supported" in done.stderr
 
 
-def test_fetch_verified_keeps_a_matching_download(tmp_path: Path) -> None:
-    source = tmp_path / "asset"
+def test_fetch_verified_keeps_a_matching_download(work: Path) -> None:
+    source = work / "asset"
     source.write_bytes(b"payload")
     want = hashlib.sha256(b"payload").hexdigest()
-    dest = tmp_path / "out"
+    dest = work / "out"
 
     done = _bash(f'source "{INSTALLER}"; fetch_verified "file://{source}" {want} "{dest}"')
 
@@ -97,10 +110,10 @@ def test_fetch_verified_keeps_a_matching_download(tmp_path: Path) -> None:
     assert dest.read_bytes() == b"payload"
 
 
-def test_fetch_verified_rejects_and_removes_a_mismatched_download(tmp_path: Path) -> None:
-    source = tmp_path / "asset"
+def test_fetch_verified_rejects_and_removes_a_mismatched_download(work: Path) -> None:
+    source = work / "asset"
     source.write_bytes(b"payload")
-    dest = tmp_path / "out"
+    dest = work / "out"
 
     done = _bash(f'source "{INSTALLER}"; fetch_verified "file://{source}" {"0" * 64} "{dest}"')
 
@@ -119,17 +132,17 @@ def _archive(members: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def test_install_extracts_members_and_honors_the_rename_syntax(tmp_path: Path) -> None:
+def test_install_extracts_members_and_honors_the_rename_syntax(work: Path) -> None:
     payload = _archive({"nested-1.0/real": b"#!/bin/sh\necho 1.0\n", "nested-1.0/other": b"x"})
-    asset = tmp_path / "fake.tar.gz"
+    asset = work / "fake.tar.gz"
     asset.write_bytes(payload)
     pin = f"fake|1.0|arm64|file://{asset}|{hashlib.sha256(payload).hexdigest()}|nested-1.0/real>renamed nested-1.0/other"
-    install_dir = tmp_path / "bin"
+    install_dir = work / "bin"
 
     script = f"""source "{INSTALLER}"
 pins() {{ echo '{pin}'; }}
 INSTALL_DIR="{install_dir}" ARCH=arm64 install_pinned fake"""
-    done = _bash(script, env={"TMPDIR": str(tmp_path)})
+    done = _bash(script, env={"TMPDIR": str(work)})
 
     assert done.returncode == 0, done.stderr
     assert (install_dir / "renamed").read_text(encoding="utf-8").startswith("#!/bin/sh")
@@ -137,8 +150,8 @@ INSTALL_DIR="{install_dir}" ARCH=arm64 install_pinned fake"""
     assert os.access(install_dir / "renamed", os.X_OK)
 
 
-def test_install_skips_a_tool_already_at_the_pinned_version(tmp_path: Path) -> None:
-    install_dir = tmp_path / "bin"
+def test_install_skips_a_tool_already_at_the_pinned_version(work: Path) -> None:
+    install_dir = work / "bin"
     install_dir.mkdir()
     (install_dir / "fake").write_text("#!/bin/sh\necho fake 1.0\n", encoding="utf-8")
     (install_dir / "fake").chmod(0o755)
@@ -147,7 +160,7 @@ def test_install_skips_a_tool_already_at_the_pinned_version(tmp_path: Path) -> N
     script = f"""source "{INSTALLER}"
 pins() {{ echo '{pin}'; }}
 INSTALL_DIR="{install_dir}" ARCH=arm64 install_pinned fake"""
-    done = _bash(script, env={"TMPDIR": str(tmp_path)})
+    done = _bash(script, env={"TMPDIR": str(work)})
 
     assert done.returncode == 0, done.stderr
     assert "already installed" in done.stdout
