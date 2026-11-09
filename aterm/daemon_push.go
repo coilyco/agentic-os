@@ -282,6 +282,9 @@ func (u *localUsers) watchWaiting(done <-chan struct{}, every time.Duration) {
 			return
 		case now := <-ticker.C:
 			for _, event := range u.push.tracker.observe(u.host.views(), now) {
+				if !u.mayPing(event.Role) {
+					continue
+				}
 				u.pushWaiting(waitPayload(event, ""))
 			}
 		}
@@ -385,4 +388,16 @@ func (u *localUsers) NotifyKai(notice kaiNotice) {
 		u.brokerEvent(waitEvent{Kind: "ask", Session: notice.Session, Role: notice.Role, Identity: notice.Identity, Question: notice.Body})
 	}
 	u.pushWaiting(pushPayload{Kind: "notify", Session: notice.Session, Role: notice.Role, Identity: notice.Identity, Title: notice.Title, Body: notice.Body, Tag: "aterm-" + notice.Session})
+}
+
+// mayPing is whether a seat of this role may reach Kai by push. Only a coordinator may,
+// and a role it cannot tell is silent. references/notify.md
+func (u *localUsers) mayPing(role string) bool {
+	return u.host.coordinator != nil && u.host.coordinator(role)
+}
+
+// askerRole is the role half of "<role> <identity>".
+func askerRole(ask choiceAsk) string {
+	role, _, _ := strings.Cut(ask.From, " ")
+	return role
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -61,19 +62,52 @@ func cleanNotice(text string, limit int) string {
 	return strings.TrimRight(string([]rune(out)[:limit]), " ")
 }
 
-// isCoordinator reads the role's attribute from the roster, the one COI-3346 pins by.
-// No role name is compared, and any failure to read it is a refusal.
-func (d *daemon) isCoordinator(role string) (bool, error) {
+// coordinatorTTL is how long a read roster answers, so each push does not shell out.
+const coordinatorTTL = time.Minute
+
+// coordinatorCache holds which role slugs carry the coordinator attribute.
+type coordinatorCache struct {
+	mu    sync.Mutex
+	at    time.Time
+	roles map[string]bool
+}
+
+// coordinatorRoles reads the roster for the roles carrying the coordinator attribute, the
+// one COI-3346 pins by. A failed read keeps the last good answer, and has none at first.
+func (d *daemon) coordinatorRoles() (map[string]bool, error) {
+	c := &d.coordinators
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.roles != nil && time.Since(c.at) < coordinatorTTL {
+		return c.roles, nil
+	}
 	roster, err := d.roster(context.Background())
 	if err != nil {
-		return false, err
+		if c.roles != nil {
+			return c.roles, nil
+		}
+		return nil, err
 	}
+	c.roles, c.at = map[string]bool{}, time.Now()
 	for _, listed := range roster.Roles {
-		if listed.Slug == role {
-			return listed.PinnedByDefault, nil
+		if listed.PinnedByDefault {
+			c.roles[listed.Slug] = true
 		}
 	}
-	return false, nil
+	return c.roles, nil
+}
+
+// isCoordinator says whether a role carries the attribute. No role name is compared, and
+// failure to read the roster is an error, so a refusal and never a pass.
+func (d *daemon) isCoordinator(role string) (bool, error) {
+	roles, err := d.coordinatorRoles()
+	return roles[role], err
+}
+
+// coordinatorRole is isCoordinator for a gate that has no use for the error: false.
+func (d *daemon) coordinatorRole(role string) bool {
+	ok, err := d.isCoordinator(role)
+	return ok && err == nil
 }
 
 // notifyKai answers `notify`. Only the token names the sender, and only a seat whose

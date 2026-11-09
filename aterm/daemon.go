@@ -98,7 +98,9 @@ type daemon struct {
 	// peerLookup names the processes holding a local TCP peer's end.
 	peerLookup func(remote, local net.Addr) ([]int, error)
 	roster     func(context.Context) (listedRoster, error)
-	launch     func(role, seat string) error
+	// coordinators caches which roles carry the coordinator attribute. daemon_notify.go
+	coordinators coordinatorCache
+	launch       func(role, seat string) error
 	// reopen resumes a closed seat from its ledger entry, and entries reads the ledger.
 	reopen  func(ledgerEntry) error
 	entries func() []ledgerEntry

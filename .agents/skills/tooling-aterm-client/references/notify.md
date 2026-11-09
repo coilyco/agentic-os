@@ -11,6 +11,7 @@
 ## What the daemon enforces
 
 * **The token decides.** `notify_kai` and the `notify` frame carry the seat's `ATERM_SESSION_TOKEN`. The daemon looks the seat's role up in the Agent Compose roster and requires `pinned_by_default`, the attribute the client pins by (COI-3346). No role name is compared. A roster the daemon cannot read refuses, so a failure never lets a seat through.
+* **The same attribute gates the automatic pushes.** done, prompt, ask and waiting artifacts push only for a coordinator seat, so a blocked engineer seat reaches Kai through the coordinator relaying it. [web-push.md](web-push.md)
 * **Refusals** carry `reason`: `not_coordinator`, `too_soon` (a second try inside 10 seconds, counted from the last try even when it was refused), `bad_text` (no title) and `roster_unavailable`. A refused notice reaches no client, no phone and no broker.
 
 ## The frames

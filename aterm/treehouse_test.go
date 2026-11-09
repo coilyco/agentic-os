@@ -902,6 +902,7 @@ func TestACertificateNearExpiryIsRenewedInsideTheLinkAndTheBrokerIsTold(t *testi
 
 func TestAnAskReachesTheBrokerWithoutItsQuestion(t *testing.T) {
 	r := newBrokeredRig(t)
+	r.d.roster = coordinatorRoster("scientist")
 	r.b.attach(t, "c1", testOwner)
 	// An event before the link is registered is dropped by design, so ask until it lands.
 	deadline := time.After(10 * time.Second)
@@ -926,6 +927,7 @@ func TestWaitingSeatsBecomeBrokerEventsOnTheTrackersTerms(t *testing.T) {
 	state := stateBusy
 	events := make(chan brokerMsg, 4)
 	d := newDaemon(func(string, ...any) {})
+	d.roster = coordinatorRoster("scientist")
 	link := &brokerLink{d: d, settle: 10 * time.Millisecond, sendEvent: func(m brokerMsg) { events <- m }, views: func() []sessionView {
 		mu.Lock()
 		defer mu.Unlock()

@@ -151,3 +151,63 @@ func TestNotifyCleansAndCutsTheWordsAndNeedsALiveToken(t *testing.T) {
 		t.Fatal("a token that names no live seat cannot ping")
 	}
 }
+
+// coordinatorRoster is a roster whose listed roles all carry the coordinator attribute.
+func coordinatorRoster(roles ...string) func(context.Context) (listedRoster, error) {
+	return func(context.Context) (listedRoster, error) {
+		listed := make([]listedRole, 0, len(roles))
+		for _, role := range roles {
+			listed = append(listed, listedRole{Slug: role, PinnedByDefault: true})
+		}
+		return listedRoster{Roles: listed}, nil
+	}
+}
+
+// fakeCompose points a whole daemon at an agent-compose that lists roles as coordinators.
+func fakeCompose(t *testing.T, roles ...string) {
+	t.Helper()
+	items := make([]string, 0, len(roles))
+	for _, role := range roles {
+		items = append(items, `{"slug":"`+role+`","pinned_by_default":true,"seats":[]}`)
+	}
+	script := "#!/bin/sh\ncat <<'JSON'\n" + `{"format":"` + catalogFormat + `","items":[` + strings.Join(items, ",") + "]}\nJSON\n"
+	path := t.TempDir() + "/agent-compose"
+	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AGENT_COMPOSE_BIN", path)
+}
+
+func TestANonCoordinatorSeatSendsNoPushAndTheCoordinatorStillDoes(t *testing.T) {
+	r := newNotifyRig(t)
+	r.d.local().push.tracker.settle = 20 * time.Millisecond
+	long := time.Now().Add(-time.Hour)
+	worker := &ptySession{d: r.d, name: "worker-ana", role: "worker", identity: "Ana", seat: "claude", started: long, promptSeen: long, lastOutput: time.Now()}
+	r.d.sessions[worker.name] = worker
+	done := make(chan struct{})
+	t.Cleanup(func() { close(done) })
+	go r.d.local().watchWaiting(done, 10*time.Millisecond)
+	time.Sleep(60 * time.Millisecond)
+
+	r.d.users.NotifyAsk(choiceAsk{Question: "ship it?", Session: worker.name, From: "worker Ana"})
+	worker.mu.Lock()
+	worker.lastOutput = time.Now().Add(-time.Minute)
+	worker.mu.Unlock()
+	select {
+	case push := <-r.pushed:
+		t.Fatalf("a seat with no coordinator attribute sends no push, for an ask or a finished turn: %+v", push)
+	case event := <-r.brokered:
+		t.Fatalf("and tells the broker nothing: %+v", event)
+	case <-time.After(400 * time.Millisecond):
+	}
+
+	r.d.users.NotifyAsk(choiceAsk{Question: "ship it?", Session: "lead-bea", From: "lead Bea"})
+	select {
+	case push := <-r.pushed:
+		if push.Kind != "ask" || push.Session != "lead-bea" {
+			t.Fatalf("the coordinator's ask still pushes: %+v", push)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the coordinator's ask never pushed")
+	}
+}

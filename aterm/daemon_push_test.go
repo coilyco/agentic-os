@@ -237,6 +237,7 @@ func standInPushService(t *testing.T) <-chan []byte {
 }
 
 func TestDaemonPushesAnAskToASubscribedBrowserThatIsNotConnected(t *testing.T) {
+	fakeCompose(t, "eng-platform")
 	t.Setenv(stateDirEnv, t.TempDir())
 	bodies := standInPushService(t)
 	key := mustKey(t)
@@ -359,6 +360,7 @@ func mustKey(t *testing.T) string {
 
 func TestWatchWaitingPushesWhenALiveSeatEndsItsTurn(t *testing.T) {
 	d := newDaemon(func(string, ...any) {})
+	d.roster = coordinatorRoster("eng-platform")
 	store, _ := loadPushStore("")
 	if err := d.local().setupPush(mustKey(t), store); err != nil {
 		t.Fatal(err)
