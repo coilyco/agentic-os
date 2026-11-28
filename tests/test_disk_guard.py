@@ -44,10 +44,12 @@ def run(tmp_path: Path):
     clones = tmp_path / "X" / "com.google.Chrome.code_sign_clone"
     clones.mkdir(parents=True)
     env["DISK_GUARD_CHROME_CLONE_DIR"] = str(clones)
-    lsof = tmp_path / "fake-lsof"
-    lsof.write_text('#!/bin/sh\ncase "$3" in */code_sign_clone.held) echo 4242; exit 0;; esac\nexit 1\n')
-    lsof.chmod(0o755)
-    env["DISK_GUARD_LSOF"] = str(lsof)
+    starts = tmp_path / "browser-starts"
+    starts.write_text("")
+    starts_cmd = tmp_path / "fake-starts"
+    starts_cmd.write_text(f'#!/bin/sh\ncat "{starts}"\n')
+    starts_cmd.chmod(0o755)
+    env["DISK_GUARD_CHROME_STARTS_CMD"] = str(starts_cmd)
     sent = tmp_path / "sent"
     reporter = tmp_path / "alert_sentry"
     reporter.write_text(f'#!/bin/sh\nenv | grep -E "^(SENTRY_DSN|ALERT_)" >> "{sent}"\necho --- >> "{sent}"\n')
@@ -64,6 +66,7 @@ def run(tmp_path: Path):
 
     go.caches = caches  # type: ignore[attr-defined]
     go.clones = clones  # type: ignore[attr-defined]
+    go.starts = starts  # type: ignore[attr-defined]
     return go
 
 
@@ -89,24 +92,34 @@ def test_between_the_floors_it_prunes_quietly(run) -> None:
     assert sent == "" and "above the 1 KiB page floor, no page" in result.stdout
 
 
-def test_old_unheld_chrome_clones_go_and_held_new_or_foreign_ones_stay(run) -> None:
+def test_a_clone_stays_only_while_new_or_backed_by_a_running_browser(run) -> None:
     import time
 
-    now = time.time()
+    now = int(time.time())
     made = {}
-    for name, age in (("code_sign_clone.old", OLD), ("code_sign_clone.held", OLD), ("code_sign_clone.new", 0), ("other", OLD)):
+    # Old clones an hour apart, so no browser's 20 minute window reaches two of them.
+    ages = {"code_sign_clone.orphan": OLD, "code_sign_clone.exact": OLD + 3600, "code_sign_clone.near": OLD + 7200,
+            "code_sign_clone.far": OLD + 10800, "code_sign_clone.new": 0, "other": OLD}
+    for name, age in ages.items():
         clone = run.clones / name
         (clone / "Google Chrome.app").mkdir(parents=True)
-        (clone / "Google Chrome.app" / "blob").write_bytes(b"x" * 4096)
         os.utime(clone, (now - age, now - age))
         made[name] = clone
+    mtime = {name: now - age for name, age in ages.items()}
+    # Browsers launched 1s, 15 minutes and 30 minutes before three of the clones.
+    run.starts.write_text(f"{mtime['code_sign_clone.exact'] - 1}\n{mtime['code_sign_clone.near'] - 900}\n"
+                          f"{mtime['code_sign_clone.far'] - 1800}\n")
     result, _, _ = run(HUGE)
     assert result.returncode == 0, result.stderr
-    assert not made["code_sign_clone.old"].exists()
-    assert made["code_sign_clone.held"].exists(), "a clone a running Chrome holds stays"
-    assert made["code_sign_clone.new"].exists(), "a clone under an hour old stays"
-    assert made["other"].exists(), "only code_sign_clone.* dirs are touched"
-    assert re.search(r"step=chrome-clones ok removed=1 reclaimed=-?\d+ KiB", result.stdout)
+    assert not made["code_sign_clone.orphan"].exists() and not made["code_sign_clone.far"].exists()
+    for kept in ("code_sign_clone.exact", "code_sign_clone.near", "code_sign_clone.new", "other"):
+        assert made[kept].exists(), kept
+    assert re.search(r"step=chrome-clones ok removed=2 reclaimed=-?\d+ KiB", result.stdout)
+    result, _, _ = run(HUGE)
+    assert "step=chrome-clones ok removed=0" in result.stdout, "a second run changes nothing"
+    run.starts.write_text("")
+    result, _, _ = run(HUGE)
+    assert not made["code_sign_clone.exact"].exists(), "once its browser is gone, the clone goes"
 
 
 def test_above_the_floor_does_nothing(run) -> None:
