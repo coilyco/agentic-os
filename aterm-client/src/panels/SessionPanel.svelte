@@ -5,6 +5,7 @@
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSeat from "../components/CloseSeat.svelte";
+  import CloseSheet from "../components/CloseSheet.svelte";
   import ReloadSeat from "../components/ReloadSeat.svelte";
   import Origin from "../components/Origin.svelte";
   import PinSeat from "../components/PinSeat.svelte";
@@ -448,7 +449,8 @@
     {/if}
     {#if !phone}<PinSeat {session} />{/if}
     <ReloadSeat {session} />
-    <CloseSeat {session} needsKai={needsKaiIds().has(session.id)} where="view" />
+    <!-- A phone closes from the seat menu and a sheet, never a row under the header (COI-3913). -->
+    {#if phone}<CloseSheet {session} />{:else}<CloseSeat {session} needsKai={needsKaiIds().has(session.id)} where="view" />{/if}
     {#if split}
       <button type="button" id="side-toggle" class="head-button" aria-expanded={sideOpen} aria-controls="side-panel" title={sideOpen ? "Close the side panel" : "Open the side panel"} onclick={toggleSide}>
         Side panel{#if messages.length}<span class="count">{messages.length}</span>{/if}
