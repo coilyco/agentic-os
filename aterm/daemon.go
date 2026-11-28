@@ -36,6 +36,7 @@ type daemon struct {
 	mu sync.Mutex
 	// host is this host's kind. See host_kind.go.
 	host     hostKindStore
+	pins     pinStore
 	github   *githubBroker
 	sessions map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
@@ -329,6 +330,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.host.load(filepath.Join(filepath.Dir(d.ledgerDir), hostKindFile)); err != nil {
 			logf("host kind reads as personal: %v", err)
 		}
+		if err := d.pins.load(filepath.Join(filepath.Dir(d.ledgerDir), pinsFile)); err != nil {
+			logf("pins start empty: %v", err)
+		}
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
@@ -537,7 +541,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature}, HostKind: string(d.hostKind())}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, pinsFeature}, HostKind: string(d.hostKind())}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -792,6 +796,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.hosts(cl.c, message)
 	case "host_kind":
 		return d.hostKindFrame(cl, message)
+	case "pin", "pins_merge":
+		return d.pinFrame(cl, message)
 	case "github_token":
 		return d.githubToken(cl, message)
 	case "whoami":
@@ -817,6 +823,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		d.subscribers[cl.c] = cl
 		d.mu.Unlock()
 		if err := cl.c.write(frame{Type: "sessions", ID: message.ID, Channel: "sessions", Sessions: d.views(), Terminals: d.terminalViews(), Dead: d.deadList()}); err != nil {
+			return err
+		}
+		pins := d.pins.snapshot()
+		if err := cl.c.write(frame{Type: "pins", Pins: &pins}); err != nil {
 			return err
 		}
 		for _, ask := range d.pendingAsks() {
