@@ -2,30 +2,52 @@
   import { onMount } from "svelte";
   import { app, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
   import { detectCue, SETTLE_MS } from "../lib/attention";
-  import { TOAST_MS, toastFor } from "../lib/toast";
+  import { SWIPE_PX, TOAST_MS, toastFor, type Toast } from "../lib/toast";
 
   // A phone or any touch screen has no hover, so a seat that starts waiting says so here.
   let touch = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px), (pointer: coarse)").matches);
-  let visible = $state(false);
+  // Taken when the cue fires, so a roster update cannot blank it before it is read (COI-3906).
+  let toast = $state<Toast | null>(null);
+  let held = false;
   let known: Set<string> | null = null;
   let attachedFor: string | null = null;
   let settleUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let drag = $state({ x: 0, y: 0, active: false });
+  let start: { x: number; y: number; id: number } | null = null;
 
   onMount(() => {
     const query = matchMedia("(max-width: 720px), (pointer: coarse)");
     const read = () => (touch = query.matches);
     read();
     query.addEventListener("change", read);
+    // A backgrounded app does not spend the toast, so it is still there when Kai looks (COI-3906).
+    const seen = () => (document.hidden ? clearTimeout(timer) : toast && arm());
+    document.addEventListener("visibilitychange", seen);
     return () => {
       query.removeEventListener("change", read);
+      document.removeEventListener("visibilitychange", seen);
       clearTimeout(timer);
     };
   });
 
+  function hide(): void {
+    clearTimeout(timer);
+    toast = null;
+    held = false;
+    drag = { x: 0, y: 0, active: false };
+    start = null;
+  }
+
   function arm(): void {
     clearTimeout(timer);
-    timer = setTimeout(() => (visible = false), TOAST_MS);
+    if (!held && !document.hidden) timer = setTimeout(hide, TOAST_MS);
+  }
+
+  function hold(on: boolean): void {
+    held = on;
+    if (on) clearTimeout(timer);
+    else arm();
   }
 
   // Asks replay on attach, so the first moments after connecting are a baseline, not news.
@@ -41,42 +63,99 @@
     const result = detectCue(settling ? null : known, ids, open);
     known = result.known;
     if (result.fire && touch) {
-      visible = true;
-      arm();
+      const next = toastFor(waitingSeats(), open);
+      if (next) {
+        toast = next;
+        arm();
+      }
     }
   });
 
-  const toast = $derived(visible && touch ? toastFor(waitingSeats(), openSeat()) : null);
+  // The seat on screen needs no toast: opening it by any route ends the toast.
+  $effect(() => {
+    if (toast && openSeat() === toast.sessionId) hide();
+  });
 
   function openFirst(): void {
     // Read before hiding: hiding empties the toast.
     const id = toast?.sessionId;
     const pageId = toast?.pageId;
     if (!id) return;
-    visible = false;
-    clearTimeout(timer);
+    hide();
     // A page is what Kai came for, so a tap opens it, not the seat that left it.
     if (pageId) openPage(pageId);
     else openByPerson(id);
   }
+
+  // The banner follows the finger, and a swipe up or sideways past SWIPE_PX dismisses it.
+  function down(event: PointerEvent): void {
+    if ((event.target as HTMLElement).closest("button")) return;
+    start = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    drag = { x: 0, y: 0, active: true };
+    hold(true);
+  }
+
+  function move(event: PointerEvent): void {
+    if (!start || event.pointerId !== start.id) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    // Sideways follows the finger, and up does too, but down only gives a little.
+    drag = { x: Math.abs(dx) > Math.abs(dy) ? dx : 0, y: Math.abs(dy) >= Math.abs(dx) ? Math.min(dy, 12) : 0, active: true };
+  }
+
+  function up(event: PointerEvent): void {
+    if (!start || event.pointerId !== start.id) return;
+    const gone = Math.abs(drag.x) > SWIPE_PX || drag.y < -SWIPE_PX / 2;
+    start = null;
+    if (gone) hide();
+    else {
+      drag = { x: 0, y: 0, active: false };
+      hold(false);
+    }
+  }
 </script>
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
-<div class="region" role="status" aria-live="polite" onfocusin={() => clearTimeout(timer)} onfocusout={arm}>
-  {#if toast}
-    <div class="toast">
+<div class="region" role="status" aria-live="polite">
+  {#if toast && touch}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <!-- The swipe is a pointer gesture only, and Dismiss is its keyboard and screen reader route. -->
+    <div
+      class="toast"
+      role="group"
+      aria-label="Waiting seats"
+      class:dragging={drag.active}
+      style:transform={`translate(${drag.x}px, ${drag.y}px)`}
+      style:opacity={drag.active ? Math.max(0.35, 1 - Math.max(Math.abs(drag.x), -drag.y * 2) / 240) : 1}
+      onpointerdown={down}
+      onpointermove={move}
+      onpointerup={up}
+      onpointercancel={up}
+      onpointerenter={() => hold(true)}
+      onpointerleave={() => { if (!start) hold(false); }}
+      onfocusin={() => hold(true)}
+      onfocusout={() => hold(false)}
+    >
       <button type="button" class="open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
       <span class="text">{toast.text}</span>
+      <button type="button" class="dismiss" aria-label="Dismiss" onclick={hide}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
     </div>
   {/if}
 </div>
 
 <style>
-  /* At the top, under the seat bar, so it never covers the seats, the composer or the soft keyboard. */
-  .region { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 64px); left: calc(env(safe-area-inset-left, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); display: flex; justify-content: center; pointer-events: none; }
-  /* Taps pass through the words, so the controls under the banner keep working. Only Open takes one (COI-3589). */
-  .toast { pointer-events: none; min-height: 48px; max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 2px 16px 2px 2px; border-radius: 10px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); }
-  .open { pointer-events: auto; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); }
-  .text { font-weight: 600; font-size: 15px; }
-  .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* Anchored to the top edge, inside the safe area, the width of the screen (COI-3906). It covers the
+     seat bar only while it is up, and a swipe, Open or Dismiss clears it. */
+  .region { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+  .toast { pointer-events: auto; touch-action: none; user-select: none; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 6px) calc(env(safe-area-inset-right, 0px) + 6px) 6px calc(env(safe-area-inset-left, 0px) + 8px); border-bottom: 2px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); transition: transform 180ms ease, opacity 180ms ease; }
+  .toast.dragging { transition: none; }
+  .open { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); flex: none; }
+  .text { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .dismiss { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 8px; background: none; color: var(--muted); }
+  .dismiss svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+  .open:focus-visible, .dismiss:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
