@@ -58,3 +58,25 @@ describe("groupSeats", () => {
     expect(given.map((each) => each.id)).toEqual(["b", "a"]);
   });
 });
+
+describe("pinned seats (COI-3908)", () => {
+  const pinned = (...names: string[]) => ({ ...none, pinned: (session: { id: string }) => names.includes(session.id) });
+
+  it("lead in their own group above needs you, whatever their state, and show once", () => {
+    const groups = groupSeats([seat("w", { state: "working" }), seat("n"), seat("pinbusy", { state: "working" }), seat("pinask"), seat("d")], { ...pinned("pinbusy", "pinask"), needs: new Set(["n", "pinask"]) });
+    expect(keys(groups)).toEqual(["pinned", "needs", "working", "done"]);
+    expect(ids(groups, "pinned")).toEqual(["pinbusy", "pinask"]);
+    expect(ids(groups, "needs")).toEqual(["n"]);
+    expect(ids(groups, "working")).toEqual(["w"]);
+    expect(groups.flatMap((group) => group.seats.map((each) => each.id)).sort()).toEqual(["d", "n", "pinask", "pinbusy", "w"]);
+  });
+
+  it("keep the state a row says, so a pinned seat that asks still reads as needing Kai", () => {
+    const context = { ...pinned("pinask"), needs: new Set(["pinask"]) };
+    expect(groupOf(seat("pinask"), context)).toBe("needs");
+  });
+
+  it("leave no Pinned heading when nothing is pinned", () => {
+    expect(keys(groupSeats([seat("a")], pinned()))).toEqual(["done"]);
+  });
+});
