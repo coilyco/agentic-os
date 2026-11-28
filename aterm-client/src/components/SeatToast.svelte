@@ -73,7 +73,7 @@
 
 <style>
   /* At the top, under the seat bar, so it never covers the seats, the composer or the soft keyboard. */
-  .region { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 64px); left: calc(env(safe-area-inset-left, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); display: flex; justify-content: center; pointer-events: none; }
+  .region { position: fixed; z-index: 60; top: calc(var(--safe-top) + 64px); left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); display: flex; justify-content: center; pointer-events: none; }
   /* Taps pass through the words, so the controls under the banner keep working. Only Open takes one (COI-3589). */
   .toast { pointer-events: none; min-height: 48px; max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 2px 16px 2px 2px; border-radius: 10px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); }
   .open { pointer-events: auto; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); }
