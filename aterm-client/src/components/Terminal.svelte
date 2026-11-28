@@ -231,7 +231,7 @@
   // Sideways is left alone: a phone resizes with its address bar and keyboard, and a
   // reset here would send a person who panned to a long line back to column 0.
   function anchor(follow: boolean): void {
-    if (follow) host.scrollTop = lastTop();
+    if (follow && host) host.scrollTop = lastTop();
     edges();
   }
 
@@ -357,7 +357,7 @@
     const onPin = () => (pinned = atBottom());
     host.addEventListener("scroll", onPin);
     const grown = new ResizeObserver(() => {
-      if (wrapping && pinned) host.scrollTop = lastTop();
+      if (host && wrapping && pinned) host.scrollTop = lastTop();
     });
     const drawn = host.querySelector(".xterm-screen");
     if (drawn) grown.observe(drawn);
