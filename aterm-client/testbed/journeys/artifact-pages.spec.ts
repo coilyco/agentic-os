@@ -54,16 +54,16 @@ test("a waiting page leads the overview, and it opens as its source in a script-
   await bed.step("reader", { compare: false });
 });
 
-test("Open on claude.ai is the first action, and opens the real address outside", async ({ bed }) => {
+test("Open on claude.ai is a secondary link, and opens the real address outside", async ({ bed }) => {
   await bed.page.context().route("https://claude.ai/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "stub" }));
   await onOverview(bed);
   bed.mock.addArtifact(SEATS.beetle.id, page());
   await rowOf(bed, "Desk").click();
-  const buttons = reader(bed).getByRole("button");
-  await expect(buttons.nth(0), "Back leads, as on every screen").toHaveText("Back");
-  await expect(buttons.nth(1), "the first action is Open on claude.ai").toHaveText("Open on claude.ai");
+  await expect(reader(bed).getByRole("button"), "Back is the only button").toHaveText(["Back"]);
+  const link = reader(bed).getByRole("link", { name: "Open on claude.ai" });
+  await expect(link).toHaveAttribute("href", "https://claude.ai/artifact/desk-1");
   const opened = bed.page.context().waitForEvent("page");
-  await buttons.nth(1).click();
+  await link.click();
   expect((await opened).url()).toContain("https://claude.ai/artifact/desk-1");
 });
 
@@ -88,7 +88,7 @@ test("an address that is not a claude.ai artifact is not offered", async ({ bed 
   await onOverview(bed);
   bed.mock.addArtifact(SEATS.beetle.id, page({ url: "https://example.com/artifact/desk-1" }));
   await rowOf(bed, "Desk").click();
-  await expect(reader(bed).getByRole("button", { name: "Open on claude.ai" })).toHaveCount(0);
+  await expect(reader(bed).getByRole("link", { name: "Open on claude.ai" })).toHaveCount(0);
   await expect(reader(bed)).toContainText("not a claude.ai artifact");
   await expect(source(bed).getByRole("heading", { name: "Decisions for today" }), "the source still shows").toBeVisible();
 });
@@ -98,7 +98,7 @@ test("a page with no source says so and still offers the real page", async ({ be
   bed.mock.addArtifact(SEATS.beetle.id, page({ html: "" }));
   await rowOf(bed, "Desk").click();
   await expect(reader(bed)).toContainText("no source to show");
-  await expect(reader(bed).getByRole("button", { name: "Open on claude.ai" })).toBeVisible();
+  await expect(reader(bed).getByRole("link", { name: "Open on claude.ai" })).toBeVisible();
 });
 
 test("a page its seat closes while open says so, and leaves the list", async ({ bed }) => {

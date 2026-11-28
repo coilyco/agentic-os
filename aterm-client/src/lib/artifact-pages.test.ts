@@ -6,6 +6,7 @@ const page = (id: string, extra: Partial<SeatArtifact> = {}): SeatArtifact => ({
   id,
   session: "role-imp",
   title: `Page ${id}`,
+  origin: "claude.ai",
   url: `https://claude.ai/artifact/${id}`,
   html: "<p>x</p>",
   standing: false,

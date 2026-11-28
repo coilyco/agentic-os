@@ -21,6 +21,8 @@ import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyErr
 import { RESUME_ENDED_REASON, RESUME_FEATURE, ResumeEndedError, resumeProof } from "./resume";
 import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typing } from "./typing";
 import { parseMachineKind, type MachineKind } from "./machine-kind";
+import { PageStoreRefused } from "./page-bridge";
+import type { PageStoreChannel, PageStoreEntry } from "./protocol";
 
 export const FORMAT = "aterm.daemon.v1";
 
@@ -258,8 +260,12 @@ interface Frame {
   metadata?: Record<string, number>;
   view?: ViewFrame;
   view_id?: string;
-  artifact?: { id: string; title?: string; url?: string; html?: string; standing?: boolean; waiting?: boolean; seat_ended?: boolean };
+  artifact?: { id: string; origin?: string; title?: string; url?: string; html?: string; standing?: boolean; waiting?: boolean; seat_ended?: boolean; store_rev?: number };
   artifact_id?: string;
+  rev?: number;
+  entries?: unknown;
+  full?: boolean;
+  retry_after?: number;
   waiting?: boolean;
   seat_ended?: boolean;
   tool_result?: ToolResult;
@@ -307,6 +313,35 @@ const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 const IMAGE_UPLOAD_FEATURE = "image-upload";
 /** And this when it answers `image_thumb`, a sent image read back (COI-3800). */
 const IMAGE_THUMB_FEATURE = "image-thumb";
+/** `welcome.features` names this on a durable host that keeps page stores (COI-3759). */
+export const PAGE_STORE_FEATURE = "page-store";
+
+const STORE_WORDS: Record<string, string> = {
+  locked: "This device is locked, so the answer was not saved. Unlock it, then answer again.",
+  no_artifact: "The page is gone from its machine.",
+  bad_key: "The page asked for a key the store does not take.",
+  too_large: "That answer is over 64 KiB, so it was not saved.",
+  store_full: "This page's store is full: 256 keys or 1 MiB.",
+  store_conflict: "Someone else answered first.",
+  rate_limited: "The page saved too fast. Wait a moment.",
+  not_durable: "This machine keeps no answers for pages.",
+  session_descendant: "A seat writes answers with write_page_store, not through a page.",
+};
+
+function pageStoreWords(frame: Frame): string {
+  return (typeof frame.reason === "string" && STORE_WORDS[frame.reason]) || frame.error || "The machine did not save the answer.";
+}
+
+/** Entries as the store sends them, dropping any that are malformed. */
+function storeEntries(raw: unknown): PageStoreEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const entry = item as Record<string, unknown>;
+    if (!entry || typeof entry.key !== "string" || typeof entry.rev !== "number") return [];
+    return [{ key: entry.key, value: entry.value ?? null, rev: entry.rev, updatedAt: String(entry.updated_at ?? ""), by: entry.by === "seat" ? "seat" : "person" } as PageStoreEntry];
+  });
+}
+
 /** `welcome.features` names this when the daemon reports and sets `host_kind`. */
 const HOST_KIND_FEATURE = "host-kind";
 
@@ -953,6 +988,30 @@ export class DaemonHost implements HostConnection {
     });
   }
 
+  /** Only a durable host's welcome lists `page-store`. */
+  get pageStore(): PageStoreChannel | undefined {
+    return this.features.has(PAGE_STORE_FEATURE) ? this.pageStoreChannel : undefined;
+  }
+
+  // A request sent with the socket down would never be answered, so it is refused here.
+  private pageStoreChannel: PageStoreChannel = {
+    read: async (artifactId, sinceRev) => {
+      const frame = await this.storeExchange({ type: "page_store_get", artifact_id: artifactId, ...(sinceRev === undefined ? {} : { since_rev: sinceRev }) });
+      return { rev: frame.rev ?? 0, entries: storeEntries(frame.entries), full: frame.full === true };
+    },
+    write: async (artifactId, key, value) => {
+      const frame = await this.storeExchange({ type: "page_store_put", artifact_id: artifactId, key, value: value === undefined ? null : value });
+      return { rev: frame.rev ?? 0 };
+    },
+  };
+
+  private storeExchange(frame: Record<string, unknown>): Promise<Frame> {
+    if (!this.open) return Promise.reject(new PageStoreRefused("offline", "The machine is not connected, so the page cannot reach its answers."));
+    return this.exchange(frame, this.pageStoreIds);
+  }
+
+  private pageStoreIds = new Set<string>();
+
   /** Requests for a transcript, whose refusal reasons are this feature's own. */
   private transcriptIds = new Set<string>();
 
@@ -1275,12 +1334,15 @@ export class DaemonHost implements HostConnection {
           const page = frame.artifact;
           this.emit({
             type: "artifact",
-            artifact: { id: page.id, session: frame.session, title: page.title ?? "", url: page.url ?? "", html: page.html ?? "", standing: page.standing === true, waiting: page.waiting === true, seatEnded: page.seat_ended === true },
+            artifact: { id: page.id, session: frame.session, title: page.title ?? "", origin: page.origin === "treehouse" ? "treehouse" : "claude.ai", url: page.url ?? "", html: page.html ?? "", standing: page.standing === true, waiting: page.waiting === true, seatEnded: page.seat_ended === true },
           });
         }
         return;
       case "artifact_update":
         if (frame.artifact_id) this.emit({ type: "artifact_update", id: frame.artifact_id, ...(frame.waiting === undefined ? {} : { waiting: frame.waiting }), ...(frame.seat_ended === undefined ? {} : { seatEnded: frame.seat_ended }) });
+        return;
+      case "page_store_changed":
+        if (frame.artifact_id && typeof frame.rev === "number") this.emit({ type: "page_store_changed", id: frame.artifact_id, rev: frame.rev, entries: storeEntries(frame.entries) });
         return;
       case "artifact_closed":
         if (frame.artifact_id) this.emit({ type: "artifact_closed", id: frame.artifact_id });
@@ -1302,6 +1364,8 @@ export class DaemonHost implements HostConnection {
       case "push_subscribed":
       case "push_unsubscribed":
       case "device_enroll_challenge":
+      case "page_store":
+      case "page_stored":
       case "device_enrolled":
       case "device_assert_challenge":
       case "device_asserted":
@@ -1320,6 +1384,7 @@ export class DaemonHost implements HostConnection {
           this.transcriptIds.delete(frame.id);
           this.imageReadIds.delete(frame.id);
           this.feedbackIds.delete(frame.id);
+          this.pageStoreIds.delete(frame.id);
           call.resolve(frame);
         }
         return;
@@ -1450,7 +1515,8 @@ export class DaemonHost implements HostConnection {
         if (call && frame.id) {
           this.calls.delete(frame.id);
           const imageWords = refused ? null : imageRefusal(frame.reason);
-          if (frame.id && this.feedbackIds.delete(frame.id)) call.reject(new FeedbackRefused(feedbackRefusal(frame.reason) ?? frame.error ?? "The host refused the feedback.", typeof frame.reason === "string" ? frame.reason : undefined));
+          if (frame.id && this.pageStoreIds.delete(frame.id)) call.reject(new PageStoreRefused(typeof frame.reason === "string" ? frame.reason : "refused", pageStoreWords(frame), frame.retry_after));
+          else if (frame.id && this.feedbackIds.delete(frame.id)) call.reject(new FeedbackRefused(feedbackRefusal(frame.reason) ?? frame.error ?? "The host refused the feedback.", typeof frame.reason === "string" ? frame.reason : undefined));
           else if (frame.id && this.transcriptIds.delete(frame.id) && typeof frame.reason === "string" && Object.hasOwn(REFUSALS, frame.reason)) call.reject(new TranscriptRefused(frame.reason));
           else if (frame.id && this.imageReadIds.delete(frame.id)) call.reject(new ImageReadRefused(typeof frame.reason === "string" ? frame.reason : ""));
           else if (frame.reason === "media_unknown") call.reject(new Error(mediaRefusal(frame.reason)));
