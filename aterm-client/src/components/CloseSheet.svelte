@@ -53,7 +53,7 @@
   .scrim { position: fixed; z-index: 70; inset: 0; background: var(--shade); }
   .sheet {
     position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px;
-    padding: 18px calc(env(safe-area-inset-right) + 16px) calc(var(--bottom-clear) + 12px) calc(env(safe-area-inset-left) + 16px);
+    padding: 18px calc(var(--safe-right) + var(--gutter)) calc(var(--bottom-clear) + 12px) calc(var(--safe-left) + var(--gutter));
     border-radius: 14px 14px 0 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--text);
   }
   h2 { margin: 0; font: 600 18px var(--font-display); overflow-wrap: anywhere; }
