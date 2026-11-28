@@ -31,7 +31,7 @@
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
   import { readScreenMenu, screenChoiceAllowed, type ScreenMenu } from "../lib/screen-menu";
-  import type { Session } from "../lib/protocol";
+  import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
   import { choiceOf, loadView, storeView, type ViewPick } from "../lib/seat-view";
   import { sessionCode } from "../lib/sessions";
@@ -242,6 +242,16 @@
     if (focusFile && ask && glanceFor === null) glanceFor = ask.id;
   });
   const glance = $derived(!split && !!ask && ask.id === glanceFor && !!focusFile && shared.some((item) => item.id === focusFile?.id));
+  // Beside the seat, a question opens the side panel it is pinned to, once per question (COI-3865).
+  // Closed by Kai, the panel cannot hold it, so it goes back over the terminal.
+  const askInPanel = $derived(split && sideOpen);
+  let questionShown: string | null = null;
+  $effect(() => {
+    const id = split && ask ? ask.id : null;
+    if (!id || id === questionShown) return;
+    questionShown = id;
+    untrack(() => (sideOpen = true));
+  });
   // A command a seat staged for this seat brings its shell forward (COI-3306).
   $effect(() => {
     if (app.stageFocus?.seat !== session.id) return;
@@ -439,6 +449,37 @@
 
 <svelte:window onkeydown={findKey} />
 
+<!-- One card for a seat's question: over the terminal below the split, pinned atop the side panel beside it (COI-3865). -->
+{#snippet askCard(ask: Ask)}
+  {@const asked = choiceFromAsk(ask)}
+  <ChoiceCard
+    choice={asked}
+    memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
+    identity={asker}
+    focusToken={app.focusAsk === session.id ? app.focusCard : 0}
+    onfocused={() => (app.focusAsk = null)}
+    locked={!app.typing.allowed || reconnecting()}
+    lockedLabel={reconnecting() ? "Reconnecting" : "Read only"}
+    cancelLocked={needsPasskey(app.typing) || reconnecting()}
+    onanswer={(picks, text) => {
+      mark("answer", "daemon-card");
+      const reply = askAnswer(ask, picks, text);
+      forgetCardMemos(askScope(ask.id));
+      app.connection?.answer(ask.id, reply.picks, reply.text);
+    }}
+    oncancel={() => {
+      forgetCardMemos(askScope(ask.id));
+      app.connection?.cancelAsk(ask.id);
+    }}
+  />
+{/snippet}
+
+{#snippet sideQuestion()}
+  {#if ask}
+    {#key ask.id}{@render askCard(ask)}{/key}
+  {/if}
+{/snippet}
+
 <section class="session" style:--accent={role.color}>
   <header class:folded={phone}>
     {#if !phone}<Creature role={role.slug} color={role.color} size={40} />{/if}
@@ -490,7 +531,7 @@
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
               <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
-                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} onwrap={(next) => (wrapping = next)} cropHarness covered={!!(ask || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
+                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && !showRaw}
                 <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onpeer={showPeer} onmedia={(id) => { viewFrom = id; viewing = true; }} />
@@ -499,8 +540,7 @@
             {#if session.starting && blank}
               <p class="starting" role="status">Starting {session.identity} on {session.seat}. Its first screen shows here as soon as {session.seat} has opened.</p>
             {/if}
-            {#if ask}
-              {@const asked = choiceFromAsk(ask)}
+            {#if ask && !askInPanel}
               {#key ask.id}
                 <div class="overlay" data-card="daemon" data-glance={glance}>
                   {#if glance && app.connection?.media}
@@ -508,26 +548,7 @@
                       <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
                     </div>
                   {/if}
-                  <ChoiceCard
-                    choice={asked}
-                    memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
-                    identity={asker}
-                    focusToken={app.focusAsk === session.id ? app.focusCard : 0}
-                    onfocused={() => (app.focusAsk = null)}
-                    locked={!app.typing.allowed || reconnecting()}
-                    lockedLabel={reconnecting() ? "Reconnecting" : "Read only"}
-                    cancelLocked={needsPasskey(app.typing) || reconnecting()}
-                    onanswer={(picks, text) => {
-                      mark("answer", "daemon-card");
-                      const reply = askAnswer(ask, picks, text);
-                      forgetCardMemos(askScope(ask.id));
-                      app.connection?.answer(ask.id, reply.picks, reply.text);
-                    }}
-                    oncancel={() => {
-                      forgetCardMemos(askScope(ask.id));
-                      app.connection?.cancelAsk(ask.id);
-                    }}
-                  />
+                  {@render askCard(ask)}
                 </div>
               {/key}
             {:else if login}
@@ -628,7 +649,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
     {/if}
   </div>
 </section>

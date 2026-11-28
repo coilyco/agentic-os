@@ -39,7 +39,7 @@ test("a focused share comes up beside the question it is asked with", async ({ b
     expect(picture.y + picture.height, "the picture ends above the question").toBeLessThanOrEqual(question.y + 1);
     await expect(glance(bed).getByRole("button", { name: "Pop out frame2.jpg" })).toBeVisible();
   } else {
-    await expect(filesTab(bed)).toHaveAttribute("aria-selected", "true");
+    await expect(bed.page.locator("#side-panel"), "the Files view, as a tab or folded").toHaveAttribute("data-tab", "files");
     await expect(docked(bed).getByRole("img", { name: "frame2.jpg" }), "the focused file, not the newest").toBeVisible();
     await expect(docked(bed)).toContainText("2 of 3");
   }
@@ -56,7 +56,7 @@ test("a seat can focus a file it shared earlier, and Pop out opens the viewer on
   if (phone(bed)) {
     await expect(docked(bed).getByRole("img", { name: "frame1.png" }), "no question, so the sheet rises on the file").toBeVisible();
   } else {
-    await expect(filesTab(bed)).toHaveAttribute("aria-selected", "true");
+    await expect(bed.page.locator("#side-panel"), "the Files view, as a tab or folded").toHaveAttribute("data-tab", "files");
     await expect(docked(bed).getByRole("img", { name: "frame1.png" })).toBeVisible();
   }
   await bed.step("focused", { compare: false });
