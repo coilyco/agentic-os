@@ -534,6 +534,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
 	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature}, HostKind: string(d.hostKind())}
+	if d.hostKind() == hostDurable {
+		welcome.Features = append(welcome.Features, pageStoreFeature)
+	}
 	if d.browserServed() {
 		welcome.Features = append(welcome.Features, browserFeature, browserCloseFeature)
 	}
@@ -594,7 +597,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 			return
 		}
 		if err := d.handle(cl, message); err != nil {
-			_ = c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)})
+			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
 		}
 	}
 }
@@ -697,6 +700,14 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pagePublish(cl, message)
 	case "page_list", "page_remove":
 		return d.pageCall(cl, message)
+	case "page_host":
+		return d.pageHost(cl, message)
+	case "page_store_read", "page_store_write":
+		return d.pageStoreSeat(cl, message)
+	case "page_store_get":
+		return d.pageStoreGet(cl, message)
+	case "page_store_put":
+		return d.pageStorePut(cl, message)
 	case "resize":
 		if s := cl.attached[message.Session]; s != nil && d.mayResize(cl) {
 			s.report(cl.c, message.Rows, message.Cols, nil)

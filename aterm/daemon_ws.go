@@ -81,6 +81,11 @@ func (d *daemon) handler(policy accessPolicy) http.Handler {
 			d.refuse(w, r, policy, layerOf(err), err.Error())
 			return
 		}
+		// A sandboxed page has an opaque origin, and nothing it sends is a client (COI-3759).
+		if r.Header.Get("Origin") == "null" {
+			d.refuse(w, r, policy, "origin", "an opaque origin may not reach the daemon")
+			return
+		}
 		if r.URL.Path == reachPath {
 			serveReach(w, r, policy)
 			return

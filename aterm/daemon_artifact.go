@@ -35,13 +35,16 @@ var artifactURL = regexp.MustCompile(`^https://claude\.ai/artifact/([A-Za-z0-9_-
 
 // artifactView is what a client draws. The id is the artifact's own, from its URL.
 type artifactView struct {
-	ID        string `json:"id"`
-	URL       string `json:"url"`
+	ID string `json:"id"`
+	// Origin is treehouse for a page this daemon hosts, with no URL, or claude.ai.
+	Origin    string `json:"origin,omitempty"`
+	URL       string `json:"url,omitempty"`
 	Title     string `json:"title"`
 	Waiting   bool   `json:"waiting"`
 	Standing  bool   `json:"standing"`
 	HTML      string `json:"html"`
 	SeatEnded bool   `json:"seat_ended,omitempty"`
+	StoreRev  int64  `json:"store_rev,omitempty"`
 }
 
 // artifactEntry is a view plus who posted it. Owner and Started name one seat
@@ -163,11 +166,14 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 		return err
 	}
 	entry := &artifactEntry{
-		artifactView: artifactView{ID: match[1], URL: message.URL, Title: message.Title, Standing: message.Standing, HTML: source},
+		artifactView: artifactView{ID: match[1], Origin: originClaude, URL: message.URL, Title: message.Title, Standing: message.Standing, HTML: source},
 		Owner:        s.name, Started: s.started,
 	}
 	if message.Waiting != nil {
 		entry.Waiting = *message.Waiting
+	}
+	if err := checkArtifactSize(&entry.artifactView); err != nil {
+		return err
 	}
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
@@ -257,6 +263,7 @@ func (d *daemon) artifactChange(cl *client, message frame) error {
 func (d *daemon) dropArtifactLocked(entry *artifactEntry) {
 	delete(d.apps.artifacts, entry.ID)
 	d.forgetArtifact(entry.ID)
+	d.dropStoreLocked(entry.ID)
 	d.apps.emit(frame{Type: "artifact_closed", Session: entry.Owner, ArtifactID: entry.ID})
 }
 
@@ -346,7 +353,8 @@ func (d *daemon) restoreArtifacts() {
 		if err == nil {
 			err = json.Unmarshal(raw, &entry)
 		}
-		if err != nil || !artifactURL.MatchString(entry.URL) || entry.ID != artifactID(entry.URL) {
+		hosted := entry.Origin == originTreehouse && hostedPageID.MatchString(entry.ID) && entry.URL == ""
+		if err != nil || (!hosted && (!artifactURL.MatchString(entry.URL) || entry.ID != artifactID(entry.URL))) {
 			d.logf("left %s alone, it is not an artifact this daemon wrote", filepath.Base(file))
 			continue
 		}
@@ -361,7 +369,13 @@ func (d *daemon) restoreArtifacts() {
 			entry.SeatEnded = true
 		default:
 			_ = os.Remove(file)
+			if hosted {
+				d.dropStoreLocked(entry.ID)
+			}
 			continue
+		}
+		if hosted {
+			entry.StoreRev = d.storeLocked(entry.ID).Rev
 		}
 		if d.apps.artifacts == nil {
 			d.apps.artifacts = map[string]*artifactEntry{}

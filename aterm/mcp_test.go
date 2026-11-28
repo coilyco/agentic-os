@@ -15,7 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "host_page", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{

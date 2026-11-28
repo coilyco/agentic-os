@@ -6,13 +6,13 @@ Major shipped capabilities, not files.
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
 - [Branded agent terminal](aterm.md) - `aterm` opens an agent session in kitty, with a macOS `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `aterm pane` [splits it](aterm-pane.md). [`aterm stage`](aterm-pane.md#aterm-stage) types a command beside a seat. A [host daemon](aterm-daemon.md) owns sessions across restarts and routes `aterm send`. A [web client and Android app](../aterm-android/README.md) attaches, with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM to a closed client. Mac and Linux.
-- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` drives the real Treehouse app on one locked emulator. Plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
+- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` drives the real Treehouse app on one locked emulator, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a composer mic, and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
-- [Signed macOS aterm](aos-cli.md#signed-macos-aterm) - the Mac release wraps `aterm` in a bundle signed on Linux with `rcodesign` and one stable certificate, so privacy grants survive an upgrade.
-- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - a windowed Tauri app around the aterm client, built and installed with `just treehouse-mac-*`.
-- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `aterm show` hands a client a file, `aterm page` publishes a page.
+- [Signed macOS aterm](aos-cli.md#signed-macos-aterm) - the Mac release signs `aterm` on Linux with one stable certificate, so privacy grants survive an upgrade.
+- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - a Tauri app around the aterm client, via `just treehouse-mac-*`.
+- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `aterm show` hands a client a file, `aterm page` publishes a page, or [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md) on a durable host.
 - [aterm client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys against a mock daemon.
-- [aterm screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note as a record for a frontend-eng seat.
+- [aterm screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for a frontend-eng seat.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
 - [Disk guard](install.md) - launchd job prunes Docker build cache under 15 GiB free.
 - [Agents and sessions](features-agents.md) - self-name, composition
@@ -44,7 +44,7 @@ Major shipped capabilities, not files.
 - [Guarded helm releases](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned upgrade, install, and rollback with release destruction unexposed.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
-- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` refreshes tap metadata, upgrades this estate's own formulae first, then the rest, and exits non-zero on anything left behind.
+- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, then the rest, and fails on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, kept as a record, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
 - [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
