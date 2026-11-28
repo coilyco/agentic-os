@@ -21,8 +21,12 @@
     const read = () => (touch = query.matches);
     read();
     query.addEventListener("change", read);
+    // A backgrounded app does not spend the toast, so it is still there when Kai looks (COI-3906).
+    const seen = () => (document.hidden ? clearTimeout(timer) : toast && arm());
+    document.addEventListener("visibilitychange", seen);
     return () => {
       query.removeEventListener("change", read);
+      document.removeEventListener("visibilitychange", seen);
       clearTimeout(timer);
     };
   });
@@ -37,7 +41,7 @@
 
   function arm(): void {
     clearTimeout(timer);
-    if (!held) timer = setTimeout(hide, TOAST_MS);
+    if (!held && !document.hidden) timer = setTimeout(hide, TOAST_MS);
   }
 
   function hold(on: boolean): void {

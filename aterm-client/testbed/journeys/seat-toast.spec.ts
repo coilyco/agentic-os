@@ -104,3 +104,21 @@ test("Dismiss clears it by keyboard, and Open still opens the seat", async ({ be
   await expect(bed.page.getByRole("heading", { name: SEATS.beetle.name, level: 1 })).toBeAttached();
   await expect(toast(bed)).toHaveCount(0);
 });
+
+// An app put away does not spend the toast, so it is up when Kai comes back.
+test("a backgrounded app does not spend the 8 seconds", async ({ bed }) => {
+  await raise(bed);
+  const setHidden = (hidden: boolean) =>
+    bed.page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await setHidden(true);
+  await bed.page.clock.runFor(20_000);
+  await setHidden(false);
+  await expect(toast(bed), "gone while the app was away").toBeVisible();
+  await bed.page.clock.runFor(7_000);
+  await expect(toast(bed)).toBeVisible();
+  await bed.page.clock.runFor(1_500);
+  await expect(toast(bed)).toHaveCount(0);
+});
