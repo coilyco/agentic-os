@@ -10,6 +10,13 @@ const history = [
   { id: "r1", kind: "reply", text: "A folded row breaks it.", complete: true, at: "2026-11-10T21:00:02Z" },
 ];
 const sendingRow = (bed: Bed) => bed.page.locator('[data-row^="sending-"]');
+// A seat that was working shows "queued" until it has been quiet a while on the page's
+// clock, so the clock keeps moving until the entry settles as unsent.
+const untilUnsent = (bed: Bed) =>
+  expect(async () => {
+    await bed.page.clock.fastForward(6_000);
+    await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent", { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
 const mine = (bed: Bed, words: string) => bed.page.locator(".transcript .turn.me").filter({ hasText: words });
 
 async function openTranscript(bed: Bed): Promise<void> {
@@ -54,7 +61,7 @@ test("a message the seat never takes stays visibly unsent, and a late prompt sti
   await expect(sendingRow(bed)).toHaveAttribute("data-state", "pending");
 
   await bed.page.clock.fastForward(31_000);
-  await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent");
+  await untilUnsent(bed);
   await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
   await expect(sendingRow(bed).getByRole("button", { name: "Dismiss" })).toBeVisible();
   await bed.step("unsent", { compare: false });
@@ -89,7 +96,7 @@ test("a multi-line send the seat never takes still warns", async ({ bed }) => {
   await openTranscript(bed);
   await sendAndLook(bed, lines);
   await bed.page.clock.fastForward(31_000);
-  await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent");
+  await untilUnsent(bed);
   await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
 });
 
@@ -98,6 +105,7 @@ test("an unsent entry can be dismissed", async ({ bed }) => {
   await openTranscript(bed);
   await sendAndLook(bed, "swallowed by a dialog");
   await bed.page.clock.fastForward(31_000);
+  await untilUnsent(bed);
   await sendingRow(bed).getByRole("button", { name: "Dismiss" }).click();
   await expect(sendingRow(bed)).toHaveCount(0);
 });
