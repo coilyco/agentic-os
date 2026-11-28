@@ -138,3 +138,106 @@ def test_update_with_nothing_staged_does_nothing(tmp_path: Path) -> None:
     done = _update(tmp_path)
 
     assert (done.returncode, done.stdout.strip()) == (0, "update: nothing staged")
+
+
+STUB = """#!/usr/bin/env bash
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+case "$1" in
+  build) echo "${TREEHOUSE_VERSION:-}" >>"$TREEHOUSE_STATE/builds"; [ ! -e "$root/aterm-client/broken" ] ;;
+  stage) mkdir -p "$TREEHOUSE_STATE/staged" && ditto "$FIXTURE_APP" "$TREEHOUSE_STATE/staged/Treehouse.app" ;;
+esac
+"""
+
+
+class Origin:
+    """A bare origin and the checkout refresh builds from, holding a stub script that logs each build."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        self.tmp = tmp_path
+        self.bare, self.work, self.repo = tmp_path / "origin.git", tmp_path / "author", tmp_path / "repo"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.bare)], check=True)
+        subprocess.run(["git", "clone", "-q", str(self.bare), str(self.work)], check=True, capture_output=True)
+        self.commit({"aterm-android/a": "1", "aterm-client/c": "1", "scripts/treehouse-mac.sh": STUB, "README": "1"})
+        subprocess.run(["git", "clone", "-q", str(self.bare), str(self.repo)], check=True)
+        self.app = _bundle(tmp_path / "fixture" / "Treehouse.app", "0.47.0")
+
+    def git(self, *args: str) -> None:
+        ident = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
+        subprocess.run(["git", "-C", str(self.work), *ident, *args], check=True, capture_output=True)
+
+    def commit(self, files: dict[str, str], tag: str = "") -> None:
+        for name, body in files.items():
+            (self.work / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / name).write_text(body, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x")
+        if tag:
+            self.git("tag", tag)
+        self.git("push", "-q", "--tags", "origin", "HEAD:main")
+
+    def refresh(self, verb: str = "refresh") -> subprocess.CompletedProcess[str]:
+        env = {
+            **os.environ,
+            "TREEHOUSE_REPO": str(self.repo),
+            "TREEHOUSE_STATE": str(self.tmp / "state"),
+            "TREEHOUSE_INSTALLED": str(self.tmp / "Applications" / "Treehouse.app"),
+            "TREEHOUSE_RELAUNCH": "0",
+            "FIXTURE_APP": str(self.app),
+        }
+        return subprocess.run(["bash", str(ROOT / "scripts" / "treehouse-mac.sh"), verb], capture_output=True, text=True, env=env, check=False)
+
+    def builds(self) -> list[str]:
+        log = self.tmp / "state" / "builds"
+        return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+def test_refresh_builds_when_the_app_source_or_release_moves_and_not_otherwise(tmp_path: Path) -> None:
+    origin = Origin(tmp_path)
+
+    first = origin.refresh()
+    assert first.returncode == 0, first.stderr
+    assert "refresh: built and staged" in first.stdout
+    assert origin.refresh().stdout.strip() == "refresh: current"
+    origin.commit({"README": "2"})
+    assert origin.refresh().stdout.strip() == "refresh: current"
+    origin.commit({"aterm-client/c": "2"})
+    assert "refresh: built and staged" in origin.refresh().stdout
+    origin.commit({"README": "3"}, tag="aterm-android-v0.47.0")
+    assert "refresh: built and staged" in origin.refresh().stdout
+    assert origin.builds() == ["", "", "0.47.0"]
+
+
+def test_a_failed_build_is_not_retried_until_the_source_changes(tmp_path: Path) -> None:
+    origin = Origin(tmp_path)
+    origin.commit({"aterm-client/broken": "1"})
+
+    assert origin.refresh().returncode != 0
+    skipped = origin.refresh()
+    assert (skipped.returncode, skipped.stdout.split(",")[0]) == (0, "refresh: skipped")
+    assert len(origin.builds()) == 1
+    origin.git("rm", "-q", "aterm-client/broken")
+    origin.commit({})
+    assert "refresh: built and staged" in origin.refresh().stdout
+    assert len(origin.builds()) == 2
+
+
+def test_a_held_refresh_lock_means_a_later_run(tmp_path: Path) -> None:
+    origin = Origin(tmp_path)
+    (tmp_path / "state" / "refresh.lock").mkdir(parents=True)
+
+    done = origin.refresh()
+
+    assert (done.returncode, done.stdout.strip()) == (75, "refresh: another refresh is running")
+    assert origin.builds() == []
+
+
+def test_keep_current_installs_what_refresh_staged_while_the_app_is_closed(tmp_path: Path) -> None:
+    origin = Origin(tmp_path)
+
+    done = origin.refresh("keep-current")
+
+    assert done.returncode == 0, done.stderr
+    assert "refresh: built and staged" in done.stdout
+    assert "update: installed" in done.stdout
+    assert (tmp_path / "Applications" / "Treehouse.app").is_dir()
