@@ -89,6 +89,19 @@ def test_a_failed_step_still_runs_the_rest_and_exits_nonzero(run) -> None:
     assert sent.count("---") == 1
 
 
+def test_a_held_uv_lock_is_its_own_outcome_and_not_a_failure(run, tmp_path: Path) -> None:
+    uv = tmp_path / "locked-uv"
+    uv.write_text('#!/bin/sh\necho "timeout=$UV_LOCK_TIMEOUT" > "' + str(tmp_path / "uv-env") + '"\n'
+                  'echo "error: Timeout (30s) when waiting for lock on cache" >&2\nexit 2\n')
+    uv.chmod(0o755)
+    result, calls, _ = run(HUGE, DISK_GUARD_UV=str(uv))
+    assert result.returncode == 0, result.stderr
+    assert "step=uv-cache lock-held" in result.stdout
+    assert not re.search(r"step=uv-cache .*reclaimed", result.stdout)
+    assert (tmp_path / "uv-env").read_text().strip() == "timeout=30", "a short lock timeout, never --force"
+    assert "pre_commit gc" in calls, "the rest still run"
+
+
 def test_a_missing_tool_is_skipped_and_a_missing_reporter_is_said(run) -> None:
     result, calls, sent = run(HUGE, DISK_GUARD_GO="/nonexistent/go", DISK_GUARD_ALERT_SENTRY_BIN="")
     assert result.returncode == 0

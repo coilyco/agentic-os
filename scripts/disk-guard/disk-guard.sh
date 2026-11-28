@@ -13,6 +13,9 @@ pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
 aos=${DISK_GUARD_AOS:-aos}
 # Caches no tool clears. Set to "" to keep them all.
 caches=${DISK_GUARD_CACHE_DIRS-"$HOME/Library/Caches/node-gyp $HOME/Library/Caches/pypoetry/artifacts $HOME/Library/Caches/grype/db/5"}
+# uv waits up to 300s for its cache lock, which a long-lived uvx holds, stalling the run.
+UV_LOCK_TIMEOUT=${DISK_GUARD_UV_LOCK_TIMEOUT:-30}
+export UV_LOCK_TIMEOUT
 dsn_file=${DISK_GUARD_SENTRY_DSN_FILE:-}
 reporter=${DISK_GUARD_ALERT_SENTRY_BIN:-}
 label=${DISK_GUARD_HOST:-$(hostname -s 2>/dev/null || echo host)}
@@ -46,7 +49,16 @@ step() {
         return 0
     fi
     start=$(free_kib)
-    if "$@" >/dev/null 2>&1; then status=ok; else status=failed; failed="$failed $name"; fi
+    if out=$("$@" 2>&1); then
+        status=ok
+    elif printf '%s' "$out" | grep -q 'when waiting for lock'; then
+        # A tool busy beside running seats is not a fault, and reclaimed nothing.
+        echo "$(stamp) step=$name lock-held, another process holds the cache"
+        return 0
+    else
+        status=failed
+        failed="$failed $name"
+    fi
     reclaimed=$(($(free_kib) - start))
     steps="$steps $name=$reclaimed"
     echo "$(stamp) step=$name $status reclaimed=${reclaimed} KiB"
@@ -54,7 +66,7 @@ step() {
 
 step docker-build-cache "$docker" builder prune -f
 step go-build-cache "$go" clean -cache
-# uv waits on its own lock, so this is safe beside seats running uvx.
+# Never --force, which prunes beside seats reading the cache.
 step uv-cache "$uv" cache prune
 step pip-cache "$pip" cache purge
 step pre-commit "$pre_commit" gc
