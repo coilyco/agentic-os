@@ -4,11 +4,12 @@
 
 <script lang="ts">
   import BrowserPane from "./BrowserPane.svelte";
+  import MediaViewer from "./MediaViewer.svelte";
   import MessagesPanel from "./MessagesPanel.svelte";
   import TerminalPane from "./TerminalPane.svelte";
   import ViewsPanel from "./ViewsPanel.svelte";
   import { onMount, tick } from "svelte";
-  import { app, layout, viewsFor } from "../lib/app.svelte";
+  import { app, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
   import type { PeerMessage, Session } from "../lib/protocol";
   import { escapeAnswered, escapeHides, openAfterPick } from "../lib/sheet";
   import type { SideTab } from "../lib/side-tab";
@@ -26,6 +27,8 @@
     onpick,
     onclose,
     focusMessage = null,
+    focusFile = null,
+    onpopout,
   }: {
     session: Session;
     messages: PeerMessage[];
@@ -41,6 +44,10 @@
     onclose?: () => void;
     /** A message the transcript pointed at. The Messages tab opens it. */
     focusMessage?: { id: string; n: number } | null;
+    /** A file the seat asked to put in front of Kai. The Files tab shows it (COI-3895). */
+    focusFile?: { id: string; n: number } | null;
+    /** Opens a file in the viewer over the seat. */
+    onpopout?: (id: string) => void;
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
@@ -88,8 +95,12 @@
   const viewCount = $derived(viewsFor(session.id).length);
   const browserLive = $derived(app.browsers[session.id]?.state === "live");
   const shellLive = $derived(terminalFor(app.terminals, session.id)?.exit === null);
+  const files = $derived(app.connection?.media ? mediaOf(session.id) : []);
+  const unseenFiles = $derived(unseenMedia(session.id));
   const tabs = $derived([
     { id: "messages" as const, label: "Messages", badge: messages.length ? String(messages.length) : "" },
+    // Only a seat that shared something has the tab, so a phone's strip keeps its four (COI-3865 makes the strip a dropdown).
+    ...(files.length > 0 || tab === "files" ? [{ id: "files" as const, label: "Files", badge: unseenFiles ? String(unseenFiles) : "" }] : []),
     { id: "views" as const, label: "Views", badge: viewCount ? String(viewCount) : "" },
     { id: "browser" as const, label: "Browser", badge: browserLive ? "live" : "" },
     { id: "terminal" as const, label: "Terminal", badge: shellLive ? "live" : "" },
@@ -102,7 +113,7 @@
   class="panel"
   data-open={open}
   data-reading={reading}
-  aria-label={`${session.identity}'s messages, views, browser, and terminal`}
+  aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
   onkeydown={escape}
 >
   {#if reading && !open}
@@ -111,7 +122,7 @@
     </button>
   {/if}
   <div class="head">
-    <div class="tabs" role="tablist" aria-orientation="horizontal" tabindex="-1" onkeydown={tablistKeys}>
+    <div class="tabs" data-count={tabs.length} role="tablist" aria-orientation="horizontal" tabindex="-1" onkeydown={tablistKeys}>
       {#each tabs as each (each.id)}
         <button
           role="tab"
@@ -140,6 +151,12 @@
   <div id="side-panel" class="content" data-tab={tab} role="tabpanel" aria-labelledby={`side-tab-${tab}`} tabindex="-1">
     {#if tab === "messages"}
       <MessagesPanel {messages} {selfRole} {colorOf} focus={focusMessage} />
+    {:else if tab === "files"}
+      {#if app.connection?.media}
+        <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} {onpopout} />
+      {:else}
+        <p class="empty">This host does not share files.</p>
+      {/if}
     {:else if tab === "views"}
       <ViewsPanel {session} />
     {:else if tab === "browser"}
@@ -156,6 +173,10 @@
   .tabs { display: flex; flex: 1; min-width: 0; gap: 0; padding: 8px 8px 0; overflow-x: auto; }
   [role="tab"] { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand); }
+  /* Five tabs fit the panel's own width only a little tighter, until COI-3865 makes the strip a dropdown. */
+  .tabs[data-count="5"] [role="tab"] { padding: 0 6px; font-size: 14px; }
+  .tabs[data-count="5"] { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .tabs[data-count="5"]:has([role="tab"]:last-child[aria-selected="true"]) { mask-image: none; }
   .badge { font-family: var(--font-body); font-weight: 600; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--text-soft); }
   .badge[data-live="true"] { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
   .hide { flex: none; align-self: center; width: 44px; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--text-soft); }
@@ -163,6 +184,8 @@
   .hide:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .content { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; }
   .content[data-tab="terminal"] { padding: 0; overflow: hidden; }
+  .content[data-tab="files"] { overflow: hidden; padding-top: 0; padding-bottom: 0; }
+  .empty { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   @media (max-width: 480px) {
     .tabs { gap: 0; padding: 4px 4px 0; }
     [role="tab"] { padding: 0 6px; font-size: 14px; }

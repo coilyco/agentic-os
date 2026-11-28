@@ -101,6 +101,8 @@ export const app = $state({
   staged: {} as Record<string, StagedLine>,
   /** A stage for the seat on screen asks its Terminal tab forward, once. */
   stageFocus: null as { seat: string; n: number } | null,
+  /** The file each seat last asked to bring up, until its panel shows it (COI-3895). */
+  mediaFocus: {} as Record<string, { id: string; n: number }>,
   launches: {} as Record<string, { state: LaunchState; text: string }>,
   /** Sessions that finished a turn while you were looking at another one. */
   unseen: {} as Record<string, boolean>,
@@ -530,6 +532,7 @@ function resetAttached(): void {
   app.pageOpen = null;
   app.media = {};
   app.mediaSeen = {};
+  app.mediaFocus = {};
   app.views = {};
   app.browsers = {};
   app.terminals = [];
@@ -575,7 +578,10 @@ function attach(host: Host, connection: HostConnection): void {
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded });
     }
     else if (event.type === "artifact_closed") delete app.artifacts[event.id];
-    else if (event.type === "media") app.media[event.item.session] = addToShelf(app.media[event.item.session] ?? [], event.item);
+    else if (event.type === "media") {
+      app.media[event.item.session] = addToShelf(app.media[event.item.session] ?? [], event.item);
+      if (event.focus) focusMedia(event.item.session, event.item.id);
+    } else if (event.type === "media_focus") focusMedia(event.session, event.id);
     else if (event.type === "media_closed") app.media[event.session] = removeFromShelf(app.media[event.session] ?? [], event.id);
     else if (event.type === "view") app.views[event.view.id] = event.view;
     else if (event.type === "view_update") {
@@ -988,6 +994,19 @@ export function placeNow(): Place {
 export const mediaOf = (sessionId: string): MediaItem[] => app.media[sessionId] ?? [];
 
 export const unseenMedia = (sessionId: string): number => unseenCount(mediaOf(sessionId), app.mediaSeen[sessionId]);
+
+let nextMediaFocus = 0;
+
+/** A seat asked to bring up one of its files. One it never shared is ignored. */
+function focusMedia(sessionId: string, id: string): void {
+  if (!mediaOf(sessionId).some((item) => item.id === id)) return;
+  app.mediaFocus[sessionId] = { id, n: ++nextMediaFocus };
+}
+
+/** The seat's panel put the file on screen, so the ask is spent. */
+export function mediaFocused(sessionId: string): void {
+  delete app.mediaFocus[sessionId];
+}
 
 /** The person has looked at everything the seat has shared so far. */
 export function markMediaSeen(sessionId: string): void {

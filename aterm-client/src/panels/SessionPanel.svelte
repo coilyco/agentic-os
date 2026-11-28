@@ -20,7 +20,7 @@
   import { viewChoice } from "../lib/view-choice.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksShownOn, colorOf, setSigningIn, layout, markMediaSeen, mediaOf, messagesFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
+  import { app, asksShownOn, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -221,6 +221,27 @@
     sideOpen = true;
     raised = true;
   });
+  // A file the seat asked to put in front of Kai opens the Files tab on it, beside the seat or as the sheet (COI-3895).
+  // Below the split a question keeps the sheet down, so the file comes up above the card instead.
+  let focusFile = $state<{ id: string; n: number } | null>(null);
+  let glanceFor = $state<string | null>(null);
+  $effect(() => {
+    const wanted = app.mediaFocus[session.id];
+    if (!wanted) return;
+    untrack(() => {
+      focusFile = wanted;
+      glanceFor = null;
+      side = "files";
+      sideOpen = true;
+      if (!dialogOpen) raised = true;
+      mediaFocused(session.id);
+    });
+  });
+  // The glance belongs to the first question the seat asks with that file up, and goes with it.
+  $effect(() => {
+    if (focusFile && ask && glanceFor === null) glanceFor = ask.id;
+  });
+  const glance = $derived(!split && !!ask && ask.id === glanceFor && !!focusFile && shared.some((item) => item.id === focusFile?.id));
   // A command a seat staged for this seat brings its shell forward (COI-3306).
   $effect(() => {
     if (app.stageFocus?.seat !== session.id) return;
@@ -481,7 +502,12 @@
             {#if ask}
               {@const asked = choiceFromAsk(ask)}
               {#key ask.id}
-                <div class="overlay" data-card="daemon">
+                <div class="overlay" data-card="daemon" data-glance={glance}>
+                  {#if glance && app.connection?.media}
+                    <div class="glance">
+                      <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+                    </div>
+                  {/if}
                   <ChoiceCard
                     choice={asked}
                     memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
@@ -602,7 +628,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} onpopout={(id) => { viewFrom = id; viewing = true; }} />
     {/if}
   </div>
 </section>
@@ -638,6 +664,11 @@
   .input-notice button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; text-align: center; color: var(--muted); pointer-events: none; }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
+  /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
+  .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }
+  /* The question keeps its height and the file gives way, down to a picture still worth looking at. */
+  .glance { flex: 0 1 auto; height: clamp(140px, 38vh, 340px); min-height: 112px; display: flex; flex-direction: column; padding: 0 12px; }
+  .overlay[data-glance="true"] > :global(:not(.glance)) { flex-shrink: 0; }
   .body { --side: 360px; --strip: calc(44px + var(--bottom-clear)); flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
   .body.wide { --side: minmax(360px, 50%); }
   .body.away { grid-template-columns: minmax(0, 1fr); }
