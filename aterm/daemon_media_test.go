@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -307,8 +308,10 @@ func TestTheSeatByteCapEvictsTheOldestToMakeRoom(t *testing.T) {
 	if kept := r.seat.mediaItems(); len(kept) != 2 || kept[0].ID != ids[2] || kept[1].ID != ids[3] {
 		t.Fatalf("1000 bytes holds the last two 400 byte items: %+v", kept)
 	}
-	if entries, _ := os.ReadDir(filepath.Join(r.root, imageDirName(r.seat))); len(entries) != 2 {
-		t.Fatalf("an evicted copy is removed from disk: %v", entries)
+	entries, _ := os.ReadDir(filepath.Join(r.root, imageDirName(r.seat)))
+	copies := slices.DeleteFunc(entries, func(e os.DirEntry) bool { return e.Name() == mediaIndexFile })
+	if len(copies) != 2 {
+		t.Fatalf("an evicted copy is removed from disk, beside the index: %v", entries)
 	}
 }
 
@@ -347,41 +350,61 @@ func TestOnlyTheSeatsOwnTokenCanShow(t *testing.T) {
 	}
 }
 
-func TestEndingTheSeatRemovesItsFilesAndTellsSubscribers(t *testing.T) {
+func TestAnEndedSeatsFilesStayOpenableUnderItsName(t *testing.T) {
 	r := newMediaRig(t)
 	watcher := r.watcher()
-	var ids []string
-	for i := 0; i < 3; i++ {
-		reply, err := r.show(r.write(fmt.Sprintf("e%d.png", i), imageBytes(pngMagic, 64)), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, reply.MediaID)
+	data := imageBytes(pngMagic, 64)
+	reply, err := r.show(r.write("kept.png", data), "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	dir := filepath.Join(r.root, imageDirName(r.seat))
-	if _, err := os.Stat(dir); err != nil {
-		t.Fatalf("the seat's directory exists while it lives: %v", err)
-	}
+	nextFrame(t, watcher, "media")
 	r.seat.end()
 	select {
 	case <-r.seat.forgotten:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the seat did not end")
 	}
-	seen := map[string]bool{}
-	for range ids {
-		seen[nextFrame(t, watcher, "media_closed").MediaID] = true
-	}
-	for _, id := range ids {
-		if !seen[id] {
-			t.Fatalf("subscribers should be told %s is gone: %v", id, seen)
+	select {
+	case f := <-readAhead(watcher):
+		if f.Type == "media_closed" {
+			t.Fatalf("an ended seat's file is kept, not closed: %+v", f)
 		}
+	case <-time.After(300 * time.Millisecond):
 	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Fatalf("ending the seat removes its directory: %v", err)
+	late := r.watcher()
+	if f := nextFrame(t, late, "media"); f.Session != "scientist-evie" || f.Media.ID != reply.MediaID {
+		t.Fatalf("a late subscriber is replayed the ended seat's file under its name: %+v", f)
+	}
+	if got := r.read(late, reply.MediaID, 1<<20); string(got) != string(data) {
+		t.Fatal("the ended seat's file still reads back whole")
 	}
 	if _, _, err := r.seat.keepMedia(r.root, nil, "file", "x", "x"); err == nil {
 		t.Fatal("an ended seat refuses later shows")
+	}
+}
+
+func TestEndedFilesExpireAndTheHostCapEvictsTheOldest(t *testing.T) {
+	r := newMediaRig(t)
+	oldCap := maxEndedMediaBytes
+	maxEndedMediaBytes = 100
+	t.Cleanup(func() { maxEndedMediaBytes = oldCap })
+	first, _ := r.show(r.write("a.png", imageBytes(pngMagic, 64)), "")
+	second, _ := r.show(r.write("b.png", imageBytes(pngMagic, 64)), "")
+	watcher := r.watcher()
+	r.d.dropMedia(r.seat)
+	if f := nextFrame(t, watcher, "media_closed"); f.MediaID != first.MediaID {
+		t.Fatalf("past the host cap the oldest goes first: %+v", f)
+	}
+	if _, ok := r.d.findMedia(second.MediaID); !ok {
+		t.Fatal("the newer file fits and stays")
+	}
+	r.d.trimEndedMedia(time.Now().Add(endedMediaKeep + time.Minute))
+	if f := nextFrame(t, watcher, "media_closed"); f.MediaID != second.MediaID {
+		t.Fatalf("past the keep the rest goes: %+v", f)
+	}
+	if _, err := os.Stat(filepath.Join(r.root, imageDirName(r.seat))); !os.IsNotExist(err) {
+		t.Fatalf("an expired ring's directory is removed: %v", err)
 	}
 }
 
@@ -458,17 +481,44 @@ func TestWelcomeOffersMediaWithARoot(t *testing.T) {
 	t.Fatalf("the welcome should offer %s: %v", mediaFeature, welcome.Features)
 }
 
-func TestSweepMediaRemovesWhatAnEarlierDaemonLeft(t *testing.T) {
+func TestARestartRebuildsLiveAndEndedRingsAndRemovesWhatNoIndexNames(t *testing.T) {
 	r := newMediaRig(t)
-	stale := filepath.Join(r.root, "old-seat-1", "deadbeef")
-	if err := os.MkdirAll(filepath.Dir(stale), 0o700); err != nil {
+	data := imageBytes(pngMagic, 64)
+	live, err := r.show(r.write("live.png", data), "")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(stale, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
+	dir := filepath.Join(r.root, imageDirName(r.seat))
+	stray := filepath.Join(dir, "deadbeef")
+	_ = os.WriteFile(stray, []byte("x"), 0o600)
+	junk := filepath.Join(r.root, "old-seat-1", "cafe")
+	_ = os.MkdirAll(filepath.Dir(junk), 0o700)
+	_ = os.WriteFile(junk, []byte("x"), 0o600)
+	gone := filepath.Join(r.root, "gone-seat-2")
+	_ = os.MkdirAll(gone, 0o700)
+	_ = os.WriteFile(filepath.Join(gone, "feedface"), data, 0o600)
+	writeMediaIndex(gone, mediaIndex{Session: "frontend-eng-imp", Started: time.Unix(2, 0), Items: []mediaView{{ID: "feedface", Name: "g.png", Mime: "image/png", Kind: "image", Size: int64(len(data)), At: time.Now()}}})
+
+	restarted := newDaemon(func(string, ...any) {})
+	restarted.mediaRoot = r.root
+	restarted.sessions[r.seat.name] = r.seat
+	r.seat.mediaMu.Lock()
+	r.seat.media, r.seat.mediaBytes = nil, 0
+	r.seat.mediaMu.Unlock()
+	restarted.restoreMedia(time.Now())
+
+	if items := r.seat.mediaItems(); len(items) != 1 || items[0].ID != live.MediaID {
+		t.Fatalf("an adopted seat gets its ring back: %+v", items)
 	}
-	r.d.sweepMedia()
-	if entries, _ := os.ReadDir(r.root); len(entries) != 0 {
-		t.Fatalf("a restart sweeps every kept file, since the ring is memory only: %v", entries)
+	if item, ok := restarted.findMedia("feedface"); !ok || item.Name != "g.png" {
+		t.Fatalf("a gone seat's ring comes back as ended: %+v, %v", item, ok)
+	}
+	if kept := restarted.endedMediaItems(); len(kept) != 1 || kept[0].session != "frontend-eng-imp" {
+		t.Fatalf("it is listed under its own session: %+v", kept)
+	}
+	for _, path := range []string{stray, filepath.Dir(junk)} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("%s is named by no index and goes: %v", path, err)
+		}
 	}
 }
