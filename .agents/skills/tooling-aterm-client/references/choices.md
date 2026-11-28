@@ -34,6 +34,11 @@ The composer types raw keys, so any select menu on the screen would take its tex
 
 Screen reading is per harness and breaks when a harness redraws its menu differently. Kai chose `ask_choice`: a tool on the daemon's MCP server that any seat can call. The daemon broadcasts an `ask` frame, the client answers with the picked indexes and any typed text, and an `asked` frame closes the card everywhere. An ask outranks a screen menu in the same seat, and because it is a daemon event it can flag a seat you are not viewing. The frame shape in `daemon-host.ts` is the one proposed to eng-platform, and the daemon's version wins.
 
+## Where a daemon card sits (COI-3865)
+
+* **Beside the seat** (over 1000px), an `ask` card is pinned atop the side panel, above whichever tab is showing, and opens the panel once per question. The terminal is uncovered, so a file the seat focused stays in view in the Files tab under it ([media.md](media.md)). The card grows to the panel's height and scrolls inside it when long, and the tab below keeps 160px. A screen menu, a sign-in card and a harness dialog stay over the terminal, since their keys go to it.
+* **Below the split** the card stays over the terminal's foot, with a focused file above it (COI-3895).
+
 ## A worker's question on the director's card
 
 A worker that needs Kai calls `send_user_question`, shaped like `ask_choice`, instead of messaging the director (COI-3241). The daemon sends the same `ask` frame with `relay` and `card_seat` added. `session` and `from` still name the asking worker, so its row stays marked as asking. `card_seat` names the session whose pane shows the card. The daemon stamps it, and a caller cannot set it.

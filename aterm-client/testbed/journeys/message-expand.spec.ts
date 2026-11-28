@@ -14,7 +14,8 @@ async function openMessages(bed: Bed, desktop: boolean) {
   const { page } = bed;
   if (desktop) {
     const toggle = page.getByRole("button", { name: /side panel/i }).first();
-    if (await toggle.isVisible()) await toggle.click();
+    // A question opens the panel beside the seat itself (COI-3865).
+    if ((await toggle.isVisible()) && (await page.locator("aside.panel").count()) === 0) await toggle.click();
   }
   await page.getByRole("tab", { name: /^Messages/ }).click();
 }

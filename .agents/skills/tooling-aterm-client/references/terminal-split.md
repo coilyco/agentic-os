@@ -30,6 +30,11 @@ The split handle is a window splitter. Drag, Left and Right (Shift for larger st
 
 `?terminals=` picks one: `ok`, `early` (reply before the list), `off` (no channel), `refuse`, `silent` (never answers), `mute` (no first list), `locked` (typing refused). They script COI-2498's frame, with the list ahead of the `spawned` reply and the exit.
 
+## When the tabs do not fit (COI-3865)
+
+* **A badge sits on its tab's corner** at every width, a count as a small bubble and "live" as a dot still in the accessible name, so the four usual tabs fit the panel's own 360px and a 320px phone.
+* **The strip folds into one menu button** only when its tabs would overflow, as with five tabs in a panel dragged narrow. The button names the tab showing, and its menu lists every tab with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open. A hidden copy of the strip is measured on every resize, font load and tab change, so the strip comes back as soon as it fits.
+
 ## Closing the panel and its page (COI-3820)
 
 Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the seat, only the header's Side panel button closed it.
