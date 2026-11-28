@@ -32,14 +32,33 @@ changed() {
   [ -n "$(git log --no-merges --format=%h -n1 "$prev..HEAD" -- "${WATCHED_PATHS[@]}")" ]
 }
 
-# plan: from EVENT_NAME and DRY_RUN, decide whether to build and whether to publish.
-# Only a changed schedule day or a non-dry dispatch publishes, per android.md.
+# released_today TAG: exit 0 when TAG's release was created on today's Pacific date.
+# No release, or no gh answer, reads as not today, so a doubt builds rather than skips.
+released_today() {
+  local tag="${1:-}" repo="${GITHUB_REPOSITORY:-}" created day
+  [ -n "$tag" ] && [ -n "$repo" ] || return 1
+  created=$(gh release view "$tag" --repo "$repo" --json createdAt --jq '.createdAt | fromdateiso8601' 2>/dev/null) || return 1
+  case "$created" in '' | *[!0-9]*) return 1 ;; esac
+  day=$(TZ=America/Los_Angeles date -d "@$created" +%F 2>/dev/null || TZ=America/Los_Angeles date -r "$created" +%F)
+  [ "$day" = "$(TZ=America/Los_Angeles date +%F)" ]
+}
+
+# plan: from EVENT_NAME, DAILY and DRY_RUN, decide whether to build and to publish.
+# Daily runs (schedule, or dispatch with daily=true) follow android.md.
 plan() {
   local event="${EVENT_NAME:?EVENT_NAME is required}" prev build publish stable=false
   prev=$(previous_tag || true)
+  if [ "$event" = workflow_dispatch ] && [ "${DAILY:-false}" = true ]; then event=daily; fi
   case "$event" in
-    schedule)
-      if changed "$prev"; then build=true publish=true; else build=false publish=false; fi
+    schedule | daily)
+      if ! changed "$prev"; then
+        build=false publish=false
+      elif released_today "$prev"; then
+        echo "$prev was released today, Pacific, so this daily run skips"
+        build=false publish=false
+      else
+        build=true publish=true
+      fi
       ;;
     workflow_dispatch)
       build=true
@@ -50,7 +69,7 @@ plan() {
     *) build=true publish=false ;;
   esac
   # A stable run is a schedule or a dispatch, dry or not. It also builds the Play bundle.
-  case "$event" in schedule | workflow_dispatch) stable=$build ;; esac
+  case "$event" in schedule | daily | workflow_dispatch) stable=$build ;; esac
   echo "event=$event previous_tag=${prev:-none} build=$build publish=$publish stable=$stable"
   if [ -n "${GITHUB_OUTPUT:-}" ]; then
     printf 'build=%s\npublish=%s\nstable=%s\nprevious_tag=%s\n' "$build" "$publish" "$stable" "$prev" >>"$GITHUB_OUTPUT"
