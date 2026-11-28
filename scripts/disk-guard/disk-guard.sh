@@ -13,10 +13,10 @@ uv=${DISK_GUARD_UV:-uv}
 pip=${DISK_GUARD_PIP:-pip3}
 pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
 aos=${DISK_GUARD_AOS:-aos}
-lsof=${DISK_GUARD_LSOF:-lsof}
 # A killed Chrome leaves its ~1.4G app clone here (COI-3498), as in chrome-clone-gc.
 clone_dir=${DISK_GUARD_CHROME_CLONE_DIR:-$(dirname "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /nonexistent/T)")/X/com.google.Chrome.code_sign_clone}
 clone_min_age=${DISK_GUARD_CHROME_CLONE_MIN_AGE:-60}
+chrome_process=${DISK_GUARD_CHROME_PROCESS:-Google Chrome}
 # Caches no tool clears. Set to "" to keep them all.
 caches=${DISK_GUARD_CACHE_DIRS-"$HOME/Library/Caches/node-gyp $HOME/Library/Caches/pypoetry/artifacts $HOME/Library/Caches/grype/db/5"}
 # uv waits up to 300s for its cache lock, which a long-lived uvx holds, stalling the run.
@@ -78,14 +78,35 @@ step pip-cache "$pip" cache purge
 step pre-commit "$pre_commit" gc
 # aos keeps a live, recent or unpushed shadow (docs/native-shadow.md).
 step dead-shadows "$aos" _native-shadow --reap
-# A clone is removed only when old and no process holds a file in it. lsof exits 1 with
-# no output for an unheld dir, and anything else keeps the clone.
-if [ -d "$clone_dir" ] && command -v "$lsof" >/dev/null 2>&1; then
+# chrome_starts prints each running browser's start, epoch seconds, one per line. -x keeps
+# out its helpers. A test sets DISK_GUARD_CHROME_STARTS_CMD instead.
+chrome_starts() {
+    for pid in $(pgrep -x "$chrome_process" 2>/dev/null); do
+        lstart=$(ps -o lstart= -p "$pid" 2>/dev/null | xargs)
+        [ -n "$lstart" ] && date -j -f '%a %b %d %T %Y' "$lstart" +%s 2>/dev/null
+    done
+    return 0
+}
+starts_cmd=${DISK_GUARD_CHROME_STARTS_CMD:-chrome_starts}
+
+# Keep a clone under clone_min_age minutes old, or one a browser started 20 minutes before
+# to 1 minute after. lsof cannot tell, since every clone hardlinks one binary (COI-3921).
+if [ -d "$clone_dir" ]; then
     start=$(free_kib)
     reaped=0
-    for clone in $(find "$clone_dir" -mindepth 1 -maxdepth 1 -type d -name 'code_sign_clone.*' -mmin +"$clone_min_age" 2>/dev/null); do
-        if holders=$("$lsof" -t +D "$clone" 2>/dev/null); then continue; fi
-        [ -z "$holders" ] || continue
+    starts=$($starts_cmd)
+    now=$(date +%s)
+    for clone in $(find "$clone_dir" -mindepth 1 -maxdepth 1 -type d -name 'code_sign_clone.*' 2>/dev/null); do
+        mtime=$(stat -f %m "$clone" 2>/dev/null || stat -c %Y "$clone" 2>/dev/null) || continue
+        [ $((now - mtime)) -ge $((clone_min_age * 60)) ] || continue
+        backed=no
+        for started in $starts; do
+            if [ "$started" -ge $((mtime - 1200)) ] && [ "$started" -le $((mtime + 60)) ]; then
+                backed=yes
+                break
+            fi
+        done
+        [ "$backed" = no ] || continue
         rm -rf "$clone" && reaped=$((reaped + 1))
     done
     reclaimed=$(($(free_kib) - start))
