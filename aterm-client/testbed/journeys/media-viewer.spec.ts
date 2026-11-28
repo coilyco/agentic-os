@@ -20,7 +20,7 @@ test("a seat that shared nothing has no chip", async ({ bed }) => {
 test("a shared image says so, opens in a viewer, and the chip is spent once it has been seen", async ({ bed, browserName }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, frame(1));
-  await expect(chip(bed)).toContainText("Imp-Dragonfly shared 1 file, 1 new");
+  await expect(chip(bed)).toHaveAccessibleName(/^Imp-Dragonfly shared 1 file, 1 new/);
   await chip(bed).click();
   await expect(viewer(bed)).toBeVisible();
   const image = viewer(bed).getByRole("img", { name: "frame1.png" });
@@ -32,7 +32,7 @@ test("a shared image says so, opens in a viewer, and the chip is spent once it h
   await expect(viewer(bed)).toHaveCount(0);
   // Safari does not focus a button on a click, so there is nothing to return to.
   if (browserName === "chromium") await expect(chip(bed), "focus returns to where it was").toBeFocused();
-  await expect(chip(bed)).not.toContainText("new");
+  await expect(chip(bed)).not.toHaveAccessibleName(/new/);
 });
 
 test("several frames read as a sequence, and the view follows the newest until the person steps back", async ({ bed }) => {
@@ -40,7 +40,7 @@ test("several frames read as a sequence, and the view follows the newest until t
   bed.mock.shareMedia(imp, frame(1));
   bed.mock.shareMedia(imp, frame(2));
   bed.mock.shareMedia(imp, frame(3));
-  await expect(chip(bed)).toContainText("shared 3 files, 3 new");
+  await expect(chip(bed)).toHaveAccessibleName(/shared 3 files, 3 new/);
   await chip(bed).click();
   await expect(viewer(bed)).toContainText("3 of 3");
   await expect(viewer(bed).getByRole("button", { name: "Next file" })).toBeDisabled();

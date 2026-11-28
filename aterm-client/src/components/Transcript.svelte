@@ -393,7 +393,7 @@
 
 <style>
   .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); }
-  .feed { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+  .feed { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
@@ -418,10 +418,10 @@
   .earlier { flex: none; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   .earlier:disabled { opacity: 0.6; }
   .earlier:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .jump { position: absolute; right: 12px; bottom: 44px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
+  .jump { position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
   .jump:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* A phone has no Find in its bar, so search sits bottom right, clear of the screen's Wrap and Aa corner. */
-  .open-search { display: none; position: absolute; right: 12px; bottom: 44px; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .open-search { display: none; position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .open-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
     .open-search { display: inline-flex; }
