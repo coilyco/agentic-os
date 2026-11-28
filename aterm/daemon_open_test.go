@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -306,5 +307,91 @@ func TestASeatIsToldTheSocketItsDaemonListensOnAndNoOtherDaemonsReplacesIt(t *te
 	want := []string{"A=1", "ATERM_DAEMON_SOCKET=/run/test-daemon/d.sock"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestOpenShowsOneImageFocusedAndFallsBackToNative(t *testing.T) {
+	dir := t.TempDir()
+	png := filepath.Join(dir, "x.png")
+	text := filepath.Join(dir, "x.txt")
+	if err := os.WriteFile(png, imageBytes(pngMagic, 64), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(text, []byte("not an image"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	type call struct{ shown, native []string }
+	run := func(args []string, taken int, showErr error) (call, error) {
+		var c call
+		err := runOpen(args, openDeps{
+			ask:    func(string) (int, error) { t.Fatal("an image never goes through open_url"); return 0, nil },
+			show:   func(path string) (int, error) { c.shown = append(c.shown, path); return taken, showErr },
+			native: func(a []string) error { c.native = a; return nil },
+		})
+		return c, err
+	}
+	for _, arg := range []string{png, "file://" + png, "file://localhost" + png} {
+		if c, err := run([]string{arg}, 1, nil); err != nil || c.native != nil || !slices.Equal(c.shown, []string{png}) {
+			t.Fatalf("%s is shown and Preview stays shut: %+v, %v", arg, c, err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		taken int
+		err   error
+	}{
+		"no client":     {0, nil},
+		"old daemon":    {0, errors.New("the running aterm daemon predates media_show")},
+		"outside roots": {0, withReason(reasonBadPath, errors.New("the file must be under this seat's working directory"))},
+	} {
+		if c, err := run([]string{png}, tc.taken, tc.err); err != nil || !slices.Equal(c.native, []string{png}) {
+			t.Fatalf("%s falls back to the native viewer with the argument untouched: %+v, %v", name, c, err)
+		}
+	}
+	for _, args := range [][]string{{text}, {dir}, {filepath.Join(dir, "missing.png")}, {"file://elsewhere" + png}, {"-a", "Preview", png}} {
+		if c, err := run(args, 1, nil); err != nil || c.shown != nil || !slices.Equal(c.native, args) {
+			t.Fatalf("%v is not one image, so the native opener gets it unchanged: %+v, %v", args, c, err)
+		}
+	}
+	if c, err := run([]string{png}, 0, withReason(reasonTooMany, errors.New("too often"))); err == nil || c.native != nil {
+		t.Fatalf("a seat refused for showing too often must not open the native viewer: %+v, %v", c, err)
+	}
+}
+
+func TestOpenAnImageReachesARealSubscriberFocusedOrElseNative(t *testing.T) {
+	r := newOpenRig(t)
+	// The rig's seat runs from /, so its one file root is the scratchpad parent.
+	parent := filepath.Join("/tmp", "claude-"+strconv.Itoa(os.Getuid()))
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(parent, "aterm-open-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	png := filepath.Join(dir, "x.png")
+	if err := os.WriteFile(png, imageBytes(pngMagic, 64), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(sessionTokenEnv, r.token)
+	var native []string
+	deps := openDeps{ask: askDaemonToOpen, show: showImageToOpen, native: func(a []string) error { native = a; return nil }}
+	if err := runOpen([]string{png}, deps); err != nil || !slices.Equal(native, []string{png}) {
+		t.Fatalf("no client is showing media, so the native viewer opens: %v, %v", native, err)
+	}
+	w := dialTest(t)
+	if _, err := w.c.request(frame{Type: "subscribe", Channel: "media"}); err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+	nextFrame(t, w.c, "media")
+	native = nil
+	if err := runOpen([]string{png}, deps); err != nil || native != nil {
+		t.Fatalf("a client took it, so no native viewer: %v, %v", native, err)
+	}
+	if pushed := nextFrame(t, w.c, "media"); !pushed.Focus || pushed.Session != "scientist-evie" || pushed.Media == nil || pushed.Media.Kind != "image" {
+		t.Fatalf("the client gets the image focused: %+v", pushed)
+	}
+	if _, err := focusMedia("evicted-or-never"); err == nil || !strings.Contains(err.Error(), "no shared file") {
+		t.Fatalf("an unknown id is media_unknown: %v", err)
 	}
 }

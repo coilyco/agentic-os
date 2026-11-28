@@ -522,3 +522,99 @@ func TestARestartRebuildsLiveAndEndedRingsAndRemovesWhatNoIndexNames(t *testing.
 		}
 	}
 }
+
+func TestAFocusedShowPushesFocusAndAReplayNeverDoes(t *testing.T) {
+	r := newMediaRig(t)
+	w := r.watcher()
+	path := r.write("f.png", imageBytes(pngMagic, 64))
+	if _, err := r.client(peerStanding{pids: []int{os.Getpid()}}).request(frame{Type: "media_show", Token: r.seat.token, Path: path, Focus: true}); err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	if pushed := nextFrame(t, w, "media"); !pushed.Focus {
+		t.Fatalf("a focused show pushes focus: %+v", pushed)
+	}
+	if _, err := r.show(path, ""); err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	if pushed := nextFrame(t, w, "media"); pushed.Focus {
+		t.Fatalf("a plain show pushes no focus: %+v", pushed)
+	}
+	late := r.client(peerStanding{pids: []int{os.Getpid()}})
+	if _, err := late.request(frame{Type: "subscribe", Channel: "media"}); err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if replayed := nextFrame(t, late, "media"); replayed.Focus {
+			t.Fatalf("a replay never carries focus, so a reconnect never moves the view: %+v", replayed)
+		}
+	}
+}
+
+func TestMediaFocusReachesSubscribersForTheSeatsOwnLiveItemOnly(t *testing.T) {
+	r := newMediaRig(t)
+	maxMediaItems = 2
+	t.Cleanup(func() { maxMediaItems = 32 })
+	path := r.write("f.png", imageBytes(pngMagic, 64))
+	first, err := r.show(path, "")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	asker := r.client(peerStanding{pids: []int{os.Getpid()}})
+	focus := func(id string) (frame, error) {
+		return asker.request(frame{Type: "media_focus", Token: r.seat.token, MediaID: id})
+	}
+	if reply, err := focus(first.MediaID); err != nil || reply.Type != "media_focused" || reply.Delivered != 0 || reply.Session != r.seat.name {
+		t.Fatalf("no subscriber yet, so none took it: %+v, %v", reply, err)
+	}
+	w := r.watcher()
+	nextFrame(t, w, "media")
+	reply, err := focus(first.MediaID)
+	if err != nil || reply.Delivered != 1 || reply.MediaID != first.MediaID {
+		t.Fatalf("one subscriber took it: %+v, %v", reply, err)
+	}
+	if pushed := nextFrame(t, w, "media_focus"); pushed.MediaID != first.MediaID || pushed.Session != r.seat.name {
+		t.Fatalf("%+v", pushed)
+	}
+	for _, id := range []string{"", "nope"} {
+		if reply, err := focus(id); err == nil || reply.Reason != reasonMediaUnknown {
+			t.Fatalf("%q is media_unknown: %+v, %v", id, reply, err)
+		}
+	}
+	if reply, err := asker.request(frame{Type: "media_focus", Token: "not-a-token", MediaID: first.MediaID}); err == nil || reply.Code != exitUsage {
+		t.Fatalf("only a live seat's token may focus: %+v, %v", reply, err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := r.show(path, ""); err != nil {
+			t.Fatalf("show: %v", err)
+		}
+	}
+	if reply, err := focus(first.MediaID); err == nil || reply.Reason != reasonMediaUnknown {
+		t.Fatalf("an evicted id is media_unknown: %+v, %v", reply, err)
+	}
+}
+
+func TestMediaFocusSpendsTheShowWindow(t *testing.T) {
+	r := newMediaRig(t)
+	path := r.write("f.png", imageBytes(pngMagic, 64))
+	shown, err := r.show(path, "")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	asker := r.client(peerStanding{pids: []int{os.Getpid()}})
+	for i := 1; i < maxShowsPerWindow; i++ {
+		if _, err := asker.request(frame{Type: "media_focus", Token: r.seat.token, MediaID: shown.MediaID}); err != nil {
+			t.Fatalf("focus %d should be allowed: %v", i, err)
+		}
+	}
+	if reply, err := r.show(path, ""); err == nil || reply.Reason != reasonTooMany {
+		t.Fatalf("focuses and shows share one window: %+v, %v", reply, err)
+	}
+}
+
+func TestWelcomeOffersMediaFocusWithMedia(t *testing.T) {
+	r := newMediaRig(t)
+	welcome := nextFrame(t, pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}}), "welcome")
+	if !slices.Contains(welcome.Features, mediaFocusFeature) {
+		t.Fatalf("the welcome should offer %s: %v", mediaFocusFeature, welcome.Features)
+	}
+}
