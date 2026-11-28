@@ -243,6 +243,7 @@ func (s *ptySession) keepMedia(root string, src *os.File, kind, mime, name strin
 		_ = os.Remove(oldest.path)
 		evicted = append(evicted, oldest)
 	}
+	s.writeIndexLocked(root)
 	return item, evicted, nil
 }
 
@@ -253,8 +254,8 @@ func (s *ptySession) mediaItems() []mediaItem {
 	return slices.Clone(s.media)
 }
 
-// dropMedia removes the seat's directory, refuses later shows, and tells subscribers each
-// item is gone.
+// dropMedia refuses later shows and moves the seat's files to the ended set, where they
+// stay openable under its session name for a while (COI-3857).
 func (d *daemon) dropMedia(s *ptySession) {
 	s.mediaMu.Lock()
 	s.mediaClosed = true
@@ -262,25 +263,7 @@ func (d *daemon) dropMedia(s *ptySession) {
 	s.media, s.mediaBytes = nil, 0
 	s.mediaMu.Unlock()
 	if d.mediaRoot != "" {
-		_ = os.RemoveAll(filepath.Join(d.mediaRoot, imageDirName(s)))
-	}
-	for _, item := range items {
-		d.pushMedia(frame{Type: "media_closed", Session: s.name, MediaID: item.ID})
-	}
-}
-
-// sweepMedia removes every kept file at start. The ring lives in memory, so after a
-// restart nothing can name what is left.
-func (d *daemon) sweepMedia() {
-	if d.mediaRoot == "" {
-		return
-	}
-	entries, err := os.ReadDir(d.mediaRoot)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		_ = os.RemoveAll(filepath.Join(d.mediaRoot, entry.Name()))
+		d.keepEnded(s, items, time.Now())
 	}
 }
 
@@ -316,6 +299,13 @@ func (d *daemon) watchMedia(cl *client, message frame) error {
 			if err := cl.c.write(frame{Type: "media", Session: s.name, Media: &view}); err != nil {
 				return err
 			}
+		}
+	}
+	d.trimEndedMedia(time.Now())
+	for _, kept := range d.endedMediaItems() {
+		view := kept.item.mediaView
+		if err := cl.c.write(frame{Type: "media", Session: kept.session, Media: &view}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -361,6 +351,12 @@ func (d *daemon) findMedia(id string) (mediaItem, bool) {
 			if item.ID == id {
 				return item, true
 			}
+		}
+	}
+	d.trimEndedMedia(time.Now())
+	for _, kept := range d.endedMediaItems() {
+		if kept.item.ID == id {
+			return kept.item, true
 		}
 	}
 	return mediaItem{}, false

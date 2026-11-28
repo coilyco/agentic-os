@@ -74,6 +74,9 @@ type daemon struct {
 	mediaRoot string
 	// mediaWatchers are the clients subscribed to media, guarded by mu.
 	mediaWatchers map[*conn]*client
+	// endedMedia are ended seats' kept files, by directory name. See daemon_media_keep.go.
+	mediaKeepMu sync.Mutex
+	endedMedia  map[string]*endedRing
 	// artifactDir keeps standing artifacts across a restart, empty for none.
 	artifactDir string
 	// feedbackDir keeps each feedback report. It sits in the state directory and not
@@ -320,7 +323,8 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
 	d.sweepImages()
-	d.sweepMedia()
+	d.restoreMedia(time.Now())
+	go d.watchEndedMedia(contextDone, endedMediaSweep)
 	if d.ledgerDir != "" {
 		if err := d.host.load(filepath.Join(filepath.Dir(d.ledgerDir), hostKindFile)); err != nil {
 			logf("host kind reads as personal: %v", err)

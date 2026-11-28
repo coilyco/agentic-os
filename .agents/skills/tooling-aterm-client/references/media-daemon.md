@@ -9,7 +9,7 @@ A seat reaches a client with an address (`open_url`) or a claude.ai page (`artif
 * **The path** must be absolute and resolve, symlinks followed, to a regular file under the roots `artifact_add` allows: the seat's working directory, its session shadow root, `TMPDIR` and the harness scratchpad. Otherwise `bad_path`. An empty file is `bad_path`, and one over 64 MiB is `too_large`.
 * **The type is read from the bytes**, never from the name or the client. `image` is PNG, JPEG, GIF or WebP. `video` is MP4 (an `ftyp` brand a browser plays as MP4) or WebM. Anything else is `file` with the mime `application/octet-stream`, QuickTime and HEIC included.
 * **The daemon copies the bytes** into a directory of the seat's own beside the socket, 0700, files 0600, so a camera frame that overwrites `latest.jpg` becomes a new item and not a changed one.
-* **A seat keeps its last 32 items within 256 MiB**, the oldest evicted. A seat may show 240 files a minute (`too_many`). Ending the seat removes its directory.
+* **A seat keeps its last 32 items within 256 MiB**, the oldest evicted. A seat may show 240 files a minute (`too_many`). When the seat ends its files stay openable under its session name for 24 hours, within 1 GiB across the host, the oldest evicted first (COI-3857).
 * **The name** is `--title`, 1 to 200 bytes with no control character, else the file's own name.
 
 ## The client side
@@ -17,7 +17,7 @@ A seat reaches a client with an address (`open_url`) or a claude.ai page (`artif
 **The welcome feature is `media`.** A client says it can show media with `subscribe {channel: "media"}`, and the daemon answers `subscribed` and replays every live seat's kept items, oldest first within a seat. Replays and live pushes can repeat an id, so a client ignores a duplicate `media.id`.
 
 * **`media {session, media}`** is pushed for each new item. `media` is `{id, name, mime, kind, size, at}`, with `kind` one of `image`, `video` and `file`, and `at` in RFC 3339.
-* **`media_closed {session, media_id}`** is pushed when an item is evicted, and for every kept item when the seat ends.
+* **`media_closed {session, media_id}`** is pushed when an item is evicted, by the seat's cap, the host cap, or the 24 hour keep. Ending the seat closes nothing, and a subscriber is replayed ended seats' items under their session names.
 * **`media_read {id, media_id, offset, length}`** answers `media_data {id, media_id, offset, size, eof, data}`. `data` is base64, and `length` is at most 2,000,000 and defaults to that. `size` is the whole file and `eof` says whether this chunk ends it, on every chunk. `offset` is left out when it is 0. A read past the end answers empty `data` with `eof` true.
 
 ## Guards
@@ -25,7 +25,7 @@ A seat reaches a client with an address (`open_url`) or a claude.ai page (`artif
 **A seat's files can hold secrets, so the rule is the one `message` text follows** ([message-text.md](message-text.md)): only a client allowed to type may subscribe or read. A process inside a session gets `session_descendant`, and a locked device gets `passkey_required`, on `subscribe` and on `media_read`. A client locked at subscribe subscribes again when `typing` says `allowed: true`. Each push is judged again per client.
 
 * **`media_unknown`** is an item the daemon does not hold, or that was evicted.
-* **The ring is memory only.** A daemon restart removes every kept file.
+* **A ring survives a restart.** Each seat directory keeps an `index.json` beside its copies. At start an adopted seat gets its ring back, a gone seat's ring becomes ended with its keep counting from then, and a directory or file no index names is removed.
 * **No name, title, path or byte reaches a log.** The daemon logs the seat, the kind and the size.
 
 ## What it does not cover
