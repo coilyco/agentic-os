@@ -10,8 +10,9 @@ app_name=Treehouse
 bundle_id=dev.coilyco.treehouse.desktop
 built="$tauri_dir/target/release/bundle/macos/$app_name.app"
 installed="${TREEHOUSE_INSTALLED:-$HOME/Applications/$app_name.app}"
-# The converge stages each build here, and update swaps it in when the app is free.
-staged="${TREEHOUSE_STAGED:-$HOME/.local/state/treehouse-mac/staged/$app_name.app}"
+state="${TREEHOUSE_STATE:-$HOME/.local/state/treehouse-mac}"
+# refresh stages each build here, and update swaps it in when the app is free.
+staged="${TREEHOUSE_STAGED:-$state/staged/$app_name.app}"
 # The login item the app replaces, so a Mac has one startup item and never two.
 replaces="${TREEHOUSE_REPLACES:-Portfolio Director}"
 replaces_path="$HOME/Applications/$replaces.app"
@@ -163,6 +164,53 @@ stage() {
   echo "staged $staged"
 }
 
+# refresh builds and stages the app when its source or release tag moved on the ref, and
+# remembers a failed build so a broken commit is not rebuilt every run (COI-3899).
+refresh() {
+  local repo="${TREEHOUSE_REPO:-}" ref="${TREEHOUSE_REF:-origin/main}" src="$state/src"
+  local stamp="$state/built" lock="$state/refresh.lock" want tag work
+  [ -n "$repo" ] || fail "set TREEHOUSE_REPO to the agentic-os checkout to build from"
+  mkdir -p "$state"
+  if ! mkdir "$lock" 2>/dev/null; then
+    [ -n "$(find "$lock" -maxdepth 0 -mmin +120)" ] || { echo "refresh: another refresh is running"; return 75; }
+    rm -rf "$lock" && mkdir "$lock"
+  fi
+  trap "rm -rf $(printf %q "$lock")" EXIT
+  git -C "$repo" fetch --quiet --tags origin || echo "refresh: fetch failed, building from what $repo has" >&2
+  tag=$(git -C "$repo" tag --list 'aterm-android-v*' --sort=-v:refname | head -n1)
+  want="$(git -C "$repo" rev-parse "$ref:aterm-android" "$ref:aterm-client" "$ref:scripts/treehouse-mac.sh" | tr '\n' ' ')${tag:-untagged}"
+  if [ "$(cat "$stamp" 2>/dev/null)" = "$want" ] && { [ -d "$staged" ] || [ -d "$installed" ]; }; then
+    echo "refresh: current"
+    return 0
+  fi
+  if [ "$(cat "$stamp.failed" 2>/dev/null)" = "$want" ]; then
+    echo "refresh: skipped, the build of this source failed before, see $stamp.failed"
+    return 0
+  fi
+  work=$(mktemp -d)
+  git -C "$repo" archive "$ref" | tar -x -C "$work"
+  mkdir -p "$src"
+  rsync -a --delete --exclude node_modules --exclude target --exclude dist "$work/" "$src/"
+  rm -rf "$work"
+  if TREEHOUSE_VERSION="${tag#aterm-android-v}" bash "$src/scripts/treehouse-mac.sh" build \
+    && bash "$src/scripts/treehouse-mac.sh" stage; then
+    printf '%s' "$want" >"$stamp"
+    rm -f "$stamp.failed"
+    echo "refresh: built and staged $want"
+  else
+    printf '%s' "$want" >"$stamp.failed"
+    fail "refresh: the build failed, and this source is not retried until it changes"
+  fi
+}
+
+# The LaunchAgent's run: build what moved, then swap it in if the app is free.
+keep_current() {
+  local rc=0
+  (refresh) || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 75 ] || echo "refresh: exit $rc, still trying the staged build" >&2
+  update
+}
+
 # The leaf certificate a bundle is signed by, adhoc, or unsigned.
 signer() {
   local info
@@ -276,6 +324,8 @@ case "${1:-}" in
   install) install ;;
   stage) stage ;;
   update) update ;;
+  refresh) refresh ;;
+  keep-current) keep_current ;;
   login) shift; login "${1:-status}" ;;
-  *) fail "usage: treehouse-mac.sh test|build|version|arch [app]|sign-setup|install|stage|update|login [on|off|status]" ;;
+  *) fail "usage: treehouse-mac.sh test|build|version|arch [app]|sign-setup|install|stage|update|refresh|keep-current|login [on|off|status]" ;;
 esac
