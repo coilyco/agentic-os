@@ -27,7 +27,7 @@ import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, storeHidden } from "./hidden-roles";
-import { flipPin, isPinned, loadPins, storePins } from "./pins";
+import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
 import { applyList, claim, loadClosed, loadSeats, NO_ANSWER, OPEN_TIMEOUT_MS, recordExit, storeClosed, storeSeats, terminalFor, type Support, type TerminalEntry } from "./terminals";
@@ -541,6 +541,31 @@ function resetAttached(): void {
   for (const label of Object.keys(app.terminalOpening)) settleOpen(label);
   app.terminalRefusals = {};
   app.machineKind = null;
+  // A host without shared pins reads this device's own, and one with them replaces these.
+  app.pins = loadPins();
+  daemonPins = null;
+  merging = false;
+}
+
+/** The daemon's set as it last said it, put back when a pin write is refused. */
+let daemonPins: Pins | null = null;
+let merging = false;
+
+/** The daemon's pins are the pins. Its first set sends this device's own, once. */
+function takePins(hostId: string, connection: HostConnection, pins: Pins): void {
+  daemonPins = pins;
+  app.pins = pins;
+  if (!connection.mergePins || mergedHosts().includes(hostId)) return;
+  if (merging) {
+    // The daemon's next set follows the merge, so this device's pins live there now.
+    markMerged(hostId);
+    merging = false;
+    return;
+  }
+  const local = loadPins();
+  if (local.pinned.length === 0 && local.unpinned.length === 0) return markMerged(hostId);
+  merging = true;
+  connection.mergePins(local);
 }
 
 function attach(host: Host, connection: HostConnection): void {
@@ -567,6 +592,12 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
     else if (event.type === "notify") app.notify = event.notify;
     else if (event.type === "input_refused") app.inputNotice = event.text;
+    else if (event.type === "pins") takePins(host.id, connection, event.pins);
+    else if (event.type === "pins_merge_refused") merging = false;
+    else if (event.type === "pin_refused") {
+      app.notice = event.text;
+      if (daemonPins) app.pins = daemonPins;
+    }
     else if (event.type === "ask") app.asks[event.ask.id] = event.ask;
     else if (event.type === "asked") delete app.asks[event.id];
     else if (event.type === "artifact") app.artifacts[event.artifact.id] = event.artifact;
@@ -699,8 +730,11 @@ export function pinnedNow(session: Session): boolean {
 }
 
 export function togglePinned(session: Session): void {
-  app.pins = flipPin(session.id, pinnedNow(session), app.pins);
-  storePins(app.pins);
+  const was = pinnedNow(session);
+  app.pins = flipPin(session.id, was, app.pins);
+  // Shown at once, and the daemon's answer replaces it for every client (COI-3917).
+  if (app.connection?.sharedPins && app.connection.setPin) app.connection.setPin(session.id, !was);
+  else storePins(app.pins);
 }
 
 /** On shows a role's seats and off takes its quiet seats out of the list. */

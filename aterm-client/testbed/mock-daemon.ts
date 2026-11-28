@@ -175,6 +175,8 @@ export interface Mock {
   refuseTranscript(session: string, reason: string | null): void;
   /** Delays this seat's `transcript` answer by this many ms, 0 to stop. */
   holdTranscript(session: string, ms: number): void;
+  /** The pins the daemon holds, with its `pins` option (COI-3917). */
+  pinsNow(): { pinned: string[]; unpinned: string[] };
   /** Every `attach` the client sent, with the offset it named, in order. */
   attachCalls: { session: string; replay: boolean; offset?: number }[];
   /** Every `transcript` request the client sent, in order. */
@@ -207,7 +209,7 @@ export function loadSessions(): SessionSpec[] {
 
 /** `lock`: a device kept read only until a key unlocks it (COI-3305).
  * `images`: Add image. `webPush`: Notify when closed. `dist`: another build to serve. */
-export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; noBrowser?: boolean; browserClose?: boolean };
+export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; noBrowser?: boolean; browserClose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const dist = options.dist ? join(HERE, "..", options.dist) : DIST;
   if (!existsSync(join(dist, "index.html"))) {
@@ -293,6 +295,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   };
   // The daemon replays a browser's newest frame to a screen that starts watching.
   const lastFrames = new Map<string, Record<string, unknown>>();
+  // The daemon's one set of pins, shared by every client (COI-3917).
+  const pinSet = { pinned: [] as string[], unpinned: [] as string[] };
+  const pinsFrame = (id?: unknown) => ({ type: "pins", ...(id ? { id } : {}), pins: { pinned: [...pinSet.pinned], unpinned: [...pinSet.unpinned] } });
   const broadcast = (frame: Record<string, unknown>): void => {
     if (frame.type === "browser_frame") lastFrames.set(String(frame.session), frame);
     for (const socket of clients) send(socket, frame);
@@ -350,7 +355,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (options.lock) {
             send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
             unlocked.add(socket);
           }
           return;
@@ -393,6 +398,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
         }
         case "subscribe":
           if (frame.channel === "sessions") send(socket, sessionsFrame());
+          if (frame.channel === "sessions" && options.pins) send(socket, pinsFrame());
           if (frame.channel === "media") for (const id of shared.keys()) send(socket, mediaFrame(id));
           if (frame.channel === "views") for (const page of artifactFrames.values()) send(socket, page);
           if (frame.channel === "open_url") {
@@ -623,6 +629,26 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           }, options.launchDelayMs ?? 400);
           return;
         }
+        case "pin":
+        case "pins_merge": {
+          if (!options.pins) return void send(socket, { type: "error", id: frame.id, error: `unknown frame ${frame.type}` });
+          if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, reason: "passkey_required", error: "unlock this device first" });
+          const drop = (name: string) => ((pinSet.pinned = pinSet.pinned.filter((each) => each !== name)), (pinSet.unpinned = pinSet.unpinned.filter((each) => each !== name)));
+          if (frame.type === "pin") {
+            const name = String(frame.session);
+            drop(name);
+            (frame.pinned ? pinSet.pinned : pinSet.unpinned).push(name);
+          } else {
+            // The daemon's own choices win, and the device fills in the rest.
+            const given = (frame.pins ?? {}) as { pinned?: string[]; unpinned?: string[] };
+            const known = new Set([...pinSet.pinned, ...pinSet.unpinned]);
+            for (const name of given.pinned ?? []) if (!known.has(name)) pinSet.pinned.push(name);
+            for (const name of given.unpinned ?? []) if (!known.has(name)) pinSet.unpinned.push(name);
+          }
+          send(socket, pinsFrame(frame.id));
+          for (const other of clients) if (other !== socket) send(other, pinsFrame());
+          return;
+        }
         case "close": {
           const target = String(frame.target);
           mock.closes.push(target);
@@ -761,6 +787,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     },
     seatWrite(page, key, value) {
       storePut(page, key, value, "seat");
+    },
+    pinsNow() {
+      return { pinned: [...pinSet.pinned], unpinned: [...pinSet.unpinned] };
     },
     lockAll() {
       unlocked.clear();

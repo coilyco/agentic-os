@@ -22,6 +22,7 @@ import { RESUME_ENDED_REASON, RESUME_FEATURE, ResumeEndedError, resumeProof } fr
 import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typing } from "./typing";
 import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
+import { pinsFrom, type Pins } from "./pins";
 import type { PageStoreChannel, PageStoreEntry } from "./protocol";
 
 export const FORMAT = "aterm.daemon.v1";
@@ -229,6 +230,7 @@ interface Frame {
   ask?: AskView;
   terminals?: TerminalView[];
   dead?: DeadSeatView[];
+  pins?: unknown;
   ask_id?: string;
   state?: string;
   typing?: unknown;
@@ -508,6 +510,8 @@ export class DaemonHost implements HostConnection {
   private launches = new Map<string, string>();
   // Close request ids to the seat they name, until the daemon answers.
   private closes = new Map<string, string>();
+  /** Pin writes waiting on the daemon, so a refusal is said rather than dropped. */
+  private pinWrites = new Map<string, "pin" | "merge">();
   private reopens = new Map<string, string>();
   private reloads = new Map<string, string>();
   private features = new Set<string>();
@@ -546,7 +550,7 @@ export class DaemonHost implements HostConnection {
   private nextId = 0;
   // Input has no reply on success, so an error naming one of these is its only failure.
   private inputIds = new Set<string>();
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent } = {};
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof. Memory only, replaced on every use.
   private resumeToken: string | undefined;
@@ -722,6 +726,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.machineKind) tell(this.last.machineKind);
     if (this.last.terminals) tell(this.last.terminals);
     if (this.last.deadSeats) tell(this.last.deadSeats);
+    if (this.last.pins) tell(this.last.pins);
     return () => this.listeners.delete(listener);
   }
 
@@ -1112,6 +1117,18 @@ export class DaemonHost implements HostConnection {
     return this.features.has("reopen");
   }
 
+  get sharedPins(): boolean {
+    return this.features.has("pins");
+  }
+
+  setPin(session: string, pinned: boolean): void {
+    this.pinWrites.set(this.request({ type: "pin", session, pinned }), "pin");
+  }
+
+  mergePins(pins: Pins): void {
+    this.pinWrites.set(this.request({ type: "pins_merge", pins: { pinned: pins.pinned, unpinned: pins.unpinned } }), "merge");
+  }
+
   reloadSeat(session: string, ref: string): void {
     this.reloads.set(this.request({ type: "reload", target: `${session}@${ref}` }), session);
   }
@@ -1308,6 +1325,11 @@ export class DaemonHost implements HostConnection {
         this.last.deadSeats = { type: "dead_seats", seats: toDeadSeats(frame.dead) };
         this.emit(this.last.deadSeats);
         return;
+      case "pins":
+        if (frame.id) this.pinWrites.delete(frame.id);
+        this.last.pins = { type: "pins", pins: pinsFrom(frame.pins) };
+        this.emit(this.last.pins);
+        return;
       case "spawned": {
         const label = frame.id ? this.pendingOpens.get(frame.id) : undefined;
         if (label === undefined || !frame.session) return;
@@ -1488,6 +1510,13 @@ export class DaemonHost implements HostConnection {
         const refused = refusalOf(frame);
         if (frame.reason === "unlock_refused" && this.channel) this.channel.refusals += 1;
         this.setTyping(refused);
+        const pinWrite = frame.id ? this.pinWrites.get(frame.id) : undefined;
+        if (pinWrite && frame.id) {
+          this.pinWrites.delete(frame.id);
+          // A refused merge says nothing: it is sent again on the next connection.
+          this.emit(pinWrite === "pin" ? { type: "pin_refused", text: refused ? typingNotice(refused) : `Not pinned. ${frame.error ?? "The daemon would not change the pin."}` } : { type: "pins_merge_refused" });
+          return;
+        }
         const closing = frame.id ? this.closes.get(frame.id) : undefined;
         if (closing !== undefined && frame.id) {
           this.closes.delete(frame.id);
