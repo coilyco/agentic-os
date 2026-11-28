@@ -1684,6 +1684,17 @@ describe("a seat's shared files", () => {
     host.close();
   });
 
+  it("carries a seat's ask to focus a file, on a new share and on one already shared (COI-3895)", () => {
+    const { host, events, socket } = connect();
+    socket.receive(welcome);
+    socket.receive({ type: "media", session: "s1", focus: true, media: { id: "m1", name: "a.png", mime: "image/png", kind: "image", size: 9, at: "2026-11-28T18:00:00Z" } });
+    expect(events.find((event) => event.type === "media")).toMatchObject({ focus: true, item: { id: "m1" } });
+    socket.receive({ type: "media_focus", session: "s1", media_id: "m1" });
+    socket.receive({ type: "media_focus", session: "s1" });
+    expect(events.filter((event) => event.type === "media_focus")).toEqual([{ type: "media_focus", session: "s1", id: "m1" }]);
+    host.close();
+  });
+
   it("reads a file in chunks until the host says it is done", async () => {
     const { host, socket } = connect();
     socket.receive(welcome);

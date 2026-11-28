@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { fade } from "svelte/transition";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
@@ -171,6 +172,17 @@
     const timer = setTimeout(() => (newFrom = undefined), MARKER_MS);
     return () => clearTimeout(timer);
   });
+
+  let staleOpen = $state(false);
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $effect(() => {
+    if (!stale) staleOpen = false;
+  });
+
+  function retry(): void {
+    busy = false;
+    void poll();
+  }
 
   let busy = false;
   async function poll(): Promise<void> {
@@ -382,12 +394,25 @@
   {#if !searching && channel.search}
     <button type="button" class="open-search" aria-label="Search transcript" title="Search transcript" onclick={openSearch}><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
   {/if}
+  {#if stale}
+    <!-- Over the search button and away from the composer, only while the host is silent (COI-3914). -->
+    <button type="button" class="stale" aria-label="Host not answering" aria-expanded={staleOpen} aria-controls="stale-note" onclick={() => (staleOpen = !staleOpen)} transition:fade={{ duration: still ? 0 : 160 }}><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 1.5h8M4 14.5h8M4.75 1.5c0 3.5 6.5 3.5 6.5 6.5s-6.5 3-6.5 6.5M11.25 1.5c0 3.5-6.5 3.5-6.5 6.5s6.5 3 6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></button>
+    {#if staleOpen}
+      <div id="stale-note" class="stale-note" role="group" aria-label="Host not answering" transition:fade={{ duration: still ? 0 : 120 }}>
+        <p>Not updating. The host did not answer.</p>
+        <p class="when">{updatedAt === undefined ? "It has not answered yet." : `It last answered ${age}.`}</p>
+        <button type="button" class="retry" onclick={retry}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  <!-- Said once as the button appears, since a button's arrival is not announced by itself. -->
+  <p class="visually-hidden" role="status">{stale ? "Host not answering." : ""}</p>
   {#if !pinned || detached}
     <button type="button" class="jump" class:beside={!searching && !!channel.search} onclick={() => void jump()}><span aria-hidden="true">↓</span> Jump to latest</button>
   {/if}
   <!-- A phone on its side keeps the line only when something is wrong or still catching up (COI-3371). -->
-  {#if !layout.reading || catching || stale}
-    <p class="source" role="status">{catching ? (stale ? `Showing what this device read ${age}. The host did not answer.` : `Showing what this device read ${age}. Catching up.`) : stale ? "Not updating. The host did not answer." : phase === "ready" ? `From the transcript, ${age}.` : ""}</p>
+  {#if !layout.reading || catching}
+    <p class="source" role="status">{catching ? `Showing what this device read ${age}.${stale ? "" : " Catching up."}` : phase === "ready" ? `From the transcript, ${age}.` : ""}</p>
   {/if}
 </section>
 
@@ -423,6 +448,14 @@
   /* A phone has no Find in its bar, so search sits bottom right, clear of the screen's Wrap and Aa corner. */
   .open-search { display: none; position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .open-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* One slot above the search button, on a desktop too, so it never sits by the composer. */
+  .stale { position: absolute; right: 12px; bottom: 100px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
+  .stale:focus-visible, .retry:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .stale-note { position: absolute; right: 64px; bottom: 100px; z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .stale-note p { margin: 0; font: 600 14px var(--font-body); }
+  .stale-note .when { margin-top: 4px; font-weight: 400; font-size: 13px; color: var(--muted); }
+  .retry { margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
     .open-search { display: inline-flex; }
     .jump.beside { right: 64px; }

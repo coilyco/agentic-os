@@ -67,10 +67,30 @@ pub fn open(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
   // The director is kept live for the overview to list. No seat is opened on it, and the
   // page seeds nothing: the client names its own host at build time (COI-3476).
   ensure_director();
-  WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+  let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
     .title("Treehouse")
     .inner_size(1280.0, 860.0)
     .build()?;
+  allow_swipe_navigation(&window)?;
+  Ok(())
+}
+
+/// A two-finger swipe goes back and forward through the page's history, which is how a
+/// seat returns to Seats (COI-3911). Tauri 2 does not expose wry's option for it.
+#[cfg(target_os = "macos")]
+fn allow_swipe_navigation(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+  window.with_webview(|webview| {
+    // SAFETY: on macOS the platform webview is the WKWebView, and with_webview runs this
+    // on the main thread, where WebKit wants its setters called.
+    unsafe {
+      let view = &*webview.inner().cast::<objc2_web_kit::WKWebView>();
+      view.setAllowsBackForwardNavigationGestures(true);
+    }
+  })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn allow_swipe_navigation(_window: &tauri::WebviewWindow) -> tauri::Result<()> {
   Ok(())
 }
 

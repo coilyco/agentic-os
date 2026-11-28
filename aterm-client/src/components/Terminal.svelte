@@ -220,12 +220,14 @@
   let hiddenPx = () => 0;
   // From the drawn screen, not scrollHeight, which a phone's xterm inflates past the rows it shows.
   const contentPx = () => {
+    // A timer can outlive the terminal, and an unmounted host is null.
+    if (!host) return 0;
     const style = getComputedStyle(host);
     const screen = host.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0;
     return parseFloat(style.paddingTop) + screen + parseFloat(style.paddingBottom);
   };
-  const lastTop = () => Math.max(0, contentPx() - host.clientHeight - hiddenPx());
-  const atBottom = () => lastTop() - host.scrollTop < 2;
+  const lastTop = () => (host ? Math.max(0, contentPx() - host.clientHeight - hiddenPx()) : 0);
+  const atBottom = () => !host || lastTop() - host.scrollTop < 2;
   // Sideways is left alone: a phone resizes with its address bar and keyboard, and a
   // reset here would send a person who panned to a long line back to column 0.
   function anchor(follow: boolean): void {
@@ -458,7 +460,7 @@
       wrapping
         ? [...host.querySelectorAll<HTMLElement>(".xterm-rows > div")].slice(-rows).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
         : rows * cell();
-    hiddenPx = () => (extra() > 0 ? tailPx(extra()) + parseFloat(getComputedStyle(host).paddingBottom) : 0);
+    hiddenPx = () => (host && extra() > 0 ? tailPx(extra()) + parseFloat(getComputedStyle(host).paddingBottom) : 0);
     // This client's capacity is what its box can hold, which is not what xterm currently is.
     const own = () => ({ rows: terminal.rows, cols: terminal.cols });
     let reported: { rows: number; cols: number } | undefined;
