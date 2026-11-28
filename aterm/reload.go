@@ -18,11 +18,11 @@ func newReloadCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session>",
 		Description: "Targets resolve as `aterm close`'s do. The seat is closed and resumed headless under the\n" +
 			"identity it had, in its directory, and the verb waits for it to read idle. It refuses a seat\n" +
-			"that is not idle, holds a draft or undelivered messages, or has no conversation to resume,\n" +
-			"unless --force, and never reloads the caller. A connector added on claude.ai after the seat\n" +
+			"that is not idle unless --force, and one holding Kai's draft, her recent typing, undelivered\n" +
+			"messages or no conversation to resume, --force or not. It never reloads the caller. A connector added on claude.ai after the seat\n" +
 			"started is read at that restart. See docs/aterm-daemon.md.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "force", Usage: "reload a seat that is not idle or holds a draft or undelivered messages"},
+			&cli.BoolFlag{Name: "force", Usage: "reload a seat that is not idle"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {

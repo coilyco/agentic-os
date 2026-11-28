@@ -18,14 +18,15 @@ func newCloseCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session|self>",
 		Description: "Targets resolve as `aterm send`'s do, and one that matches several sessions\n" +
 			"refuses. An idle claude gets its own /exit first, then SIGTERM, then SIGKILL after\n" +
-			"a grace period. A session holding Kai's unsent draft or undelivered messages\n" +
-			"stays open unless --force. A seat closes a name only after listing it, since names are reused.\n" +
+			"a grace period. A session holding Kai's unsent draft, her typing in the last 30s, or\n" +
+			"undelivered messages stays open, --force or not. --force overrides unpushed work only.\n" +
+			"A seat closes a name only after listing it, since names are reused.\n" +
 			"Use `name@ref`, the ref from `aterm agents`, to name one session exactly.\n" +
 			"`self` ends the caller's own session, found from its session token and never from a\n" +
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
 			"`self` is reserved, so `self@ref` is how a session actually named self is closed.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "force", Usage: "close even a session holding a draft or undelivered messages"},
+			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding Kai's draft"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {

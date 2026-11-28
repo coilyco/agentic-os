@@ -102,7 +102,7 @@ func TestDaemonRefusesAnAmbiguousCloseTarget(t *testing.T) {
 	}
 }
 
-func TestDaemonKeepsASessionHoldingKaisDraftUnlessForced(t *testing.T) {
+func TestDaemonKeepsASessionHoldingKaisDraftEvenWhenForced(t *testing.T) {
 	testDaemon(t)
 	target := dialTest(t)
 	target.spawn("scientist-evie", "scientist", "Evie", `printf 'READY\033[?2004h\n'; cat`)
@@ -118,8 +118,8 @@ func TestDaemonKeepsASessionHoldingKaisDraftUnlessForced(t *testing.T) {
 		t.Fatalf("a session holding a draft must stay open, got %v (code %d)", err, reply.Code)
 	}
 	reply, err = closeFrame(t, closer, frame{Target: "scientist-evie", Force: true})
-	if err != nil || reply.Session != "scientist-evie" {
-		t.Fatalf("force should close it, got %+v, %v", reply, err)
+	if err == nil || reply.Code != exitUsage || !strings.Contains(err.Error(), "draft") {
+		t.Fatalf("force must not close over Kai's draft (COI-3856), got %v (code %d)", err, reply.Code)
 	}
 }
 

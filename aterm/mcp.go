@@ -101,12 +101,12 @@ type sessionStatusInput struct {
 
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
-	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding a draft or undelivered messages"`
+	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. Kai's draft and her typing still hold it"`
 }
 
 type closeSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
-	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds a draft or undelivered messages"`
+	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. Kai's draft, her typing and undelivered messages still hold it"`
 }
 
 type addArtifactInput struct {

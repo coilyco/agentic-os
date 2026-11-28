@@ -18,10 +18,11 @@ func newClearCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session>",
 		Description: "Targets resolve as `aterm close`'s do. The command is typed unstamped, so it lands as\n" +
 			"input rather than text. It refuses an idle session's opposite: one on a prompt always,\n" +
-			"and one busy, holding Kai's draft, or with undelivered messages unless --force. It never\n" +
+			"one holding Kai's draft or recent typing always, and one busy or with undelivered\n" +
+			"messages unless --force. It never\n" +
 			"clears the caller's own session, and only the director role or Kai's client may ask.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "force", Usage: "clear even a busy session, or one holding a draft or undelivered messages"},
+			&cli.BoolFlag{Name: "force", Usage: "clear even a busy session, or one holding undelivered messages"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
