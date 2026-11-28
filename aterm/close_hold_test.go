@@ -101,8 +101,8 @@ func TestRecentTypingHoldsAForcedCloseWithNoDraftCounted(t *testing.T) {
 // Force still lifts a false unpushed-work refusal once no draft is present.
 func TestForceOverridesUnpushedWorkOnlyOnceKaisDraftIsGone(t *testing.T) {
 	testDaemon(t)
-	project := t.TempDir()
-	repo := filepath.Join(project, "agentic-os")
+	project := shadowRoot(t)
+	repo := filepath.Join(project, "coilyco", "agentic-os")
 	pushedRepo(t, repo)
 	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
 	room := dialTest(t)

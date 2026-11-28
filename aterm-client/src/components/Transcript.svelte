@@ -344,7 +344,7 @@
   <p class="maybe">May answer {peer.from ? `a message from ${peer.from.identity}` : "another seat's message"}. <button type="button" class="peer" onclick={() => onpeer(peer)}>Show the message</button></p>
 {/snippet}
 
-<section class="transcript" aria-label="Transcript">
+<section class="transcript" aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
   {/if}
@@ -410,9 +410,10 @@
   {#if !pinned || detached}
     <button type="button" class="jump" class:beside={!searching && !!channel.search} onclick={() => void jump()}><span aria-hidden="true">↓</span> Jump to latest</button>
   {/if}
-  <!-- A phone on its side keeps the line only when something is wrong or still catching up (COI-3371). -->
-  {#if !layout.reading || catching}
-    <p class="source" role="status">{catching ? `Showing what this device read ${age}.${stale ? "" : " Catching up."}` : phase === "ready" ? `From the transcript, ${age}.` : ""}</p>
+  <!-- The line speaks only while catching up. A current transcript says nothing, since the room
+       under it is the reading's (COI-3896), and a silent host shows on the search button (COI-3914). -->
+  {#if catching}
+    <p class="source" role="status">{`Showing what this device read ${age}.${stale ? "" : " Catching up."}`}</p>
   {/if}
 </section>
 

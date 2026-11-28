@@ -84,7 +84,7 @@
   .view:hover { border-color: var(--brand); }
   .short { font: 600 9.5px/1 var(--font-body); letter-spacing: -0.01em; }
   .view:focus-visible, .close:focus-visible, [role="radio"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .picker { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--ground); color: var(--text); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--bottom-clear) env(safe-area-inset-left, 0px); overflow-y: auto; }
+  .picker { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--ground); color: var(--text); padding: var(--safe-top) var(--safe-right) var(--bottom-clear) var(--safe-left); overflow-y: auto; }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 4px 16px; border-bottom: 1px solid var(--line); }
   h2 { margin: 0; font: 600 18px var(--font-display); }
   .close { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }

@@ -176,7 +176,7 @@
 
 <style>
   /* COI-3741: its own screen, edge to edge, with nothing of the seat behind it. */
-  .sheet { margin: 0; padding: env(safe-area-inset-top, 0px) 0 var(--bottom-clear); border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
+  .sheet { margin: 0; padding: var(--safe-top) 0 var(--bottom-clear); border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
   .sheet::backdrop { background: var(--ground); }
   .body { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-width: 560px; margin: 0 auto; }
   h2 { margin: 0; font: 600 20px/1.2 var(--font-display); }

@@ -20,44 +20,131 @@ INSTALL = ROOT / "scripts" / "disk-guard" / "install.sh"
 HUGE = str(2**50)
 
 
+TOOLS = ("docker", "go", "uv", "pip", "pre_commit", "aos")
+OLD = 2 * 60 * 60
+
+
 @pytest.fixture()
 def run(tmp_path: Path):
-    """Run the guard against a fake docker that records its argv."""
-    calls = tmp_path / "docker-calls"
-    fake = tmp_path / "docker"
-    fake.write_text(f'#!/bin/sh\necho "$@" >> "{calls}"\n[ -z "${{FAKE_DOCKER_FAIL:-}}" ]\n')
-    fake.chmod(0o755)
+    """Run the guard with every tool a recorder, its caches temp dirs, and a fake reporter."""
+    calls = tmp_path / "calls"
+    env = {**os.environ, "DISK_GUARD_VOLUME": str(tmp_path), "DISK_GUARD_HOST": "testhost",
+           "DISK_GUARD_ALERT_KIB": HUGE}
+    for tool in TOOLS:
+        fake = tmp_path / f"fake-{tool}"
+        fail = f"FAKE_{tool.upper()}_FAIL"
+        fake.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{calls}"\n[ -z "${{{fail}:-}}" ]\n')
+        fake.chmod(0o755)
+        env[f"DISK_GUARD_{tool.upper()}"] = str(fake)
+    caches = [tmp_path / "caches" / "node-gyp", tmp_path / "caches" / "grype" / "db" / "5"]
+    for cache in caches:
+        cache.mkdir(parents=True)
+        (cache / "blob").write_bytes(b"x" * 4096)
+    env["DISK_GUARD_CACHE_DIRS"] = " ".join(str(cache) for cache in caches)
+    clones = tmp_path / "X" / "com.google.Chrome.code_sign_clone"
+    clones.mkdir(parents=True)
+    env["DISK_GUARD_CHROME_CLONE_DIR"] = str(clones)
+    lsof = tmp_path / "fake-lsof"
+    lsof.write_text('#!/bin/sh\ncase "$3" in */code_sign_clone.held) echo 4242; exit 0;; esac\nexit 1\n')
+    lsof.chmod(0o755)
+    env["DISK_GUARD_LSOF"] = str(lsof)
+    sent = tmp_path / "sent"
+    reporter = tmp_path / "alert_sentry"
+    reporter.write_text(f'#!/bin/sh\nenv | grep -E "^(SENTRY_DSN|ALERT_)" >> "{sent}"\necho --- >> "{sent}"\n')
+    reporter.chmod(0o755)
+    dsn = tmp_path / "sentry-dsn"
+    dsn.write_text("https://fixturekey@o0.ingest.example.invalid/1\n")
+    env["DISK_GUARD_ALERT_SENTRY_BIN"], env["DISK_GUARD_SENTRY_DSN_FILE"] = str(reporter), str(dsn)
 
     def go(min_kib: str, **extra: str):
-        env = {**os.environ, "DISK_GUARD_DOCKER": str(fake), "DISK_GUARD_VOLUME": str(tmp_path),
-               "DISK_GUARD_MIN_KIB": min_kib, **extra}
-        result = subprocess.run(["sh", str(GUARD)], env=env, capture_output=True, text=True)
+        result = subprocess.run(["sh", str(GUARD)], env={**env, "DISK_GUARD_MIN_KIB": min_kib, **extra},
+                                capture_output=True, text=True)
         lines = calls.read_text().splitlines() if calls.exists() else []
-        return result, lines
+        return result, lines, sent.read_text() if sent.exists() else ""
 
+    go.caches = caches  # type: ignore[attr-defined]
+    go.clones = clones  # type: ignore[attr-defined]
     return go
 
 
-def test_below_the_floor_prunes_build_cache_only_and_logs_both_numbers(run) -> None:
-    result, calls = run(HUGE)
-    assert result.returncode == 0
-    assert calls == ["builder prune -f"]
+def test_below_the_floor_runs_each_owner_verb_logs_each_step_and_sends_one_event(run) -> None:
+    result, calls, sent = run(HUGE)
+    assert result.returncode == 0, result.stderr
+    assert calls == ["docker builder prune -f", "go clean -cache", "uv cache prune", "pip cache purge",
+                     "pre_commit gc", "aos _native-shadow --reap"]
+    for name in ("docker-build-cache", "go-build-cache", "uv-cache", "pip-cache", "pre-commit", "dead-shadows", "cache-dir"):
+        assert re.search(rf"step={name} .*reclaimed=-?\d+ KiB", result.stdout), name
     assert re.search(r"free before=\d+ KiB after=\d+ KiB", result.stdout)
-    assert "below" in result.stdout
+    assert not any(cache.exists() for cache in run.caches)
+    assert sent.count("---") == 1
+    assert "ALERT_LEVEL=error" in sent and "ALERT_FINGERPRINT=disk-guard,testhost" in sent
+    assert "SENTRY_DSN=https://fixturekey@" in sent
+    assert "fixturekey" not in result.stdout + result.stderr, "the DSN never reaches the log"
+
+
+def test_between_the_floors_it_prunes_quietly(run) -> None:
+    result, calls, sent = run(HUGE, DISK_GUARD_ALERT_KIB="1")
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 6 and not any(cache.exists() for cache in run.caches)
+    assert sent == "" and "above the 1 KiB page floor, no page" in result.stdout
+
+
+def test_old_unheld_chrome_clones_go_and_held_new_or_foreign_ones_stay(run) -> None:
+    import time
+
+    now = time.time()
+    made = {}
+    for name, age in (("code_sign_clone.old", OLD), ("code_sign_clone.held", OLD), ("code_sign_clone.new", 0), ("other", OLD)):
+        clone = run.clones / name
+        (clone / "Google Chrome.app").mkdir(parents=True)
+        (clone / "Google Chrome.app" / "blob").write_bytes(b"x" * 4096)
+        os.utime(clone, (now - age, now - age))
+        made[name] = clone
+    result, _, _ = run(HUGE)
+    assert result.returncode == 0, result.stderr
+    assert not made["code_sign_clone.old"].exists()
+    assert made["code_sign_clone.held"].exists(), "a clone a running Chrome holds stays"
+    assert made["code_sign_clone.new"].exists(), "a clone under an hour old stays"
+    assert made["other"].exists(), "only code_sign_clone.* dirs are touched"
+    assert re.search(r"step=chrome-clones ok removed=1 reclaimed=-?\d+ KiB", result.stdout)
 
 
 def test_above_the_floor_does_nothing(run) -> None:
-    result, calls = run("1")
+    result, calls, sent = run("1")
     assert result.returncode == 0
-    assert calls == []
+    assert calls == [] and sent == ""
     assert result.stdout == "" and result.stderr == ""
+    assert all(cache.exists() for cache in run.caches)
 
 
-def test_a_failed_prune_exits_nonzero_and_says_so(run) -> None:
-    result, calls = run(HUGE, FAKE_DOCKER_FAIL="1")
+def test_a_failed_step_still_runs_the_rest_and_exits_nonzero(run) -> None:
+    result, calls, sent = run(HUGE, FAKE_DOCKER_FAIL="1")
     assert result.returncode == 1
-    assert calls == ["builder prune -f"]
-    assert "prune failed" in result.stderr
+    assert len(calls) == 6, "a failed prune does not stop the others"
+    assert "step=docker-build-cache failed" in result.stdout
+    assert "steps failed: docker-build-cache" in result.stderr
+    assert sent.count("---") == 1
+
+
+def test_a_held_uv_lock_is_its_own_outcome_and_not_a_failure(run, tmp_path: Path) -> None:
+    uv = tmp_path / "locked-uv"
+    uv.write_text('#!/bin/sh\necho "timeout=$UV_LOCK_TIMEOUT" > "' + str(tmp_path / "uv-env") + '"\n'
+                  'echo "error: Timeout (30s) when waiting for lock on cache" >&2\nexit 2\n')
+    uv.chmod(0o755)
+    result, calls, _ = run(HUGE, DISK_GUARD_UV=str(uv))
+    assert result.returncode == 0, result.stderr
+    assert "step=uv-cache lock-held" in result.stdout
+    assert not re.search(r"step=uv-cache .*reclaimed", result.stdout)
+    assert (tmp_path / "uv-env").read_text().strip() == "timeout=30", "a short lock timeout, never --force"
+    assert "pre_commit gc" in calls, "the rest still run"
+
+
+def test_a_missing_tool_is_skipped_and_a_missing_reporter_is_said(run) -> None:
+    result, calls, sent = run(HUGE, DISK_GUARD_GO="/nonexistent/go", DISK_GUARD_ALERT_SENTRY_BIN="")
+    assert result.returncode == 0
+    assert "step=go-build-cache skipped" in result.stdout
+    assert not any(call.startswith("go ") for call in calls)
+    assert sent == "" and "cannot report to Sentry" in result.stderr
 
 
 def test_install_writes_a_valid_job_pointing_at_the_copied_script(tmp_path: Path) -> None:

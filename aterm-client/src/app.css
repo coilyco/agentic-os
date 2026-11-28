@@ -26,8 +26,12 @@
   /* The one mark every seat shares (COI-3621). The creature says which seat. */
   --seat-mark: var(--text-soft);
   /* Treehouse green, the app's one accent. Retune its hue here and the accent follows. */
-  --treehouse: #6cdc85;
+  --treehouse: #66dd8a;
   --brand: var(--treehouse);
+  /* The vines on the transcript's edges (COI-3898): a brown stem from the grounds' own
+     browns, and leaves in the accent. Each theme's values carry through. */
+  --vine-stem: color-mix(in srgb, var(--muted) 45%, var(--line));
+  --vine-leaf: var(--treehouse);
   --brand-ink: #0b1a10;
   --ok: var(--brand);
   --warn: #ffb454;
@@ -59,8 +63,14 @@
   --font-display: "Chakra Petch", sans-serif;
   --font-body: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  /* An Android WebView can report no bottom inset with the gesture bar over the page. */
-  --bottom-clear: max(env(safe-area-inset-bottom, 0px), 24px);
+  /* The Android app sets these, as its WebView can report none (COI-3907). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --bottom-clear: max(var(--safe-bottom), 24px);
+  /* The side gutter on a phone, shared by the seat cards and the blocks under them. */
+  --gutter: clamp(12px, 4vw, 40px);
   color-scheme: dark;
 }
 
