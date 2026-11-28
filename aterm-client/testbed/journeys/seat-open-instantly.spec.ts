@@ -55,7 +55,7 @@ test("a reopened seat paints what this device read at once, says it is catching 
   const above = await marker.evaluate((el) => el.nextElementSibling?.textContent ?? "");
   expect(above).toContain("And the label?");
   await expect(bed.page.locator(".transcript")).toHaveAttribute("data-phase", "ready");
-  await expect(source(bed), "a current transcript says nothing").toHaveCount(0);
+  await expect(feed(bed).locator(".source"), "a current transcript says nothing").toHaveCount(0);
   await bed.step("marked", { compare: false });
 });
 

@@ -103,11 +103,14 @@ type frame struct {
 	ArtifactID string        `json:"artifact_id,omitempty"`
 	// Treehouse pages (treehouse_pages.go): PageID names a page, Page is one published,
 	// Pages answers a page_list.
-	PageID    string     `json:"page_id,omitempty"`
-	Page      *pageItem  `json:"page,omitempty"`
-	Pages     []pageItem `json:"pages,omitempty"`
-	Waiting   *bool      `json:"waiting,omitempty"`
-	SeatEnded *bool      `json:"seat_ended,omitempty"`
+	PageID  string     `json:"page_id,omitempty"`
+	Page    *pageItem  `json:"page,omitempty"`
+	Pages   []pageItem `json:"pages,omitempty"`
+	Waiting *bool      `json:"waiting,omitempty"`
+	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
+	Pinned    *bool   `json:"pinned,omitempty"`
+	Pins      *pinSet `json:"pins,omitempty"`
+	SeatEnded *bool   `json:"seat_ended,omitempty"`
 	// Page answer stores (daemon_page_store.go): Rev and Entries answer a read, with Full
 	// set when they are the whole store, and a write carries Key, Value and IfRev.
 	Rev        int64           `json:"rev,omitempty"`

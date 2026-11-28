@@ -182,7 +182,7 @@ export interface Mock {
   /** Every `transcript_search` the client sent, in order. */
   searchCalls: { session: string; query: string }[];
   /** A seat shares a file. The mock keeps its bytes and pushes the descriptor. */
-  shareMedia(session: string, file: { name: string; mime: string; kind: "image" | "video" | "file"; bytes: Buffer; unreadable?: boolean }): string;
+  shareMedia(session: string, file: { name: string; mime: string; kind: "image" | "video" | "file"; bytes: Buffer; unreadable?: boolean }, options?: { focus?: boolean }): string;
   /** The host drops a shared file, as it does when a seat's shelf is full. */
   closeMedia(session: string, id: string): void;
   /** Every `media_read` the client sent: the file and where in it. */
@@ -800,10 +800,10 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     refuseTranscript: (session, reason) => void (reason ? transcriptRefusals.set(session, reason) : transcriptRefusals.delete(session)),
     holdTranscript: (session, ms) => void (ms > 0 ? transcriptHolds.set(session, ms) : transcriptHolds.delete(session)),
     mediaReads: mock.mediaReads,
-    shareMedia(session, file) {
+    shareMedia(session, file, options) {
       const id = `media-${shared.size + 1}`;
       shared.set(id, { session, ...file, at: Date.now() });
-      for (const socket of clients) send(socket, mediaFrame(id));
+      for (const socket of clients) send(socket, options?.focus ? { ...mediaFrame(id), focus: true } : mediaFrame(id));
       return id;
     },
     closeMedia(session, id) {

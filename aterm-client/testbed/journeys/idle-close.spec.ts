@@ -110,6 +110,7 @@ test.describe("close a fully idle seat", () => {
   });
 
   test("in its own view a fully idle seat has the same Close", async ({ bed }, info) => {
+    test.skip(kindOf(info) !== "desktop", "a phone closes from the seat menu and a sheet (COI-3913)");
     await bed.page.goto("/");
     await bed.page.getByRole("tab", { name: /this Mac/ }).click();
     await seatEntry(bed.page, /Calm-Ox/).click();
@@ -120,5 +121,51 @@ test.describe("close a fully idle seat", () => {
     await own.click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
+  });
+
+  // COI-3913: on a phone no Close row sits under the header. Close is in the seat menu,
+  // and a bottom sheet asks, with Keep as the default.
+  const openOwn = async (bed: import("../harness.ts").Bed, name: string) => {
+    await bed.page.goto("/");
+    await bed.page.getByRole("tab", { name: /this Mac/ }).click();
+    await seatEntry(bed.page, new RegExp(name)).click();
+    await expect(bed.page.getByRole("heading", { name, level: 1 })).toBeAttached();
+  };
+  const fromMenu = async (bed: import("../harness.ts").Bed, name: string) => {
+    await expect(bed.page.locator("header").getByRole("button", { name: /^Close/ }), "a Close row under the header").toHaveCount(0);
+    await openSeats(bed.page, true);
+    await bed.page.locator(".close-seat").filter({ hasText: `Close ${name}` }).click();
+    return bed.page.getByRole("dialog", { name: `Close ${name}?` });
+  };
+
+  test("on a phone Close is in the seat menu, and a sheet asks with Keep first", async ({ bed }, info) => {
+    test.skip(kindOf(info) !== "phone", "the sheet is a phone's");
+    await openOwn(bed, "Calm-Ox");
+    const sheet = await fromMenu(bed, "Calm-Ox");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Keep" }), "Keep is the default").toBeFocused();
+    const keep = (await sheet.getByRole("button", { name: "Keep" }).boundingBox())!;
+    const close = (await sheet.getByRole("button", { name: "Close", exact: true }).boundingBox())!;
+    expect(keep.x, "Keep sits on the thumb side").toBeGreaterThan(close.x);
+    expect(keep.y + keep.height, "the sheet sits at the bottom").toBeGreaterThan(bed.page.viewportSize()!.height * 0.75);
+    await bed.step("close-sheet", { compare: false });
+    expect(bed.mock.closes, "the menu entry closes nothing by itself").toEqual([]);
+    await bed.page.keyboard.press("Enter");
+    await expect(sheet).toHaveCount(0);
+    expect(bed.mock.closes, "Keep closes nothing").toEqual([]);
+    await (await fromMenu(bed, "Calm-Ox")).getByRole("button", { name: "Close", exact: true }).click();
+    await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
+  });
+
+  test("on a phone the sheet says why the daemon refused", async ({ bed }, info) => {
+    test.skip(kindOf(info) !== "phone", "the sheet is a phone's");
+    await openOwn(bed, "Draft-Ox");
+    const sheet = await fromMenu(bed, "Draft-Ox");
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(sheet.getByRole("alert")).toContainText("Draft-Ox holds Kai's unsent draft");
+    await bed.step("close-refused", { compare: false });
+    await sheet.getByRole("button", { name: "Dismiss" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(bed.page.getByRole("heading", { name: "Draft-Ox", level: 1 })).toBeAttached();
   });
 });
