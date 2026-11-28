@@ -44,8 +44,8 @@ func backgroundCount(seat string, lines []string) (int, bool) {
 }
 
 const (
-	// unpushedDepth is how far below a seat's directory its checkouts are looked for:
-	// a native session's directory holds `<owner>/<repo>`.
+	// unpushedDepth is how far below a shadow's projects directory its checkouts are
+	// looked for, `<owner>/<repo>`.
 	unpushedDepth = 2
 	// unpushedRepos and unpushedBudget cap the work of one close.
 	unpushedRepos  = 40
@@ -69,30 +69,87 @@ func checkouts(root string) []string {
 	return found
 }
 
-// unpushedWork names the first checkout under root holding work no remote has, or "".
-// A checkout git cannot read counts as holding nothing, since a refusal needs evidence.
-func unpushedWork(root string) string {
-	if root == "" || filepath.Clean(root) == string(filepath.Separator) {
-		return "" // a seat started at / names no project, and its depth-2 reach would find unrelated clones
+// shadowProjects is the projects directory of the aos session shadow dir sits in, or ""
+// when dir is in none. Its checkouts belong to that one seat (COI-3784).
+func shadowProjects(dir string) string {
+	slashed := filepath.ToSlash(dir)
+	index := strings.LastIndex(slashed, nativeShadowMarker)
+	if index < 0 {
+		return ""
 	}
+	// Only <id>/projects counts: the shadow's home and tmp hold no checkout of the seat's.
+	rest := strings.SplitN(slashed[index+len(nativeShadowMarker):], "/", 3)
+	if len(rest) < 2 || rest[0] == "" || rest[1] != "projects" {
+		return ""
+	}
+	return filepath.FromSlash(slashed[:index+len(nativeShadowMarker)] + rest[0] + "/projects")
+}
+
+// seatCheckouts are the checkouts a seat working in dir owns: every one in its shadow,
+// else only the one dir is inside, never a sibling it merely sits beside.
+func seatCheckouts(ctx context.Context, dir string) []string {
+	if dir == "" || filepath.Clean(dir) == string(filepath.Separator) {
+		return nil
+	}
+	if projects := shadowProjects(dir); projects != "" {
+		return checkouts(projects)
+	}
+	if top := gitOutput(ctx, dir, "rev-parse", "--show-toplevel"); top != "" {
+		return []string{top}
+	}
+	return nil
+}
+
+// unpushedWork names the first checkout the seat working in dir owns that holds work no
+// remote has, or "". A checkout git cannot read counts as holding nothing.
+func unpushedWork(dir string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), unpushedBudget)
 	defer cancel()
-	for _, repo := range checkouts(root) {
-		commits := gitCount(ctx, repo, "rev-list", "--count", "HEAD", "--branches", "--not", "--remotes")
-		changed := gitLines(ctx, repo, "status", "--porcelain")
-		if commits == 0 && changed == 0 {
-			continue
+	for _, repo := range seatCheckouts(ctx, dir) {
+		if work := checkoutWork(ctx, repo); work != "" {
+			return fmt.Sprintf("%s (%s)", repo, work)
 		}
-		var parts []string
-		if commits > 0 {
-			parts = append(parts, fmt.Sprintf("%d commit(s) on no remote", commits))
-		}
-		if changed > 0 {
-			parts = append(parts, fmt.Sprintf("%d changed file(s)", changed))
-		}
-		return fmt.Sprintf("%s (%s)", repo, strings.Join(parts, ", "))
 	}
 	return ""
+}
+
+// checkoutWork is changed files plus current-branch commits no remote has and that have
+// not landed. A shadow shares its other branches with every seat (COI-3918).
+func checkoutWork(ctx context.Context, repo string) string {
+	commits := gitCount(ctx, repo, "rev-list", "--count", "HEAD", "--not", "--remotes")
+	if commits > 0 && landed(ctx, repo) {
+		commits = 0
+	}
+	changed := gitLines(ctx, repo, "status", "--porcelain")
+	var parts []string
+	if commits > 0 {
+		parts = append(parts, fmt.Sprintf("%d commit(s) on no remote", commits))
+	}
+	if changed > 0 {
+		parts = append(parts, fmt.Sprintf("%d changed file(s)", changed))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// defaultRefs are where a merged branch's content lands, the first one present used.
+var defaultRefs = []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/github/main", "refs/remotes/origin/master"}
+
+// landed says every file HEAD changed since it left the default branch already reads
+// the same there, as after a squash merge. No net change, or no default branch, is not.
+func landed(ctx context.Context, repo string) bool {
+	for _, ref := range defaultRefs {
+		if gitOutput(ctx, repo, "rev-parse", "--verify", "--quiet", ref) == "" {
+			continue
+		}
+		base := gitOutput(ctx, repo, "merge-base", "HEAD", ref)
+		files := gitOutput(ctx, repo, "diff", "--name-only", base, "HEAD")
+		if base == "" || files == "" {
+			return false
+		}
+		args := append([]string{"diff", "--quiet", ref, "HEAD", "--"}, strings.Split(files, "\n")...)
+		return exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...).Run() == nil
+	}
+	return false
 }
 
 func gitOutput(ctx context.Context, repo string, args ...string) string {

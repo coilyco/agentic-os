@@ -319,6 +319,10 @@ treehouse-mac-stage:
 treehouse-mac-update:
     @bash scripts/treehouse-mac.sh update
 
+# Build and stage the Treehouse app when its source or release tag moved on TREEHOUSE_REPO's origin/main.
+treehouse-mac-refresh:
+    @bash scripts/treehouse-mac.sh refresh
+
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:
     @bash scripts/treehouse-mac.sh sign-setup

@@ -146,7 +146,7 @@
 </section>
 
 <style>
-  .overview { flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px clamp(12px, 4vw, 40px) 32px; display: flex; flex-direction: column; gap: 18px; }
+  .overview { flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px var(--gutter) 32px; display: flex; flex-direction: column; gap: 18px; }
   header { display: flex; align-items: center; gap: 12px; }
   .who { flex: 1; min-width: 0; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }

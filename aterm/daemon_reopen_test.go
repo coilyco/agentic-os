@@ -119,8 +119,8 @@ func (tc *testClient) spawnAt(name, cwd, script string) {
 
 func TestCloseRefusesASeatHoldingUnpushedWorkUntilForced(t *testing.T) {
 	testDaemon(t)
-	project := t.TempDir()
-	repo := filepath.Join(project, "agentic-os")
+	project := shadowRoot(t)
+	repo := filepath.Join(project, "coilyco", "agentic-os")
 	pushedRepo(t, repo)
 	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
 	room := dialTest(t)
@@ -145,8 +145,8 @@ func TestCloseRefusesASeatHoldingUnpushedWorkUntilForced(t *testing.T) {
 
 func TestCloseLeavesASeatWithNoUnpushedWorkClosable(t *testing.T) {
 	testDaemon(t)
-	project := t.TempDir()
-	pushedRepo(t, filepath.Join(project, "agentic-os"))
+	project := shadowRoot(t)
+	pushedRepo(t, filepath.Join(project, "coilyco", "agentic-os"))
 	room := dialTest(t)
 	room.spawnAt("eng-platform-beetle-ox", project, `echo UP; sleep 30`)
 	room.until("UP")

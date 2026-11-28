@@ -20,7 +20,7 @@
   import { viewChoice } from "../lib/view-choice.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksShownOn, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
+  import { app, asksShownOn, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -179,6 +179,26 @@
     if (!(event.target instanceof Element) || !event.target.closest(".work")) return;
     event.preventDefault();
     find();
+  }
+  // Escape steps out to Seats (COI-3904), after everything nearer has had it.
+  function escapeKey(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    // In a terminal Escape is the seat's: it interrupts the agent.
+    if (target?.closest(".xterm")) return;
+    // A card, a dialog or a reader over the seat keeps its own Escape.
+    if (target?.closest("section.card, dialog, [role='dialog'], [aria-modal='true']")) return;
+    if (app.pageOpen !== null || app.hostedPages.open || document.querySelector("dialog[open], [aria-modal='true']")) return;
+    event.preventDefault();
+    // With a draft, the first Escape lets go of the composer and keeps the draft.
+    if (target instanceof HTMLTextAreaElement && target.closest(".composer") && target.value.trim()) return target.blur();
+    // A raised sheet on a phone closes before the seat is left.
+    if (!split && raised) {
+      raised = false;
+      return;
+    }
+    backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
   const ask = $derived(asksShownOn(session.id)[0]);
@@ -447,7 +467,7 @@
   }
 </script>
 
-<svelte:window onkeydown={findKey} />
+<svelte:window onkeydown={(event) => { findKey(event); escapeKey(event); }} />
 
 <!-- One card for a seat's question: over the terminal below the split, pinned atop the side panel beside it (COI-3865). -->
 {#snippet askCard(ask: Ask)}

@@ -533,3 +533,37 @@ func TestClaudeTranscriptReadsATypedTurnAndAnAbsorbedMessageDeepInALongFile(t *t
 		t.Fatalf("queue-operation rows are not messages: %+v", found)
 	}
 }
+
+// COI-3912: a multi-line send arrives inside pasted_content tags, so the stamp is not
+// first. A peer's and a person's own wrapped send must each read as what it is.
+func TestClaudeTranscriptUnwrapsPastedContentBeforeReadingTheStamp(t *testing.T) {
+	const peerID, ownID = "00000000-0000-4000-8000-000000000a01", "00000000-0000-4000-8000-000000000a02"
+	lines := []string{
+		`{"type":"user","uuid":"` + peerID + `","timestamp":"2026-11-28T20:00:00.000Z","isSidechain":false,"origin":{"kind":"human"},"promptSource":"typed","message":{"role":"user","content":"\n\n<pasted_content id=\"33d7\">\n[from prod-director Whimsical Griffin] First line.\nSecond line.\n</pasted_content id=\"33d7\">\n"}}`,
+		`{"type":"user","uuid":"` + ownID + `","timestamp":"2026-11-28T20:01:00.000Z","isSidechain":false,"origin":{"kind":"human"},"promptSource":"typed","message":{"role":"user","content":"<pasted_content id=\"9a1c\">\nmy own\n\n\n\nmulti-line prompt\n</pasted_content id=\"9a1c\">"}}`,
+	}
+	reply, err := claudeTranscript(transcriptTempFile(t, strings.Join(lines, "\n")+"\n"), transcriptRequest{Limit: 50}, transcriptLedger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := itemsByID(reply.Items)
+	peer := items[peerID]
+	if peer.Kind != "peer" || peer.From == nil || peer.From.Role != "prod-director" || peer.From.Identity != "Whimsical Griffin" {
+		t.Fatalf("a wrapped peer message must read as a peer: %+v", peer)
+	}
+	if peer.Text != "First line.\nSecond line." {
+		t.Fatalf("peer text = %q, want the body with no stamp and no tags", peer.Text)
+	}
+	own := items[ownID]
+	if own.Kind != "prompt" || own.From != nil || own.Text != "my own\n\nmulti-line prompt" {
+		t.Fatalf("a person's own wrapped prompt = %+v", own)
+	}
+}
+
+func TestUnwrapPastedLeavesPlainTextAlone(t *testing.T) {
+	for _, text := range []string{"plain words", "[from eng-platform Beetle-Ox] one line", ""} {
+		if got := unwrapPasted(text); got != text {
+			t.Fatalf("unwrapPasted(%q) = %q, want it unchanged", text, got)
+		}
+	}
+}

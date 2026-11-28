@@ -3,6 +3,7 @@
   import FeedbackSheet from "./components/FeedbackSheet.svelte";
   import LinkBanner from "./components/LinkBanner.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import Vine from "./components/Vine.svelte";
   import SeatToast from "./components/SeatToast.svelte";
   import ShareSheet from "./components/ShareSheet.svelte";
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
@@ -46,6 +47,7 @@
 <div class="frame">
 <div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null || app.hostedPages.open !== null}>
   <Sidebar />
+  <Vine seed={3898} />
   <main>
     <LinkBanner />
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy}>
@@ -70,7 +72,7 @@
 <style>
   /* viewport-fit=cover draws under the status bar, the cutout and the Android nav buttons, so the shell keeps clear of them (COI-2817). */
   .frame { height: 100%; display: flex; flex-direction: column; }
-  .shell { flex: 1; min-height: 0; display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .shell { flex: 1; min-height: 0; display: flex; padding: var(--safe-top) var(--safe-right) 0 var(--safe-left); }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
   .panel-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* A seat's panel clears the bottom itself, through the tab strip it reserves. The list and launch screens have no strip. */

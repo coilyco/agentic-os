@@ -278,7 +278,7 @@ export async function longHistory(browser: Browser, options: { seats: number; hi
     await page.locator("button.seat").nth(options.seats - 1).waitFor({ timeout: 120_000 });
     await page.locator("button.seat").first().click();
     await page.getByRole("radio", { name: "Focus" }).click();
-    await page.getByText(/From the transcript/).waitFor({ timeout: 30_000 });
+    await page.locator('.transcript[data-phase="ready"]').waitFor({ timeout: 30_000 });
     for (let at = 0; at < options.earlier; at++) {
       const button = page.locator(".earlier");
       if ((await button.count()) === 0) break;
@@ -356,7 +356,7 @@ export async function observeLiveSeats(url: string, dist: string, browser: Brows
       }
       await page.locator(`[id="tab-session-${id}"]`).first().click();
       const before = transcriptBytes;
-      const ready = await page.getByText(/From the transcript|Showing what this device read/).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
+      const ready = await page.locator('.transcript[data-phase="ready"], .transcript[data-phase="catching"]').first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
       row.transcript = ready;
       if (!ready) {
         row.shows = (await page.locator(".fallback, .transcript .status").first().innerText().catch(() => "")).slice(0, 80);

@@ -27,7 +27,7 @@ import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, storeHidden } from "./hidden-roles";
-import { flipPin, isPinned, loadPins, storePins } from "./pins";
+import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
 import { applyList, claim, loadClosed, loadSeats, NO_ANSWER, OPEN_TIMEOUT_MS, recordExit, storeClosed, storeSeats, terminalFor, type Support, type TerminalEntry } from "./terminals";
@@ -264,6 +264,67 @@ export function showHost(): void {
   app.selectedSession = null;
   app.selectedRole = null;
   if (app.attachedHostId) app.selectedHostId = app.attachedHostId;
+}
+
+// --- Back and Escape (COI-3904): a seat on screen is one history entry above Seats ---
+// Seat to seat replaces the entry, so Back lands on Seats and never leaves the app.
+
+interface SeatEntry {
+  aterm: "seat";
+  seat: string;
+}
+
+/** The seat a history entry holds, or null. */
+export function seatOf(state: unknown): string | null {
+  const entry = state as Partial<SeatEntry> | null;
+  return entry && entry.aterm === "seat" && typeof entry.seat === "string" ? entry.seat : null;
+}
+
+// A step back this module took itself, so its popstate is not read as a person's Back.
+let ownStepBack = false;
+
+if (typeof history !== "undefined" && typeof window !== "undefined") {
+  $effect.root(() => {
+    $effect(() => {
+      const seat = app.selectedSession;
+      const held = seatOf(history.state);
+      if (seat === held) return;
+      if (seat) {
+        const entry: SeatEntry = { aterm: "seat", seat };
+        if (held) history.replaceState(entry, "");
+        else history.pushState(entry, "");
+      } else if (held) {
+        // Left the seat some other way, so Back does not return to it.
+        ownStepBack = true;
+        history.back();
+      }
+    });
+  });
+  window.addEventListener("popstate", (event) => {
+    if (ownStepBack) {
+      ownStepBack = false;
+      return;
+    }
+    const seat = seatOf(event.state);
+    if (seat && app.sessions.some((session) => session.id === seat)) return selectSession(seat);
+    // A seat that ended since is not returned to.
+    if (seat) history.replaceState(null, "");
+    if (app.selectedSession || app.selectedRole) showHost();
+  });
+  window.addEventListener("keydown", (event) => {
+    // The Mac app's Back and Forward, which a webview does not bind itself.
+    if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey) return;
+    if (event.key === "[") history.back();
+    else if (event.key === "]") history.forward();
+    else return;
+    event.preventDefault();
+  });
+}
+
+/** From a seat to Seats, as Back does, so the history entry goes with it. */
+export function backToSeats(): void {
+  if (seatOf(history.state)) history.back();
+  else showHost();
 }
 
 /** Asks the connection to dial now. A host that does not redial has nothing to hurry. */
@@ -544,6 +605,31 @@ function resetAttached(): void {
   for (const label of Object.keys(app.terminalOpening)) settleOpen(label);
   app.terminalRefusals = {};
   app.machineKind = null;
+  // A host without shared pins reads this device's own, and one with them replaces these.
+  app.pins = loadPins();
+  daemonPins = null;
+  merging = false;
+}
+
+/** The daemon's set as it last said it, put back when a pin write is refused. */
+let daemonPins: Pins | null = null;
+let merging = false;
+
+/** The daemon's pins are the pins. Its first set sends this device's own, once. */
+function takePins(hostId: string, connection: HostConnection, pins: Pins): void {
+  daemonPins = pins;
+  app.pins = pins;
+  if (!connection.mergePins || mergedHosts().includes(hostId)) return;
+  if (merging) {
+    // The daemon's next set follows the merge, so this device's pins live there now.
+    markMerged(hostId);
+    merging = false;
+    return;
+  }
+  const local = loadPins();
+  if (local.pinned.length === 0 && local.unpinned.length === 0) return markMerged(hostId);
+  merging = true;
+  connection.mergePins(local);
 }
 
 function attach(host: Host, connection: HostConnection): void {
@@ -570,6 +656,12 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
     else if (event.type === "notify") app.notify = event.notify;
     else if (event.type === "input_refused") app.inputNotice = event.text;
+    else if (event.type === "pins") takePins(host.id, connection, event.pins);
+    else if (event.type === "pins_merge_refused") merging = false;
+    else if (event.type === "pin_refused") {
+      app.notice = event.text;
+      if (daemonPins) app.pins = daemonPins;
+    }
     else if (event.type === "ask") app.asks[event.ask.id] = event.ask;
     else if (event.type === "asked") delete app.asks[event.id];
     else if (event.type === "artifact") app.artifacts[event.artifact.id] = event.artifact;
@@ -705,8 +797,11 @@ export function pinnedNow(session: Session): boolean {
 }
 
 export function togglePinned(session: Session): void {
-  app.pins = flipPin(session.id, pinnedNow(session), app.pins);
-  storePins(app.pins);
+  const was = pinnedNow(session);
+  app.pins = flipPin(session.id, was, app.pins);
+  // Shown at once, and the daemon's answer replaces it for every client (COI-3917).
+  if (app.connection?.sharedPins && app.connection.setPin) app.connection.setPin(session.id, !was);
+  else storePins(app.pins);
 }
 
 /** On shows a role's seats and off takes its quiet seats out of the list. */

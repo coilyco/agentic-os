@@ -54,7 +54,8 @@ test("a reopened seat paints what this device read at once, says it is catching 
   await expect(marker, "the marker sits above the first new line").toBeInViewport();
   const above = await marker.evaluate((el) => el.nextElementSibling?.textContent ?? "");
   expect(above).toContain("And the label?");
-  await expect(source(bed)).toContainText("From the transcript");
+  await expect(bed.page.locator(".transcript")).toHaveAttribute("data-phase", "ready");
+  await expect(feed(bed).locator(".source"), "a current transcript says nothing").toHaveCount(0);
   await bed.step("marked", { compare: false });
 });
 
@@ -62,7 +63,7 @@ test("nothing new means no marker, and the marker clears once the newest line ha
   await readOnce(bed);
   await reopenSeat(bed.page, SEATS.imp);
   await expect(feed(bed)).toContainText("Reply number 2.");
-  await expect(source(bed)).toContainText("From the transcript");
+  await expect(bed.page.locator(".transcript")).toHaveAttribute("data-phase", "ready");
   await expect(feed(bed).getByRole("separator")).toHaveCount(0);
   bed.mock.appendTranscript(imp, [said(3)]);
   await reopenSeat(bed.page, SEATS.imp);
