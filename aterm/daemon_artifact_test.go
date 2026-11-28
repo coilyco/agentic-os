@@ -323,6 +323,12 @@ func TestArtifactAnyLiveSeatMayRemoveAStandingPageWhoseSeatEnded(t *testing.T) {
 	other, _ := r.seat("scientist-beth")
 	_, _ = r.add(s, cwd, "<p>desk</p>", true)
 	s.end()
+	// end returns on exit, and the daemon marks its pages ended after that (COI-3864).
+	select {
+	case <-s.forgotten:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the seat was not forgotten")
+	}
 	if _, err := r.call(other, frame{Type: "artifact_remove", ArtifactID: testArtifactURL}); err != nil {
 		t.Fatalf("an ended owner leaves the page to any seat: %v", err)
 	}
