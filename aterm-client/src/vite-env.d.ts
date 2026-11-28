@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_TREEHOUSE_BROKER_URL?: string;
   /** "hop" signs in on accounts' page in the system browser. An app build always does. */
   readonly VITE_TREEHOUSE_SIGNIN?: string;
+  /** The Treehouse pages API. Unset, no hosted pages list. */
+  readonly VITE_TREEHOUSE_PAGES_URL?: string;
 }
 
 declare const __ATERM_BUILD__: string;
