@@ -35,7 +35,8 @@ type mcpBackend struct {
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing bool) (frame, error)
 	artifact    func(frame) (frame, error)
-	showMedia   func(path, title string) (frame, error)
+	showMedia   func(path, title string, focus bool) (frame, error)
+	focusMedia  func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
 	publishPage func(title, path, page string) (frame, error)
 	page        func(frame) (frame, error)
@@ -57,6 +58,7 @@ var liveBackend = mcpBackend{
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
 	showMedia:   showMedia,
+	focusMedia:  focusMedia,
 	publishPage: publishPage,
 	page:        pageCall,
 	hostPage:    hostPage,
@@ -130,6 +132,11 @@ type notifyKaiInput struct {
 type showMediaInput struct {
 	Path  string `json:"path" jsonschema:"an image, a video or any file under your working directory or scratchpad, at most 64 MiB"`
 	Title string `json:"title,omitempty" jsonschema:"a name to show with it, the file's own name when unset"`
+	Focus bool   `json:"focus,omitempty" jsonschema:"bring it forward in the client, as when you are asking about it"`
+}
+
+type focusMediaInput struct {
+	ID string `json:"media_id" jsonschema:"the id show_media returned for an item you showed"`
 }
 
 type publishPageInput struct {
@@ -372,9 +379,22 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"at it where the conversation is. The daemon copies the file, reads its type from the bytes (image, video, or " +
 			"file for anything else), and keeps your last 32 items within 256 MiB. The path must be under your working " +
 			"directory or scratchpad, at most 64 MiB. Call it again for each new frame, and a file you overwrite is a new " +
-			"item. Returns the kind and how many clients show it.",
+			"item. Set focus to bring it forward, as when you are asking Kai about it. Returns the kind, how many " +
+			"clients show it, and its id for focus_media.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input showMediaInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.showMedia(input.Path, input.Title)
+		reply, err := backend.showMedia(input.Path, input.Title, input.Focus)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(describeShown(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "focus_media",
+		Description: "Bring forward in Kai's Treehouse client an item you already showed with show_media, by the id it " +
+			"returned. An id another session showed, or one evicted, is unknown. Returns how many clients took it.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input focusMediaInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.focusMedia(input.ID)
 		if err != nil {
 			return nil, nil, err
 		}

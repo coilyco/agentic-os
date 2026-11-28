@@ -15,7 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "host_page", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_media", "host_page", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -56,11 +56,20 @@ func fakeBackend() mcpBackend {
 			}
 			return frame{ArtifactID: "abc", Delivered: 2}, nil
 		},
-		showMedia: func(path, title string) (frame, error) {
+		showMedia: func(path, title string, focus bool) (frame, error) {
 			if strings.HasPrefix(path, "/outside") {
 				return frame{}, errors.New("the file must be under this seat's working directory or scratchpad")
 			}
-			return frame{Media: &mediaView{Kind: "image", Name: filepath.Base(path), Size: 2048}, Delivered: 2}, nil
+			if !focus {
+				return frame{Media: &mediaView{ID: "m1", Kind: "image", Name: filepath.Base(path), Size: 2048}, Delivered: 2}, nil
+			}
+			return frame{Media: &mediaView{ID: "m2", Kind: "image", Name: filepath.Base(path), Size: 2048}, Delivered: 1}, nil
+		},
+		focusMedia: func(id string) (frame, error) {
+			if id != "m1" {
+				return frame{}, withReason(reasonMediaUnknown, errors.New("no shared file"))
+			}
+			return frame{Type: "media_focused", MediaID: id, Delivered: 1}, nil
 		},
 		artifact: func(request frame) (frame, error) {
 			if request.ArtifactID == "missing" {
@@ -183,7 +192,9 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"stage_command", map[string]any{"command": "ls", "note": "check"}, "staged in terminal-abc. Nothing ran"},
 		{"notify_kai", map[string]any{"title": "Decision", "body": "Ship it?"}, `"id": "n1"`},
 		{"add_artifact", map[string]any{"url": "https://claude.ai/artifact/abc", "title": "T", "source": "/x/y.html"}, "added abc, shown to 2 clients"},
-		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients`},
+		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients, id m1`},
+		{"show_media", map[string]any{"path": "/work/frame.png", "focus": true}, `shown to 1 clients, id m2`},
+		{"focus_media", map[string]any{"media_id": "m1"}, "focused m1, shown to 1 clients"},
 		{"set_artifact_waiting", map[string]any{"artifact": "abc", "waiting": true}, "waiting true"},
 		{"remove_artifact", map[string]any{"artifact": "abc"}, "removed"},
 		{"ask_choice", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
@@ -220,6 +231,7 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		{"bad artifact address", "add_artifact", map[string]any{"url": "https://example.com/x", "title": "T", "source": "/x"}, "an artifact address is exactly"},
 		{"show outside the roots", "show_media", map[string]any{"path": "/outside/x.png"}, "the file must be under this seat's working directory"},
 		{"show needs a path", "show_media", map[string]any{"title": "T"}, "path"},
+		{"focus an unknown id", "focus_media", map[string]any{"media_id": "gone"}, "no shared file"},
 		{"unknown artifact", "remove_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},
 		{"refused stage", "stage_command", map[string]any{"command": "ls\nrm x"}, "refused: the command may not carry U+000A"},
 		{"missing required field", "send_message", map[string]any{"message": "hi"}, "to"},

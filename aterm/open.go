@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -23,6 +24,8 @@ const nativeOpenEnv = "ATERM_OPEN_NATIVE"
 type openDeps struct {
 	// ask offers an address to the daemon and says how many clients took it.
 	ask func(address string) (int, error)
+	// show shares an image, focused, and says how many clients took it.
+	show func(path string) (int, error)
 	// native runs the host's own opener with the arguments untouched.
 	native func(args []string) error
 }
@@ -30,15 +33,17 @@ type openDeps struct {
 func newOpenCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "open",
-		Usage: "open a page in aterm's browser when a client is attached, else in the native one",
+		Usage: "open a page in aterm's browser, or an image in its media view, when a client is attached, else natively",
 		// The seat's `open` and `xdg-open` shims pass whatever they were given, flags included.
 		SkipFlagParsing: true,
-		ArgsUsage:       "<url>",
+		ArgsUsage:       "<url or image>",
 		Description: "One http or https address goes to the clients showing aterm's browser, labeled with\n" +
-			"the seat that asked. With no such client, or outside a seat, it opens the host's own\n" +
-			"browser. Any other arguments run the host's opener unchanged.",
+			"the seat that asked. One path or file:// URL to an image (PNG, JPEG, GIF, WebP by its\n" +
+			"bytes) is shown, focused, in the clients showing media, as `aterm show --focus` does.\n" +
+			"With no such client, or outside a seat, it opens the host's own browser or viewer.\n" +
+			"Any other arguments run the host's opener unchanged.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			return runOpen(cmd.Args().Slice(), openDeps{ask: askDaemonToOpen, native: nativeOpen})
+			return runOpen(cmd.Args().Slice(), openDeps{ask: askDaemonToOpen, show: showImageToOpen, native: nativeOpen})
 		},
 	}
 }
@@ -50,11 +55,45 @@ func isWebAddress(arg string) bool {
 	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
+// imagePath is the file an argument names when it is one regular file whose bytes are an
+// image, read the way the daemon will read them. Anything else keeps the native path.
+func imagePath(arg string) (string, bool) {
+	path := arg
+	if parsed, err := url.Parse(arg); err == nil && parsed.Scheme == "file" {
+		if parsed.Host != "" && parsed.Host != "localhost" {
+			return "", false
+		}
+		path = parsed.Path
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer file.Close()
+	if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
+		return "", false
+	}
+	head := make([]byte, mediaSniffBytes)
+	n, _ := io.ReadFull(file, head)
+	if _, ok := sniffImage(head[:n]); !ok {
+		return "", false
+	}
+	return path, true
+}
+
 func runOpen(args []string, deps openDeps) error {
-	if os.Getenv(nativeOpenEnv) != "" || len(args) != 1 || !isWebAddress(args[0]) {
+	if os.Getenv(nativeOpenEnv) != "" || len(args) != 1 {
 		return deps.native(args)
 	}
-	taken, err := deps.ask(args[0])
+	offer := deps.ask
+	if !isWebAddress(args[0]) {
+		path, ok := imagePath(args[0])
+		if !ok {
+			return deps.native(args)
+		}
+		offer = func(string) (int, error) { return deps.show(path) }
+	}
+	taken, err := offer(args[0])
 	if err != nil {
 		// A seat that asks too often is refused. Opening the native browser instead
 		// would be the flood the limit exists to stop.
@@ -88,6 +127,16 @@ func askDaemonToOpen(address string) (int, error) {
 	reply, err := c.request(frame{Type: "open_url", Token: token, URL: address})
 	if err != nil {
 		return 0, withReason(reply.Reason, err)
+	}
+	return reply.Delivered, nil
+}
+
+// showImageToOpen shares an image, focused, as the seat the token names. Any failure
+// returns an error and the caller opens the native viewer, so nothing is lost.
+func showImageToOpen(path string) (int, error) {
+	reply, err := showMedia(path, "", true)
+	if err != nil {
+		return 0, err
 	}
 	return reply.Delivered, nil
 }
