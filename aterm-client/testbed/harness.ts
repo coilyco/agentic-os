@@ -144,6 +144,13 @@ export const quirk = (ref: string) => ({ tag: "@quirk", annotation: { type: "qui
 /** The dialog card a native choice or an ask puts over the terminal. */
 export const card = (page: Page) => page.locator("section.card");
 
+/** Steps the page clock past a send's 30 s mark until its entry reads unsent, so the busy
+ * and quiet windows run on that clock (COI-3818, the testbed reference says why). */
+export async function untilUnsent(page: Page, entry: Locator): Promise<void> {
+  await page.clock.fastForward(31_000);
+  await expect.poll(async () => (await page.clock.fastForward(1_000), entry.getAttribute("data-state")), { timeout: 15_000 }).toBe("unsent");
+}
+
 /** Raw terminal output into a seat, as the daemon pushes it. */
 export function pushOutput(mock: Mock, session: string, text: string): void {
   mock.push({ type: "output", session, data: Buffer.from(text, "utf8").toString("base64") });
