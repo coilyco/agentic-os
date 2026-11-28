@@ -1,11 +1,21 @@
 #!/bin/sh
-# Prune unused Docker build cache when free space on the data volume drops
-# below a floor. Build cache is the only target: never images, never volumes.
+# Free space on the data volume when it drops below a floor, and say so through Sentry.
+# Owner verbs first, never images, volumes or a person's files. COI-2766, COI-3921.
 # usage: disk-guard.sh. Tunables are env vars, see docs/install.md#disk-pressure-guard.
 set -eu
 
 min_kib=${DISK_GUARD_MIN_KIB:-15728640}
 docker=${DISK_GUARD_DOCKER:-docker}
+go=${DISK_GUARD_GO:-go}
+uv=${DISK_GUARD_UV:-uv}
+pip=${DISK_GUARD_PIP:-pip3}
+pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
+aos=${DISK_GUARD_AOS:-aos}
+# Caches no tool clears. Set to "" to keep them all.
+caches=${DISK_GUARD_CACHE_DIRS-"$HOME/Library/Caches/node-gyp $HOME/Library/Caches/pypoetry/artifacts $HOME/Library/Caches/grype/db/5"}
+dsn_file=${DISK_GUARD_SENTRY_DSN_FILE:-}
+reporter=${DISK_GUARD_ALERT_SENTRY_BIN:-}
+label=${DISK_GUARD_HOST:-$(hostname -s 2>/dev/null || echo host)}
 volume=${DISK_GUARD_VOLUME:-}
 if [ -z "$volume" ]; then
     # The data volume holds the user's files and Docker's disk on macOS.
@@ -22,10 +32,65 @@ if [ "$before" -ge "$min_kib" ]; then
 fi
 
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
-echo "$(stamp) free ${before} KiB on $volume is below ${min_kib} KiB, pruning build cache"
-if ! "$docker" builder prune -f; then
-    echo "$(stamp) docker builder prune failed, free space unchanged at ${before} KiB" >&2
-    exit 1
-fi
+echo "$(stamp) free ${before} KiB on $volume is below ${min_kib} KiB, freeing space"
+failed=""
+steps=""
+
+# step NAME COMMAND...: one owner verb, skipped when its tool is absent, logged with what
+# it reclaimed. Other writers share the volume, so a step can read below zero.
+step() {
+    name=$1
+    shift
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "$(stamp) step=$name skipped, no $1"
+        return 0
+    fi
+    start=$(free_kib)
+    if "$@" >/dev/null 2>&1; then status=ok; else status=failed; failed="$failed $name"; fi
+    reclaimed=$(($(free_kib) - start))
+    steps="$steps $name=$reclaimed"
+    echo "$(stamp) step=$name $status reclaimed=${reclaimed} KiB"
+}
+
+step docker-build-cache "$docker" builder prune -f
+step go-build-cache "$go" clean -cache
+# uv waits on its own lock, so this is safe beside seats running uvx.
+step uv-cache "$uv" cache prune
+step pip-cache "$pip" cache purge
+step pre-commit "$pre_commit" gc
+# aos keeps a live, recent or unpushed shadow (docs/native-shadow.md).
+step dead-shadows "$aos" _native-shadow --reap
+for dir in $caches; do
+    [ -d "$dir" ] || continue
+    start=$(free_kib)
+    if rm -rf "$dir"; then status=ok; else status=failed; failed="$failed cache:$dir"; fi
+    reclaimed=$(($(free_kib) - start))
+    steps="$steps $(basename "$dir")=$reclaimed"
+    echo "$(stamp) step=cache-dir $dir $status reclaimed=${reclaimed} KiB"
+done
+
 after=$(free_kib)
 echo "$(stamp) free before=${before} KiB after=${after} KiB"
+
+# One event per run below the floor, error while still below it. The DSN rides the
+# environment, never argv, as the fleet reporter takes it.
+level=warning
+if [ "$after" -lt "$min_kib" ]; then level=error; fi
+dsn=$(tr -d '[:space:]' 2>/dev/null <"$dsn_file" || true)
+if [ -n "$dsn" ] && [ -x "$reporter" ]; then
+    if SENTRY_DSN="$dsn" ALERT_SOURCE=disk-guard ALERT_LEVEL="$level" \
+        ALERT_MESSAGE="${label} data volume below its free-space floor
+free before=${before} KiB after=${after} KiB floor=${min_kib} KiB, reclaimed per step:${steps}" \
+        ALERT_FINGERPRINT="disk-guard,${label}" ALERT_TAGS="host=${label}" "$reporter" >/dev/null 2>&1; then
+        echo "$(stamp) sent a ${level} event to Sentry"
+    else
+        echo "$(stamp) the Sentry report failed" >&2
+    fi
+else
+    echo "$(stamp) cannot report to Sentry, no DSN at '${dsn_file}' or no reporter '${reporter}'" >&2
+fi
+
+if [ -n "$failed" ]; then
+    echo "$(stamp) these steps failed:${failed}" >&2
+    exit 1
+fi
