@@ -115,14 +115,74 @@ func TestUnpushedWorkNamesAChangedFile(t *testing.T) {
 	}
 }
 
-// A native session's directory is not a checkout. Its clones sit at <owner>/<repo>.
-func TestUnpushedWorkFindsACheckoutTwoLevelsBelowTheSeatDirectory(t *testing.T) {
-	root := t.TempDir()
+// shadowRoot is a session shadow's projects directory, laid out as aos lays one out.
+func shadowRoot(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "aos", "native", "ab12", "projects")
+}
+
+// A seat's own clones sit at <owner>/<repo> in its shadow, found from anywhere in it.
+func TestUnpushedWorkFindsACheckoutInTheSeatsShadow(t *testing.T) {
+	root := shadowRoot(t)
 	repo := filepath.Join(root, "coilyco", "agentic-os")
 	pushedRepo(t, repo)
 	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
-	if work := unpushedWork(root); !strings.Contains(work, repo) {
-		t.Fatalf("unpushedWork = %q, want the clone under the seat directory", work)
+	other := filepath.Join(root, "coilyco", "website")
+	pushedRepo(t, other)
+	for _, dir := range []string{root, other} {
+		if work := unpushedWork(dir); !strings.Contains(work, repo) {
+			t.Fatalf("unpushedWork(%s) = %q, want the shadow's clone", dir, work)
+		}
+	}
+	if shadowProjects(filepath.Join(filepath.Dir(root), "tmp", "x")) != "" {
+		t.Fatal("a shadow's tmp is not its projects")
+	}
+}
+
+// COI-3784: a seat launched in a shared projects root is never held by a clone beside it.
+func TestUnpushedWorkIgnoresCheckoutsTheSeatOnlySitsBeside(t *testing.T) {
+	root := t.TempDir()
+	foreign := filepath.Join(root, "StrangeLoopGames", "Eco")
+	pushedRepo(t, foreign)
+	if err := os.WriteFile(filepath.Join(foreign, ".pre-commit-config.yaml"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if work := unpushedWork(root); work != "" {
+		t.Fatalf("a foreign clone with an untracked file held the seat: %q", work)
+	}
+	if work := unpushedWork(filepath.Join(foreign)); !strings.Contains(work, "1 changed file(s)") {
+		t.Fatalf("a seat working inside that clone still owns it: %q", work)
+	}
+}
+
+// COI-3918: a squash-merged branch, and branches the seat is not on, hold nothing.
+func TestUnpushedWorkCountsOnlyTheCurrentBranchAndNotWhatLanded(t *testing.T) {
+	root := t.TempDir()
+	pushedRepo(t, root)
+	runGit(t, root, "switch", "-q", "-c", "task")
+	if err := os.WriteFile(filepath.Join(root, "b"), []byte("b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, root, "add", "b")
+	runGit(t, root, "commit", "-q", "-m", "b on a task branch")
+	if work := unpushedWork(root); !strings.Contains(work, "1 commit(s) on no remote") {
+		t.Fatalf("unlanded work on the current branch holds: %q", work)
+	}
+	// Squash it onto main as GitHub would: the same content in a different commit.
+	runGit(t, root, "switch", "-q", "main")
+	runGit(t, root, "checkout", "task", "--", "b")
+	runGit(t, root, "commit", "-q", "-m", "b (#1)")
+	runGit(t, root, "push", "-q", "origin", "main")
+	runGit(t, root, "fetch", "-q", "origin")
+	runGit(t, root, "switch", "-q", "task")
+	if work := unpushedWork(root); work != "" {
+		t.Fatalf("a squash-merged branch read as holding %q", work)
+	}
+	runGit(t, root, "switch", "-q", "-c", "stray", "main")
+	runGit(t, root, "commit", "-q", "--allow-empty", "-m", "on stray")
+	runGit(t, root, "switch", "-q", "main")
+	if work := unpushedWork(root); work != "" {
+		t.Fatalf("a branch the checkout is not on read as holding %q", work)
 	}
 }
 

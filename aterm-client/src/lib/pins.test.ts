@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { flipPin, isPinned, NO_PINS, parsePins } from "./pins";
+import { describe, expect, it, vi } from "vitest";
+import { flipPin, isPinned, NO_PINS, parsePins, markMerged, mergedHosts, pinsFrom } from "./pins";
 
 describe("parsePins", () => {
   it("reads both lists", () => {
@@ -37,5 +37,23 @@ describe("flipPin", () => {
   it("is the same after flipping twice", () => {
     const once = flipPin("a", false, NO_PINS);
     expect(isPinned("a", flipPin("a", true, once), false)).toBe(false);
+  });
+});
+
+describe("a daemon's pins (COI-3917)", () => {
+  it("reads a frame's set, and anything else as none", () => {
+    expect(pinsFrom({ pinned: ["a"], unpinned: ["b", 3] })).toEqual({ pinned: ["a"], unpinned: ["b"] });
+    for (const bad of [null, "x", 4, undefined]) expect(pinsFrom(bad)).toEqual({ pinned: [], unpinned: [] });
+  });
+
+  it("remembers each daemon this device handed its pins to, once", () => {
+    const held = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (key: string) => held.get(key) ?? null, setItem: (key: string, value: string) => held.set(key, value) });
+    expect(mergedHosts()).toEqual([]);
+    markMerged("local");
+    markMerged("local");
+    markMerged("tower");
+    expect(mergedHosts()).toEqual(["local", "tower"]);
+    vi.unstubAllGlobals();
   });
 });

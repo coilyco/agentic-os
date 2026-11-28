@@ -10,6 +10,7 @@ import type { Layer } from "./reach";
 import type { Activity } from "./seat-activity";
 import type { InputKind, SharedBrowser } from "./screencast";
 import type { ListedTerminal } from "./terminals";
+import type { Pins } from "./pins";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 
@@ -246,6 +247,10 @@ export type HostEvent =
   | { type: "terminals"; terminals: ListedTerminal[] }
   // Seats whose holder died, newest first, each reopenable (COI-3799).
   | { type: "dead_seats"; seats: DeadSeat[] }
+  /** The daemon's one set of pins, which every client shares (COI-3917). */
+  | { type: "pins"; pins: Pins }
+  | { type: "pin_refused"; text: string }
+  | { type: "pins_merge_refused" }
   | { type: "terminal_opened"; label: string; id: string }
   | { type: "terminal_exit"; id: string; code: number }
   | { type: "terminal_refused"; label: string; text: string };
@@ -408,6 +413,12 @@ export interface HostConnection {
   retry?(): void;
   /** Ends a seat by its name and ref, which a reused name cannot confuse (COI-3403). */
   closeSeat?(session: string, ref: string, force?: boolean): void;
+  /** The daemon holds the pins (its `pins` feature), so every client shares them. */
+  readonly sharedPins?: boolean;
+  /** Flips one seat's pin on the daemon. Answered by a `pins` event. */
+  setPin?(session: string, pinned: boolean): void;
+  /** Moves this device's local pins to the daemon once. The daemon's own choices win. */
+  mergePins?(pins: Pins): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */

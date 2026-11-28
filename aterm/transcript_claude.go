@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -192,7 +193,7 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 			if sawResult || entry.IsMeta {
 				continue
 			}
-			text := strings.TrimSpace(strings.Join(texts, "\n"))
+			text := unwrapPasted(strings.TrimSpace(strings.Join(texts, "\n")))
 			if text == "" || claudeSystemText(text) {
 				continue
 			}
@@ -210,7 +211,7 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 				continue
 			}
 			origin := originOf(entry.Attachment.Origin)
-			text := strings.TrimSpace(entry.Attachment.Prompt)
+			text := unwrapPasted(strings.TrimSpace(entry.Attachment.Prompt))
 			item := transcriptItem{ID: entry.UUID, Kind: transcriptKindPrompt, At: entry.Timestamp, pos: line.pos}
 			switch {
 			case origin.Kind == "peer":
@@ -284,6 +285,20 @@ func firstNonEmpty(values ...string) string {
 	}
 	return ""
 }
+
+// pastedTag is the wrapper claude keeps around a multi-line or long send, a peer's
+// included, so a stamp inside it is not at the start (COI-3912).
+var pastedTag = regexp.MustCompile(`</?pasted_content(?:\s+id="[^"]*")?\s*>`)
+
+// unwrapPasted drops the wrapper tags as the client's decodeItem does, keeping the words.
+func unwrapPasted(text string) string {
+	if !strings.Contains(text, "pasted_content") {
+		return text
+	}
+	return strings.TrimSpace(blankRuns.ReplaceAllString(pastedTag.ReplaceAllString(text, ""), "\n\n"))
+}
+
+var blankRuns = regexp.MustCompile(`\n{3,}`)
 
 // claudeSystemText is text claude writes into a user line that no person typed.
 func claudeSystemText(text string) bool {
