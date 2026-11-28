@@ -64,6 +64,7 @@ export class AccountsClient {
   #refreshToken: string | null = null;
   // Refresh tokens work once and a spent one ends the session: callers share one request.
   #refreshing: Promise<AccountsSession> | null = null;
+  #pages: { token: string; expiresAt: number } | null = null;
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #base: string;
@@ -149,6 +150,15 @@ export class AccountsClient {
     return { code: reply.code, expiresIn: reply.expires_in };
   }
 
+  /** A pages read token, reused while it has a minute left. `fresh` asks anew. */
+  async pagesToken(fresh = false): Promise<string> {
+    const held = this.#pages;
+    if (!fresh && held && held.expiresAt - this.#now() > RENEW_BEFORE_MS) return held.token;
+    const reply = await this.#authed<{ token: string; scope: string; expires_in: number }>("POST", "/v1/pages/token", {});
+    this.#pages = { token: reply.token, expiresAt: this.#now() + reply.expires_in * 1000 };
+    return reply.token;
+  }
+
   async daemons(): Promise<OwnedDaemon[]> {
     return (await this.#authed<{ daemons: OwnedDaemon[] }>("GET", "/v1/daemons")).daemons;
   }
@@ -163,6 +173,7 @@ export class AccountsClient {
 
   #start(reply: SessionReply): AccountsSession {
     this.#refreshToken = reply.refresh_token;
+    if (reply.account_id !== this.#session?.accountId) this.#pages = null;
     this.#session = {
       accountId: reply.account_id,
       name: reply.name,
@@ -175,6 +186,7 @@ export class AccountsClient {
   #clear(): void {
     this.#session = null;
     this.#refreshToken = null;
+    this.#pages = null;
   }
 
   async #ceremony<T>(run: () => Promise<T>): Promise<T> {

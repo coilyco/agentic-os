@@ -1,6 +1,7 @@
 <script lang="ts">
   import { addHost, app, checkHost, overviewShown, placeNow, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
   import AccountPanel from "../components/AccountPanel.svelte";
+  import HostedPagesList from "../components/HostedPagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
   import { CAN_PASSKEY, EXTERNAL } from "../lib/build";
   import type { Host } from "../lib/protocol";
@@ -55,6 +56,7 @@
     <h1>Pick a host</h1>
     <p class="lede">Sessions run on the host. This window only attaches to them. Pick one from the host list.</p>
     <AccountPanel />
+    <HostedPagesList />
     {#each silent as quiet (quiet.id)}
       <div class="alert" role="alert">
         {#if quiet.answered}

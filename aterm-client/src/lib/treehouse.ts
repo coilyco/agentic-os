@@ -6,12 +6,15 @@ export interface TreehouseConfig {
   brokerUrl: string;
   /** Sign in on accounts' own page in the system browser, as an app must. */
   hop: boolean;
+  /** The pages API. Unset, no hosted pages list. */
+  pagesUrl: string | null;
 }
 
 interface Env {
   VITE_TREEHOUSE_ACCOUNTS_URL?: string;
   VITE_TREEHOUSE_BROKER_URL?: string;
   VITE_TREEHOUSE_SIGNIN?: string;
+  VITE_TREEHOUSE_PAGES_URL?: string;
   VITE_ATERM_APP?: string;
 }
 
@@ -29,5 +32,5 @@ function origin(value: string | undefined): string | null {
 export function treehouseConfig(env: Env = import.meta.env): TreehouseConfig | null {
   const accountsUrl = origin(env.VITE_TREEHOUSE_ACCOUNTS_URL);
   const brokerUrl = origin(env.VITE_TREEHOUSE_BROKER_URL);
-  return accountsUrl && brokerUrl ? { accountsUrl, brokerUrl, hop: env.VITE_TREEHOUSE_SIGNIN === "hop" || env.VITE_ATERM_APP === "1" } : null;
+  return accountsUrl && brokerUrl ? { accountsUrl, brokerUrl, hop: env.VITE_TREEHOUSE_SIGNIN === "hop" || env.VITE_ATERM_APP === "1", pagesUrl: origin(env.VITE_TREEHOUSE_PAGES_URL) } : null;
 }

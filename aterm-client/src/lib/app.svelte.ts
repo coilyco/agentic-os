@@ -17,6 +17,7 @@ import { upsertMessage } from "./messages";
 import { askerLine, cardSeatOf } from "./relay";
 import { deadSeatsFrom, MockHost, terminalModeFrom } from "./mock-host";
 import { diagnose } from "./reach";
+import { type PageEntry, PagesClient, PagesError } from "./treehouse-pages";
 import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
@@ -42,6 +43,7 @@ const treehouse = treehouseConfig();
 const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl }) : null;
 const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: treehouse.brokerUrl, accessToken: () => accountsClient.accessToken() }) : null;
 const BROKER_PREFIX = "broker:";
+const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
 
 /** The coilyco.dev build: no daemon serves the page, so hosts are added by hand. */
 
@@ -130,6 +132,16 @@ export const app = $state({
   artifacts: {} as Record<string, SeatArtifact>,
   /** The page the reader has open, by id (COI-3330). Dropped with the host's pages. */
   pageOpen: null as string | null,
+  /** The account's hosted pages, listed with every machine off (COI-3773). */
+  hostedPages: {
+    configured: pagesClient !== null,
+    list: [] as PageEntry[],
+    listed: false,
+    listError: "",
+    open: null as { page: string; title: string; url: string; expires: number; load: number } | null,
+    opening: "",
+    openError: "",
+  },
   /** What each seat shared, oldest first, and the last one looked at (COI-3458). */
   media: {} as Record<string, MediaItem[]>,
   mediaSeen: {} as Record<string, string | undefined>,
@@ -1035,6 +1047,7 @@ function applyBrokered(daemons: readonly BrokerDaemon[]): void {
 /** The machines again. A failure keeps the last list. A refused session ends sign-in. */
 async function refreshBrokered(): Promise<void> {
   if (!brokerClient || app.accounts.status !== "signed-in") return;
+  void refreshHostedPageList();
   try {
     applyBrokered(await brokerClient.daemons());
     app.accounts.listed = true;
@@ -1056,6 +1069,8 @@ function endSignIn(message: string): void {
   }
   app.hosts = app.hosts.filter((host) => !host.brokered);
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
+  pagesClient?.forget();
+  Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
   Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "" });
 }
 
@@ -1246,6 +1261,65 @@ export async function signOut(): Promise<void> {
   await Promise.race([Promise.allSettled(signOutHooks.map((hook) => hook())), new Promise((done) => setTimeout(done, 3000))]);
   endSignIn("");
   await accountsClient.signOut();
+}
+
+// --- Treehouse hosted pages (COI-3773): the account's pages, one open in a reader ---
+
+function pagesFailure(error: unknown, what: "list" | "open"): string {
+  if (error instanceof PagesError) {
+    if (error.code === "network") return "The pages server could not be reached. Check this device's connection, then try again.";
+    if (error.code === "not_found") return "That page is gone. A seat may have removed it.";
+    if (error.status === 401) return "The pages server did not accept this sign-in. Try again.";
+  }
+  if (error instanceof AccountsError && error.code === "network") return "Accounts could not be reached, so no pages could be asked for.";
+  const said = accountsFailure(error);
+  return what === "list" ? `The pages could not be listed. ${said}` : `The page could not be opened. ${said}`;
+}
+
+/** The account's pages again. A failure keeps the last list. */
+async function refreshHostedPageList(): Promise<void> {
+  if (!pagesClient || app.accounts.status !== "signed-in") return;
+  try {
+    app.hostedPages.list = await pagesClient.list();
+    app.hostedPages.listed = true;
+    app.hostedPages.listError = "";
+  } catch (error) {
+    if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
+    else app.hostedPages.listError = pagesFailure(error, "list");
+  }
+}
+
+export function refreshHostedPages(): Promise<void> {
+  return refreshHostedPageList();
+}
+
+/** Opens a hosted page in the reader. `fresh` signs a new URL, as Reload does. */
+export async function openHostedPage(page: string, options: { fresh?: boolean } = {}): Promise<void> {
+  if (!pagesClient || app.hostedPages.opening === page) return;
+  const entry = app.hostedPages.list.find((candidate) => candidate.page === page);
+  app.hostedPages.opening = page;
+  app.hostedPages.openError = "";
+  try {
+    const view = await pagesClient.view(page, options);
+    if (app.hostedPages.opening !== page) return;
+    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1 };
+  } catch (error) {
+    if (app.hostedPages.opening !== page) return;
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    app.hostedPages.openError = pagesFailure(error, "open");
+    if (error instanceof PagesError && error.code === "not_found") {
+      app.hostedPages.open = null;
+      void refreshHostedPageList();
+    }
+  } finally {
+    if (app.hostedPages.opening === page) app.hostedPages.opening = "";
+  }
+}
+
+export function closeHostedPage(): void {
+  app.hostedPages.open = null;
+  app.hostedPages.opening = "";
+  app.hostedPages.openError = "";
 }
 
 /** Asks accounts for a new unlock token, for a brokered connection left locked. */
