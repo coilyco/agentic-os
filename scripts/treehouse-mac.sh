@@ -9,7 +9,9 @@ tauri_dir="$repo_root/aterm-android/src-tauri"
 app_name=Treehouse
 bundle_id=dev.coilyco.treehouse.desktop
 built="$tauri_dir/target/release/bundle/macos/$app_name.app"
-installed="$HOME/Applications/$app_name.app"
+installed="${TREEHOUSE_INSTALLED:-$HOME/Applications/$app_name.app}"
+# The converge stages each build here, and update swaps it in when the app is free.
+staged="${TREEHOUSE_STAGED:-$HOME/.local/state/treehouse-mac/staged/$app_name.app}"
 # The login item the app replaces, so a Mac has one startup item and never two.
 replaces="${TREEHOUSE_REPLACES:-Portfolio Director}"
 replaces_path="$HOME/Applications/$replaces.app"
@@ -134,12 +136,91 @@ sign_setup() {
 
 install() {
   [ -d "$built" ] || fail "no build at $built, run the build verb first"
-  mkdir -p "$HOME/Applications"
   # A running copy holds its files, and ditto over it would swap the binary under it.
-  ! pgrep -f "$installed/Contents/MacOS" >/dev/null || fail "$app_name is running, quit it first"
-  [ ! -e "$installed" ] || rm -rf "$installed"
-  ditto "$built" "$installed"
+  ! running_pid >/dev/null || fail "$app_name is running, quit it first"
+  replace_with "$built"
   echo "installed $installed"
+}
+
+replace_with() {
+  mkdir -p "$(dirname "$installed")"
+  [ ! -e "$installed" ] || rm -rf "$installed"
+  ditto "$1" "$installed"
+}
+
+running_pid() {
+  pgrep -f "$installed/Contents/MacOS" | head -n1 | grep .
+}
+
+# stage copies the build where update finds it. The copy lands whole or not at all.
+stage() {
+  [ -d "$built" ] || fail "no build at $built, run the build verb first"
+  mkdir -p "$(dirname "$staged")"
+  rm -rf "$staged.tmp"
+  ditto "$built" "$staged.tmp"
+  rm -rf "$staged"
+  mv "$staged.tmp" "$staged"
+  echo "staged $staged"
+}
+
+# The leaf certificate a bundle is signed by, adhoc, or unsigned.
+signer() {
+  local info
+  info=$(codesign -dvv "$1" 2>&1) || { echo unsigned; return; }
+  case "$info" in
+    *"Signature=adhoc"*) echo adhoc ;;
+    *) printf '%s\n' "$info" | sed -n 's/^Authority=//p' | head -n1 ;;
+  esac
+}
+
+idle_seconds() {
+  ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF / 1000000000); exit}'
+}
+
+front_pid() {
+  lsappinfo info -only pid "$(lsappinfo front)" 2>/dev/null | sed -n 's/.*pid *= *\([0-9][0-9]*\).*/\1/p' | head -n1
+}
+
+# update swaps the staged build in under the same signer (COI-50), quitting an open app
+# only when idle and not in front. Exit 75 means a later run. Why: desktop.md.
+update() {
+  local idle_after="${TREEHOUSE_IDLE_AFTER:-600}" pid idle waited=0
+  [ -d "$staged" ] || { echo "update: nothing staged"; return 0; }
+  if [ -d "$installed" ] && diff -rq "$staged" "$installed" >/dev/null 2>&1; then
+    echo "update: current"
+    return 0
+  fi
+  codesign --verify --deep --strict "$staged" || fail "the staged build at $staged fails its signature check"
+  if [ -d "$installed" ] && [ "$(signer "$staged")" != "$(signer "$installed")" ]; then
+    fail "the staged build is signed by $(signer "$staged"), the installed one by $(signer "$installed"), so macOS grants would not carry over"
+  fi
+  if pid=$(running_pid); then
+    idle=$(idle_seconds || true)
+    if [ "${idle:-0}" -lt "$idle_after" ]; then
+      echo "update: waiting, $app_name is open and input was ${idle:-?}s ago, under ${idle_after}s"
+      return 75
+    fi
+    if [ "$(front_pid)" = "$pid" ]; then
+      echo "update: waiting, $app_name is the app in front"
+      return 75
+    fi
+    kill -TERM "$pid"
+    while kill -0 "$pid" 2>/dev/null; do
+      [ "$waited" -lt 20 ] || { echo "update: waiting, $app_name did not quit within 20s"; return 75; }
+      sleep 1
+      waited=$((waited + 1))
+    done
+    replace_with "$staged"
+    [ "${TREEHOUSE_RELAUNCH:-1}" = 0 ] || open -g "$installed"
+    echo "update: installed $(app_plist_version "$installed") and relaunched"
+  else
+    replace_with "$staged"
+    echo "update: installed $(app_plist_version "$installed")"
+  fi
+}
+
+app_plist_version() {
+  plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist" 2>/dev/null || echo unknown
 }
 
 login_items() {
@@ -193,6 +274,8 @@ case "${1:-}" in
   arch) check_bundle "${2:-$built}" ;;
   sign-setup) sign_setup ;;
   install) install ;;
+  stage) stage ;;
+  update) update ;;
   login) shift; login "${1:-status}" ;;
-  *) fail "usage: treehouse-mac.sh test|build|version|arch [app]|sign-setup|install|login [on|off|status]" ;;
+  *) fail "usage: treehouse-mac.sh test|build|version|arch [app]|sign-setup|install|stage|update|login [on|off|status]" ;;
 esac

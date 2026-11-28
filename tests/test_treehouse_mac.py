@@ -45,3 +45,96 @@ def test_a_tree_with_no_tags_takes_the_version_it_is_given_and_refuses_a_malform
         done = _version(script, TREEHOUSE_VERSION=bad)
         assert (done.returncode, done.stdout) != (0, "1.2.3"), bad
         assert done.stdout == "", bad
+
+
+def _bundle(path: Path, version: str, *, sign: bool = True) -> Path:
+    """A fake Treehouse.app whose executable is a script that runs until SIGTERM."""
+    macos = path / "Contents" / "MacOS"
+    macos.mkdir(parents=True)
+    exe = macos / "Treehouse"
+    exe.write_text("#!/bin/bash\ntrap 'exit 0' TERM\nwhile :; do sleep 0.2; done\n", encoding="utf-8")
+    exe.chmod(0o755)
+    plist = path / "Contents" / "Info.plist"
+    subprocess.run(["plutil", "-create", "xml1", str(plist)], check=True)
+    for key, value in (("CFBundleExecutable", "Treehouse"), ("CFBundleIdentifier", "dev.coilyco.treehouse.desktop"), ("CFBundleShortVersionString", version)):
+        subprocess.run(["plutil", "-insert", key, "-string", value, str(plist)], check=True)
+    if sign:
+        subprocess.run(["codesign", "--force", "--sign", "-", str(path)], capture_output=True, check=True)
+    return path
+
+
+def _update(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    paths = {"TREEHOUSE_INSTALLED": str(tmp_path / "Applications" / "Treehouse.app"), "TREEHOUSE_STAGED": str(tmp_path / "staged" / "Treehouse.app")}
+    return subprocess.run(
+        ["bash", str(ROOT / "scripts" / "treehouse-mac.sh"), "update"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, **paths, "TREEHOUSE_RELAUNCH": "0", **env},
+        check=False,
+    )
+
+
+def _version_of(app: Path) -> str:
+    return subprocess.run(["plutil", "-extract", "CFBundleShortVersionString", "raw", str(app / "Contents" / "Info.plist")], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_update_installs_a_staged_build_when_the_app_is_closed(tmp_path: Path) -> None:
+    _bundle(tmp_path / "Applications" / "Treehouse.app", "0.42.0")
+    _bundle(tmp_path / "staged" / "Treehouse.app", "0.45.0")
+
+    done = _update(tmp_path)
+
+    assert done.returncode == 0, done.stderr
+    assert "update: installed 0.45.0" in done.stdout
+    assert _version_of(tmp_path / "Applications" / "Treehouse.app") == "0.45.0"
+    assert _update(tmp_path).stdout.strip() == "update: current"
+
+
+def test_update_waits_while_the_open_app_saw_recent_input_and_swaps_once_idle(tmp_path: Path) -> None:
+    installed = _bundle(tmp_path / "Applications" / "Treehouse.app", "0.42.0")
+    _bundle(tmp_path / "staged" / "Treehouse.app", "0.45.0")
+    # Detached, so launchd reaps it like the real app and no zombie outlives the quit.
+    started = subprocess.run(
+        ["bash", "-c", f"'{installed}/Contents/MacOS/Treehouse' >/dev/null 2>&1 & echo $!"],
+        capture_output=True, text=True, check=True,
+    )
+    pid = int(started.stdout)
+    try:
+        busy = _update(tmp_path, TREEHOUSE_IDLE_AFTER="1000000000")
+        assert busy.returncode == 75, busy.stderr
+        assert "update: waiting" in busy.stdout
+        assert _alive(pid)
+        assert _version_of(installed) == "0.42.0"
+
+        idle = _update(tmp_path, TREEHOUSE_IDLE_AFTER="0")
+        assert idle.returncode == 0, idle.stderr
+        assert "update: installed 0.45.0 and relaunched" in idle.stdout
+        assert not _alive(pid)
+        assert _version_of(installed) == "0.45.0"
+    finally:
+        if _alive(pid):
+            os.kill(pid, 9)
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_update_refuses_a_staged_build_from_another_signer(tmp_path: Path) -> None:
+    _bundle(tmp_path / "Applications" / "Treehouse.app", "0.42.0")
+    _bundle(tmp_path / "staged" / "Treehouse.app", "0.45.0", sign=False)
+
+    done = _update(tmp_path)
+
+    assert done.returncode != 0
+    assert _version_of(tmp_path / "Applications" / "Treehouse.app") == "0.42.0"
+
+
+def test_update_with_nothing_staged_does_nothing(tmp_path: Path) -> None:
+    done = _update(tmp_path)
+
+    assert (done.returncode, done.stdout.strip()) == (0, "update: nothing staged")
