@@ -65,6 +65,34 @@ test("a message the seat never takes stays visibly unsent, and a late prompt sti
   await expect(mine(bed, "did you get this")).toHaveCount(1);
 });
 
+// COI-3909: Claude Code keeps a multi-line send between pasted_content tags, as a real
+// claude transcript does. The send still settles, and its words show without the tags.
+const lines = "On mobile I just got a popup.\n3 problems.\n\n1. it floats\n2. it says open";
+const pasted = (text: string) => `<pasted_content id="33d7">\n${text}\n</pasted_content id="33d7">`;
+
+test("a multi-line send the harness wrapped as a paste settles, with no warning and no tags", async ({ bed }) => {
+  await bed.page.clock.install();
+  await openTranscript(bed);
+  await sendAndLook(bed, lines);
+  bed.mock.appendTranscript(imp, [{ id: "p9", kind: "prompt", text: pasted(lines), at: new Date().toISOString() }]);
+  await bed.page.clock.runFor(3000);
+  await expect(sendingRow(bed), "the pending entry settled").toHaveCount(0);
+  await bed.page.clock.fastForward(31_000);
+  await expect(bed.page.getByText("Not in the transcript yet")).toHaveCount(0);
+  const row = bed.page.locator('[data-row="p9"]');
+  await expect(row).toContainText("3 problems.");
+  await expect(row, "the harness's tags are not shown").not.toContainText("pasted_content");
+});
+
+test("a multi-line send the seat never takes still warns", async ({ bed }) => {
+  await bed.page.clock.install();
+  await openTranscript(bed);
+  await sendAndLook(bed, lines);
+  await bed.page.clock.fastForward(31_000);
+  await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent");
+  await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
+});
+
 test("an unsent entry can be dismissed", async ({ bed }) => {
   await bed.page.clock.install();
   await openTranscript(bed);

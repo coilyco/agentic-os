@@ -140,6 +140,6 @@ test("with a banner up the size row takes its own tap, and Open opens the seat",
   await larger.click();
   await expect.poll(() => fontOf(bed.page)).toBe("16px");
   await bed.step("banner-and-size-row", { compare: false });
-  await bed.page.locator("button.toast, .toast button").click();
+  await bed.page.getByRole("button", { name: /^Open: / }).click();
   await expect(bed.page.getByRole("heading", { name: SEATS.beetle.name, level: 1 })).toBeAttached();
 });

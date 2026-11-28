@@ -94,6 +94,15 @@ const stamp = (value: unknown): number | undefined => {
   return Number.isFinite(at) ? at : undefined;
 };
 
+// Claude Code takes a multi-line or long send as a paste, and its transcript keeps the
+// words between these tags (COI-3909). The person typed the words, never the tags.
+const PASTED_TAG = /<\/?pasted_content(?:\s+id="[^"]*")?\s*>/g;
+
+/** A prompt's words without the harness's paste wrapping. */
+export function unwrapPasted(text: string): string {
+  return text.includes("pasted_content") ? text.replace(PASTED_TAG, "").replace(/\n{3,}/g, "\n\n").trim() : text;
+}
+
 /** One item off the wire. Anything that is not an item is dropped. */
 export function decodeItem(raw: unknown): TranscriptItem | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -108,7 +117,7 @@ export function decodeItem(raw: unknown): TranscriptItem | null {
   return {
     id,
     kind,
-    ...(str(item.text) ? { text: str(item.text) } : {}),
+    ...(str(item.text) ? { text: kind === "prompt" ? unwrapPasted(str(item.text) as string) : str(item.text) } : {}),
     ...(stamp(item.at) !== undefined ? { at: stamp(item.at) } : {}),
     ...(str(item.model) ? { model: str(item.model) } : {}),
     ...(typeof item.complete === "boolean" ? { complete: item.complete } : {}),
