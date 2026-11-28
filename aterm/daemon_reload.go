@@ -44,7 +44,7 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 	if view.TUI != stateIdle && !message.Force {
 		return withExit(exitUsage, fmt.Errorf("%s reads %s, not idle, and a reload would end what it is doing. Reload it once it is idle", s.name, view.TUI))
 	}
-	if err := closeHeld(s, message.Force); err != nil {
+	if err := closeHeld(s); err != nil {
 		return err
 	}
 	entry, found := reopenable(d.entries(), s.name, sessionRef(s.name, s.started))
@@ -59,7 +59,9 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 		by = caller.name
 	}
 	d.logf("reloading session %s (pid %d) for %s", s.name, s.pid, by)
-	s.endFor(endedByReload)
+	if err := endUnlessHeld(s, endedByReload); err != nil {
+		return err
+	}
 	select {
 	case <-s.done:
 	default:

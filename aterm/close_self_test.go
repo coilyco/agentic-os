@@ -100,8 +100,8 @@ func TestCloseSelfCLIEndsTheSessionTheTokenNames(t *testing.T) {
 	}
 }
 
-// The guards close does for a named target bind a self close too, and --force lifts them.
-func TestCloseSelfKeepsADraftUnlessForced(t *testing.T) {
+// The draft guard a named close has binds a self close too, and --force does not lift it.
+func TestCloseSelfKeepsADraftEvenWhenForced(t *testing.T) {
 	testDaemon(t)
 	fastSelfClose(t)
 	self := dialTest(t)
@@ -120,8 +120,8 @@ func TestCloseSelfKeepsADraftUnlessForced(t *testing.T) {
 		t.Fatalf("a draft must keep a self close open, got %v (code %d)", err, reply.Code)
 	}
 	reply, err = closeFrame(t, closer, frame{Token: token, Self: true, Force: true})
-	if err != nil || reply.Session != "eng-platform-weevil-ox" {
-		t.Fatalf("force should close it, got %+v, %v", reply, err)
+	if err == nil || reply.Code != exitUsage || !strings.Contains(err.Error(), "draft") {
+		t.Fatalf("force must not lift a draft on a self close (COI-3856), got %v (code %d)", err, reply.Code)
 	}
 }
 

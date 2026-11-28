@@ -117,7 +117,8 @@ type frame struct {
 	Wait int `json:"wait,omitempty"`
 	// NotifyIdle asks for one notice typed into the sender when the target next goes idle.
 	NotifyIdle bool `json:"notify_idle,omitempty"`
-	// Force closes a session even while it holds a draft or undelivered messages.
+	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
+	// her recent typing and undelivered messages still hold a close (COI-3856).
 	Force bool `json:"force,omitempty"`
 	// Self closes the caller's own session, named by Token alone and never by Target.
 	Self bool `json:"self,omitempty"`

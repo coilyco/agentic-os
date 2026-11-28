@@ -1184,7 +1184,7 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if d.clientDescendsFrom(cl, map[int]bool{s.pid: true}) {
 		return withExit(exitUsage, fmt.Errorf("this caller runs inside %s, so closing it would end the caller too", s.name))
 	}
-	if err := closeHeld(s, message.Force); err != nil {
+	if err := closeHeld(s); err != nil {
 		return err
 	}
 	if err := closeUnpushed(s, message.Force); err != nil {
@@ -1195,7 +1195,9 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 		by = caller.name
 	}
 	d.logf("closing session %s (pid %d) for %s", s.name, s.pid, by)
-	s.endFor(endedByClose)
+	if err := endUnlessHeld(s, endedByClose); err != nil {
+		return err
+	}
 	select {
 	case <-s.done:
 	default:
@@ -1250,11 +1252,14 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 		return withExit(exitUsage, fmt.Errorf("%s runs the %s harness, which has no clear command aterm knows", s.name, s.seat))
 	}
 	view := s.view()
+	held := s.kaiHold(time.Now())
 	switch {
 	case view.State == statePrompt:
 		return withExit(exitUsage, fmt.Errorf("%s sits on a prompt, and the command would answer it", s.name))
-	case !message.Force && (view.Drafted || view.Pending > 0):
-		return withExit(exitUsage, fmt.Errorf("%s holds Kai's draft or undelivered messages, so it stays unless forced", s.name))
+	case held != "":
+		return withExit(exitUsage, fmt.Errorf("%s holds %s, and the clear command would submit it, so it stays, and --force does not override that", s.name, held))
+	case !message.Force && view.Pending > 0:
+		return withExit(exitUsage, fmt.Errorf("%s holds undelivered messages, so it stays unless forced", s.name))
 	case !message.Force && view.State != stateIdle:
 		return withExit(exitUsage, fmt.Errorf("%s is %s, so it stays unless forced", s.name, view.State))
 	}
