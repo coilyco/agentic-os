@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cancelPending, notePending, pendingFor, readPast, sameWords, settlePending, shownText, SKEW_MS, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
-import type { TranscriptItem } from "./transcript";
+import { decodeItem, type TranscriptItem, unwrapPasted } from "./transcript";
 
 const prompt = (id: string, text: string, at?: number): TranscriptItem => ({ id, kind: "prompt", text, ...(at === undefined ? {} : { at }) });
 
@@ -98,5 +98,39 @@ describe("pending sends", () => {
     expect(readPast([prompt("bare", "x")], since)).toBe(false);
     settlePending("k", [prompt("p1", "first", sentAt), prompt("p2", "second", sentAt + 5000)], false);
     expect(waitingSince("k")).toBeUndefined();
+  });
+});
+
+// COI-3909: Claude Code keeps a multi-line send between pasted_content tags. This is the
+// shape a real claude transcript holds, as the daemon trims it onto the wire.
+describe("a multi-line send the harness took as a paste", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const sent = "On mobile I just got a popup.\n3 problems.\n\n1. it floats\n2. it says open";
+  const wire = { id: "u9", kind: "prompt", text: `<pasted_content id="33d7">\n${sent}\n</pasted_content id="33d7">` };
+
+  it("decodes to the words the person typed, without the tags", () => {
+    expect(decodeItem(wire)?.text).toBe(sent);
+  });
+
+  it("settles the send, so no warning shows on a message the seat took", () => {
+    notePending("paste", sent);
+    expect(settlePending("paste", [decodeItem(wire)!], true)).toBe(1);
+    vi.advanceTimersByTime(UNSENT_AFTER_MS + 1);
+    expect(pendingFor("paste")).toHaveLength(0);
+  });
+
+  it("still warns when the seat never took the send", () => {
+    notePending("dropped", sent);
+    settlePending("dropped", [decodeItem({ ...wire, text: `<pasted_content id="1a2b">\nsomething else entirely\n</pasted_content id="1a2b">` })!], true);
+    vi.advanceTimersByTime(UNSENT_AFTER_MS);
+    expect(pendingFor("dropped")[0]?.state).toBe("unsent");
+  });
+
+  it("leaves a reply that quotes the tags as it is", () => {
+    const reply = { id: "r1", kind: "reply", text: 'A paste reads `<pasted_content id="x">`.' };
+    expect(decodeItem(reply)?.text).toBe(reply.text);
+    expect(unwrapPasted("no tags here\n\n\nat all")).toBe("no tags here\n\n\nat all");
   });
 });

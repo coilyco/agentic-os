@@ -197,7 +197,9 @@ export type HostEvent =
   | { type: "open_url"; session: string; url: string }
   // A staged command: `label` is the seat, `session` the shell beside it (COI-3306).
   | { type: "staged"; session: string; label: string; body: string; text: string }
-  | { type: "media"; item: MediaItem }
+  // `focus`: the seat asked to bring the item up (COI-3895). A replay never carries it.
+  | { type: "media"; item: MediaItem; focus?: boolean }
+  | { type: "media_focus"; session: string; id: string }
   | { type: "media_closed"; session: string; id: string }
   // The coordinator seat pinged Kai with its notify tool (COI-3517). Played once per id.
   | { type: "notify"; notify: Notify }

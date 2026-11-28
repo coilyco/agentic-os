@@ -39,6 +39,11 @@ tauri-plugin-notification = "=2.7.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# The Mac window turns on WKWebView's back and forward swipe, which Tauri does not
+# expose (COI-3911). The same version and features wry already builds.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "objc2-app-kit", "WKWebView"] }
+
 [profile.release]
 codegen-units = 1
 lto = true

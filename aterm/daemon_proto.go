@@ -93,6 +93,9 @@ type frame struct {
 	Length  int        `json:"length,omitempty"`
 	Size    int64      `json:"size,omitempty"`
 	EOF     *bool      `json:"eof,omitempty"`
+	// Focus asks a client to bring the item forward. It rides a media_show and the live
+	// media push it causes, never a replay, so a reconnect never moves the view.
+	Focus bool `json:"focus,omitempty"`
 
 	// Artifacts: Artifact is a whole page pushed to the views channel, ArtifactID names
 	// one, and Waiting and SeatEnded are set only when they changed. See daemon_artifact.go.
@@ -100,11 +103,14 @@ type frame struct {
 	ArtifactID string        `json:"artifact_id,omitempty"`
 	// Treehouse pages (treehouse_pages.go): PageID names a page, Page is one published,
 	// Pages answers a page_list.
-	PageID    string     `json:"page_id,omitempty"`
-	Page      *pageItem  `json:"page,omitempty"`
-	Pages     []pageItem `json:"pages,omitempty"`
-	Waiting   *bool      `json:"waiting,omitempty"`
-	SeatEnded *bool      `json:"seat_ended,omitempty"`
+	PageID  string     `json:"page_id,omitempty"`
+	Page    *pageItem  `json:"page,omitempty"`
+	Pages   []pageItem `json:"pages,omitempty"`
+	Waiting *bool      `json:"waiting,omitempty"`
+	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
+	Pinned    *bool   `json:"pinned,omitempty"`
+	Pins      *pinSet `json:"pins,omitempty"`
+	SeatEnded *bool   `json:"seat_ended,omitempty"`
 	// Page answer stores (daemon_page_store.go): Rev and Entries answer a read, with Full
 	// set when they are the whole store, and a write carries Key, Value and IfRev.
 	Rev        int64           `json:"rev,omitempty"`

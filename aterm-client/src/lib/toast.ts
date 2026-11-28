@@ -1,7 +1,10 @@
 // The mobile signal for a seat that starts waiting: one toast, never a jump.
 
-/** How long a toast stays before it dismisses itself. */
-export const TOAST_MS = 6_000;
+/** How long a toast stays untouched. A touch, hover or focus holds it (COI-3906). */
+export const TOAST_MS = 8_000;
+
+/** How far a swipe sideways, or half of it upward, carries the toast away. */
+export const SWIPE_PX = 80;
 
 export interface ToastSeat {
   sessionId: string;

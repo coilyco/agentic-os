@@ -61,6 +61,9 @@ func runIsolated(m *testing.M) int {
 	_ = os.Setenv(stateDirEnv, filepath.Join(root, "state"))
 	_ = os.Setenv(daemonSocketEnv, filepath.Join(root, "no-daemon.sock"))
 	_ = os.Setenv(keepAwakeEnv, "off")
+	// The host's own headless preference must not change what a launch test sees.
+	_ = os.Unsetenv(headlessEnv)
+	headlessConfig = func() (string, bool) { return "", false }
 	ledgerGuard = realLedgerGuard(real, func(dir string) {
 		realLedgerMu.Lock()
 		defer realLedgerMu.Unlock()

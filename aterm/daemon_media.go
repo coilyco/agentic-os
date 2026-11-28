@@ -18,6 +18,9 @@ import (
 // See references/media.md in the tooling-aterm-client skill.
 const mediaFeature = "media"
 
+// mediaFocusFeature says media_show takes focus and the daemon answers media_focus.
+const mediaFocusFeature = "media-focus"
+
 const (
 	reasonMediaUnknown = "media_unknown"
 	maxMediaBytes      = 64 << 20
@@ -186,10 +189,30 @@ func (d *daemon) showMedia(cl *client, message frame) error {
 		d.pushMedia(frame{Type: "media_closed", Session: s.name, MediaID: old.ID})
 	}
 	view := item.mediaView
-	taken := d.pushMedia(frame{Type: "media", Session: s.name, Media: &view})
+	taken := d.pushMedia(frame{Type: "media", Session: s.name, Media: &view, Focus: message.Focus})
 	// Kind and size only. A name or a path can say what a seat is working on.
 	d.logf("%s showed a %s of %d bytes, taken by %d clients", s.name, kind, item.Size, taken)
 	return cl.c.write(frame{Type: "media_shown", ID: message.ID, Session: s.name, MediaID: item.ID, Media: &view, Delivered: taken})
+}
+
+// focusMedia brings forward an item this seat still keeps. Any other id is media_unknown,
+// so a seat learns nothing of another's files. See references/media-daemon.md.
+func (d *daemon) focusMedia(cl *client, message frame) error {
+	if d.mediaRoot == "" {
+		return fmt.Errorf("unknown frame type %q", message.Type)
+	}
+	s := d.byToken(message.Token)
+	if s == nil || s.kind == kindTerminal {
+		return withExit(exitUsage, errors.New("aterm show speaks for a session aterm launched, and this token names no live one"))
+	}
+	if !s.allowShow(time.Now()) {
+		return withReason(reasonTooMany, fmt.Errorf("%s showed more than %d files in a minute", s.name, maxShowsPerWindow))
+	}
+	if !slices.ContainsFunc(s.mediaItems(), func(item mediaItem) bool { return item.ID == message.MediaID }) {
+		return withReason(reasonMediaUnknown, fmt.Errorf("%s keeps no shared file %q", s.name, message.MediaID))
+	}
+	taken := d.pushMedia(frame{Type: "media_focus", Session: s.name, MediaID: message.MediaID})
+	return cl.c.write(frame{Type: "media_focused", ID: message.ID, Session: s.name, MediaID: message.MediaID, Delivered: taken})
 }
 
 // keepMedia copies src into the seat's 0700 directory under a name the daemon chose,
