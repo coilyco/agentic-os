@@ -28,7 +28,7 @@
         <path class="tendril" d={tendril} />
       {/each}
       {#each vine.leaves as leaf, index (index)}
-        <path class="leaf" d={leaf.d} transform={leaf.transform} style={`--delay: ${Math.min(index * 60, 1200)}ms`} />
+        <path class="leaf" d={leaf.d} transform={leaf.transform} style={`--delay: ${Math.min(index * 30, 1200)}ms`} />
       {/each}
     </svg>
   {/if}
@@ -37,15 +37,15 @@
 <style>
   .vine { position: relative; width: 0; flex: none; align-self: stretch; pointer-events: none; z-index: 2; }
   svg { position: absolute; top: 0; left: -12px; overflow: visible; }
-  .stem { fill: none; stroke: var(--vine-stem); stroke-width: 2; stroke-linecap: round; }
-  .tendril { fill: none; stroke: var(--vine-stem); stroke-width: 1.1; stroke-linecap: round; }
-  .leaf { fill: var(--vine-leaf); opacity: 0.85; }
+  .stem { fill: none; stroke: var(--vine-stem); stroke-width: 2.4; stroke-linecap: round; }
+  .tendril { fill: none; stroke: var(--vine-stem); stroke-width: 1.3; stroke-linecap: round; }
+  .leaf { fill: var(--vine-leaf); opacity: 0.9; }
   @media (prefers-reduced-motion: no-preference) {
     .stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: grow 1.6s ease-out forwards; }
     .leaf, .tendril { opacity: 0; animation: bud 600ms ease-out var(--delay, 900ms) forwards; }
   }
   @keyframes grow { to { stroke-dashoffset: 0; } }
-  @keyframes bud { to { opacity: 0.85; } }
+  @keyframes bud { to { opacity: 0.9; } }
   /* Desktop only until a phone sample is approved (COI-3898). */
   @media (max-width: 720px) {
     .vine { display: none; }
