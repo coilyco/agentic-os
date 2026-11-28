@@ -318,13 +318,16 @@
     const typed = text.trim();
     if (!typed && chips.length === 0) return;
     if (uploading || resizing) return;
+    // The recall copy of the images, which the upload waits on so a reload never loses it (COI-3832).
+    let kept: Promise<unknown> = Promise.resolve();
     // At the press and before any guard: whatever happens to the delivery, the words are kept.
     if (typed || chips.length > 0) {
       const files = chips.map((chip) => chip.file);
       const seat = draftKey(hostId, session.id);
-      const kept = recordSend(seat, typed, files);
+      const entry = recordSend(seat, typed, files);
       // The images sit beside the words, and any no entry points at is dropped.
-      void (kept.fresh && kept.id ? saveSendImages(seat, kept.id, files) : Promise.resolve()).then(() => keepOnly(seat, recentSends(seat).flatMap((one) => (one.id ? [one.id] : []))));
+      kept = entry.fresh && entry.id ? saveSendImages(seat, entry.id, files) : Promise.resolve();
+      void kept.then(() => keepOnly(seat, recentSends(seat).flatMap((one) => (one.id ? [one.id] : []))));
       sends = recentSends(seat);
     }
     walk = NOT_WALKING;
@@ -356,6 +359,8 @@
       imageNote = "";
       imageInfo = "";
       try {
+        uploading = { done: 0, total: sending.length };
+        await kept;
         for (const [index, chip] of sending.entries()) {
           uploading = { done: index, total: sending.length };
           const path = await channel.upload(target.id, chip.file);
