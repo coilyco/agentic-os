@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import stat
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / "scripts" / "ci" / "aterm-android-release.sh"
@@ -113,7 +114,73 @@ def test_the_schedule_publishes_after_an_app_change(tmp_path: Path) -> None:
     _git(repo, "tag", "aterm-android-v0.1.0")
     _commit(repo, "aterm-client/src/x.ts", "fix(aterm-client): a thing")
 
-    done = _release(repo, "plan", env={"EVENT_NAME": "schedule"})
+    done = _release(repo, "plan", env=_gh_created(tmp_path, None) | {"EVENT_NAME": "schedule"})
+
+    assert "build=true publish=true stable=true" in done.stdout
+
+
+def _gh_created(tmp_path: Path, epoch: int | None) -> dict[str, str]:
+    """A gh stub whose release view prints EPOCH as createdAt, or fails for None."""
+    bindir = tmp_path / "ghbin"
+    bindir.mkdir()
+    stub = bindir / "gh"
+    body = "exit 1" if epoch is None else f"echo {epoch}"
+    stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+    return {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r"}
+
+
+def _changed_since_tag(tmp_path: Path) -> Path:
+    repo = _repo(tmp_path)
+    _git(repo, "tag", "aterm-android-v0.1.0")
+    _commit(repo, "aterm-client/src/x.ts", "fix(aterm-client): a thing")
+    return repo
+
+
+def test_the_daily_dispatch_plans_like_the_schedule(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _commit(repo, "aterm-android/a.txt", "feat(aterm-android): first")
+    _git(repo, "tag", "aterm-android-v0.1.0")
+    _commit(repo, "docs/unrelated.md", "docs: unrelated")
+
+    done = _release(repo, "plan", env={"EVENT_NAME": "workflow_dispatch", "DAILY": "true"})
+
+    assert "event=daily previous_tag=aterm-android-v0.1.0 build=false publish=false stable=false" in done.stdout
+
+
+def test_a_daily_run_skips_when_todays_release_exists(tmp_path: Path) -> None:
+    repo = _changed_since_tag(tmp_path)
+    env = _gh_created(tmp_path, int(time.time()))
+
+    schedule = _release(repo, "plan", env=env | {"EVENT_NAME": "schedule"})
+    daily = _release(repo, "plan", env=env | {"EVENT_NAME": "workflow_dispatch", "DAILY": "true"})
+
+    for done in (schedule, daily):
+        assert "was released today, Pacific" in done.stdout
+        assert "build=false publish=false stable=false" in done.stdout
+
+
+def test_a_daily_run_publishes_when_the_last_release_is_from_an_earlier_day(tmp_path: Path) -> None:
+    repo = _changed_since_tag(tmp_path)
+    env = _gh_created(tmp_path, int(time.time()) - 2 * 86400)
+
+    done = _release(repo, "plan", env=env | {"EVENT_NAME": "workflow_dispatch", "DAILY": "true"})
+
+    assert "event=daily previous_tag=aterm-android-v0.1.0 build=true publish=true stable=true" in done.stdout
+
+
+def test_a_daily_run_builds_when_gh_cannot_answer(tmp_path: Path) -> None:
+    repo = _changed_since_tag(tmp_path)
+
+    done = _release(repo, "plan", env=_gh_created(tmp_path, None) | {"EVENT_NAME": "schedule"})
+
+    assert "build=true publish=true stable=true" in done.stdout
+
+
+def test_a_manual_dispatch_publishes_even_when_todays_release_exists(tmp_path: Path) -> None:
+    repo = _changed_since_tag(tmp_path)
+
+    done = _release(repo, "plan", env=_gh_created(tmp_path, int(time.time())) | {"EVENT_NAME": "workflow_dispatch"})
 
     assert "build=true publish=true stable=true" in done.stdout
 
