@@ -180,21 +180,21 @@ func askHandler(ask func(choiceAsk) (choiceAnswer, error)) func(context.Context,
 // newMCPServer builds the tool server with no transport, for COI-2534 to connect.
 // A handler error is an isError result, only a *jsonrpc.Error a protocol error.
 func newMCPServer(backend mcpBackend) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "aterm", Version: version}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "treehouse", Version: version}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "ask_choice",
-		Description: "Ask Kai a multiple-choice question on her aterm client and wait for the pick. " +
-			"aterm stamps your seat on it. Returns the picked labels and any free text. A cancelled " +
+		Description: "Ask Kai a multiple-choice question on her Treehouse client and wait for the pick. " +
+			"The daemon stamps your seat on it. Returns the picked labels and any free text. A cancelled " +
 			"or timed-out ask returns an error saying which. Give one question, or `questions` for up " +
 			"to four, which Kai answers one card at a time and which return an answer each.",
 	}, askHandler(backend.ask))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "send_user_question",
-		Description: "Put a multiple-choice question for Kai on the director seat's card in her aterm " +
+		Description: "Put a multiple-choice question for Kai on the director seat's card in her Treehouse " +
 			"client, and wait for the pick. Use it as a worker seat that needs Kai, instead of messaging " +
-			"the director. aterm stamps your seat on it, your own row stays marked as asking, and the " +
+			"the director. The daemon stamps your seat on it, your own row stays marked as asking, and the " +
 			"director gets a line with her answer. With no director up the card shows on your own seat. " +
 			"Shaped like ask_choice, plus `shown_on`, the director seat the card appeared on, absent " +
 			"when it showed on yours.",
@@ -205,7 +205,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "notify_kai",
-		Description: "Ping Kai on her aterm client: a chime and a desktop notification, and a push on her phone " +
+		Description: "Ping Kai on her Treehouse client: a chime and a desktop notification, and a push on her phone " +
 			"when the app is closed. Only a coordinator seat may call it, and any other is refused. Use it " +
 			"for a real decision or a result that needs her, never for routine status, progress, or a step " +
 			"that finished. One per ten seconds per seat. Tapping it opens your seat. Give a `title` of at " +
@@ -233,7 +233,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "send_message",
 		Description: "Type a message into another live agent session. The recipient sees it prefixed " +
-			"`[from <your role> <your identity>]`, which aterm stamps and you cannot change. " +
+			"`[from <your role> <your identity>]`, which the daemon stamps and you cannot change. " +
 			"Address it by role slug, identity, harness, or session name from list_agents. Returns " +
 			"queued, held (with the reason), delivered, or failed. A message still queued or held when " +
 			"this returns earns a receipt in your inbox when it lands or fails, which read_messages " +
@@ -253,10 +253,10 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "read_messages",
 		Description: "Read the messages other sessions sent you with send_message or `aterm send`, and the " +
 			"delivery receipts from `aterm daemon` for yours. Each carries its id, `from` (`<role> <identity>`, " +
-			"stamped by aterm), `text` (the stamped line, typed into your session too unless it is a receipt), " +
+			"stamped by the daemon), `text` (the stamped line, typed into your session too unless it is a receipt), " +
 			"and when it was received. Returns the unread ones, oldest first, and " +
 			"marks them read, so a second call returns only what arrived since. `all` also returns the ones " +
-			"already read. It holds the last 200 and empties when the aterm daemon restarts.",
+			"already read. It holds the last 200 and empties when the daemon restarts.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input readMessagesInput) (*mcp.CallToolResult, any, error) {
 		messages, err := backend.inbox(input.All)
 		if err != nil {
@@ -296,7 +296,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "close_session",
-		Description: "End another live agent session and drop it from aterm, which closing its window does not. " +
+		Description: "End another live agent session and drop it from the daemon, which closing its window does not. " +
 			"`to` resolves as in send_message, and a target matching several sessions refuses. It will not " +
 			"close your own session or one you run inside, and one holding Kai's unsent draft or undelivered " +
 			"messages stays open unless force is set. Names are reused, so list_agents first: a name you did not " +
@@ -328,7 +328,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "add_artifact",
-		Description: "Show a claude.ai artifact's source in Kai's aterm client, labeled with your session, so she can " +
+		Description: "Show a claude.ai artifact's source in Kai's Treehouse client, labeled with your session, so she can " +
 			"read it there. claude.ai refuses to be framed, so the client shows your own source file and links out to " +
 			"the page. The daemon reads `source` itself, only from your working directory or scratchpad, at most 2 MiB, " +
 			"and `url` must be exactly https://claude.ai/artifact/<id>. Adding the same url again replaces the page. " +
@@ -343,7 +343,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "show_media",
-		Description: "Show an image, a video or a file in Kai's aterm client, labeled with your session, so she can look " +
+		Description: "Show an image, a video or a file in Kai's Treehouse client, labeled with your session, so she can look " +
 			"at it where the conversation is. The daemon copies the file, reads its type from the bytes (image, video, or " +
 			"file for anything else), and keeps your last 32 items within 256 MiB. The path must be under your working " +
 			"directory or scratchpad, at most 64 MiB. Call it again for each new frame, and a file you overwrite is a new " +
