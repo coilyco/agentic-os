@@ -131,6 +131,8 @@ export interface Mock {
   seatWrite(page: string, key: string, value: unknown): void;
   /** Every client's unlock lapses, as a brokered one does: it may no longer type. */
   lockAll(): void;
+  /** A seat ends on its own, as an exited agent does, and leaves the roster list. */
+  endSession(session: string): void;
   /** Add a seat to the roster list, as a launch does. */
   addSession(spec: SessionSpec): void;
   /** Open a plain shell beside a seat, as `spawn` or a stage does. Returns its name. */
@@ -794,6 +796,10 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     lockAll() {
       unlocked.clear();
       broadcast({ type: "typing", typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
+    },
+    endSession(session) {
+      live.delete(session);
+      broadcast(sessionsFrame());
     },
     addSession(spec) {
       add(spec);

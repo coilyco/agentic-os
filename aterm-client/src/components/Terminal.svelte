@@ -784,7 +784,7 @@
   <span class="edge right" class:on={past.right} aria-hidden="true">›</span>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   {#if (showSize || canWrap) && !covered}
-  <div class="size" onkeydown={(event) => event.key === "Escape" && (sizing = false)}>
+  <div class="size" onkeydown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); sizing = false; }}>
     {#if canWrap}
       <button type="button" class="wrap" aria-pressed={wrapping} aria-label="Wrap long lines" onclick={() => setWrap(!wrapping)}>Wrap</button>
     {/if}
