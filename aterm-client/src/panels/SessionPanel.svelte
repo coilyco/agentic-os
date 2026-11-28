@@ -187,8 +187,8 @@
     // In a terminal Escape is the seat's: it interrupts the agent.
     if (target?.closest(".xterm")) return;
     // A card, a dialog or a reader over the seat keeps its own Escape.
-    if (target?.closest("section.card, [role='dialog'], [aria-modal='true']")) return;
-    if (app.pageOpen !== null || app.hostedPages.open || document.querySelector("[aria-modal='true']")) return;
+    if (target?.closest("section.card, dialog, [role='dialog'], [aria-modal='true']")) return;
+    if (app.pageOpen !== null || app.hostedPages.open || document.querySelector("dialog[open], [aria-modal='true']")) return;
     event.preventDefault();
     // With a draft, the first Escape lets go of the composer and keeps the draft.
     if (target instanceof HTMLTextAreaElement && target.closest(".composer") && target.value.trim()) return target.blur();
