@@ -276,7 +276,7 @@
   .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
   .head { display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
   .tabs { display: flex; flex: 1; min-width: 0; gap: 0; padding: 8px 8px 0; overflow-x: auto; }
-  [role="tab"], .tab-copy { min-height: 40px; padding: 0 8px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  [role="tab"], .tab-copy { min-height: 40px; padding: 0 6px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand); }
   .head { position: relative; }
   .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; width: max-content; overflow: visible; }
