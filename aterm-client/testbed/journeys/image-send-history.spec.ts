@@ -1,6 +1,6 @@
 // COI-3705: a send of only pictures leaves a pending entry and a history entry with its
 // images, so a swallowed one can be recalled and sent again.
-import { expect, kindOf, reopenSeat, SEATS, test, type Bed, pickView } from "../harness.ts";
+import { expect, kindOf, reopenSeat, SEATS, test, untilUnsent, type Bed, pickView } from "../harness.ts";
 
 test.use({ mockOptions: { images: true, transcript: true } });
 
@@ -78,10 +78,7 @@ test("a picture the seat never takes says so after the timeout", async ({ bed })
   await bed.page.clock.install();
   await openTranscript(bed);
   await sendPicture(bed);
-  // A late redraw reads as work, so the clock steps on until it settles (COI-3818).
-  await expect.poll(() => bed.mock.idleMs(), { timeout: 10_000 }).toBeGreaterThan(500);
-  await bed.page.clock.fastForward(31_000);
-  await expect.poll(async () => (await bed.page.clock.fastForward(2_000), sendingRow(bed).getAttribute("data-state")), { timeout: 15_000 }).toBe("unsent");
+  await untilUnsent(bed.page, sendingRow(bed));
   await expect(sendingRow(bed)).toContainText("An image sent");
   await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
 });

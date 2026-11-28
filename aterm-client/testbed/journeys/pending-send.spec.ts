@@ -1,6 +1,6 @@
 // COI-3690: a sent message shows in the transcript on the next frame, marked pending, and
 // becomes the real entry with no copy beside it. One the seat never takes says so.
-import { expect, kindOf, pickView, pushOutput, SEATS, test, type Bed } from "../harness.ts";
+import { expect, kindOf, pickView, pushOutput, SEATS, test, untilUnsent, type Bed } from "../harness.ts";
 
 test.use({ mockOptions: { transcript: true } });
 
@@ -53,8 +53,7 @@ test("a message the seat never takes stays visibly unsent, and a late prompt sti
   await sendAndLook(bed, "did you get this");
   await expect(sendingRow(bed)).toHaveAttribute("data-state", "pending");
 
-  await bed.page.clock.fastForward(31_000);
-  await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent");
+  await untilUnsent(bed.page, sendingRow(bed));
   await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
   await expect(sendingRow(bed).getByRole("button", { name: "Dismiss" })).toBeVisible();
   await bed.step("unsent", { compare: false });
@@ -88,8 +87,7 @@ test("a multi-line send the seat never takes still warns", async ({ bed }) => {
   await bed.page.clock.install();
   await openTranscript(bed);
   await sendAndLook(bed, lines);
-  await bed.page.clock.fastForward(31_000);
-  await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent");
+  await untilUnsent(bed.page, sendingRow(bed));
   await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
 });
 
@@ -97,7 +95,7 @@ test("an unsent entry can be dismissed", async ({ bed }) => {
   await bed.page.clock.install();
   await openTranscript(bed);
   await sendAndLook(bed, "swallowed by a dialog");
-  await bed.page.clock.fastForward(31_000);
+  await untilUnsent(bed.page, sendingRow(bed));
   await sendingRow(bed).getByRole("button", { name: "Dismiss" }).click();
   await expect(sendingRow(bed)).toHaveCount(0);
 });
@@ -151,8 +149,7 @@ test("a message the seat never took stays unsent after the view reads back for i
   await away(bed);
   bed.mock.appendTranscript(imp, busyWork(600, 120, "Nothing came in."));
   await back(bed, "Nothing came in.");
-  await bed.page.clock.fastForward(31_000);
-  await expect(sendingRow(bed)).toHaveAttribute("data-state", "unsent");
+  await untilUnsent(bed.page, sendingRow(bed));
   await expect(sendingRow(bed).getByRole("alert")).toContainText("Not in the transcript yet");
 });
 
