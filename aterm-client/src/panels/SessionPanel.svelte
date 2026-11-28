@@ -237,6 +237,22 @@
       mediaFocused(session.id);
     });
   });
+  // Kai's own tap on a shared file opens it in the Files tab too, as she asked (COI-3896). Below the
+  // split a question holds the sheet down, so there it opens full screen instead.
+  function openFile(id?: string): void {
+    const target = id ?? shared[shared.length - 1]?.id;
+    if (!target) return;
+    if (!split && dialogOpen) {
+      viewFrom = target;
+      viewing = true;
+      return;
+    }
+    focusFile = { id: target, n: (focusFile?.n ?? 0) + 1 };
+    glanceFor = "";
+    side = "files";
+    sideOpen = true;
+    raised = true;
+  }
   // The glance belongs to the first question the seat asks with that file up, and goes with it.
   $effect(() => {
     if (focusFile && ask && glanceFor === null) glanceFor = ask.id;
@@ -493,7 +509,7 @@
                 <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} onwrap={(next) => (wrapping = next)} cropHarness covered={!!(ask || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && !showRaw}
-                <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onpeer={showPeer} onmedia={(id) => { viewFrom = id; viewing = true; }} />
+                <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onpeer={showPeer} onmedia={openFile} />
               {/if}
             </div>
             {#if session.starting && blank}
@@ -576,7 +592,7 @@
             {/if}
             {#if shared.length > 0}
               <div class="chip-dock">
-                <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => { viewFrom = undefined; viewing = true; }} />
+                <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => openFile()} />
               </div>
             {/if}
           </div>

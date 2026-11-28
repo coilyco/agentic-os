@@ -71,3 +71,17 @@ test("Jump to latest clears the chip", async ({ bed }) => {
   const overlap = !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
   expect(overlap, "Jump to latest and the chip do not cover each other").toBe(false);
 });
+
+test("a tap opens the Files tab on the newest file, beside the seat or as the sheet", async ({ bed }) => {
+  await bed.openSeat(SEATS.imp);
+  bed.mock.shareMedia(imp, { name: "frame1.png", mime: "image/png", kind: "image", bytes: png });
+  bed.mock.shareMedia(imp, { name: "frame2.png", mime: "image/png", kind: "image", bytes: png });
+  await chip(bed).click();
+  await expect(bed.page.getByRole("tab", { name: /^Files/ })).toHaveAttribute("aria-selected", "true");
+  const docked = bed.page.getByRole("region", { name: "Files Imp-Dragonfly shared" });
+  await expect(docked.getByRole("img", { name: "frame2.png" }), "the newest").toBeVisible();
+  await expect(docked).toContainText("2 of 2");
+  await expect(bed.page.getByRole("dialog", { name: "Shared by Imp-Dragonfly" }), "not the full-screen viewer").toHaveCount(0);
+  await expect(chip(bed), "seen, so nothing is new").not.toHaveAccessibleName(/new/);
+  await bed.step("files-tab", { compare: false });
+});
