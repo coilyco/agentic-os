@@ -5,6 +5,8 @@
 set -eu
 
 min_kib=${DISK_GUARD_MIN_KIB:-15728640}
+# Pruning starts at min_kib, quietly. A page waits for space a prune could not win back.
+alert_kib=${DISK_GUARD_ALERT_KIB:-8388608}
 docker=${DISK_GUARD_DOCKER:-docker}
 go=${DISK_GUARD_GO:-go}
 uv=${DISK_GUARD_UV:-uv}
@@ -84,17 +86,17 @@ done
 after=$(free_kib)
 echo "$(stamp) free before=${before} KiB after=${after} KiB"
 
-# One event per run below the floor, error while still below it. The DSN rides the
-# environment, never argv, as the fleet reporter takes it.
-level=warning
-if [ "$after" -lt "$min_kib" ]; then level=error; fi
+# One error event per run that ends below the page floor. The DSN rides the environment,
+# never argv, as the fleet reporter takes it.
 dsn=$(tr -d '[:space:]' 2>/dev/null <"$dsn_file" || true)
-if [ -n "$dsn" ] && [ -x "$reporter" ]; then
-    if SENTRY_DSN="$dsn" ALERT_SOURCE=disk-guard ALERT_LEVEL="$level" \
+if [ "$after" -ge "$alert_kib" ]; then
+    echo "$(stamp) free ${after} KiB is above the ${alert_kib} KiB page floor, no page"
+elif [ -n "$dsn" ] && [ -x "$reporter" ]; then
+    if SENTRY_DSN="$dsn" ALERT_SOURCE=disk-guard ALERT_LEVEL=error \
         ALERT_MESSAGE="${label} data volume below its free-space floor
-free before=${before} KiB after=${after} KiB floor=${min_kib} KiB, reclaimed per step:${steps}" \
+free before=${before} KiB after=${after} KiB, prune floor=${min_kib} KiB, page floor=${alert_kib} KiB, reclaimed per step:${steps}" \
         ALERT_FINGERPRINT="disk-guard,${label}" ALERT_TAGS="host=${label}" "$reporter" >/dev/null 2>&1; then
-        echo "$(stamp) sent a ${level} event to Sentry"
+        echo "$(stamp) sent an error event to Sentry"
     else
         echo "$(stamp) the Sentry report failed" >&2
     fi

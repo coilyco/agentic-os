@@ -27,7 +27,8 @@ TOOLS = ("docker", "go", "uv", "pip", "pre_commit", "aos")
 def run(tmp_path: Path):
     """Run the guard with every tool a recorder, its caches temp dirs, and a fake reporter."""
     calls = tmp_path / "calls"
-    env = {**os.environ, "DISK_GUARD_VOLUME": str(tmp_path), "DISK_GUARD_HOST": "testhost"}
+    env = {**os.environ, "DISK_GUARD_VOLUME": str(tmp_path), "DISK_GUARD_HOST": "testhost",
+           "DISK_GUARD_ALERT_KIB": HUGE}
     for tool in TOOLS:
         fake = tmp_path / f"fake-{tool}"
         fail = f"FAKE_{tool.upper()}_FAIL"
@@ -70,6 +71,13 @@ def test_below_the_floor_runs_each_owner_verb_logs_each_step_and_sends_one_event
     assert "ALERT_LEVEL=error" in sent and "ALERT_FINGERPRINT=disk-guard,testhost" in sent
     assert "SENTRY_DSN=https://fixturekey@" in sent
     assert "fixturekey" not in result.stdout + result.stderr, "the DSN never reaches the log"
+
+
+def test_between_the_floors_it_prunes_quietly(run) -> None:
+    result, calls, sent = run(HUGE, DISK_GUARD_ALERT_KIB="1")
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 6 and not any(cache.exists() for cache in run.caches)
+    assert sent == "" and "above the 1 KiB page floor, no page" in result.stdout
 
 
 def test_above_the_floor_does_nothing(run) -> None:
