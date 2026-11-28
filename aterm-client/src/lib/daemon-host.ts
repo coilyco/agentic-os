@@ -216,6 +216,8 @@ interface Frame {
   /** A shared file's descriptor on `media`, and the chunk's place on `media_data`. */
   media?: unknown;
   media_id?: string;
+  /** On a live `media` push, the seat asked for the item to be focused (COI-3895). */
+  focus?: boolean;
   offset?: number;
   size?: number;
   eof?: boolean;
@@ -1405,9 +1407,12 @@ export class DaemonHost implements HostConnection {
         return;
       case "media": {
         const item = frame.session ? decodeMedia(frame.session, frame.media) : null;
-        if (item) this.emit({ type: "media", item });
+        if (item) this.emit(frame.focus === true ? { type: "media", item, focus: true } : { type: "media", item });
         return;
       }
+      case "media_focus":
+        if (frame.session && frame.media_id) this.emit({ type: "media_focus", session: frame.session, id: frame.media_id });
+        return;
       case "media_closed":
         if (frame.session && frame.media_id) this.emit({ type: "media_closed", session: frame.session, id: frame.media_id });
         return;

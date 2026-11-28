@@ -11,6 +11,14 @@ A seat's images, video and other files open in a viewer over the seat (COI-3458)
 * **In the transcript**, under the step that shared it, at every level. The client reads the step's own output, the `<kind> "<name>", <n> bytes, ...` line `aterm show` and `show_media` print, and finds the shelf item with that kind, name and size, nearest the step in time. An image up to 4 MB is drawn there once scrolled into view, anything else is a card, and either opens the viewer on that item. A file the host no longer has, because the seat ended or the daemon restarted, says so in words, and a locked device is asked to unlock.
 * **By keyboard:** arrows step, Escape closes, Tab stays inside the viewer, and focus returns to the chip. The controls are 44px targets that fit 320px.
 
+## A seat brings a file up (COI-3895)
+
+* **The Files tab** sits in the side panel once a seat has shared anything, the same shelf docked beside the seat with Pop out in place of Close. Pop out opens the full viewer on that file. Docked, it takes neither focus nor Escape, so Kai's typing and the panel's own Escape stay where they were.
+* **A seat's focus** is a `media` push with `focus: true`, or a `media_focus {session, media_id}` push for a file already shared ([COI-3900](media-daemon.md) is the daemon half). The seat's panel opens the Files tab on that file, beside the seat or as the raised sheet, and a file shared after it does not take the view. A focus for a file the shelf does not hold changes nothing. A focus for a seat Kai is not looking at waits until she opens it.
+* **Below the split, a question keeps the sheet down**, so the focused file sits above the first question the seat asks with it up, inside the card's own overlay, and goes when that question is answered. The question keeps its height and the picture gives way, down to 112px.
+* **Five tabs** are a tight fit at 320px, so the strip fades at its right edge to say it scrolls, until COI-3865 makes it a dropdown.
+* **Try it** with `aterm.mock-media-ask` set beside `aterm.mock-media`: Imp-Dragonfly asks which frame goes on a sticker and focuses frame 2. The journey is `media-focus`.
+
 ## What it relies on
 
 A welcome listing `media`. The client subscribes to the `media` channel, which replays the seat's shelf, then reads a file with `media_read {media_id, offset, length}` and `media_data {offset, size, eof, data}`. A frame is capped near 4 MiB, hence the chunks. A host without the feature shows no chip.

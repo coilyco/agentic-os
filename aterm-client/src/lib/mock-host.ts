@@ -70,6 +70,15 @@ function mockMediaOn(): boolean {
   }
 }
 
+// With `aterm.mock-media-ask` too, the seat asks about a frame and focuses it (COI-3895).
+function mockMediaAskOn(): boolean {
+  try {
+    return localStorage.getItem("aterm.mock-media-ask") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export class MockHost implements HostConnection {
   readonly canLaunch = true;
   readonly canReopen: boolean;
@@ -238,7 +247,22 @@ export class MockHost implements HostConnection {
         multi: false,
       },
     ];
+    if (this.media && mockMediaAskOn())
+      this.asks.push({
+        id: "ask-frame",
+        session: MEDIA_SEAT,
+        header: "Sticker",
+        question: "Which frame goes on the sticker?",
+        options: [
+          { label: "frame-1.png", description: "The first cut." },
+          { label: "frame-2.jpg", description: "The one in the Files tab now." },
+          { label: "frame-3.jpg", description: "The last cut." },
+        ],
+        allowOther: true,
+        multi: false,
+      });
     for (const ask of this.asks) this.emit({ type: "ask", ask });
+    if (this.media && mockMediaAskOn()) this.emit({ type: "media_focus", session: MEDIA_SEAT, id: "demo-2" });
   }
 
   subscribe(listener: (event: HostEvent) => void): () => void {

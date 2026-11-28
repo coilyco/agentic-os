@@ -7,7 +7,34 @@
   import { bridge } from "../lib/device-key";
   import { saveAvailable, saveInApp } from "../lib/save-file";
 
-  let { channel, items, startId, seat, label, onclose, onseen }: { channel: MediaChannel; items: MediaItem[]; startId?: string; seat: string; label?: string; onclose: () => void; onseen: () => void } = $props();
+  let {
+    channel,
+    items,
+    startId,
+    seat,
+    label,
+    onclose,
+    onseen,
+    docked = false,
+    bare = false,
+    onpopout,
+    focus = null,
+  }: {
+    channel: MediaChannel;
+    items: MediaItem[];
+    startId?: string;
+    seat: string;
+    label?: string;
+    onclose: () => void;
+    onseen: () => void;
+    /** In the side panel beside the seat rather than over it: no trap, no Escape, and Pop out instead of Close (COI-3895). */
+    docked?: boolean;
+    /** Docked with no footer: the file alone, for a glance above a question. */
+    bare?: boolean;
+    onpopout?: (id: string) => void;
+    /** A seat asked for this item. Each new `n` brings it up. */
+    focus?: { id: string; n: number } | null;
+  } = $props();
 
   // svelte-ignore state_referenced_locally
   let at = $state(Math.max(0, startId ? items.findIndex((item) => item.id === startId) : items.length - 1));
@@ -18,9 +45,21 @@
   const total = $derived(items.length);
 
   $effect(() => {
-    if (items.length === 0) onclose();
-    else if (following) at = items.length - 1;
+    if (items.length === 0) {
+      if (!docked) onclose();
+    } else if (following) at = items.length - 1;
     else if (at >= items.length) at = items.length - 1;
+  });
+
+  let jumped = 0;
+  $effect(() => {
+    if (!focus || focus.n === jumped) return;
+    const index = items.findIndex((item) => item.id === focus.id);
+    if (index === -1) return;
+    jumped = focus.n;
+    at = index;
+    // The seat asked about this one, so a frame shared after it does not take the view.
+    following = false;
   });
 
   type Load = { url?: string; error?: string; bytes?: number };
@@ -96,6 +135,7 @@
   }
 
   function key(event: KeyboardEvent): void {
+    if (docked && (event.key === "Escape" || event.key === "Tab")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onclose();
@@ -112,8 +152,9 @@
   }
 
   onMount(() => {
-    const before = document.activeElement as HTMLElement | null;
-    closeButton?.focus();
+    // Docked, the viewer comes up beside whatever Kai is doing, so it leaves her focus where it is.
+    const before = docked ? null : (document.activeElement as HTMLElement | null);
+    if (!docked) closeButton?.focus();
     return () => {
       for (const url of urls) URL.revokeObjectURL(url);
       before?.focus?.();
@@ -134,13 +175,19 @@
 </script>
 
 {#if current}
-  <div class="viewer" role="dialog" aria-modal="true" aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
+  <!-- Docked, the arrows step while the viewer holds focus. Over the seat it is a dialog. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div class="viewer" data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
     <header>
       <div class="who">
         <strong>{current.name}</strong>
         <span>{describe(current)}{total > 1 ? `, ${at + 1} of ${total}` : ""}</span>
       </div>
-      <button type="button" class="close" bind:this={closeButton} onclick={onclose}>Close</button>
+      {#if docked}
+        {#if onpopout}<button type="button" class="close" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`}>Pop out</button>{/if}
+      {:else}
+        <button type="button" class="close" bind:this={closeButton} onclick={onclose}>Close</button>
+      {/if}
     </header>
     <div class="stage" data-turned={turn % 180 !== 0}>
       {#if load?.error}
@@ -170,6 +217,7 @@
         </div>
       {/if}
     </div>
+    {#if !bare}
     <footer>
       <button type="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file">Previous</button>
       {#if current.kind === "image"}
@@ -179,7 +227,10 @@
       <button type="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file">Next</button>
     </footer>
     <p class="note" role="status">{note}</p>
+    {/if}
   </div>
+{:else if docked}
+  <p class="empty">{seat} has not shared a file. What it shows with <code>aterm show</code> comes up here.</p>
 {/if}
 
 <style>
@@ -199,5 +250,11 @@
   button { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   button:disabled { opacity: 0.4; }
   button:focus-visible, video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .viewer[data-docked="true"] { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; background: transparent; padding: 0; }
+  .viewer[data-docked="true"] header, .viewer[data-docked="true"] footer { padding-left: 0; padding-right: 0; }
+  .viewer[data-docked="true"] .stage { padding: 8px 0; }
+  .viewer[data-docked="true"] .note { padding: 0 0 4px; min-height: 0; }
+  .viewer[data-docked="true"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .empty { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   .note { flex: none; margin: 0; min-height: 22px; padding: 0 12px 24px; font: 400 12px var(--font-body); color: var(--muted); }
 </style>
