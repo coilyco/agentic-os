@@ -1,14 +1,58 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { app, closePage } from "../lib/app.svelte";
+  import { app, closePage, showHost, unlockAgain } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
+  import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
 
-  // One of a seat's pages, drawn from the source the seat published it from (COI-3330).
-  // claude.ai refuses to be framed, so the real page opens outside, in the device's browser.
+  // A page this host keeps opens live, answering through window.treehouse (COI-3760). A
+  // claude.ai page shows the source it was published from, with a link out to the real one.
   const page = $derived(app.pageOpen ? app.artifacts[app.pageOpen] : undefined);
   const row = $derived(page ? pageRows([page], app.sessions)[0] : undefined);
-  const doc = $derived(page?.html ? pageDocument(page.html) : "");
+  const doc = $derived(!page?.html ? "" : row?.hosted ? bridgedDocument(page.html, { id: page.id, title: row.title }) : pageDocument(page.html));
+  const offline = $derived(app.link.state !== "live");
+  let frame = $state<HTMLIFrameElement>();
+  let refusedLocked = $state(false);
+  const locked = $derived(refusedLocked || !app.typing.allowed);
+
+  // One bridge per hosted page, so a store read for one page never answers another.
+  const bridge = $derived(page && row?.hosted ? bridgeFor(page.id) : null);
+
+  function bridgeFor(id: string): PageBridge {
+    const store = () => {
+      const channel = app.connection?.pageStore;
+      if (offline) throw new PageStoreRefused("offline", "The machine is offline, so the page cannot reach its answers.");
+      if (!channel) throw new PageStoreRefused("not_durable", "This machine keeps no answers for pages.");
+      return {
+        read: (since?: number) => channel.read(id, since),
+        write: async (key: string, value: unknown) => {
+          try {
+            const written = await channel.write(id, key, value);
+            refusedLocked = false;
+            return written;
+          } catch (error) {
+            if (error instanceof PageStoreRefused && error.reason === "locked") refusedLocked = true;
+            throw error;
+          }
+        },
+      };
+    };
+    return new PageBridge(() => frame?.contentWindow, store);
+  }
+
+  $effect(() => {
+    const live = bridge;
+    const id = page?.id;
+    if (!live || !id) return;
+    window.addEventListener("message", live.handle);
+    const stop = app.connection?.subscribe((event) => {
+      if (event.type === "page_store_changed" && event.id === id) live.changed(event.rev, event.entries);
+    });
+    return () => {
+      window.removeEventListener("message", live.handle);
+      stop?.();
+    };
+  });
   let dialog = $state<HTMLDivElement>();
   let back = $state<HTMLButtonElement>();
   let failed = $state("");
@@ -18,6 +62,7 @@
   $effect(() => {
     if (app.pageOpen === null) return;
     failed = "";
+    refusedLocked = false;
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
     return () => {
@@ -71,30 +116,49 @@
 
     {#if !page || !row}
       <p class="note" role="status">The seat closed this page, so there is nothing left to show. Go Back to the list.</p>
-    {:else}
-      <div class="actions">
-        {#if row.openable}
-          <button type="button" class="primary" onclick={openOutside}>Open on claude.ai</button>
-        {:else}
-          <p class="note" role="status">That address is not a claude.ai artifact, so it is not offered here.</p>
-        {/if}
-      </div>
-      {#if failed}
-        <p class="warn" role="alert">{failed}</p>
-        <p class="address">Copy this address instead: <code>{page.url}</code></p>
+    {:else if row.hosted}
+      {#if offline}
+        <p class="warn" role="status">The machine that keeps this page is offline. The page shows, and its answers are back once the machine reconnects.</p>
+      {:else if locked}
+        <div class="locked" role="status">
+          {#if app.brokered}
+            <p class="warn">This device is locked, so answers on this page are not saved. Unlock it to answer.</p>
+            <button type="button" class="back" onclick={() => unlockAgain()}>Unlock</button>
+          {:else}
+            <p class="warn">This device is locked, so answers on this page are not saved. Unlock it on the host page, then answer again.</p>
+            <button type="button" class="back" onclick={() => { closePage(); showHost(); }}>Go to the host page</button>
+          {/if}
+        </div>
+      {:else}
+        <p class="note" role="status">Answers on this page are kept on its machine, and {row.from} reads them.{#if row.seatEnded} That seat has ended, and the answers stay with the page.{/if}</p>
       {/if}
+      {#if doc}
+        <iframe bind:this={frame} title={row.title} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
+      {:else}
+        <p class="warn" role="status">This page came with no source to show.</p>
+      {/if}
+    {:else}
       <p class="note" role="status">
         {#if row.answerOnPage}
           This page saves answers on claude.ai, and a copy here cannot. <strong>Answer on the page.</strong> Below is the source {row.from} published it from.
         {:else}
-          This is the source {row.from} published this page from. Open it on claude.ai to answer or to see anything it saves.
+          This is the source {row.from} published this page from.
         {/if}
         {#if row.seatEnded} That seat has ended, so nothing here can reach it.{/if}
+        {#if row.openable}
+          <a class="out" href={page.url} onclick={(event) => { event.preventDefault(); void openOutside(); }}>Open on claude.ai</a>
+        {:else}
+          That address is not a claude.ai artifact, so it is not offered here.
+        {/if}
       </p>
+      {#if failed}
+        <p class="warn" role="alert">{failed}</p>
+        <p class="address">Copy this address instead: <code>{page.url}</code></p>
+      {/if}
       {#if doc}
         <iframe title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
       {:else}
-        <p class="warn" role="status">This page came with no source to show. Open it on claude.ai.</p>
+        <p class="warn" role="status">This page came with no source to show.</p>
       {/if}
     {/if}
   </div>
@@ -109,11 +173,12 @@
   .who { flex: 1; min-width: 0; }
   h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
   .from { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .back, .primary { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .primary { width: 100%; border-color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, var(--surface)); }
-  .back:focus-visible, .primary:focus-visible, iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .back { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
+  .back:focus-visible, iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip { flex: none; padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-ink); background: var(--brand); }
-  .actions { display: flex; }
+  .locked { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .out { color: var(--brand); text-underline-offset: 3px; white-space: nowrap; }
+  .out:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }
   .warn { margin: 0; font-size: 14px; color: var(--warn-text); }
   .address { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }

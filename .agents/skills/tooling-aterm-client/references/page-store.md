@@ -38,6 +38,16 @@ A refused put is an `error` that echoes `id` and `artifact_id`, so the bridge re
 * `store_conflict` - a stale `if_rev`.
 * `rate_limited` - more than 10 writes a second to a page. It carries `retry_after` in seconds.
 
+## The client side
+
+The reader (COI-3760) opens a `treehouse` page live in the same `sandbox="allow-scripts"` frame, with the policy pinned first and `connect-src 'none'`. `page-bridge.ts` injects a short script right after the policy.
+
+* **`window.treehouse`** - `store.get(key)`, `store.set(key, value)` (null deletes), `store.list()`, `store.onChange(cb)`, and `page: {id, title}`. The transport is JSON-RPC 2.0 over `postMessage`. A refusal rejects with `code` set to the daemon's reason, and `retryAfter` when rate limited.
+* **The parent answers only its own frame.** A message from any other window is dropped unread. The reader names the page itself and never reads an id from a message. A method other than the three answers `-32601`, and a bad key `-32602`.
+* **Reads are deltas.** The bridge keeps what it has seen and asks with `since_rev`, so a missed `page_store_changed` is caught up on the next read.
+* **Locked or offline.** A write refused `locked`, or a device whose unlock lapsed, shows the reader's Unlock. An offline machine says so, and a store call rejects with `offline` rather than answering an empty store.
+* **Tests** - `page-bridge.test.ts` covers the source check, an ignored id, `-32601` and refusals. The `page-store` journey runs the fixture page in a browser against the mock daemon, and a network route sees no request leave.
+
 ## On disk and on the wire
 
 * Stores are `artifacts/stores/<page>.json`, 0600, written to a temp file and then renamed. The subdirectory keeps the restore glob from reading a store as a page.

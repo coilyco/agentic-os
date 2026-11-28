@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<title>Launch date</title>
+<style>body { font: 16px system-ui; margin: 16px; color: #1d1530; } button { min-height: 44px; margin: 4px; }</style>
+</head>
+<body>
+<h1>Pick a launch date</h1>
+<p>Bridge: <span id="bridge">missing</span></p>
+<p>Your pick: <output id="pick">none</output></p>
+<button id="a" type="button">Tuesday</button>
+<button id="b" type="button">Friday</button>
+<p id="status" role="status"></p>
+<p>Probe: <output id="probe">not run</output></p>
+<p>Leak: <output id="leak">not tried</output></p>
+<img alt="" src="https://leak.testbed.invalid/pixel.png" width="1" height="1">
+<script>
+  const pick = document.getElementById("pick");
+  const status = document.getElementById("status");
+  const store = window.treehouse && window.treehouse.store;
+  document.getElementById("bridge").textContent = store ? "page " + window.treehouse.page.id : "missing";
+  const show = (value) => { pick.textContent = value == null ? "none" : String(value); };
+  if (store) {
+    store.get("pick").then(show, (error) => { status.textContent = "read refused: " + error.code; });
+    store.onChange((change) => { for (const entry of change.entries) if (entry.key === "pick") show(entry.value); });
+  }
+  const choose = (value) => store.set("pick", value).then(() => { status.textContent = "saved " + value; }, (error) => { status.textContent = "refused: " + error.code; });
+  document.getElementById("a").onclick = () => choose("Tuesday");
+  document.getElementById("b").onclick = () => choose("Friday");
+  // Raw messages the page could send itself: an unknown method, and a store write naming another page.
+  const raw = (id, method, params) => new Promise((resolve) => {
+    addEventListener("message", function once(event) {
+      if (event.data && event.data.id === id) { removeEventListener("message", once); resolve(event.data); }
+    });
+    parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+  });
+  window.probe = async () => {
+    const unknown = await raw("probe-1", "seat.type", { text: "hello" });
+    const foreign = await raw("probe-2", "store.set", { key: "probe", value: 1, artifact_id: "pg_someoneelsesxxxxxx", page: "pg_someoneelsesxxxxxx" });
+    document.getElementById("probe").textContent = "unknown " + unknown.error.code + ", foreign " + (foreign.result ? "rev " + foreign.result.rev : foreign.error.data.reason);
+  };
+  fetch("https://leak.testbed.invalid/beacon").then(() => { document.getElementById("leak").textContent = "fetched"; }, () => { document.getElementById("leak").textContent = "blocked"; });
+</script>
+</body>
+</html>

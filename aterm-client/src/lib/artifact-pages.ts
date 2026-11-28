@@ -39,6 +39,8 @@ export interface PageRow {
   answerOnPage: boolean;
   /** Only an address that is a claude.ai artifact is offered. */
   openable: boolean;
+  /** Kept by its host with a store, so it opens live with window.treehouse (COI-3760). */
+  hosted: boolean;
 }
 
 interface Seat {
@@ -57,8 +59,9 @@ export function pageRows(pages: readonly SeatArtifact[], sessions: readonly Seat
       from: names.get(page.session) ?? page.session,
       waiting: page.waiting && !page.seatEnded,
       seatEnded: page.seatEnded,
-      answerOnPage: readsLiveState(page.html),
-      openable: isArtifactUrl(page.url),
+      answerOnPage: page.origin !== "treehouse" && readsLiveState(page.html),
+      openable: page.origin !== "treehouse" && isArtifactUrl(page.url),
+      hosted: page.origin === "treehouse",
     } satisfies PageRow,
   }));
   return rows.sort((a, b) => Number(b.row.waiting) - Number(a.row.waiting) || a.index - b.index).map(({ row }) => row);

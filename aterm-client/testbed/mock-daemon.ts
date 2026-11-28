@@ -125,6 +125,12 @@ export interface Mock {
   addArtifact(session: string, artifact: Record<string, unknown>): void;
   /** The daemon closes a page, as a seat's remove or its end does. */
   closeArtifact(session: string, id: string): void;
+  /** A hosted page's store, key to value, without deletions. Needs `pageStore`. */
+  storeOf(page: string): Record<string, unknown>;
+  /** A seat writes a key, as write_page_store does, and every views client hears it. */
+  seatWrite(page: string, key: string, value: unknown): void;
+  /** Every client's unlock lapses, as a brokered one does: it may no longer type. */
+  lockAll(): void;
   /** Add a seat to the roster list, as a launch does. */
   addSession(spec: SessionSpec): void;
   /** Open a plain shell beside a seat, as `spawn` or a stage does. Returns its name. */
@@ -201,7 +207,7 @@ export function loadSessions(): SessionSpec[] {
 
 /** `lock`: a device kept read only until a key unlocks it (COI-3305).
  * `images`: Add image. `webPush`: Notify when closed. `dist`: another build to serve. */
-export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; noBrowser?: boolean; browserClose?: boolean };
+export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; noBrowser?: boolean; browserClose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const dist = options.dist ? join(HERE, "..", options.dist) : DIST;
   if (!existsSync(join(dist, "index.html"))) {
@@ -230,6 +236,19 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const lastBox = new Map<string, { rows: number; cols: number }>();
   const closed = new Map<string, SessionSpec>();
   const artifactFrames = new Map<string, Record<string, unknown>>();
+  // A durable host's page stores (COI-3759), and which sockets have unlocked.
+  type StoreEntry = { key: string; value: unknown; rev: number; updated_at: string; by: "person" | "seat" };
+  const stores = new Map<string, { rev: number; entries: Map<string, StoreEntry> }>();
+  const unlocked = new Set<unknown>();
+  const storeFor = (page: string) => stores.get(page) ?? stores.set(page, { rev: 0, entries: new Map() }).get(page)!;
+  const storePut = (page: string, key: string, value: unknown, by: StoreEntry["by"]): StoreEntry => {
+    const store = storeFor(page);
+    const entry = { key, value: value ?? null, rev: ++store.rev, updated_at: new Date().toISOString(), by };
+    store.entries.set(key, entry);
+    broadcast({ type: "page_store_changed", artifact_id: page, rev: store.rev, entries: [entry] });
+    return entry;
+  };
+  const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store"] : [])];
   const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
@@ -317,6 +336,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     names.set(socket, `screen-${clients.size}`);
     socket.on("close", () => {
       clients.delete(socket);
+      unlocked.delete(socket);
       for (const seat of live.values()) seat.boxes.delete(socket);
     });
     socket.on("message", (raw) => {
@@ -328,17 +348,36 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       switch (frame.type) {
         case "hello":
           if (options.lock) {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.artifacts ? ["artifacts"] : []), ...pushFeature], typing: { allowed: true } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
+            unlocked.add(socket);
           }
           return;
+        case "page_store_get": {
+          const page = String(frame.artifact_id);
+          if (!artifactFrames.has(page)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "no such page", reason: "no_artifact" });
+          const store = storeFor(page);
+          const since = typeof frame.since_rev === "number" ? frame.since_rev : null;
+          const entries = [...store.entries.values()].filter((entry) => (since === null ? entry.value !== null : entry.rev > since));
+          send(socket, { type: "page_store", id: frame.id, artifact_id: page, rev: store.rev, entries, ...(since === null ? { full: true } : {}) });
+          return;
+        }
+        case "page_store_put": {
+          const page = String(frame.artifact_id);
+          if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "unlock this device before it answers a page", reason: "locked" });
+          if (!artifactFrames.has(page)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "no such page", reason: "no_artifact" });
+          const entry = storePut(page, String(frame.key), frame.value, "person");
+          send(socket, { type: "page_stored", id: frame.id, artifact_id: page, rev: entry.rev });
+          return;
+        }
         case "device_assert_begin":
           send(socket, { type: "device_assert_challenge", id: frame.id, challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
           return;
         case "device_assert_finish":
           send(socket, { type: "device_asserted", id: frame.id, resume: mintProof(), expires_in: 600 });
           send(socket, { type: "typing", typing: { allowed: true } });
+          unlocked.add(socket);
           return;
         case "resume": {
           const presented = String(frame.resume);
@@ -349,6 +388,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           }
           send(socket, { type: "resumed", id: frame.id, resume: mintProof(), expires_in: 600 });
           send(socket, { type: "typing", typing: { allowed: true } });
+          unlocked.add(socket);
           return;
         }
         case "subscribe":
@@ -713,7 +753,18 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     },
     closeArtifact(session, id) {
       artifactFrames.delete(id);
+      stores.delete(id);
       broadcast({ type: "artifact_closed", session, artifact_id: id });
+    },
+    storeOf(page) {
+      return Object.fromEntries([...(stores.get(page)?.entries.values() ?? [])].filter((entry) => entry.value !== null).map((entry) => [entry.key, entry.value]));
+    },
+    seatWrite(page, key, value) {
+      storePut(page, key, value, "seat");
+    },
+    lockAll() {
+      unlocked.clear();
+      broadcast({ type: "typing", typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
     },
     addSession(spec) {
       add(spec);

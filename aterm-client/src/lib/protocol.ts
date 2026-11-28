@@ -140,13 +140,38 @@ export interface SeatArtifact {
   /** The posting seat. It stays after the seat ends, so see `seatEnded`. */
   session: string;
   title: string;
-  /** The claude.ai address, which the reader opens outside. */
+  /** A page this host keeps, with a store, or a claude.ai one. Unsent is claude.ai. */
+  origin: "treehouse" | "claude.ai";
+  /** The claude.ai address, which the reader links out to. Empty for a hosted page. */
   url: string;
   /** The source file the daemon read, drawn in a sandbox. Empty if none came. */
   html: string;
   standing: boolean;
   waiting: boolean;
   seatEnded: boolean;
+}
+
+/** One key of a hosted page's store. A null value is a deletion. */
+export interface PageStoreEntry {
+  key: string;
+  value: unknown;
+  rev: number;
+  updatedAt: string;
+  by: "person" | "seat";
+}
+
+/** A store read. `full` means every key is here, and anything else held is gone. */
+export interface PageStoreRead {
+  rev: number;
+  entries: PageStoreEntry[];
+  full: boolean;
+}
+
+/** A durable host's page stores, behind its `page-store` feature. */
+export interface PageStoreChannel {
+  read(artifactId: string, sinceRev?: number): Promise<PageStoreRead>;
+  /** A null value deletes. Rejects with PageStoreRefused. */
+  write(artifactId: string, key: string, value: unknown): Promise<{ rev: number }>;
 }
 
 /** What the daemon sends for a coordinator seat's ping. Web Push has the same words. */
@@ -183,6 +208,7 @@ export type HostEvent =
   | { type: "artifact"; artifact: SeatArtifact }
   | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean }
   | { type: "artifact_closed"; id: string }
+  | { type: "page_store_changed"; id: string; rev: number; entries: PageStoreEntry[] }
   | { type: "seat_closed"; session: string }
   /** `unpushed`: work on no remote, so a forced close is the person's call. */
   | { type: "seat_close_refused"; session: string; text: string; unpushed?: boolean }
@@ -373,6 +399,8 @@ export interface HostConnection {
   /** Files a seat has shared, which the viewer reads. */
   readonly media?: MediaChannel;
   readonly feedback?: FeedbackChannel;
+  /** Only a durable host's welcome lists `page-store`. */
+  readonly pageStore?: PageStoreChannel;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
   retry?(): void;
