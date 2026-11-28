@@ -2,7 +2,7 @@
 // on a phone until a phone sample is approved. They are hidden and take no pointer.
 import { expect, kindOf, SEATS, test } from "../harness.ts";
 
-const vines = (bed: { page: import("@playwright/test").Page }) => bed.page.locator(".vine");
+const vines = (bed: { page: import("@playwright/test").Page }) => bed.page.locator(".vine:not(.across)");
 
 test.describe("on a desktop", () => {
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "desktop", "the vines are desktop only for now"));
