@@ -3,6 +3,7 @@
   import FeedbackSheet from "./components/FeedbackSheet.svelte";
   import LinkBanner from "./components/LinkBanner.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import Vine from "./components/Vine.svelte";
   import SeatToast from "./components/SeatToast.svelte";
   import ShareSheet from "./components/ShareSheet.svelte";
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
@@ -44,6 +45,7 @@
 <div class="frame">
 <div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null}>
   <Sidebar />
+  <Vine seed={3898} />
   <main>
     <LinkBanner />
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy}>
