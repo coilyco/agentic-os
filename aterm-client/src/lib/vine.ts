@@ -50,24 +50,24 @@ export function vinePath(seed: number, height: number, sides: "both" | "end" = "
 
   const leaves: Leaf[] = [];
   let right = next() < 0.5;
-  for (let y = 18 + next() * 30; y < height - 10; y += 34 + next() * 46) {
+  for (let y = 12 + next() * 20; y < height - 10; y += 22 + next() * 26) {
     if (sides === "end") right = true;
     else right = next() < 0.8 ? !right : right;
     const length = 8 + next() * (REACH - SWAY - 8);
-    const width = 3.2 + next() * 1.4;
+    const width = 3.6 + next() * 1.6;
     // Leaves point up and out, as they do on a climbing stem.
     const tilt = 35 + next() * 25;
     const angle = right ? -tilt : 180 + tilt;
     leaves.push({ d: leafShape(length, width), transform: `translate(${fmt(xAt(y))} ${fmt(y)}) rotate(${fmt(angle)})` });
     // Now and then a second leaf opposite, so the rhythm is not a strict zigzag.
-    if (sides === "both" && next() < 0.18) {
+    if (sides === "both" && next() < 0.3) {
       const opposite = right ? 180 + tilt * 0.8 : -tilt * 0.8;
       leaves.push({ d: leafShape(length * 0.8, width * 0.85), transform: `translate(${fmt(xAt(y + 3))} ${fmt(y + 3)}) rotate(${fmt(opposite)})` });
     }
   }
   // A curl every so often, toward the side with room, so it reads as a climbing vine.
   const tendrils: string[] = [];
-  for (let y = 90 + next() * 80; y < height - 30; y += 160 + next() * 140) {
+  for (let y = 50 + next() * 50; y < height - 30; y += 90 + next() * 80) {
     const out = sides === "end" || next() < 0.5 ? 1 : -1;
     const x = xAt(y);
     const r = 2.2 + next() * 1.2;

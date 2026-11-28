@@ -37,8 +37,8 @@
 <style>
   .vine { position: relative; width: 0; flex: none; align-self: stretch; pointer-events: none; z-index: 2; }
   svg { position: absolute; top: 0; left: -12px; overflow: visible; }
-  .stem { fill: none; stroke: var(--vine-stem); stroke-width: 1.6; stroke-linecap: round; }
-  .tendril { fill: none; stroke: var(--vine-stem); stroke-width: 0.9; stroke-linecap: round; }
+  .stem { fill: none; stroke: var(--vine-stem); stroke-width: 2; stroke-linecap: round; }
+  .tendril { fill: none; stroke: var(--vine-stem); stroke-width: 1.1; stroke-linecap: round; }
   .leaf { fill: var(--vine-leaf); opacity: 0.85; }
   @media (prefers-reduced-motion: no-preference) {
     .stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: grow 1.6s ease-out forwards; }
