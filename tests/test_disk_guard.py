@@ -21,6 +21,7 @@ HUGE = str(2**50)
 
 
 TOOLS = ("docker", "go", "uv", "pip", "pre_commit", "aos")
+OLD = 2 * 60 * 60
 
 
 @pytest.fixture()
@@ -40,6 +41,13 @@ def run(tmp_path: Path):
         cache.mkdir(parents=True)
         (cache / "blob").write_bytes(b"x" * 4096)
     env["DISK_GUARD_CACHE_DIRS"] = " ".join(str(cache) for cache in caches)
+    clones = tmp_path / "X" / "com.google.Chrome.code_sign_clone"
+    clones.mkdir(parents=True)
+    env["DISK_GUARD_CHROME_CLONE_DIR"] = str(clones)
+    lsof = tmp_path / "fake-lsof"
+    lsof.write_text('#!/bin/sh\ncase "$3" in */code_sign_clone.held) echo 4242; exit 0;; esac\nexit 1\n')
+    lsof.chmod(0o755)
+    env["DISK_GUARD_LSOF"] = str(lsof)
     sent = tmp_path / "sent"
     reporter = tmp_path / "alert_sentry"
     reporter.write_text(f'#!/bin/sh\nenv | grep -E "^(SENTRY_DSN|ALERT_)" >> "{sent}"\necho --- >> "{sent}"\n')
@@ -55,6 +63,7 @@ def run(tmp_path: Path):
         return result, lines, sent.read_text() if sent.exists() else ""
 
     go.caches = caches  # type: ignore[attr-defined]
+    go.clones = clones  # type: ignore[attr-defined]
     return go
 
 
@@ -78,6 +87,26 @@ def test_between_the_floors_it_prunes_quietly(run) -> None:
     assert result.returncode == 0, result.stderr
     assert len(calls) == 6 and not any(cache.exists() for cache in run.caches)
     assert sent == "" and "above the 1 KiB page floor, no page" in result.stdout
+
+
+def test_old_unheld_chrome_clones_go_and_held_new_or_foreign_ones_stay(run) -> None:
+    import time
+
+    now = time.time()
+    made = {}
+    for name, age in (("code_sign_clone.old", OLD), ("code_sign_clone.held", OLD), ("code_sign_clone.new", 0), ("other", OLD)):
+        clone = run.clones / name
+        (clone / "Google Chrome.app").mkdir(parents=True)
+        (clone / "Google Chrome.app" / "blob").write_bytes(b"x" * 4096)
+        os.utime(clone, (now - age, now - age))
+        made[name] = clone
+    result, _, _ = run(HUGE)
+    assert result.returncode == 0, result.stderr
+    assert not made["code_sign_clone.old"].exists()
+    assert made["code_sign_clone.held"].exists(), "a clone a running Chrome holds stays"
+    assert made["code_sign_clone.new"].exists(), "a clone under an hour old stays"
+    assert made["other"].exists(), "only code_sign_clone.* dirs are touched"
+    assert re.search(r"step=chrome-clones ok removed=1 reclaimed=-?\d+ KiB", result.stdout)
 
 
 def test_above_the_floor_does_nothing(run) -> None:
