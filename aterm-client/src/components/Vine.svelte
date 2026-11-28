@@ -4,7 +4,8 @@
 
   // A vine along one of the transcript's vertical edges (COI-3898). Decoration only: it is
   // hidden from assistive tech, takes no pointer, and sits in a zero-width slot on the line.
-  let { seed, sides = "both" }: { seed: number; sides?: "both" | "end" } = $props();
+  // `across` lays the same vine on a horizontal line, for a phone (a sample, COI-3898).
+  let { seed, sides = "both", across = false }: { seed: number; sides?: "both" | "end"; across?: boolean } = $props();
 
   let host: HTMLDivElement;
   let height = $state(0);
@@ -12,7 +13,10 @@
 
   onMount(() => {
     // Rounded, so a resize redraws the vine only when it has grown or shrunk a step.
-    const read = () => (height = Math.ceil(host.getBoundingClientRect().height / 48) * 48);
+    const read = () => {
+      const box = host.getBoundingClientRect();
+      height = Math.ceil((across ? box.width : box.height) / 48) * 48;
+    };
     read();
     const observer = new ResizeObserver(read);
     observer.observe(host);
@@ -20,7 +24,7 @@
   });
 </script>
 
-<div class="vine" bind:this={host} aria-hidden="true">
+<div class="vine" class:across bind:this={host} aria-hidden="true">
   {#if vine}
     <svg width="24" height={height} viewBox={`0 0 24 ${height}`} focusable="false">
       <path class="stem" d={vine.stem} pathLength="1" />
@@ -46,8 +50,13 @@
   }
   @keyframes grow { to { stroke-dashoffset: 0; } }
   @keyframes bud { to { opacity: 0.9; } }
+  /* Across: the vertical vine turned onto the line, centred on it. */
+  .vine.across { width: auto; height: 0; }
+  .vine.across svg { left: 0; transform-origin: 0 0; transform: translateY(12px) rotate(-90deg); }
+  .vine.across { display: none; }
   /* Desktop only until a phone sample is approved (COI-3898). */
   @media (max-width: 720px) {
-    .vine { display: none; }
+    .vine:not(.across) { display: none; }
+    .vine.across { display: block; }
   }
 </style>
