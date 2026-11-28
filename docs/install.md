@@ -97,7 +97,7 @@ multiplexer.
 * **Dead session shadows** through `aos _native-shadow --reap`, which keeps a live, recent or unpushed shadow ([native shadows](native-shadow.md)).
 * **Caches no tool clears,** removed as directories: `node-gyp`, `pypoetry/artifacts` and the stale `grype/db/5` under `~/Library/Caches`. `DISK_GUARD_CACHE_DIRS` replaces the list, and empty keeps them all.
 * **One log line per step** with the KiB it reclaimed, then `free before=N KiB after=M KiB`. A failed step does not stop the rest, and the run exits 1 naming it.
-* **One Sentry event per run below the floor,** through the fleet reporter named by `DISK_GUARD_ALERT_SENTRY_BIN` with the DSN from `DISK_GUARD_SENTRY_DSN_FILE`, at `error` while still below and `warning` once a run cleared it. The DSN rides the environment, never argv. With either setting missing the run says it cannot report.
+* **One Sentry `error` per run that ends under the 8 GiB page floor** (`DISK_GUARD_ALERT_KIB`). Between the floors it prunes quietly. The fleet reporter is `DISK_GUARD_ALERT_SENTRY_BIN` with the DSN from `DISK_GUARD_SENTRY_DSN_FILE`, in the environment and never argv. A missing setting is logged.
 
 Images, volumes and a person's files are never touched. Settings are `DISK_GUARD_*` env vars, and ansible rolls it out.
 
