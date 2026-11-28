@@ -33,7 +33,7 @@ type mcpBackend struct {
 	close      func(target string, force bool) (string, int, error)
 	stage      func(command, note string) (stageResult, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
-	artifactAdd func(address, title, source string, waiting, standing bool) (frame, error)
+	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
 	artifact    func(frame) (frame, error)
 	showMedia   func(path, title string, focus bool) (frame, error)
 	focusMedia  func(id string) (frame, error)
@@ -122,6 +122,7 @@ type addArtifactInput struct {
 	Source   string `json:"source" jsonschema:"the artifact's HTML source file, under your working directory or scratchpad, at most 2 MiB"`
 	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it after your session ends and across a daemon restart"`
+	Focus    bool   `json:"focus,omitempty" jsonschema:"bring it forward in the client, as when you are asking about it"`
 }
 
 type notifyKaiInput struct {
@@ -364,9 +365,9 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"artifact's source in the owner's Treehouse client, labeled with your session, so they can read it there. claude.ai refuses to be framed, so the client shows your own source file and links out to " +
 			"the page. The daemon reads `source` itself, only from your working directory or scratchpad, at most 2 MiB, " +
 			"and `url` must be exactly https://claude.ai/artifact/<id>. Adding the same url again replaces the page. " +
-			"Returns the artifact id and how many clients show it.",
+			"Set focus to bring it forward, as when you are asking the owner about it. Returns the artifact id and how many clients show it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input addArtifactInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.artifactAdd(input.URL, input.Title, input.Source, input.Waiting, input.Standing)
+		reply, err := backend.artifactAdd(input.URL, input.Title, input.Source, input.Waiting, input.Standing, input.Focus)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -411,6 +412,18 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(fmt.Sprintf("waiting %t", waiting), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "focus_artifact",
+		Description: "Bring forward in the owner's Treehouse client an artifact or hosted page you added, as when you are " +
+			"asking them about it. A page another live session added is refused. Returns how many clients took it.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input artifactRefInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.artifact(frame{Type: "artifact_focus", ArtifactID: input.Artifact})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(describeArtifactFocused(reply), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

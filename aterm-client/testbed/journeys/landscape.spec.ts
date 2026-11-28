@@ -48,6 +48,6 @@ test.describe("with the transcript", () => {
     await bed.openSeat(SEATS.imp);
     await pickView(bed.page, "Focus");
     await expect(bed.page.locator(".transcript")).toContainText("an earlier message");
-    await expect(bed.page.getByText(/^From the transcript/)).toHaveCount(0);
+    await expect(bed.page.locator(".transcript .source")).toHaveCount(0);
   });
 });

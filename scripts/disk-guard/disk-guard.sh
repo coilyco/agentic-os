@@ -13,6 +13,10 @@ uv=${DISK_GUARD_UV:-uv}
 pip=${DISK_GUARD_PIP:-pip3}
 pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
 aos=${DISK_GUARD_AOS:-aos}
+lsof=${DISK_GUARD_LSOF:-lsof}
+# A killed Chrome leaves its ~1.4G app clone here (COI-3498), as in chrome-clone-gc.
+clone_dir=${DISK_GUARD_CHROME_CLONE_DIR:-$(dirname "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /nonexistent/T)")/X/com.google.Chrome.code_sign_clone}
+clone_min_age=${DISK_GUARD_CHROME_CLONE_MIN_AGE:-60}
 # Caches no tool clears. Set to "" to keep them all.
 caches=${DISK_GUARD_CACHE_DIRS-"$HOME/Library/Caches/node-gyp $HOME/Library/Caches/pypoetry/artifacts $HOME/Library/Caches/grype/db/5"}
 # uv waits up to 300s for its cache lock, which a long-lived uvx holds, stalling the run.
@@ -74,6 +78,20 @@ step pip-cache "$pip" cache purge
 step pre-commit "$pre_commit" gc
 # aos keeps a live, recent or unpushed shadow (docs/native-shadow.md).
 step dead-shadows "$aos" _native-shadow --reap
+# A clone is removed only when old and no process holds a file in it. lsof exits 1 with
+# no output for an unheld dir, and anything else keeps the clone.
+if [ -d "$clone_dir" ] && command -v "$lsof" >/dev/null 2>&1; then
+    start=$(free_kib)
+    reaped=0
+    for clone in $(find "$clone_dir" -mindepth 1 -maxdepth 1 -type d -name 'code_sign_clone.*' -mmin +"$clone_min_age" 2>/dev/null); do
+        if holders=$("$lsof" -t +D "$clone" 2>/dev/null); then continue; fi
+        [ -z "$holders" ] || continue
+        rm -rf "$clone" && reaped=$((reaped + 1))
+    done
+    reclaimed=$(($(free_kib) - start))
+    steps="$steps chrome-clones=$reclaimed"
+    echo "$(stamp) step=chrome-clones ok removed=${reaped} reclaimed=${reclaimed} KiB"
+fi
 for dir in $caches; do
     [ -d "$dir" ] || continue
     start=$(free_kib)

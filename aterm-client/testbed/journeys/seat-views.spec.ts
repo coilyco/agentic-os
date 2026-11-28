@@ -91,7 +91,8 @@ test.describe("on a phone", () => {
     await expect(view(bed), "nor the reply that answers it").not.toContainText("Yes, the frame is fixed.");
     await expect(view(bed), "nor the tool step that answers it").not.toContainText("Ran git log");
     await expect(view(bed)).toContainText("Carrying on.");
-    await expect(view(bed).locator(".source")).toContainText("From the transcript");
+    await expect(view(bed)).toHaveAttribute("data-phase", "ready");
+    await expect(view(bed).locator(".source"), "a current transcript says nothing").toHaveCount(0);
     await bed.step("focus", { compare: false });
   });
 

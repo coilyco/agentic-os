@@ -536,11 +536,14 @@
     .seats .harness { padding: 0; border: none; font-size: 11px; color: var(--muted); }
     .seats .code-inline { display: inline; }
     /* COI-3741: the seat menu is its own screen under the bar, with nothing of the seat showing. */
-    .menu[data-flow="sheet"] { position: fixed; top: var(--menu-top, 49px); left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 max(8px, env(safe-area-inset-right)) calc(12px + var(--bottom-clear)) max(8px, env(safe-area-inset-left)); background: var(--ground); }
-    /* With no seat on screen the lists are the page: today's rows, tight, above the host's own panel. */
-    .menu[data-flow="page"] { padding: 4px 0; display: flex; flex-direction: column; gap: 4px; }
+    .menu[data-flow="sheet"] { position: fixed; top: var(--menu-top, 49px); left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) max(8px, var(--safe-left)); background: var(--ground); }
+    /* With no seat on screen the lists are the page: today's rows, tight, above the host's own panel.
+       Everything sits on the cards' gutter and the last block clears the gesture bar (COI-3907). */
+    .menu[data-flow="page"] { padding: 4px 0 calc(var(--bottom-clear) + 16px); display: flex; flex-direction: column; gap: 4px; }
+    .menu[data-flow="page"] > :is(.feedback, :global(.link), :global(.by)) { margin-inline: var(--gutter); width: auto; }
+    .menu[data-flow="page"] > .feedback { padding: 0; }
     .menu[data-flow="page"] h2, .menu[data-flow="page"] .detail { display: none; }
-    .menu[data-flow="page"] [role="tablist"] { flex-direction: row; overflow-x: auto; padding: 0 16px; scrollbar-width: none; }
+    .menu[data-flow="page"] [role="tablist"] { flex-direction: row; overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: none; }
     .menu[data-flow="page"] .tab { width: auto; flex: none; }
     .menu[data-flow="page"] .waiting { display: none; }
   }
@@ -567,5 +570,5 @@
   .sidebar[data-mode="reading"] .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
   .sidebar[data-mode="reading"] :is(.who, .state, .chevron, .elsewhere .word) { display: none; }
   .sidebar[data-mode="reading"] .elsewhere { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; text-align: center; border-radius: 9px; background: var(--warn); color: var(--ground); }
-  .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: 0; bottom: 0; left: calc(env(safe-area-inset-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, env(safe-area-inset-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
+  .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: 0; bottom: 0; left: calc(var(--safe-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
 </style>

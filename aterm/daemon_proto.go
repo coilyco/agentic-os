@@ -93,8 +93,8 @@ type frame struct {
 	Length  int        `json:"length,omitempty"`
 	Size    int64      `json:"size,omitempty"`
 	EOF     *bool      `json:"eof,omitempty"`
-	// Focus asks a client to bring the item forward. It rides a media_show and the live
-	// media push it causes, never a replay, so a reconnect never moves the view.
+	// Focus asks a client to bring the item forward. It rides a media_show or artifact_add,
+	// and media's live push, never a replay, so a reconnect never moves the view.
 	Focus bool `json:"focus,omitempty"`
 
 	// Artifacts: Artifact is a whole page pushed to the views channel, ArtifactID names
