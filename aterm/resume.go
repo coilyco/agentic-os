@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,10 +69,8 @@ func resumeArgs(entry ledgerEntry, all []ledgerEntry, headless, dryRun bool) ([]
 	if err != nil {
 		return nil, err
 	}
-	var args []string
-	if headless {
-		args = append(args, "--headless")
-	}
+	// Explicit either way, so the relaunch never falls back to the operator default.
+	args := []string{"--headless=" + strconv.FormatBool(headless)}
 	if dryRun {
 		args = append(args, "--dry-run")
 	}
@@ -129,7 +128,7 @@ func newResumeCommand() *cli.Command {
 			"own files, so it resumes only while they are still there.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "list", Usage: "list the sessions that can be resumed"},
-			&cli.BoolFlag{Name: "headless", Usage: "resume in the daemon with no window"},
+			&cli.BoolFlag{Name: "headless", Usage: "resume in the daemon with no window. Defaults to ATERM_HEADLESS"},
 			&cli.BoolFlag{Name: "dry-run", Usage: "print the launch plan without opening anything"},
 			&cli.StringFlag{
 				Name: "permission-mode", Value: defaultPermissionMode,
@@ -150,7 +149,7 @@ func newResumeCommand() *cli.Command {
 			if err != nil {
 				return err
 			}
-			args, err := resumeArgs(entry, entries, cmd.Bool("headless"), cmd.Bool("dry-run"))
+			args, err := resumeArgs(entry, entries, headlessFor(cmd), cmd.Bool("dry-run"))
 			if err != nil {
 				return err
 			}

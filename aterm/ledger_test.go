@@ -244,7 +244,7 @@ func TestResumeArgsReopenTheConversationAndLeaveTheNameToTheClaim(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"--headless", "--dry-run", "--working-directory", dir, "eng-platform", "claude", "--", "--resume", id}
+	want := []string{"--headless=true", "--dry-run", "--working-directory", dir, "eng-platform", "claude", "--", "--resume", id}
 	if !slices.Equal(got, want) {
 		t.Fatalf("args = %v, want %v", got, want)
 	}
@@ -299,7 +299,7 @@ func TestResumeVerbListsAndRelaunchesThroughTheNormalPath(t *testing.T) {
 	if _, err := run("eng-platform"); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"--working-directory", "/", "eng-platform", "claude", "--", "--resume", id,
+	want := []string{"--headless=false", "--working-directory", "/", "eng-platform", "claude", "--", "--resume", id,
 		"--permission-mode", "bypassPermissions"}
 	if !slices.Equal(captured, want) {
 		t.Fatalf("relaunch args = %v, want %v", captured, want)
@@ -314,7 +314,7 @@ func TestResumeVerbListsAndRelaunchesThroughTheNormalPath(t *testing.T) {
 	if _, err := run("--permission-mode", "keep", "eng-platform"); err != nil {
 		t.Fatal(err)
 	}
-	if want = []string{"--working-directory", "/", "eng-platform", "claude", "--", "--resume", id}; !slices.Equal(captured, want) {
+	if want = []string{"--headless=false", "--working-directory", "/", "eng-platform", "claude", "--", "--resume", id}; !slices.Equal(captured, want) {
 		t.Fatalf("keep must leave the stored mode alone: %v, want %v", captured, want)
 	}
 	if _, err := run("scientist"); exitCodeFor(err) != exitOffRoster || !strings.Contains(err.Error(), "no codex conversation to resume") {
