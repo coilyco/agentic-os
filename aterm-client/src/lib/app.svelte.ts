@@ -266,6 +266,67 @@ export function showHost(): void {
   if (app.attachedHostId) app.selectedHostId = app.attachedHostId;
 }
 
+// --- Back and Escape (COI-3904): a seat on screen is one history entry above Seats ---
+// Seat to seat replaces the entry, so Back lands on Seats and never leaves the app.
+
+interface SeatEntry {
+  aterm: "seat";
+  seat: string;
+}
+
+/** The seat a history entry holds, or null. */
+export function seatOf(state: unknown): string | null {
+  const entry = state as Partial<SeatEntry> | null;
+  return entry && entry.aterm === "seat" && typeof entry.seat === "string" ? entry.seat : null;
+}
+
+// A step back this module took itself, so its popstate is not read as a person's Back.
+let ownStepBack = false;
+
+if (typeof history !== "undefined" && typeof window !== "undefined") {
+  $effect.root(() => {
+    $effect(() => {
+      const seat = app.selectedSession;
+      const held = seatOf(history.state);
+      if (seat === held) return;
+      if (seat) {
+        const entry: SeatEntry = { aterm: "seat", seat };
+        if (held) history.replaceState(entry, "");
+        else history.pushState(entry, "");
+      } else if (held) {
+        // Left the seat some other way, so Back does not return to it.
+        ownStepBack = true;
+        history.back();
+      }
+    });
+  });
+  window.addEventListener("popstate", (event) => {
+    if (ownStepBack) {
+      ownStepBack = false;
+      return;
+    }
+    const seat = seatOf(event.state);
+    if (seat && app.sessions.some((session) => session.id === seat)) return selectSession(seat);
+    // A seat that ended since is not returned to.
+    if (seat) history.replaceState(null, "");
+    if (app.selectedSession || app.selectedRole) showHost();
+  });
+  window.addEventListener("keydown", (event) => {
+    // The Mac app's Back and Forward, which a webview does not bind itself.
+    if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey) return;
+    if (event.key === "[") history.back();
+    else if (event.key === "]") history.forward();
+    else return;
+    event.preventDefault();
+  });
+}
+
+/** From a seat to Seats, as Back does, so the history entry goes with it. */
+export function backToSeats(): void {
+  if (seatOf(history.state)) history.back();
+  else showHost();
+}
+
 /** Asks the connection to dial now. A host that does not redial has nothing to hurry. */
 export function retryNow(): void {
   app.connection?.retry?.();

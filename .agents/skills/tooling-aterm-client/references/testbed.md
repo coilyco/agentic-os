@@ -5,6 +5,7 @@ Seats drive the real aterm client in a browser against a mock daemon, at desktop
 ## Run it
 
 * `just aterm-client-testbed` - install, fetch browsers, build, run every journey. The first run writes the baselines. Later runs diff against them.
+* `just aterm-client-testbed-ios` - the iPhone lane, every journey on WebKit's iPhone profile. [ios-lane.md](ios-lane.md) says what it proves.
 * `just aterm-client-testbed --project=iphone` - one project. Pass `--grep @quirk` for the reported quirks only, or `--grep-invert @quirk` for the journeys that hold today.
 * `just aterm-client-testbed-update` - accept what the bed shows as the new baselines. Read `git diff --stat aterm-client/testbed/baselines` first.
 * `just aterm-client-testbed-report` - open the last run's report with each failing step's baseline, new screenshot and diff.
@@ -68,3 +69,5 @@ The gate holds two lines. `journeys/seat-scale.spec.ts` asserts 100 seats show n
 Read cost ratios and not milliseconds when the machine is busy: every figure inflates under load. A Mac running dozens of seats is busy.
 
 **A real harness session, replayed (COI-3552).** `testbed/record-harness.py` runs a real Claude Code or Codex in a pty in a throwaway directory, at the rows and columns the client asks for, and keeps its bytes. Its steps are `[regex, text to send, seconds to wait]`, a trailing `\\r` is sent a second after the text, and `RECSTEPS` carries them as JSON. `RECORDED_FILE=<recording> pnpm exec playwright test recorded-diff --project=android` replays them through the client as a seat's history and screenshots the result, so a diff reads on the brown ground as the harness drew it. The journey prints the terminal box to record at, and the recording lives outside the repository since it holds a real session. Claude Code was recorded at 42 rows by 47 columns, the box the android project first asks for, which the client then crops to 37 rows once it finds the harness's input box. Codex hung at exec from an agent's shell on 2026-11-11, before reading its arguments.
+
+**A clock jump and seat activity (COI-3818).** A journey that jumps the page clock and then waits in real time races the client's busy window (1.5 s) and the Transcript's quiet timer (5 s), which run on that clock. Output landing across the jump reads as the seat working, so a send reads Queued, not unsent, until both pass. `untilUnsent` in the harness steps the clock until the entry reads unsent, and every unsent journey uses it.

@@ -212,9 +212,18 @@ aterm-client-testbed *ARGS:
     @just aterm-client-build-testbed-treehouse
     @cd aterm-client && {{pnpm}} run testbed "$@"
 
-# A second test bed build that names Treehouse accounts and a broker at addresses that never resolve, so a journey answers both itself (app push, COI-3752). Lands in aterm-client/dist-treehouse/.
+# The iPhone lane (COI-3897): every journey on Playwright WebKit with the iPhone 15 profile, the closest stand-in for Mobile Safari until the Simulator lane lands. Pass Playwright args to narrow it.
+aterm-client-testbed-ios *ARGS:
+    @just aterm-client-install
+    @cd aterm-client && {{pnpm}} exec playwright install webkit
+    @just aterm-client-build
+    @just aterm-client-build-testbed-treehouse
+    @echo "iPhone lane: Playwright WebKit, iPhone 15 profile. Not Mobile Safari: see the aterm-client skill's ios-lane reference."
+    @cd aterm-client && {{pnpm}} exec playwright test --project iphone --project iphone-landscape "$@"
+
+# A second test bed build that names Treehouse accounts, a broker and a pages API at addresses that never resolve, so a journey answers them itself (COI-3752, COI-3897). Lands in aterm-client/dist-treehouse/.
 aterm-client-build-testbed-treehouse:
-    @cd aterm-client && VITE_TREEHOUSE_ACCOUNTS_URL=https://accounts.testbed.invalid VITE_TREEHOUSE_BROKER_URL=https://broker.testbed.invalid VITE_TREEHOUSE_SIGNIN=hop {{pnpm}} run build --outDir dist-treehouse --emptyOutDir
+    @cd aterm-client && VITE_TREEHOUSE_ACCOUNTS_URL=https://accounts.testbed.invalid VITE_TREEHOUSE_BROKER_URL=https://broker.testbed.invalid VITE_TREEHOUSE_PAGES_URL=https://pages.testbed.invalid VITE_TREEHOUSE_SIGNIN=hop {{pnpm}} run build --outDir dist-treehouse --emptyOutDir
 
 # Install the test bed's browsers with the OS libraries they need, on a CI runner. Needs apt, so not for a Mac.
 aterm-client-testbed-deps:

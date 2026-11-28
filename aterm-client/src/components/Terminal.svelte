@@ -230,7 +230,9 @@
   const atBottom = () => !host || lastTop() - host.scrollTop < 2;
   // Sideways is left alone: a phone resizes with its address bar and keyboard, and a
   // reset here would send a person who panned to a long line back to column 0.
+  // A frame queued before the terminal unmounted can still run, and finds no host.
   function anchor(follow: boolean): void {
+    if (!host) return;
     if (follow) host.scrollTop = lastTop();
     edges();
   }
@@ -784,7 +786,7 @@
   <span class="edge right" class:on={past.right} aria-hidden="true">›</span>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   {#if (showSize || canWrap) && !covered}
-  <div class="size" onkeydown={(event) => event.key === "Escape" && (sizing = false)}>
+  <div class="size" onkeydown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); sizing = false; }}>
     {#if canWrap}
       <button type="button" class="wrap" aria-pressed={wrapping} aria-label="Wrap long lines" onclick={() => setWrap(!wrapping)}>Wrap</button>
     {/if}

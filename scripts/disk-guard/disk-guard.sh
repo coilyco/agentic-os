@@ -5,12 +5,18 @@
 set -eu
 
 min_kib=${DISK_GUARD_MIN_KIB:-15728640}
+# Pruning starts at min_kib, quietly. A page waits for space a prune could not win back.
+alert_kib=${DISK_GUARD_ALERT_KIB:-8388608}
 docker=${DISK_GUARD_DOCKER:-docker}
 go=${DISK_GUARD_GO:-go}
 uv=${DISK_GUARD_UV:-uv}
 pip=${DISK_GUARD_PIP:-pip3}
 pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
 aos=${DISK_GUARD_AOS:-aos}
+lsof=${DISK_GUARD_LSOF:-lsof}
+# A killed Chrome leaves its ~1.4G app clone here (COI-3498), as in chrome-clone-gc.
+clone_dir=${DISK_GUARD_CHROME_CLONE_DIR:-$(dirname "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /nonexistent/T)")/X/com.google.Chrome.code_sign_clone}
+clone_min_age=${DISK_GUARD_CHROME_CLONE_MIN_AGE:-60}
 # Caches no tool clears. Set to "" to keep them all.
 caches=${DISK_GUARD_CACHE_DIRS-"$HOME/Library/Caches/node-gyp $HOME/Library/Caches/pypoetry/artifacts $HOME/Library/Caches/grype/db/5"}
 # uv waits up to 300s for its cache lock, which a long-lived uvx holds, stalling the run.
@@ -72,6 +78,20 @@ step pip-cache "$pip" cache purge
 step pre-commit "$pre_commit" gc
 # aos keeps a live, recent or unpushed shadow (docs/native-shadow.md).
 step dead-shadows "$aos" _native-shadow --reap
+# A clone is removed only when old and no process holds a file in it. lsof exits 1 with
+# no output for an unheld dir, and anything else keeps the clone.
+if [ -d "$clone_dir" ] && command -v "$lsof" >/dev/null 2>&1; then
+    start=$(free_kib)
+    reaped=0
+    for clone in $(find "$clone_dir" -mindepth 1 -maxdepth 1 -type d -name 'code_sign_clone.*' -mmin +"$clone_min_age" 2>/dev/null); do
+        if holders=$("$lsof" -t +D "$clone" 2>/dev/null); then continue; fi
+        [ -z "$holders" ] || continue
+        rm -rf "$clone" && reaped=$((reaped + 1))
+    done
+    reclaimed=$(($(free_kib) - start))
+    steps="$steps chrome-clones=$reclaimed"
+    echo "$(stamp) step=chrome-clones ok removed=${reaped} reclaimed=${reclaimed} KiB"
+fi
 for dir in $caches; do
     [ -d "$dir" ] || continue
     start=$(free_kib)
@@ -84,17 +104,17 @@ done
 after=$(free_kib)
 echo "$(stamp) free before=${before} KiB after=${after} KiB"
 
-# One event per run below the floor, error while still below it. The DSN rides the
-# environment, never argv, as the fleet reporter takes it.
-level=warning
-if [ "$after" -lt "$min_kib" ]; then level=error; fi
+# One error event per run that ends below the page floor. The DSN rides the environment,
+# never argv, as the fleet reporter takes it.
 dsn=$(tr -d '[:space:]' 2>/dev/null <"$dsn_file" || true)
-if [ -n "$dsn" ] && [ -x "$reporter" ]; then
-    if SENTRY_DSN="$dsn" ALERT_SOURCE=disk-guard ALERT_LEVEL="$level" \
+if [ "$after" -ge "$alert_kib" ]; then
+    echo "$(stamp) free ${after} KiB is above the ${alert_kib} KiB page floor, no page"
+elif [ -n "$dsn" ] && [ -x "$reporter" ]; then
+    if SENTRY_DSN="$dsn" ALERT_SOURCE=disk-guard ALERT_LEVEL=error \
         ALERT_MESSAGE="${label} data volume below its free-space floor
-free before=${before} KiB after=${after} KiB floor=${min_kib} KiB, reclaimed per step:${steps}" \
+free before=${before} KiB after=${after} KiB, prune floor=${min_kib} KiB, page floor=${alert_kib} KiB, reclaimed per step:${steps}" \
         ALERT_FINGERPRINT="disk-guard,${label}" ALERT_TAGS="host=${label}" "$reporter" >/dev/null 2>&1; then
-        echo "$(stamp) sent a ${level} event to Sentry"
+        echo "$(stamp) sent an error event to Sentry"
     else
         echo "$(stamp) the Sentry report failed" >&2
     fi
