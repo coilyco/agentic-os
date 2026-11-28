@@ -14,7 +14,7 @@ Major shipped capabilities, not files.
 - [aterm client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys against a mock daemon.
 - [aterm screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for a frontend-eng seat.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
-- [Disk guard](install.md) - launchd job prunes Docker build cache under 15 GiB free.
+- [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition
   status, harness [and model](native-harness-config.md) policy, and
   [settings guardrails](native-claude-credentials.md).
