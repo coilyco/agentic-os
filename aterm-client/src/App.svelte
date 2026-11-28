@@ -7,6 +7,7 @@
   import ShareSheet from "./components/ShareSheet.svelte";
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
   import PageReader from "./components/PageReader.svelte";
+  import HostedPageReader from "./components/HostedPageReader.svelte";
   import { app, overviewShown, sessionById, waitingSeats } from "./lib/app.svelte";
   import { roleFor } from "./lib/sessions";
   import HostPanel from "./panels/HostPanel.svelte";
@@ -37,12 +38,13 @@
 <SeatToast />
 <OpenedPageCard />
 <PageReader />
+<HostedPageReader />
 <FeedbackSheet />
 <ShareSheet />
 <!-- The page behind the reader is inert, so Tab out of the sandboxed frame has nowhere to go but back into the reader. -->
 <!-- Above the shell, not inside it, so the seat menu that drops over the page cannot cover it. -->
 <div class="frame">
-<div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null}>
+<div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null || app.hostedPages.open !== null}>
   <Sidebar />
   <main>
     <LinkBanner />

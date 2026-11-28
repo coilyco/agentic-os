@@ -103,7 +103,7 @@ func TestResumeReopensACodexSeatFromItsRolloutWithCodexsOwnVerb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"--headless", "scientist", "codex", "--", "resume", codexThread}; !slices.Equal(got, want) {
+	if want := []string{"--headless=true", "scientist", "codex", "--", "resume", codexThread}; !slices.Equal(got, want) {
 		t.Fatalf("args = %v, want %v", got, want)
 	}
 }
@@ -115,7 +115,7 @@ func TestResumeReopensAGooseSeatFromItsOwnSessionAndNotASubagentOrArchivedOrFore
 		t.Fatal(err)
 	}
 	// session is the verb agent-compose reads first, then goose's own resume of that one id.
-	if want := []string{"--headless", "prod-manager", "goose", "--", "session", "--resume", "--session-id", gooseSess}; !slices.Equal(got, want) {
+	if want := []string{"--headless=true", "prod-manager", "goose", "--", "session", "--resume", "--session-id", gooseSess}; !slices.Equal(got, want) {
 		t.Fatalf("args = %v, want %v", got, want)
 	}
 }
@@ -126,7 +126,7 @@ func TestResumeReopensAnOpencodeSeatBySessionId(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"scientist", "opencode", "--", "--session", opencodeSess}; !slices.Equal(got, want) {
+	if want := []string{"--headless=false", "scientist", "opencode", "--", "--session", opencodeSess}; !slices.Equal(got, want) {
 		t.Fatalf("args = %v, want %v", got, want)
 	}
 }
@@ -213,7 +213,7 @@ func TestResumeVerbRelaunchesAGooseAndACodexSeatWithNoPermissionModeAndListsTheO
 		return out.String(), err
 	}
 	for role, want := range map[string][]string{
-		"prod-manager": {"prod-manager", "goose", "--", "session", "--resume", "--session-id", gooseSess},
+		"prod-manager": {"--headless=false", "prod-manager", "goose", "--", "session", "--resume", "--session-id", gooseSess},
 		"scientist":    nil,
 	} {
 		if want == nil {
@@ -229,7 +229,7 @@ func TestResumeVerbRelaunchesAGooseAndACodexSeatWithNoPermissionModeAndListsTheO
 	if _, err := run("scientist-a-1111"); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"scientist", "codex", "--", "resume", codexThread}; !slices.Equal(captured, want) {
+	if want := []string{"--headless=false", "scientist", "codex", "--", "resume", codexThread}; !slices.Equal(captured, want) {
 		t.Fatalf("codex relaunch = %v, want %v", captured, want)
 	}
 	listed, err := run("--list")
@@ -320,7 +320,7 @@ func TestAGooseSeatResumesInTheShadowItsSessionRecordedAndOtherwiseInNone(t *tes
 	entry := gooseSeat(t)
 	sqliteExec(t, gooseDB(entry), "UPDATE sessions SET working_dir = '/private/tmp/native/cf65/projects' WHERE id = '"+gooseSess+"';")
 	entry.Cwd, entry.Argv = "/launch/named/this", shadowArgv("cf65")
-	want := []string{"--headless", "--shadow-id", "cf65", "prod-manager", "goose", "--", "session", "--resume", "--session-id", gooseSess}
+	want := []string{"--headless=true", "--shadow-id", "cf65", "prod-manager", "goose", "--", "session", "--resume", "--session-id", gooseSess}
 	if got, err := resumeArgs(entry, nil, true, false); err != nil || !slices.Equal(got, want) {
 		t.Fatalf("args = %v, err = %v, want %v", got, err, want)
 	}

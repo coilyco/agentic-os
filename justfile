@@ -194,9 +194,9 @@ aterm-client-drive:
 aterm-client-drive-hops:
     @uv run aterm-client/scripts/hops_drive.py
 
-# Build the aterm web client's production bundle into aterm-client/dist/. An app build (VITE_ATERM_APP set) gets the accounts and broker addresses unless it sets them, empty to opt out.
+# Build the aterm web client's production bundle into aterm-client/dist/. An app build (VITE_ATERM_APP set) gets the accounts, broker and pages addresses unless it sets them, empty to opt out.
 aterm-client-build *ARGS:
-    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}"; fi && {{pnpm}} run build "$@"
+    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}"; fi && {{pnpm}} run build "$@"
 
 # The aterm web client's CI gate: check, test, and build, in that order.
 aterm-client-gate:
@@ -310,6 +310,14 @@ treehouse-mac-arch *BUNDLE:
 # Copy the built Treehouse.app into ~/Applications. Quit a running copy first.
 treehouse-mac-install:
     @bash scripts/treehouse-mac.sh install
+
+# Copy the built Treehouse.app to the staging path the update verb swaps in from.
+treehouse-mac-stage:
+    @bash scripts/treehouse-mac.sh stage
+
+# Swap the staged Treehouse.app in, quitting an open one only after 10 idle minutes. Exit 75 means later.
+treehouse-mac-update:
+    @bash scripts/treehouse-mac.sh update
 
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:

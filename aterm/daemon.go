@@ -551,7 +551,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature)
 	}
 	if d.mediaRoot != "" {
-		welcome.Features = append(welcome.Features, mediaFeature)
+		welcome.Features = append(welcome.Features, mediaFeature, mediaFocusFeature)
 	}
 	if d.feedbackDir != "" {
 		welcome.Features = append(welcome.Features, feedbackFeature)
@@ -829,6 +829,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.showMedia(cl, message)
 	case "media_read":
 		return d.readMedia(cl, message)
+	case "media_focus":
+		return d.focusMedia(cl, message)
 	case "browser_watch":
 		return d.browserWatch(cl, message)
 	case "browser_unwatch":

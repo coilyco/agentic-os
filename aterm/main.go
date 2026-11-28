@@ -182,7 +182,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			},
 			&cli.BoolFlag{
 				Name:  "headless",
-				Usage: "run the session in the aterm daemon with no window, to type into from a client or `aterm attach`",
+				Usage: "run the session in the aterm daemon with no window, to type into from a client or `aterm attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
 			},
 			&cli.StringFlag{
 				Name:  "identity",
@@ -322,7 +322,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		NoMotion:         cmd.Bool("no-motion"),
 		Extra:            extra,
 		Hold:             cmd.Bool("hold"),
-		Headless:         cmd.Bool("headless"),
+		Headless:         headlessFor(cmd),
 		StableName:       !cmd.Bool("no-stable-name"),
 	}
 	if seat == "claude" {

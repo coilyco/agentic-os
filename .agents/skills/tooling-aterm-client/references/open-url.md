@@ -4,6 +4,8 @@ When a seat asks to open a page, the [host daemon](../../../../docs/aterm-daemon
 
 **`aterm open <url>` is the verb, and it is what a seat's `BROWSER`, `open` and `xdg-open` run.** One http or https address goes to the daemon. Anything else, a file, a folder, `open -a Safari`, two addresses, runs the host's opener with the arguments untouched. It is stamped by the seat's `ATERM_SESSION_TOKEN`, as `send` is, so outside a seat it just opens the native browser.
 
+**One image goes to the media view instead (COI-3900).** A single path or `file://` URL (host empty or `localhost`) naming a regular file whose bytes sniff as PNG, JPEG, GIF or WebP is sent as `media_show` with `focus: true`, the way `aterm show --focus` sends it ([media-daemon.md](media-daemon.md)). `delivered` of 0, no daemon, a daemon without `media-focus`, a path outside the seat's roots, or any refusal but `too_many` runs the native opener with the arguments untouched, so Preview opens. Video and other files keep the native path.
+
 **Every seat launch is pointed at it by the daemon, not by the launcher.** At start the daemon writes `open` and `xdg-open` into `shims/` beside its socket (0700 directory, 0700 files, each `exec`s this binary's `aterm open`) and rewrites them at each start, so an upgraded binary's path replaces the old one. A seat's environment gets that directory first on `PATH` and `BROWSER=<shims>/open`, overriding any `BROWSER` the launch carried. A plain terminal is Kai's own shell and gets neither. A daemon that cannot write the shims logs it and leaves seats on their own browser.
 
 **The frames.**
