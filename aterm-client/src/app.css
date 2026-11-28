@@ -26,8 +26,12 @@
   /* The one mark every seat shares (COI-3621). The creature says which seat. */
   --seat-mark: var(--text-soft);
   /* Treehouse green, the app's one accent. Retune its hue here and the accent follows. */
-  --treehouse: #6cdc85;
+  --treehouse: #66dd8a;
   --brand: var(--treehouse);
+  /* The vines on the transcript's edges (COI-3898): a brown stem from the grounds' own
+     browns, and leaves in the accent. Each theme's values carry through. */
+  --vine-stem: color-mix(in srgb, var(--muted) 45%, var(--line));
+  --vine-leaf: var(--treehouse);
   --brand-ink: #0b1a10;
   --ok: var(--brand);
   --warn: #ffb454;
