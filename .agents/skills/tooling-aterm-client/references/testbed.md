@@ -5,6 +5,7 @@ Seats drive the real aterm client in a browser against a mock daemon, at desktop
 ## Run it
 
 * `just aterm-client-testbed` - install, fetch browsers, build, run every journey. The first run writes the baselines. Later runs diff against them.
+* `just aterm-client-testbed-ios` - the iPhone lane, every journey on WebKit's iPhone profile. [ios-lane.md](ios-lane.md) says what it proves.
 * `just aterm-client-testbed --project=iphone` - one project. Pass `--grep @quirk` for the reported quirks only, or `--grep-invert @quirk` for the journeys that hold today.
 * `just aterm-client-testbed-update` - accept what the bed shows as the new baselines. Read `git diff --stat aterm-client/testbed/baselines` first.
 * `just aterm-client-testbed-report` - open the last run's report with each failing step's baseline, new screenshot and diff.
