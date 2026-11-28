@@ -9,18 +9,52 @@ import (
 // session, so the caller, which runs inside it, can read the reply first.
 var selfCloseDelay = 500 * time.Millisecond
 
-// closeHeld refuses to close a session holding Kai's unsent draft or undelivered
-// messages unless forced. Both close paths share it.
-func closeHeld(s *ptySession, force bool) error {
-	view := s.view()
-	if force || (!view.Drafted && view.Pending == 0) {
+// closeTypingHold is how long any keystroke holds a close, reload or clear, since the
+// draft reads zero after Ctrl+U or Esc Esc mid-thought. See references/kai-draft.md.
+var closeTypingHold = 30 * time.Second
+
+// kaiHold names Kai's hold on s, or "" when she has none.
+func (s *ptySession) kaiHold(now time.Time) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case s.draft > 0:
+		return "Kai's unsent draft"
+	case !s.lastInput.IsZero() && now.Sub(s.lastInput) < closeTypingHold:
+		return fmt.Sprintf("Kai's draft in progress (a keystroke in the last %s)", closeTypingHold)
+	}
+	return ""
+}
+
+// closeHeld refuses a close or reload while Kai's draft, her recent typing or undelivered
+// messages hold the session. No --force lifts it, as a seat passes that flag (COI-3856).
+func closeHeld(s *ptySession) error {
+	held := s.kaiHold(time.Now())
+	if held == "" {
+		if pending := s.view().Pending; pending > 0 {
+			held = fmt.Sprintf("%d undelivered message(s)", pending)
+		}
+	}
+	if held == "" {
 		return nil
 	}
-	held := "Kai's unsent draft"
-	if !view.Drafted {
-		held = fmt.Sprintf("%d undelivered message(s)", view.Pending)
+	return withExit(exitUsage, fmt.Errorf("%s holds %s, so it stays open, and --force does not override that", s.name, held))
+}
+
+// endUnlessHeld ends s for by unless a hold arrived after the request was judged.
+// It reads the hold under writeMu, so a keystroke mid-write is counted first.
+func endUnlessHeld(s *ptySession, by string) error {
+	s.writeMu.Lock()
+	err := closeHeld(s)
+	if err == nil {
+		s.noteEnd(by)
 	}
-	return withExit(exitUsage, fmt.Errorf("%s holds %s, so it stays open unless forced", s.name, held))
+	s.writeMu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.end()
+	return nil
 }
 
 // closeUnpushed refuses a close by target while the seat holds work no remote has, unless
@@ -47,7 +81,7 @@ func (d *daemon) closeSelf(cl *client, message frame) error {
 	if s == nil {
 		return withExit(exitUsage, fmt.Errorf("aterm close self needs a seat: no live session answers to this caller's token"))
 	}
-	if err := closeHeld(s, message.Force); err != nil {
+	if err := closeHeld(s); err != nil {
 		return err
 	}
 	d.logf("closing session %s (pid %d) for itself", s.name, s.pid)
@@ -57,7 +91,9 @@ func (d *daemon) closeSelf(cl *client, message frame) error {
 	go func() {
 		defer d.guard("close self")
 		time.Sleep(selfCloseDelay)
-		s.endFor(endedByClose)
+		if err := endUnlessHeld(s, endedByClose); err != nil {
+			d.logf("kept session %s open after its self close: %v", s.name, err)
+		}
 	}()
 	return nil
 }

@@ -57,8 +57,8 @@ func TestCloseNeverTypesExitOverADraft(t *testing.T) {
 		}
 		return false
 	})
-	if _, err := closeFrame(t, rig.tc, frame{Target: "exit-drafted", Force: true}); err != nil {
-		t.Fatalf("forced close: %v", err)
+	if _, err := closeFrame(t, rig.tc, frame{Target: "exit-drafted", Force: true}); err == nil || !strings.Contains(err.Error(), "draft") {
+		t.Fatalf("a forced close over a draft must refuse (COI-3856), got %v", err)
 	}
 	if strings.Contains(seat.output.String(), "/exit") {
 		t.Fatalf("/exit joined Kai's draft and would have been sent: %q", seat.output.String())

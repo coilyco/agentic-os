@@ -144,7 +144,7 @@ func TestClearRefusesABusySessionUnlessForced(t *testing.T) {
 	}
 }
 
-func TestClearRespectsKaisDraftUnlessForced(t *testing.T) {
+func TestClearRespectsKaisDraftEvenWhenForced(t *testing.T) {
 	rig := newClearRig(t)
 	target := rig.target("clear-draft", "claude", rawEcho)
 	rig.settle("clear-draft")
@@ -159,7 +159,7 @@ func TestClearRespectsKaisDraftUnlessForced(t *testing.T) {
 	if _, err := rig.clear("", "clear-draft", false); err == nil || !strings.Contains(err.Error(), "draft") {
 		t.Fatalf("a held draft should refuse: %v", err)
 	}
-	if reply, err := rig.clear("", "clear-draft", true); err != nil || reply.Type != "cleared" {
-		t.Fatalf("--force should clear over a draft: %+v %v", reply, err)
+	if _, err := rig.clear("", "clear-draft", true); err == nil || !strings.Contains(err.Error(), "draft") {
+		t.Fatalf("--force must not clear over Kai's draft (COI-3856): %v", err)
 	}
 }

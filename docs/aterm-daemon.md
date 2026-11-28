@@ -10,7 +10,7 @@
 
 **`list` reads each session's screen** into `state` and a finer `tui` ([seat state](../.agents/skills/tooling-aterm-client/references/seat-state.md)).
 
-**`aterm clear` types the harness's clear command, unstamped.** Only Kai's client and the `prod-director` role may, never on the caller's own session, a prompt, or a seat with no known command (claude only). Without `--force` it refuses a busy session, a draft, or queued messages.
+**`aterm clear` types the harness's clear command, unstamped.** Only Kai's client and the `prod-director` role may, never on the caller's own session, a prompt, or a seat with no known command (claude only). It refuses Kai's draft always, and without `--force` a busy session or queued messages.
 
 **A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` (feature `terminal-label`, up to 256 bytes) is opaque and kept by a restart. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 

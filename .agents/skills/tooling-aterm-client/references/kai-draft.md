@@ -2,7 +2,9 @@
 
 How the daemon decides a seat holds Kai's unsent draft, the `kai_drafting` flag on a session row.
 The flag holds peer messages back so they do not land on top of her line, and it makes
-[`aterm close`](../../../../docs/aterm-daemon.md) and `aterm clear` refuse without `--force`.
+[`aterm close`](../../../../docs/aterm-daemon.md), `aterm reload` and `aterm clear` refuse.
+
+**No `--force` lifts Kai's hold (COI-3856).** A seat passes that flag, so it overrides unpushed work only. A keystroke from any client in the last 30s (`closeTypingHold`) holds a close, reload or clear even when the count reads zero, since Ctrl+U or Esc Esc mid-thought leaves her typing. The close re-reads the hold under the write lock just before it ends the session, not only when the request arrives.
 
 **The draft is counted from Kai's keys, not read from the screen.** `trackDraft` in `aterm/daemon_session.go` reads every key a person types through a client. Printable keys add one, Backspace removes one, and Enter, Ctrl+C and Ctrl+U set it to zero. A paste counts all of its characters, newlines included. Escape sequences and a terminal's replies to queries (OSC, DCS, cursor and device reports, mouse reports) are not text.
 
