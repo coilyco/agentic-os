@@ -230,7 +230,9 @@
   const atBottom = () => !host || lastTop() - host.scrollTop < 2;
   // Sideways is left alone: a phone resizes with its address bar and keyboard, and a
   // reset here would send a person who panned to a long line back to column 0.
+  // A frame queued before the terminal unmounted can still run, and finds no host.
   function anchor(follow: boolean): void {
+    if (!host) return;
     if (follow) host.scrollTop = lastTop();
     edges();
   }
