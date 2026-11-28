@@ -97,7 +97,7 @@ if [ -d "$clone_dir" ]; then
     starts=$($starts_cmd)
     now=$(date +%s)
     for clone in $(find "$clone_dir" -mindepth 1 -maxdepth 1 -type d -name 'code_sign_clone.*' 2>/dev/null); do
-        mtime=$(stat -f %m "$clone" 2>/dev/null || stat -c %Y "$clone" 2>/dev/null) || continue
+        mtime=$(stat -c %Y "$clone" 2>/dev/null || stat -f %m "$clone" 2>/dev/null) || continue
         [ $((now - mtime)) -ge $((clone_min_age * 60)) ] || continue
         backed=no
         for started in $starts; do
