@@ -13,7 +13,8 @@ uv=${DISK_GUARD_UV:-uv}
 pip=${DISK_GUARD_PIP:-pip3}
 pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
 aos=${DISK_GUARD_AOS:-aos}
-# A killed Chrome leaves its ~1.4G app clone here (COI-3498), as in chrome-clone-gc.
+# A killed Chrome leaves an app clone here (COI-3498). It is an APFS clonefile, so du
+# overstates it and reaping bounds the count more than it frees space (COI-3936).
 clone_dir=${DISK_GUARD_CHROME_CLONE_DIR:-$(dirname "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /nonexistent/T)")/X/com.google.Chrome.code_sign_clone}
 clone_min_age=${DISK_GUARD_CHROME_CLONE_MIN_AGE:-60}
 chrome_process=${DISK_GUARD_CHROME_PROCESS:-Google Chrome}
