@@ -39,9 +39,12 @@ type mcpBackend struct {
 	// publishPage and page reach the Treehouse pages host through the daemon.
 	publishPage func(title, path, page string) (frame, error)
 	page        func(frame) (frame, error)
-	ask         func(choiceAsk) (choiceAnswer, error)
-	inbox       func(all bool) ([]inboxMessage, error)
-	notify      func(title, body string) (notifyResult, error)
+	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
+	hostPage  func(title, source, page string, waiting, standing bool) (frame, error)
+	pageStore func(frame) (frame, error)
+	ask       func(choiceAsk) (choiceAnswer, error)
+	inbox     func(all bool) ([]inboxMessage, error)
+	notify    func(title, body string) (notifyResult, error)
 }
 
 var liveBackend = mcpBackend{
@@ -56,6 +59,8 @@ var liveBackend = mcpBackend{
 	showMedia:   showMedia,
 	publishPage: publishPage,
 	page:        pageCall,
+	hostPage:    hostPage,
+	pageStore:   pageStoreCall,
 	ask:         askChoice,
 	inbox:       readInbox,
 	notify:      notifyKai,
@@ -113,7 +118,7 @@ type addArtifactInput struct {
 	URL      string `json:"url" jsonschema:"exactly https://claude.ai/artifact/<id>"`
 	Title    string `json:"title" jsonschema:"the name shown above the page, one line"`
 	Source   string `json:"source" jsonschema:"the artifact's HTML source file, under your working directory or scratchpad, at most 2 MiB"`
-	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on Kai"`
+	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it after your session ends and across a daemon restart"`
 }
 
@@ -133,17 +138,37 @@ type publishPageInput struct {
 	Page  string `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
 }
 
+type hostPageInput struct {
+	Title    string `json:"title" jsonschema:"the name shown above the page, one line"`
+	Source   string `json:"source" jsonschema:"absolute path to one .html file under your working directory or scratchpad, at most 2 MiB"`
+	Page     string `json:"page,omitempty" jsonschema:"the id of a page you hosted before, to replace it and keep its id and its store"`
+	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner, which also pings them"`
+	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its store after this seat ends, and across a daemon restart"`
+}
+
+type readPageStoreInput struct {
+	Page     string `json:"page" jsonschema:"the hosted page id, pg_ and 20 characters"`
+	SinceRev *int64 `json:"since_rev,omitempty" jsonschema:"return only entries changed after this store rev, deletions included as null"`
+}
+
+type writePageStoreInput struct {
+	Page  string `json:"page" jsonschema:"the hosted page id, pg_ and 20 characters"`
+	Key   string `json:"key" jsonschema:"1 to 128 of A-Z a-z 0-9 . _ : -"`
+	Value any    `json:"value" jsonschema:"any JSON value up to 64 KiB, and null deletes the key"`
+	IfRev *int64 `json:"if_rev,omitempty" jsonschema:"write only if the key is still at this rev, 0 for a key that must not exist"`
+}
+
 type pageRefInput struct {
 	Page string `json:"page" jsonschema:"the page id, pg_ and 20 characters"`
 }
 
 type artifactRefInput struct {
-	Artifact string `json:"artifact" jsonschema:"the artifact's address or its id"`
+	Artifact string `json:"artifact" jsonschema:"the artifact's address or its id, or a hosted page id"`
 }
 
 type artifactWaitingInput struct {
 	artifactRefInput
-	Waiting bool `json:"waiting" jsonschema:"true while the page waits on Kai, false once it does not"`
+	Waiting bool `json:"waiting" jsonschema:"true while the page waits on the owner, false once it does not"`
 }
 
 type stageCommandInput struct {
@@ -328,8 +353,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "add_artifact",
-		Description: "Show a claude.ai artifact's source in Kai's Treehouse client, labeled with your session, so she can " +
-			"read it there. claude.ai refuses to be framed, so the client shows your own source file and links out to " +
+		Description: "The secondary path, for a page that lives on claude.ai: host_page is the first. Show a claude.ai " +
+			"artifact's source in the owner's Treehouse client, labeled with your session, so they can read it there. claude.ai refuses to be framed, so the client shows your own source file and links out to " +
 			"the page. The daemon reads `source` itself, only from your working directory or scratchpad, at most 2 MiB, " +
 			"and `url` must be exactly https://claude.ai/artifact/<id>. Adding the same url again replaces the page. " +
 			"Returns the artifact id and how many clients show it.",
@@ -358,8 +383,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "set_artifact_waiting",
-		Description: "Mark an artifact you added as waiting on Kai, or not. The client shows a waiting page the way it " +
-			"shows a waiting seat.",
+		Description: "Mark an artifact or hosted page you added as waiting on the owner, or not. The client shows a waiting page " +
+			"the way it shows a waiting seat.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input artifactWaitingInput) (*mcp.CallToolResult, any, error) {
 		waiting := input.Waiting
 		if _, err := backend.artifact(frame{Type: "artifact_waiting", ArtifactID: input.Artifact, Waiting: &waiting}); err != nil {
@@ -369,8 +394,9 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "remove_artifact",
-		Description: "Close an artifact you added in Kai's client. A standing page whose seat has ended may be removed by any seat.",
+		Name: "remove_artifact",
+		Description: "Close an artifact or hosted page you added in the owner's client, and delete a hosted page's store. A standing " +
+			"page whose seat has ended may be removed by any seat.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input artifactRefInput) (*mcp.CallToolResult, any, error) {
 		if _, err := backend.artifact(frame{Type: "artifact_remove", ArtifactID: input.Artifact}); err != nil {
 			return nil, nil, err
@@ -420,6 +446,59 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult("removed", false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "host_page",
+		Description: "Host a page on this durable host with an answer store, so the owner opens it in their client and " +
+			"answers in place. A host that is not durable refuses with not_durable, and publish_page is the path there. " +
+			"`source` is one .html file under your working directory or scratchpad, at most 2 MiB. The page runs " +
+			"sandboxed with no network beyond common CDN hosts, and reaches its store only through the API the client " +
+			"injects: `await treehouse.store.get(key)`, `await treehouse.store.set(key, value)` (null deletes), " +
+			"`await treehouse.store.list()` for `{key: value}`, `treehouse.store.onChange(cb)` for changes from another " +
+			"device or from you, and `treehouse.page` for `{id, title}`. A refused write rejects with its reason. When the " +
+			"owner answers, you get one read_messages line per page naming the changed keys, then call read_page_store. " +
+			"Pass `page` to replace a page in place and keep its store. A file holding a session token is refused.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input hostPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.hostPage(input.Title, input.Source, input.Page, input.Waiting, input.Standing)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "read_page_store",
+		Description: "Read a hosted page's answer store: its rev, and entries of {key, value, rev, updated_at, by}, where " +
+			"by is person or seat. With since_rev, only entries changed after it, deletions as a null value. `full` is " +
+			"true when the entries are the whole store. Only the seat that hosted the page reads it.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input readPageStoreInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.pageStore(frame{Type: "page_store_read", PageID: input.Page, SinceRev: input.SinceRev})
+		if err != nil {
+			return nil, nil, err
+		}
+		entries := reply.Entries
+		if entries == nil {
+			entries = []storeEntry{}
+		}
+		return jsonResult(map[string]any{"page": input.Page, "rev": reply.Rev, "full": reply.Full, "entries": entries})
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "write_page_store",
+		Description: "Set or delete one key in a hosted page's answer store, marked by seat, to fill in or reset a value. " +
+			"The page sees it through onChange. At most 256 keys, 64 KiB a value and 1 MiB a page. A stale if_rev " +
+			"refuses with store_conflict. Returns the store's new rev.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input writePageStoreInput) (*mcp.CallToolResult, any, error) {
+		value, err := json.Marshal(input.Value)
+		if err != nil {
+			return nil, nil, withExit(exitUsage, err)
+		}
+		reply, err := backend.pageStore(frame{Type: "page_store_write", PageID: input.Page, Key: input.Key, Value: value, IfRev: input.IfRev})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(fmt.Sprintf("stored, rev %d", reply.Rev), false)
 	})
 
 	return server

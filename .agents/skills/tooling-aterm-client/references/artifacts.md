@@ -13,7 +13,7 @@ A seat can put a claude.ai artifact in front of Kai without her leaving aterm. c
 ## Frames
 
 Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscribe` and pushed live.
-* `artifact` `{session, artifact: {id, url, title, waiting, standing, html, seat_ended?}}` is a whole page. A second add of the same address pushes it again and the client replaces by `id`.
+* `artifact` `{session, artifact: {id, origin, url, title, waiting, standing, html, seat_ended?}}` is a whole page. `origin` is `claude.ai` here, and a durable host's own page is `treehouse` with no `url` ([page-store.md](page-store.md)). A second add of the same address pushes it again and the client replaces by `id`.
 * `artifact_update` `{session, artifact_id, waiting?, seat_ended?}` carries only what changed. A new title or source is a whole `artifact`.
 * `artifact_closed` `{session, artifact_id}`.
 * The requests are `artifact_add` `{token, url, title, path, waiting?, standing?}` answering `artifact_added` `{artifact_id, delivered}`, and `artifact_waiting` and `artifact_remove` `{token, artifact_id}`. `artifact_id` takes the address or the id. Refusals carry `reason`: `bad_url`, `bad_path`, `too_large`, `not_text`, `too_many`, `artifact_owned`, `no_artifact`.

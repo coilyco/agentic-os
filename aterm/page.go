@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -53,6 +55,78 @@ func newPageCommand() *cli.Command {
 				},
 			},
 			{
+				Name:  "host",
+				Usage: "host a page on this durable host with an answer store, or replace one with --page",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
+					&cli.StringFlag{Name: "source", Required: true, Usage: "one .html file, at most 2 MiB"},
+					&cli.StringFlag{Name: "page", Usage: "the id of a hosted page to replace, keeping its store"},
+					&cli.BoolFlag{Name: "waiting", Usage: "mark it as waiting on the owner"},
+					&cli.BoolFlag{Name: "standing", Usage: "keep it and its store after this seat ends"},
+				},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					reply, err := hostPage(cmd.String("title"), cmd.String("source"), cmd.String("page"), cmd.Bool("waiting"), cmd.Bool("standing"))
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintf(cmd.Root().Writer, "hosted %s, shown to %d clients\n", reply.PageID, reply.Delivered)
+					return err
+				},
+			},
+			{
+				Name:      "store",
+				Usage:     "print a hosted page's answer store as JSON",
+				ArgsUsage: "<page id>",
+				Flags:     []cli.Flag{&cli.Int64Flag{Name: "since", Usage: "only entries changed after this rev"}},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					if cmd.Args().Len() != 1 {
+						return withExit(exitUsage, errors.New("aterm page store needs one page id"))
+					}
+					request := frame{Type: "page_store_read", PageID: cmd.Args().First()}
+					if cmd.IsSet("since") {
+						since := cmd.Int64("since")
+						request.SinceRev = &since
+					}
+					reply, err := pageStoreCall(request)
+					if err != nil {
+						return err
+					}
+					entries := reply.Entries
+					if entries == nil {
+						entries = []storeEntry{}
+					}
+					encoder := json.NewEncoder(cmd.Root().Writer)
+					encoder.SetIndent("", "  ")
+					return encoder.Encode(map[string]any{"rev": reply.Rev, "full": reply.Full, "entries": entries})
+				},
+			},
+			{
+				Name:      "set",
+				Usage:     "set one key in a hosted page's store, or delete it with null",
+				ArgsUsage: "<page id> <key> <json value>",
+				Flags:     []cli.Flag{&cli.Int64Flag{Name: "if-rev", Usage: "write only if the key is still at this rev"}},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					if cmd.Args().Len() != 3 {
+						return withExit(exitUsage, errors.New("aterm page set needs a page id, a key and a JSON value"))
+					}
+					value := json.RawMessage(cmd.Args().Get(2))
+					if !json.Valid(value) {
+						return withExit(exitUsage, errors.New("the value is not JSON. Quote a string, as '\"yes\"'"))
+					}
+					request := frame{Type: "page_store_write", PageID: cmd.Args().Get(0), Key: cmd.Args().Get(1), Value: value}
+					if cmd.IsSet("if-rev") {
+						rev := cmd.Int64("if-rev")
+						request.IfRev = &rev
+					}
+					reply, err := pageStoreCall(request)
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintf(cmd.Root().Writer, "stored, rev %d\n", reply.Rev)
+					return err
+				},
+			},
+			{
 				Name:      "remove",
 				Usage:     "remove a page",
 				ArgsUsage: "<page id>",
@@ -81,8 +155,29 @@ func publishPage(title, path, page string) (frame, error) {
 	return pageCall(frame{Type: "page_publish", Title: title, Path: abs, PageID: page})
 }
 
+// hostPage is the path the CLI and host_page share. The daemon reads the file.
+func hostPage(title, source, page string, waiting, standing bool) (frame, error) {
+	abs, err := filepath.Abs(source)
+	if err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	return pageStoreCall(frame{Type: "page_host", Title: title, Path: abs, PageID: page, Waiting: &waiting, Standing: standing})
+}
+
+// pageStoreCall sends one hosted-page request, to a daemon that advertises page-store.
+func pageStoreCall(request frame) (frame, error) {
+	return seatCall(request, pageStoreFeature, withReason(reasonNotDurable, errors.New("the running aterm daemon hosts no pages: "+
+		"only a durable host does (aterm host kind durable), and publish_page sends a page to the shared pages host instead")))
+}
+
 // pageCall sends one page request as the seat the token names.
 func pageCall(request frame) (frame, error) {
+	return seatCall(request, pagesFeature, withReason(reasonNoPages, fmt.Errorf("the running aterm daemon publishes no pages. "+
+		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")))
+}
+
+// seatCall sends one request as the seat the token names, to a daemon with feature.
+func seatCall(request frame, feature string, missing error) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return frame{}, withExit(exitUsage, fmt.Errorf("aterm page speaks for a session aterm launched, "+
@@ -93,9 +188,8 @@ func pageCall(request frame) (frame, error) {
 		return frame{}, withExit(exitMissing, err)
 	}
 	defer c.Close()
-	if !slices.Contains(c.features, pagesFeature) {
-		return frame{}, withReason(reasonNoPages, fmt.Errorf("the running aterm daemon publishes no pages. "+
-			"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes"))
+	if !slices.Contains(c.features, feature) {
+		return frame{}, missing
 	}
 	request.Token = token
 	reply, err := c.request(request)

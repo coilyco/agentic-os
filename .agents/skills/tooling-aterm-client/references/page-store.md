@@ -1,0 +1,46 @@
+# A hosted page and its answer store
+
+A seat on a durable host can host a page on its own daemon, with a small store the owner writes answers into from the page itself. The seat reads the answers back. This is the daemon half (COI-3759), and the client's reader with the `window.treehouse` bridge is COI-3760. The design is the COI-3756 comment "Design pass: Treehouse Artifacts".
+
+**Only a durable host does this (COI-3767).** A `personal` or `ephemeral` daemon refuses every request below with `not_durable`, and `publish_page` sends a page to the shared pages host there instead, with no store. The welcome feature `page-store` is sent only by a durable daemon, and a client sends no store frame without it. `pages` is the shared-host publish feature and is a different thing.
+
+## The seat side
+
+* **`host_page`** `{title, source, page?, waiting?, standing?}`, or `aterm page host --title --source [--page] [--waiting] [--standing]`. It answers `page_hosted` `{page_id, delivered}`.
+  * The source follows the [artifact](artifacts.md) rules: one file under the seat's roots, at most 2 MiB of UTF-8.
+  * The daemon mints the id, `pg_` plus 20 base32 characters. Passing `page` replaces that page in place and keeps its store.
+  * A source holding any live `ATERM_SESSION_TOKEN` is refused with `secret_in_page`.
+  * The same per-seat and standing limits apply as for artifacts.
+* **`read_page_store`** `{page, since_rev?}`, or `aterm page store <page> [--since N]`, returns `{rev, full, entries}`. Only the seat that manages the page reads it.
+* **`write_page_store`** `{page, key, value, if_rev?}`, or `aterm page set <page> <key> <json> [--if-rev N]`. The entry is marked `by: "seat"`.
+* **The answer notice.** When a person writes, the owning seat, if it is still live, gets one `read_messages` line per page within 5 seconds: `page <id> "<title>": <keys> changed, rev <n>`. It names keys and never values.
+* `set_artifact_waiting` and `remove_artifact` take a page id. Removing a page deletes its store.
+
+## Frames (`aterm.daemon.v1`)
+
+* **`artifact`** gains `origin`: `treehouse` for a hosted page, with no `url`, or `claude.ai`. A view with no `origin` is from an older daemon and reads as `claude.ai`. `store_rev` is the store's rev when the page was sent.
+* **`page_store_get`** `{id, artifact_id, since_rev?}` answers `page_store` `{id, artifact_id, rev, entries, full?}`. Reading needs no unlock, as reading a terminal does not.
+* **`page_store_put`** `{id, artifact_id, key, value, if_rev?}` answers `page_stored` `{id, artifact_id, rev}`. A null `value` deletes the key.
+* **`page_store_changed`** `{artifact_id, rev, entries}` is pushed on `views` with only the entries that changed, so two devices stay in step.
+* **An entry** is `{key, value, rev, updated_at, by}`, where `by` is `person` or `seat`. A key matches `^[A-Za-z0-9._:-]{1,128}$`.
+* **A deletion is `value: null`.** It is kept as a tombstone, so a read with `since_rev` reports it. A read without `since_rev` leaves tombstones out and sets `full`. Past 256 tombstones the oldest are dropped, and a `since_rev` below the newest one dropped gets the whole store with `full` set.
+* **`if_rev` is the key's own rev** that the writer last saw, and 0 means the key must not exist yet.
+
+## Refusals
+
+A refused put is an `error` that echoes `id` and `artifact_id`, so the bridge rejects the right promise.
+
+* `locked` - a brokered device that has not unlocked. A write is input a seat reads, so it takes the same gate as typing.
+* `session_descendant` - a process inside a session. Seats write with `write_page_store`.
+* `no_artifact`, `bad_key`, `not_durable`.
+* `too_large` - a value over 64 KiB.
+* `store_full` - more than 256 keys or 1 MiB a page.
+* `store_conflict` - a stale `if_rev`.
+* `rate_limited` - more than 10 writes a second to a page. It carries `retry_after` in seconds.
+
+## On disk and on the wire
+
+* Stores are `artifacts/stores/<page>.json`, 0600, written to a temp file and then renamed. The subdirectory keeps the restore glob from reading a store as a page.
+* A standing page keeps its store across its seat ending and a restart, and a page that closes takes its store with it.
+* **Frames are encoded with `<`, `>` and `&` unescaped.** Go's default escape turns each into six bytes, so a 2 MiB page could pass the broker's 4 MiB read. A page whose frame would still pass that is refused `too_large` before it is kept.
+* **Every listener refuses `Origin: null`**, the origin of a sandboxed page, as defense in depth behind the client's sandbox and policy.

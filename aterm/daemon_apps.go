@@ -69,6 +69,8 @@ type appsState struct {
 	watchers map[*conn]bool
 	// artifacts are the pages seats registered, by artifact id. See daemon_artifact.go.
 	artifacts map[string]*artifactEntry
+	// stores are hosted pages' answer stores, loaded on first use. See daemon_page_store.go.
+	stores map[string]*pageStore
 }
 
 func (a *appsState) emit(message frame) {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -104,7 +105,15 @@ type frame struct {
 	Pages     []pageItem `json:"pages,omitempty"`
 	Waiting   *bool      `json:"waiting,omitempty"`
 	SeatEnded *bool      `json:"seat_ended,omitempty"`
-	Standing  bool       `json:"standing,omitempty"`
+	// Page answer stores (daemon_page_store.go): Rev and Entries answer a read, with Full
+	// set when they are the whole store, and a write carries Key, Value and IfRev.
+	Rev        int64           `json:"rev,omitempty"`
+	Entries    []storeEntry    `json:"entries,omitempty"`
+	Value      json.RawMessage `json:"value,omitempty"`
+	IfRev      *int64          `json:"if_rev,omitempty"`
+	SinceRev   *int64          `json:"since_rev,omitempty"`
+	RetryAfter int             `json:"retry_after,omitempty"`
+	Standing   bool            `json:"standing,omitempty"`
 
 	// send
 	Token  string `json:"token,omitempty"`
@@ -464,8 +473,20 @@ func newConn(raw net.Conn) *conn {
 	}
 }
 
+// encodeJSON leaves <, > and & as they are, since an escaped page could pass the
+// broker's 4 MiB read at 2 MiB of HTML (COI-3759).
+func encodeJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
 func (c *conn) write(message frame) error {
-	encoded, err := json.Marshal(message)
+	encoded, err := encodeJSON(message)
 	if err != nil {
 		return err
 	}
