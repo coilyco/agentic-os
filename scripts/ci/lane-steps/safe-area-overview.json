@@ -1,0 +1,15 @@
+{
+  "name": "the Seats view clears the status bar at the top and the gesture bar at the bottom (COI-3907)",
+  "start": "launch",
+  "steps": [
+    { "op": "sleep", "seconds": 6 },
+    { "op": "eval", "save": "env", "js": "(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) 0'; document.body.append(d); const s = getComputedStyle(d); const r = s.paddingTop + ' ' + s.paddingBottom; d.remove(); return r; })()" },
+    { "op": "eval", "save": "vars", "js": "(() => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue('--safe-top') + ' / ' + s.getPropertyValue('--safe-bottom') + ' / ' + innerHeight + ' / ' + devicePixelRatio; })()" },
+    { "op": "eval", "save": "edges", "js": "(() => { const first = document.querySelector('.overview'); const s = getComputedStyle(document.querySelector('.shell')); return 'overview top ' + (first ? first.getBoundingClientRect().top : 'none') + ', shell pad ' + s.paddingTop; })()" },
+    { "op": "shot", "name": "overview-top" },
+    { "op": "eval", "js": "(() => { const menu = document.querySelector('#sidebar-menu'); if (menu) menu.scrollIntoView({ block: 'end' }); document.querySelectorAll('.sidebar, .shell, .panel-root').forEach((el) => (el.scrollTop = el.scrollHeight)); scrollTo(0, document.body.scrollHeight); return 'scrolled'; })()" },
+    { "op": "sleep", "seconds": 1 },
+    { "op": "eval", "save": "foot", "js": "(() => { const cards = document.querySelector('.overview .open, .overview .gone'); const last = document.querySelector('#sidebar-menu > :last-child'); const feedback = document.querySelector('#sidebar-menu .feedback'); const b = (el) => el ? el.getBoundingClientRect() : null; return JSON.stringify({ card: b(cards)?.left, feedback: b(feedback)?.left, lastBottom: b(last)?.bottom, innerHeight }); })()" },
+    { "op": "shot", "name": "overview-bottom" }
+  ]
+}
