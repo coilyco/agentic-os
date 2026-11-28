@@ -257,6 +257,22 @@
       mediaFocused(session.id);
     });
   });
+  // Kai's own tap on a shared file opens it in the Files tab too, as she asked (COI-3896). Below the
+  // split a question holds the sheet down, so there it opens full screen instead.
+  function openFile(id?: string): void {
+    const target = id ?? shared[shared.length - 1]?.id;
+    if (!target) return;
+    if (!split && dialogOpen) {
+      viewFrom = target;
+      viewing = true;
+      return;
+    }
+    focusFile = { id: target, n: (focusFile?.n ?? 0) + 1 };
+    glanceFor = "";
+    side = "files";
+    sideOpen = true;
+    raised = true;
+  }
   // The glance belongs to the first question the seat asks with that file up, and goes with it.
   $effect(() => {
     if (focusFile && ask && glanceFor === null) glanceFor = ask.id;
@@ -506,14 +522,14 @@
       {#if app.connection}
         {#key session.id}
           <!-- The card overlays the terminal so it never resizes it, which would make the harness redraw its menu. -->
-          <div class="screen" data-link={app.link.state}>
+          <div class="screen" data-link={app.link.state} data-chip={shared.length > 0 ? "" : undefined}>
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
               <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
                 <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} onwrap={(next) => (wrapping = next)} cropHarness covered={!!(ask || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && !showRaw}
-                <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onpeer={showPeer} onmedia={(id) => { viewFrom = id; viewing = true; }} />
+                <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onpeer={showPeer} onmedia={openFile} />
               {/if}
             </div>
             {#if session.starting && blank}
@@ -594,11 +610,13 @@
                 </div>
               {/key}
             {/if}
+            {#if shared.length > 0}
+              <div class="chip-dock">
+                <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => openFile()} />
+              </div>
+            {/if}
           </div>
           {#if relayed}<RelayNotice seat={relayed} />{/if}
-          {#if shared.length > 0}
-            <MediaChip seat={session.identity} count={shared.length} unseen={unseenMedia(session.id)} onopen={() => { viewFrom = undefined; viewing = true; }} />
-          {/if}
           {#if viewing && app.connection?.media}
             <MediaViewer channel={app.connection.media} items={shared} startId={viewFrom} seat={session.identity} onclose={() => (viewing = false)} onseen={() => markMediaSeen(session.id)} />
           {/if}
@@ -683,6 +701,9 @@
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
   .input-notice button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; text-align: center; color: var(--muted); pointer-events: none; }
+  /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
+  .chip-dock { position: absolute; z-index: 4; right: calc(env(safe-area-inset-right, 0px) + 12px); bottom: 12px; }
+  .screen[data-chip] { --chip-room: 56px; }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }
