@@ -272,8 +272,8 @@ func TestServeMCPSpeaksNewlineDelimitedJSONOnStdio(t *testing.T) {
 	send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`)
 	initialize := read()
 	if !strings.Contains(string(initialize["result"]), `"protocolVersion":"2025-03-26"`) ||
-		!strings.Contains(string(initialize["result"]), `"name":"aterm"`) {
-		t.Fatalf("initialize should negotiate the client's revision and name aterm: %s", initialize["result"])
+		!strings.Contains(string(initialize["result"]), `"name":"treehouse"`) {
+		t.Fatalf("initialize should negotiate the client's revision and name treehouse: %s", initialize["result"])
 	}
 	send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	send(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
