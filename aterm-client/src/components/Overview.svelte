@@ -10,7 +10,7 @@
   import { pageRows } from "../lib/artifact-pages";
   import { ageText } from "../lib/age";
   import { splitHidden } from "../lib/hidden-roles";
-  import { groupSeats, type GroupKey } from "../lib/overview";
+  import { groupOf, groupSeats, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { activityFlag } from "../lib/seat-activity";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
@@ -20,7 +20,9 @@
   const needs = $derived(needsKaiIds());
   // A hidden role's quiet seats stay off the screen, as they do in the list. A pinned one stays, and pins sort first.
   const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id)));
-  const groups = $derived(groupSeats(split.shown, { needs, unseen: app.unseen }));
+  // A pinned row still says what its seat wants of Kai (COI-3908).
+  const context = $derived({ needs, unseen: app.unseen, pinned: pinnedNow });
+  const groups = $derived(groupSeats(split.shown, context));
   const running = $derived(splitSessions(app.sessions).running.length);
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
   const canReopen = $derived(!!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting());
@@ -47,7 +49,7 @@
   }
 
   /** The words at the right of a row: what Kai can do, else how long it has been so. */
-  function trailing(session: Session, key: GroupKey): string {
+  function trailing(session: Session, key: StateKey): string {
     if (session.state === "failed") return "launch failed";
     if (key === "needs") return askLineFor(session.id) ? "Answer" : "Open";
     if (key === "working") return since(session);
@@ -57,7 +59,7 @@
   }
 
   /** The one line under the name: what the seat asks, else what it says it is doing, else its last reply. */
-  function line(session: Session, key: GroupKey): { text: string; old: string } {
+  function line(session: Session, key: StateKey): { text: string; old: string } {
     const asking = key === "needs" ? askLineFor(session.id) : null;
     if (asking) return { text: asking, old: "" };
     if (session.state === "failed") return { text: session.failure ?? "It did not start.", old: "" };
@@ -65,7 +67,7 @@
     return { text: session.lastReply ?? "", old: "" };
   }
 
-  function name(session: Session, key: GroupKey, title: string): string {
+  function name(session: Session, key: StateKey, title: string): string {
     const role = roleFor(session, app.roles);
     const said = line(session, key);
     return sessionLabel(session, role, [title, trailing(session, key), said.text].filter(Boolean).join(", "));
@@ -100,9 +102,10 @@
       <ul>
         {#each group.seats as session (session.id)}
           {@const role = roleFor(session, app.roles)}
-          {@const said = line(session, group.key)}
-          <li class="row" data-group={group.key} data-seat={session.id} style:--accent={role.color}>
-            <button type="button" class="open" aria-label={name(session, group.key, group.title)} onclick={() => openByPerson(session.id)}>
+          {@const key = group.key === "pinned" ? groupOf(session, context) : group.key}
+          {@const said = line(session, key)}
+          <li class="row" data-group={key} data-seat={session.id} style:--accent={role.color}>
+            <button type="button" class="open" aria-label={name(session, key, group.title)} onclick={() => openByPerson(session.id)}>
               <Creature role={role.slug} color={role.color} size={36} />
               <span class="text">
                 <span class="top"><span class="name">{session.identity}</span><span class="role">{role.displayName}</span></span>
@@ -110,9 +113,9 @@
                   <span class="line" data-stale={said.old !== ""}><span class="said">{said.text}</span>{#if said.old}<span class="old">{said.old}</span>{/if}</span>
                 {/if}
               </span>
-              <span class="act" data-act={group.key === "needs"}>{trailing(session, group.key)}</span>
+              <span class="act" data-act={key === "needs"}>{trailing(session, key)}</span>
             </button>
-            {#if group.key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />{/if}
+            {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />{/if}
           </li>
         {/each}
       </ul>
