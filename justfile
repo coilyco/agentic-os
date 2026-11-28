@@ -311,6 +311,14 @@ treehouse-mac-arch *BUNDLE:
 treehouse-mac-install:
     @bash scripts/treehouse-mac.sh install
 
+# Copy the built Treehouse.app to the staging path the update verb swaps in from.
+treehouse-mac-stage:
+    @bash scripts/treehouse-mac.sh stage
+
+# Swap the staged Treehouse.app in, quitting an open one only after 10 idle minutes. Exit 75 means later.
+treehouse-mac-update:
+    @bash scripts/treehouse-mac.sh update
+
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:
     @bash scripts/treehouse-mac.sh sign-setup
