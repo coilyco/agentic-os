@@ -19,6 +19,9 @@ import (
 // views channel. See the tooling-aterm-client skill, references/artifacts.md.
 const artifactsFeature = "artifacts"
 
+// artifactFocusFeature says artifact_focus is answered and artifact_add takes focus.
+const artifactFocusFeature = "artifact-focus"
+
 const (
 	reasonBadPath        = "bad_path"
 	reasonNotText        = "not_text"
@@ -175,6 +178,9 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 	if err := checkArtifactSize(&entry.artifactView); err != nil {
 		return err
 	}
+	if message.Focus && !s.allowShow(time.Now()) {
+		return withReason(reasonTooMany, fmt.Errorf("%s focused or showed more than %d items in a minute", s.name, maxShowsPerWindow))
+	}
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
 	earlier := d.apps.artifacts[entry.ID]
@@ -190,6 +196,9 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 	d.apps.artifacts[entry.ID] = entry
 	d.persistArtifact(entry)
 	d.apps.emit(frame{Type: "artifact", Session: entry.Owner, Artifact: &entry.artifactView})
+	if message.Focus {
+		d.apps.emit(frame{Type: "artifact_focus", Session: entry.Owner, ArtifactID: entry.ID})
+	}
 	d.logf("%s posted an artifact, shown to %d clients", s.name, len(d.apps.watchers))
 	if entry.Waiting && (earlier == nil || !earlier.Waiting) {
 		d.notifyArtifactWaiting(s, entry.Title)
@@ -258,6 +267,30 @@ func (d *daemon) artifactChange(cl *client, message frame) error {
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
 	return cl.c.write(frame{Type: "artifact_waiting", ID: message.ID, ArtifactID: id, Waiting: message.Waiting})
+}
+
+// artifactFocus brings forward a page the seat may manage. The push is live only, and
+// spends the media show window so a seat cannot keep pulling the panel.
+func (d *daemon) artifactFocus(cl *client, message frame) error {
+	s := d.byToken(message.Token)
+	if s == nil {
+		return withExit(exitUsage, errors.New("aterm artifact speaks for a session aterm launched, and this token names no live one"))
+	}
+	if !s.allowShow(time.Now()) {
+		return withReason(reasonTooMany, fmt.Errorf("%s focused or showed more than %d items in a minute", s.name, maxShowsPerWindow))
+	}
+	id := artifactID(message.ArtifactID)
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	entry := d.apps.artifacts[id]
+	if entry == nil {
+		return withReason(reasonNoArtifact, fmt.Errorf("no artifact %q", id))
+	}
+	if !entry.managedBy(s) {
+		return withReason(reasonArtifactOwned, errors.New("another live seat posted this artifact"))
+	}
+	d.apps.emit(frame{Type: "artifact_focus", Session: entry.Owner, ArtifactID: id})
+	return cl.c.write(frame{Type: "artifact_focused", ID: message.ID, Session: entry.Owner, ArtifactID: id, Delivered: len(d.apps.watchers)})
 }
 
 func (d *daemon) dropArtifactLocked(entry *artifactEntry) {
