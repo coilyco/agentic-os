@@ -11,6 +11,10 @@ Pinned seats used to live in each client's own storage (`aterm.pins.v1`, COI-334
 * **`pins_merge {id, pins}`** moves a device's local `aterm.pins.v1` over once, and answers `pins`. A seat the daemon already has a choice for keeps it, and the device's choice fills in the rest. The client then stops reading its local copy for that daemon.
 * **Who may write.** Both writes are judged as typing is: a locked brokered device gets `passkey_required`, and a process inside a seat gets `session_descendant`. Reading needs no unlock. Jev chose this gate over leaving pins ungated at low confidence (0.46 against 0.36 and 0.18), and loosening it later is a one-line change.
 
+## The client
+
+`togglePinned` shows the flip at once and sends `pin`, and the daemon's `pins` answer replaces it on every client. A refused write puts back the daemon's last set and says why. On a daemon's first `pins` the client sends its local set as `pins_merge`, once, and notes that daemon in `aterm.pins-merged.v1`. A host without the feature keeps `aterm.pins.v1`. Journey: `shared-pins`, two clients on one mock daemon.
+
 ## On disk
 
 `pins.json` sits beside `host.json` in the daemon's state directory (`~/.local/state/aterm`), as `{format: "aterm.pins.v1", pinned, unpinned}`, at 0600, written to a temp file and renamed. A missing file is an empty set. A file in another format starts empty and is logged. Each list keeps its newest 512 names. A seat name is retired for a day after its seat ends, so a pin on a long-gone name is inert.
