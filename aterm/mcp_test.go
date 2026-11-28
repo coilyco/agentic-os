@@ -15,7 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_media", "host_page", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -50,7 +50,7 @@ func fakeBackend() mcpBackend {
 			}
 			return stageResult{State: stageStaged, Session: "terminal-abc", Reason: note}, nil
 		},
-		artifactAdd: func(address, title, source string, waiting, standing bool) (frame, error) {
+		artifactAdd: func(address, title, source string, waiting, standing, focus bool) (frame, error) {
 			if !strings.HasPrefix(address, "https://claude.ai/artifact/") {
 				return frame{}, errors.New("an artifact address is exactly https://claude.ai/artifact/<id>")
 			}
@@ -74,6 +74,9 @@ func fakeBackend() mcpBackend {
 		artifact: func(request frame) (frame, error) {
 			if request.ArtifactID == "missing" {
 				return frame{}, errors.New("no artifact \"missing\"")
+			}
+			if request.Type == "artifact_focus" {
+				return frame{Type: "artifact_focused", ArtifactID: request.ArtifactID, Delivered: 1}, nil
 			}
 			return frame{}, nil
 		},
@@ -197,6 +200,7 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"focus_media", map[string]any{"media_id": "m1"}, "focused m1, shown to 1 clients"},
 		{"set_artifact_waiting", map[string]any{"artifact": "abc", "waiting": true}, "waiting true"},
 		{"remove_artifact", map[string]any{"artifact": "abc"}, "removed"},
+		{"focus_artifact", map[string]any{"artifact": "abc"}, "focused abc, taken by 1 clients"},
 		{"ask_choice", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
 			`{"labels":["yes"],"picks":[0],"text":""}`},
 		{"send_user_question", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
@@ -233,6 +237,7 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		{"show needs a path", "show_media", map[string]any{"title": "T"}, "path"},
 		{"focus an unknown id", "focus_media", map[string]any{"media_id": "gone"}, "no shared file"},
 		{"unknown artifact", "remove_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},
+		{"focus an unknown artifact", "focus_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},
 		{"refused stage", "stage_command", map[string]any{"command": "ls\nrm x"}, "refused: the command may not carry U+000A"},
 		{"missing required field", "send_message", map[string]any{"message": "hi"}, "to"},
 		{"wrong type", "session_status", map[string]any{"to": "ox", "lines": "many"}, "lines"},

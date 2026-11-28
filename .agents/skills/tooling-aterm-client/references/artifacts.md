@@ -2,7 +2,7 @@
 
 A seat can put a claude.ai artifact in front of Kai without her leaving aterm. claude.ai refuses to be framed (`frame-ancestors 'self'`, measured in COI-3325), so the [host daemon](../../../../docs/aterm-daemon.md) pushes the seat's own source file and the client draws that, with a link out to the page. This page is the daemon half (COI-3329) and the client's reader (COI-3330).
 
-**`aterm artifact add --url <page> --title <name> --source <file> [--waiting] [--standing]` registers a page.** `aterm artifact waiting <url|id> [--off]` and `aterm artifact remove <url|id>` change it. The MCP tools are `add_artifact`, `set_artifact_waiting` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
+**`aterm artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `aterm artifact waiting <url|id> [--off]`, `aterm artifact focus <url|id>` and `aterm artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
 
 **The daemon reads the file, not the verb.** The request carries an absolute path, so the check cannot be skipped by a client that sends bytes.
 * The address must be exactly `https://claude.ai/artifact/<id>` (`bad_url`). The id becomes the page's own.
@@ -16,14 +16,15 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 * `artifact` `{session, artifact: {id, origin, url, title, waiting, standing, html, seat_ended?}}` is a whole page. `origin` is `claude.ai` here, and a durable host's own page is `treehouse` with no `url` ([page-store.md](page-store.md)). A second add of the same address pushes it again and the client replaces by `id`.
 * `artifact_update` `{session, artifact_id, waiting?, seat_ended?}` carries only what changed. A new title or source is a whole `artifact`.
 * `artifact_closed` `{session, artifact_id}`.
-* The requests are `artifact_add` `{token, url, title, path, waiting?, standing?}` answering `artifact_added` `{artifact_id, delivered}`, and `artifact_waiting` and `artifact_remove` `{token, artifact_id}`. `artifact_id` takes the address or the id. Refusals carry `reason`: `bad_url`, `bad_path`, `too_large`, `not_text`, `too_many`, `artifact_owned`, `no_artifact`.
+* `artifact_focus` `{session, artifact_id}` asks the client to bring the page forward, as when the seat is asking Kai about it (COI-3939, feature `artifact-focus`). It is live only, never replayed on `subscribe`, so a reconnect never pulls the panel. `session` is the page's owner, as on `artifact`.
+* The requests are `artifact_add` `{token, url, title, path, waiting?, standing?, focus?}` answering `artifact_added` `{artifact_id, delivered}`, and `artifact_waiting`, `artifact_focus` and `artifact_remove` `{token, artifact_id}`. `artifact_id` takes the address or the id, and a hosted page's id. An add with `focus` pushes `artifact` then `artifact_focus`. `artifact_focus` answers `artifact_focused` `{session, artifact_id, delivered}`, `delivered` 0 when no client watches `views`. A focus, on its own or on an add, spends the seat's `media_show` window, so too many in a minute is `too_many`. Refusals carry `reason`: `bad_url`, `bad_path`, `too_large`, `not_text`, `too_many`, `artifact_owned`, `no_artifact`.
 * **The daemon sends no `csp` and no `live`.** The sandbox policy is the client's.
 
 ## When the seat ends
 
 * `session` is the posting seat's name and stays so as provenance. Pool names recur, so a client must not read it as a live seat once `seat_ended` is true.
 * A page that is not `standing` gets `artifact_closed`. A standing page gets `artifact_update {seat_ended: true}`, no close, and keeps its waiting state.
-* **Ownership.** Only the seat instance that posted a page, named by its name and start time, changes it. Once a standing page's owner has ended, any seat may change or remove it, and a later add of the same address takes it over as a whole `artifact` with the new seat's name.
+* **Ownership.** Only the seat instance that posted a page, named by its name and start time, changes or focuses it. Once a standing page's owner has ended, any seat may change or remove it, and a later add of the same address takes it over as a whole `artifact` with the new seat's name.
 * **A restart keeps standing pages.** Pages are written to `artifacts/` beside the ledger (`~/.local/state/aterm/artifacts`, 0700 directory, 0600 files). After a restart a page whose seat was adopted comes back as posted, a standing page whose seat is gone comes back with `seat_ended`, and any other page is dropped. A file the daemon did not write is left alone.
 
 **The source and the path are never logged.** The daemon logs the seat and how many clients took the page.

@@ -516,3 +516,108 @@ func TestArtifactTurningToWaitingPushesOnceAsAnAsk(t *testing.T) {
 		t.Fatal("a page flipped to waiting never pushed")
 	}
 }
+
+func TestArtifactFocusReachesAWatcherWithTheSeatAndNeverReplays(t *testing.T) {
+	r := newArtifactRig(t)
+	s, cwd := r.seat("scientist-evie")
+	if _, err := r.add(s, cwd, "<p>ask</p>", false); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	nextFrame(t, r.watcher, "artifact")
+	reply, err := r.call(s, frame{Type: "artifact_focus", ArtifactID: testArtifactURL})
+	if err != nil || reply.Type != "artifact_focused" || reply.Session != "scientist-evie" ||
+		reply.ArtifactID != "J9c4fpaxzmdaZeuuTk27Zr" || reply.Delivered != 1 {
+		t.Fatalf("focused: %+v, %v", reply, err)
+	}
+	if pushed := nextFrame(t, r.watcher, "artifact_focus"); pushed.Session != "scientist-evie" || pushed.ArtifactID != "J9c4fpaxzmdaZeuuTk27Zr" {
+		t.Fatalf("the watcher gets the focus labeled with the seat: %+v", pushed)
+	}
+	late := pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}})
+	nextFrame(t, late, "welcome")
+	if _, err := late.request(frame{Type: "subscribe", Channel: "views"}); err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+	nextFrame(t, late, "artifact")
+	// A probe the late watcher sees only after anything the subscribe replayed.
+	if _, err := r.call(s, frame{Type: "artifact_remove", ArtifactID: testArtifactURL}); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if next := nextFrame(t, late, "artifact_focus", "artifact_closed"); next.Type != "artifact_closed" {
+		t.Fatalf("a subscribe never replays a focus, so a reconnect never pulls the panel: %+v", next)
+	}
+}
+
+func TestArtifactFocusWithNoWatcherDeliversToNone(t *testing.T) {
+	d, _ := wsDaemon(t)
+	d.artifactDir = filepath.Join(t.TempDir(), "artifacts")
+	r := &artifactRig{t: t, d: d}
+	s, cwd := r.seat("scientist-evie")
+	if _, err := r.add(s, cwd, "<p>ask</p>", false); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if reply, err := r.call(s, frame{Type: "artifact_focus", ArtifactID: "J9c4fpaxzmdaZeuuTk27Zr"}); err != nil || reply.Delivered != 0 {
+		t.Fatalf("with no views subscriber, delivered is 0: %+v, %v", reply, err)
+	}
+}
+
+func TestArtifactFocusRefusesAnotherLiveSeatsPageAndAnUnknownOne(t *testing.T) {
+	r := newArtifactRig(t)
+	owner, cwd := r.seat("scientist-evie")
+	other, _ := r.seat("scientist-beth")
+	if _, err := r.add(owner, cwd, "<p>mine</p>", false); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if reply, err := r.call(other, frame{Type: "artifact_focus", ArtifactID: testArtifactURL}); err == nil || reply.Reason != reasonArtifactOwned {
+		t.Fatalf("focusing another live seat's page is %s: %+v, %v", reasonArtifactOwned, reply, err)
+	}
+	if reply, err := r.call(owner, frame{Type: "artifact_focus", ArtifactID: "nope"}); err == nil || reply.Reason != reasonNoArtifact {
+		t.Fatalf("an unknown id is %s: %+v, %v", reasonNoArtifact, reply, err)
+	}
+	c := pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}})
+	nextFrame(t, c, "welcome")
+	if reply, err := c.request(frame{Type: "artifact_focus", Token: "not-a-token", ArtifactID: testArtifactURL}); err == nil || reply.Code != exitUsage {
+		t.Fatalf("only a live seat's token may focus: %+v, %v", reply, err)
+	}
+}
+
+func TestArtifactAddWithFocusPushesThePageThenTheFocus(t *testing.T) {
+	r := newArtifactRig(t)
+	s, cwd := r.seat("scientist-evie")
+	path := filepath.Join(cwd, "page.html")
+	if err := os.WriteFile(path, []byte("<p>ask</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.call(s, frame{Type: "artifact_add", URL: testArtifactURL, Title: "Desk", Path: path, Focus: true}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if first := nextFrame(t, r.watcher, "artifact", "artifact_focus"); first.Type != "artifact" || first.Focus {
+		t.Fatalf("the page comes first, and carries no focus of its own: %+v", first)
+	}
+	if focus := nextFrame(t, r.watcher, "artifact", "artifact_focus"); focus.Type != "artifact_focus" || focus.ArtifactID != "J9c4fpaxzmdaZeuuTk27Zr" {
+		t.Fatalf("then the focus: %+v", focus)
+	}
+}
+
+func TestArtifactFocusSpendsTheShowWindow(t *testing.T) {
+	r := newArtifactRig(t)
+	s, cwd := r.seat("scientist-evie")
+	if _, err := r.add(s, cwd, "<p>ask</p>", false); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	for i := 0; i < maxShowsPerWindow; i++ {
+		if _, err := r.call(s, frame{Type: "artifact_focus", ArtifactID: testArtifactURL}); err != nil {
+			t.Fatalf("focus %d should be allowed: %v", i, err)
+		}
+	}
+	if reply, err := r.call(s, frame{Type: "artifact_focus", ArtifactID: testArtifactURL}); err == nil || reply.Reason != reasonTooMany {
+		t.Fatalf("focuses past the window are %s: %+v, %v", reasonTooMany, reply, err)
+	}
+}
+
+func TestWelcomeOffersArtifactFocus(t *testing.T) {
+	r := newArtifactRig(t)
+	welcome := nextFrame(t, pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}}), "welcome")
+	if !slices.Contains(welcome.Features, artifactFocusFeature) {
+		t.Fatalf("the welcome should offer %s: %v", artifactFocusFeature, welcome.Features)
+	}
+}
