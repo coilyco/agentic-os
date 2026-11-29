@@ -31,6 +31,8 @@ const (
 	proofTokenType = "treehouse.proof.daemon.v1"
 	brokerMaxChan  = 8
 	chanQueueDepth = 64
+	// enrollEventFeature in the broker's ready means it reads treehouse.reg.enroll.v1.
+	enrollEventFeature = "enroll-event"
 	// brokerHandshake bounds the challenge, hello and ready exchange.
 	brokerHandshake = 15 * time.Second
 )
@@ -60,6 +62,8 @@ type brokerMsg struct {
 	SID         string          `json:"sid,omitempty"`
 	Frame       json.RawMessage `json:"frame,omitempty"`
 	Reason      string          `json:"reason,omitempty"`
+	Event       string          `json:"event,omitempty"`
+	At          int64           `json:"at,omitempty"`
 }
 
 // brokerLink is the daemon's standing connection to the broker.
@@ -159,6 +163,7 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	sctx, end := context.WithCancel(ctx)
 	defer end()
 	session.hostKind = slices.Contains(ok.Features, hostKindFeature)
+	session.enrollEvent = slices.Contains(ok.Features, enrollEventFeature)
 	l.mu.Lock()
 	l.cur = session
 	l.mu.Unlock()
@@ -199,6 +204,8 @@ type brokerSession struct {
 	channels map[string]*brokerChannel
 	// hostKind is set when the broker's ready listed host-kind, so it reads reg.host.
 	hostKind bool
+	// enrollEvent is set when the ready listed enroll-event, so it reads reg.enroll.
+	enrollEvent bool
 }
 
 func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
@@ -524,6 +531,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 		link.settings = newSettingsReader(dir)
 	}
 	users.brokerEvent = link.emit
+	users.brokerEnroll = link.emitEnroll
 	if o.Pages != "" {
 		if pages, err := newPagesClient(o.Pages, link); err != nil {
 			d.logf("no Treehouse pages: %v", err)
