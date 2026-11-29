@@ -220,7 +220,7 @@ describe("dead seats on the sessions frame", () => {
     expect(host.canDismiss).toBe(true);
     host.dismissSeat("eng-platform-sturdy-imp", "0a1b2c3d");
     const sent = socket.lastSent() as { id: string };
-    expect(sent).toMatchObject({ type: "dismiss", session: "eng-platform-sturdy-imp@0a1b2c3d" });
+    expect(sent).toMatchObject({ type: "dismiss", target: "eng-platform-sturdy-imp@0a1b2c3d" });
     socket.receive({ type: "dismissed", id: sent.id, session: "eng-platform-sturdy-imp@0a1b2c3d" });
     expect(ofType(events, "seat_dismissed")).toEqual([{ type: "seat_dismissed", session: "eng-platform-sturdy-imp" }]);
     host.dismissSeat("eng-platform-gone-imp", "ffff0000");

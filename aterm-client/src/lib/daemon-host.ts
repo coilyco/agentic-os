@@ -1162,7 +1162,7 @@ export class DaemonHost implements HostConnection {
   }
 
   dismissSeat(session: string, ref: string): void {
-    this.dismisses.set(this.request({ type: "dismiss", session: `${session}@${ref}` }), session);
+    this.dismisses.set(this.request({ type: "dismiss", target: `${session}@${ref}` }), session);
   }
 
   get canDismiss(): boolean {
