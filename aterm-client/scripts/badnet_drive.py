@@ -371,7 +371,11 @@ class Journeys:
             return self.record("open-seat", False, None, mark, b0, why=str(err).splitlines()[0], timeline=self.wire.timeline_since(t0)).ok
         elapsed = time.monotonic() - t0
         self.watch_false_unsent()
-        return self.record("open-seat", took is not None and usable is not None, elapsed, mark, b0, seat_text=took is not None, usable=usable is not None, timeline=self.wire.timeline_since(t0)).ok
+        # The seconds above step by the 0.25s poll and swell with host load, so a clean
+        # link is compared on the first output frame, with the load beside it.
+        output = next((at - t0 for at, what in self.wire.timeline if at >= t0 and what.endswith("<- output")), None)
+        detail = dict(first_output_s=None if output is None else round(output, 2), load_1m=round(os.getloadavg()[0], 1))
+        return self.record("open-seat", took is not None and usable is not None, elapsed, mark, b0, seat_text=took is not None, usable=usable is not None, timeline=self.wire.timeline_since(t0), **detail).ok
 
     def read_transcript(self) -> None:
         mark, b0, t0 = self.begin()
