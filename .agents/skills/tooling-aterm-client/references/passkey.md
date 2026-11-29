@@ -7,6 +7,7 @@ A device on another machine types only after a passkey assertion with user verif
 * **Locked** - `welcome.typing` says `passkey_required` with `passkey` `enrolled` or `unenrolled`. The composer, terminal, choice cards, and launch buttons say read only. A `typing` push lifts it, and focus returns to the composer.
 * **Standing unknown** - a refusal that carries no standing shows both the unlock button and the code steps, so a phone is never left with neither.
 * **Unenrolled** - three steps and a code field. The code comes from `aterm passkey enroll` in a terminal no session started.
+* **The code field** - shows what is typed as the terminal printed it, lowercase with the dash after four characters, placeholder `abcd-2345`. Any case and any dash work, since the daemon compares lowercase with no dash. Set up stays off until all eight characters are in, so a short code never spends one of the daemon's five tries. The device key screen uses the same field (COI-3980).
 * **Enrolled** - one button, Unlock with passkey. A new connection asserts again unless a resume proof restores it (below).
 * **Reachable unlocked** - on a hosted build the host page always carries "Set up a passkey with a code", whatever the lock says.
 * **A refused send** - input has no reply, so a lock within 15 seconds of Send is that send refused. The text returns as the draft, and the lock panel says it was not sent.
