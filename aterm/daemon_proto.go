@@ -434,6 +434,9 @@ const notifyFeature = "notify"
 // reopenFeature is how a client knows the daemon answers a reopen frame.
 const reopenFeature = "reopen"
 
+// dismissFeature is how a client knows the daemon answers a dismiss frame. COI-4018
+const dismissFeature = "dismiss"
+
 // statusFeature is how a client knows the daemon answers a status frame.
 const statusFeature = "status"
 
