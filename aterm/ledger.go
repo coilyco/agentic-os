@@ -45,6 +45,8 @@ type ledgerEntry struct {
 	Lost bool `json:"lost,omitempty"`
 	// Reopened is when a reopen resumed this record, which takes it off the dead list.
 	Reopened *time.Time `json:"reopened,omitempty"`
+	// Dismissed is when Treehouse took this record off the dead list, leaving it resumable.
+	Dismissed *time.Time `json:"dismissed,omitempty"`
 }
 
 // ledgerDir is under the real home from the password database, since a shadow

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"time"
 )
@@ -127,7 +129,7 @@ func deadSeats(entries []ledgerEntry, liveRefs map[string]string, now time.Time)
 	var dead []deadSeat
 	for index := len(entries) - 1; index >= 0 && len(dead) < deadSeatCap; index-- {
 		entry := entries[index]
-		if !entry.Lost || entry.Ended == nil || entry.Reopened != nil || now.Sub(entry.Started) > deadSeatWindow {
+		if !entry.Lost || entry.Ended == nil || entry.Reopened != nil || entry.Dismissed != nil || now.Sub(entry.Started) > deadSeatWindow {
 			continue
 		}
 		ref := sessionRef(entry.Name, entry.Started)
@@ -150,20 +152,53 @@ func deadSeats(entries []ledgerEntry, liveRefs map[string]string, now time.Time)
 
 // stampReopened marks a record reopened, so it leaves the dead list for good.
 func (d *daemon) stampReopened(entry ledgerEntry) {
-	if d.ledgerDir == "" {
-		return
+	if err := d.stampRecord(entry.Name, entry.Started, func(held *ledgerEntry, now time.Time) { held.Reopened = &now }); err != nil {
+		d.logf("could not mark %s reopened: %v", entry.Name, err)
 	}
+}
+
+// stampRecord sets a time on the record of name and start, then pushes the dead list.
+func (d *daemon) stampRecord(name string, started time.Time, stamp func(*ledgerEntry, time.Time)) error {
+	if d.ledgerDir == "" {
+		return nil
+	}
+	var failed error
 	d.ledgerMu.Lock()
 	for _, held := range readLedger(d.ledgerDir) {
-		if held.Name != entry.Name || !held.Started.Equal(entry.Started) {
+		if held.Name != name || !held.Started.Equal(started) {
 			continue
 		}
-		now := time.Now().UTC()
-		held.Reopened = &now
+		stamp(&held, time.Now().UTC())
 		if err := writeLedger(d.ledgerDir, held); err != nil {
-			d.logf("could not mark %s reopened: %v", held.Name, err)
+			failed = err
 		}
 	}
 	d.ledgerMu.Unlock()
 	d.refreshDead()
+	return failed
+}
+
+// dismissSeat takes a dead seat off the dead list for good. Its ledger record stays, so
+// `aterm resume` still finds the conversation (COI-4018). Target is `name` or `name@ref`.
+func (d *daemon) dismissSeat(cl *client, message frame) error {
+	if cl.web {
+		if err := d.typingRefusal(cl, "a process inside an aterm session cannot dismiss a seat as Kai"); err != nil {
+			return err
+		}
+	}
+	target, ref := splitRef(message.Target)
+	if target == "" {
+		return withExit(exitUsage, errors.New("dismiss needs the name of a dead seat"))
+	}
+	d.refreshDead()
+	for _, seat := range d.deadList() {
+		if seat.Name != target || (ref != "" && seat.Ref != ref) {
+			continue
+		}
+		if err := d.stampRecord(seat.Name, seat.Started, func(held *ledgerEntry, now time.Time) { held.Dismissed = &now }); err != nil {
+			return fmt.Errorf("could not mark %s dismissed: %w", target, err)
+		}
+		return cl.c.write(frame{Type: "dismissed", ID: message.ID, Session: target})
+	}
+	return withExit(exitUsage, fmt.Errorf("%s is not on the dead list, so there is nothing to dismiss", target))
 }
