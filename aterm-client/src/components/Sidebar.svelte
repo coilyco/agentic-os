@@ -54,6 +54,8 @@
   // On a phone the seat gets the screen, and hosts, roles and alerts sit behind this button.
   // With no seat on screen those lists are the page, so there is nothing to open.
   let menuOpen = $state(false);
+  // Keyboard paging through seats (COI-3946), named in the chord this keyboard has.
+  const pageHint = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "Next seat Cmd+Shift+] or Ctrl+Tab, previous Cmd+Shift+[ or Ctrl+Shift+Tab" : "Next seat Ctrl+Tab, previous Ctrl+Shift+Tab";
   let menuButton = $state<HTMLButtonElement>();
   $effect(() => {
     if (!onScreen) menuOpen = false;
@@ -272,7 +274,7 @@
 {/snippet}
 
 {#snippet runningGroup()}
-  <h2 id="sessions-label">Running <span class="count">{live.running.length}</span></h2>
+  <h2 id="sessions-label" title={pageHint}>Running <span class="count">{live.running.length}</span></h2>
   {#if app.closeNote}
     <p class="waiting" role="status">{app.closeNote}</p>
     <div class="note-actions">
@@ -288,7 +290,7 @@
   {#if live.running.length === 0 && hiddenCount === 0}
     <p class="waiting">{narrow ? "Nothing running yet." : "Nothing running on this host. Start a seat below."}</p>
   {:else if live.running.length > 0}
-    <div role="tablist" aria-labelledby="sessions-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
+    <div role="tablist" aria-labelledby="sessions-label" aria-orientation="vertical" aria-keyshortcuts="Control+Tab Control+Shift+Tab Meta+Shift+BracketRight Meta+Shift+BracketLeft" tabindex="-1" onkeydown={tablistKeys}>
       {#each live.running as session (session.id)}{@render seatTab(session, live.running)}{/each}
     </div>
   {/if}

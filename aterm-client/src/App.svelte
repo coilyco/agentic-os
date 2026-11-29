@@ -37,6 +37,8 @@
 
 <Attention />
 <SeatToast />
+<!-- Names the seat a keyboard page lands on, since the move itself says nothing (COI-3946). -->
+<p class="visually-hidden" role="status" aria-live="polite">{app.paged}</p>
 <OpenedPageCard />
 <PageReader />
 <HostedPageReader />
