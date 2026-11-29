@@ -1,6 +1,7 @@
 import { AccountsClient, AccountsError } from "./accounts";
 import { nextUnseen } from "./activity";
 import { BrokerClient, type BrokerDaemon } from "./broker";
+import { hostNameProblem } from "./host-name";
 import { BUILT_HOST, EXTERNAL, IN_APP, PLACE, type Place } from "./build";
 import { SEAT_MARK } from "./brand";
 import { bridge } from "./device-key";
@@ -1179,10 +1180,17 @@ function isSessionOver(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === "unauthorized";
 }
 
+// Accounts' names win over the broker's, which lag a rename by up to an hour.
+// The epoch keeps a list read before a rename from restoring the old name.
+const accountNames = new Map<string, string>();
+let namesEpoch = 0;
+
+const nameOf = (daemon: BrokerDaemon): string => accountNames.get(daemon.id) ?? daemon.name;
+
 function brokerHost(daemon: BrokerDaemon): Host {
   return {
     id: `${BROKER_PREFIX}${daemon.id}`,
-    label: daemon.name,
+    label: nameOf(daemon),
     address: "through the broker",
     kind: "daemon",
     brokered: { daemonId: daemon.id, substrate: daemon.substrate },
@@ -1202,7 +1210,7 @@ function applyBrokered(daemons: readonly BrokerDaemon[]): void {
   const rows = ordered.map((daemon) => {
     const row = have.get(`${BROKER_PREFIX}${daemon.id}`);
     if (!row) return brokerHost(daemon);
-    row.label = daemon.name;
+    row.label = nameOf(daemon);
     if (row.id !== app.attachedHostId) {
       row.status = brokerStatus(daemon);
       if (daemon.machineKind) row.machineKind = daemon.machineKind;
@@ -1219,8 +1227,17 @@ function applyBrokered(daemons: readonly BrokerDaemon[]): void {
 async function refreshBrokered(): Promise<void> {
   if (!brokerClient || app.accounts.status !== "signed-in") return;
   void refreshHostedPageList();
+  const epoch = namesEpoch;
+  // A failed read of accounts' names keeps the last ones, else the broker's.
+  const named = accountsClient!.daemons().catch(() => null);
   try {
-    applyBrokered(await brokerClient.daemons());
+    const daemons = await brokerClient.daemons();
+    const owned = await named;
+    if (owned && epoch === namesEpoch) {
+      accountNames.clear();
+      for (const each of owned) accountNames.set(each.id, each.name);
+    }
+    applyBrokered(daemons);
     app.accounts.listed = true;
     app.accounts.listError = "";
   } catch (error) {
@@ -1239,6 +1256,8 @@ function endSignIn(message: string): void {
     app.selectedRole = null;
   }
   app.hosts = app.hosts.filter((host) => !host.brokered);
+  accountNames.clear();
+  namesEpoch++;
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
@@ -1420,6 +1439,29 @@ const signOutHooks: (() => Promise<void>)[] = [];
 /** Runs before sign-out, while the session can still speak for the account. */
 export function beforeSignOut(hook: () => Promise<void>): void {
   signOutHooks.push(hook);
+}
+
+/** Renames a machine at accounts for every device. A reason in words, or null. */
+export async function renameHost(host: Host, name: string): Promise<string | null> {
+  if (!accountsClient || !host.brokered) return "Only a machine registered to your account can be renamed here.";
+  const problem = hostNameProblem(name);
+  if (problem) return problem;
+  if (name === host.label) return null;
+  const daemonId = host.brokered.daemonId;
+  try {
+    await accountsClient.renameDaemon(daemonId, name);
+  } catch (error) {
+    if (isSessionOver(error)) {
+      endSignIn("Your sign-in ended. Sign in again.");
+      return "Your sign-in ended, so the name was not changed.";
+    }
+    return accountsFailure(error);
+  }
+  namesEpoch++;
+  accountNames.set(daemonId, name);
+  const row = brokeredHostOf(daemonId);
+  if (row) row.label = name;
+  return null;
 }
 
 /** The listed host of a brokered machine, or undefined before the list has it. */

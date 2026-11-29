@@ -12,6 +12,7 @@
   import InstallCard from "../components/InstallCard.svelte";
   import ConnectionCheck from "../components/ConnectionCheck.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
+  import HostName from "../components/HostName.svelte";
 
   const host = $derived(selectedHost());
   // A machine the broker lists as offline is not a fault, and has its own words when picked.
@@ -85,6 +86,7 @@
     <p class="lede" role="status">Asking the daemon at <code>{host.address}</code> whether it is up.</p>
   {:else if host.brokered && host.status.kind === "unreachable"}
     <h1>{host.label} is offline</h1>
+    {#key host.id}<HostName {host} />{/key}
     <MachineKindPicker {host} />
     <div class="alert" role="alert">
       <p>{host.status.reason} It stays in your list, and it opens once it connects. This list checks again every half minute.</p>
@@ -109,6 +111,7 @@
     {/if}
   {:else}
     <h1>{host.label}</h1>
+    {#if host.brokered}{#key host.id}<HostName {host} />{/key}{/if}
     <MachineKindPicker {host} />
     {#if reconnecting() && host.id === app.attachedHostId}
       {#if running === 0}

@@ -15,6 +15,11 @@ const script = {
   ticket: "wss://broker.example/v1/channel/t_one",
   signedOut: 0,
   tickets: 0,
+  // Accounts' own names, by daemon id. Null makes accounts' list fail.
+  owned: {} as Record<string, string> | null,
+  renameFails: null as Error | null,
+  renamed: [] as [string, string][],
+  ownedGate: null as Promise<void> | null,
 };
 const stored = new Map<string, string>();
 
@@ -45,6 +50,17 @@ vi.mock("./accounts", async (original) => {
       if (script.unlockForbidden) throw new real.AccountsError("forbidden", "this session is not user-verified, so unlock with a passkey", 403);
       script.unlocked.push("session");
       return { token: "unlock-1", expiresIn: 120 };
+    }
+    async daemons() {
+      const owned = script.owned;
+      if (script.ownedGate) await script.ownedGate;
+      if (!owned) throw new real.AccountsError("network", "Accounts could not be reached.", 0);
+      return Object.entries(owned).map(([id, name]) => ({ id, name, substrate: "other", created: "2026-11-01T00:00:00Z" }));
+    }
+    async renameDaemon(id: string, name: string) {
+      if (script.renameFails) throw script.renameFails;
+      script.renamed.push([id, name]);
+      script.owned = { ...script.owned, [id]: name };
     }
     async unlockByPasskey() {
       script.unlocked.push("passkey");
@@ -113,7 +129,7 @@ beforeEach(() => {
   vi.resetModules();
   stored.clear();
   StubSocket.all = [];
-  Object.assign(script, { configured: true, signIn: null, daemons: [], listFails: null, connectFails: null, unlockForbidden: false, unlocked: [], ticket: "wss://broker.example/v1/channel/t_one", signedOut: 0, tickets: 0 });
+  Object.assign(script, { configured: true, signIn: null, daemons: [], listFails: null, connectFails: null, unlockForbidden: false, unlocked: [], ticket: "wss://broker.example/v1/channel/t_one", signedOut: 0, tickets: 0, owned: {}, renameFails: null, renamed: [], ownedGate: null });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -324,5 +340,93 @@ describe("a brokered connection that cannot be opened", () => {
     const row = brokerHosts(mod.app.hosts)[0]!;
     expect(row.status).toMatchObject({ kind: "unreachable", reason: "Offline. It is not connected to the broker." });
     expect(mod.app.accounts.status).toBe("signed-in");
+  });
+});
+
+describe("a machine's name", () => {
+  it("shows accounts' name over the broker's, which lags until the daemon renews", async () => {
+    script.daemons = [mac];
+    script.owned = { [mac.id]: "studio" };
+    const { app, signIn } = await boot();
+    await signIn();
+    expect(brokerHosts(app.hosts).map((host) => host.label)).toEqual(["studio"]);
+  });
+
+  it("falls back to the broker's name when accounts' list cannot be read", async () => {
+    script.daemons = [mac];
+    script.owned = null;
+    const { app, signIn } = await boot();
+    await signIn();
+    expect(brokerHosts(app.hosts).map((host) => host.label)).toEqual(["kai-mac"]);
+    expect(app.accounts.listError).toBe("");
+  });
+
+  it("renames at accounts and shows the new name at once, and on the next refresh", async () => {
+    script.daemons = [mac, server];
+    const { app, signIn, renameHost } = await boot();
+    await signIn();
+    const row = brokerHosts(app.hosts).find((host) => host.label === "kai-server")!;
+    expect(await renameHost(row, "build box")).toBeNull();
+    expect(script.renamed).toEqual([[server.id, "build box"]]);
+    expect(row.label).toBe("build box");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(brokerHosts(app.hosts).map((host) => host.label)).toEqual(["kai-mac", "build box"]);
+  });
+
+  it("picks up a rename made on another device at the next refresh", async () => {
+    script.daemons = [server];
+    const { app, signIn } = await boot();
+    await signIn();
+    script.owned = { [server.id]: "renamed elsewhere" };
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(brokerHosts(app.hosts)[0]?.label).toBe("renamed elsewhere");
+  });
+
+  it("keeps the old name and says why when accounts refuses", async () => {
+    script.daemons = [mac];
+    script.renameFails = new AccountsError("bad_request", "name is longer than 64 characters", 400);
+    const { app, signIn, renameHost } = await boot();
+    await signIn();
+    const row = brokerHosts(app.hosts)[0]!;
+    expect(await renameHost(row, "fine")).toBe("name is longer than 64 characters");
+    expect(row.label).toBe("kai-mac");
+  });
+
+  it("refuses a bad name before asking accounts", async () => {
+    script.daemons = [mac];
+    const { app, signIn, renameHost } = await boot();
+    await signIn();
+    expect(await renameHost(brokerHosts(app.hosts)[0]!, "x".repeat(65))).toMatch(/at most 64/);
+    expect(script.renamed).toEqual([]);
+  });
+
+  it("ends the sign-in when accounts no longer takes the session", async () => {
+    script.daemons = [mac];
+    script.renameFails = new AccountsError("unauthorized", "the access token is not accepted", 401);
+    const { app, signIn, renameHost } = await boot();
+    await signIn();
+    expect(await renameHost(brokerHosts(app.hosts)[0]!, "studio")).toMatch(/sign-in ended/);
+    expect(app.accounts.status).toBe("signed-out");
+  });
+
+  it("does not let a list read before a rename put the old name back", async () => {
+    script.daemons = [mac];
+    const { app, signIn, renameHost } = await boot();
+    await signIn();
+    // The next refresh reads accounts' names, then is held until the rename has landed.
+    let release!: () => void;
+    script.ownedGate = new Promise<void>((resolve) => (release = resolve));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await renameHost(brokerHosts(app.hosts)[0]!, "studio")).toBeNull();
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(brokerHosts(app.hosts)[0]?.label).toBe("studio");
+  });
+});
+
+describe("renaming a host that is not the account's", () => {
+  it("says so, for a direct host", async () => {
+    const { app, renameHost } = await boot();
+    expect(await renameHost(app.hosts[0]!, "studio")).toMatch(/registered to your account/);
   });
 });

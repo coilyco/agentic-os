@@ -17,7 +17,12 @@ The CLI sends `host_name` over the local socket, with a `host_name` member to se
 
 ## In a client
 
-A client renames with `POST /v1/daemons/{id}/name` on accounts, using the access token it already holds. The broker learns the name at the daemon's next renewal, within the hour. So the host list shows accounts' name, from accounts' `GET /v1/daemons` by daemon id, over the broker row's `name`, which makes a rename on the phone show on the Mac after a refresh.
+Pick a machine of the account in the host list, and Rename sits under its heading, online or offline, on the Mac and Android apps alike (COI-3970). It opens a field holding the current name. Save sends `POST /v1/daemons/{id}/name` to accounts with the access token the window already holds, and the heading and the host row change at once. Escape or Cancel closes it and puts focus back on Rename. A plain session may rename, as it may list, so a read-only device can still rename.
+
+* **Refused** - a bad name is caught before accounts is asked (`host-name.ts`, the contract's `host_name`, counted in characters). A refusal from accounts shows its reason under the field, and the field goes back to the old name. A session accounts ends signs the window out.
+* **Which name shows** - each list refresh, every half minute, reads accounts' `GET /v1/daemons` beside the broker's list and shows accounts' name by daemon id. The broker learns a name only at the daemon's next renewal, within the hour, so a rename on the phone shows on the Mac at its next refresh, not an hour later. A list read that started before a rename landed cannot put the old name back. When accounts' list fails, the last names it gave stay, else the broker's.
+* **Not here** - a direct host, reached by its tailnet name, has no account name and no Rename.
+* **Checked** - `app-brokered.test.ts`, and `just aterm-client-drive` at 1280px and 320px against routed accounts and broker with a virtual passkey.
 
 ## For daemon code
 
