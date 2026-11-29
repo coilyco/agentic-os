@@ -47,6 +47,8 @@ const (
 	reasonSessionDescendant = "session_descendant"
 	reasonPeerUnread        = "peer_unread"
 	reasonPasskeyRequired   = "passkey_required"
+	// A personal host's Touch ID did not pass for a mint or revoke (COI-4014).
+	reasonPresenceRefused = "presence_refused"
 	// A remote device cannot open a shell until COI-2488's gating exists.
 	reasonRemoteTerminal = "remote_terminal"
 	// A close refused because the seat's checkouts hold work no remote has.

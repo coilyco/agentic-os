@@ -12,6 +12,9 @@ import (
 // A holder or daemon the tests start is this test binary run again with the
 // verb, since os.Executable is what the daemon launches.
 func TestMain(m *testing.M) {
+	// A real prompt would land on Kai's screen, from a test or a daemon it starts. Tests of
+	// the gate set their own (COI-4014).
+	touchIDGate = func(string) error { return nil }
 	if len(os.Args) > 1 && (os.Args[1] == holdCommand || os.Args[1] == "daemon") {
 		main()
 		os.Exit(0)

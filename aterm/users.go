@@ -54,6 +54,10 @@ type userHost struct {
 	typingStanding func(cl *client) *typingStanding
 	// mayPing says whether a role is a coordinator, the only kind that reaches Kai by push.
 	mayPing func(role string) bool
+	// kind is the host kind, and callers names the processes behind a connection, for the
+	// Touch ID gate on a personal host (COI-4014).
+	kind    func() hostKind
+	callers func(pids []int) string
 }
 
 func (d *daemon) userHost() userHost {
@@ -64,6 +68,8 @@ func (d *daemon) userHost() userHost {
 		typingRefusal:  d.typingRefusal,
 		typingStanding: d.typingStanding,
 		mayPing:        d.mayPing,
+		kind:           d.hostKind,
+		callers:        d.callerNames,
 	}
 }
 
@@ -89,12 +95,15 @@ type localUsers struct {
 	brokerEvent func(waitEvent)
 	// name labels this host in an enrollment push: the Treehouse name, else the host name.
 	name string
+	// presence raises Touch ID on a personal host. A test swaps it.
+	presence func(reason string) error
 }
 
 // newLocalUsers is the unconfigured state a daemon starts in: no stored
 // passkeys, no resume window, no push, and a Serve front refused.
 func newLocalUsers(host userHost) *localUsers {
-	return &localUsers{host: host, passkeys: defaultPasskeys(), resume: newResumeStore()}
+	return &localUsers{host: host, passkeys: defaultPasskeys(), resume: newResumeStore(),
+		presence: func(reason string) error { return touchIDGate(reason) }}
 }
 
 // openLocalUsers reads the stored passkeys and push subscriptions, and applies
