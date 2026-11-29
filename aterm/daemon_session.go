@@ -123,6 +123,8 @@ type ptySession struct {
 	// keeps a mark split across two chunks.
 	promptSeen time.Time
 	promptTail []byte
+	// pasteSince is when this daemon first saw paste turned on, zero for an adopted seat.
+	pasteSince time.Time
 	// cardUp is whether the last chunk left a card up, cardLost when a chunk last took one
 	// off. One screen read cannot say a card closed, so cardReason adds a grace.
 	cardUp   bool
@@ -397,15 +399,20 @@ func (s *ptySession) output(chunk []byte) {
 	s.lastOutput = time.Now()
 	pasteBefore := s.paste
 	degradedBefore := len(s.degraded)
+	pasteSeenBefore := s.pasteSeen
 	s.scanModes(chunk)
+	if !pasteSeenBefore && s.pasteSeen {
+		s.pasteSince = s.lastOutput
+	}
 	promptBefore := s.promptSeen.IsZero()
 	s.scanPrompt(chunk, s.lastOutput)
-	promptShown := promptBefore && !s.promptSeen.IsZero()
 	s.scrollback = append(s.scrollback, chunk...)
 	if s.scr != nil {
 		s.scr.write(chunk)
 		s.noteCard()
+		s.notePromptScreen(s.lastOutput)
 	}
+	promptShown := promptBefore && !s.promptSeen.IsZero()
 	if over := len(s.scrollback) - scrollbackLimit; over > 0 {
 		s.scrollback = append([]byte(nil), s.scrollback[over:]...)
 	}
@@ -439,6 +446,18 @@ func (s *ptySession) noteCard() {
 		s.startupCard = true
 	}
 	s.cardUp = up
+}
+
+// notePromptScreen counts the prompt seen once the screen shows the seat's input box and
+// no card, since a card's options draw a ❯ under a rule too. Caller holds mu.
+func (s *ptySession) notePromptScreen(now time.Time) {
+	mark, ok := promptScreens[s.seat]
+	if !ok || !s.promptSeen.IsZero() || s.cardUp {
+		return
+	}
+	if mark.MatchString(strings.Join(s.scr.text(), "\n")) {
+		s.promptSeen, s.promptTail = now, nil
+	}
 }
 
 func (s *ptySession) scanModes(chunk []byte) { s.modeTracker.scan(chunk) }
@@ -951,12 +970,23 @@ var pasteSeats = map[string]bool{"codex": true, "goose": true}
 // claude drop a paste until then, though paste is on. See docs/aterm-daemon.md.
 var promptMarks = map[string][]byte{"opencode": []byte("Ask anything"), "claude": []byte(`Try "`)}
 
+// promptScreens is a seat's drawn input box, which also counts as its mark. Claude paints
+// `Try "` only some launches, and text typed before its box lands unsent (COI-3966).
+var promptScreens = map[string]*regexp.Regexp{"claude": idleScreens["claude"]}
+
 // promptSettle is the beat after the mark, so the input is mounted.
 const promptSettle = 250 * time.Millisecond
 
 // promptWait is how long a seat waits for its mark before trying anyway, for a version
 // that words it differently or a session adopted long after it. A var, for tests.
 var promptWait = 20 * time.Second
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
 
 // startupDialogReport is how long a startup dialog may stay up before senders are told
 // it, instead of hearing the seat is still starting (COI-3343). A var, for tests.
@@ -976,6 +1006,11 @@ func (s *ptySession) ready(now time.Time) bool {
 	age := now.Sub(s.started)
 	if _, marked := promptMarks[s.seat]; marked {
 		if s.promptSeen.IsZero() {
+			if _, drawn := promptScreens[s.seat]; drawn {
+				// The clock starts once the harness itself turns paste on, since a
+				// launcher's cooked terminal turns Enter into a newline (COI-3966).
+				return s.pasteSeen && now.Sub(later(s.started, s.pasteSince)) > promptWait
+			}
 			return age > promptWait
 		}
 		return now.Sub(s.promptSeen) > promptSettle

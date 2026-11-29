@@ -187,7 +187,7 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
-			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, 3s when absent, and exit 1 on failed"},
+			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
@@ -290,7 +290,7 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	var adopted chan peerMessage
 	if err == nil {
 		adopted = make(chan peerMessage, 1)
-		go func() { adopted <- awaitSession(watch, state, launchWait) }()
+		go func() { adopted <- awaitSession(watch, state, launchWait, sendWaitLimit(opts.Wait)) }()
 	}
 	if launchErr := openRole(target, ""); launchErr != nil {
 		return state, fmt.Errorf("the message waits for %s, but opening it failed: %w", target, launchErr)
@@ -298,11 +298,25 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	if adopted == nil {
 		return state, nil
 	}
+	// --wait counts from when the new instance takes the message, since the launch
+	// itself is bounded by launchWait and would otherwise eat the whole wait (COI-3966).
+	limit := adoptWait
+	if opts.Wait > 0 {
+		limit = launchWait + sendWaitLimit(opts.Wait)
+	}
 	select {
 	case state = <-adopted:
-	case <-time.After(adoptWait):
+	case <-time.After(limit):
 	}
 	return state, nil
+}
+
+// sendWaitLimit is the --wait a sender asked for, held to what the daemon itself waits.
+func sendWaitLimit(wait time.Duration) time.Duration {
+	if wait <= 0 {
+		return 0
+	}
+	return min(wait, maxSendWait)
 }
 
 // openRole is launchRole, replaceable so a test can open the role itself.
@@ -312,10 +326,11 @@ var openRole = launchRole
 // took it. The daemon keeps holding the message for launchWait after this.
 const adoptWait = 45 * time.Second
 
-// awaitSession reads the sessions channel until the daemon hands the message
-// to a session, so the caller learns the new instance's name.
-func awaitSession(watch *conn, state peerMessage, limit time.Duration) peerMessage {
+// awaitSession reads the sessions channel until a session takes the message, so the
+// caller learns its name, and with a wait reads on that long for delivered or failed.
+func awaitSession(watch *conn, state peerMessage, limit, wait time.Duration) peerMessage {
 	_ = watch.raw.SetReadDeadline(time.Now().Add(limit))
+	handed := false
 	for {
 		event, err := watch.read()
 		if err != nil {
@@ -325,8 +340,12 @@ func awaitSession(watch *conn, state peerMessage, limit time.Duration) peerMessa
 			continue
 		}
 		state = *event.Message
-		if state.Session != "" || state.State == "failed" {
+		if finalState(state.State) || (state.Session != "" && wait == 0) {
 			return state
+		}
+		if state.Session != "" && !handed {
+			handed = true
+			_ = watch.raw.SetReadDeadline(time.Now().Add(wait))
 		}
 	}
 }

@@ -47,7 +47,11 @@ func runFakeBox() {
 		rule := strings.Repeat("─", 60)
 		fmt.Printf("%s\r\n❯ %s%s\r\n%s\r\n  auto mode on\r\n", rule, input.String(), placeholder, rule)
 	}
-	draw(` Try "how do I log an error?"`)
+	placeholder := ` Try "how do I log an error?"`
+	if os.Getenv(fakeBoxPlainEnv) != "" {
+		placeholder = ""
+	}
+	draw(placeholder)
 	deafUntil := time.Now().Add(time.Duration(deaf) * time.Millisecond)
 	time.Sleep(time.Duration(lag) * time.Millisecond)
 	reader := bufio.NewReader(os.Stdin)
