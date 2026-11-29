@@ -1638,6 +1638,31 @@ describe("a seat's transcript", () => {
     await expect(refused).rejects.toMatchObject({ reason: "passkey_required" });
     host.close();
   });
+
+  // COI-3988: a read asked between the loss and the welcome never settled, so the
+  // view's poll waited on it forever and showed a stale page until a reload.
+  it("fails a read asked while the link is down, and reads again once it is back", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const { host, socket } = connect();
+      socket.receive(welcome);
+      socket.drop();
+      await expect(host.transcripts!.read("s1")).rejects.toThrow();
+      vi.advanceTimersByTime(1000);
+      const again = StubSocket.last;
+      expect(again).not.toBe(socket);
+      again.receive(welcome);
+      const read = host.transcripts!.read("s1");
+      expect(sent(again, "transcript")).toHaveLength(1);
+      again.receive({ type: "transcript", id: sent(again, "transcript")[0].id, session: "s1", reader: "claude", items: [], cursor: "c" });
+      expect(await read).toMatchObject({ cursor: "c" });
+      host.close();
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("a seat's shared files", () => {

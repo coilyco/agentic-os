@@ -988,6 +988,9 @@ export class DaemonHost implements HostConnection {
 
   /** One request, settled by the reply or the `error` that echoes its id. */
   private exchange(frame: Record<string, unknown>, track?: Set<string>): Promise<Frame> {
+    // Between a loss and the next welcome nothing is sent or queued, so nothing
+    // would settle the call (COI-3988).
+    if (this.answered && !this.open) return Promise.reject(new Error("The host is reconnecting."));
     return new Promise((resolve, reject) => {
       const id = this.request(frame);
       track?.add(id);
