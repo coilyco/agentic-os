@@ -53,6 +53,8 @@ type accessPolicy struct {
 	// remote counts every peer as a remote device, whatever its source address, since a
 	// local process dialing the node's tailnet address would skip the passkey (COI-3498).
 	remote bool
+	// device names the admitted peer for a close line, and may be nil.
+	device func(*http.Request) string
 }
 
 // loopbackPolicy refuses a Host that is not loopback, which is how a rebound
@@ -125,7 +127,11 @@ func (d *daemon) webPeer(r *http.Request, policy accessPolicy) peerStanding {
 	// A proxy's socket is loopback and its pid is the proxy, so the walk below
 	// would call every device behind it a browser on this host.
 	if policy.remote || forwarded(r) {
-		return peerStanding{web: true, remote: true}
+		peer := peerStanding{web: true, remote: true}
+		if policy.device != nil {
+			peer.device = policy.device(r)
+		}
+		return peer
 	}
 	remote, err := net.ResolveTCPAddr("tcp", r.RemoteAddr)
 	if err != nil {
@@ -161,7 +167,7 @@ func (d *daemon) serveClient(w http.ResponseWriter, r *http.Request) {
 }
 
 func newWebsocketConn(ctx context.Context, ws *websocket.Conn) *conn {
-	return &conn{
+	c := &conn{
 		readLine: func() ([]byte, error) {
 			kind, data, err := ws.Read(ctx)
 			if err == nil && kind != websocket.MessageText {
@@ -169,13 +175,24 @@ func newWebsocketConn(ctx context.Context, ws *websocket.Conn) *conn {
 			}
 			return data, err
 		},
-		writeLine: func(line []byte) error {
-			writeCtx, cancel := context.WithTimeout(ctx, clientWriteTimeout)
-			defer cancel()
-			return ws.Write(writeCtx, websocket.MessageText, line)
-		},
 		closer: func() error { return ws.Close(websocket.StatusNormalClosure, "") },
 	}
+	// The library closes the socket when a write's deadline passes, so a failed write
+	// is the daemon's close, and the read that ends next is not the client's.
+	c.writeLine = func(line []byte) error {
+		writeCtx, cancel := context.WithTimeout(ctx, clientWriteTimeout)
+		defer cancel()
+		err := ws.Write(writeCtx, websocket.MessageText, line)
+		switch {
+		case err == nil:
+		case errors.Is(err, context.DeadlineExceeded):
+			c.markCause(fmt.Sprintf("a write did not finish within %s", clientWriteTimeout))
+		case ctx.Err() == nil:
+			c.markCause("a write failed: " + err.Error())
+		}
+		return err
+	}
+	return c
 }
 
 // listenWebsocket serves until the returned server is closed. A port already
