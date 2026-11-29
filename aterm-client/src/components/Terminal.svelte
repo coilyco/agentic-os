@@ -359,7 +359,7 @@
     const onPin = () => (pinned = atBottom());
     host.addEventListener("scroll", onPin);
     const grown = new ResizeObserver(() => {
-      if (wrapping && pinned) host.scrollTop = lastTop();
+      if (host && wrapping && pinned) host.scrollTop = lastTop();
     });
     const drawn = host.querySelector(".xterm-screen");
     if (drawn) grown.observe(drawn);

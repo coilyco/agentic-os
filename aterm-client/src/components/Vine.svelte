@@ -46,8 +46,9 @@
   }
   @keyframes grow { to { stroke-dashoffset: 0; } }
   @keyframes bud { to { opacity: 0.9; } }
-  /* Desktop only until a phone sample is approved (COI-3898). */
-  @media (max-width: 720px) {
+  /* Desktop only until a phone sample is approved (COI-3898). Width alone let a phone held
+     on its side through, so a touch screen shows none at any width. */
+  @media (max-width: 720px), (pointer: coarse) {
     .vine { display: none; }
   }
 </style>

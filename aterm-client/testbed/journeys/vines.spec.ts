@@ -49,8 +49,11 @@ test.describe("on a desktop", () => {
 test.describe("on a phone", () => {
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "the phone layout"));
 
-  test("no vine shows until a phone sample is approved", async ({ bed }) => {
+  test("no vine shows until a phone sample is approved, held either way", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     for (const vine of await vines(bed).all()) await expect(vine).toBeHidden();
+    // On its side a phone is wider than the phone breakpoint, and still a phone.
+    await bed.page.setViewportSize({ width: 844, height: 390 });
+    for (const vine of await vines(bed).all()) await expect(vine, "a phone on its side").toBeHidden();
   });
 });
