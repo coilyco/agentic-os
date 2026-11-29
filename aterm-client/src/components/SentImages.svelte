@@ -4,6 +4,7 @@
   import type { MediaItem } from "../lib/media";
   import type { ImageChannel, MediaChannel } from "../lib/protocol";
   import { fileName, hostThumb, localCopy } from "../lib/sent-images";
+  import { toBody } from "../lib/to-body";
 
   // The pictures of one sent message: this device's copy at once, else the host's thumbnail (COI-3800).
   let { paths, sessionId, channel }: { paths: string[]; sessionId: string; channel: ImageChannel | undefined } = $props();
@@ -48,14 +49,6 @@
   // Full size is this device's copy when it has one, and the host's whole file otherwise.
   let viewing = $state<string | undefined>();
   const items = $derived<MediaItem[]>(paths.map((path) => ({ id: path, session: sessionId, name: fileName(path), mime: "image/*", kind: "image", size: localCopy(path)?.size ?? 0 })));
-  // The transcript is its own stacking context, so a viewer left inside it sits under the seat's header.
-  // Moving a node drops the focus the viewer gave its Close button, so it is given back.
-  function toBody(node: HTMLElement): () => void {
-    document.body.append(node);
-    queueMicrotask(() => node.querySelector<HTMLElement>(".close")?.focus());
-    return () => node.remove();
-  }
-
   const full: MediaChannel = {
     read: async (item) => {
       const mine = localCopy(item.id);

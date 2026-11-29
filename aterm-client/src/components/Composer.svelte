@@ -7,7 +7,10 @@
   import { keepOnly, loadSendImages, saveSendImages } from "../lib/history-images";
   import { ESCAPE, HOLD_MS, INTERRUPT, showStop } from "../lib/stop";
   import { findMention, insertMention, mentionMatches } from "../lib/mentions";
-  import type { HostConnection, Session } from "../lib/protocol";
+  import type { HostConnection, MediaChannel, Session } from "../lib/protocol";
+  import type { MediaItem } from "../lib/media";
+  import { toBody } from "../lib/to-body";
+  import MediaViewer from "./MediaViewer.svelte";
   import Unlock from "./Unlock.svelte";
   import BangHint from "./BangHint.svelte";
   import { seatHint, startsWithBang } from "../lib/bang";
@@ -274,6 +277,17 @@
     if (shrunk.length) imageInfo = `Shrunk to fit the ${formatSize(limit)} limit. ${shrunk.join(". ")}.`;
     if (ready.length) status = `Added ${ready.length === 1 ? "an image" : `${ready.length} images`}. ${chips.length} waiting.`;
   }
+
+  // A pending image opens in the media viewer from this device's own file, and the chips stay as they are (COI-4009).
+  let previewing = $state<string | null>(null);
+  const previewItems = $derived<MediaItem[]>(chips.map((chip, index) => ({ id: String(chip.id), session: session.id, name: `Image ${index + 1}`, mime: chip.file.type, kind: "image", size: chip.file.size })));
+  const pendingFiles: MediaChannel = {
+    read: async (item) => {
+      const chip = chips.find((each) => String(each.id) === item.id);
+      if (!chip) throw new Error("This image is no longer waiting to send.");
+      return chip.file;
+    },
+  };
 
   function removeChip(id: number): void {
     if (uploading) return;
@@ -631,8 +645,10 @@
         <ul class="chips" aria-label="Images to send">
           {#each chips as chip, index (chip.id)}
             <li class="chip">
-              <img src={chip.url} alt="" />
-              <span class="chip-label">{chipLabel(index, chip.file.size)}</span>
+              <button class="chip-open" type="button" aria-label={`Preview image ${index + 1}`} onclick={() => (previewing = String(chip.id))}>
+                <img src={chip.url} alt="" />
+                <span class="chip-label">{chipLabel(index, chip.file.size)}</span>
+              </button>
               <button class="chip-remove" type="button" aria-label={`Remove image ${index + 1}`} disabled={uploading !== null} onmousedown={keepFocus} onclick={() => removeChip(chip.id)}>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
               </button>
@@ -640,6 +656,11 @@
           {/each}
         </ul>
       {/if}
+    </div>
+  {/if}
+  {#if previewing !== null}
+    <div {@attach toBody}>
+      <MediaViewer channel={pendingFiles} items={previewItems} startId={previewing} seat="you" label="Image waiting to send" closeOutside onclose={() => (previewing = null)} onseen={() => {}} />
     </div>
   {/if}
   {#if dialogOpen && (text.trim() || chips.length)}
@@ -763,7 +784,8 @@
   .add-image { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--control-line); border-radius: 10px; background: var(--terminal); color: var(--text-soft); cursor: pointer; }
   .add-image:hover:not(:disabled) { color: var(--text); border-color: var(--brand); }
   .add-image.listening, .add-image.listening:hover:not(:disabled) { color: var(--brand-ink); background: var(--brand); border-color: var(--brand); }
-  .add-image:focus-visible, .chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .add-image:focus-visible, .chip-remove:focus-visible, .chip-open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .chip-open { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
   .attachments { flex: 0 0 100%; min-width: 0; }
   .hold { flex: 0 0 100%; margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
   .image-note { margin: 0 0 8px; font-size: 14px; line-height: 1.4; color: var(--text-soft); }
@@ -823,11 +845,12 @@
   @media (max-width: 720px) {
     .composer { gap: 8px; padding: 6px 8px; }
     /* Thumbnails only, so four images cost one row. The label stays for a screen reader. */
-    .chips { gap: 12px; padding-top: 6px; }
+    .chips { gap: 16px; padding-top: 10px; }
     .chip { position: relative; padding: 0; border: 0; background: none; }
     .chip img { width: 56px; height: 56px; }
     .chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .chip-remove { position: absolute; top: -6px; right: -6px; width: 28px; height: 28px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--surface); color: var(--text); }
+    /* Out at the corner, so its 44px hit area stops short of the thumbnail's middle, which opens the preview (COI-4009). */
+    .chip-remove { position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--surface); color: var(--text); }
     .chip-remove::after { content: ""; position: absolute; inset: -8px; }
     textarea { padding: 9px 12px; max-height: 112px; }
   }
