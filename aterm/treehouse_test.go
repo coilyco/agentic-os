@@ -45,6 +45,8 @@ type fakeAccounts struct {
 	provisionRefuse int
 	claims          []string
 	boundKey        string
+	// name is the host name accounts holds, which every certificate carries.
+	name string
 }
 
 func newFakeAccounts(t *testing.T) *fakeAccounts {
@@ -53,7 +55,7 @@ func newFakeAccounts(t *testing.T) *fakeAccounts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &fakeAccounts{key: key, kid: "k1", codes: map[string]bool{}}
+	a := &fakeAccounts{key: key, kid: "k1", codes: map[string]bool{}, name: "test"}
 	a.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		down := a.down
@@ -67,6 +69,9 @@ func newFakeAccounts(t *testing.T) *fakeAccounts {
 			return
 		case "/v1/daemons/provision":
 			a.handleProvision(w, r)
+			return
+		case "/v1/daemons/name":
+			a.handleName(w, r)
 			return
 		case "/v1/pages/token":
 			a.handlePagesToken(w, r)
@@ -191,6 +196,30 @@ func (a *fakeAccounts) handleRenew(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(certReply{DaemonID: testDaemonID, Cert: a.daemonCert(jkt, time.Hour), ExpiresIn: 3600})
 }
 
+// handleName reads or sets the host name on a renewal's proof, and answers with a fresh
+// certificate carrying it, as accounts does (COI-3957).
+func (a *fakeAccounts) handleName(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Cert, Proof string
+		Name        *string
+	}
+	if err := decodeStrict(r, &req); err != nil || (req.Name != nil && checkHostName(*req.Name) != nil) {
+		http.Error(w, `{"error":"bad_request"}`, http.StatusBadRequest)
+		return
+	}
+	jkt, ok := provenJkt(req.Cert, req.Proof)
+	if !ok {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+	a.mu.Lock()
+	if req.Name != nil {
+		a.name = *req.Name
+	}
+	a.mu.Unlock()
+	_ = json.NewEncoder(w).Encode(certReply{DaemonID: testDaemonID, Cert: a.daemonCert(jkt, time.Hour), ExpiresIn: 3600})
+}
+
 // provenJkt checks a daemon proof as accounts does: signed by the key the certificate
 // names, aimed at accounts, fresh, with a jti. It returns that key's thumbprint.
 func provenJkt(certText, proofText string) (string, bool) {
@@ -247,9 +276,12 @@ func signWith(t *testing.T, key *ecdsa.PrivateKey, header, claims map[string]any
 // daemonCert is a daemon certificate accounts would issue, bound to jkt, living for life.
 func (a *fakeAccounts) daemonCert(jkt string, life time.Duration) string {
 	now := time.Now()
+	a.mu.Lock()
+	name := a.name
+	a.mu.Unlock()
 	return signRaw(a.key, map[string]any{"alg": "ES256", "typ": "treehouse.token.daemon.v1", "kid": a.kid}, map[string]any{
 		"iss": a.server.URL, "use": "daemon", "sub": testDaemonID, "aud": "treehouse-broker", "acct": testOwner,
-		"cnf": map[string]string{"jkt": jkt}, "name": "test", "substrate": "other",
+		"cnf": map[string]string{"jkt": jkt}, "name": name, "substrate": "other",
 		"iat": now.Add(-time.Minute).Unix(), "exp": now.Add(life).Unix(), "jti": fmt.Sprintf("cert-%d", now.UnixNano()),
 	})
 }

@@ -6,6 +6,8 @@ Every host carries a kind, `personal`, `ephemeral` or `durable` (COI-3767). The 
 * **ephemeral** - a batch machine that ends when its work is done.
 * **durable** - an always-on server, the only kind that hosts native Treehouse Artifacts (COI-3756).
 
+A host's display name is a separate fact, kept by Treehouse accounts: [host name](host-name.md).
+
 ## What the daemon does
 
 **A host never told its kind is `personal`.** The daemon keeps the kind in `host.json` beside the session ledger (`~/.local/state/aterm/host.json`, or beside `ATERM_STATE_DIR`). A missing, unreadable or unknown file reads as `personal` and logs why. No host name is special. A server is durable only because someone set it.
