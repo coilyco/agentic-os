@@ -1084,13 +1084,13 @@ describe("the device key", () => {
     expect(invoke.mock.calls[0]![0]).toBe("plugin:devicekey|status");
     socket.receive({ type: "device_enroll_challenge", id: lastSent(socket).id, challenge: "CHAL" });
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_enroll_finish"));
-    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|enroll", { challenge: "CHAL" });
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|enroll", { challenge: "CHAL", label: "address:ws://stub" });
     expect(lastSent(socket)).toMatchObject({ public_key: "PUB", attestation: ["LEAF", "INTERMEDIATE", "ROOT"] });
     socket.receive({ type: "device_enrolled", id: lastSent(socket).id, key_id: "k1" });
     await vi.waitFor(() => expect(lastSent(socket)).toMatchObject({ type: "device_assert_begin", key_id: "k1" }));
     socket.receive({ type: "device_assert_challenge", id: lastSent(socket).id, challenge: "CHAL2" });
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_finish"));
-    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL2", prompt: "Unlock Treehouse to type" });
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL2", prompt: "Unlock Treehouse to type", label: "address:ws://stub" });
     socket.receive({ type: "device_asserted", id: lastSent(socket).id });
     await expect(done).resolves.toBeUndefined();
     host.close();
@@ -1148,10 +1148,27 @@ describe("the device key", () => {
     await vi.waitFor(() => expect(lastSent(socket)).toMatchObject({ type: "device_assert_begin", key_id: "k1" }));
     socket.receive({ type: "device_assert_challenge", id: lastSent(socket).id, challenge: "CHAL" });
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_finish"));
-    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL", prompt: "Unlock Treehouse to type" });
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL", prompt: "Unlock Treehouse to type", label: "address:ws://stub" });
     expect(lastSent(socket)).toMatchObject({ key_id: "k1", signature: "SIG" });
     socket.receive({ type: "device_asserted", id: lastSent(socket).id });
     await expect(done).resolves.toBeUndefined();
+    host.close();
+  });
+
+  it("picks the phone's key by the store the welcome names, so a second host's enroll leaves this one's alone", async () => {
+    const invoke = plugin({ status: { enrolled: true, key_id: "k1", biometric: "ready" } });
+    const { host, socket } = connect();
+    socket.receive({ ...FEATURES, device_key_domain: "D1", typing: { ...LOCKED, device_key: "enrolled" } });
+    const done = host.deviceKey!.assert();
+    await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_begin"));
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|status", { label: "domain:D1" });
+    socket.receive({ type: "device_assert_challenge", id: lastSent(socket).id, challenge: "CHAL" });
+    await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_finish"));
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL", prompt: "Unlock Treehouse to type", label: "domain:D1" });
+    socket.receive({ type: "device_asserted", id: lastSent(socket).id });
+    await expect(done).resolves.toBeUndefined();
+    await host.deviceKey!.status();
+    expect(invoke).toHaveBeenLastCalledWith("plugin:devicekey|status", { label: "domain:D1" });
     host.close();
   });
 

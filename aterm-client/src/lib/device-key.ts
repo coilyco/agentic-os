@@ -109,16 +109,17 @@ async function call(invoke: Invoke, command: string, args?: Record<string, unkno
   }
 }
 
-export async function keyStatus(invoke: Invoke): Promise<KeyStatus> {
-  return parseStatus(await call(invoke, "status"));
+// `label` picks which of the phone's keys a call reads or makes (COI-4006).
+export async function keyStatus(invoke: Invoke, label: string): Promise<KeyStatus> {
+  return parseStatus(await call(invoke, "status", { label }));
 }
 
-export async function enrollKey(invoke: Invoke, challenge: string): Promise<EnrolledKey> {
-  return parseEnrolled(await call(invoke, "enroll", { challenge }));
+export async function enrollKey(invoke: Invoke, challenge: string, label: string): Promise<EnrolledKey> {
+  return parseEnrolled(await call(invoke, "enroll", { challenge, label }));
 }
 
-export async function signChallenge(invoke: Invoke, challenge: string, prompt: string): Promise<Signed> {
-  return parseSigned(await call(invoke, "sign", { challenge, prompt }));
+export async function signChallenge(invoke: Invoke, challenge: string, prompt: string, label: string): Promise<Signed> {
+  return parseSigned(await call(invoke, "sign", { challenge, prompt, label }));
 }
 
 /** A phone that can ask may enroll. One that cannot would only waste the code. */

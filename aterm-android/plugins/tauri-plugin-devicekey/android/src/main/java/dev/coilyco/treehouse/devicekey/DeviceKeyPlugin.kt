@@ -10,15 +10,23 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.Plugin
 import org.json.JSONObject
 
+// `label` names the trust domain whose key a call reads or makes (COI-4006).
+@InvokeArg
+class LabelArgs {
+    var label: String? = null
+}
+
 @InvokeArg
 class EnrollArgs {
     var challenge: String? = null
+    var label: String? = null
 }
 
 @InvokeArg
 class SignArgs {
     var challenge: String? = null
     var prompt: String? = null
+    var label: String? = null
 }
 
 /** The page-facing commands. The Rust types in models.rs pin their shapes. */
@@ -29,7 +37,7 @@ class DeviceKeyPlugin(activity: Activity) : Plugin(activity) {
 
     @Command
     fun status(invoke: Invoke) = guarded(invoke) {
-        val status = store.status()
+        val status = store.status(invoke.parseArgs(LabelArgs::class.java).label)
         invoke.resolve(JSObject().apply {
             put("enrolled", status.enrolled)
             put("key_id", status.keyId ?: JSONObject.NULL)
@@ -39,8 +47,8 @@ class DeviceKeyPlugin(activity: Activity) : Plugin(activity) {
 
     @Command
     fun enroll(invoke: Invoke) = guarded(invoke) {
-        val challenge = DeviceKeyCodec.decodeChallenge(invoke.parseArgs(EnrollArgs::class.java).challenge)
-        val key = store.enroll(challenge)
+        val args = invoke.parseArgs(EnrollArgs::class.java)
+        val key = store.enroll(DeviceKeyCodec.decodeChallenge(args.challenge), args.label)
         invoke.resolve(JSObject().apply {
             put("key_id", key.keyId)
             put("public_key", key.publicKey)
@@ -52,7 +60,7 @@ class DeviceKeyPlugin(activity: Activity) : Plugin(activity) {
     fun sign(invoke: Invoke) = guarded(invoke) {
         val args = invoke.parseArgs(SignArgs::class.java)
         val message = DeviceKeyCodec.assertionMessage(DeviceKeyCodec.decodeChallenge(args.challenge))
-        val (signature, keyId) = store.signatureForPrompt()
+        val (signature, keyId) = store.signatureForPrompt(args.label)
         val title = args.prompt?.trim()?.take(64)?.takeIf { it.isNotEmpty() } ?: "Unlock Treehouse typing"
         prompt.sign(
             signature, message, title,
@@ -68,7 +76,7 @@ class DeviceKeyPlugin(activity: Activity) : Plugin(activity) {
 
     @Command
     fun forget(invoke: Invoke) = guarded(invoke) {
-        store.forget()
+        store.forget(invoke.parseArgs(LabelArgs::class.java).label)
         invoke.resolve()
     }
 

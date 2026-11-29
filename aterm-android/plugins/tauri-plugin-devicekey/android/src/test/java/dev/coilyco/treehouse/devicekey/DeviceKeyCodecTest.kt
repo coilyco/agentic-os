@@ -77,4 +77,17 @@ class DeviceKeyCodecTest {
         )
         for ((error, code) in cases) assertEquals("error $error", code, BiometricErrors.codeFor(error))
     }
+
+    @Test
+    fun aliasKeepsOneKeyPerDomainAndTheOldOneForNoLabel() {
+        val base = "dev.coilyco.treehouse.devicekey"
+        assertEquals(base, DeviceKeyCodec.alias(base, null))
+        assertEquals(base, DeviceKeyCodec.alias(base, "  "))
+        val primary = DeviceKeyCodec.alias(base, "domain:abc")
+        assertEquals(primary, DeviceKeyCodec.alias(base, " domain:abc "))
+        assertTrue(primary.startsWith("$base.domain."))
+        assertEquals("$base.domain.".length + 22, primary.length)
+        assertFalse(primary == DeviceKeyCodec.alias(base, "domain:xyz"))
+        assertFalse(primary == DeviceKeyCodec.alias(base, "address:wss://abc"))
+    }
 }

@@ -34,10 +34,18 @@ pub struct Signed {
   pub signature: String,
 }
 
+/// `label` names the trust domain whose key a call reads or makes (COI-4006).
+#[cfg(mobile)]
+#[derive(Debug, Serialize)]
+pub(crate) struct LabelArgs {
+  pub label: Option<String>,
+}
+
 #[cfg(mobile)]
 #[derive(Debug, Serialize)]
 pub(crate) struct EnrollArgs {
   pub challenge: String,
+  pub label: Option<String>,
 }
 
 #[cfg(mobile)]
@@ -45,6 +53,7 @@ pub(crate) struct EnrollArgs {
 pub(crate) struct SignArgs {
   pub challenge: String,
   pub prompt: Option<String>,
+  pub label: Option<String>,
 }
 
 #[cfg(test)]

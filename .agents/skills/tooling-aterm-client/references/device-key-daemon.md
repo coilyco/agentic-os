@@ -11,6 +11,7 @@ The app types with a key held in the phone's hardware, not a WebAuthn passkey (C
 * `device_assert_begin {key_id}` answers `device_assert_challenge {challenge}`. A key not enrolled here is the error reason `device_key_unknown`.
 * `device_assert_finish {key_id, signature}` answers `device_asserted`, then a `typing` push. The signature is ECDSA P-256 SHA-256 in DER over `"aterm-device-assert-v1" || 0x00 || challenge`. A new connection starts locked and asserts again unless it presents a [resume proof](resume.md).
 * `welcome` lists `device-key`, and `typing.device_key` is `enrolled` or `unenrolled`.
+* A web `welcome` carries `device_key_domain`, a hash of the store's id that a follower reads from its primary's published store. The phone keeps one key per domain, so enrolling against a second store leaves the first one's key alone (COI-4006). A primary mints the id on the first welcome, and a follower that has read nothing names none.
 
 **Enrollment verifies the attestation instead of trusting it.** The chain must lead to one of the two roots Google publishes at android.googleapis.com/attestation/root, pinned in `devicekey_roots.go`. The leaf's attestation challenge must equal the issued one, its public key must equal `public_key`, both security levels must be TrustedEnvironment or StrongBox, and the hardware list must say EC, P-256, sign, a nonzero `userAuthType`, with `noAuthRequired` absent from both lists. Software-only attestation is refused. Google's attestation revocation list is not checked.
 

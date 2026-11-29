@@ -22,6 +22,8 @@ type userManagement interface {
 	// Standing is whether a passkey and a device key are enrolled, for the
 	// welcome and the typing frame.
 	Standing(cl *client) (passkey, deviceKey string)
+	// DeviceKeyDomain names the store a device key lands in, for the welcome.
+	DeviceKeyDomain() string
 	// Challenge is the unlock offer a brokered channel's welcome carries, nil for any
 	// other connection.
 	Challenge(cl *client) *unlockOffer
@@ -159,6 +161,8 @@ func (u *localUsers) Standing(cl *client) (passkey, deviceKey string) {
 	}
 	return passkey, deviceKey
 }
+
+func (u *localUsers) DeviceKeyDomain() string { return u.passkeys.deviceKeyDomain() }
 
 func (u *localUsers) Challenge(cl *client) *unlockOffer {
 	if !cl.brokered || u.brokered == nil {
