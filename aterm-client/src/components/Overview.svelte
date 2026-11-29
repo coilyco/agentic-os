@@ -5,7 +5,7 @@
   import Creature from "./Creature.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, dismissDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { deadDetail } from "../lib/dead-seats";
   import { pageRows } from "../lib/artifact-pages";
   import { ageText } from "../lib/age";
@@ -26,6 +26,7 @@
   const running = $derived(splitSessions(app.sessions).running.length);
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
   const canReopen = $derived(!!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting());
+  const canDismiss = $derived(!!app.connection?.dismissSeat && app.connection.canDismiss === true && app.typing.allowed && !reconnecting());
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -137,6 +138,7 @@
               </span>
             </span>
             {#if canReopen}<button type="button" class="show" aria-label={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}>Reopen</button>{/if}
+            {#if canDismiss}<button type="button" class="show" aria-label={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "overview-title")}>Close</button>{/if}
           </li>
         {/each}
       </ul>

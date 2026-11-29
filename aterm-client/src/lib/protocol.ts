@@ -222,6 +222,9 @@ export type HostEvent =
   | { type: "seat_close_refused"; session: string; text: string; unpushed?: boolean }
   | { type: "seat_reopened"; session: string; role: string }
   | { type: "seat_reopen_refused"; session: string; text: string }
+  // A dead seat taken off the list for good, or refused (COI-4008).
+  | { type: "seat_dismissed"; session: string }
+  | { type: "seat_dismiss_refused"; session: string; text: string }
   // A reload asked for, done, or refused, in the daemon's words (COI-3787).
   | { type: "seat_reload"; session: string; state: ReloadState; text: string }
   | { type: "launch"; role: string; state: LaunchState; text: string }
@@ -434,6 +437,10 @@ export interface HostConnection {
   mergePins?(pins: Pins): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
+  /** The daemon answers `dismiss`, COI-4018. */
+  readonly canDismiss?: boolean;
+  /** Takes a dead seat off the Dead list. `aterm resume` can still resume it. */
+  dismissSeat?(session: string, ref: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */
   reloadSeat?(session: string, ref: string): void;
   attach(sessionId: string, rows: number, cols: number): void;
