@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -189,5 +191,94 @@ func TestAPasskeyEnrolledOnOneDaemonUnlocksAReplicaOverTheProtocol(t *testing.T)
 	nextFrame(t, terminal, "welcome")
 	if reply, err := terminal.request(frame{Type: "passkey_mint"}); err == nil || reply.Type == "passkey_minted" {
 		t.Fatalf("a replica must not mint a code: %+v, %v", reply, err)
+	}
+}
+
+func TestAnSSMFollowerCopiesTheParameterAndHonorsNothingOnceItIsGone(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "state", "passkeys-followed.json")
+	published, _ := json.Marshal(&passkeyUser{ID: []byte("kai"), DeviceKeys: []deviceKey{{KeyID: "phone", PublicKey: []byte{1}, Level: "strongbox"}}})
+	value, fail := published, error(nil)
+	saved := getSSM
+	getSSM = func(name string) ([]byte, error) {
+		if name != passkeysSSMName {
+			t.Errorf("read %s, want %s", name, passkeysSSMName)
+		}
+		return value, fail
+	}
+	t.Cleanup(func() { getSSM = saved })
+
+	if err := refreshFollowed(passkeysSSMName, file); err != nil {
+		t.Fatal(err)
+	}
+	store, err := newFollowingStore(file, passkeyRPID, []string{passkeyOrigin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.deviceKeyEnrolled() {
+		t.Fatal("the follower does not hold the published device key")
+	}
+	if _, _, err := store.mintCode(); !errors.Is(err, errFollowing) {
+		t.Errorf("a follower minted a code: %v", err)
+	}
+
+	fail = errors.New("the AWS session expired")
+	if err := refreshFollowed(passkeysSSMName, file); err == nil {
+		t.Error("a failed read reported success")
+	}
+	if !store.deviceKeyEnrolled() {
+		t.Error("a failed read dropped what the follower held")
+	}
+
+	fail = errParameterNotFound
+	if err := refreshFollowed(passkeysSSMName, file); !errors.Is(err, errParameterNotFound) {
+		t.Errorf("err %v, want not found", err)
+	}
+	if store.deviceKeyEnrolled() {
+		t.Error("a parameter that is gone still unlocks the follower")
+	}
+}
+
+func TestAnSSMFollowerLeavesAnUnchangedCopyAlone(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "passkeys-followed.json")
+	saved := getSSM
+	getSSM = func(string) ([]byte, error) { return []byte(`{"id":"a2Fp"}`), nil }
+	t.Cleanup(func() { getSSM = saved })
+	if err := refreshFollowed(passkeysSSMName, file); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(file, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := refreshFollowed(passkeysSSMName, file); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().Equal(old) || info.Mode().Perm() != 0o600 {
+		t.Errorf("an unchanged parameter rewrote the copy: %v %v", info.ModTime(), info.Mode())
+	}
+}
+
+func TestAnSSMFollowerWarnsOnceWhenItsReadsStayFailing(t *testing.T) {
+	var logged []string
+	w := ssmFollowWatch{name: passkeysSSMName, logf: func(format string, args ...any) {
+		logged = append(logged, fmt.Sprintf(format, args...))
+	}}
+	start := time.Now()
+	expired := errors.New("the SSO session expired")
+	for minute := 0; minute <= 20; minute++ {
+		w.report(expired, start.Add(time.Duration(minute)*time.Minute))
+	}
+	if len(logged) != 2 || !strings.HasPrefix(logged[1], "WARNING") || !strings.Contains(logged[1], "15m") {
+		t.Fatalf("want one failure line and one stale warning at 15m, got %q", logged)
+	}
+	w.report(nil, start.Add(21*time.Minute))
+	w.report(errParameterNotFound, start.Add(22*time.Minute))
+	w.report(errParameterNotFound, start.Add(60*time.Minute))
+	if len(logged) != 4 || !strings.Contains(logged[3], "no passkey is honored") {
+		t.Errorf("want a recovery line and one not-found line, got %q", logged[2:])
 	}
 }
