@@ -44,6 +44,20 @@ VIEWPORTS = {
 }
 # A drop, then the link back as it was. `switch` strands every open connection silently.
 DROPS = {"outage-10": 10, "outage-30": 30, "outage-60": 60, "switch": 0, "switch-reset": 0}
+# Same LAN, clean link: the phone stops reading for a few seconds (Wi-Fi power save, a
+# screen-off moment) while a busy seat streams to it (COI-3981).
+STALLS = {"lan-stall-3": 3, "lan-stall-6": 6, "lan-stall-12": 12}
+# A working seat redraws constantly. Bytes a second the Busy seat prints.
+BUSY_BPS = 100_000
+# A clean link left alone, watched for any moment the page reads as not connected.
+SOAKS = {"lan-soak": 360}
+# The attached host on a clean link, and a second host that discovery lists behind a bad
+# one, as the Mac lists kai-server over a relay (COI-3981). The soak runs on top.
+SECOND = {
+    "two-hosts-slow": Condition("two-hosts-slow", latency_ms=1500, jitter_ms=500),
+    "two-hosts-lossy": Condition("two-hosts-lossy", latency_ms=300, jitter_ms=100, loss=0.15),
+    "two-hosts-dead": Condition("two-hosts-dead"),
+}
 BROKEN = r"/reconnecting|stopped answering|not answering|is unreachable/i"
 FALSE_UNSENT = "Not in the transcript yet"
 # Reported bugs the harness reproduces: red until fixed, never failing a clean run.
@@ -64,6 +78,7 @@ class SeatSpec:
 
 
 SEATS = [SeatSpec("badnet-alpha", "Alpha"), SeatSpec("badnet-beta", "Beta"), SeatSpec("badnet-cards", "Cards")]
+BUSY = SeatSpec("badnet-busy", "Busy")
 
 
 class Rig:
@@ -117,13 +132,17 @@ class Rig:
         path = self.dir / "picks.log"
         return path.read_text().split() if path.exists() else []
 
-    def spawn(self) -> None:
+    def spawn(self, busy: bool = False) -> None:
         seat_env = [f"{k}={v}" for k, v in self.env.items()] + [
             f"ATERM_DAEMON_SOCKET={self.sock}", f"CLAUDE_CONFIG_DIR={self.claude}",
             f"PATH={self.aterm.parent}:{self.env.get('PATH', '')}",
         ]
-        for seat in SEATS:
-            if seat.identity == "Cards":
+        for seat in [*SEATS, *([BUSY] if busy else [])]:
+            if seat is BUSY:
+                chunk = BUSY_BPS // 20
+                script = f'printf \'Busy seat\\r\\nTry "\\r\\n\'; while :; do head -c {chunk * 3 // 4} /dev/urandom | base64 | tr -d "\\n" | fold -w 90; sleep 0.05; done'
+                argv = ["/bin/sh", "-c", script]
+            elif seat.identity == "Cards":
                 script = f'printf \'Try "\\r\\n\'; while :; do p=$(aterm ask --header Badnet "Pick one" red green blue) && echo "$p" >> {self.dir}/picks.log && echo "picked $p"; sleep 1; done'
                 argv = ["/bin/sh", "-c", script]
             else:
@@ -151,7 +170,7 @@ class Rig:
 
     def stop(self) -> None:
         try:
-            self.frames(*({"type": "close", "id": s.session, "target": s.session, "force": True} for s in SEATS))
+            self.frames(*({"type": "close", "id": s.session, "target": s.session, "force": True} for s in [*SEATS, BUSY]))
         except OSError:
             pass
         self.proc.terminate()
@@ -458,6 +477,77 @@ class Journeys:
         )
 
 
+def stall_journey(j: "Journeys", seconds: int, cap: float) -> None:
+    """Busy seat on screen, then the phone stops reading for `seconds`, then reads again."""
+    mark, b0, _ = j.begin()
+    sockets0, closes0 = len(j.wire.sockets), len(j.link.closes)
+    try:
+        j.switch_to("Busy")
+    except Exception as err:  # noqa: BLE001 - a journey that throws is a result
+        j.record(f"stall-{seconds}", False, None, mark, b0, why=str(err).splitlines()[0])
+        return
+    time.sleep(3)
+    began = time.monotonic()
+    j.wire.sockets.append(f"{began - j.wire.t0:.1f}s phone stops reading")
+    j.link.stall()
+    time.sleep(seconds)
+    j.link.restore()
+    up = time.monotonic()
+    j.wire.sockets.append(f"{up - j.wire.t0:.1f}s phone reads again")
+    broken = j.wait(lambda: not j.connected(), 6)
+    back = j.wait(j.connected, cap)
+    time.sleep(2)
+    closes = [(round(at - began, 1), who) for at, who in j.link.closes[closes0:]]
+    j.record(
+        f"stall-{seconds}", broken is None and not any(who.startswith("daemon") for _, who in closes), back, mark, b0,
+        stall_seconds=seconds, busy_bps=BUSY_BPS, closed=closes,
+        daemon_closed=any(who.startswith("daemon") for _, who in closes),
+        disconnect_shown=broken is not None, connected_again=None if back is None else round(time.monotonic() - up - 2, 1),
+        sockets=j.wire.sockets[sockets0:],
+    )
+
+
+def soak_journey(j: "Journeys", seconds: int) -> None:
+    """Nothing touched for `seconds`: every flip away from connected, with its time."""
+    mark, b0, t0 = j.begin()
+    sockets0, closes0 = len(j.wire.sockets), len(j.link.closes)
+    flips, last, since = [], True, t0
+    while time.monotonic() - t0 < seconds:
+        now = j.connected() and j.fresh()
+        if now != last:
+            at = time.monotonic() - t0
+            if not now:
+                since = at
+                flips.append({"at": round(at, 1), "screen": [ln for ln in j.text().splitlines() if ln.strip()][-4:]})
+            else:
+                flips[-1]["lasted"] = round(at - since, 1)
+            last = now
+        time.sleep(0.25)
+    j.record(
+        f"soak-{seconds}", not flips, None, mark, b0, flips=flips, closed=[(round(a - t0, 1), w) for a, w in j.link.closes[closes0:]],
+        sockets=j.wire.sockets[sockets0:],
+    )
+
+
+def tls_context(directory: Path):
+    """A throwaway certificate for localhost, so the second host can be dialled as wss."""
+    import ssl
+
+    key, cert = directory / "key.pem", directory / "cert.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=DNS:localhost", "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    return context
+
+
+def save_second_host(page: Page, second_port: int) -> None:
+    """The second host as a host saved on this device, so the client probes it and asks
+    it for `hosts` every minute, as it does Kai's other machine."""
+    saved = json.dumps([{"label": "second", "address": f"wss://localhost:{second_port}/"}])
+    page.add_init_script(f"localStorage.setItem('aterm.hosts.v1', {json.dumps(saved)})")
+
+
 def run(aterm: Path, dist: Path, conditions: list[str], viewports: list[str], cap: float, headed: bool) -> list[Result]:
     results: list[Result] = []
     with sync_playwright() as pw:
@@ -466,19 +556,35 @@ def run(aterm: Path, dist: Path, conditions: list[str], viewports: list[str], ca
             for viewport in viewports:
                 rig = Rig(aterm, dist)
                 link = Link(rig.port)
+                second = second_link = None
                 try:
-                    rig.spawn()
+                    rig.spawn(busy=name in STALLS)
                     port = link.start()
                     condition = CONDITIONS.get(name, Condition(name))
                     budget = 30 + 30 * (condition.latency_ms / 300) + 200 * condition.loss
                     link.set(condition)
-                    context = browser.new_context(**VIEWPORTS[viewport])
+                    context = browser.new_context(**VIEWPORTS[viewport], ignore_https_errors=name in SECOND)
                     page = context.new_page()
+                    if name in SECOND:
+                        second = Rig(aterm, dist)
+                        second.spawn()
+                        second_link = Link(second.port, tls=tls_context(second.dir))
+                        second_link.start()
+                        if name == "two-hosts-dead":
+                            second_link.drop()
+                        else:
+                            second_link.set(SECOND[name])
+                        save_second_host(page, second_link.port)
                     j = Journeys(page, rig, link, f"http://127.0.0.1:{port}/", viewport, name, budget)
                     if j.open_seat():
                         j.read_transcript()
                         if name in DROPS:
                             j.drop_and_recover(name, DROPS[name], cap)
+                        if name in SOAKS or name in SECOND:
+                            soak_journey(j, SOAKS.get(name, 360))
+                        if name in STALLS:
+                            stall_journey(j, STALLS[name], cap)
+                            j.switch_to("Alpha")
                         j.send("send-text", f"hello from outside {uuid.uuid4().hex[:6]}")
                         j.send("send-image-and-words", f"look at this {uuid.uuid4().hex[:6]}", image=True)
                         j.send("send-image-only", "", image=True)
@@ -490,6 +596,11 @@ def run(aterm: Path, dist: Path, conditions: list[str], viewports: list[str], ca
                 finally:
                     link.stop()
                     rig.stop()
+                    if second_link:
+                        second_link.stop()
+                    if second:
+                        second.stop()
+                        shutil.rmtree(second.dir, ignore_errors=True)
                     shutil.copy(rig.dir / "daemon.log", OUT / f"daemon-{viewport}-{name}.log")
                     shutil.rmtree(rig.dir, ignore_errors=True)
         browser.close()
@@ -498,7 +609,8 @@ def run(aterm: Path, dist: Path, conditions: list[str], viewports: list[str], ca
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--conditions", default=",".join([*CONDITIONS, *DROPS]), help="comma separated, from: " + ", ".join([*CONDITIONS, *DROPS]))
+    every = [*CONDITIONS, *DROPS, *STALLS, *SOAKS, *SECOND]
+    parser.add_argument("--conditions", default=",".join(every), help="comma separated, from: " + ", ".join(every))
     parser.add_argument("--viewports", default="desktop,android")
     parser.add_argument("--cap", type=float, default=150, help="seconds to wait for recovery with no touch before reloading by hand")
     parser.add_argument("--aterm", help="an aterm binary, else one is built from aterm/")
@@ -511,7 +623,7 @@ def main() -> int:
     aterm = Path(args.aterm) if args.aterm else OUT / "bin" / "aterm"
     if not args.aterm:
         subprocess.run(["go", "build", "-C", str(ROOT / "aterm"), "-o", str(aterm), "."], check=True)
-    known = {*CONDITIONS, *DROPS}
+    known = {*CONDITIONS, *DROPS, *STALLS, *SOAKS, *SECOND}
     conditions = [c for c in args.conditions.split(",") if c]
     if unknown := [c for c in conditions if c not in known]:
         sys.exit(f"unknown conditions: {unknown}")

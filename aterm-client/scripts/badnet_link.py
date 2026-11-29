@@ -78,6 +78,7 @@ class _Pipe:
     reader: asyncio.StreamReader
     writer: asyncio.StreamWriter
     opened: float
+    side: str = "client"
     stranded: bool = False
     last_due: float = 0.0
     tasks: list[asyncio.Task] = field(default_factory=list)
@@ -86,12 +87,18 @@ class _Pipe:
 class Link:
     """The relay. Runs its own event loop on a thread, so a sync driver can steer it."""
 
-    def __init__(self, upstream_port: int, seed: int = 3963):
+    def __init__(self, upstream_port: int, seed: int = 3963, tls=None):
         self.upstream_port = upstream_port
+        # An ssl.SSLContext makes this a TLS listener, for a host dialled as wss.
+        self.tls = tls
         self.condition = Condition()
         self.rng = random.Random(seed)
         self.counters = Counters()
         self.down_since: float | None = None
+        # A stall stops reading as well, so the sender's buffers fill, as a phone's do.
+        self.backpressure = False
+        # (when, which side ended it): "client" or "daemon", with "reset" for an error.
+        self.closes: list[tuple[float, str]] = []
         self.port = 0
         self._pipes: set[_Pipe] = set()
         self._resumed = asyncio.Event()
@@ -112,6 +119,11 @@ class Link:
     def drop(self) -> None:
         """No network: nothing moves either way, and no connection learns of it."""
         self._call(self._drop)
+
+    def stall(self) -> None:
+        """The phone stops reading, as Wi-Fi power save does: no bytes either way, and
+        the far ends' send buffers fill until a writer blocks."""
+        self._call(lambda: (setattr(self, "backpressure", True), self._drop()))
 
     def restore(self) -> None:
         self._call(self._restore)
@@ -145,7 +157,7 @@ class Link:
     def _run(self) -> None:
         asyncio.set_event_loop(self._loop)
         self._resumed.set()
-        self._server = self._loop.run_until_complete(asyncio.start_server(self._accept, "127.0.0.1", 0))
+        self._server = self._loop.run_until_complete(asyncio.start_server(self._accept, "127.0.0.1", 0, ssl=self.tls))
         self.port = self._server.sockets[0].getsockname()[1]
         self._ready.set()
         self._loop.run_forever()
@@ -167,6 +179,7 @@ class Link:
 
     def _restore(self) -> None:
         self.down_since = None
+        self.backpressure = False
         self._resumed.set()
 
     def _switch(self, reset: bool) -> None:
@@ -191,7 +204,7 @@ class Link:
             writer.close()
             return
         client = _Pipe(reader, writer, opened)
-        server = _Pipe(up_reader, up_writer, opened)
+        server = _Pipe(up_reader, up_writer, opened, side="daemon")
         self._pipes.update((client, server))
         # Each direction is a queue drained in order, since TCP delivers in order.
         for src, dst, key in ((client, server, "up"), (server, client, "down")):
@@ -201,9 +214,17 @@ class Link:
 
     async def _read(self, src: _Pipe, queue: asyncio.Queue) -> None:
         while True:
-            data = await src.reader.read(65536)
+            if self.backpressure:
+                await self._resumed.wait()
+            how = src.side
+            try:
+                data = await src.reader.read(65536)
+            except (ConnectionError, OSError):
+                data, how = b"", f"{src.side} reset"
             sent = time.monotonic()
             if not data:
+                if not src.stranded:
+                    self.closes.append((sent, how))
                 await queue.put((sent, None))
                 return
             await queue.put((sent, data))
