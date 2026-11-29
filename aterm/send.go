@@ -88,6 +88,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "on a personal host holding a key, an enrolled device approves a new one instead of Touch ID",
 				Sources: cli.EnvVars("ATERM_APPROVE_ENROLLMENTS"),
 			},
+			&cli.StringSliceFlag{
+				Name:    "treehouse-remote-seats",
+				Usage:   "seats a remote MCP client may drive through the Treehouse broker, comma separated, none by default. Open only a scratch seat that holds no credentials",
+				Sources: cli.EnvVars("ATERM_TREEHOUSE_REMOTE_SEATS"),
+			},
 			&cli.StringFlag{
 				Name:    "treehouse-broker",
 				Usage:   "wss address of the Treehouse broker this daemon dials, empty for none. Needs --treehouse-accounts and --treehouse-dir",
@@ -164,11 +169,12 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				Treehouse: treehouseOptions{
-					Broker:    cmd.String("treehouse-broker"),
-					Accounts:  cmd.String("treehouse-accounts"),
-					Dir:       cmd.String("treehouse-dir"),
-					Pages:     cmd.String("treehouse-pages"),
-					ConfigDir: cmd.String("treehouse-config-dir"),
+					Broker:      cmd.String("treehouse-broker"),
+					Accounts:    cmd.String("treehouse-accounts"),
+					Dir:         cmd.String("treehouse-dir"),
+					Pages:       cmd.String("treehouse-pages"),
+					RemoteSeats: cmd.StringSlice("treehouse-remote-seats"),
+					ConfigDir:   cmd.String("treehouse-config-dir"),
 
 					ProvisionSecretFile: cmd.String("treehouse-provision-secret-file"),
 					Name:                cmd.String("treehouse-name"),
