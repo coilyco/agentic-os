@@ -32,7 +32,8 @@ export function appShell(): Plugin {
     closeBundle() {
       const built = walk(outDir)
         .map((path) => relative(outDir, path).split("\\").join("/"))
-        .filter((file) => !LEFT_OUT.has(file) && !isFallbackFont(file))
+        // A gzip twin is the same file, which the server sends in its place (COI-4030).
+        .filter((file) => !LEFT_OUT.has(file) && !isFallbackFont(file) && !file.endsWith(".gz"))
         .sort();
       const hash = createHash("sha256");
       for (const file of ["index.html", ...built]) hash.update(file).update(readFileSync(join(outDir, file)));
