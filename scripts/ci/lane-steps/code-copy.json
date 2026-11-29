@@ -1,0 +1,67 @@
+{
+  "name": "code copy: a code block in a reply carries a Copy button in the app, and a tap copies or selects it (COI-3952)",
+  "start": "seat",
+  "reply": "Run this from the repo root:\n\n```sh\njust aterm-client-gate && just aterm-client-testbed --project=phone-320\n  echo done\n```\n\nThen push.",
+  "steps": [
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Reply.'))h.click();return h?h.getAttribute('aria-label'):'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()",
+      "save": "switch"
+    },
+    {
+      "op": "wait",
+      "pattern": "Then push",
+      "timeout": 30
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "assert",
+      "js": "document.querySelectorAll('.transcript .code button.copy').length === 1",
+      "message": "the reply's code block has one Copy button"
+    },
+    {
+      "op": "shot",
+      "name": "code-block"
+    },
+    {
+      "op": "tap",
+      "selector": ".transcript .code button.copy"
+    },
+    {
+      "op": "wait",
+      "pattern": "Copied|Selected",
+      "timeout": 10
+    },
+    {
+      "op": "eval",
+      "js": "document.querySelector('.transcript .code button.copy').textContent",
+      "save": "outcome"
+    },
+    {
+      "op": "eval",
+      "js": "String(getSelection())",
+      "save": "selection"
+    },
+    {
+      "op": "assert",
+      "js": "'$outcome' === 'Copied' || String(getSelection()) === document.querySelector('.transcript .code code').textContent",
+      "message": "copied, or the block's text is selected"
+    },
+    {
+      "op": "shot",
+      "name": "after-tap"
+    }
+  ]
+}
