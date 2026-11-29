@@ -498,6 +498,8 @@ func (d *daemon) endAll() {
 // or this host, and the pids holding it. A remote device has none to walk.
 type peerStanding struct {
 	web, remote bool
+	// device names the peer on a close line, never by address. See daemon_closelog.go.
+	device string
 	// brokered is a channel the Treehouse broker opened. Only the broker link sets it.
 	brokered bool
 	pids     []int
@@ -522,6 +524,8 @@ type client struct {
 	// resumeKey is the hash of the proof this connection holds, if resumeHeld.
 	resumeKey  [sha256.Size]byte
 	resumeHeld bool
+	// connLogged counts the conn_log entries this connection wrote to the log.
+	connLogged int
 	// searchCancel stops this connection's transcript search still running (COI-3797).
 	searchMu     sync.Mutex
 	searchCancel context.CancelFunc
@@ -535,16 +539,29 @@ func (d *daemon) serve(raw net.Conn) {
 func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	defer d.guard("connection")
 	defer c.Close()
+	opened := time.Now()
+	var socket string
+	var ended error
+	if peer.web {
+		defer func() { d.logClose(c, peer, socket, opened, ended) }()
+	}
 	hello, err := c.read()
-	if err != nil || hello.Type != "hello" {
+	if err != nil {
+		ended = err
 		return
 	}
+	if hello.Type != "hello" {
+		c.markCause("its first frame was not a hello")
+		return
+	}
+	socket = hello.Socket
 	if hello.Format != daemonFormat {
+		c.markCause("it speaks format " + clip(hello.Format))
 		_ = c.write(frame{Type: "welcome", Format: daemonFormat, Error: "unsupported format " + hello.Format})
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -576,6 +593,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Typing = d.typingStanding(cl)
 	}
 	if err := c.write(welcome); err != nil {
+		ended = err
 		return
 	}
 	d.mu.Lock()
@@ -605,6 +623,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	for {
 		message, err := c.read()
 		if err != nil {
+			ended = err
 			return
 		}
 		if err := d.handle(cl, message); err != nil {
@@ -621,6 +640,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.users.Frame(cl, message)
 	}
 	switch message.Type {
+	case "conn_log":
+		return d.connLogFrame(cl, message)
 	case "spawn":
 		var s *ptySession
 		var err error
@@ -1403,7 +1424,7 @@ func (d *daemon) fanout(frameFor func(*client) frame) {
 			d.mu.Lock()
 			delete(d.subscribers, c)
 			d.mu.Unlock()
-			_ = c.Close()
+			c.closeFor("its outbox of broadcast frames was full, so its reader had stalled")
 		}
 	}
 }

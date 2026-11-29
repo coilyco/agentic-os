@@ -99,6 +99,9 @@ type tailnetNode struct {
 type tailnetPeer struct {
 	Node struct {
 		Tags []string `json:"Tags"`
+		// ComputedName is the device's short name. Name is its MagicDNS name.
+		ComputedName string `json:"ComputedName"`
+		Name         string `json:"Name"`
 	} `json:"Node"`
 	UserProfile struct {
 		LoginName string `json:"LoginName"`
@@ -207,7 +210,37 @@ type admissionVerdict struct {
 	// login is what Serve's Tailscale-User-Login carries for this peer, empty
 	// for a tagged one, which Serve sends none for.
 	login   string
+	device  string
 	expires time.Time
+}
+
+// deviceLabel is a peer's short name for a log line, never its address or tailnet suffix.
+func deviceLabel(peer tailnetPeer) string {
+	name := peer.Node.ComputedName
+	if name == "" {
+		name, _, _ = strings.Cut(peer.Node.Name, ".")
+	}
+	name = strings.Map(func(r rune) rune {
+		if r == '-' || r == '_' || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || ('0' <= r && r <= '9') {
+			return r
+		}
+		return -1
+	}, name)
+	if len(name) > 63 {
+		name = name[:63]
+	}
+	return name
+}
+
+// device is the name whois last gave the peer at address, empty when none is cached.
+func (a *whoisAdmission) device(address string) string {
+	ip := address
+	if host, _, err := net.SplitHostPort(address); err == nil {
+		ip = host
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.cache[ip].device
 }
 
 // judge admits the peer at address, an IP with or without a port.
@@ -237,7 +270,7 @@ func (a *whoisAdmission) judge(address string, owners []string) (login string, e
 	if a.cache == nil {
 		a.cache = map[string]admissionVerdict{}
 	}
-	a.cache[ip] = admissionVerdict{err: err, login: login, expires: time.Now().Add(ttl)}
+	a.cache[ip] = admissionVerdict{err: err, login: login, device: deviceLabel(peer), expires: time.Now().Add(ttl)}
 	a.mu.Unlock()
 	return login, err
 }
@@ -360,6 +393,7 @@ func tailnetPolicy(node tailnetNode, allowTags, allowOwners, allowOrigins []stri
 		},
 		origin: tailnetOrigin(allowOrigins, siblingJudge(siblings, admission, owners)),
 		remote: true,
+		device: func(r *http.Request) string { return admission.device(r.RemoteAddr) },
 	}
 }
 

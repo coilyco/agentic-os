@@ -1,5 +1,6 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
+import { CONN_LOG_FEATURE, closeAs, recordClose, recordConn, takeConnLog } from "./conn-log";
 import { quietSince } from "./age";
 import { ScreenTails } from "./screen-tail";
 import { toActivity } from "./seat-activity";
@@ -621,18 +622,20 @@ export class DaemonHost implements HostConnection {
     const socket = new WebSocket(url);
     this.socket = socket;
     this.dialStartedAt = Date.now();
+    const openedAt = this.dialStartedAt;
     // A socket this host has moved past must not speak for it.
-    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT })));
+    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main" })));
     socket.addEventListener("message", (event) => {
       if (socket !== this.socket) return;
       this.lastHeard = Date.now();
       this.probeAt = undefined;
       this.receive(JSON.parse(String(event.data)) as Frame);
     });
-    socket.addEventListener("close", () => {
+    socket.addEventListener("close", (event) => {
+      recordClose(socket, "main", url, openedAt, event);
       if (socket === this.socket) this.lost();
     });
-    this.dialTimer = setTimeout(() => socket.close(), DIAL_TIMEOUT_MS);
+    this.dialTimer = setTimeout(() => closeAs(socket, `no welcome in ${DIAL_TIMEOUT_MS / 1000}s`), DIAL_TIMEOUT_MS);
   }
 
   // The socket ended. A host that answered is redialed and the page keeps its state.
@@ -695,7 +698,7 @@ export class DaemonHost implements HostConnection {
       // A dial still out may sit on a path that is gone. Drop it for one on the path now.
       this.ended = this.socket;
       clearTimeout(this.dialTimer);
-      this.socket?.close();
+      closeAs(this.socket, "a wake found the dial still out");
       this.connect();
     }
   };
@@ -713,7 +716,7 @@ export class DaemonHost implements HostConnection {
     // A half-open socket may never fire close, so the loss is declared here.
     const socket = this.socket;
     this.lost();
-    socket?.close();
+    closeAs(socket, `no reply in ${PROBE_REPLY_MS / 1000}s`);
   }
 
   subscribe(listener: (event: HostEvent) => void): () => void {
@@ -1157,7 +1160,7 @@ export class DaemonHost implements HostConnection {
       document.removeEventListener("visibilitychange", this.wake);
     }
     this.listeners.clear();
-    this.socket?.close();
+    closeAs(this.socket, "the page let the host go");
   }
 
   private browserChannel(features: readonly string[]): BrowserChannel {
@@ -1271,7 +1274,7 @@ export class DaemonHost implements HostConnection {
           // A daemon that refuses or speaks another format will not change by waiting.
           this.halted = true;
           this.emit({ type: "closed", reason: frame.error ?? `The daemon speaks ${frame.format}.` });
-          this.socket?.close();
+          closeAs(this.socket, "the welcome refused this client");
           return;
         }
         this.open = true;
@@ -1284,6 +1287,7 @@ export class DaemonHost implements HostConnection {
         this.browser = frame.features?.includes(BROWSER_FEATURE) ? this.browserChannel(frame.features) : undefined;
         this.setTyping(parseTyping(frame.typing));
         this.features = new Set(frame.features ?? []);
+        if (this.features.has(CONN_LOG_FEATURE)) this.postConnLog();
         this.resumeUnlock(parseTyping(frame.typing));
         this.last.passkey = { type: "passkey", available: this.features.has("passkey") };
         this.emit(this.last.passkey);
@@ -1397,6 +1401,7 @@ export class DaemonHost implements HostConnection {
       case "device_assert_challenge":
       case "device_asserted":
       case "resumed":
+      case "conn_logged":
       case "host_kind": {
         // Only unlock replies carry a proof. Absent means no resume window.
         if (UNLOCKED_REPLIES.has(frame.type)) this.resumeToken = resumeProof(frame);
@@ -1627,10 +1632,17 @@ export class DaemonHost implements HostConnection {
     const channel = this.channel;
     if (!this.via || !channel || !this.open) return;
     if (channel.refusals >= UNLOCK_RETRIES) {
-      this.socket?.close();
+      closeAs(this.socket, "redialing for a new unlock nonce");
       return;
     }
     void this.unlockChannel();
+  }
+
+  // What this device saw while away goes to the daemon log, and is dropped once taken.
+  private postConnLog(): void {
+    const batch = takeConnLog();
+    if (batch.entries.length === 0) return;
+    this.exchange({ type: "conn_log", conn_log: batch.entries }).then(batch.settle, () => {});
   }
 
   private setTyping(typing: Typing | null): void {
@@ -1644,26 +1656,43 @@ export class DaemonHost implements HostConnection {
 
   // A listener that throws must not keep the others, a terminal included, from the frame.
   private emit(event: HostEvent): void {
+    recordState(event);
     for (const listener of this.listeners) safely("a host listener", () => listener(event));
   }
+}
+
+/** The connection states a person sees, for the daemon log. See conn-log.ts. */
+function recordState(event: HostEvent): void {
+  const at = Date.now();
+  if (event.type === "reconnecting" && event.retryAt !== null) recordConn({ at, event: "state", state: `reconnecting, attempt ${event.attempt}` });
+  else if (event.type === "reconnected" || event.type === "resting") recordConn({ at, event: "state", state: event.type });
+  else if (event.type === "closed") recordConn({ at, event: "state", state: `closed: ${event.reason}` });
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */
 export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = 2000, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
+    const openedAt = Date.now();
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
     let settled = false;
+    let failed = false;
     function finish(result: number | Error): void {
       // Closing a socket still connecting can raise `error`, which calls this again.
       if (settled) return;
       settled = true;
+      failed = result instanceof Error;
       clearTimeout(timer);
-      socket.close();
+      if (result instanceof Error) closeAs(socket, `probe: ${result.message} within ${timeoutMs / 1000}s`);
+      else socket.close();
       if (result instanceof Error) reject(result);
       else resolve(result);
     }
-    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT })));
+    // An answered probe is routine and the daemon logs it, so only a failure is kept.
+    socket.addEventListener("close", (event) => {
+      if (!settled || failed) recordClose(socket, "probe", url, openedAt, event);
+    });
+    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" })));
     socket.addEventListener("error", () => finish(new Error("no answer")));
     socket.addEventListener("message", (event) => {
       const frame = JSON.parse(String(event.data)) as Frame;

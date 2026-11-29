@@ -105,7 +105,7 @@ func (d *daemon) pushOpen(message frame) int {
 		d.mu.Lock()
 		delete(d.openers, c)
 		d.mu.Unlock()
-		_ = c.Close()
+		c.closeFor("its outbox of broadcast frames was full, so its reader had stalled")
 	}
 	return taken
 }

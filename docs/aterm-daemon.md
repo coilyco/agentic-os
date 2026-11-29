@@ -49,8 +49,9 @@
 * `inbox` (feature `inbox`) returns the caller's own messages by `token`, marked read on return, `all` adding the read. Capped at 200, lost on restart.
 * `list` answers `sessions`, each with `state`, `quiet_seconds`, `last_reply` and `context` ([the meter](../.agents/skills/tooling-aterm-client/references/context-meter.md)). `subscribe` to `sessions` pushes the roster on every change, and `message` events carry each state change and, to a typing client, [the body](../.agents/skills/tooling-aterm-client/references/message-text.md). A stalled subscriber drops after 5s.
 * `welcome` to a websocket adds `typing-guard`, `passkey` and `typing` `{allowed, reason, passkey}`, `passkey` `enrolled` or `unenrolled`. A refusal's `error` carries `reason`: `session_descendant`, `peer_unread` or `passkey_required`.
-* Passkey: `passkey_enroll_begin` (`enroll_code`) answers `passkey_enroll_options`, and `passkey_enroll_finish` (`credential`) answers `passkey_enrolled`. `passkey_assert_begin` answers `passkey_assert_options`, and `passkey_assert_finish` answers `passkey_asserted`.
+* `passkey_*` frames: [the ceremonies](../.agents/skills/tooling-aterm-client/references/passkey.md#frames).
 * `resume` (feature of the same name) carries an unlock across a redial: [frames and window](../.agents/skills/tooling-aterm-client/references/resume.md).
+* `conn_log` (feature `conn-log`) logs a client's drops beside every close: [connection log](../.agents/skills/tooling-aterm-client/references/conn-log.md).
 * `push_*` serves [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md).
 * `hosts` lists tailnet daemons that answered ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).
 * `roster` answers `aterm.roster.v1`, the launchable roles `aterm --list --json` prints. `launch` with a `role` and `seat` opens it headless.

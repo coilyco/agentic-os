@@ -1,5 +1,6 @@
 // Hosts a daemon found on its tailnet (the `hosts` frame). Discovery only suggests
 // addresses, so a found host that refuses this device shows as not answering.
+import { closeAs, recordClose } from "./conn-log";
 import { FORMAT } from "./daemon-host";
 import type { Host } from "./protocol";
 import { parseHostInput } from "./saved-hosts";
@@ -79,16 +80,27 @@ interface HostsFrame {
 export function discover(url: string, timeoutMs = 10000): Promise<FoundHost[]> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
+    const openedAt = Date.now();
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
+    let settled = false;
+    let failed = false;
     function finish(result: FoundHost[] | Error): void {
+      if (settled) return;
+      settled = true;
+      failed = result instanceof Error;
       clearTimeout(timer);
-      socket.close();
+      if (result instanceof Error) closeAs(socket, `discovery: ${result.message}`);
+      else socket.close();
       if (result instanceof Error) reject(result);
       else resolve(result);
     }
-    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT })));
+    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "discovery" })));
     socket.addEventListener("error", () => finish(new Error("no answer")));
-    socket.addEventListener("close", () => finish(new Error("closed")));
+    // An answered refresh is routine and the daemon logs it, so only a failure is kept.
+    socket.addEventListener("close", (event) => {
+      if (!settled || failed) recordClose(socket, "discovery", url, openedAt, event);
+      finish(new Error("closed"));
+    });
     socket.addEventListener("message", (event) => {
       const frame = JSON.parse(String(event.data)) as HostsFrame;
       if (frame.type === "welcome") {

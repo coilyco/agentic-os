@@ -262,7 +262,7 @@ func (s *brokerSession) serve(ctx context.Context) error {
 		case "treehouse.chan.frame.v1":
 			s.deliver(m)
 		case "treehouse.chan.close.v1":
-			s.closeChannel(m.Channel, false, "")
+			s.closeChannel(m.Channel, false, "", &channelEnded{"broker", "the broker closed it: " + clip(m.Reason)})
 		}
 	}
 }
@@ -273,6 +273,8 @@ type brokerChannel struct {
 	in   chan []byte
 	done chan struct{}
 	once sync.Once
+	// ended is what a read returns once done is closed.
+	ended *channelEnded
 }
 
 func (s *brokerSession) open(ctx context.Context, m brokerMsg) {
@@ -305,7 +307,7 @@ func (s *brokerSession) open(ctx context.Context, m brokerMsg) {
 			case line := <-ch.in:
 				return line, nil
 			case <-ch.done:
-				return nil, io.EOF
+				return nil, ch.ended
 			}
 		},
 		writeLine: func(line []byte) error {
@@ -317,7 +319,7 @@ func (s *brokerSession) open(ctx context.Context, m brokerMsg) {
 			return s.send(ctx, brokerMsg{Type: "treehouse.chan.frame.v1", Channel: ch.id, Frame: json.RawMessage(append([]byte(nil), line...))})
 		},
 		closer: func() error {
-			s.closeChannel(ch.id, true, "daemon_closed")
+			s.closeChannel(ch.id, true, "daemon_closed", &channelEnded{"daemon", "the daemon closed it"})
 			return nil
 		},
 	}
@@ -335,12 +337,12 @@ func (s *brokerSession) deliver(m brokerMsg) {
 	select {
 	case ch.in <- []byte(m.Frame):
 	default:
-		s.closeChannel(m.Channel, true, "daemon_closed")
+		s.closeChannel(m.Channel, true, "daemon_closed", &channelEnded{"daemon", "its inbound queue was full"})
 	}
 }
 
 // closeChannel ends a channel, telling the broker when the daemon was the one that did.
-func (s *brokerSession) closeChannel(id string, notify bool, reason string) {
+func (s *brokerSession) closeChannel(id string, notify bool, reason string, why *channelEnded) {
 	s.mu.Lock()
 	ch := s.channels[id]
 	delete(s.channels, id)
@@ -348,7 +350,10 @@ func (s *brokerSession) closeChannel(id string, notify bool, reason string) {
 	if ch == nil {
 		return
 	}
-	ch.once.Do(func() { close(ch.done) })
+	ch.once.Do(func() {
+		ch.ended = why
+		close(ch.done)
+	})
 	if notify {
 		_ = s.send(context.Background(), brokerMsg{Type: "treehouse.chan.close.v1", Channel: id, Reason: reason})
 	}
@@ -362,7 +367,7 @@ func (s *brokerSession) closeAll() {
 	}
 	s.mu.Unlock()
 	for _, id := range ids {
-		s.closeChannel(id, false, "")
+		s.closeChannel(id, false, "", &channelEnded{"broker", "the broker link ended"})
 	}
 }
 

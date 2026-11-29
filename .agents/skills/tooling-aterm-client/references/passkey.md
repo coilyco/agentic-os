@@ -24,3 +24,7 @@ The daemon holds an unlock per connection, so a redial starts locked. When the w
 * **A read-only terminal lets Tab leave.** xterm traps Tab, and the unlock button sits after the terminal.
 
 Open: Chrome's Local Network Access check blocked an https page from a loopback socket in testing. A tailnet host may prompt for permission the same way. Not seen on a real tailnet.
+
+## Frames
+
+`passkey_enroll_begin` (`enroll_code`) answers `passkey_enroll_options`, and `passkey_enroll_finish` (`credential`) answers `passkey_enrolled`. `passkey_assert_begin` answers `passkey_assert_options`, and `passkey_assert_finish` answers `passkey_asserted`.
