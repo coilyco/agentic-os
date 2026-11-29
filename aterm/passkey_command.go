@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -22,18 +23,18 @@ func newPasskeyCommand() *cli.Command {
 			newPasskeyCheckCommand(),
 			{
 				Name:  "enroll",
-				Usage: "print a one-time code that lets one device enroll a passkey, then publish it for replicas",
+				Usage: "print a one-time code that lets one device enroll a passkey, publishing it only to a --passkeys-ssm parameter named",
 				Flags: []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish", Usage: "print the code and return, without waiting to publish"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					before := storeStamp()
 					out := cmd.Root().Writer
-					reply, personal, err := passkeyAdmin("passkey_mint", out)
+					reply, _, err := passkeyAdmin("passkey_mint", out)
 					if err != nil {
 						return err
 					}
 					fmt.Fprintf(out, "enrollment code %s, good for %d minutes and one enrollment.\n"+
 						"Enter it in the treehouse client at %s, or in the treehouse Android app.\n", reply.EnrollCode, reply.ExpiresIn/60, passkeyOrigin)
-					name := publishTarget(cmd, personal)
+					name := publishTarget(cmd)
 					if name == "" {
 						return nil
 					}
@@ -54,25 +55,29 @@ func newPasskeyCommand() *cli.Command {
 				Usage: "publish this host's passkeys to SSM, where other daemons follow them",
 				Flags: []cli.Flag{passkeysSSMFlag()},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					if err := publishPasskeys(cmd.String("passkeys-ssm")); err != nil {
+					name := publishTarget(cmd)
+					if name == "" {
+						return withExit(exitUsage, errors.New("name the parameter with --passkeys-ssm, since nothing is published by default"))
+					}
+					if err := publishPasskeys(name); err != nil {
 						return withExit(exitSpawn, err)
 					}
-					_, err := fmt.Fprintf(cmd.Root().Writer, "published to %s\n", cmd.String("passkeys-ssm"))
+					_, err := fmt.Fprintf(cmd.Root().Writer, "published to %s\n", name)
 					return err
 				},
 			},
 			{
 				Name:  "revoke",
-				Usage: "forget every enrolled passkey, here and on the daemons that follow this one",
+				Usage: "forget every enrolled passkey here, and on followers of a --passkeys-ssm parameter named",
 				Flags: []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish", Usage: "revoke here only, leaving the published passkeys"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					out := cmd.Root().Writer
-					_, personal, err := passkeyAdmin("passkey_revoke", out)
+					_, _, err := passkeyAdmin("passkey_revoke", out)
 					if err != nil {
 						return err
 					}
 					fmt.Fprintln(out, "every passkey is revoked here")
-					name := publishTarget(cmd, personal)
+					name := publishTarget(cmd)
 					if name == "" {
 						return nil
 					}
@@ -88,7 +93,7 @@ func newPasskeyCommand() *cli.Command {
 }
 
 // passkeyAdmin sends kind and reports whether the daemon is a personal host, which asks
-// Touch ID first and publishes nothing by default (COI-4014).
+// Touch ID first (COI-4014).
 func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -110,11 +115,11 @@ func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
 	return reply, personal, err
 }
 
-// publishTarget is where an enroll or revoke publishes, empty for nowhere. A personal
-// host publishes only to a parameter named on purpose, since SSM replication is cut.
-func publishTarget(cmd *cli.Command, personal bool) string {
+// publishTarget is where an enroll or revoke publishes, empty for nowhere. Nothing is
+// published unless a parameter is named, since SSM replication is cut (COI-4032).
+func publishTarget(cmd *cli.Command) string {
 	name := cmd.String("passkeys-ssm")
-	if cmd.Bool("no-publish") || name == "off" || (personal && !cmd.IsSet("passkeys-ssm")) {
+	if cmd.Bool("no-publish") || name == "off" {
 		return ""
 	}
 	return name
@@ -123,8 +128,7 @@ func publishTarget(cmd *cli.Command, personal bool) string {
 func passkeysSSMFlag() cli.Flag {
 	return &cli.StringFlag{
 		Name:    "passkeys-ssm",
-		Value:   passkeysSSMName,
-		Usage:   "the SSM parameter other daemons follow, or off to publish nowhere",
+		Usage:   "an SSM parameter to publish this host's passkeys to for other daemons. Unset or off publishes nowhere",
 		Sources: cli.EnvVars("ATERM_PASSKEYS_SSM"),
 	}
 }
