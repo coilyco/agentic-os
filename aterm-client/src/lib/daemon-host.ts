@@ -558,6 +558,9 @@ export class DaemonHost implements HostConnection {
   // Input no reply has yet followed, so not known to have arrived (COI-3987).
   private unconfirmed = new Map<number, { session: string; at: number }>();
   private confirmTimer?: ReturnType<typeof setTimeout>;
+  // When the ask that would confirm it left. Timed from there, since a frozen page's
+  // clock keeps running while its timers do not.
+  private confirmAskedAt?: number;
   private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent } = {};
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof. Memory only, replaced on every use.
@@ -718,8 +721,7 @@ export class DaemonHost implements HostConnection {
   }
 
   private watchLink(now: number): void {
-    const oldest = this.unconfirmed.values().next().value?.at;
-    const unanswered = oldest !== undefined && now - oldest >= CONFIRM_AFTER_MS + PROBE_REPLY_MS;
+    const unanswered = this.confirmAskedAt !== undefined && now - this.confirmAskedAt >= PROBE_REPLY_MS;
     if (!this.open || (!unanswered && (this.probeAt === undefined || now - this.probeAt < PROBE_REPLY_MS))) return;
     // A half-open socket may never fire close, so the loss is declared here.
     const socket = this.socket;
@@ -1106,18 +1108,23 @@ export class DaemonHost implements HostConnection {
     if (this.inputIds.size > INPUT_IDS_KEPT) this.inputIds.delete(this.inputIds.values().next().value as string);
     this.unconfirmed.set(this.nextId, { session: sessionId, at: Date.now() });
     clearTimeout(this.confirmTimer);
-    this.confirmTimer = setTimeout(() => this.probe(), CONFIRM_AFTER_MS);
+    this.confirmTimer = setTimeout(() => {
+      if (this.open) this.confirmAskedAt ??= Date.now();
+      this.probe();
+    }, CONFIRM_AFTER_MS);
   }
 
   // The daemon reads a connection's frames in order, so a reply proves earlier input.
   private confirm(id: string): void {
     const upTo = Number(id.slice(1));
     for (const sent of this.unconfirmed.keys()) if (sent <= upTo) this.unconfirmed.delete(sent);
+    if (!this.unconfirmed.size) this.confirmAskedAt = undefined;
   }
 
   // The link died with input that may never have arrived. Each seat's sends say so.
   private dropUnconfirmed(): void {
     clearTimeout(this.confirmTimer);
+    this.confirmAskedAt = undefined;
     const since = new Map<string, number>();
     for (const { session, at } of this.unconfirmed.values()) since.set(session, Math.min(at, since.get(session) ?? at));
     this.unconfirmed.clear();

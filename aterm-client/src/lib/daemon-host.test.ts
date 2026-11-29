@@ -903,6 +903,20 @@ describe("typed input that goes nowhere", () => {
       host.close();
     });
 
+    // A phone locked right after a send freezes its timers. Its clock does not stop.
+    it("times the wait from the ask, so a page frozen right after a send is not dropped on return", () => {
+      const { host, events, socket } = typed();
+      vi.setSystemTime(Date.now() + 31_000);
+      vi.advanceTimersByTime(500);
+      expect(lists(socket)).toHaveLength(1);
+      expect(events.some((event) => event.type === "reconnecting")).toBe(false);
+      socket.receive({ type: "sessions", id: lists(socket)[0].id, sessions: [] });
+      vi.advanceTimersByTime(9000);
+      expect(unconfirmed(events)).toEqual([]);
+      expect(events.some((event) => event.type === "reconnecting")).toBe(false);
+      host.close();
+    });
+
     it("counts a frame that is no reply as no proof", () => {
       const { host, events, socket } = typed();
       socket.receive({ type: "output", session: "seat", data: "" });
