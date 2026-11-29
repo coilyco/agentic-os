@@ -104,3 +104,21 @@ func TestADaemonWithResumeOffWritesNoHandoff(t *testing.T) {
 		t.Fatal("a daemon with resume off wrote a handoff")
 	}
 }
+
+// A refusal says, for the log, whether the proof was spent by an earlier redial or was
+// never known, so a fingerprint after a drop names its cause (COI-3981).
+func TestARefusedResumeSaysWhetherItsProofWasSpentOrUnknown(t *testing.T) {
+	r := newResumeStore()
+	r.untilClose = true
+	token, _ := r.issue(&client{peerStanding: peerStanding{web: true, remote: true}})
+	if _, err := r.redeem(&client{peerStanding: peerStanding{web: true, remote: true}}, token); err != nil {
+		t.Fatal(err)
+	}
+	_, err := r.redeem(&client{peerStanding: peerStanding{web: true, remote: true}}, token)
+	if err == nil || !strings.Contains(err.Error(), "was spent") {
+		t.Fatalf("a second redeem of one proof should say it was spent: %v", err)
+	}
+	if _, err := r.redeem(&client{peerStanding: peerStanding{web: true, remote: true}}, "never-issued"); err == nil || !strings.Contains(err.Error(), "unknown here") {
+		t.Fatalf("a proof never issued should say unknown: %v", err)
+	}
+}
