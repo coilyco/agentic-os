@@ -9,7 +9,9 @@
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
   import PageReader from "./components/PageReader.svelte";
   import HostedPageReader from "./components/HostedPageReader.svelte";
+  import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
   import { app, overviewShown, sessionById, waitingSeats } from "./lib/app.svelte";
+  import { approvals, currentApproval } from "./lib/approvals.svelte";
   import { roleFor } from "./lib/sessions";
   import HostPanel from "./panels/HostPanel.svelte";
   import LaunchPanel from "./panels/LaunchPanel.svelte";
@@ -42,12 +44,13 @@
 <OpenedPageCard />
 <PageReader />
 <HostedPageReader />
+<ApprovalPrompt />
 <FeedbackSheet />
 <ShareSheet />
 <!-- The page behind the reader is inert, so Tab out of the sandboxed frame has nowhere to go but back into the reader. -->
 <!-- Above the shell, not inside it, so the seat menu that drops over the page cannot cover it. -->
 <div class="frame">
-<div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null || app.hostedPages.open !== null}>
+<div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null || app.hostedPages.open !== null || (approvals.list.length > 0 && currentApproval(Date.now()) !== null)}>
   <Sidebar />
   <Vine seed={3898} />
   <main>

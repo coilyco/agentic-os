@@ -7,6 +7,7 @@ import android.webkit.WebView
 import app.tauri.annotation.TauriPlugin
 import app.tauri.annotation.Command
 import app.tauri.plugin.Invoke
+import androidx.core.app.NotificationManagerCompat
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.google.firebase.FirebaseApp
@@ -53,9 +54,15 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
             put("daemon_id", intent.getStringExtra(PushNotifier.DAEMON_ID).orEmpty())
             put("session", intent.getStringExtra(PushNotifier.SESSION) ?: JSONObject.NULL)
             put("tag", intent.getStringExtra(PushNotifier.TAG).orEmpty())
+            put("choice", intent.getStringExtra(PushNotifier.CHOICE) ?: JSONObject.NULL)
+        }
+        // A button press does not auto-cancel as a body tap does, so cancel it here.
+        val tag = intent.getStringExtra(PushNotifier.TAG)
+        if (intent.hasExtra(PushNotifier.CHOICE) && tag != null) {
+            NotificationManagerCompat.from(activity).cancel(tag, PushNotifier.ID_FOR_CANCEL)
         }
         // The same tap must not arrive again after the activity is recreated.
-        for (key in listOf(PushNotifier.TAP, PushNotifier.KIND, PushNotifier.DAEMON_ID, PushNotifier.SESSION, PushNotifier.TAG)) {
+        for (key in listOf(PushNotifier.TAP, PushNotifier.KIND, PushNotifier.DAEMON_ID, PushNotifier.SESSION, PushNotifier.TAG, PushNotifier.CHOICE)) {
             intent.removeExtra(key)
         }
         synchronized(lock) { pending = tap }

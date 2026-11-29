@@ -3,6 +3,7 @@
 import type { SeatSearchResult, TranscriptReply, TranscriptSearchReply } from "./transcript";
 import type { MediaItem } from "./media";
 import type { KeyStatus } from "./device-key";
+import type { Approval } from "./approvals";
 import type { ToolResult, View } from "./mcp-apps";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
@@ -342,6 +343,13 @@ export interface FeedbackChannel {
   send(report: FeedbackReport, progress?: (done: number, total: number) => void): Promise<string>;
 }
 
+/** Guarded actions waiting on Kai's key (COI-3960). Needs the `approval` feature. */
+export interface ApprovalChannel {
+  list(): Promise<Approval[]>;
+  /** Signs with this device's key and sends it, a deny too. Rejects in words. */
+  answer(id: string, approve: boolean): Promise<void>;
+}
+
 /** A remote device's passkey. Only a daemon that lists `passkey` has one. */
 export interface PasskeyChannel {
   /** Spends the one-time code, makes a passkey, and unlocks. Rejects in words. */
@@ -397,6 +405,7 @@ export interface HostConnection {
   /** Asks accounts for a new unlock token. Only a brokered connection has it. */
   unlockAgain?(): void;
   readonly passkey?: PasskeyChannel;
+  readonly approvals?: ApprovalChannel;
   readonly push?: PushChannel;
   readonly deviceKey?: DeviceKeyChannel;
   readonly views?: ViewChannel;

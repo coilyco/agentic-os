@@ -21,13 +21,16 @@ object PushNotifier {
     const val DAEMON_ID = EXTRA + "daemon_id"
     const val SESSION = EXTRA + "session"
     const val TAG = EXTRA + "tag"
+    /** Approve or deny, from an approval's buttons (COI-3960). The app signs it. */
+    const val CHOICE = EXTRA + "choice"
+    const val ID_FOR_CANCEL = ID
 
     fun show(context: Context, message: PushMessage) {
         val manager = NotificationManagerCompat.from(context)
         // No permission: the person said no to the page's one ask.
         if (!manager.areNotificationsEnabled()) return
         channels(context)
-        val notification = NotificationCompat.Builder(context, if (message.quiet) QUIET else ALERT)
+        val builder = NotificationCompat.Builder(context, if (message.quiet) QUIET else ALERT)
             .setSmallIcon(smallIcon(context))
             .setContentTitle(message.title)
             .setContentText(message.body)
@@ -36,8 +39,18 @@ object PushNotifier {
             .setPriority(if (message.quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setSilent(message.quiet)
             .setAutoCancel(true)
-            .setContentIntent(tapIntent(context, message))
-            .build()
+            .setContentIntent(tapIntent(context, message, null))
+        // Each button opens the app, which asks the key to sign. Unlock comes first,
+        // so a locked phone on a table cannot answer.
+        if (message.kind == "approval") {
+            for ((choice, label) in listOf("deny" to "Deny", "approve" to "Approve")) {
+                val action = NotificationCompat.Action.Builder(0, label, tapIntent(context, message, choice))
+                    .setAuthenticationRequired(true)
+                    .build()
+                builder.addAction(action)
+            }
+        }
+        val notification = builder.build()
         try {
             manager.notify(message.tag, ID, notification)
         } catch (e: SecurityException) {
@@ -61,7 +74,7 @@ object PushNotifier {
         return if (canopy != 0) canopy else context.applicationInfo.icon
     }
 
-    private fun tapIntent(context: Context, message: PushMessage): PendingIntent? {
+    private fun tapIntent(context: Context, message: PushMessage, choice: String?): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         // Its own action, or Android resumes the launcher's task and drops the extras.
         launch.action = OPEN
@@ -71,9 +84,11 @@ object PushNotifier {
         launch.putExtra(DAEMON_ID, message.daemonId)
         launch.putExtra(SESSION, message.session)
         launch.putExtra(TAG, message.tag)
+        if (choice != null) launch.putExtra(CHOICE, choice)
         return PendingIntent.getActivity(
             context,
-            message.tag.hashCode(),
+            // A request code per button, or the three intents collapse into one.
+            (message.tag + (choice ?: "")).hashCode(),
             launch,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
