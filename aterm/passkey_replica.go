@@ -14,10 +14,6 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// passkeysSSMName is where the enrolling daemon publishes its store and a replica's
-// ExternalSecret reads it. references/passkey-replica.md, COI-3542
-const passkeysSSMName = "/coilysiren/aterm/passkeys"
-
 var errFollowing = errors.New("this daemon follows the passkeys another one publishes, so enroll or revoke there")
 
 // newFollowingStore is a read-only store that tracks the file a secret mount holds.
@@ -79,9 +75,9 @@ func publishedPasskeys(raw []byte) ([]byte, error) {
 
 // putSSM writes the value through a mode 600 file, so it stays out of argv.
 func putSSM(name string, value []byte) error {
-	aws, err := exec.LookPath("aws")
+	aws, err := awsCLI()
 	if err != nil {
-		return errors.New("aws is not on PATH here, so run `treehouse passkey publish` where it is")
+		return err
 	}
 	dir, err := os.MkdirTemp("", "aterm-passkeys")
 	if err != nil {

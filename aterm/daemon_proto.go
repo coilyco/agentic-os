@@ -166,6 +166,11 @@ type frame struct {
 	Terminals []terminalView `json:"terminals,omitempty"`
 	// Dead rides beside Sessions too: seats whose holder died, each reopenable (COI-3799).
 	Dead []deadSeat `json:"dead,omitempty"`
+	// Delta asks a sessions subscribe for sessions_delta frames: the changed
+	// seats in Sessions, Removed by name, and Now. See daemon_sessions_delta.go.
+	Delta   bool       `json:"delta,omitempty"`
+	Removed []string   `json:"removed,omitempty"`
+	Now     *time.Time `json:"now,omitempty"`
 
 	// Lines is how many screen rows a status asks for, and Status is its answer.
 	Lines  int            `json:"lines,omitempty"`
@@ -210,6 +215,10 @@ type frame struct {
 	// ExpiresIn the seconds it outlives a dropped connection. See daemon_resume.go.
 	Resume    string `json:"resume,omitempty"`
 	ExpiresIn int    `json:"expires_in,omitempty"`
+	// passkey_check names the parameter a publish would write, and passkey_checked answers
+	// with each gate. See passkey_check.go.
+	PasskeysSSM   string         `json:"passkeys_ssm,omitempty"`
+	PasskeyChecks []passkeyCheck `json:"passkey_checks,omitempty"`
 	// Unlock rides the welcome of a brokered channel only, and UnlockToken is the accounts
 	// token an unlock frame presents. Token stays a seat's session token.
 	Unlock      *unlockOffer    `json:"unlock,omitempty"`
@@ -277,6 +286,11 @@ type frame struct {
 	HostKind string `json:"host_kind,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
+	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.
+	// See approval.go.
+	ApprovalID string         `json:"approval_id,omitempty"`
+	Approve    *bool          `json:"approve,omitempty"`
+	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
 
@@ -332,6 +346,10 @@ type sessionView struct {
 	// Background counts the seat's background tasks. A pointer, so 0 is a reading and
 	// absence is unknown, never zero. See references/seat-state.md.
 	Background *int `json:"background,omitempty"`
+	// StateSince and QuietSince are when State began and output last arrived, so a delta
+	// client counts the seconds itself. A delta is not sent for them alone (COI-3992).
+	StateSince *time.Time `json:"state_since,omitempty"`
+	QuietSince *time.Time `json:"quiet_since,omitempty"`
 	// Origin is how the seat was launched, a fact of the launch that attaching never moves.
 	// Absent when the launcher or an older daemon did not say. See references/seat-state.md.
 	Origin string `json:"origin,omitempty"`
@@ -600,24 +618,30 @@ func dialDaemon(start bool) (*conn, error) {
 		return nil, dialFailure(socket, err)
 	}
 	c := newConn(raw)
-	if err := c.write(frame{Type: "hello", Format: daemonFormat, Version: version}); err != nil {
+	if err := c.greet(); err != nil {
 		_ = c.Close()
 		return nil, err
 	}
+	return c, nil
+}
+
+// greet exchanges hellos and keeps what the welcome says the daemon is.
+func (c *conn) greet() error {
+	if err := c.write(frame{Type: "hello", Format: daemonFormat, Version: version}); err != nil {
+		return err
+	}
 	reply, err := c.read()
 	if err != nil {
-		_ = c.Close()
-		return nil, fmt.Errorf("the treehouse daemon did not answer its hello: %w", err)
+		return fmt.Errorf("the treehouse daemon did not answer its hello: %w", err)
 	}
 	if reply.Type != "welcome" || reply.Format != daemonFormat {
-		_ = c.Close()
-		return nil, fmt.Errorf("the treehouse daemon speaks %q, this treehouse speaks %s: %s",
+		return fmt.Errorf("the treehouse daemon speaks %q, this treehouse speaks %s: %s",
 			reply.Format, daemonFormat, reply.Error)
 	}
 	c.features = reply.Features
 	c.peerVersion = reply.Version
 	c.peerKind = reply.HostKind
-	return c, nil
+	return nil
 }
 
 // daemonStartArgs are extra flags for a daemon a client starts, which a test

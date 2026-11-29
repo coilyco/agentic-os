@@ -31,6 +31,8 @@ const (
 	proofTokenType = "treehouse.proof.daemon.v1"
 	brokerMaxChan  = 8
 	chanQueueDepth = 64
+	// enrollEventFeature in the broker's ready means it reads treehouse.reg.enroll.v1.
+	enrollEventFeature = "enroll-event"
 	// brokerHandshake bounds the challenge, hello and ready exchange.
 	brokerHandshake = 15 * time.Second
 )
@@ -60,6 +62,13 @@ type brokerMsg struct {
 	SID         string          `json:"sid,omitempty"`
 	Frame       json.RawMessage `json:"frame,omitempty"`
 	Reason      string          `json:"reason,omitempty"`
+	Event       string          `json:"event,omitempty"`
+	At          int64           `json:"at,omitempty"`
+	Call        string          `json:"call,omitempty"`
+	Token       string          `json:"token,omitempty"`
+	Tool        string          `json:"tool,omitempty"`
+	To          string          `json:"to,omitempty"`
+	Message     string          `json:"message,omitempty"`
 }
 
 // brokerLink is the daemon's standing connection to the broker.
@@ -85,6 +94,8 @@ type brokerLink struct {
 	sendEvent func(brokerMsg)
 	// settings answers the per-user settings, nil reads every setting as off.
 	settings *settingsReader
+	// remote answers relayed MCP calls, nil when no seat is open to them.
+	remote *remoteMCP
 	// hostMu orders reg.host sends, so the last one carries the current kind.
 	hostMu sync.Mutex
 	// certMu orders certificate reissues at accounts. See reissue.
@@ -146,7 +157,7 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	hello := brokerMsg{Type: "treehouse.reg.hello.v1", Cert: l.currentCert(), Proof: proof, Build: l.build, Protocol: daemonFormat, Features: []string{}, MaxChannels: brokerMaxChan}
+	hello := brokerMsg{Type: "treehouse.reg.hello.v1", Cert: l.currentCert(), Proof: proof, Build: l.build, Protocol: daemonFormat, Features: l.helloFeatures(), MaxChannels: brokerMaxChan}
 	if err := session.send(hctx, hello); err != nil {
 		return false, err
 	}
@@ -159,6 +170,7 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	sctx, end := context.WithCancel(ctx)
 	defer end()
 	session.hostKind = slices.Contains(ok.Features, hostKindFeature)
+	session.enrollEvent = slices.Contains(ok.Features, enrollEventFeature)
 	l.mu.Lock()
 	l.cur = session
 	l.mu.Unlock()
@@ -199,6 +211,8 @@ type brokerSession struct {
 	channels map[string]*brokerChannel
 	// hostKind is set when the broker's ready listed host-kind, so it reads reg.host.
 	hostKind bool
+	// enrollEvent is set when the ready listed enroll-event, so it reads reg.enroll.
+	enrollEvent bool
 }
 
 func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
@@ -216,7 +230,7 @@ func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
 	return m, nil
 }
 
-func (s *brokerSession) send(ctx context.Context, m brokerMsg) error {
+func (s *brokerSession) send(ctx context.Context, m any) error {
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -263,6 +277,8 @@ func (s *brokerSession) serve(ctx context.Context) error {
 			s.deliver(m)
 		case "treehouse.chan.close.v1":
 			s.closeChannel(m.Channel, false, "", &channelEnded{"broker", "the broker closed it: " + clip(m.Reason)})
+		case "treehouse.reg.mcp-call.v1":
+			go s.mcpCall(ctx, m)
 		}
 	}
 }
@@ -469,6 +485,8 @@ type treehouseOptions struct {
 	ProvisionSecretFile, Name, Substrate string
 	// ConfigDir holds the configuration snapshot, empty for the default place.
 	ConfigDir string
+	// RemoteSeats are the seats a remote MCP client may drive, none by default (COI-3455).
+	RemoteSeats []string
 }
 
 func (o treehouseOptions) on() bool { return o.Broker != "" || o.Accounts != "" || o.Dir != "" }
@@ -524,6 +542,10 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 		link.settings = newSettingsReader(dir)
 	}
 	users.brokerEvent = link.emit
+	users.brokerEnroll = link.emitEnroll
+	if len(o.RemoteSeats) > 0 {
+		link.remote = &remoteMCP{d: d, verify: users.brokered.verifier.checkMCP, seats: o.RemoteSeats}
+	}
 	if o.Pages != "" {
 		if pages, err := newPagesClient(o.Pages, link); err != nil {
 			d.logf("no Treehouse pages: %v", err)

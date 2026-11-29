@@ -264,17 +264,20 @@ acompose() {
   command acompose "$@"
 }
 
-# aterm completes role slugs and seats from the live Agent Compose roster, so a
-# slug that turned over stops completing. zsh calls this after compinit.
+# treehouse completes slugs and seats from the live roster. zsh calls this after
+# compinit. A host not yet on treehouse falls back to aterm, its old name (COI-3950).
 _siren_aterm_completion() {
   local shell_name="${1:-}"
   case "$shell_name" in
     bash | zsh) ;;
     *) return 0 ;;
   esac
-  command -v aterm >/dev/null 2>&1 || return 0
-  local script
-  script="$(command aterm completion "$shell_name" 2>/dev/null)" || return 0
+  local bin script
+  for bin in treehouse aterm ""; do
+    [ -z "$bin" ] && return 0
+    command -v "$bin" >/dev/null 2>&1 && break
+  done
+  script="$(command "$bin" completion "$shell_name" 2>/dev/null)" || return 0
   [ -n "$script" ] || return 0
   eval "$script"
 }

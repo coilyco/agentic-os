@@ -29,6 +29,8 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 	switch message.Type {
 	case "passkey_mint", "passkey_revoke":
 		return u.passkeyAdmin(cl, message)
+	case "passkey_check":
+		return u.passkeyCheckFrame(cl, message)
 	}
 	if !cl.web {
 		return withExit(exitUsage, errors.New("a passkey is enrolled and asserted from a browser"))
@@ -73,7 +75,7 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 	cl.asserted = true
 	u.host.logf("a remote device asserted its passkey (%s)", want)
 	if want == "enroll" {
-		u.notifyEnrollment("a passkey was enrolled")
+		u.notifyEnrollment(enrollPasskey)
 	}
 	proof, err := u.issueResume(cl, frame{Type: reply, ID: message.ID})
 	if err != nil {
@@ -95,15 +97,10 @@ func (u *localUsers) openCeremony(cl *client, message frame, kind, reply string,
 }
 
 func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
-	if cl.web {
-		return withExit(exitUsage, errors.New("a passkey is minted and revoked from a terminal, not a browser"))
-	}
-	if u.personalHost() {
-		if err := u.provePresence(cl, message.Type); err != nil {
+	for _, gate := range u.adminGates(cl, message.Type) {
+		if err := gate.enforce(); err != nil {
 			return err
 		}
-	} else if err := u.host.typingRefusal(cl, "a process inside a treehouse session cannot mint or revoke a passkey, use a terminal of your own"); err != nil {
-		return err
 	}
 	if message.Type == "passkey_revoke" {
 		if err := u.passkeys.revoke(); err != nil {
@@ -118,6 +115,6 @@ func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
 		return err
 	}
 	u.host.logf("an enrollment code was issued")
-	u.notifyEnrollment("an enrollment code was minted")
+	u.notifyEnrollment(enrollCodeMinted)
 	return cl.c.write(frame{Type: "passkey_minted", ID: message.ID, EnrollCode: code[:4] + "-" + code[4:], ExpiresIn: int(ttl.Seconds())})
 }

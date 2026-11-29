@@ -1,6 +1,6 @@
 // What the reader shows of a seat's page (COI-3330): its rows, and the sandbox its source
 // is drawn in. The source is the seat's own file, so it runs with no origin of its own.
-import { viewDocument } from "./mcp-apps";
+import { viewDocument } from "./view-document";
 import { isArtifactUrl } from "./open-external";
 import type { SeatArtifact } from "./protocol";
 

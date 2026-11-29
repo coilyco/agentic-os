@@ -1,6 +1,6 @@
 # Feedback from the screen
 
-A person takes a screenshot of the aterm client, taps one button, and sends it with a note. The host keeps both as a record and a frontend-eng seat files it. Kai asked for it on 2026-11-04 after about a dozen cases in an hour on the Android app.
+A person takes a screenshot of the treehouse client, taps one button, and sends it with a note. The host keeps both as a record and a frontend-eng seat files it. Kai asked for it on 2026-11-04 after about a dozen cases in an hour on the Android app.
 
 **The sheet is the client half, and the daemon's `feedback` frames are the other (COI-3345, see [the daemon half](#the-daemon-half)).** The sheet shows only where the connection has a `FeedbackChannel`, which `DaemonHost` gets once the daemon lists the `feedback` feature (COI-3434).
 
@@ -44,9 +44,9 @@ A host's disk holds the files, so no bucket or credential reaches a phone. A sea
 
 **It takes the typing guard**, because it writes to disk and reaches a seat. A locked tailnet device gets `passkey_required`, and a caller inside a session gets `session_descendant`.
 
-**A frontend-eng seat is handed it through the `send` queue**, stamped `[from aterm feedback]`, so `queued` and `held` apply. The body holds the note between markers, the screen line, each screenshot's absolute path, and the path of `report.json`, and asks the seat to file a COI record (label `agentic-os`) with the screenshots attached. The daemon files nothing.
+**A frontend-eng seat is handed it through the `send` queue**, stamped `[from treehouse feedback]`, so `queued` and `held` apply. The body holds the note between markers, the screen line, each screenshot's absolute path, and the path of `report.json`, and asks the seat to file a COI record (label `agentic-os`) with the screenshots attached. The daemon files nothing.
 
-* **No seat live:** the daemon asks for one with `launch`, the same as `aterm send --launch`. If none opens within three minutes the hand-off fails and `report.json` still has no `handed` stamp.
+* **No seat live:** the daemon asks for one with `launch`, the same as `treehouse send --launch`. If none opens within three minutes the hand-off fails and `report.json` still has no `handed` stamp.
 * **A later seat gets it:** each `frontend-eng` spawn, and each daemon start for a live one, hands over every report with no `handed` stamp. A start never launches a seat for old reports.
 * **Delivered** puts `handed` and `seat` into `report.json`. Delivered means typed into the seat's input, which is not the same as filed.
 

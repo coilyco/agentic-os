@@ -4,12 +4,12 @@ A host's name, such as `kai-server`, is the label every Treehouse client shows f
 
 ## Where a name comes from
 
-* **Enrollment** - `aterm treehouse enroll --name`, the OS host name when empty, or the provisioned name. No product code names a host.
+* **Enrollment** - `treehouse treehouse enroll --name`, the OS host name when empty, or the provisioned name. No product code names a host.
 * **A rename** - from a client's host list, or from a terminal on the host.
 
 ## On the host
 
-`aterm host name` prints the name, and `aterm host name kai-server` sets it. A name is 1 to 64 characters with no control characters and no space at either end, and the CLI refuses a bad one before it asks the daemon. A daemon not enrolled with Treehouse says so and names `aterm treehouse enroll`.
+`treehouse host name` prints the name, and `treehouse host name kai-server` sets it. A name is 1 to 64 characters with no control characters and no space at either end, and the CLI refuses a bad one before it asks the daemon. A daemon not enrolled with Treehouse says so and names `treehouse treehouse enroll`.
 
 The CLI sends `host_name` over the local socket, with a `host_name` member to set and without one to read. Only the local socket may ask: a browser or brokered client is refused and told to rename from the host list. The daemon signs a renewal proof and calls accounts' `POST /v1/daemons/name`, which answers with a fresh certificate carrying the stored name. The daemon writes it over `daemon.cert` and hands it to the broker as `treehouse.reg.cert.v1` at once, so the broker's list shows the new name now. The welcome lists the `host-name` feature, and a CLI talking to an older daemon says it restarts on the new binary.
 

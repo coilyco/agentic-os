@@ -70,3 +70,47 @@ test("an unlock survives a redial inside the window and ends after it", async ({
   await expect(readOnly).toBeHidden();
   expect(await prompts()).toBe(2);
 });
+
+// COI-4029: a routine daemon restart redials and resumes with no visible disconnected
+// state. A recorder in the page notes every frame the banner or an Unlock button showed.
+test("a restart that resumes the unlock shows no banner and no Unlock, and one that refuses shows both", async ({ page, mock }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __TAURI__: unknown; seen: string[] };
+    w.seen = [];
+    w.__TAURI__ = {
+      core: {
+        invoke: async (command: string) => {
+          if (!command.startsWith("plugin:devicekey|")) return null;
+          if (command.endsWith("status")) return { enrolled: true, key_id: "k1", biometric: "ready" };
+          return { key_id: "k1", signature: "SIG" };
+        },
+      },
+    };
+    const look = () => {
+      if (document.querySelector(".link.shown")) w.seen.push("banner");
+      if ([...document.querySelectorAll("button")].some((button) => /^Unlock/.test(button.textContent?.trim() ?? ""))) w.seen.push("unlock");
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const seen = () => page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
+  const reset = () => page.evaluate(() => ((window as unknown as { seen: string[] }).seen = []));
+
+  await page.goto("/");
+  await page.getByRole("tab", { name: /this Mac/ }).click();
+  await seatEntry(page, SEATS.imp.name).click();
+  await page.getByRole("button", { name: "Unlock with fingerprint" }).click();
+  await expect(page.getByText("Read only.").first()).toBeHidden();
+  await reset();
+
+  mock.dropClients();
+  await expect.poll(() => mock.resumes.length, { timeout: 10000 }).toBe(1);
+  // Past the moment the banner would have come up, and the lock with it.
+  await page.waitForTimeout(1500);
+  expect(await seen(), "nothing says the host went away").toEqual([]);
+
+  mock.endResumeWindow();
+  mock.dropClients();
+  await expect(page.getByRole("button", { name: "Unlock with fingerprint" })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator(".link.shown")).toContainText("is back");
+});
