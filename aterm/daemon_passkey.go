@@ -75,7 +75,7 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 	cl.asserted = true
 	u.host.logf("a remote device asserted its passkey (%s)", want)
 	if want == "enroll" {
-		u.notifyEnrollment("a passkey was enrolled")
+		u.notifyEnrollment(enrollPasskey)
 	}
 	proof, err := u.issueResume(cl, frame{Type: reply, ID: message.ID})
 	if err != nil {
@@ -115,6 +115,6 @@ func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
 		return err
 	}
 	u.host.logf("an enrollment code was issued")
-	u.notifyEnrollment("an enrollment code was minted")
+	u.notifyEnrollment(enrollCodeMinted)
 	return cl.c.write(frame{Type: "passkey_minted", ID: message.ID, EnrollCode: code[:4] + "-" + code[4:], ExpiresIn: int(ttl.Seconds())})
 }

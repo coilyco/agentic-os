@@ -40,6 +40,16 @@ class PushMessageTest {
     }
 
     @Test
+    fun anEnrollmentIsAnAlarmWithNoSeat() {
+        val shown = PushMessage.parse(mapOf("kind" to "enroll", "daemon_id" to "d1", "title" to "kai-mac: a passkey was enrolled", "tag" to "enroll-d1-1"))!!
+        assertNull(shown.session)
+        assertTrue(shown.alarm)
+        assertFalse(shown.quiet)
+        assertFalse(PushMessage.parse(ask)!!.alarm)
+        assertTrue(PushMessage.parse(ask + ("kind" to "approval"))!!.alarm)
+    }
+
+    @Test
     fun anUnknownKindStillShowsLoud() {
         assertFalse(PushMessage.parse(ask + ("kind" to "later"))!!.quiet)
     }
