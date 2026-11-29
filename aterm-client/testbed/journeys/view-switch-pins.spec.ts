@@ -1,5 +1,5 @@
 // COI-3647: a view switch lands on the last item, and the view follows arrivals.
-import { expect, SEATS, test, type Bed, pickView, viewButton } from "../harness.ts";
+import { expect, SEATS, test, type Bed, pickView, expectView } from "../harness.ts";
 
 test.use({ mockOptions: { transcript: true } });
 
@@ -26,7 +26,7 @@ test("every switch between Focus, Default and Verbose lands on the last item and
   await atEnd(bed, "Focus opens at the end");
   for (const name of ["Default", "Verbose", "Focus", "Verbose", "Default"]) {
     await pickView(bed.page, name);
-    await expect(viewButton(bed.page)).toHaveAccessibleName(`View: ${name}. Change the view`);
+    await expectView(bed.page, name);
     await atEnd(bed, `${name} lands at the end`);
   }
   await expect(bed.page.getByRole("button", { name: /Jump to latest/ })).toHaveCount(0);

@@ -6,8 +6,6 @@
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSeat from "../components/CloseSeat.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
-  import ReloadSeat from "../components/ReloadSeat.svelte";
-  import Origin from "../components/Origin.svelte";
   import PinSeat from "../components/PinSeat.svelte";
   import Composer from "../components/Composer.svelte";
   import LastReply from "../components/LastReply.svelte";
@@ -16,7 +14,6 @@
   import RelayNotice from "../components/RelayNotice.svelte";
   import SidePanel from "../components/SidePanel.svelte";
   import SplitHandle from "../components/SplitHandle.svelte";
-  import ViewChoice from "../components/ViewChoice.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
@@ -549,7 +546,6 @@
         </p>
       {/if}
     </div>
-    {#if !phone}<Origin origin={session.origin} />{/if}
     {#if !phone}
       <span class="role">{role.displayName} // {session.seat}{sessionCode(session) ? ` // ${sessionCode(session)}` : ""}</span>
       {#if session.context}
@@ -559,14 +555,9 @@
           {#if percent !== null}<span class="bar" aria-hidden="true" style:--fill={`${Math.min(percent, 100)}%`}></span>{/if}
         </span>
       {/if}
-      <span class="state mono">{session.state}</span>
     {/if}
-    {#if !phone}<ViewChoice />{/if}
-    {#if !phone}
-      <button type="button" class="head-button" aria-label="Find in output" title={`Find in output (${findChord})`} onclick={find}>Find</button>
-    {/if}
+    <span class="tools">
     {#if !phone}<PinSeat {session} />{/if}
-    <ReloadSeat {session} />
     <!-- A phone closes from the seat menu and a sheet, never a row under the header (COI-3913). -->
     {#if phone}<CloseSheet {session} />{:else}<CloseSeat {session} needsKai={needsKaiIds().has(session.id)} where="view" />{/if}
     {#if split}
@@ -574,6 +565,7 @@
         Side panel{#if messages.length}<span class="count">{messages.length}</span>{/if}
       </button>
     {/if}
+    </span>
     {#if session.degraded.length}
       <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
     {/if}
@@ -714,7 +706,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} {focusPage} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} onfind={find} {findChord} {focusPage} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
     {/if}
   </div>
 </section>
@@ -735,9 +727,9 @@
   .head-button:hover { border-color: var(--brand); }
   .head-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .count { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--brand); color: var(--brand-ink); font: 700 12px/20px var(--font-body); text-align: center; }
-  .state { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--control-line); }
   .context { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
-  .context + .state { margin-left: 0; }
+  .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .context + .tools { margin-left: 0; }
   .bar { display: inline-block; position: relative; width: 48px; height: 6px; margin-left: 8px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--line); }
   .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: var(--muted); }
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

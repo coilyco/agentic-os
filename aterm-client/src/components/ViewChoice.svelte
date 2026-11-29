@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { CHOICES, choiceLabel, choiceShort, type ViewPick } from "../lib/seat-view";
+  import { CHOICES, choiceLabel, type ViewPick } from "../lib/seat-view";
   import { viewChoice } from "../lib/view-choice.svelte";
 
   const id = $props.id();
@@ -9,14 +9,8 @@
   let group = $state<HTMLDivElement>();
   const current = $derived(viewChoice.current);
 
-  // One line, three lines, every line, a line folding back, and a line running past the edge.
-  const GLYPHS: Record<ViewPick, string> = {
-    focus: "M3 8h10",
-    default: "M3 4h10M3 8h10M3 12h6",
-    verbose: "M3 3h10M3 5.5h10M3 8h10M3 10.5h10M3 13h7",
-    "raw-wrapped": "M2 4h9a2.5 2.5 0 0 1 0 5H6M8 7l-2 2 2 2M2 13h5",
-    "raw-unwrapped": "M2 6h12M11 3l3 3-3 3M2 11h6",
-  };
+  // One word and one glyph whatever the pick, so the bar never reads the view as a status. The name carries the pick.
+  const GLYPH = "M3 4h10M3 8h10M3 12h6";
 
   async function show(): Promise<void> {
     open = true;
@@ -53,8 +47,8 @@
 
 {#if current}
   <button type="button" class="view" bind:this={button} aria-haspopup="dialog" aria-expanded={open} aria-label={`View: ${choiceLabel(current)}. Change the view`} title={`View: ${choiceLabel(current)}`} onclick={show}>
-    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d={GLYPHS[current]} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    <span class="short">{choiceShort(current)}</span>
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d={GLYPH} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <span class="short">View</span>
   </button>
 {/if}
 

@@ -1,7 +1,7 @@
 // Which tab the side panel opens on, by role, and the choice Kai made over it.
 // The role table is the only place a role name decides a tab.
 
-export const SIDE_TABS = ["messages", "files", "views", "browser", "terminal"] as const;
+export const SIDE_TABS = ["messages", "files", "views", "browser", "terminal", "seat"] as const;
 export type SideTab = (typeof SIDE_TABS)[number];
 
 /** First match wins. An exact slug is a role, a trailing dash is a family of roles. */

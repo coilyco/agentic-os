@@ -17,15 +17,45 @@ export async function reopenSeat(page: Page, who: { name: string }): Promise<voi
   await seatEntry(page, who.name).click();
 }
 
-/** The open seat's View button (COI-3757). Its name says the view on screen. */
+/** A phone's View button (COI-3757). Its name says the view, its word is always View. */
 export function viewButton(page: Page): Locator {
   return page.getByRole("button", { name: /^View: / });
 }
 
-/** Opens the View picker and takes one of its five views, by the start of its name. */
+/** Acts in a desktop's Seat tab, then puts the panel and its tab back. */
+async function withSeatTab<T>(page: Page, act: (panel: Locator) => Promise<T>): Promise<T> {
+  const toggle = page.locator("#side-toggle");
+  const closed = (await toggle.getAttribute("aria-expanded")) !== "true";
+  if (closed) await toggle.click();
+  const before = closed ? null : await page.locator('aside.panel [role="tab"][aria-selected="true"]').getAttribute("id", { timeout: 1000 }).catch(() => null);
+  const tab = page.locator("#side-tab-seat");
+  if (await tab.isVisible()) await tab.click();
+  else {
+    await page.locator("#side-switch").click();
+    await page.locator("#side-item-seat").click();
+  }
+  const result = await act(page.locator("#side-panel"));
+  if (closed) await toggle.click();
+  else if (before && before !== "side-tab-seat") await page.locator(`#${before}`).click();
+  return result;
+}
+
+/** Takes one of the five views by the start of its name, on a phone or a desktop. */
 export async function pickView(page: Page, name: string): Promise<void> {
+  const radio = (scope: Locator) => scope.getByRole("radio", { name: new RegExp(`^${name}\\b`) });
+  if (kindOf(test.info()) === "desktop") return withSeatTab(page, (panel) => radio(panel).click());
   await viewButton(page).click();
-  await page.getByRole("dialog", { name: "View" }).getByRole("radio", { name: new RegExp(`^${name}\\b`) }).click();
+  await radio(page.getByRole("dialog", { name: "View" })).click();
+}
+
+/** The view on screen is the one named, on a phone or a desktop. */
+export async function expectView(page: Page, name: string | RegExp, message?: string): Promise<void> {
+  if (kindOf(test.info()) !== "desktop") {
+    return expect(viewButton(page), message).toHaveAccessibleName(typeof name === "string" ? `View: ${name}. Change the view` : new RegExp(`^View: ${name.source}`));
+  }
+  // A radio's name runs on into its detail, so the label stops at the detail.
+  const start = typeof name === "string" ? new RegExp(`^${name}(?! wrapped| unwrapped)`) : new RegExp(`^${name.source}`);
+  await withSeatTab(page, (panel) => expect(panel.getByRole("radio", { checked: true }), message).toHaveAccessibleName(start));
 }
 
 /** A seat as found with none open: its tab on a desktop, else its overview row. */

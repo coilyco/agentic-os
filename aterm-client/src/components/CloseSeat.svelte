@@ -18,7 +18,9 @@
     <button type="button" class="no" onclick={() => (app.closing = null)}>Keep</button>
   </span>
 {:else if offered}
-  <button type="button" class="close" class:compact aria-label={`Close ${session.identity}`} onclick={() => (app.closing = key)}>{compact ? `Close ${session.identity}` : "Close"}</button>
+  <button type="button" class="close" class:compact class:icon={!compact} aria-label={`Close ${session.identity}`} title={compact ? undefined : `Close ${session.identity}`} onclick={() => (app.closing = key)}>
+    {#if compact}Close {session.identity}{:else}<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>{/if}
+  </button>
 {/if}
 
 <style>
@@ -28,5 +30,6 @@
   .words { font-size: 13px; color: var(--muted); }
   .yes { border-color: var(--danger); color: var(--danger-text); }
   .compact { width: 100%; }
+  .icon { width: 44px; padding: 0; display: inline-grid; place-items: center; }
   .ask.compact { flex-direction: column; align-items: stretch; text-align: center; }
 </style>

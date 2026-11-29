@@ -117,6 +117,7 @@ test.describe("close a fully idle seat", () => {
     await expect(bed.page.getByRole("heading", { name: "Calm-Ox", level: 1 })).toBeAttached();
     const own = bed.page.locator("header").getByRole("button", { name: "Close Calm-Ox" });
     await expect(own).toBeVisible();
+    await expect(own, "an X with the seat in its name, no word").toHaveText("");
     await bed.step("own-view", { compare: false });
     await own.click();
     await bed.page.getByRole("button", { name: "Close it" }).click();

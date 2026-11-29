@@ -8,6 +8,7 @@
   import MessagesPanel from "./MessagesPanel.svelte";
   import TerminalPane from "./TerminalPane.svelte";
   import ViewsPanel from "./ViewsPanel.svelte";
+  import SeatPanel from "./SeatPanel.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { app, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
   import type { PeerMessage, Session } from "../lib/protocol";
@@ -31,6 +32,8 @@
     focusPage = null,
     onpopout,
     question,
+    onfind = () => {},
+    findChord = "",
   }: {
     session: Session;
     messages: PeerMessage[];
@@ -54,6 +57,9 @@
     onpopout?: (id: string) => void;
     /** A seat's question, pinned above the tab content so a file stays in view under it (COI-3865). */
     question?: Snippet;
+    /** Find in the seat's output, offered from the Seat tab. */
+    onfind?: () => void;
+    findChord?: string;
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
@@ -182,8 +188,14 @@
     { id: "views" as const, label: "Views", badge: viewCount ? String(viewCount) : "" },
     { id: "browser" as const, label: "Browser", badge: browserLive ? "live" : "" },
     { id: "terminal" as const, label: "Terminal", badge: shellLive ? "live" : "" },
+    // A gear rather than a word, so the Seat tab costs the strip one icon and four tabs still fit without folding.
+    { id: "seat" as const, label: "Seat", badge: "", icon: true },
   ]);
 </script>
+
+{#snippet gear()}
+  <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+{/snippet}
 
 <!-- Escape is heard here only because the keys it answers come from controls inside this panel. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -191,7 +203,7 @@
   class="panel"
   data-open={open}
   data-reading={reading}
-  aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
+  aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, terminal, and seat settings`}
   onkeydown={escape}
 >
   {#if question}
@@ -205,7 +217,7 @@
   <div class="head" bind:this={headEl}>
     <div class="tabs measure" bind:this={measureEl} aria-hidden="true">
       {#each tabs as each (each.id)}
-        <span class="tab-copy">{each.label}{#if each.badge}<span class="badge" data-live={each.badge === "live"}><span class="word">{each.badge}</span></span>{/if}</span>
+        <span class="tab-copy">{#if "icon" in each}{@render gear()}{:else}{each.label}{/if}{#if each.badge}<span class="badge" data-live={each.badge === "live"}><span class="word">{each.badge}</span></span>{/if}</span>
       {/each}
     </div>
     {#if folded}
@@ -238,9 +250,11 @@
           aria-selected={tab === each.id}
           aria-controls="side-panel"
           tabindex={tab === each.id ? 0 : -1}
+          aria-label={"icon" in each ? "Seat settings" : undefined}
+          title={"icon" in each ? "Seat settings" : undefined}
           onclick={() => pick(each.id)}
         >
-          {each.label}
+          {#if "icon" in each}{@render gear()}{:else}{each.label}{/if}
           {#if each.badge}<span class="badge" data-live={each.badge === "live"}><span class="word">{each.badge}</span></span>{/if}
         </button>
       {/each}
@@ -269,6 +283,8 @@
       <ViewsPanel {session} focus={focusPage} />
     {:else if tab === "browser"}
       <BrowserPane {session} />
+    {:else if tab === "seat"}
+      <SeatPanel {session} {onfind} {findChord} />
     {:else}
       <TerminalPane {session} {accent} />
     {/if}
@@ -279,8 +295,9 @@
   .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
   .head { display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
   .tabs { display: flex; flex: 1; min-width: 0; gap: 0; padding: 8px 8px 0; overflow-x: auto; }
-  [role="tab"], .tab-copy { min-height: 40px; padding: 0 6px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  [role="tab"], .tab-copy { min-height: 40px; padding: 0 5px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand); }
+  [role="tab"]:has(svg:only-child), .tab-copy:has(svg:only-child) { padding: 0 4px; }
   .head { position: relative; }
   .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; width: max-content; overflow: visible; }
   .switch { position: relative; flex: 1; min-width: 0; display: flex; padding: 8px 8px 0; }

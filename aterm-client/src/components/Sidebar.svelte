@@ -3,7 +3,6 @@
   import { canopy } from "../lib/theme.svelte";
   import coil from "../assets/by-coilyco.svg?url";
   import CloseSeat from "./CloseSeat.svelte";
-  import Origin from "./Origin.svelte";
   import PinSeat from "./PinSeat.svelte";
   import Creature from "./Creature.svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
@@ -227,7 +226,6 @@
     <span class="text">
       <span class="name-row">
         <span class="name">{session.identity}</span>
-        <Origin origin={session.origin} />
         <span class="harness mono">{session.seat}</span>
         {#if code}<span class="code-inline mono">{code}</span>{/if}
       </span>
@@ -368,8 +366,6 @@
           >
             {#if currentRole}<Creature role={currentRole.slug} color={currentRole.color} size={28} />{/if}
             <span class="who">{current?.identity ?? `Start ${currentRole?.displayName ?? "a seat"}`}</span>
-            {#if current}<Origin origin={current.origin} />{/if}
-            {#if current}<span class="state mono" data-state={current.state}>{current.state}</span>{/if}
             {#if waitingElsewhere}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
             <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
@@ -525,7 +521,6 @@
     .switcher { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font-weight: 600; text-align: left; }
     .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
     .switcher .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 16px; }
-    .switcher .state { flex: none; font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--accent, var(--line)); color: var(--text-soft); font-weight: 400; }
     .elsewhere { flex: none; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--warn); color: var(--ground); }
     .chevron { flex: none; color: var(--muted); }
     .seats { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -577,7 +572,7 @@
   .sidebar[data-mode="reading"] .bar { flex-direction: column; align-items: center; min-height: 0; height: 100%; padding: 4px; }
   .sidebar[data-mode="reading"] .switcher { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; position: relative; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; }
   .sidebar[data-mode="reading"] .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
-  .sidebar[data-mode="reading"] :is(.who, .state, .chevron, .elsewhere .word) { display: none; }
+  .sidebar[data-mode="reading"] :is(.who, .chevron, .elsewhere .word) { display: none; }
   .sidebar[data-mode="reading"] .elsewhere { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; text-align: center; border-radius: 9px; background: var(--warn); color: var(--ground); }
   .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: 0; bottom: 0; left: calc(var(--safe-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
 </style>
