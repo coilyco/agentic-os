@@ -1698,6 +1698,7 @@ function recordState(event: HostEvent): void {
   if (event.type === "reconnecting" && event.retryAt !== null) recordConn({ at, event: "state", state: `reconnecting, attempt ${event.attempt}` });
   else if (event.type === "reconnected" || event.type === "resting") recordConn({ at, event: "state", state: event.type });
   else if (event.type === "closed") recordConn({ at, event: "state", state: `closed: ${event.reason}` });
+  else if (event.type === "input_unconfirmed") recordConn({ at, event: "state", state: "input unconfirmed" });
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */
