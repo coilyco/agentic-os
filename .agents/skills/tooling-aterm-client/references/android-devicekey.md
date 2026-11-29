@@ -1,8 +1,8 @@
 # The Android device key
 
-The aterm app types into a seat by proving it is Kai's phone. A passkey cannot do it, because the page at `https://tauri.localhost` is not the `coilyco.dev` relying party. So the app holds a P-256 key in the Android Keystore, unlocked per use by the fingerprint or screen lock (COI-2623). The plugin is [`aterm-android/plugins/tauri-plugin-devicekey/`](../../../../aterm-android/plugins/tauri-plugin-devicekey/). The page calls it as `window.__TAURI__.core.invoke("plugin:devicekey|<command>", args)`, which needs `withGlobalTauri` and no client dependency.
+The treehouse app types into a seat by proving it is Kai's phone. A passkey cannot do it, because the page at `https://tauri.localhost` is not the `coilyco.dev` relying party. So the app holds a P-256 key in the Android Keystore, unlocked per use by the fingerprint or screen lock (COI-2623). The plugin is [`aterm-android/plugins/tauri-plugin-devicekey/`](../../../../aterm-android/plugins/tauri-plugin-devicekey/). The page calls it as `window.__TAURI__.core.invoke("plugin:devicekey|<command>", args)`, which needs `withGlobalTauri` and no client dependency.
 
-**Only Kai's own terminal grants typing.** The enrollment code is minted by `aterm passkey enroll` in a terminal of her own, which refuses inside a session. The plugin holds the key and the daemon decides. `aterm passkey revoke` forgets device keys too.
+**Only Kai's own terminal grants typing.** The enrollment code is minted by `treehouse passkey enroll` in a terminal of her own, which refuses inside a session. The plugin holds the key and the daemon decides. `treehouse passkey revoke` forgets device keys too.
 
 ## Commands
 

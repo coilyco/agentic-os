@@ -2,7 +2,7 @@
 
 A seat can put a claude.ai artifact in front of Kai without her leaving aterm. claude.ai refuses to be framed (`frame-ancestors 'self'`, measured in COI-3325), so the [host daemon](../../../../docs/aterm-daemon.md) pushes the seat's own source file and the client draws that, with a link out to the page. This page is the daemon half (COI-3329) and the client's reader (COI-3330).
 
-**`aterm artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `aterm artifact waiting <url|id> [--off]`, `aterm artifact focus <url|id>` and `aterm artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
+**`treehouse artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `treehouse artifact waiting <url|id> [--off]`, `treehouse artifact focus <url|id>` and `treehouse artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
 
 **The daemon reads the file, not the verb.** The request carries an absolute path, so the check cannot be skipped by a client that sends bytes.
 * The address must be exactly `https://claude.ai/artifact/<id>` (`bad_url`). The id becomes the page's own.
@@ -49,7 +49,7 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 
 A seat can also publish a page that Treehouse hosts, so the owner opens it from any client while this machine sleeps (COI-3770). The host is the shared static host in treehouse-servers `docs/pages.md`.
 
-* **Verbs** - `aterm page publish --title <name> --path <file|dir> [--page <id>]`, `aterm page list` and `aterm page remove <id>`. The MCP tools are `publish_page`, `list_pages` and `remove_page`.
+* **Verbs** - `treehouse page publish --title <name> --path <file|dir> [--page <id>]`, `treehouse page list` and `treehouse page remove <id>`. The MCP tools are `publish_page`, `list_pages` and `remove_page`.
 * **What is sent** - one `.html` file as `index.html`, or a directory holding `index.html` and its assets, read by the daemon from the seat's roots, at most 8 MiB and 64 files. Dot files stay home, a symlink is refused, and a file holding a live session token is refused with `secret_in_page`.
 * **Who sends it** - the daemon, with a publish token accounts mints for its certificate and a fresh proof. The seat never holds a token. The daemon needs `--treehouse-pages <https address>` beside the three broker flags, and without it a request answers `no_pages`.
 * **Who reads it** - only the account that owns the host, through a signed URL that lasts 15 minutes. The page runs sandboxed with `connect-src 'none'`, so it saves no answers yet (COI-3759).

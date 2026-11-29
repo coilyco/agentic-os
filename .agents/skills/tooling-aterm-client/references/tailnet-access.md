@@ -1,6 +1,6 @@
 # Tailnet access
 
-How [the aterm daemon](../../../../docs/aterm-daemon.md) decides which device on the tailnet may attach. `tailscale whois` names the peer, and nothing the request says counts.
+How [the treehouse daemon](../../../../docs/aterm-daemon.md) decides which device on the tailnet may attach. `tailscale whois` names the peer, and nothing the request says counts.
 
 ## Who is admitted
 

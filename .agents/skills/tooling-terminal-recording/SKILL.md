@@ -82,7 +82,7 @@ before the take so nothing is improvised on camera. Short replies land after the
 visual instead of narrating it.
 
 Turn `viewMode` to compact in `/config` first. Verbose expands every tool call
-inline and is the single largest source of on-screen noise. `aterm --no-motion`
+inline and is the single largest source of on-screen noise. `treehouse --no-motion`
 skips the identity card animation and `--silent` skips the launch sound, both
 documented for exactly this.
 

@@ -1,14 +1,14 @@
 # Approval grants
 
-`aterm grant` carries one decision Kai made to the seats that execute it, so she types it once, not once per seat per step. It does not weaken a wall. A gate accepts a grant only for the exact action it was made for.
+`treehouse grant` carries one decision Kai made to the seats that execute it, so she types it once, not once per seat per step. It does not weaken a wall. A gate accepts a grant only for the exact action it was made for.
 
 ## The contract
 
-* **Request** - `aterm grant request` takes an exact `--action`, an exact `--target`, one or more `--gate` names, one or more `--for` roles, a `--ttl` of at most 12 hours, and `--uses` (1 to 10, default 1). Anything vaguer fails before Kai sees it.
+* **Request** - `treehouse grant request` takes an exact `--action`, an exact `--target`, one or more `--gate` names, one or more `--for` roles, a `--ttl` of at most 12 hours, and `--uses` (1 to 10, default 1). Anything vaguer fails before Kai sees it.
 * **The question is the daemon's** - it renders the card from those fields and stamps the asker from its token. A seat cannot show one thing and bind another. Approve is option 0, and there is no free text.
 * **Only her answer mints** - the grant is made inside the `answer` path, past the same typing guard that refuses a session descendant, an unverified tailnet device and an unlisted browser. A `send`, a relay, a stamped director message or a file cannot mint one. The asker gets the id back in its answer.
 * **A relay carries the id, not the authority** - the id is opaque. The daemon holds the record, so a director saying "Kai approved" proves nothing and a director holding an id it was not named for is refused.
-* **Check** - `aterm grant check <id> --action --target --gate` asks the daemon. It prints `allow, N uses left` or `deny: <reason>` and exits 1 on a deny. A refusal never spends a use. An allow spends one.
+* **Check** - `treehouse grant check <id> --action --target --gate` asks the daemon. It prints `allow, N uses left` or `deny: <reason>` and exits 1 on a deny. A refusal never spends a use. An allow spends one.
 
 ## Refusals, in order
 
@@ -21,7 +21,7 @@
 
 ## What a gate does
 
-A gate that today demands Kai's word in its own window runs `aterm grant check` first and proceeds on exit 0. On a deny it shows the reason and stays refused, and the seat's unrelated work carries on. The gate names itself and states the exact action and target it is about to run.
+A gate that today demands Kai's word in its own window runs `treehouse grant check` first and proceeds on exit 0. On a deny it shows the reason and stays refused, and the seat's unrelated work carries on. The gate names itself and states the exact action and target it is about to run.
 
 ## What it does not do
 

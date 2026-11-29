@@ -1,11 +1,11 @@
 ---
 name: tooling-aterm-client
-description: Work on the aterm web client in aterm-client/ (Svelte 5, TypeScript, Vite, xterm.js), the window onto aterm agent sessions. Covers its architecture, native choice cards, views and browser, how it is built and served, and the rules for changing it. Triggers - aterm client, aterm-client, svelte, xterm, aterm.daemon.v1 client, waiting seats, glow, toast.
+description: Work on the treehouse web client in aterm-client/ (Svelte 5, TypeScript, Vite, xterm.js), the window onto treehouse agent sessions. Covers its architecture, native choice cards, views and browser, how it is built and served, and the rules for changing it. Triggers - treehouse client, aterm-client, svelte, xterm, aterm.daemon.v1 client, waiting seats, glow, toast.
 ---
 
-# aterm client
+# treehouse client
 
-The client surface for aterm sessions: layout, components, terminal rendering, and
+The client surface for treehouse sessions: layout, components, terminal rendering, and
 the words on screen. It lives in `aterm-client/`, beside the daemon in `aterm/`
 that owns the protocol and the PTYs.
 
@@ -13,14 +13,14 @@ that owns the protocol and the PTYs.
 
 Svelte 5, TypeScript, and Vite, with xterm.js for terminals. `src/lib/` holds the
 state, the roster decoder, and the mock host. `src/components/` and `src/panels/`
-hold the surface. The design reference is the aterm host app flows canvas linked
+hold the surface. The design reference is the treehouse host app flows canvas linked
 from `teable:coilyco/agentic-os#8220`.
 
 ## Boundaries
 
 `aterm.daemon.v1` is owned by the daemon in `aterm/` ([aterm-daemon.md](../../../docs/aterm-daemon.md)).
 `src/lib/daemon-host.ts` follows it and never extends it. The mock scripts only
-behaviour the daemon has, so the dev Mock host never promises what "this Mac" cannot do.
+behaviour the daemon has.
 
 Deployment config does not live here: hosts, allowed origins, tags, which roles
 appear, and publishing belong to the deployment, which passes them in at build
@@ -47,7 +47,7 @@ Add a case when a bug appears, and teach the Mock host the screen that reproduce
 ## Contracts
 
 The roster fixture in `src/lib/fixtures/roster.json` is a snapshot of
-`aterm --list --json` (`aterm.roster.v1`). Refresh it from the live command rather
+`treehouse --list --json` (`aterm.roster.v1`). Refresh it from the live command rather
 than editing it by hand.
 
 ## References
@@ -94,12 +94,12 @@ than editing it by hand.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
 * [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
 * [image-upload.md](references/image-upload.md) - the `image_upload` frame: a pasted image becomes a file on the host, where it lives, the cap, and the guards.
-* [media-daemon.md](references/media-daemon.md) - `aterm show`, the `media` channel and `media_read`: the daemon half, and its guards.
-* [open-url.md](references/open-url.md) - `aterm open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
-* [artifacts.md](references/artifacts.md) - `aterm artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
+* [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
+* [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
+* [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
 * [terminal-split.md](references/terminal-split.md) - the Terminal tab, the split, and the side panel's default tab by role.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
-* [github-token.md](references/github-token.md) - `aterm github-token` and `aterm git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
+* [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
 * [running.md](references/running.md) - alt-tab use and running it.
 * [slack-adapter.md](references/slack-adapter.md) - the Slack client design. New work on this client froze on 2026-10-02 (`teable:coilyco/agentic-os#8700`).

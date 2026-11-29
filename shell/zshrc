@@ -12,7 +12,7 @@ fpath=(/Users/kai/.docker/completions $fpath)
 # rebuilds the dump each start, which ran past Claude Code's shell snapshot.
 _siren_zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 mkdir -p "${_siren_zcompdump:h}"
-# compinit before aterm: it registers a completion via compdef. -C skips the
+# compinit before treehouse: it registers a completion via compdef. -C skips the
 # directory audit while the dump is under a day old.
 autoload -Uz compinit
 () {

@@ -1,6 +1,6 @@
 # Device key unlock
 
-The Android app types after proving it holds a key in the phone's Keystore, behind the fingerprint prompt. A page at https://tauri.localhost cannot assert the coilyco.dev passkey, so this stands in for it (COI-2623). Only Kai's own terminal grants it: the code comes from `aterm passkey enroll`, which refuses inside a session.
+The Android app types after proving it holds a key in the phone's Keystore, behind the fingerprint prompt. A page at https://tauri.localhost cannot assert the coilyco.dev passkey, so this stands in for it (COI-2623). Only Kai's own terminal grants it: the code comes from `treehouse passkey enroll`, which refuses inside a session.
 
 ## What a person sees
 

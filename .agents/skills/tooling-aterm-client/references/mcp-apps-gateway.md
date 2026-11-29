@@ -1,4 +1,4 @@
-# The aterm MCP Apps gateway
+# The treehouse MCP Apps gateway
 
 The [daemon](../../../../docs/aterm-daemon.md) fronts each session's MCP servers and pushes any `ui://` view a tool returns to the clients, which draw it in the Views panel. Its `welcome.features` carries `mcp-apps`.
 

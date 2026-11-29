@@ -1,6 +1,6 @@
-# Running the aterm client
+# Running the treehouse client
 
-The window onto aterm agent sessions, for the web, Android, and the Mac. Sessions run on a host under the aterm daemon in [`aterm/`](../../../../aterm), beside `aterm-client/`. This client attaches to them.
+The window onto treehouse agent sessions, for the web, Android, and the Mac. Sessions run on a host under the treehouse daemon in [`aterm/`](../../../../aterm), beside `aterm-client/`. This client attaches to them.
 
 ## What it does
 
@@ -8,7 +8,7 @@ The window onto aterm agent sessions, for the web, Android, and the Mac. Session
 * Each session's terminal renders in xterm.js, with messages from other seats marked in the sender's colour.
 * A messages panel lists what each seat sent and received, and whether it was typed in, queued, held, or bounced.
 
-It talks `aterm.daemon.v1` to the aterm daemon's loopback websocket, so "this Mac" is the real thing. MCP Apps views and the shared browser are designed but not built yet. See [features.md](features.md).
+It talks `aterm.daemon.v1` to the treehouse daemon's loopback websocket, so "this Mac" is the real thing. MCP Apps views and the shared browser are designed but not built yet. See [features.md](features.md).
 
 ## Alt-tab use
 
@@ -25,10 +25,10 @@ just aterm-client-gate   # check, test, build
 just aterm-client-drive  # headless browser against the dev Mock host, 1280px and 320px
 just aterm-client-drive-hops  # a mock daemon that breaks each hop, and the connection check
 just aterm-client-badnet  # the built client and a throwaway daemon on a bad link
-just aterm-client-embed  # stage the build for the aterm binary
+just aterm-client-embed  # stage the build for the treehouse binary
 ```
 
-In dev, "this Mac" needs `aterm daemon` running (any `aterm` launch starts it), and `VITE_ATERM_DAEMON_WS` points the client at another port. A build dials the origin that served it, so a daemon serving `dist/` needs no configuration, and the host tab names that machine. In dev only, the Mock host is scripted and needs nothing. A build has no Mock host. See [architecture.md](architecture.md).
+In dev, "this Mac" needs `treehouse daemon` running (any `treehouse` launch starts it), and `VITE_ATERM_DAEMON_WS` points the client at another port. A build dials the origin that served it, so a daemon serving `dist/` needs no configuration, and the host tab names that machine. In dev only, the Mock host is scripted and needs nothing. A build has no Mock host. See [architecture.md](architecture.md).
 
 ## License
 

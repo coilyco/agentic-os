@@ -10,7 +10,7 @@ A phone lock drops the websocket, and the redial is a new connection that starts
 * **Refuse** - an error with reason `resume_ended`. The connection stays exactly as locked as it arrived. Expired, spent, unknown, never issued, a daemon restart, and a `passkey revoke` all read the same, so a probe learns nothing.
 * **The window** - by default there is none: a proof lasts until it is spent, revoked or the daemon restarts, and the client drops it with the page memory when the app closes (Kai's ruling on COI-3305, 2026-11-04). With a duration set, it runs from the moment the holding connection drops, and a connection still open never expires. A resume starts a fresh window, so it is an idle window and a chain of short gaps never asks for a fingerprint again.
 * **In memory only** - a daemon restart re-locks every device. The client keeps the proof in page memory, never storage or logs.
-* **When the client is gone** - in `app` mode the daemon cannot tell a closed app from a locked phone, since both are a dropped socket, so a dropped socket ends nothing and no absolute lifetime exists. A proof ends only by use (a replacement follows), `aterm passkey revoke` (the one way to remove a device key, which clears every proof), a daemon restart, or eviction as one of the 64 oldest closed. A proof copied off a live page is single use, so whichever copy redeems first wins and the other reads `resume_ended`. A bounded daemon takes `--resume-window <duration>`.
+* **When the client is gone** - in `app` mode the daemon cannot tell a closed app from a locked phone, since both are a dropped socket, so a dropped socket ends nothing and no absolute lifetime exists. A proof ends only by use (a replacement follows), `treehouse passkey revoke` (the one way to remove a device key, which clears every proof), a daemon restart, or eviction as one of the 64 oldest closed. A proof copied off a live page is single use, so whichever copy redeems first wins and the other reads `resume_ended`. A bounded daemon takes `--resume-window <duration>`.
 
 ## What it leaves closed
 
@@ -21,7 +21,7 @@ A phone lock drops the websocket, and the redial is a new connection that starts
 
 ## The setting
 
-`aterm daemon --resume-window <app|0|duration>`, or `ATERM_RESUME_WINDOW`. The default is `app`: no idle timeout, and the daemon keeps at most 64 closed proofs, oldest first. `0` turns resume off and restores one unlock per connection. A duration such as `60m` bounds a proof from its connection's drop. A negative value is refused. The daemon logs the setting at start and `a remote device resumed its unlock` on each resume.
+`treehouse daemon --resume-window <app|0|duration>`, or `ATERM_RESUME_WINDOW`. The default is `app`: no idle timeout, and the daemon keeps at most 64 closed proofs, oldest first. `0` turns resume off and restores one unlock per connection. A duration such as `60m` bounds a proof from its connection's drop. A negative value is refused. The daemon logs the setting at start and `a remote device resumed its unlock` on each resume.
 
 ## Pixel procedure
 
@@ -34,4 +34,4 @@ Nothing below has run on a phone. Every result is **unverified** until Kai or a 
 5. **Past the window.** Restart the daemon with `--resume-window 2m`, unlock once, lock the phone for 3 minutes, wake it. Expect the Unlock button, one prompt on tap, and no resume log line. Result: unverified.
 6. **The gate.** Before tapping Unlock in step 5, try the composer, a choice card, and Launch. Expect read only, nothing sent. Result: unverified.
 7. **Restart.** Restart the daemon inside the window and wake the phone. Expect the Unlock button, since proofs do not survive a restart. Result: unverified.
-8. **Revoke.** In a terminal no session started, run `aterm passkey revoke`, then wake the phone inside the window. Expect the enrollment steps, no resume. Result: unverified.
+8. **Revoke.** In a terminal no session started, run `treehouse passkey revoke`, then wake the phone inside the window. Expect the enrollment steps, no resume. Result: unverified.

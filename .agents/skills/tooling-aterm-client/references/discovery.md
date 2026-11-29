@@ -1,6 +1,6 @@
 # Host discovery
 
-A served client lists the other tailnet nodes running an aterm daemon, with no typed name (COI-2494). The `hosts` frame is part of [the daemon's wire contract](../../../../docs/aterm-daemon.md).
+A served client lists the other tailnet nodes running a treehouse daemon, with no typed name (COI-2494). The `hosts` frame is part of [the daemon's wire contract](../../../../docs/aterm-daemon.md).
 
 ## What the daemon answers
 
