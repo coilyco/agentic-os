@@ -110,6 +110,9 @@ class StubSocket {
     this.sent.push(line);
   }
   close(): void {}
+  opened(): void {
+    for (const handler of this.handlers.get("open") ?? []) handler({});
+  }
   receive(frame: Record<string, unknown>): void {
     for (const handler of this.handlers.get("message") ?? []) handler({ data: JSON.stringify(frame) });
   }
@@ -355,6 +358,7 @@ describe("MCP Apps views", () => {
     without.host.close();
 
     const withFeature = connect();
+    withFeature.socket.opened();
     withFeature.socket.receive({ ...WELCOME, features: ["mcp-apps"] });
     expect(sentFrames(withFeature.socket).filter((frame) => frame.type === "subscribe").map((frame) => frame.channel)).toEqual(["sessions", "views"]);
     expect(withFeature.host.views).toBeDefined();
@@ -683,10 +687,12 @@ describe("riding out a daemon restart", () => {
     socket.drop();
     vi.advanceTimersByTime(1000);
     const again = StubSocket.last;
+    again.opened();
+    expect(kinds(again)).toEqual(["hello", "subscribe", "roster"]);
     again.receive({ ...WELCOME, version: "0.443.0" });
     expect(events.at(-1)).toEqual({ type: "features", terminals: false, daemonVersion: "0.443.0" });
     expect(events.filter((event) => event.type === "reconnected")).toEqual([{ type: "reconnected", newerBuild: false }]);
-    expect(kinds(again)).toEqual(["subscribe", "roster"]);
+    expect(kinds(again)).toEqual(["hello", "subscribe", "roster"]);
     again.receive(SEATS);
     const attaches = sentFrames(again).filter((frame) => frame.type === "attach");
     expect(attaches).toEqual(
@@ -1540,6 +1546,7 @@ describe("resuming an unlock after a redial", () => {
   function redial(socket: StubSocket, welcome: Record<string, unknown> = WITH): StubSocket {
     socket.drop();
     vi.advanceTimersByTime(1000);
+    StubSocket.last.opened();
     StubSocket.last.receive(welcome);
     return StubSocket.last;
   }
@@ -1550,11 +1557,12 @@ describe("resuming an unlock after a redial", () => {
     vi.useRealTimers();
   });
 
-  it("presents the proof before any other frame, and says it is resuming until the daemon answers", async () => {
+  it("presents the proof before any frame the lock refuses, and says it is resuming until the daemon answers", async () => {
     const { host, events, socket } = await unlocked();
     const next = redial(socket);
     expect(states(events)).toEqual(["resuming"]);
-    expect(sentFrames(next).map((frame) => frame.type)).toEqual(["resume", "subscribe", "roster"]);
+    // Sessions and roster go out on open, and the lock lets both through.
+    expect(sentFrames(next).map((frame) => frame.type)).toEqual(["hello", "subscribe", "roster", "resume"]);
     expect(resumes(next)[0]).toMatchObject({ resume: "T1" });
     next.receive({ type: "resumed", id: resumes(next)[0]!.id, resume: "T2", expires_in: 600 });
     await vi.waitFor(() => expect(states(events)).toEqual(["resuming", null]));
