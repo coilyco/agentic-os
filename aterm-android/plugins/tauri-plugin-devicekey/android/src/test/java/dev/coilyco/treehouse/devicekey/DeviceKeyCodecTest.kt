@@ -48,6 +48,19 @@ class DeviceKeyCodecTest {
     }
 
     @Test
+    fun anApprovalSignsUnderItsOwnPrefixSoAnUnlockSignatureNeverApproves() {
+        val message = DeviceKeyCodec.approvalMessage(challenge)
+        val prefix = "treehouse-approve-v1".toByteArray(Charsets.US_ASCII)
+        assertArrayEquals(prefix, message.copyOfRange(0, prefix.size))
+        assertEquals(0, message[prefix.size].toInt())
+        assertArrayEquals(challenge, message.copyOfRange(prefix.size + 1, message.size))
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val unlock = Signature.getInstance("SHA256withECDSA").run { initSign(pair.private); update(DeviceKeyCodec.assertionMessage(challenge)); sign() }
+        val asApproval = Signature.getInstance("SHA256withECDSA").run { initVerify(pair.public); update(message); verify(unlock) }
+        assertFalse(asApproval)
+    }
+
+    @Test
     fun keyIdIsFortyThreeUrlSafeCharacters() {
         val id = DeviceKeyCodec.keyId(byteArrayOf(1, 2, 3))
         assertEquals(43, id.length)

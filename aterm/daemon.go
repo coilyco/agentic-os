@@ -867,6 +867,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		if waiting := d.users.PendingApprovals(); cl.web && len(waiting) > 0 {
+			return cl.c.write(frame{Type: "approvals", Approvals: waiting})
+		}
 		return nil
 	case "media_show":
 		return d.showMedia(cl, message)
@@ -1425,13 +1428,27 @@ func (d *daemon) fanout(frameFor func(*client) frame) {
 	}
 	d.mu.Unlock()
 	for c, cl := range subscribers {
-		if !c.offer(frameFor(cl)) {
+		message := frameFor(cl)
+		if message.Type == "" {
+			continue
+		}
+		if !c.offer(message) {
 			d.mu.Lock()
 			delete(d.subscribers, c)
 			d.mu.Unlock()
 			c.closeFor("its outbox of broadcast frames was full, so its reader had stalled")
 		}
 	}
+}
+
+// broadcastWeb offers message to subscribed browsers and the app only.
+func (d *daemon) broadcastWeb(message frame) {
+	d.fanout(func(cl *client) frame {
+		if !cl.web {
+			return frame{}
+		}
+		return message
+	})
 }
 
 // broadcastMessage pushes a message state change, with the body only for a peer

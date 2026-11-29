@@ -32,6 +32,8 @@ type userManagement interface {
 	Frame(cl *client, message frame) error
 	// Disconnected is told when cl's connection ends.
 	Disconnected(cl *client)
+	// PendingApprovals is what waits for an enrolled key, replayed to a new subscriber.
+	PendingApprovals() []approvalView
 
 	// ResumeEnabled and PushEnabled are the welcome's optional features.
 	ResumeEnabled() bool
@@ -58,6 +60,8 @@ type userHost struct {
 	// Touch ID gate on a personal host (COI-4014).
 	kind    func() hostKind
 	callers func(pids []int) string
+	// toClients offers a frame to subscribed browsers and the app, for the approval list.
+	toClients func(message frame)
 }
 
 func (d *daemon) userHost() userHost {
@@ -70,6 +74,7 @@ func (d *daemon) userHost() userHost {
 		mayPing:        d.mayPing,
 		kind:           d.hostKind,
 		callers:        d.callerNames,
+		toClients:      d.broadcastWeb,
 	}
 }
 

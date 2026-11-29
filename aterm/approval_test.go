@@ -210,3 +210,38 @@ func TestWithoutTheOptionAPersonalHostStillAsksTouchID(t *testing.T) {
 		t.Fatal("with approval off the mint should ask Touch ID and open no approval")
 	}
 }
+
+// A subscribed client learns of an approval as it opens and as it settles, and one that
+// subscribes while it waits is told at once, so the prompt needs no polling.
+func TestSubscribedClientsHearAnApprovalOpenAndSettle(t *testing.T) {
+	r := newApprovalRig(t)
+	watcher := r.phone()
+	if _, err := watcher.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
+		t.Fatal(err)
+	}
+	minted := r.mintInBackground()
+	opened := nextFrame(t, watcher, "approvals")
+	if len(opened.Approvals) != 1 {
+		t.Fatalf("an opened approval should be announced: %+v", opened.Approvals)
+	}
+	late := r.phone()
+	if _, err := late.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
+		t.Fatal(err)
+	}
+	if replay := nextFrame(t, late, "approvals"); len(replay.Approvals) != 1 || replay.Approvals[0].ID != opened.Approvals[0].ID {
+		t.Fatalf("a late subscriber should be told what waits: %+v", replay.Approvals)
+	}
+	options, err := r.phone().request(frame{Type: "approval_begin", ApprovalID: opened.Approvals[0].ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := r.phone()
+	if _, err := answer.request(frame{Type: "approval_answer", ApprovalID: opened.Approvals[0].ID, Approve: no(), KeyID: r.deviceID,
+		Signature: r.deviceSignature(approvePrefix, options.Challenge)}); err != nil {
+		t.Fatal(err)
+	}
+	if settled := nextFrame(t, watcher, "approvals"); len(settled.Approvals) != 0 {
+		t.Fatalf("a settled approval should leave an empty list: %+v", settled.Approvals)
+	}
+	<-minted
+}

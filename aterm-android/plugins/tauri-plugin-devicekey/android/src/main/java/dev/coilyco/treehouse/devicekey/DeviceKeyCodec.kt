@@ -21,6 +21,8 @@ object DeviceKeyCodec {
     const val MAX_CHALLENGE = 64
 
     private val ASSERT_PREFIX = "aterm-device-assert-v1".toByteArray(Charsets.US_ASCII)
+    // An approval has its own prefix, so an unlock signature never approves (COI-3960).
+    private val APPROVE_PREFIX = "treehouse-approve-v1".toByteArray(Charsets.US_ASCII)
 
     fun encode(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
@@ -42,6 +44,9 @@ object DeviceKeyCodec {
 
     /** M = "aterm-device-assert-v1" || 0x00 || challenge. */
     fun assertionMessage(challenge: ByteArray): ByteArray = ASSERT_PREFIX + byteArrayOf(0) + challenge
+
+    /** M = "treehouse-approve-v1" || 0x00 || challenge, for an approval_answer. */
+    fun approvalMessage(challenge: ByteArray): ByteArray = APPROVE_PREFIX + byteArrayOf(0) + challenge
 
     /** One trust domain's Keystore alias (COI-4006). No label is the old single alias. */
     fun alias(base: String, label: String?): String {

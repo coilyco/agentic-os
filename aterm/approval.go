@@ -145,6 +145,7 @@ func (u *localUsers) awaitApproval(cl *client, kind, what string) error {
 		return err
 	}
 	u.host.logf("approval %s opened for %s asked by %s", a.ID, kind, who)
+	u.announceApprovals()
 	if u.push.enabled() {
 		u.pushFanOut(pushPayload{Kind: "approval", Title: host + ": approve " + kind + "?",
 			Body: what + ", asked by " + who + ".", Tag: "treehouse-approval-" + a.ID}, nil)
@@ -154,6 +155,7 @@ func (u *localUsers) awaitApproval(cl *client, kind, what string) error {
 	case <-a.settled:
 	case <-time.After(wait):
 		_ = u.approvals.settle(a.ID, false)
+		u.announceApprovals()
 		u.host.logf("approval %s expired, so nothing changed", a.ID)
 		return withReason(reasonApprovalExpired, errors.New("no enrolled device answered the approval in time, so nothing changed"))
 	}
@@ -207,6 +209,7 @@ func (u *localUsers) approvalFrame(cl *client, message frame) error {
 	if err := u.approvals.settle(a.ID, *message.Approve); err != nil {
 		return err
 	}
+	u.announceApprovals()
 	return cl.c.write(frame{Type: "approval_settled", ID: message.ID, ApprovalID: a.ID, Approve: message.Approve})
 }
 
@@ -245,3 +248,13 @@ func (u *localUsers) verifyApproval(cl *client, a *approval, message frame) erro
 
 // enrolledAny is whether any key could sign an approval: a passkey or a device key.
 func (s *passkeyStore) enrolledAny() bool { return s.enrolled() || s.deviceKeyEnrolled() }
+
+// announceApprovals pushes what waits to subscribed clients, so a prompt opens and closes
+// without polling. An approvals frame with no list means none wait.
+func (u *localUsers) announceApprovals() {
+	if u.host.toClients != nil {
+		u.host.toClients(frame{Type: "approvals", Approvals: u.approvals.list()})
+	}
+}
+
+func (u *localUsers) PendingApprovals() []approvalView { return u.approvals.list() }

@@ -29,3 +29,14 @@ pub(crate) async fn sign<R: Runtime>(
 pub(crate) async fn forget<R: Runtime>(app: AppHandle<R>, label: Option<String>) -> Result<()> {
   app.devicekey().forget(label)
 }
+
+// An approval's challenge, signed under the approval prefix the plugin fixes (COI-3960).
+#[command]
+pub(crate) async fn sign_approval<R: Runtime>(
+  app: AppHandle<R>,
+  challenge: String,
+  prompt: Option<String>,
+  label: Option<String>,
+) -> Result<Signed> {
+  app.devicekey().sign_approval(challenge, prompt, label)
+}
