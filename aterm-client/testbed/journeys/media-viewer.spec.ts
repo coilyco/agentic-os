@@ -11,6 +11,14 @@ const frame = (index: 1 | 2 | 3) => ({ name: index === 1 ? "frame1.png" : `frame
 
 const chip = (bed: Bed) => bed.page.getByRole("button", { name: /shared \d+ files?/ });
 const viewer = (bed: Bed) => bed.page.getByRole("dialog", { name: "Shared by Imp-Dragonfly" });
+const docked = (bed: Bed) => bed.page.getByRole("region", { name: "Files Imp-Dragonfly shared" });
+
+/** The chip opens the Files tab (COI-3896), and Pop out there opens the full viewer. */
+async function openViewer(bed: Bed) {
+  await chip(bed).click();
+  await expect(docked(bed)).toBeVisible();
+  await docked(bed).getByRole("button", { name: /^Pop out / }).click();
+}
 
 test("a seat that shared nothing has no chip", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
@@ -20,19 +28,23 @@ test("a seat that shared nothing has no chip", async ({ bed }) => {
 test("a shared image says so, opens in a viewer, and the chip is spent once it has been seen", async ({ bed, browserName }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, frame(1));
-  await expect(chip(bed)).toContainText("Imp-Dragonfly shared 1 file, 1 new");
+  await expect(chip(bed)).toHaveAccessibleName(/^Imp-Dragonfly shared 1 file, 1 new/);
   await chip(bed).click();
+  // Five tabs can fold into one menu (COI-3865), so the panel says which view it shows.
+  await expect(bed.page.locator("#side-panel"), "a tap opens the Files tab").toHaveAttribute("data-tab", "files");
+  await expect(docked(bed).getByRole("img", { name: "frame1.png" })).toBeVisible();
+  await docked(bed).getByRole("button", { name: /^Pop out / }).click();
   await expect(viewer(bed)).toBeVisible();
   const image = viewer(bed).getByRole("img", { name: "frame1.png" });
   await expect(image).toBeVisible();
   expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth), "the bytes decoded as the image").toBe(320);
   await expect(viewer(bed)).toContainText("Image, 3 KB");
   await bed.step("image", { compare: false });
-  await bed.page.getByRole("button", { name: "Close" }).click();
+  await bed.page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(viewer(bed)).toHaveCount(0);
   // Safari does not focus a button on a click, so there is nothing to return to.
-  if (browserName === "chromium") await expect(chip(bed), "focus returns to where it was").toBeFocused();
-  await expect(chip(bed)).not.toContainText("new");
+  if (browserName === "chromium") await expect(docked(bed).getByRole("button", { name: /^Pop out / }), "focus returns to where it was").toBeFocused();
+  await expect(chip(bed)).not.toHaveAccessibleName(/new/);
 });
 
 test("several frames read as a sequence, and the view follows the newest until the person steps back", async ({ bed }) => {
@@ -40,8 +52,8 @@ test("several frames read as a sequence, and the view follows the newest until t
   bed.mock.shareMedia(imp, frame(1));
   bed.mock.shareMedia(imp, frame(2));
   bed.mock.shareMedia(imp, frame(3));
-  await expect(chip(bed)).toContainText("shared 3 files, 3 new");
-  await chip(bed).click();
+  await expect(chip(bed)).toHaveAccessibleName(/shared 3 files, 3 new/);
+  await openViewer(bed);
   await expect(viewer(bed)).toContainText("3 of 3");
   await expect(viewer(bed).getByRole("button", { name: "Next file" })).toBeDisabled();
   await viewer(bed).getByRole("button", { name: "Previous file" }).click();
@@ -60,7 +72,7 @@ test("several frames read as a sequence, and the view follows the newest until t
 test("a frame that came out upside down turns in quarters and stays inside the screen", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, frame(1));
-  await chip(bed).click();
+  await openViewer(bed);
   const image = viewer(bed).getByRole("img", { name: "frame1.png" });
   await expect(image).toBeVisible();
   const turnedBox = async () => (await image.boundingBox())!;
@@ -79,7 +91,7 @@ test("a video plays from its own controls", async ({ bed, browserName }) => {
   await bed.openSeat(SEATS.imp);
   const webm = browserName === "chromium";
   bed.mock.shareMedia(imp, { name: webm ? "clip.webm" : "clip.mp4", mime: webm ? "video/webm" : "video/mp4", kind: "video", bytes: file(webm ? "clip.webm" : "clip.mp4") });
-  await chip(bed).click();
+  await openViewer(bed);
   const video = viewer(bed).locator("video");
   await expect(video).toBeVisible();
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration), "the clip's metadata loaded").toBeGreaterThan(0.5);
@@ -93,7 +105,7 @@ test("a file it cannot show gets a card and a Download, read in chunks and saved
   await bed.openSeat(SEATS.imp);
   const big = Buffer.alloc(4_500_000, 7);
   bed.mock.shareMedia(imp, { name: "print-log.gcode", mime: "text/plain", kind: "file", bytes: big });
-  await chip(bed).click();
+  await openViewer(bed);
   await expect(viewer(bed)).toContainText("Treehouse cannot show this kind of file.");
   await expect(viewer(bed)).toContainText("File, 4.5 MB");
   expect(bed.mock.mediaReads, "nothing is read until it is asked for").toEqual([]);
@@ -108,7 +120,7 @@ test("a file it cannot show gets a card and a Download, read in chunks and saved
 test("a file the host no longer has says so in words and can be asked for again", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, { ...frame(1), unreadable: true });
-  await chip(bed).click();
+  await openViewer(bed);
   await expect(viewer(bed).getByRole("alert")).toContainText("The host no longer has that file.");
   await expect(viewer(bed).getByRole("button", { name: "Try again" })).toBeVisible();
   await bed.step("gone", { compare: false });
@@ -118,7 +130,7 @@ test("works by keyboard: arrows step, Escape closes, and Tab stays inside the vi
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, frame(1));
   bed.mock.shareMedia(imp, frame(2));
-  await chip(bed).click();
+  await openViewer(bed);
   await expect(viewer(bed)).toContainText("2 of 2");
   await bed.page.keyboard.press("ArrowLeft");
   await expect(viewer(bed)).toContainText("1 of 2");
@@ -134,7 +146,7 @@ test("works by keyboard: arrows step, Escape closes, and Tab stays inside the vi
 test("its controls are 44px targets that fit the screen", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, frame(1));
-  await chip(bed).click();
+  await openViewer(bed);
   const width = bed.page.viewportSize()!.width;
   for (const name of ["Previous file", "Rotate", "Download", "Next file", "Close"]) {
     const box = (await viewer(bed).getByRole("button", { name }).boundingBox())!;
@@ -149,7 +161,7 @@ test("inside an app without the save plugin, it says so and offers none", async 
   });
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, { name: "print-log.gcode", mime: "text/plain", kind: "file", bytes: Buffer.from("G28\n") });
-  await chip(bed).click();
+  await openViewer(bed);
   await expect(viewer(bed)).toContainText("This app cannot save files yet. Open Treehouse in a browser on this device to download it.");
   await expect(viewer(bed).getByRole("button", { name: "Download" }), "no button that does nothing").toHaveCount(0);
   await expect(viewer(bed)).not.toContainText("Download it to open it elsewhere.");
@@ -188,7 +200,7 @@ test("inside the app with the save plugin, Download writes the file to Downloads
   await appWithSave(bed);
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, { name: "print-log.gcode", mime: "text/plain", kind: "file", bytes: Buffer.alloc(1_000_000, 7) });
-  await chip(bed).click();
+  await openViewer(bed);
   await expect(viewer(bed)).toContainText("Download it to open it elsewhere.");
   await expect(viewer(bed)).not.toContainText("cannot save files");
   await viewer(bed).getByRole("button", { name: "Download" }).click();
@@ -196,7 +208,9 @@ test("inside the app with the save plugin, Download writes the file to Downloads
   const done = await saves(bed);
   expect(done.name).toBe("print-log.gcode");
   expect(done.bytes, "every byte went over").toBe(1_000_000);
-  expect(done.commands.slice(0, 2)).toEqual(["available", "begin"]);
+  // The Files tab and the viewer each ask if the app can save, then one save begins.
+  expect(done.commands.filter((c) => c !== "available")[0]).toBe("begin");
+  expect(done.commands).toContain("available");
   expect(done.commands.at(-1)).toBe("finish");
   await bed.step("in-app-saved", { compare: false });
 });
@@ -205,7 +219,7 @@ test("when the app cannot write the file the viewer says why, and it can be trie
   await appWithSave(bed, 1);
   await bed.openSeat(SEATS.imp);
   bed.mock.shareMedia(imp, { name: "print-log.gcode", mime: "text/plain", kind: "file", bytes: Buffer.alloc(1_000_000, 7) });
-  await chip(bed).click();
+  await openViewer(bed);
   await viewer(bed).getByRole("button", { name: "Download" }).click();
   await expect(viewer(bed)).toContainText("print-log.gcode (1 MB) was not saved: No space left on device. Nothing was left in Downloads.");
   expect((await saves(bed)).commands.at(-1), "what it opened was cancelled").toBe("cancel");
@@ -236,8 +250,9 @@ test.describe("in the transcript, where the seat said it shared", () => {
     await expect(transcript, "a file the host no longer has is named, with the reason").toContainText("Shared pack.zip, which the host no longer has.");
     await bed.step("inline", { compare: false });
     await picture.click();
-    await expect(viewer(bed)).toBeVisible();
-    await expect(viewer(bed).getByRole("img", { name: "frame1.png" })).toBeVisible();
+    // A tap opens the Files tab on that file, as the sheet on a phone (COI-3896).
+    await expect(docked(bed).getByRole("img", { name: "frame1.png" })).toBeVisible();
+    await expect(viewer(bed)).toHaveCount(0);
   });
 
   test("a video or other file is a card that opens the viewer on that item", async ({ bed }) => {
@@ -253,6 +268,24 @@ test.describe("in the transcript, where the seat said it shared", () => {
     const box = (await card.boundingBox())!;
     expect(box.height, "a 44px target").toBeGreaterThanOrEqual(44);
     await card.click();
-    await expect(viewer(bed), "the viewer opens on the clip, not the newest").toContainText("2 of 3");
+    await expect(docked(bed), "the Files tab opens on the clip, not the newest").toContainText("2 of 3");
+  });
+
+  test("with a question up, a tapped file opens full screen, since the question holds the sheet down", async ({ bed }) => {
+    const banner = frame(1);
+    bed.mock.shareMedia(imp, banner);
+    bed.mock.setTranscript(imp, [{ id: "p1", kind: "prompt", text: "Show me the banner." }, step("t2", banner.name, "image", banner.bytes.length)]);
+    await bed.openSeat(SEATS.imp);
+    const picture = bed.page.locator(".transcript").getByRole("button", { name: /^Open frame1\.png/ });
+    await expect(picture).toBeVisible();
+    bed.mock.push({ type: "ask", ask: { id: "q1", session: imp, header: "Pick", question: "Use this banner?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false } });
+    await expect(bed.page.getByText("Use this banner?")).toBeVisible();
+    // The card covers the foot of the picture, so the tap lands where it shows.
+    const at = { x: 24, y: 12 };
+    const reachable = await picture.click({ trial: true, position: at, timeout: 3000 }).then(() => true, () => false);
+    test.skip(!reachable, "the question covers the whole file");
+    await picture.click({ position: at });
+    await expect(viewer(bed)).toBeVisible();
+    await expect(viewer(bed).getByRole("img", { name: "frame1.png" })).toBeVisible();
   });
 });

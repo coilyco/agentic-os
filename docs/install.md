@@ -95,9 +95,9 @@ multiplexer.
 
 * **Each tool's own verb first:** `docker builder prune -f`, `go clean -cache`, `uv cache prune` (a 30s `UV_LOCK_TIMEOUT`, logged `lock-held` when a `uvx` holds it), `pip cache purge` and `pre-commit gc`.
 * **Dead session shadows** through `aos _native-shadow --reap`, which keeps a live, recent or unpushed shadow ([native shadows](native-shadow.md)).
-* **Chrome code-sign clones** a killed Chrome left: `code_sign_clone.*` over an hour old that `lsof +D` shows nobody holding.
+* **Chrome code-sign clones** (`code_sign_clone.*`) over an hour old that no running browser started within 20 minutes of. APFS clones, so this frees little.
 * **Caches no tool clears,** removed as directories: `node-gyp`, `pypoetry/artifacts` and the stale `grype/db/5` under `~/Library/Caches`. `DISK_GUARD_CACHE_DIRS` replaces the list.
-* **One log line per step** with the KiB it reclaimed, then `free before=N KiB after=M KiB`. A failed step does not stop the rest, and the run exits 1 naming it.
+* **One log line per step** with the KiB it reclaimed, then `free before=N KiB after=M KiB`. A failed step does not stop the rest, and the run exits 1.
 * **One Sentry `error` per run that ends under the 8 GiB page floor** (`DISK_GUARD_ALERT_KIB`). Between the floors it prunes quietly. The fleet reporter is `DISK_GUARD_ALERT_SENTRY_BIN` with the DSN from `DISK_GUARD_SENTRY_DSN_FILE`, in the environment and never argv. A missing setting is logged.
 
 Images, volumes and a person's files are never touched. Settings are `DISK_GUARD_*` env vars, and ansible rolls it out.
