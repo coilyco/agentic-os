@@ -77,7 +77,8 @@ test("a tap opens the Files tab on the newest file, beside the seat or as the sh
   bed.mock.shareMedia(imp, { name: "frame1.png", mime: "image/png", kind: "image", bytes: png });
   bed.mock.shareMedia(imp, { name: "frame2.png", mime: "image/png", kind: "image", bytes: png });
   await chip(bed).click();
-  await expect(bed.page.getByRole("tab", { name: /^Files/ })).toHaveAttribute("aria-selected", "true");
+  // Five tabs can fold into one menu (COI-3865), so the panel says which view it shows.
+  await expect(bed.page.locator("#side-panel"), "a tap opens the Files tab").toHaveAttribute("data-tab", "files");
   const docked = bed.page.getByRole("region", { name: "Files Imp-Dragonfly shared" });
   await expect(docked.getByRole("img", { name: "frame2.png" }), "the newest").toBeVisible();
   await expect(docked).toContainText("2 of 2");

@@ -1,0 +1,9 @@
+  The change landed and the release is cut.
+
+✻ Cooked for 12s · done 4:47 PM
+                                903873 tokens
+───────────── prod-director-whimsical-griffin ─
+❯  prod-director-whimsical-griffin
+───────────────────────────────────────────────
+
+  ⏵⏵ bypass permissions on · ← 1 agent

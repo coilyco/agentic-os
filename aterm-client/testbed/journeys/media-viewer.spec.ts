@@ -30,7 +30,8 @@ test("a shared image says so, opens in a viewer, and the chip is spent once it h
   bed.mock.shareMedia(imp, frame(1));
   await expect(chip(bed)).toHaveAccessibleName(/^Imp-Dragonfly shared 1 file, 1 new/);
   await chip(bed).click();
-  await expect(bed.page.getByRole("tab", { name: /^Files/ }), "a tap opens the Files tab").toHaveAttribute("aria-selected", "true");
+  // Five tabs can fold into one menu (COI-3865), so the panel says which view it shows.
+  await expect(bed.page.locator("#side-panel"), "a tap opens the Files tab").toHaveAttribute("data-tab", "files");
   await expect(docked(bed).getByRole("img", { name: "frame1.png" })).toBeVisible();
   await docked(bed).getByRole("button", { name: /^Pop out / }).click();
   await expect(viewer(bed)).toBeVisible();
