@@ -25,6 +25,7 @@ import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
 import { pinsFrom, type Pins } from "./pins";
 import type { PageStoreChannel, PageStoreEntry } from "./protocol";
+import { DIRECT_REDIALS } from "./direct-path";
 
 export const FORMAT = "aterm.daemon.v1";
 
@@ -584,10 +585,16 @@ export class DaemonHost implements HostConnection {
   /** Set once the welcome lists `browser`, so an older daemon keeps the empty state. */
   browser?: BrowserChannel;
 
+  // The saved address, which names the device key whatever path is dialed.
+  private readonly saved: string;
+
   constructor(
     private url = DEFAULT_DAEMON_URL,
     private via?: Brokered,
+    // Serve, when `url` is the daemon's own listener. Taken after a few lost redials.
+    private fallback?: string,
   ) {
+    this.saved = fallback ?? url;
     this.connect();
     this.ticker = setInterval(() => this.settle(), 500);
     // The daemon pushes sessions on change, not on a clock, so quiet times are asked for.
@@ -688,6 +695,12 @@ export class DaemonHost implements HostConnection {
 
   private dialAgain(): void {
     this.redial = undefined;
+    // The direct listener can stop answering while Serve still does (COI-3437),
+    // so a run of lost redials moves this connection to Serve (COI-4031).
+    if (this.fallback && this.attempt > DIRECT_REDIALS) {
+      this.url = this.fallback;
+      this.fallback = undefined;
+    }
     this.emit({ type: "reconnecting", attempt: this.attempt, retryAt: null });
     this.connect();
   }
@@ -928,7 +941,7 @@ export class DaemonHost implements HostConnection {
   // Which of the phone's keys this host takes, one per daemon store (COI-4006).
   // An older daemon names no store, so its address stands in.
   private deviceKeyLabel(): string {
-    return this.deviceKeyDomain ? `domain:${this.deviceKeyDomain}` : `address:${this.url}`;
+    return this.deviceKeyDomain ? `domain:${this.deviceKeyDomain}` : `address:${this.saved}`;
   }
 
   // Enrolling does not unlock the connection, so an assertion follows it at once.

@@ -11,6 +11,7 @@ import { brokeredFor } from "./brokered";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host";
+import { DIRECT_PROBE_MS, directCandidate } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import type { MachineKind } from "./machine-kind";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
@@ -429,8 +430,15 @@ export async function checkHost(host: Host): Promise<void> {
   // The broker's list is a brokered host's only probe.
   if (host.kind !== "daemon" || host.brokered) return;
   host.status = { kind: "checking" };
+  const kind = (seen: MachineKind | undefined) => (host.machineKind = seen);
+  // The daemon's own listener first, since same-LAN drops were cut in Serve (COI-3981).
+  const direct = directCandidate(host.address);
+  let count: number | undefined;
+  if (direct) count = await probe(direct, DIRECT_PROBE_MS, kind).catch(() => undefined);
+  host.dial = direct && count !== undefined ? direct : undefined;
   try {
-    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind)) };
+    count ??= await probe(host.address, undefined, kind);
+    host.status = { kind: "online", sessionCount: count };
     host.answered = true;
   } catch {
     // The socket failure says nothing, so ask over HTTPS which layer stopped it.
@@ -616,7 +624,7 @@ export function selectHost(host: Host): void {
   if (host.status.kind !== "online" || app.attachedHostId === host.id) return;
   resetAttached();
   // DEV first, so a production build folds the branch away and ships no mock.
-  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.address);
+  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined);
   attach(host, connection);
 }
 
