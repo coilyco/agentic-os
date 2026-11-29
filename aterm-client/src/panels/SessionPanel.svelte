@@ -20,7 +20,7 @@
   import { viewChoice } from "../lib/view-choice.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksShownOn, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
+  import { app, asksShownOn, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -273,6 +273,26 @@
     sideOpen = true;
     raised = true;
   }
+  // A page the seat asked for opens docked in the Views tab, beside the seat or as the sheet (COI-3905).
+  // Below the split a question keeps the sheet down, so a row above the card opens it instead.
+  let focusPage = $state<{ id: string; n: number } | null>(null);
+  let pageGlanceFor = $state<string | null>(null);
+  $effect(() => {
+    const wanted = pageFocusFor(session.id);
+    if (!wanted) return;
+    untrack(() => {
+      focusPage = wanted;
+      pageGlanceFor = null;
+      side = "views";
+      sideOpen = true;
+      if (!dialogOpen) raised = true;
+      pageFocused();
+    });
+  });
+  $effect(() => {
+    if (focusPage && ask && pageGlanceFor === null) pageGlanceFor = ask.id;
+  });
+  const glancePage = $derived(!split && !!ask && ask.id === pageGlanceFor && focusPage ? app.artifacts[focusPage.id] : undefined);
   // The glance belongs to the first question the seat asks with that file up, and goes with it.
   $effect(() => {
     if (focusFile && ask && glanceFor === null) glanceFor = ask.id;
@@ -578,7 +598,14 @@
             {/if}
             {#if ask && !askInPanel}
               {#key ask.id}
-                <div class="overlay" data-card="daemon" data-glance={glance}>
+                <div class="overlay" data-card="daemon" data-glance={glance || !!glancePage}>
+                  {#if glancePage}
+                    <button type="button" class="page-glance" onclick={() => openPage(glancePage.id)}>
+                      <span class="label">{session.identity} is asking about a page</span>
+                      <span class="title">{glancePage.title}</span>
+                      <span class="go">Open</span>
+                    </button>
+                  {/if}
                   {#if glance && app.connection?.media}
                     <div class="glance">
                       <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
@@ -687,7 +714,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} {focusPage} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
     {/if}
   </div>
 </section>
@@ -729,6 +756,11 @@
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }
   /* The question keeps its height and the file gives way, down to a picture still worth looking at. */
+  .page-glance { flex: none; margin: 0 12px 8px; min-height: 56px; padding: 8px 12px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; border-radius: 12px; border: 1px solid var(--control-line); background: var(--raised); color: var(--text); }
+  .page-glance .label { grid-column: 1; font: 400 12px var(--font-body); color: var(--muted); }
+  .page-glance .title { grid-column: 1; font: 600 15px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-glance .go { grid-column: 2; grid-row: 1 / 3; min-height: 44px; padding: 0 14px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--brand); font: 600 14px var(--font-body); }
+  .page-glance:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .glance { flex: 0 1 auto; height: clamp(140px, 38vh, 340px); min-height: 112px; display: flex; flex-direction: column; padding: 0 12px; }
   .overlay[data-glance="true"] > :global(:not(.glance)) { flex-shrink: 0; }
   .body { --side: 360px; --strip: calc(44px + var(--bottom-clear)); flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }

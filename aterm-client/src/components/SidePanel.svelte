@@ -28,6 +28,7 @@
     onclose,
     focusMessage = null,
     focusFile = null,
+    focusPage = null,
     onpopout,
     question,
   }: {
@@ -47,6 +48,8 @@
     focusMessage?: { id: string; n: number } | null;
     /** A file the seat asked to put in front of Kai. The Files tab shows it (COI-3895). */
     focusFile?: { id: string; n: number } | null;
+    /** A page the seat asked to bring up. The Views tab docks it (COI-3905). */
+    focusPage?: { id: string; n: number } | null;
     /** Opens a file in the viewer over the seat. */
     onpopout?: (id: string) => void;
     /** A seat's question, pinned above the tab content so a file stays in view under it (COI-3865). */
@@ -263,7 +266,7 @@
         <p class="empty">This host does not share files.</p>
       {/if}
     {:else if tab === "views"}
-      <ViewsPanel {session} />
+      <ViewsPanel {session} focus={focusPage} />
     {:else if tab === "browser"}
       <BrowserPane {session} />
     {:else}

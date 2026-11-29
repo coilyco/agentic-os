@@ -1684,6 +1684,15 @@ describe("a seat's shared files", () => {
     host.close();
   });
 
+  it("carries a seat's ask to bring a page up, and ignores one that names no page (COI-3905)", () => {
+    const { host, events, socket } = connect();
+    socket.receive(welcome);
+    socket.receive({ type: "artifact_focus", session: "s1", artifact_id: "desk-1" });
+    socket.receive({ type: "artifact_focus", session: "s1" });
+    expect(events.filter((event) => event.type === "artifact_focus")).toEqual([{ type: "artifact_focus", session: "s1", id: "desk-1" }]);
+    host.close();
+  });
+
   it("carries a seat's ask to focus a file, on a new share and on one already shared (COI-3895)", () => {
     const { host, events, socket } = connect();
     socket.receive(welcome);
