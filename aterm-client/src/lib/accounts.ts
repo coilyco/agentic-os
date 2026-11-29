@@ -163,6 +163,11 @@ export class AccountsClient {
     return (await this.#authed<{ daemons: OwnedDaemon[] }>("GET", "/v1/daemons")).daemons;
   }
 
+  /** treehouse.daemon.rename.v1, answered 204. A 400 carries accounts' reason. */
+  async renameDaemon(id: string, name: string): Promise<void> {
+    await this.#authed("POST", `/v1/daemons/${encodeURIComponent(id)}/name`, { name });
+  }
+
   async removeDaemon(id: string): Promise<void> {
     await this.#authed("DELETE", `/v1/daemons/${encodeURIComponent(id)}`);
   }
