@@ -1,6 +1,6 @@
 // Hosts a daemon found on its tailnet (the `hosts` frame). Discovery only suggests
 // addresses, so a found host that refuses this device shows as not answering.
-import { closeAs, recordClose } from "./conn-log";
+import { closeAs, recordClose, trackSocket } from "./conn-log";
 import { FORMAT } from "./daemon-host";
 import type { Host } from "./protocol";
 import { parseHostInput } from "./saved-hosts";
@@ -81,6 +81,7 @@ export function discover(url: string, timeoutMs = 10000): Promise<FoundHost[]> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
+    trackSocket(socket, "discovery", url, openedAt);
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
     let settled = false;
     let failed = false;

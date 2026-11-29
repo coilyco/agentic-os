@@ -22,7 +22,7 @@ websocket closed: socket=main device=pixel-9 closer=client code=1001 reason="" l
 
 A drop is easiest to explain from the device that saw it. `src/lib/conn-log.ts` keeps the last 64 entries in `localStorage`, so a reload keeps them too. Client Sentry stays crashes-only (`crash.ts`), so the report goes here instead.
 
-* **close** - the main socket's every close, and a probe or discovery socket's only when it failed. A probe that answered is routine, and the daemon's line already has it. Each entry carries `closer` (`client` when the page closed it, with the reason, such as `no reply in 8s`), `code`, `clean`, `lived_ms`, and `host` (the first label of the host, or `address` for an IP).
+* **close** - the main socket's every close, and a probe or discovery socket's only when it failed. A probe that answered is routine, and the daemon's line already has it. Each entry carries `closer` (`client` when the page closed it, with the reason, such as `no reply in 8s`, recorded the moment it gives up with `code` 0, since a silent socket's close event may never come), `code`, `clean`, `lived_ms`, and `host` (the first label of the host, or `address` for an IP).
 * **state** - what the person saw: `reconnecting, attempt N`, `reconnected`, `resting`, and `closed: <reason>`.
 
 On a welcome listing `conn-log`, the client sends `conn_log` with the buffer, and the daemon answers `conn_logged` with the same `id`. The client drops exactly what it sent once that reply arrives, so a drop mid-post keeps the entries for the next welcome. The daemon writes one line per entry:
