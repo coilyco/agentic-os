@@ -70,9 +70,15 @@ func coldLaunch(t *testing.T, bin, token, name, body string) string {
 	defer os.RemoveAll(cwd)
 	target := dialTest(t)
 	started := time.Now()
+	argv := []string{bin}
+	// ATERM_LIVE_CLAUDE_LAUNCHER=<seconds> runs a cooked-terminal launcher first, as a
+	// shadow launch does, past the clock that used to type into it (COI-3966).
+	if wait := envInt("ATERM_LIVE_CLAUDE_LAUNCHER", 0); wait > 0 {
+		argv = []string{"/bin/sh", "-c", fmt.Sprintf(`echo launcher; sleep %d; exec "$0"`, wait), bin}
+	}
 	if _, err := target.c.request(frame{
 		Type: "spawn", Session: name, Role: "frontend-eng", Identity: "Imp-Dragonfly", Seat: "claude",
-		Argv: []string{bin}, Env: seatEnv(), Cwd: cwd, Rows: 40, Cols: 120,
+		Argv: argv, Env: seatEnv(), Cwd: cwd, Rows: 40, Cols: 120,
 	}); err != nil {
 		return "spawn: " + err.Error()
 	}

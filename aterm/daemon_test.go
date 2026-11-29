@@ -476,7 +476,7 @@ func TestAwaitSessionNamesTheInstanceThatTookTheSend(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	dialTest(t).spawn("scientist-evie-cd12", "scientist", "Evie", `sleep 60`)
-	state := awaitSession(watch.c, *reply.Message, 10*time.Second)
+	state := awaitSession(watch.c, *reply.Message, 10*time.Second, 0)
 	if state.Session != "scientist-evie-cd12" {
 		t.Fatalf("awaitSession = %+v, want the fresh instance named", state)
 	}
