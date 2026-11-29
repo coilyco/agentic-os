@@ -4,7 +4,7 @@
 
 ## What the daemon owns
 
-**`_session` hands the harness to the daemon instead of running it.** It sends a `spawn` with argv, environment, directory and window size, then attaches, the argv untouched.
+**`_session` hands the harness to the daemon instead of running it.** It sends a `spawn` with argv, environment, directory and window size, then attaches, argv untouched.
 
 **A session is named `<role>-<identity>`, and a live name refuses a spawn.** A seat takes an adjective first (`eng-platform-fast-beetle-ox`), and a used-up list adds `-2`, `-3`.
 
@@ -18,7 +18,7 @@
 
 **A holder owns each session's terminal, so a daemon crash leaves sessions running.** See [holders, launch, Sentry](aterm-bundles.md#daemon-internals-launch-holders-and-sentry).
 
-**The socket is `/tmp/aterm-<uid>/daemon.sock`, keyed by uid rather than `HOME`**, which a shadow moves. `ATERM_DAEMON_SOCKET` overrides it. The directory must be the user's alone, which is all of local client auth.
+**The socket is `/tmp/aterm-<uid>/daemon.sock`, keyed by uid rather than `HOME`**, which a shadow moves. `ATERM_DAEMON_SOCKET` overrides it, in a directory only the user enters, the sole local auth. `ATERM_DAEMON_EXEC` is a prefix reaching one in a container.
 
 ## `aterm send`
 
@@ -36,11 +36,11 @@
 
 **A websocket on this host gets the same walk**, by source port, so a browser a session started, or one the daemon cannot name, cannot type, answer, launch or clear. A browser outside every session types, an agent driving Kai's Chrome included.
 
-**A device on the tailnet types only after a passkey.** Its `input`, `answer`, `launch`, `clear` and each `remoteLocked` frame (`daemon_passkey.go`) refuse until an assertion with user verification succeeds on that connection, then `typing` pushes `allowed`. Only `https://coilyco.dev` may assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
+**A device on the tailnet types only after a passkey.** Its typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until an assertion with user verification succeeds on that connection, then `typing` pushes `allowed`. Only `https://coilyco.dev` may assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
 
 ## Wire contract
 
-`aterm.daemon.v1` is one JSON object per line over the socket, and one per text message over the websocket. Both sides open with `hello` and `welcome`, and a format mismatch refuses. A request's `id` is echoed on its reply or `error`.
+`aterm.daemon.v1` is one JSON object per line over the socket, one per websocket text message. Both sides open with `hello` and `welcome`, and a format mismatch refuses. A request's `id` is echoed on its reply or `error`.
 
 * `spawn`, `attach`, `detach`, `input` and `output` (base64 `data`), `resize`, `exit` with `code`.
 * `send` answers `sent` with the message state, waiting 3 seconds, or `wait` up to 120, for delivery unless `launching`. One not yet final earns the sender an inbox receipt with no body. `notify_idle` types one notice when the target next idles, is held or ends.
@@ -56,7 +56,7 @@
 * `roster` answers `aterm.roster.v1`, the launchable roles `aterm --list --json` prints. `launch` with a `role` and `seat` opens it headless.
 * `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker and pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard as Kai's input.
 
-**Browsers get the embedded client at `/`, and a websocket there.** Loopback is `127.0.0.1:7419`, the tailnet HTTPS on this node's name, port 7419. `tailscale whois` admits a peer, never the request. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
+**Browsers get the embedded client at `/`, and a websocket there.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, port 7419. `tailscale whois` admits a peer, never the request. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
 
 **Views** come from the [MCP Apps gateway](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md).
 

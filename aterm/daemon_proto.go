@@ -564,6 +564,9 @@ func ensureSocketDir(dir string) error {
 // dialDaemon connects and exchanges hellos. With start set, a daemon that is
 // not answering is started and waited for.
 func dialDaemon(start bool) (*conn, error) {
+	if prefix := daemonExecPrefix(); len(prefix) > 0 {
+		return nil, execThroughDaemon(prefix)
+	}
 	socket := daemonSocket()
 	raw, err := net.Dial("unix", socket)
 	if err != nil && start {
@@ -578,7 +581,7 @@ func dialDaemon(start bool) (*conn, error) {
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the aterm daemon at %s is not answering: %w", socket, err)
+		return nil, dialFailure(socket, err)
 	}
 	c := newConn(raw)
 	if err := c.write(frame{Type: "hello", Format: daemonFormat, Version: version}); err != nil {

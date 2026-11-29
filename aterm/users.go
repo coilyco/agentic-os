@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -98,7 +99,12 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 	u := newLocalUsers(host)
 	var err error
 	if options.PasskeysFrom != "" {
-		if u.passkeys, err = newFollowingStore(options.PasskeysFrom, passkeyRPID, []string{passkeyOrigin}); err != nil {
+		from := options.PasskeysFrom
+		if name, ok := strings.CutPrefix(from, ssmFollowPrefix); ok {
+			from = followedSSMPath()
+			go followSSM(name, from, refreshFollowed(name, from), host.logf)
+		}
+		if u.passkeys, err = newFollowingStore(from, passkeyRPID, []string{passkeyOrigin}); err != nil {
 			host.logf("cannot follow passkeys from %s, so no remote device can type: %v", options.PasskeysFrom, err)
 			u.passkeys = defaultPasskeys()
 		} else {
