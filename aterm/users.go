@@ -32,6 +32,8 @@ type userManagement interface {
 	Frame(cl *client, message frame) error
 	// Disconnected is told when cl's connection ends.
 	Disconnected(cl *client)
+	// PendingApprovals is what waits for an enrolled key, replayed to a new subscriber.
+	PendingApprovals() []approvalView
 
 	// ResumeEnabled and PushEnabled are the welcome's optional features.
 	ResumeEnabled() bool
@@ -58,6 +60,8 @@ type userHost struct {
 	// Touch ID gate on a personal host (COI-4014).
 	kind    func() hostKind
 	callers func(pids []int) string
+	// toClients offers a frame to subscribed browsers and the app, for the approval list.
+	toClients func(message frame)
 }
 
 func (d *daemon) userHost() userHost {
@@ -70,6 +74,7 @@ func (d *daemon) userHost() userHost {
 		mayPing:        d.mayPing,
 		kind:           d.hostKind,
 		callers:        d.callerNames,
+		toClients:      d.broadcastWeb,
 	}
 }
 
@@ -97,13 +102,17 @@ type localUsers struct {
 	name string
 	// presence raises Touch ID on a personal host. A test swaps it.
 	presence func(reason string) error
+	// approvals hold actions an enrolled key must sign for, and approveEnrollments sends a
+	// personal host's mint there once it holds a key (COI-4014).
+	approvals          *approvalStore
+	approveEnrollments bool
 }
 
 // newLocalUsers is the unconfigured state a daemon starts in: no stored
 // passkeys, no resume window, no push, and a Serve front refused.
 func newLocalUsers(host userHost) *localUsers {
 	return &localUsers{host: host, passkeys: defaultPasskeys(), resume: newResumeStore(),
-		presence: func(reason string) error { return touchIDGate(reason) }}
+		presence: func(reason string) error { return touchIDGate(reason) }, approvals: newApprovalStore()}
 }
 
 // openLocalUsers reads the stored passkeys and push subscriptions, and applies
@@ -128,6 +137,7 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 		host.logf("no stored passkeys, so no remote device can type: %v", err)
 		u.passkeys = defaultPasskeys()
 	}
+	u.approveEnrollments = options.ApproveEnrollments
 	u.resume.window, u.resume.untilClose = options.ResumeWindow, options.ResumeUntilClose
 	switch {
 	case u.resume.untilClose:
@@ -189,6 +199,7 @@ func (u *localUsers) Handles(frameType string) bool {
 	}
 	switch frameType {
 	case "passkey_mint", "passkey_revoke", "passkey_enroll_begin", "passkey_enroll_finish", "passkey_assert_begin", "passkey_assert_finish",
+		"approvals", "approval_begin", "approval_answer",
 		"device_enroll_begin", "device_enroll_finish", "device_assert_begin", "device_assert_finish",
 		"resume", "push_key", "push_subscribe", "push_unsubscribe":
 		return true
@@ -204,6 +215,8 @@ func (u *localUsers) Frame(cl *client, message frame) error {
 		return withExit(exitUsage, errors.New("a brokered channel unlocks with an accounts token, not "+message.Type))
 	}
 	switch message.Type {
+	case "approvals", "approval_begin", "approval_answer":
+		return u.approvalFrame(cl, message)
 	case "device_enroll_begin", "device_enroll_finish", "device_assert_begin", "device_assert_finish":
 		return u.deviceKeyFrames(cl, message)
 	case "resume":

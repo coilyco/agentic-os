@@ -98,7 +98,11 @@ func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
 	if cl.web {
 		return withExit(exitUsage, errors.New("a passkey is minted and revoked from a terminal, not a browser"))
 	}
-	if u.personalHost() {
+	if u.personalHost() && message.Type == "passkey_mint" && u.approveEnrollments && u.passkeys.enrolledAny() {
+		if err := u.awaitApproval(cl, message.Type, "mint a code that lets a new device type into treehouse seats"); err != nil {
+			return err
+		}
+	} else if u.personalHost() {
 		if err := u.provePresence(cl, message.Type); err != nil {
 			return err
 		}

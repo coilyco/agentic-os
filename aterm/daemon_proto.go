@@ -277,6 +277,11 @@ type frame struct {
 	HostKind string `json:"host_kind,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
+	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.
+	// See approval.go.
+	ApprovalID string         `json:"approval_id,omitempty"`
+	Approve    *bool          `json:"approve,omitempty"`
+	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
 

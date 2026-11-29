@@ -33,6 +33,10 @@ impl<R: Runtime> DeviceKey<R> {
     Err(unsupported())
   }
 
+  pub fn sign_approval(&self, _challenge: String, _prompt: Option<String>, _label: Option<String>) -> Result<Signed> {
+    Err(unsupported())
+  }
+
   pub fn forget(&self, _label: Option<String>) -> Result<()> {
     Ok(())
   }

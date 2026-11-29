@@ -231,6 +231,8 @@ type daemonOptions struct {
 	AgentProxy string
 	// VAPIDKey turns on Web Push, empty for none. Never logged.
 	VAPIDKey string
+	// ApproveEnrollments sends a personal host's mint to approval (COI-4014).
+	ApproveEnrollments bool
 	// ResumeWindow is how long a remote device's unlock outlives its dropped
 	// connection, and ResumeUntilClose lifts the limit. Neither keeps it on one connection.
 	ResumeWindow     time.Duration
@@ -561,7 +563,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, approvalFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -864,6 +866,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 			if err := cl.c.write(frame{Type: "ask", Ask: &ask}); err != nil {
 				return err
 			}
+		}
+		if waiting := d.users.PendingApprovals(); cl.web && len(waiting) > 0 {
+			return cl.c.write(frame{Type: "approvals", Approvals: waiting})
 		}
 		return nil
 	case "media_show":
@@ -1423,13 +1428,27 @@ func (d *daemon) fanout(frameFor func(*client) frame) {
 	}
 	d.mu.Unlock()
 	for c, cl := range subscribers {
-		if !c.offer(frameFor(cl)) {
+		message := frameFor(cl)
+		if message.Type == "" {
+			continue
+		}
+		if !c.offer(message) {
 			d.mu.Lock()
 			delete(d.subscribers, c)
 			d.mu.Unlock()
 			c.closeFor("its outbox of broadcast frames was full, so its reader had stalled")
 		}
 	}
+}
+
+// broadcastWeb offers message to subscribed browsers and the app only.
+func (d *daemon) broadcastWeb(message frame) {
+	d.fanout(func(cl *client) frame {
+		if !cl.web {
+			return frame{}
+		}
+		return message
+	})
 }
 
 // broadcastMessage pushes a message state change, with the body only for a peer

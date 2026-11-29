@@ -197,14 +197,14 @@ func (s *passkeyStore) finishEnroll(session webauthn.SessionData, raw []byte) er
 	return s.save()
 }
 
-func (s *passkeyStore) beginAssert() (*protocol.CredentialAssertion, *webauthn.SessionData, error) {
+func (s *passkeyStore) beginAssert(options ...webauthn.LoginOption) (*protocol.CredentialAssertion, *webauthn.SessionData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sync()
 	if len(s.user.Credentials) == 0 {
 		return nil, nil, errors.New("no passkey is enrolled, run `treehouse passkey enroll` in a terminal")
 	}
-	return s.rp.BeginLogin(&s.user)
+	return s.rp.BeginLogin(&s.user, options...)
 }
 
 // finishAssert verifies the signature, the origin, and user verification, then

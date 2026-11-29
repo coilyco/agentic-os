@@ -39,6 +39,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::status,
       commands::enroll,
       commands::sign,
+      commands::sign_approval,
       commands::forget
     ])
     .setup(|app, api| {
