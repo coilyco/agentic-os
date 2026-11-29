@@ -860,6 +860,71 @@ describe("typed input that goes nowhere", () => {
     expect(refused(events)).toEqual([{ type: "input_refused", text: expect.stringMatching(/^Not sent\./) }]);
     host.close();
   });
+
+  // COI-3987: a send into a link that died silently looked sent and could vanish.
+  describe("a send the host never confirmed", () => {
+    const unconfirmed = (events: HostEvent[]) => events.filter((event) => event.type === "input_unconfirmed");
+    const lists = (socket: StubSocket) => socket.sent.map((line) => JSON.parse(line)).filter((frame) => frame.type === "list");
+
+    function typed() {
+      vi.useFakeTimers();
+      vi.spyOn(Math, "random").mockReturnValue(0.5);
+      const dialed = connect();
+      dialed.socket.receive({ ...WELCOME, typing: { allowed: true } });
+      dialed.host.input("seat", "hello\r");
+      return dialed;
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("asks the link right after a send, and a reply to that ask confirms it", () => {
+      const { host, events, socket } = typed();
+      vi.advanceTimersByTime(400);
+      expect(lists(socket)).toHaveLength(1);
+      socket.receive({ type: "sessions", id: lists(socket)[0].id, sessions: [] });
+      socket.drop();
+      expect(unconfirmed(events)).toEqual([]);
+      host.close();
+    });
+
+    it("names the seat whose send was unconfirmed when the socket closes", () => {
+      const { host, events, socket } = typed();
+      const at = Date.now();
+      socket.drop();
+      expect(unconfirmed(events)).toEqual([{ type: "input_unconfirmed", session: "seat", since: at }]);
+      host.close();
+    });
+
+    it("declares a silent link dead within seconds of a send, not at the next refresh", () => {
+      const { host, events } = typed();
+      vi.advanceTimersByTime(8400 + 500);
+      expect(unconfirmed(events)).toHaveLength(1);
+      expect(events.some((event) => event.type === "reconnecting")).toBe(true);
+      host.close();
+    });
+
+    // A phone locked right after a send freezes its timers. Its clock does not stop.
+    it("times the wait from the ask, so a page frozen right after a send is not dropped on return", () => {
+      const { host, events, socket } = typed();
+      vi.setSystemTime(Date.now() + 31_000);
+      vi.advanceTimersByTime(500);
+      expect(lists(socket)).toHaveLength(1);
+      expect(events.some((event) => event.type === "reconnecting")).toBe(false);
+      socket.receive({ type: "sessions", id: lists(socket)[0].id, sessions: [] });
+      vi.advanceTimersByTime(9000);
+      expect(unconfirmed(events)).toEqual([]);
+      expect(events.some((event) => event.type === "reconnecting")).toBe(false);
+      host.close();
+    });
+
+    it("counts a frame that is no reply as no proof", () => {
+      const { host, events, socket } = typed();
+      socket.receive({ type: "output", session: "seat", data: "" });
+      socket.drop();
+      expect(unconfirmed(events)).toHaveLength(1);
+      host.close();
+    });
+  });
 });
 
 describe("the passkey flag", () => {

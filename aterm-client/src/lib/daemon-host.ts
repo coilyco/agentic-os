@@ -63,6 +63,8 @@ const PROBE_REPLY_MS = 8000;
 const WAKE_REDIAL_AFTER_MS = 1500;
 /** Input ids kept so an error naming one can be told from any other. */
 const INPUT_IDS_KEPT = 64;
+// A send asks the link right after, so a silent drop shows in seconds.
+const CONFIRM_AFTER_MS = 400;
 const NOT_SENT_CLOSED = "Not sent. The connection to the host closed, and it is reconnecting.";
 const PTY_SIZE_FEATURE = "pty-size";
 const NO_PLUGIN = "This app has no way to hold a key on this phone.";
@@ -553,6 +555,12 @@ export class DaemonHost implements HostConnection {
   private nextId = 0;
   // Input has no reply on success, so an error naming one of these is its only failure.
   private inputIds = new Set<string>();
+  // Input no reply has yet followed, so not known to have arrived (COI-3987).
+  private unconfirmed = new Map<number, { session: string; at: number }>();
+  private confirmTimer?: ReturnType<typeof setTimeout>;
+  // When the ask that would confirm it left. Timed from there, since a frozen page's
+  // clock keeps running while its timers do not.
+  private confirmAskedAt?: number;
   private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent } = {};
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof. Memory only, replaced on every use.
@@ -651,6 +659,7 @@ export class DaemonHost implements HostConnection {
     this.channel = undefined;
     for (const call of this.calls.values()) call.reject(new Error("The daemon closed the connection."));
     this.calls.clear();
+    this.dropUnconfirmed();
     if (this.halted) return;
     if (!this.answered) {
       this.emit({ type: "closed", reason: "The daemon closed the connection." });
@@ -713,7 +722,8 @@ export class DaemonHost implements HostConnection {
   }
 
   private watchLink(now: number): void {
-    if (!this.open || this.probeAt === undefined || now - this.probeAt < PROBE_REPLY_MS) return;
+    const unanswered = this.confirmAskedAt !== undefined && now - this.confirmAskedAt >= PROBE_REPLY_MS;
+    if (!this.open || (!unanswered && (this.probeAt === undefined || now - this.probeAt < PROBE_REPLY_MS))) return;
     // A half-open socket may never fire close, so the loss is declared here.
     const socket = this.socket;
     this.lost();
@@ -1097,6 +1107,29 @@ export class DaemonHost implements HostConnection {
     }
     this.inputIds.add(this.request({ type: "input", session: sessionId, data: encode(data) }));
     if (this.inputIds.size > INPUT_IDS_KEPT) this.inputIds.delete(this.inputIds.values().next().value as string);
+    this.unconfirmed.set(this.nextId, { session: sessionId, at: Date.now() });
+    clearTimeout(this.confirmTimer);
+    this.confirmTimer = setTimeout(() => {
+      if (this.open) this.confirmAskedAt ??= Date.now();
+      this.probe();
+    }, CONFIRM_AFTER_MS);
+  }
+
+  // The daemon reads a connection's frames in order, so a reply proves earlier input.
+  private confirm(id: string): void {
+    const upTo = Number(id.slice(1));
+    for (const sent of this.unconfirmed.keys()) if (sent <= upTo) this.unconfirmed.delete(sent);
+    if (!this.unconfirmed.size) this.confirmAskedAt = undefined;
+  }
+
+  // The link died with input that may never have arrived. Each seat's sends say so.
+  private dropUnconfirmed(): void {
+    clearTimeout(this.confirmTimer);
+    this.confirmAskedAt = undefined;
+    const since = new Map<string, number>();
+    for (const { session, at } of this.unconfirmed.values()) since.set(session, Math.min(at, since.get(session) ?? at));
+    this.unconfirmed.clear();
+    for (const [session, at] of since) this.emit({ type: "input_unconfirmed", session, since: at });
   }
 
   resize(sessionId: string, rows: number, cols: number): void {
@@ -1158,6 +1191,7 @@ export class DaemonHost implements HostConnection {
     clearInterval(this.refresher);
     clearTimeout(this.redial);
     clearTimeout(this.dialTimer);
+    clearTimeout(this.confirmTimer);
     if (typeof window !== "undefined") {
       window.removeEventListener("online", this.wake);
       window.removeEventListener("focus", this.wake);
@@ -1271,6 +1305,7 @@ export class DaemonHost implements HostConnection {
   }
 
   private receive(frame: Frame): void {
+    if (frame.id?.startsWith("c")) this.confirm(frame.id);
     switch (frame.type) {
       case "welcome": {
         clearTimeout(this.dialTimer);
@@ -1671,6 +1706,7 @@ function recordState(event: HostEvent): void {
   if (event.type === "reconnecting" && event.retryAt !== null) recordConn({ at, event: "state", state: `reconnecting, attempt ${event.attempt}` });
   else if (event.type === "reconnected" || event.type === "resting") recordConn({ at, event: "state", state: event.type });
   else if (event.type === "closed") recordConn({ at, event: "state", state: `closed: ${event.reason}` });
+  else if (event.type === "input_unconfirmed") recordConn({ at, event: "state", state: "input unconfirmed" });
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */

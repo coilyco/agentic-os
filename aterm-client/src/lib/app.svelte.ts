@@ -41,6 +41,8 @@ import { offer, pageLabel, type OpenedPage } from "./pages";
 import { isClaudeSignIn } from "./sign-in-pages";
 import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
+import { markDropped } from "./pending-sends.svelte";
+import { cacheKey } from "./transcript-cache";
 
 // Treehouse accounts and the broker, when this build names both. Otherwise none of this.
 const treehouse = treehouseConfig();
@@ -705,6 +707,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
     else if (event.type === "notify") app.notify = event.notify;
     else if (event.type === "input_refused") app.inputNotice = event.text;
+    else if (event.type === "input_unconfirmed") markDropped(cacheKey(host.id, event.session), event.since);
     else if (event.type === "pins") takePins(host.id, connection, event.pins);
     else if (event.type === "pins_merge_refused") merging = false;
     else if (event.type === "pin_refused") {

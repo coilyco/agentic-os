@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelPending, notePending, pendingFor, readPast, sameWords, settlePending, shownText, SKEW_MS, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
+import { cancelPending, markDropped, notePending, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
 import { decodeItem, type TranscriptItem, unwrapPasted } from "./transcript";
 
 const prompt = (id: string, text: string, at?: number): TranscriptItem => ({ id, kind: "prompt", text, ...(at === undefined ? {} : { at }) });
@@ -30,6 +30,28 @@ describe("pending sends", () => {
     vi.advanceTimersByTime(UNSENT_AFTER_MS + 1000);
     expect(settlePending("c", [prompt("p9", "late one")], true)).toBe(1);
     expect(pendingFor("c")).toHaveLength(0);
+  });
+
+  // COI-3987
+  it("marks sends at a dropped link at once, keeps them through the timeout, and settles a late arrival", () => {
+    const earlier = Date.now() - 5 * 60_000;
+    notePending("drop", "before the drop", earlier);
+    notePending("drop", "into the drop");
+    markDropped("drop", Date.now());
+    expect(pendingFor("drop").map((one) => one.state)).toEqual(["pending", "dropped"]);
+    vi.advanceTimersByTime(UNSENT_AFTER_MS + 1000);
+    expect(pendingFor("drop")[1]?.state).toBe("dropped");
+    expect(settlePending("drop", [prompt("p1", "into the drop")], true)).toBe(1);
+    expect(pendingFor("drop").map((one) => one.text)).toEqual(["before the drop"]);
+  });
+
+  it("hands a dropped send's words to the composer once, and takes the entry away", () => {
+    const id = notePending("back", "say it again");
+    markDropped("back", Date.now());
+    putBack(id);
+    expect(pendingFor("back")).toHaveLength(0);
+    expect(takeBack("back")).toBe("say it again");
+    expect(takeBack("back")).toBeUndefined();
   });
 
   it("lets one prompt resolve one send, so two sends of the same words stay two", () => {
