@@ -61,7 +61,8 @@ SECOND = {
 BROKEN = r"/reconnecting|stopped answering|not answering|is unreachable/i"
 FALSE_UNSENT = "Not in the transcript yet"
 # Reported bugs the harness reproduces: red until fixed, never failing a clean run.
-KNOWN = {"send-image-only": "COI-3964"}
+# COI-3964 (image-only send read as unsent) held once #544 landed.
+KNOWN: dict[str, str] = {}
 
 
 def free_port() -> int:
