@@ -86,6 +86,13 @@ describe("a push for a waiting seat", () => {
     expect(worker.shown[0]!.close).not.toHaveBeenCalled();
   });
 
+  it("keeps an enrollment notice audible and in the tray even while a focused window watches", async () => {
+    const worker = boot([windowOf("visible", true)]);
+    await worker.push({ kind: "enroll", session: "", title: "kai-server: a passkey was enrolled", body: "a passkey was enrolled on kai-server", tag: "aterm-enroll-1" });
+    expect(worker.shown[0]!.options).toMatchObject({ silent: false, renotify: true });
+    expect(worker.shown[0]!.close).not.toHaveBeenCalled();
+  });
+
   it("keeps an ask and a prompt audible", async () => {
     for (const kind of ["ask", "prompt"]) {
       const worker = boot();
