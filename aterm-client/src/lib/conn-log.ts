@@ -93,16 +93,34 @@ export function hostLabel(url: string): string {
 
 // Sockets this page closed itself, with why, so the close record names the closer.
 const ownCloses = new WeakMap<object, string>();
+// What each socket is, so a close this page makes is recorded when it makes it.
+const tracked = new WeakMap<object, { kind: SocketKind; url: string; openedAt: number }>();
+const recorded = new WeakSet<object>();
 
-/** Closes a socket as this page, keeping the reason for its close record. */
+/** Names a socket for its close record. */
+export function trackSocket(socket: object, kind: SocketKind, url: string, openedAt: number): void {
+  tracked.set(socket, { kind, url, openedAt });
+}
+
+/** Closes a socket as this page, recording it now: a half-open socket's close event
+ * can come long after the next welcome has posted the log. */
 export function closeAs(socket: { close(): void } | undefined, reason: string): void {
   if (!socket) return;
-  if (!ownCloses.has(socket)) ownCloses.set(socket, reason);
+  if (!ownCloses.has(socket)) {
+    ownCloses.set(socket, reason);
+    const meta = tracked.get(socket);
+    if (meta) record(socket, meta.kind, meta.url, meta.openedAt, {});
+  }
   socket.close();
 }
 
-/** Records a socket's close event, naming this page as closer when it closed it. */
+/** Records a socket's close event, unless this page already recorded closing it. */
 export function recordClose(socket: object, kind: SocketKind, url: string, openedAt: number, event: { code?: number; reason?: string; wasClean?: boolean }): void {
+  if (!recorded.has(socket)) record(socket, kind, url, openedAt, event);
+}
+
+function record(socket: object, kind: SocketKind, url: string, openedAt: number, event: { code?: number; reason?: string; wasClean?: boolean }): void {
+  recorded.add(socket);
   const own = ownCloses.get(socket);
   recordConn({
     at: Date.now(),

@@ -1,6 +1,6 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
-import { CONN_LOG_FEATURE, closeAs, recordClose, recordConn, takeConnLog } from "./conn-log";
+import { CONN_LOG_FEATURE, closeAs, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { ScreenTails } from "./screen-tail";
 import { toActivity } from "./seat-activity";
@@ -623,6 +623,7 @@ export class DaemonHost implements HostConnection {
     this.socket = socket;
     this.dialStartedAt = Date.now();
     const openedAt = this.dialStartedAt;
+    trackSocket(socket, "main", url, openedAt);
     // A socket this host has moved past must not speak for it.
     socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main" })));
     socket.addEventListener("message", (event) => {
@@ -1677,6 +1678,7 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = 2000, onKind?: (kind
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
+    trackSocket(socket, "probe", url, openedAt);
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
     let settled = false;
     let failed = false;

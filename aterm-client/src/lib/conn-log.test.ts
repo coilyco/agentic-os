@@ -133,6 +133,26 @@ describe("DaemonHost and the connection log", () => {
     host.close();
   });
 
+  it("posts a silent socket it gave up on before that socket's close event fires", () => {
+    const host = new DaemonHost("ws://kai-server:7419");
+    const first = last();
+    first.welcome(["conn-log"]);
+    // A network switch: the old socket goes silent and never fires close.
+    vi.advanceTimersByTime(61_000);
+    expect(first.closed).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    const second = last();
+    expect(second).not.toBe(first);
+    second.welcome(["conn-log"]);
+    const entries = connLogs(second)[0]!.conn_log as Record<string, unknown>[];
+    expect(entries.find((entry) => entry.event === "close")).toMatchObject({ socket: "main", closer: "client", code: 0, reason: "no reply in 8s" });
+    // The late close event adds no second entry.
+    const before = takeConnLog().entries.length;
+    first.fire("close", { code: 1006 });
+    expect(takeConnLog().entries.length).toBe(before);
+    host.close();
+  });
+
   it("keeps the log for a daemon that does not take it", () => {
     const host = new DaemonHost("ws://kai-server:7419");
     last().welcome([]);
