@@ -12,7 +12,7 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import ViewChoice from "./ViewChoice.svelte";
   import SeatPreview from "./SeatPreview.svelte";
-  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
@@ -309,12 +309,14 @@
 {#snippet deadGroup()}
   {#if app.deadSeats.length}
     {@const canReopen = !!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting()}
+    {@const canDismiss = !!app.connection?.dismissSeat && app.connection.canDismiss === true && app.typing.allowed && !reconnecting()}
     <h2 id="dead-label">Dead <span class="count">{app.deadSeats.length}</span></h2>
     <ul class="dead" aria-labelledby="dead-label">
       {#each app.deadSeats as seat (`${seat.name}@${seat.ref}`)}
         <li>
           <span class="text"><span class="name">{seat.identity}</span><span class="detail">{deadDetail(app.roles.find((role) => role.slug === seat.role)?.displayName ?? seat.role, seat.endedAt, now)}</span></span>
           {#if canReopen}<button type="button" aria-label={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}>Reopen</button>{/if}
+          {#if canDismiss}<button type="button" aria-label={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "sessions-label")}>Close</button>{/if}
         </li>
       {/each}
     </ul>

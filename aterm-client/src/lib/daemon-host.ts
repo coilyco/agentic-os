@@ -519,6 +519,7 @@ export class DaemonHost implements HostConnection {
   /** Pin writes waiting on the daemon, so a refusal is said rather than dropped. */
   private pinWrites = new Map<string, "pin" | "merge">();
   private reopens = new Map<string, string>();
+  private dismisses = new Map<string, string>();
   private reloads = new Map<string, string>();
   private features = new Set<string>();
   private calls = new Map<string, { resolve: (reply: Frame) => void; reject: (error: Error) => void }>();
@@ -670,6 +671,7 @@ export class DaemonHost implements HostConnection {
     this.pendingOpens.clear();
     this.closes.clear();
     this.reopens.clear();
+    this.dismisses.clear();
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
@@ -1170,6 +1172,14 @@ export class DaemonHost implements HostConnection {
     return this.features.has("reopen");
   }
 
+  dismissSeat(session: string, ref: string): void {
+    this.dismisses.set(this.request({ type: "dismiss", target: `${session}@${ref}` }), session);
+  }
+
+  get canDismiss(): boolean {
+    return this.features.has("dismiss");
+  }
+
   get sharedPins(): boolean {
     return this.features.has("pins");
   }
@@ -1568,6 +1578,14 @@ export class DaemonHost implements HostConnection {
         }
         return;
       }
+      case "dismissed": {
+        const seat = frame.id ? this.dismisses.get(frame.id) : undefined;
+        if (seat !== undefined && frame.id) {
+          this.dismisses.delete(frame.id);
+          this.emit({ type: "seat_dismissed", session: seat });
+        }
+        return;
+      }
       case "error": {
         // Code 2: the answer does not fit the ask. Code 3: the ask is gone or settled.
         const role = frame.id ? this.launches.get(frame.id) : undefined;
@@ -1597,6 +1615,12 @@ export class DaemonHost implements HostConnection {
         if (reopening !== undefined && frame.id) {
           this.reopens.delete(frame.id);
           this.emit({ type: "seat_reopen_refused", session: reopening, text: refused ? typingNotice(refused) : `Not reopened. ${frame.error ?? "The daemon would not reopen it."}` });
+          return;
+        }
+        const dismissing = frame.id ? this.dismisses.get(frame.id) : undefined;
+        if (dismissing !== undefined && frame.id) {
+          this.dismisses.delete(frame.id);
+          this.emit({ type: "seat_dismiss_refused", session: dismissing, text: refused ? typingNotice(refused) : `Not closed. ${frame.error ?? "The daemon would not take it off the list."}` });
           return;
         }
         // The lock shows the refusals it knows. Say any other in the daemon's words.
