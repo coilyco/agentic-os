@@ -16,7 +16,8 @@ export interface PendingSend {
   paths: string[];
   /** When the person pressed send, in ms on this device. */
   at: number;
-  state: "pending" | "unsent";
+  /** `dropped`: the link died before the host confirmed it (COI-3987). */
+  state: "pending" | "unsent" | "dropped";
 }
 
 const held = $state<Record<string, PendingSend[]>>({});
@@ -84,6 +85,40 @@ export function cancelPending(id: number): void {
   for (const key of Object.keys(held)) {
     if (held[key]?.some((one) => one.id === id)) drop(key, new Set([id]));
   }
+}
+
+/** How far a press may come before its first input leaves, as images upload between. */
+const PRESS_SLACK_MS = 60_000;
+
+/** The link dropped before the host confirmed input from `since` on. Those sends say so
+ * at once, and a late arrival still settles them. */
+export function markDropped(key: string, since: number): void {
+  for (const send of held[key] ?? []) {
+    if (send.at < since - PRESS_SLACK_MS || send.state === "dropped") continue;
+    clearTimeout(timers.get(send.id));
+    timers.delete(send.id);
+    send.state = "dropped";
+  }
+}
+
+// Words a person took back from a dropped send, for the seat's composer to pick up.
+const returned = $state<Record<string, string>>({});
+
+/** Takes the send out of the transcript and hands its words to the composer. */
+export function putBack(id: number): void {
+  for (const key of Object.keys(held)) {
+    const send = held[key]?.find((one) => one.id === id);
+    if (!send) continue;
+    if (send.text) returned[key] = returned[key] ? `${returned[key]}\n${send.text}` : send.text;
+    drop(key, new Set([id]));
+  }
+}
+
+/** The words put back for this seat, once. */
+export function takeBack(key: string): string | undefined {
+  const words = returned[key];
+  if (words !== undefined) delete returned[key];
+  return words;
 }
 
 /** The earliest stamp a waiting send's prompt could carry, if one waits. */

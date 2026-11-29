@@ -17,6 +17,8 @@
   import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pasteSteps, pickerAccept, screenImages, withImagePaths } from "../lib/images";
   import { inAndroidApp } from "../lib/open-external";
   import { rememberSent } from "../lib/sent-images";
+  import { takeBack } from "../lib/pending-sends.svelte";
+  import { cacheKey } from "../lib/transcript-cache";
 
   // `sessions` is the list the sidebar holds, so `@` completion adds no daemon verb.
   // `offline` is the host not answering: the draft stays editable and Send waits, since a frame typed into a dead link is lost.
@@ -116,6 +118,16 @@
   // The `@` whose menu Escape closed. Typing again opens it, so a dismissal is never a lockout.
   let dismissedAt = $state<number | null>(null);
   let field = $state<HTMLTextAreaElement>();
+  // Words put back from a send the link dropped come in ahead of anything typed since (COI-3987).
+  $effect(() => {
+    const back = takeBack(cacheKey(hostId, session.id));
+    if (back === undefined) return;
+    untrack(() => {
+      text = text ? `${back}\n${text}` : back;
+      status = "Your message is back here. Send it again when the host is back.";
+      field?.focus();
+    });
+  });
   // The lock lifting is news to say aloud, and the unlock button that held focus is gone.
   let unlocked = $state("");
   let wasLocked = false;

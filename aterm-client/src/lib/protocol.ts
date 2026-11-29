@@ -206,6 +206,8 @@ export type HostEvent =
   | { type: "notify"; notify: Notify }
   // Typed input not taken for a reason the lock does not show, or lost to a dead socket.
   | { type: "input_refused"; text: string }
+  // The link dropped before the host confirmed a seat's input from `since` on (COI-3987).
+  | { type: "input_unconfirmed"; session: string; since: number }
   | { type: "ask"; ask: Ask }
   | { type: "asked"; id: string; outcome: AskOutcome }
   | { type: "artifact"; artifact: SeatArtifact }

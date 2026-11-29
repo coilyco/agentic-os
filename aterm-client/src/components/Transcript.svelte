@@ -13,7 +13,7 @@
   import { linkTarget } from "../lib/terminal-extras";
   import { mergeItems, rowsFor, TranscriptRefused, type Level, type PeerRef, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
-  import { cancelPending, pendingFor, readPast, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
+  import { cancelPending, pendingFor, putBack, readPast, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
   import { app, layout } from "../lib/app.svelte";
   import { parseSent } from "../lib/sent-images";
 
@@ -79,7 +79,7 @@
     const timer = setTimeout(() => (quiet = true), QUIET_MS);
     return () => clearTimeout(timer);
   });
-  const shownState = (state: "pending" | "unsent") => (state === "unsent" && !quiet ? "queued" : state);
+  const shownState = (state: "pending" | "unsent" | "dropped") => (state === "unsent" && !quiet ? "queued" : state);
 
   const atEnd = () => !list || list.scrollHeight - list.scrollTop - list.clientHeight < 4;
   const follow = () => tick().then(() => pinned && list && (list.scrollTop = list.scrollHeight));
@@ -383,6 +383,8 @@
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
+        {:else if send.state === "dropped"}
+          <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here. {#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if} <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "unsent"}
           <p class="maybe warn" role="alert">Not in the transcript yet. The seat may not have taken it, for example while a dialog is open. <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else}
