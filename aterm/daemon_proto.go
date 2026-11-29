@@ -271,6 +271,8 @@ type frame struct {
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.
 	HostKind string `json:"host_kind,omitempty"`
+	// HostName is this host's Treehouse display name, on a host_name frame.
+	HostName string `json:"host_name,omitempty"`
 
 	// Web Push: Key is the VAPID public key on a push_key reply, and Push is a
 	// browser's PushSubscription.toJSON(). See docs/aterm-daemon.md.
