@@ -13,19 +13,24 @@
   let heading = $state<HTMLHeadingElement>();
   let root = $state<HTMLDivElement>();
 
+  // The daemon pushes the list when it changes. Features arrive with each welcome, and a
+  // subscribe replays them, so a fresh connection asks once.
   $effect(() => {
-    void app.connection;
-    void refreshApprovals();
+    const connection = app.connection;
+    approvals.list = [];
+    if (!connection) return;
+    return connection.subscribe((event) => {
+      if (event.type === "approvals") approvals.list = event.approvals;
+      else if (event.type === "features") void refreshApprovals();
+    });
   });
 
   onMount(() => {
     const tickTimer = setInterval(() => (now = Date.now()), 1000);
-    const askTimer = setInterval(() => document.visibilityState === "visible" && void refreshApprovals(), 10_000);
     const back = () => document.visibilityState === "visible" && void refreshApprovals();
     document.addEventListener("visibilitychange", back);
     return () => {
       clearInterval(tickTimer);
-      clearInterval(askTimer);
       document.removeEventListener("visibilitychange", back);
     };
   });
@@ -83,7 +88,9 @@
       <button type="button" class="later" disabled={busy} onclick={() => putOff(shown.id)}>Not now</button>
     </div>
   </div>
-{:else if settled}
+{/if}
+<!-- Said over the next prompt too, so an answer is confirmed even when another waits. -->
+{#if settled}
   <p class="settled" role="status">{settled.approve ? "Approved. The seat can go on." : "Denied. Nothing changed."}</p>
 {/if}
 

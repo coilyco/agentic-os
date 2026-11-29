@@ -37,7 +37,8 @@ test("an approval comes up first and focused, and Approve signs with the app's a
   await expect(prompt).toContainText("Mint a passkey enrollment code that expires in 10 minutes");
   await expect(prompt).toContainText("Asked by Imp-Dragonfly.");
   await expect(prompt.getByRole("heading", { name: "Approve passkey enroll?" }), "the prompt takes focus, on its heading").toBeFocused();
-  await bed.step("prompt");
+  // The countdown ticks, so it is masked.
+  await bed.step("prompt", { mask: [prompt.locator(".left")] });
 
   await prompt.getByRole("button", { name: "Approve" }).click();
   await expect(prompt).toHaveCount(0);
@@ -62,9 +63,8 @@ test("Deny is signed too, and Not now or Escape puts the prompt off without answ
   await expect(prompt).toHaveCount(0);
   expect(mock.approvalAnswers).toEqual([]);
 
-  // A reload brings back what is still pending, and Deny sends a signed no.
+  // A reload brings back what is pending, over the page, and Deny sends a signed no.
   await page.reload();
-  await page.getByRole("tab", { name: /this Mac/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Deny" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Denied. Nothing changed." })).toBeVisible();
   expect(mock.approvalAnswers[0]).toMatchObject({ approval_id: "ap1", approve: false, key_id: "k1" });

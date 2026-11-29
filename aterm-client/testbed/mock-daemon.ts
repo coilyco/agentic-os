@@ -707,6 +707,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           mock.approvalAnswers.push({ approval_id: one.id, approve: frame.approve === true, ...(frame.key_id ? { key_id: String(frame.key_id), signature: String(frame.signature) } : {}), ...(frame.credential ? { credential: frame.credential } : {}) });
           approvals.delete(one.id);
           send(socket, { type: "approval_settled", id: frame.id, approval_id: one.id, approve: frame.approve === true });
+          broadcast({ type: "approvals", approvals: [...approvals.values()] });
           return;
         }
         case "reopen": {
@@ -901,6 +902,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     openApproval(spec = {}) {
       const id = spec.id ?? `ap${approvals.size + 1}`;
       approvals.set(id, { id, kind: spec.kind ?? "passkey-enroll", what: spec.what ?? "Mint a passkey enrollment code that expires in 10 minutes", host: spec.host ?? "this Mac", asker: spec.asker ?? "Imp-Dragonfly", expires: new Date(Date.now() + (spec.expiresInMs ?? 300_000)).toISOString() });
+      broadcast({ type: "approvals", approvals: [...approvals.values()] });
       return id;
     },
     async stop() {

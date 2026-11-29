@@ -222,6 +222,8 @@ export type HostEvent =
   | { type: "seat_close_refused"; session: string; text: string; unpushed?: boolean }
   | { type: "seat_reopened"; session: string; role: string }
   | { type: "seat_reopen_refused"; session: string; text: string }
+  // The pending approvals, pushed when one opens, settles or expires (COI-3960).
+  | { type: "approvals"; approvals: Approval[] }
   // A dead seat taken off the list for good, or refused (COI-4008).
   | { type: "seat_dismissed"; session: string }
   | { type: "seat_dismiss_refused"; session: string; text: string }

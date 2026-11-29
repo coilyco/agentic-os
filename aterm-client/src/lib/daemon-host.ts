@@ -1510,6 +1510,11 @@ export class DaemonHost implements HostConnection {
           const kind = parseMachineKind(frame.host_kind);
           if (kind) this.setMachineKind(kind);
         }
+        // The daemon also pushes the list, with no id, as one opens, settles or expires.
+        if (frame.type === "approvals" && !frame.id && this.features.has(APPROVAL_FEATURE)) {
+          this.emit({ type: "approvals", approvals: parseApprovals(frame.approvals) });
+          return;
+        }
         const call = frame.id ? this.calls.get(frame.id) : undefined;
         if (call && frame.id) {
           this.calls.delete(frame.id);
