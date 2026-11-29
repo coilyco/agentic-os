@@ -792,7 +792,13 @@ function attach(host: Host, connection: HostConnection): void {
       launching = beginLaunch(event.role, app.sessions, Date.now());
     }
     else if (event.type === "seat_reload") app.reloads[event.session] = { state: event.state, text: event.text };
-    else if (event.type === "seat_reopen_refused") {
+    else if (event.type === "seat_dismissed") {
+      const identity = dismissing.get(event.session) ?? event.session;
+      dismissing.delete(event.session);
+      app.closeNote = `${identity} is off the Dead list. aterm resume still reopens its conversation.`;
+      app.closeAction = null;
+    }
+    else if (event.type === "seat_reopen_refused" || event.type === "seat_dismiss_refused") {
       app.closeNote = event.text;
       app.closeAction = null;
     }
@@ -930,6 +936,22 @@ export function reopenDead(seat: DeadSeat): void {
   app.closeAction = null;
   app.connection.reopenSeat(seat.name, seat.ref);
 }
+
+/** Takes a dead seat off the list for good (COI-4008). The roster push drops the row.
+ * Focus moves first to the next dead row, else to `fallback`, so it outlives the row. */
+export function dismissDead(seat: DeadSeat, from?: HTMLElement, fallback?: string): void {
+  if (!app.connection?.dismissSeat) return;
+  const row = from?.closest("li");
+  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>("button");
+  const rest = fallback ? document.getElementById(fallback) : null;
+  if (next) next.focus();
+  else if (rest) (rest.tabIndex = -1, rest.focus());
+  app.closeNote = "";
+  app.closeAction = null;
+  dismissing.set(seat.name, seat.identity);
+  app.connection.dismissSeat(seat.name, seat.ref);
+}
+const dismissing = new Map<string, string>();
 
 /** Puts the note away: the seat stays open, or the closed one stays closed. */
 export function dismissCloseNote(): void {

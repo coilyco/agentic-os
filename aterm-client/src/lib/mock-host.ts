@@ -82,6 +82,7 @@ function mockMediaAskOn(): boolean {
 export class MockHost implements HostConnection {
   readonly canLaunch = true;
   readonly canReopen: boolean;
+  readonly canDismiss: boolean;
   private dead: DeadSeat[] = [];
   private kind: MachineKind = "personal";
   // The daemon judges a set as typing, so the locked mock refuses it the same way.
@@ -180,6 +181,7 @@ export class MockHost implements HostConnection {
     withDead = false,
   ) {
     this.canReopen = withDead;
+    this.canDismiss = withDead;
     if (withDead) this.dead = [{ name: "eng-platform-sturdy-imp-ox", ref: "5e1f0a2b", role: "eng-platform", identity: "Sturdy-Imp", seat: "claude", endedAt: Date.now() - 3 * 3600_000 - 300_000 }];
     if (terminalMode !== "off") this.terminals = { open: (label) => this.openShell(label), close: (id) => this.endShell(id, null) };
     for (const each of this.sessions) this.buffers.set(each.id, this.drawn(each.id) ?? (scripts[each.role] ?? []).join("\r\n") + PROMPT);
@@ -347,6 +349,18 @@ export class MockHost implements HostConnection {
     this.buffers.set(id, `${DIM}${seat} started for ${identity}${RESET}${PROMPT}`);
     this.emit({ type: "launch", role, state: "started", text: `${role} launched on the mock host.` });
     this.emit({ type: "sessions", sessions: this.sessions });
+  }
+
+  // Like the daemon, a dismiss takes the seat off the dead list and resumes nothing.
+  dismissSeat(session: string, ref: string): void {
+    const seat = this.dead.find((each) => each.name === session && each.ref === ref);
+    if (!seat) {
+      this.emit({ type: "seat_dismiss_refused", session, text: `Not closed. ${session} has no dead record.` });
+      return;
+    }
+    this.dead = this.dead.filter((each) => each !== seat);
+    this.emit({ type: "dead_seats", seats: this.dead });
+    this.emit({ type: "seat_dismissed", session });
   }
 
   // Like the daemon, a reopen takes the seat off the dead list and opens its role again.
