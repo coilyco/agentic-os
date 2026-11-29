@@ -1,5 +1,6 @@
 <script lang="ts">
   import { parseBlocks, type Block } from "../lib/markdown";
+  import CodeBlock from "./CodeBlock.svelte";
   import InlineText from "./InlineText.svelte";
 
   let { source, onlink }: { source: string; onlink?: (href: string) => void } = $props();
@@ -10,7 +11,7 @@
   {#each list as block, at (at)}
     {#if block.t === "p"}<p><InlineText nodes={block.c} {onlink} /></p>
     {:else if block.t === "h"}<p class="h h{block.level}" role="heading" aria-level={block.level}><InlineText nodes={block.c} {onlink} /></p>
-    {:else if block.t === "code"}<pre><code>{block.v}</code></pre>
+    {:else if block.t === "code"}<CodeBlock text={block.v} />
     {:else if block.t === "quote"}<blockquote>{@render render(block.c)}</blockquote>
     {:else if block.t === "hr"}<hr />
     {:else if block.t === "list"}
@@ -47,8 +48,6 @@
   li > :global(p) { margin-bottom: 0.3em; }
   li :global(ul), li :global(ol) { margin-bottom: 0.3em; }
   blockquote { margin: 0 0 0.7em; padding: 0 0 0 12px; border-left: 3px solid var(--line); color: var(--text-soft); }
-  pre { margin: 0 0 0.7em; padding: 10px 12px; overflow-x: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: 13px/1.45 var(--font-mono); }
-  pre code { padding: 0; border: 0; background: none; font: inherit; overflow-wrap: normal; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
   .wide { overflow-x: auto; margin: 0 0 0.7em; }
   .wide:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

@@ -1,0 +1,21 @@
+{
+  "name": "code copy: a code block in a reply carries a Copy button in the app, and a tap copies or selects it (COI-3952)",
+  "start": "seat",
+  "reply": "Run this from the repo root:\n\n```sh\njust aterm-client-gate && just aterm-client-testbed --project=phone-320\n  echo done\n```\n\nThen push.",
+  "steps": [
+    { "op": "tap", "selector": "[aria-label^=\"Seats, starting a seat\"]" },
+    { "op": "retry", "times": 4, "every": 3, "steps": [
+      { "op": "tap-text", "text": "Reply", "within": ".overview button.open, nav button", "timeout": 10 },
+      { "op": "wait", "pattern": "Then push", "timeout": 10 }
+    ] },
+    { "op": "keyboard", "action": "close" },
+    { "op": "assert", "js": "document.querySelectorAll('.transcript .code button.copy').length === 1", "message": "the reply's code block has one Copy button" },
+    { "op": "shot", "name": "code-block" },
+    { "op": "tap", "selector": ".transcript .code button.copy" },
+    { "op": "wait", "pattern": "Copied|Selected", "timeout": 10 },
+    { "op": "eval", "js": "document.querySelector('.transcript .code button.copy').textContent", "save": "outcome" },
+    { "op": "eval", "js": "String(getSelection())", "save": "selection" },
+    { "op": "assert", "js": "'$outcome' === 'Copied' || String(getSelection()) === document.querySelector('.transcript .code code').textContent", "message": "copied, or the block's text is selected" },
+    { "op": "shot", "name": "after-tap" }
+  ]
+}

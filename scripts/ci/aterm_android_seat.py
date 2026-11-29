@@ -86,6 +86,38 @@ def upload(args: argparse.Namespace) -> int:
     return 0
 
 
+# A claude seat is ready at its prompt mark, as in aterm_fixture_seats.py.
+PROMPT = r"""printf 'Try "\r\033[2K'; """
+CONVERSATION = "e1e1e1e1-0000-4000-8000-000000000001"
+
+
+def reply_seat(args: argparse.Namespace) -> int:
+    """Spawn a claude seat whose transcript holds one finished turn: the reply in args.text."""
+    claude = Path(args.socket).parent / "lane-claude"
+    path = claude / "projects" / "lane" / f"{CONVERSATION}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    lines = [
+        {"type": "user", "timestamp": now, "message": {"role": "user", "content": "Show me the command."}},
+        {"type": "assistant", "timestamp": now, "message": {
+            "role": "assistant", "model": "claude-fixture", "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": Path(args.text).read_text()}],
+        }},
+    ]
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    send, _ = talk(args.socket)
+    script = PROMPT + "while sleep 5; do :; done"
+    reply = send({
+        "type": "spawn", "session": args.seat, "role": "fixture", "identity": "Reply", "seat": "claude",
+        "argv": ["/bin/sh", "-c", script, args.seat, "--session-id", CONVERSATION],
+        "env": [f"CLAUDE_CONFIG_DIR={claude}"], "cwd": "/", "rows": 24, "cols": 80,
+    })
+    if reply.get("type") != "spawned":
+        raise SystemExit(f"spawn refused: {reply}")
+    print(f"reply seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
 def features(args: argparse.Namespace) -> int:
     """Print the features this daemon's welcome lists, one JSON array, as a client would see them."""
     _, welcome = talk(args.socket)
@@ -123,7 +155,8 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    for name, fn, extra in (("start", start, ["log"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"])):
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]))
+    for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")
         verb.add_argument("seat")
