@@ -40,3 +40,10 @@ Kai found Treehouse exhausting on a spotty outdoor link (COI-3962). `just aterm-
 * **No touch.** A person returning to the app fires focus and visibility events that skip the client's backoff. The recover journeys measure the client left alone, which is the worst case.
 * **Chromium only**, and Android width is an emulated viewport, not the Treehouse app. The Android emulator lane ([android-emulator-lane.md](android-emulator-lane.md)) is the device-side check.
 * **Fixture seats.** The image transcript shape follows Kai's report on COI-3964, not a captured claude file.
+
+## Same LAN, and watching a real phone (COI-3981)
+
+* `lan-stall-3`, `lan-stall-6`, `lan-stall-12` - a Busy seat streams about 100 KB/s while the link stops reading, so backpressure reaches the daemon, whose every write to a client has a 5 s deadline. The run records which side closed each connection.
+* `lan-soak` - a clean link left alone for 6 minutes, logging every moment the page reads as not connected.
+* `two-hosts-slow`, `two-hosts-lossy`, `two-hosts-dead` - the soak, with a second saved host behind a bad link, as a Mac sees a relayed peer.
+* `just aterm-conn-watch --peer <device tailnet name>` - read only, on the host. It waits for that device to reach the daemon, then logs each of its connections' open and close every second for 10 minutes, with the daemon's reconnect lines, into `~/Library/Logs/aterm-conn-watch.log`. Up to 3 captures in 24 hours. Neither the daemon nor the client logs a websocket close yet, so this is the record of a real drop.
