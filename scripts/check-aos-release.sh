@@ -44,15 +44,18 @@ aterm_target_count=$(count_targets "$repo_root/aterm/release-targets.txt")
 # Each darwin aterm also ships as a signed app bundle archive (COI-50).
 aterm_app_count=$(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { count++ } END { print count+0 }' \
     "$repo_root/aterm/release-targets.txt")
-expected_count=$((target_count * family_count + aterm_target_count + aterm_app_count))
+# Each linux treehouse also ships as aterm for the alias window (COI-3950).
+alias_count=$(awk '!/^[[:space:]]*(#|$)/ && /^linux\// { count++ } END { print count+0 }' \
+    "$repo_root/aterm/release-targets.txt")
+expected_count=$((target_count * family_count + aterm_target_count + aterm_app_count + alias_count))
 checksum_count=$(wc -l < "$dist/SHA256SUMS" | tr -d ' ')
 if [ "$expected_count" -ne "$checksum_count" ]; then
     echo "expected $expected_count checksums ($target_count targets x $family_count families:" >&2
-    echo "  $release_families, plus $aterm_target_count aterm and $aterm_app_count aterm app), found $checksum_count" >&2
+    echo "  $release_families, plus $aterm_target_count treehouse, $aterm_app_count treehouse app and $alias_count aterm alias), found $checksum_count" >&2
     exit 1
 fi
 # A Windows aterm would open no window, so the artifact must not exist at all.
-if [ -e "$dist/aterm-windows-amd64.exe" ]; then
+if [ -e "$dist/treehouse-windows-amd64.exe" ] || [ -e "$dist/aterm-windows-amd64.exe" ]; then
     echo "aterm is unix-only (agentic-os#1264) but a Windows binary was built" >&2
     exit 1
 fi
@@ -63,14 +66,14 @@ if [ -z "$client_script" ]; then
     echo "no built client at aterm-client/dist/index.html to check the aterm binaries against" >&2
     exit 1
 fi
-for aterm_binary in "$dist"/aterm-*; do
+for aterm_binary in "$dist"/treehouse-* "$dist"/aterm-*; do
     case "$aterm_binary" in *.app.tar.gz) continue ;; esac
     if ! grep -aqF "$client_script" "$aterm_binary"; then
         echo "$aterm_binary does not embed the client ($client_script)" >&2
         exit 1
     fi
 done
-if grep -F 'aterm-windows-amd64.exe' "$dist/aos.json" >/dev/null 2>&1; then
+if grep -E '(aterm|treehouse)-windows-amd64.exe' "$dist/aos.json" >/dev/null 2>&1; then
     echo "the Scoop manifest still installs aterm" >&2
     exit 1
 fi
@@ -82,7 +85,7 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
     "$repo_root/aterm/release-targets.txt"); do
     goos=${target%%/*}
     goarch=${target#*/}
-    app_archive="$dist/aterm-${goos}-${goarch}.app.tar.gz"
+    app_archive="$dist/treehouse-${goos}-${goarch}.app.tar.gz"
     if [ ! -s "$app_archive" ]; then
         echo "missing the signed aterm app bundle: $app_archive" >&2
         exit 1
@@ -90,7 +93,7 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
     app_dir=$(mktemp -d)
     tar -xzf "$app_archive" -C "$app_dir"
     app="$app_dir/Treehouse.app"
-    test -x "$app/Contents/MacOS/aterm"
+    test -x "$app/Contents/MacOS/treehouse"
     grep -F "<string>$app_identifier</string>" "$app/Contents/Info.plist" >/dev/null || {
         echo "$app_archive does not carry the bundle identifier $app_identifier" >&2
         exit 1
@@ -155,25 +158,25 @@ case "$(uname -s)/$(uname -m)" in
         native_aos="$dist/aos-darwin-arm64"
         native_aoscompose="$dist/aoscompose-darwin-arm64"
         native_aosguard="$dist/aosguard-darwin-arm64"
-        native_aterm="$dist/aterm-darwin-arm64"
+        native_treehouse="$dist/treehouse-darwin-arm64"
         ;;
     Linux/x86_64)
         native_aos="$dist/aos-linux-amd64"
         native_aoscompose="$dist/aoscompose-linux-amd64"
         native_aosguard="$dist/aosguard-linux-amd64"
-        native_aterm="$dist/aterm-linux-amd64"
+        native_treehouse="$dist/treehouse-linux-amd64"
         ;;
     Linux/aarch64 | Linux/arm64)
         native_aos="$dist/aos-linux-arm64"
         native_aoscompose="$dist/aoscompose-linux-arm64"
         native_aosguard="$dist/aosguard-linux-arm64"
-        native_aterm="$dist/aterm-linux-arm64"
+        native_treehouse="$dist/treehouse-linux-arm64"
         ;;
     *)
         native_aos=""
         native_aoscompose=""
         native_aosguard=""
-        native_aterm=""
+        native_treehouse=""
         ;;
 esac
 if [ -n "$native_aos" ]; then
@@ -234,9 +237,14 @@ if [ -n "$native_aos" ]; then
         "$native_aosguard" --help >/dev/null
         "$native_aosguard" --version | grep -Fx "aosguard version $version" >/dev/null
         "$native_aosguard" ops aws --help >/dev/null
-        "$native_aterm" --help >/dev/null
-        "$native_aterm" --version |
-            grep -Fx "aterm version $version" >/dev/null
+        "$native_treehouse" --help >/dev/null
+        "$native_treehouse" --version |
+            grep -Fx "treehouse version $version" >/dev/null
+        # The old name still runs, and says it is the old name (COI-3950).
+        ln -s "$native_treehouse" "$smoke_dir/aterm"
+        "$smoke_dir/aterm" --version 2>alias-note.txt |
+            grep -Fx "treehouse version $version" >/dev/null
+        grep -F "old name of \`treehouse\`" alias-note.txt >/dev/null
 
         cp "$repo_root/aterm/testdata/agent-compose" .
         cp "$repo_root/aterm/testdata/aos" .
@@ -246,8 +254,8 @@ if [ -n "$native_aos" ]; then
         # The roster is a live read, so a released aterm that cannot parse it
         # refuses every launch. Listing it exercises that path without a window.
         AGENT_COMPOSE_BIN="$smoke_dir/agent-compose" \
-            "$native_aterm" --list | grep -F "prod-director" >/dev/null
-        "$native_aterm" \
+            "$native_treehouse" --list | grep -F "prod-director" >/dev/null
+        "$native_treehouse" \
             --expression acting \
             --task-title agentic-os-release-smoke \
             --working-directory "$smoke_dir" \
@@ -259,7 +267,7 @@ if [ -n "$native_aos" ]; then
         # name the roster rather than fail for some unrelated reason.
         stale_status=0
         AGENT_COMPOSE_BIN="$smoke_dir/agent-compose" \
-            "$native_aterm" --working-directory "$smoke_dir" \
+            "$native_treehouse" --working-directory "$smoke_dir" \
             --dry-run engineer codex >stale-role.txt 2>&1 || stale_status=$?
         if [ "$stale_status" -ne 3 ]; then
             echo "an off-roster role should exit 3, got $stale_status" >&2
@@ -269,18 +277,18 @@ if [ -n "$native_aos" ]; then
         # The human form is the default now, so the machine one has to be asked
         # for and the operator one has to still name the identity.
         AGENT_COMPOSE_BIN="$smoke_dir/agent-compose" \
-            "$native_aterm" --working-directory "$smoke_dir" \
+            "$native_treehouse" --working-directory "$smoke_dir" \
             --aos-bin "$smoke_dir/aos" \
             --dry-run prod-director codex | grep -F "expression" >/dev/null
         missing_status=0
-        "$native_aterm" --working-directory "$smoke_dir" \
+        "$native_treehouse" --working-directory "$smoke_dir" \
             --agent-compose-bin "$smoke_dir/definitely-not-here" \
             --dry-run prod-director codex >/dev/null 2>&1 || missing_status=$?
         if [ "$missing_status" -ne 4 ]; then
             echo "a missing dependency should exit 4, got $missing_status" >&2
             exit 1
         fi
-        python3 - "$smoke_dir/launch.json" "$smoke_dir" "$native_aterm" <<'PY'
+        python3 - "$smoke_dir/launch.json" "$smoke_dir" "$native_treehouse" <<'PY'
 import json
 import pathlib
 import sys
@@ -308,4 +316,4 @@ PY
     )
 fi
 
-echo "verified aos, aoscompose, aosguard, and aterm release $version"
+echo "verified aos, aoscompose, aosguard, and treehouse release $version"

@@ -605,11 +605,11 @@ func dialDaemon(start bool) (*conn, error) {
 	reply, err := c.read()
 	if err != nil {
 		_ = c.Close()
-		return nil, fmt.Errorf("the aterm daemon did not answer its hello: %w", err)
+		return nil, fmt.Errorf("the treehouse daemon did not answer its hello: %w", err)
 	}
 	if reply.Type != "welcome" || reply.Format != daemonFormat {
 		_ = c.Close()
-		return nil, fmt.Errorf("the aterm daemon speaks %q, this aterm speaks %s: %s",
+		return nil, fmt.Errorf("the treehouse daemon speaks %q, this treehouse speaks %s: %s",
 			reply.Format, daemonFormat, reply.Error)
 	}
 	c.features = reply.Features
@@ -646,7 +646,7 @@ func startDaemon(socket string) error {
 	command.Dir = "/"
 	command.SysProcAttr = detachAttr()
 	if err := command.Start(); err != nil {
-		return fmt.Errorf("start the aterm daemon: %w", err)
+		return fmt.Errorf("start the treehouse daemon: %w", err)
 	}
 	go func() { _ = command.Wait() }()
 	return nil

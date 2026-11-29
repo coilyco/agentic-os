@@ -14,7 +14,7 @@ import (
 func newShowCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "show",
-		Usage:     "show an image, a video or a file in aterm's client, labeled with this seat",
+		Usage:     "show an image, a video or a file in treehouse's client, labeled with this seat",
 		ArgsUsage: "<path>",
 		Description: "The daemon copies the file, so a file you overwrite later is a new item, and reads its type from\n" +
 			"the bytes: image (PNG, JPEG, GIF, WebP), video (MP4, WebM), or file for anything else. The path must\n" +
@@ -33,11 +33,11 @@ func newShowCommand() *cli.Command {
 			)
 			switch id := cmd.String("focus-id"); {
 			case id != "" && (cmd.Args().Len() != 0 || cmd.String("title") != ""):
-				return withExit(exitUsage, fmt.Errorf("aterm show --focus-id takes no path and no title"))
+				return withExit(exitUsage, fmt.Errorf("treehouse show --focus-id takes no path and no title"))
 			case id != "":
 				reply, err = focusMedia(id)
 			case cmd.Args().Len() != 1:
-				return withExit(exitUsage, fmt.Errorf("aterm show needs one path"))
+				return withExit(exitUsage, fmt.Errorf("treehouse show needs one path"))
 			default:
 				reply, err = showMedia(cmd.Args().First(), cmd.String("title"), cmd.Bool("focus"))
 			}
@@ -50,7 +50,7 @@ func newShowCommand() *cli.Command {
 	}
 }
 
-// showMedia is the one path the CLI, the MCP tool and `aterm open` share. The daemon
+// showMedia is the one path the CLI, the MCP tool and `treehouse open` share. The daemon
 // reads the file, so the request carries an absolute path and never the bytes.
 func showMedia(path, title string, focus bool) (frame, error) {
 	absolute, err := filepath.Abs(path)
@@ -70,7 +70,7 @@ func focusMedia(id string) (frame, error) {
 func mediaRequest(request frame, focus bool) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return frame{}, withExit(exitUsage, fmt.Errorf("aterm show speaks for a session aterm launched, "+
+		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse show speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
@@ -79,7 +79,7 @@ func mediaRequest(request frame, focus bool) (frame, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, mediaFeature) || (focus && !slices.Contains(c.features, mediaFocusFeature)) {
-		return frame{}, fmt.Errorf("the running aterm daemon predates %s. "+
+		return frame{}, fmt.Errorf("the running treehouse daemon predates %s. "+
 			"It restarts on the upgraded binary after five idle minutes", request.Type)
 	}
 	request.Token = token

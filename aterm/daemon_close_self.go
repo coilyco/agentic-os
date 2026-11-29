@@ -84,7 +84,7 @@ func closeUnpushed(s *ptySession, force bool) error {
 func (d *daemon) closeSelf(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, fmt.Errorf("aterm close self needs a seat: no live session answers to this caller's token"))
+		return withExit(exitUsage, fmt.Errorf("treehouse close self needs a seat: no live session answers to this caller's token"))
 	}
 	if err := closeHeld(s); err != nil {
 		return err

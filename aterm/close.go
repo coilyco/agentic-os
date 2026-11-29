@@ -16,12 +16,12 @@ func newCloseCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "end a live session and drop it, which closing its window does not",
 		ArgsUsage:     "<role|identity|seat|session|self>",
-		Description: "Targets resolve as `aterm send`'s do, and one that matches several sessions\n" +
+		Description: "Targets resolve as `treehouse send`'s do, and one that matches several sessions\n" +
 			"refuses. An idle claude gets its own /exit first, then SIGTERM, then SIGKILL after\n" +
 			"a grace period. A session holding Kai's unsent draft, her typing in the last 30s, or\n" +
 			"undelivered messages stays open, --force or not. --force overrides unpushed work only.\n" +
 			"A seat closes a name only after listing it, since names are reused.\n" +
-			"Use `name@ref`, the ref from `aterm agents`, to name one session exactly.\n" +
+			"Use `name@ref`, the ref from `treehouse agents`, to name one session exactly.\n" +
 			"`self` ends the caller's own session, found from its session token and never from a\n" +
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
 			"`self` is reserved, so `self@ref` is how a session actually named self is closed.",
@@ -30,7 +30,7 @@ func newCloseCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("aterm close needs one target. `aterm agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treehouse close needs one target. `treehouse agents` lists them"))
 			}
 			if cmd.Args().First() == closeSelfTarget {
 				name, err := closeSelf(cmd.Bool("force"))
@@ -64,7 +64,7 @@ const closeSelfTarget = "self"
 // and the reply comes before the end, so the caller reads it while still alive.
 func closeSelf(force bool) (string, error) {
 	if strings.TrimSpace(os.Getenv(sessionTokenEnv)) == "" {
-		return "", withExit(exitUsage, fmt.Errorf("aterm close self needs a seat: %s is not set, "+
+		return "", withExit(exitUsage, fmt.Errorf("treehouse close self needs a seat: %s is not set, "+
 			"so this process is outside every session", sessionTokenEnv))
 	}
 	name, _, err := closeRequest(closeSelfFeature, frame{Self: true, Force: force})
@@ -78,7 +78,7 @@ func closeRequest(feature string, message frame) (string, int, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, feature) {
-		return "", 0, fmt.Errorf("the running aterm daemon predates %s. "+
+		return "", 0, fmt.Errorf("the running treehouse daemon predates %s. "+
 			"It restarts on the upgraded binary after five idle minutes", feature)
 	}
 	message.Type = "close"

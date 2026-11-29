@@ -105,7 +105,7 @@ type daemon struct {
 	discovery *hostDiscovery
 	// capture sends panics to Sentry, nil without a DSN. Set before goroutines start.
 	capture *sentryCapture
-	// ledgerDir holds a record per session for `aterm resume`. Empty keeps none.
+	// ledgerDir holds a record per session for `treehouse resume`. Empty keeps none.
 	ledgerDir string
 	// ledgerMu keeps a record's write and its end stamp in one order, however
 	// fast the child exits.
@@ -183,7 +183,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	return d
 }
 
-// launchableRoster is `aterm --list --json` for a client that cannot shell
+// launchableRoster is `treehouse --list --json` for a client that cannot shell
 // out. It is read per request, since the read is fast and roles turn over.
 func launchableRoster(ctx context.Context) (listedRoster, error) {
 	deps := systemDeps()
@@ -710,7 +710,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 			return fmt.Errorf("not attached to %q", message.Session)
 		}
 		if !cl.owned[s.name] {
-			if err := d.typingRefusal(cl, "a process inside an aterm session cannot type into one, use `aterm send`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
 				return err
 			}
 		}
@@ -796,7 +796,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList()})
 	case "launch":
 		if cl.web {
-			if err := d.typingRefusal(cl, "a process inside an aterm session cannot launch a seat as Kai, use `aterm send --launch`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as Kai, use `treehouse send --launch`"); err != nil {
 				return err
 			}
 		}
@@ -1131,7 +1131,7 @@ func (d *daemon) send(c *conn, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
 		return withExit(exitUsage, errors.New(
-			"aterm send speaks for a session aterm launched, and this token names no live one"))
+			"treehouse send speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if strings.TrimSpace(message.Body) == "" {
 		return withExit(exitUsage, errors.New("the message is empty"))
@@ -1307,7 +1307,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	}
 	command, known := clearCommands[s.seat]
 	if !known {
-		return withExit(exitUsage, fmt.Errorf("%s runs the %s harness, which has no clear command aterm knows", s.name, s.seat))
+		return withExit(exitUsage, fmt.Errorf("%s runs the %s harness, which has no clear command treehouse knows", s.name, s.seat))
 	}
 	view := s.view()
 	held := s.kaiHold(time.Now())

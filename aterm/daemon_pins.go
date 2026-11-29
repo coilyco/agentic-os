@@ -119,7 +119,7 @@ func without(names []string, name string) []string {
 // pinFrame is `pin`, a person flipping one seat, and `pins_merge`, a device's local pins
 // moving over once with the daemon's choices winning. See references/pins.md.
 func (d *daemon) pinFrame(cl *client, message frame) error {
-	if err := d.typingRefusal(cl, "a process inside an aterm session cannot pin a seat for the person"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot pin a seat for the person"); err != nil {
 		return err
 	}
 	var change func(*pinSet)

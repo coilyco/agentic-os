@@ -13,7 +13,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// detachKey is Ctrl-], telnet's escape, and only `aterm attach` reads it. A
+// detachKey is Ctrl-], telnet's escape, and only `treehouse attach` reads it. A
 // session window closing is its detach.
 const detachKey = 0x1d
 
@@ -202,7 +202,7 @@ func newAttachCommand() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			name := cmd.Args().First()
 			if name == "" {
-				return withExit(exitUsage, fmt.Errorf("name a session. `aterm agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("name a session. `treehouse agents` lists them"))
 			}
 			if !term.IsTerminal(os.Stdin.Fd()) {
 				return withExit(exitUsage, fmt.Errorf("attach needs a terminal on stdin"))
@@ -222,7 +222,7 @@ func newAttachCommand() *cli.Command {
 				fmt.Fprintf(cmd.Root().ErrWriter, "\r\naterm: detached from %s, which keeps running\r\n", name)
 				return nil
 			case result.lost:
-				return fmt.Errorf("lost the aterm daemon")
+				return fmt.Errorf("lost the treehouse daemon")
 			case result.code != 0:
 				return withExit(result.code, fmt.Errorf("%s exited %d", name, result.code))
 			}

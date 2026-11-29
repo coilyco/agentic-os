@@ -148,7 +148,7 @@ func (s *passkeyStore) spendCode(given string) error {
 	defer s.mu.Unlock()
 	if s.code == "" || !s.now().Before(s.expires) {
 		s.code = ""
-		return errors.New("no enrollment code is live, run `aterm passkey enroll` in a terminal")
+		return errors.New("no enrollment code is live, run `treehouse passkey enroll` in a terminal")
 	}
 	if subtle.ConstantTimeCompare([]byte(normalizeCode(given)), []byte(s.code)) != 1 {
 		if s.failures++; s.failures >= enrollAttempts {
@@ -202,7 +202,7 @@ func (s *passkeyStore) beginAssert() (*protocol.CredentialAssertion, *webauthn.S
 	defer s.mu.Unlock()
 	s.sync()
 	if len(s.user.Credentials) == 0 {
-		return nil, nil, errors.New("no passkey is enrolled, run `aterm passkey enroll` in a terminal")
+		return nil, nil, errors.New("no passkey is enrolled, run `treehouse passkey enroll` in a terminal")
 	}
 	return s.rp.BeginLogin(&s.user)
 }

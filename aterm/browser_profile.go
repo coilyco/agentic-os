@@ -135,7 +135,7 @@ func (d *daemon) chooseProfile(session string) browserProfile {
 	release := func() { d.browsers.claims.release(dir, session) }
 	if pid := profileLockPID(dir); pid != 0 {
 		release()
-		return browserProfile{note: fmt.Sprintf("%s The %s role's Playwright profile is locked by process %d outside aterm, so its logins are not here.", tempProfileNote, role, pid)}
+		return browserProfile{note: fmt.Sprintf("%s The %s role's Playwright profile is locked by process %d outside treehouse, so its logins are not here.", tempProfileNote, role, pid)}
 	}
 	return browserProfile{dir: dir, note: fmt.Sprintf("The %s role's Playwright profile, so its logins are here.", role), release: release}
 }

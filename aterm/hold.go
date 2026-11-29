@@ -313,7 +313,7 @@ func (h *holder) sendTo(clients []*conn, message frame) {
 		if err := c.write(message); err != nil {
 			// The client's connection stays open on its side and gets nothing
 			// more, so leave a trace in the holder log (COI-2515).
-			fmt.Fprintf(os.Stderr, "aterm hold: dropped a client after a failed %s write: %v\n", message.Type, err)
+			fmt.Fprintf(os.Stderr, "treehouse hold: dropped a client after a failed %s write: %v\n", message.Type, err)
 			h.mu.Lock()
 			delete(h.clients, c)
 			h.mu.Unlock()
@@ -493,15 +493,15 @@ func startHolder(socket string, spec frame) (int, error) {
 	return result.reply.PID, nil
 }
 
-// runHoldVerb is `aterm hold --socket <path>`, started by a daemon and never
+// runHoldVerb is `treehouse hold --socket <path>`, started by a daemon and never
 // by a person, so it has no entry in the command tree.
 func runHoldVerb(args []string) int {
 	if len(args) != 2 || args[0] != "--socket" {
-		fmt.Fprintln(os.Stderr, "aterm hold: started by the daemon, takes --socket <path>")
+		fmt.Fprintln(os.Stderr, "treehouse hold: started by the daemon, takes --socket <path>")
 		return exitUsage
 	}
 	if err := runHold(args[1], os.Stdin, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "aterm hold:", err)
+		fmt.Fprintln(os.Stderr, "treehouse hold:", err)
 		return exitCodeFor(err)
 	}
 	return 0

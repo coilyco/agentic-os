@@ -81,7 +81,7 @@ func publishedPasskeys(raw []byte) ([]byte, error) {
 func putSSM(name string, value []byte) error {
 	aws, err := exec.LookPath("aws")
 	if err != nil {
-		return errors.New("aws is not on PATH here, so run `aterm passkey publish` where it is")
+		return errors.New("aws is not on PATH here, so run `treehouse passkey publish` where it is")
 	}
 	dir, err := os.MkdirTemp("", "aterm-passkeys")
 	if err != nil {

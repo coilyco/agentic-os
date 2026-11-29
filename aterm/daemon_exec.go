@@ -52,7 +52,9 @@ func execThroughDaemon(prefix []string) error {
 	if err != nil {
 		return fmt.Errorf("%s names %q, which is not on PATH here: %w", daemonExecEnv, prefix[0], err)
 	}
-	argv := append(append(append([]string{}, prefix...), filepath.Base(os.Args[0])), os.Args[1:]...)
+	// The far side runs the alias, which old and new images both carry, until the image
+	// carries treehouse. env is on every image, so the marker needs nothing else there.
+	argv := append(append(append([]string{}, prefix...), "env", execHopEnv+"=1", aliasName), os.Args[1:]...)
 	if err := execProcess(bin, argv, os.Environ()); err != nil {
 		return fmt.Errorf("run %s through %s: %w", filepath.Base(os.Args[0]), daemonExecEnv, err)
 	}
@@ -63,9 +65,9 @@ func execThroughDaemon(prefix []string) error {
 // no daemon, so it names the seams that reach one elsewhere.
 func dialFailure(socket string, err error) error {
 	if errors.Is(err, syscall.ENOENT) {
-		return fmt.Errorf("no aterm daemon runs at %s, since that socket does not exist. "+
+		return fmt.Errorf("no treehouse daemon runs at %s, since that socket does not exist. "+
 			"If this host's daemon runs somewhere else, such as a container, set %s to its socket "+
 			"or %s to the command that reaches it: %w", socket, daemonSocketEnv, daemonExecEnv, err)
 	}
-	return fmt.Errorf("the aterm daemon at %s is not answering: %w", socket, err)
+	return fmt.Errorf("the treehouse daemon at %s is not answering: %w", socket, err)
 }

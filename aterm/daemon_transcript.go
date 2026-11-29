@@ -22,7 +22,7 @@ func transcriptOf(entry ledgerEntry, all []ledgerEntry, req transcriptRequest) (
 	case "opencode":
 		reply, err = opencodeTranscript(entry, all, req)
 	default:
-		err = withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript aterm reads: %w", entry.Name, entry.Seat, errUnsupportedHarness))
+		err = withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errUnsupportedHarness))
 	}
 	return reply, transcriptRefusal(err)
 }

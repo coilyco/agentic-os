@@ -379,7 +379,7 @@ func (u *localUsers) notifyEnrollment(event string) {
 	payload := pushPayload{
 		Kind:  "enroll",
 		Title: host + ": " + event,
-		Body:  fmt.Sprintf("%s on %s at %s. If it was not you, run `aterm passkey revoke` there.", event, host, at.Format("15:04:05Z")),
+		Body:  fmt.Sprintf("%s on %s at %s. If it was not you, run `treehouse passkey revoke` there.", event, host, at.Format("15:04:05Z")),
 		// A tag of its own, so a second event never replaces the first in the tray.
 		Tag: fmt.Sprintf("aterm-enroll-%d", at.UnixNano()),
 	}
@@ -391,7 +391,7 @@ func (u *localUsers) notifyEnrollment(event string) {
 	}
 }
 
-// newVAPIDCommand is `aterm vapid`: make the key the daemon signs push with.
+// newVAPIDCommand is `treehouse vapid`: make the key the daemon signs push with.
 func newVAPIDCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "vapid",

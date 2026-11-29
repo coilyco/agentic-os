@@ -21,7 +21,7 @@ var (
 // connectors again. Every check runs before anything ends. See references/seat-state.md.
 func (d *daemon) reloadSession(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside an aterm session cannot reload a seat as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reload a seat as Kai"); err != nil {
 			return err
 		}
 	}
@@ -70,10 +70,10 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 	select {
 	case <-s.forgotten:
 	case <-time.After(forgetGrace):
-		return fmt.Errorf("%s ended but the daemon still holds its name, so it was not reopened. `aterm resume %s` retries it", s.name, s.name)
+		return fmt.Errorf("%s ended but the daemon still holds its name, so it was not reopened. `treehouse resume %s` retries it", s.name, s.name)
 	}
 	if err := d.reopen(entry); err != nil {
-		return withExit(exitSpawn, fmt.Errorf("%s closed but did not reopen, `aterm resume %s` retries it: %w", s.name, s.name, err))
+		return withExit(exitSpawn, fmt.Errorf("%s closed but did not reopen, `treehouse resume %s` retries it: %w", s.name, s.name, err))
 	}
 	back, state := d.awaitReload(entry, s.started)
 	reply := frame{Type: "reloaded", ID: message.ID, Session: back, Role: entry.Role, Seat: entry.Seat, State: state}
@@ -108,4 +108,4 @@ func (d *daemon) awaitReload(entry ledgerEntry, before time.Time) (string, strin
 	}
 }
 
-var errNoReload = errors.New("the running aterm daemon predates reload. It restarts on the upgraded binary after five idle minutes")
+var errNoReload = errors.New("the running treehouse daemon predates reload. It restarts on the upgraded binary after five idle minutes")

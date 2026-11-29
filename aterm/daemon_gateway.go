@@ -388,7 +388,7 @@ func (g *gatewayServer) fromView(ctx context.Context, method string, params json
 func (d *daemon) serveGateway(w http.ResponseWriter, r *http.Request) {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() || r.Header.Get("Origin") != "" {
-		http.Error(w, "aterm gateway: local harnesses only", http.StatusForbidden)
+		http.Error(w, "treehouse gateway: local harnesses only", http.StatusForbidden)
 		return
 	}
 	token, name, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, gatewayPrefix), "/")
@@ -398,12 +398,12 @@ func (d *daemon) serveGateway(w http.ResponseWriter, r *http.Request) {
 		g = d.gatewayServer(session.name, name)
 	}
 	if g == nil {
-		http.Error(w, "aterm gateway: no such server for this session", http.StatusNotFound)
+		http.Error(w, "treehouse gateway: no such server for this session", http.StatusNotFound)
 		return
 	}
 	_, handler, err := g.ensure(r.Context())
 	if err != nil {
-		http.Error(w, "aterm gateway: could not reach the server: "+err.Error(), http.StatusBadGateway)
+		http.Error(w, "treehouse gateway: could not reach the server: "+err.Error(), http.StatusBadGateway)
 		return
 	}
 	handler.ServeHTTP(w, r)

@@ -472,7 +472,7 @@ func daemonDetail(c *conn, socket string, sessions int) string {
 	case !slices.Contains(c.features, holdFeature):
 		detail += ", predates session holders, so stopping it ends every session"
 	case c.peerVersion != version:
-		detail += fmt.Sprintf(", this aterm is %s, and a restart adopts its sessions", version)
+		detail += fmt.Sprintf(", this treehouse is %s, and a restart adopts its sessions", version)
 	}
 	if runtime.GOOS == "darwin" {
 		if launchdLoaded() {

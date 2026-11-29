@@ -328,7 +328,7 @@ func requestGithubToken(repo string, workflows bool) (string, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return "", withExit(exitUsage, fmt.Errorf(
-			"%s is unset: a GitHub token belongs to a session aterm launched, so ask from inside one", sessionTokenEnv))
+			"%s is unset: a GitHub token belongs to a session treehouse launched, so ask from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -336,11 +336,11 @@ func requestGithubToken(repo string, workflows bool) (string, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, githubTokenFeature) {
-		return "", errors.New("the running aterm daemon predates the GitHub broker. " +
+		return "", errors.New("the running treehouse daemon predates the GitHub broker. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	if workflows && !slices.Contains(c.features, githubWorkflowsFeature) {
-		return "", errors.New("the running aterm daemon predates the workflows permission. " +
+		return "", errors.New("the running treehouse daemon predates the workflows permission. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "github_token", Token: token, Repo: repo, Workflows: workflows})

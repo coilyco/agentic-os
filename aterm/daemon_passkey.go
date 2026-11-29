@@ -98,7 +98,7 @@ func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
 	if cl.web {
 		return withExit(exitUsage, errors.New("a passkey is minted and revoked from a terminal, not a browser"))
 	}
-	if err := u.host.typingRefusal(cl, "a process inside an aterm session cannot mint or revoke a passkey, use a terminal of your own"); err != nil {
+	if err := u.host.typingRefusal(cl, "a process inside a treehouse session cannot mint or revoke a passkey, use a terminal of your own"); err != nil {
 		return err
 	}
 	if message.Type == "passkey_revoke" {

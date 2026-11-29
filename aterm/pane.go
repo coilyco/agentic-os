@@ -71,7 +71,7 @@ func newPaneCommand(deps commandDeps) *cli.Command {
 	return &cli.Command{
 		Name:  "pane",
 		Usage: "split this session's window beside a command, and put it back",
-		Description: "One verb each way, against the window aterm opened. `on` splits, launches,\n" +
+		Description: "One verb each way, against the window treehouse opened. `on` splits, launches,\n" +
 			"and moves the role creature into the surviving pane. `off` puts the creature\n" +
 			"back and closes the pane, deriving the plate from the role rather than from\n" +
 			"anything `on` stashed, so it works after the agent that split the window died.",
@@ -213,8 +213,8 @@ func resolveRole(tab kittyTab, requested string) (string, error) {
 		}
 	}
 	return "", withExit(exitUsage, fmt.Errorf(
-		"no window in this tab carries an aterm session card, so the role is unknown. "+
-			"Pass --role <slug>, which `aterm --list` names"))
+		"no window in this tab carries a treehouse session card, so the role is unknown. "+
+			"Pass --role <slug>, which `treehouse --list` names"))
 }
 
 func roleFromCmdline(cmdline []string) string {
@@ -303,7 +303,7 @@ func runPaneOn(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	if _, found := taggedWindow(tab, tag); found {
 		return withExit(exitUsage, fmt.Errorf(
-			"a pane tagged %q is already open in this tab. `aterm pane off --tag %s` closes it first", tag, tag))
+			"a pane tagged %q is already open in this tab. `treehouse pane off --tag %s` closes it first", tag, tag))
 	}
 	role, err := resolveRole(tab, cmd.String("role"))
 	if err != nil {

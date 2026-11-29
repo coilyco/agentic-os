@@ -37,7 +37,7 @@ func (d *daemon) imageThumb(cl *client, message frame) error {
 	if d.imageRoot == "" {
 		return fmt.Errorf("unknown frame type %q", message.Type)
 	}
-	if err := d.typingRefusal(cl, "a process inside an aterm session cannot read a seat's sent images"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot read a seat's sent images"); err != nil {
 		return err
 	}
 	s, err := d.oneTarget(message.Session)

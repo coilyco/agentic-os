@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// gitCredentialCommand is `aterm git-credential <get|store|erase>`, a git credential
+// gitCredentialCommand is `treehouse git-credential <get|store|erase>`, a git credential
 // helper that answers a coilyco request with a one-repo App token. See the skill.
 const gitCredentialCommand = "git-credential"
 
@@ -46,7 +46,7 @@ func credentialRepo(attrs map[string]string) (string, bool) {
 // and every refusal leaves stdout empty so git asks the next helper.
 func runGitCredential(args []string, stdin io.Reader, stdout, stderr io.Writer, mint func(repo string) (string, error)) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, "aterm git-credential: want exactly one of get, store, erase")
+		fmt.Fprintln(stderr, "treehouse git-credential: want exactly one of get, store, erase")
 		return exitUsage
 	}
 	if args[0] != "get" {
@@ -57,13 +57,13 @@ func runGitCredential(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	if !ok {
 		if attrs["host"] == "github.com" && attrs["path"] == "" {
 			// Without the path git sends only the host, so no repo can be named.
-			fmt.Fprintln(stderr, "aterm git-credential: git sent no repository path, so the App token is skipped. Set credential.useHttpPath=true for https://github.com/coilyco")
+			fmt.Fprintln(stderr, "treehouse git-credential: git sent no repository path, so the App token is skipped. Set credential.useHttpPath=true for https://github.com/coilyco")
 		}
 		return 0
 	}
 	token, err := mint(repo)
 	if err != nil {
-		fmt.Fprintf(stderr, "aterm git-credential: no App token for %s, leaving it to the next credential helper: %v\n", repo, err)
+		fmt.Fprintf(stderr, "treehouse git-credential: no App token for %s, leaving it to the next credential helper: %v\n", repo, err)
 		return exitCodeFor(err)
 	}
 	// x-access-token is the username GitHub takes for an installation token.

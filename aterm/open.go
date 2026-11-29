@@ -19,7 +19,7 @@ import (
 // shim that process reaches goes straight to the native one and never loops.
 const nativeOpenEnv = "ATERM_OPEN_NATIVE"
 
-// openDeps are the two things `aterm open` does, so a test needs neither a
+// openDeps are the two things `treehouse open` does, so a test needs neither a
 // daemon nor a browser.
 type openDeps struct {
 	// ask offers an address to the daemon and says how many clients took it.
@@ -33,13 +33,13 @@ type openDeps struct {
 func newOpenCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "open",
-		Usage: "open a page in aterm's browser, or an image in its media view, when a client is attached, else natively",
+		Usage: "open a page in treehouse's browser, or an image in its media view, when a client is attached, else natively",
 		// The seat's `open` and `xdg-open` shims pass whatever they were given, flags included.
 		SkipFlagParsing: true,
 		ArgsUsage:       "<url or image>",
-		Description: "One http or https address goes to the clients showing aterm's browser, labeled with\n" +
+		Description: "One http or https address goes to the clients showing treehouse's browser, labeled with\n" +
 			"the seat that asked. One path or file:// URL to an image (PNG, JPEG, GIF, WebP by its\n" +
-			"bytes) is shown, focused, in the clients showing media, as `aterm show --focus` does.\n" +
+			"bytes) is shown, focused, in the clients showing media, as `treehouse show --focus` does.\n" +
 			"With no such client, or outside a seat, it opens the host's own browser or viewer.\n" +
 			"Any other arguments run the host's opener unchanged.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
@@ -114,7 +114,7 @@ func runOpen(args []string, deps openDeps) error {
 func askDaemonToOpen(address string) (int, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return 0, errors.New("not in an aterm seat")
+		return 0, errors.New("not in a treehouse seat")
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -122,7 +122,7 @@ func askDaemonToOpen(address string) (int, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, openURLFeature) {
-		return 0, errors.New("the running aterm daemon predates open_url")
+		return 0, errors.New("the running treehouse daemon predates open_url")
 	}
 	reply, err := c.request(frame{Type: "open_url", Token: token, URL: address})
 	if err != nil {
@@ -181,7 +181,7 @@ func nativeOpener(path string) (string, error) {
 			return candidate, nil
 		}
 	}
-	return "", errors.New("no xdg-open outside the aterm shims, so there is no native browser to fall back to")
+	return "", errors.New("no xdg-open outside the treehouse shims, so there is no native browser to fall back to")
 }
 
 // withoutShims is the environment for the native opener: PATH without the shim

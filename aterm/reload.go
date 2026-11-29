@@ -16,7 +16,7 @@ func newReloadCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "restart an idle seat on its own conversation, so it reads its MCP servers and connectors again",
 		ArgsUsage:     "<role|identity|seat|session>",
-		Description: "Targets resolve as `aterm close`'s do. The seat is closed and resumed headless under the\n" +
+		Description: "Targets resolve as `treehouse close`'s do. The seat is closed and resumed headless under the\n" +
 			"identity it had, in its directory, and the verb waits for it to read idle. It refuses a seat\n" +
 			"that is not idle unless --force, and one holding Kai's draft, her recent typing, undelivered\n" +
 			"messages or no conversation to resume, --force or not. It never reloads the caller. A connector added on claude.ai after the seat\n" +
@@ -26,7 +26,7 @@ func newReloadCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("aterm reload needs one target. `aterm agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treehouse reload needs one target. `treehouse agents` lists them"))
 			}
 			c, err := dialDaemon(false)
 			if err != nil {

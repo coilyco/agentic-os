@@ -16,7 +16,7 @@ var (
 	rosterPurposeStyle = lipgloss.NewStyle().Faint(true)
 )
 
-// The controlling terminal, which `aterm > log` still has even though stdout
+// The controlling terminal, which `treehouse > log` still has even though stdout
 // is a file. Absent on Windows, where the open fails and the check degrades.
 const controllingTerminal = "/dev/tty"
 

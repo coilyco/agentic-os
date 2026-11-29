@@ -12,7 +12,7 @@ import (
 )
 
 // PARKED (COI-3072): no caller since the seat gh guard was deleted. Kept for COI-3074.
-// ghExecCommand is `aterm gh-exec <gh args>`. The github-token command is parked too.
+// ghExecCommand is `treehouse gh-exec <gh args>`. The github-token command is parked too.
 const ghExecCommand = "gh-exec"
 
 // ghCredentialEnv are the variables gh reads a login from. They are dropped, so
@@ -108,7 +108,7 @@ func ghReadVerb(args []string) bool {
 }
 
 func ghExecRefuse(stderr io.Writer, format string, args ...any) int {
-	fmt.Fprintf(stderr, "aterm gh-exec: "+format+"\n", args...)
+	fmt.Fprintf(stderr, "treehouse gh-exec: "+format+"\n", args...)
 	return exitUsage
 }
 
@@ -125,7 +125,7 @@ func runGhExec(args []string, stdout, stderr io.Writer) int {
 	if owner, _, _ := strings.Cut(repo, "/"); owner == githubOwner {
 		minted, err := requestGithubToken(repo, false)
 		if err != nil {
-			fmt.Fprintf(stderr, "aterm gh-exec: cannot mint a token for %s: %v\naterm gh-exec: refusing, and not falling back to the host login\n", repo, err)
+			fmt.Fprintf(stderr, "treehouse gh-exec: cannot mint a token for %s: %v\naterm gh-exec: refusing, and not falling back to the host login\n", repo, err)
 			return exitCodeFor(err)
 		}
 		token = minted

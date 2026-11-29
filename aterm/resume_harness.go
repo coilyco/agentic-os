@@ -26,7 +26,7 @@ func resumeHarnessArgs(entry ledgerEntry, all []ledgerEntry) ([]string, error) {
 		// agent-compose reads the first word after the scope as goose's verb.
 		return []string{"session", "--resume", "--session-id", id}, nil
 	}
-	return nil, withExit(exitUsage, fmt.Errorf("%s runs %q, which aterm cannot resume", entry.Name, entry.Seat))
+	return nil, withExit(exitUsage, fmt.Errorf("%s runs %q, which treehouse cannot resume", entry.Name, entry.Seat))
 }
 
 // findConversation is the id of the harness conversation a seat held, from its own files.

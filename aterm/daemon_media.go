@@ -44,7 +44,7 @@ var (
 
 // mediaGuard is the refusal a client that may not type gets, since a seat's files
 // can hold secrets. It is the rule `message` text follows.
-const mediaGuard = "a process inside an aterm session cannot read a seat's shared files"
+const mediaGuard = "a process inside a treehouse session cannot read a seat's shared files"
 
 // mediaView is what a client lists. The path never leaves the daemon.
 type mediaView struct {
@@ -161,7 +161,7 @@ func (d *daemon) showMedia(cl *client, message frame) error {
 	}
 	s := d.byToken(message.Token)
 	if s == nil || s.kind == kindTerminal {
-		return withExit(exitUsage, errors.New("aterm show speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse show speaks for a session treehouse launched, and this token names no live one"))
 	}
 	name, err := mediaName(message.Title, message.Path)
 	if err != nil {
@@ -203,7 +203,7 @@ func (d *daemon) focusMedia(cl *client, message frame) error {
 	}
 	s := d.byToken(message.Token)
 	if s == nil || s.kind == kindTerminal {
-		return withExit(exitUsage, errors.New("aterm show speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse show speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if !s.allowShow(time.Now()) {
 		return withReason(reasonTooMany, fmt.Errorf("%s showed more than %d files in a minute", s.name, maxShowsPerWindow))

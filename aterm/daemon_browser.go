@@ -271,7 +271,7 @@ func (d *daemon) browserClose(cl *client, message frame) error {
 	if d.session(message.Session) == nil {
 		return withExit(exitOffRoster, fmt.Errorf("no live session named %q", message.Session))
 	}
-	if err := d.typingRefusal(cl, "a process inside an aterm session cannot close a browser page as Kai"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot close a browser page as Kai"); err != nil {
 		return err
 	}
 	sb := d.browsers.existing(message.Session)
@@ -307,7 +307,7 @@ func (d *daemon) browserControl(cl *client, message frame) error {
 		return sb.release(name)
 	}
 	// Taking control is Kai's input, so it takes the typing guard (passkey included).
-	if err := d.typingRefusal(cl, "a process inside an aterm session cannot take a browser as Kai"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot take a browser as Kai"); err != nil {
 		return err
 	}
 	return sb.take(name, message.Force)

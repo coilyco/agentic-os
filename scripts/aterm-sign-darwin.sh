@@ -1,20 +1,20 @@
 #!/bin/sh
-# Wrap the darwin aterm binary in a signed app bundle and archive it (COI-50).
-# Usage: aterm-sign-darwin.sh <aterm-darwin-arm64> <out.app.tar.gz>
+# Wrap the darwin treehouse binary in a signed app bundle and archive it (COI-50).
+# Usage: aterm-sign-darwin.sh <treehouse-darwin-arm64> <out.app.tar.gz>
 #
 # A bundle is keyed by identifier and a certificate signature pins no build hash,
 # so both are needed for grants to survive an upgrade. See docs/aos-cli.md.
 set -eu
 
-binary=${1:?usage: aterm-sign-darwin.sh <aterm-darwin-arm64> <out.app.tar.gz>}
-archive=${2:?usage: aterm-sign-darwin.sh <aterm-darwin-arm64> <out.app.tar.gz>}
+binary=${1:?usage: aterm-sign-darwin.sh <treehouse-darwin-arm64> <out.app.tar.gz>}
+archive=${2:?usage: aterm-sign-darwin.sh <treehouse-darwin-arm64> <out.app.tar.gz>}
 version=${AOS_RELEASE_VERSION:-}
 
 # The first signed release already uses the Treehouse identifier, so Kai approves once.
 # Rotating the certificate expires every grant, hence the 250-year lifetime.
 identifier=dev.coilyco.treehouse
 app_name=Treehouse.app
-executable=aterm
+executable=treehouse
 
 bare=${version#aos-v}
 case "$bare" in
