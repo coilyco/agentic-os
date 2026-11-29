@@ -153,6 +153,8 @@ export interface Mock {
   heard: string[];
   /** Every proof the client presented in a `resume` frame, in order. */
   resumes: string[];
+  /** Every `enroll_code` a `device_enroll_begin` carried. The live code is `abcd2345`. */
+  enrollCodes: string[];
   /** Each `image_upload` taken: the seat, and the bytes sent. */
   uploads: { session: string; bytes: Buffer }[];
   /** The daemon refuses every `image_upload` with this reason, until set back to null. */
@@ -253,7 +255,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -378,6 +380,17 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           send(socket, { type: "page_stored", id: frame.id, artifact_id: page, rev: entry.rev });
           return;
         }
+        case "device_enroll_begin": {
+          // As aterm/passkey.go's spendCode: case and the dash do not count.
+          const given = String(frame.enroll_code);
+          mock.enrollCodes.push(given);
+          if (given.toLowerCase().replace(/[-\s]/g, "") !== "abcd2345") return void send(socket, { type: "error", id: frame.id, code: 2, error: "that is not the enrollment code" });
+          send(socket, { type: "device_enroll_challenge", id: frame.id, challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
+          return;
+        }
+        case "device_enroll_finish":
+          send(socket, { type: "device_enrolled", id: frame.id, key_id: "k1" });
+          return;
         case "device_assert_begin":
           send(socket, { type: "device_assert_challenge", id: frame.id, challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
           return;
@@ -825,6 +838,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     dialCount: () => dials,
     heard,
     resumes: mock.resumes,
+    enrollCodes: mock.enrollCodes,
     uploads: mock.uploads,
     thumbReads: mock.thumbReads,
     attachCalls: mock.attachCalls,

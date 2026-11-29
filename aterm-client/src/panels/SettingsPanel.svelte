@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AccountSettings from "../components/AccountSettings.svelte";
   import AttentionSwitches from "../components/AttentionSwitches.svelte";
   import InstallCard from "../components/InstallCard.svelte";
   import RoleSwitches from "../components/RoleSwitches.svelte";
@@ -130,6 +131,8 @@
       <p class="hint">Removing a host forgets it here. It does not stop anything running on that host.</p>
     {/if}
   </section>
+
+  <AccountSettings />
 
   <InstallCard />
 

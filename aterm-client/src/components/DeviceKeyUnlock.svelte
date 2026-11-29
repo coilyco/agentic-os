@@ -1,4 +1,6 @@
 <script lang="ts">
+  import EnrollCodeField from "./EnrollCodeField.svelte";
+  import { enrollCodeComplete, formatEnrollCode } from "../lib/enroll-code";
   import { onMount } from "svelte";
   import { app } from "../lib/app.svelte";
   import { DeviceKeyError, keyOffer, type KeyStatus } from "../lib/device-key";
@@ -48,7 +50,7 @@
 
   function enroll(event: SubmitEvent): void {
     event.preventDefault();
-    if (code.trim()) void run(() => channel!.enroll(code.trim()));
+    if (enrollCodeComplete(code)) void run(() => channel!.enroll(formatEnrollCode(code)));
   }
 </script>
 
@@ -73,9 +75,8 @@
           <li>Enter the code it prints.</li>
         </ol>
         <form class="row" onsubmit={enroll}>
-          <label for="key-code" class="visually-hidden">Enrollment code</label>
-          <input id="key-code" bind:value={code} placeholder="Enrollment code" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled={busy} />
-          <button class="button primary" type="submit" disabled={busy || !code.trim()}>{busy ? "Waiting for your phone" : "Set up key"}</button>
+          <EnrollCodeField id="key-code" bind:value={code} disabled={busy} />
+          <button class="button primary" type="submit" disabled={busy || !enrollCodeComplete(code)}>{busy ? "Waiting for your phone" : "Set up key"}</button>
         </form>
       </details>
     {/if}
@@ -96,7 +97,7 @@
   summary::before { content: "+"; width: 1em; font-family: var(--font-mono); color: var(--brand); }
   details[open] > summary::before { content: "\2212"; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-self: stretch; }
-  .row input { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font-family: var(--font-mono); }
+  .row :global(input) { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font-family: var(--font-mono); }
   .failure { margin: 0; color: var(--danger-text); }
   button:disabled { opacity: 0.6; cursor: progress; }
 </style>

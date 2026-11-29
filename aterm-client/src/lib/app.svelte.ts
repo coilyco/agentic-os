@@ -253,6 +253,15 @@ export function closeSettings(): void {
   app.settingsOpen = false;
 }
 
+/** Back to the host picker, where the account panel offers sign-in. */
+export function showSignIn(): void {
+  app.settingsOpen = false;
+  app.configurationOpen = false;
+  app.selectedHostId = null;
+  app.selectedSession = null;
+  app.selectedRole = null;
+}
+
 /** Opens a seat's page in the reader, over whatever is on screen. */
 export function openPage(id: string): void {
   app.pageOpen = id;
