@@ -53,7 +53,7 @@ func renderLaunchdPlist(options launchdOptions) (string, error) {
 		options.Label = launchdLabel
 	}
 	if options.Bin == "" || options.Home == "" {
-		return "", errors.New("the plist needs the aterm binary and the home directory")
+		return "", errors.New("the plist needs the treehouse binary and the home directory")
 	}
 	command := shellQuote(options.Bin) + " daemon --idle 0"
 	for _, arg := range options.Extra {
@@ -129,7 +129,7 @@ func newDaemonLaunchdCommand() *cli.Command {
 		Description: "Write it to ~/Library/LaunchAgents/" + launchdLabel + ".plist and load it with\n" +
 			"launchctl bootstrap. Host rollout belongs to ansible, which stops any daemon already\n" +
 			"running first, since a daemon from before session holders ends every session when it stops.",
-		Flags: []cli.Flag{&cli.StringFlag{Name: "bin", Usage: "aterm binary the job runs, default the one on PATH"}},
+		Flags: []cli.Flag{&cli.StringFlag{Name: "bin", Usage: "treehouse binary the job runs, default the one on PATH"}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			bin := cmd.String("bin")
 			if bin == "" {

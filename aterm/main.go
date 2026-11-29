@@ -88,7 +88,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == sessionCommand {
 		options, err := parseSessionArgs(os.Args[2:])
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "aterm:", err)
+			fmt.Fprintln(os.Stderr, "treehouse:", err)
 			os.Exit(exitUsage)
 		}
 		options.Motion = options.Motion && cardMotionWanted(os.Stdout, false)
@@ -107,8 +107,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == holdCommand {
 		os.Exit(runHoldVerb(os.Args[2:]))
 	}
+	aliasNote(os.Args[0], os.Stderr)
 	if err := newCommand(systemDeps()).Run(context.Background(), os.Args); err != nil {
-		fmt.Fprintln(os.Stderr, "aterm:", err)
+		fmt.Fprintln(os.Stderr, "treehouse:", err)
 		os.Exit(exitCodeFor(err))
 	}
 }
@@ -131,10 +132,10 @@ func defaultWorkingDirectory() string {
 
 func newCommand(deps commandDeps) *cli.Command {
 	return &cli.Command{
-		Name:      "aterm",
+		Name:      "treehouse",
 		Usage:     "launch one composed agent session in its own branded window",
 		ArgsUsage: "[role] [seat] [-- harness arguments...]",
-		Description: "With no role, aterm asks. It validates the role and seat against the\n" +
+		Description: "With no role, treehouse asks. It validates the role and seat against the\n" +
 			"live Agent Compose roster before opening anything, and the window it\n" +
 			"opens runs the same native session `acompose` runs in place.",
 		Version:               version,
@@ -182,7 +183,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			},
 			&cli.BoolFlag{
 				Name:  "headless",
-				Usage: "run the session in the aterm daemon with no window, to type into from a client or `aterm attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
+				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treehouse attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
 			},
 			&cli.StringFlag{
 				Name:  "identity",
@@ -334,7 +335,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	self, err := deps.self()
 	if err != nil {
-		return fmt.Errorf("resolve the aterm executable: %w", err)
+		return fmt.Errorf("resolve the treehouse executable: %w", err)
 	}
 	// None of these reads another's result, so they run beside the overlay
 	// read rather than after it.
@@ -445,7 +446,7 @@ func resolveInvocation(
 	if role == "" {
 		if !deps.tty() {
 			return "", "", nil, withExit(exitUsage, fmt.Errorf(
-				"a role is required when aterm is not attached to a terminal. `aterm --list` names them",
+				"a role is required when treehouse is not attached to a terminal. `treehouse --list` names them",
 			))
 		}
 		picked, pickedSeat, err := deps.pick(document)

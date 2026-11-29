@@ -65,7 +65,7 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "follow the passkeys another daemon publishes in this file, read-only, so one enrollment unlocks both",
 				Sources: cli.EnvVars("ATERM_PASSKEYS_FROM"),
 			},
-			&cli.StringFlag{Name: "client-dir", Value: defaultClientDir(), Usage: "built aterm client served at /"},
+			&cli.StringFlag{Name: "client-dir", Value: defaultClientDir(), Usage: "built treehouse client served at /"},
 			&cli.DurationFlag{Name: "idle", Value: daemonIdle, Usage: "exit after this long with no session and no client, 0 for never"},
 			&cli.BoolFlag{Name: "end-sessions", Usage: "end every session when the daemon stops, instead of leaving them for the next daemon"},
 			&cli.StringFlag{
@@ -193,7 +193,7 @@ func newSendCommand() *cli.Command {
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			args := cmd.Args().Slice()
 			if len(args) < 2 {
-				return withExit(exitUsage, fmt.Errorf("aterm send needs a target and a message. `aterm agents` lists targets"))
+				return withExit(exitUsage, fmt.Errorf("treehouse send needs a target and a message. `treehouse agents` lists targets"))
 			}
 			body := strings.Join(args[1:], " ")
 			if body == "-" {
@@ -246,7 +246,7 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return peerMessage{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: aterm send speaks for a session aterm launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treehouse send speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -254,15 +254,15 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	}
 	defer c.Close()
 	if opts.Fresh && !slices.Contains(c.features, sendNewFeature) {
-		return peerMessage{}, fmt.Errorf("the running aterm daemon predates new-instance sends and would deliver " +
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates new-instance sends and would deliver " +
 			"to the live session. It restarts on the upgraded binary after five idle minutes")
 	}
 	if opts.Wait > 0 && !slices.Contains(c.features, sendWaitFeature) {
-		return peerMessage{}, fmt.Errorf("the running aterm daemon predates send --wait and would answer after 3 seconds. " +
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --wait and would answer after 3 seconds. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	if opts.NotifyIdle && !slices.Contains(c.features, sendIdleFeature) {
-		return peerMessage{}, fmt.Errorf("the running aterm daemon predates send --notify-idle and would send no notice. " +
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --notify-idle and would send no notice. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
@@ -357,7 +357,7 @@ func launchRole(role, seat string) error {
 }
 
 // reopenSeat resumes a closed seat's conversation through this binary, the
-// launch `aterm resume --headless` makes, in bypass for claude like `aterm bypass`.
+// launch `treehouse resume --headless` makes, in bypass for claude.
 func reopenSeat(entry ledgerEntry) error {
 	args, err := resumeArgs(entry, readLedger(ledgerDir()), true, false)
 	if err != nil {
@@ -407,7 +407,7 @@ func describeMessage(state peerMessage) string {
 func newAgentsCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "agents",
-		Usage: "list the live sessions the daemon holds, the targets `aterm send` takes",
+		Usage: "list the live sessions the daemon holds, the targets `treehouse send` takes",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, as " + agentsFormat}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			views, err := listAgents()
@@ -502,7 +502,7 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: aterm ask speaks for a session aterm launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treehouse ask speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -511,7 +511,7 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 	defer c.Close()
 	if ask.Relay && !slices.Contains(c.features, askRelayFeature) {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
-			"this aterm daemon predates send_user_question, so the card would not reach the director. Use ask_choice, or restart the daemon on a newer aterm"))
+			"this treehouse daemon predates send_user_question, so the card would not reach the director. Use ask_choice, or restart the daemon on a newer treehouse"))
 	}
 	reply, err := c.request(frame{Type: "ask", Token: token, Ask: &ask})
 	if err != nil {
@@ -542,7 +542,7 @@ func newAskCommand() *cli.Command {
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			args := cmd.Args().Slice()
 			if len(args) < 1 {
-				return withExit(exitUsage, fmt.Errorf("aterm ask needs a question"))
+				return withExit(exitUsage, fmt.Errorf("treehouse ask needs a question"))
 			}
 			ask := choiceAsk{Question: args[0], Header: cmd.String("header"), AllowOther: cmd.Bool("other"), Multi: cmd.Bool("multi")}
 			for _, raw := range args[1:] {

@@ -235,7 +235,7 @@ func runDaemonSession(daemon *conn, options sessionOptions, name string, stdout,
 	}
 	result := attachReconnecting(daemon, name, pump, os.Stdout, false, stderr)
 	if result.lost {
-		fmt.Fprintf(stderr, "\r\naterm: lost the aterm daemon for good, and %s with it\r\n", name)
+		fmt.Fprintf(stderr, "\r\naterm: lost the treehouse daemon for good, and %s with it\r\n", name)
 	}
 	return windowEnd(pump, stdout, result, options.Hold)
 }
@@ -262,7 +262,7 @@ func runHeadlessSession(options sessionOptions, name string, stderr io.Writer) i
 	}
 	daemon, err := dialDaemon(true)
 	if err != nil {
-		fmt.Fprintf(stderr, "aterm: %v\n", err)
+		fmt.Fprintf(stderr, "treehouse: %v\n", err)
 		return 1
 	}
 	defer daemon.Close()
@@ -286,7 +286,7 @@ func runHeadlessSession(options sessionOptions, name string, stderr io.Writer) i
 		Origin:   originHeadless,
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "aterm: %v\n", err)
+		fmt.Fprintf(stderr, "treehouse: %v\n", err)
 		return 1
 	}
 	return 0
@@ -306,7 +306,7 @@ func holdAttached(pump *inputPump, stdout io.Writer, code int, hold bool) int {
 	return code
 }
 
-// childEnviron carries the resolved card for `aterm card`, and skips
+// childEnviron carries the resolved card for `treehouse card`, and skips
 // agent-compose's Enter gate. See docs/aterm-daemon.md.
 func childEnviron(options sessionOptions) []string {
 	environ := append(os.Environ(), noPauseEnv+"=1")

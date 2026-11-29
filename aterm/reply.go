@@ -18,7 +18,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// replyView is a seat's latest reply as its harness wrote it down. `aterm status`
+// replyView is a seat's latest reply as its harness wrote it down. `treehouse status`
 // shows only the visible rows, so a long reply that scrolled off is read here.
 type replyView struct {
 	Session string `json:"session"`
@@ -213,7 +213,7 @@ func ownCandidate(entry ledgerEntry, peers []ledgerEntry, cands []candidate) (ca
 // the directory instead of globbing, so a bracket in the home cannot change a pattern.
 func transcriptPath(entry ledgerEntry) (string, error) {
 	if entry.Seat != "claude" || !conversationFlag.MatchString(entry.Conversation) {
-		return "", withExit(exitUsage, fmt.Errorf("%s keeps no claude transcript aterm can read: %w", entry.Name, errNoTranscript))
+		return "", withExit(exitUsage, fmt.Errorf("%s keeps no claude transcript treehouse can read: %w", entry.Name, errNoTranscript))
 	}
 	projects := filepath.Join(entry.dir("CLAUDE_CONFIG_DIR", ".claude"), "projects")
 	dirs, err := os.ReadDir(projects)
@@ -240,7 +240,7 @@ func replyOf(entry ledgerEntry, all []ledgerEntry) (replyView, error) {
 	case "opencode":
 		return opencodeReply(entry, all)
 	}
-	return replyView{}, withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript aterm reads: %w", entry.Name, entry.Seat, errNoTranscript))
+	return replyView{}, withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errNoTranscript))
 }
 
 func claudeReply(entry ledgerEntry) (replyView, error) {
@@ -284,7 +284,7 @@ func findRecorded(entries []ledgerEntry, target string) (ledgerEntry, error) {
 	if byRole != nil {
 		return *byRole, nil
 	}
-	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `aterm agents` lists the live ones", target))
+	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `treehouse agents` lists the live ones", target))
 }
 
 func newReplyCommand() *cli.Command {
@@ -293,14 +293,14 @@ func newReplyCommand() *cli.Command {
 		Usage:     "print a seat's latest reply in full, from its harness's transcript",
 		ArgsUsage: "<session or role>",
 		Description: "Reads the transcript the seat's harness keeps (claude, codex, opencode), so a reply\n" +
-			"longer than the screen comes back whole where `aterm status` shows only visible rows. With\n" +
+			"longer than the screen comes back whole where `treehouse status` shows only visible rows. With\n" +
 			"no transcript found it prints the visible screen and says so. It never types into the\n" +
 			"session. A turn still running prints the text so far and says so.",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, the reply object"}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			target := strings.TrimSpace(cmd.Args().First())
 			if target == "" {
-				return withExit(exitUsage, errors.New("aterm reply needs one target. `aterm agents` lists them"))
+				return withExit(exitUsage, errors.New("treehouse reply needs one target. `treehouse agents` lists them"))
 			}
 			recorded := readLedger(ledgerDir())
 			entry, err := findRecorded(recorded, target)

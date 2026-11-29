@@ -111,7 +111,7 @@ func (d *daemon) ask(cl *client, message frame) error {
 func (d *daemon) register(cl *client, message frame, ask choiceAsk, spec *grantSpec) error {
 	asker := d.byToken(message.Token)
 	if asker == nil {
-		return withExit(exitUsage, errors.New("aterm ask speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse ask speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if spec != nil {
 		ask = spec.ask(asker.role + " " + asker.identity)
@@ -148,7 +148,7 @@ func (d *daemon) register(cl *client, message frame, ask choiceAsk, spec *grantS
 
 // answer is a person's pick, so it takes the same guard as typing.
 func (d *daemon) answer(cl *client, message frame) error {
-	if err := d.typingRefusal(cl, "a process inside an aterm session cannot answer an ask"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside an treehouse session cannot answer an ask"); err != nil {
 		return err
 	}
 	d.mu.Lock()

@@ -96,7 +96,7 @@ func TestChooseProfileFallsBackWhenAnotherProcessHoldsTheProfileLock(t *testing.
 		t.Fatal(err)
 	}
 	held := d.chooseProfile("eng-platform-a")
-	if held.dir != "" || !strings.Contains(held.note, fmt.Sprintf("locked by process %d outside aterm", os.Getpid())) {
+	if held.dir != "" || !strings.Contains(held.note, fmt.Sprintf("locked by process %d outside treehouse", os.Getpid())) {
 		t.Fatalf("a live lock should send the session to a temporary profile: %+v", held)
 	}
 	if holder, ok := d.browsers.claims.claim(profile, "probe"); !ok {

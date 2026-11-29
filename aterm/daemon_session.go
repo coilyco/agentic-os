@@ -174,7 +174,7 @@ type ptySession struct {
 	stateSince time.Time
 	// screenNow is the detector's finer reading, pushed when it flips. See detectScreen.
 	screenNow string
-	// activity is the line a seat set with `aterm activity`, and activityAt when.
+	// activity is the line a seat set with `treehouse activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
 	activityAt time.Time

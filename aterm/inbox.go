@@ -65,7 +65,7 @@ func readInbox(all bool) ([]inboxMessage, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return nil, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: an inbox belongs to a session aterm launched, so read it from inside one", sessionTokenEnv))
+			"%s is unset: an inbox belongs to a session treehouse launched, so read it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -73,7 +73,7 @@ func readInbox(all bool) ([]inboxMessage, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, inboxFeature) {
-		return nil, fmt.Errorf("the running aterm daemon predates the inbox. " +
+		return nil, fmt.Errorf("the running treehouse daemon predates the inbox. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "inbox", Token: token, All: all})

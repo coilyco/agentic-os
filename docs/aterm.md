@@ -1,6 +1,6 @@
 # The native agent terminal
 
-`aterm` opens the window a native agent session runs in. The status-line composer filling the rows inside it is documented with the image that bakes it, in [in-container agent identity](dev-base-agent-identity.md).
+`treehouse`, [once `aterm`](../.agents/skills/tooling-aterm-client/references/treehouse-rename.md), opens the window a native agent session runs in. The status line inside it is documented with the image that bakes it, in [in-container agent identity](dev-base-agent-identity.md).
 
 ## `aterm`
 
@@ -43,8 +43,7 @@ The window opens fullscreen at font size 14.5, which `--start-as` and `--font-si
 
 ## The creature background
 
-Every window stands its role's own creature behind the session. See
-[the aterm creature background](aterm-creature.md).
+See [the aterm creature background](aterm-creature.md).
 
 ## The host daemon
 

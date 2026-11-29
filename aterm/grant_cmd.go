@@ -15,7 +15,7 @@ func grantFrame(message frame) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return frame{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: aterm grant speaks for a session aterm launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treehouse grant speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -99,7 +99,7 @@ func newGrantCheckCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("aterm grant check needs one grant id"))
+				return withExit(exitUsage, fmt.Errorf("treehouse grant check needs one grant id"))
 			}
 			check := grantCheck{
 				ID: cmd.Args().First(), Action: cmd.String("action"), Target: cmd.String("target"), Gate: cmd.String("gate"),

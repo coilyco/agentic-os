@@ -27,7 +27,7 @@ func newStageCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() == 0 {
-				return withExit(exitUsage, fmt.Errorf("aterm stage needs a command: aterm stage --note \"why\" -- <command>"))
+				return withExit(exitUsage, fmt.Errorf("treehouse stage needs a command: treehouse stage --note \"why\" -- <command>"))
 			}
 			result, err := stageCommand(joinStaged(cmd.Args().Slice()), cmd.String("note"))
 			if err != nil {
@@ -75,7 +75,7 @@ type stageResult struct {
 func stageCommand(command, note string) (stageResult, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return stageResult{}, withExit(exitUsage, fmt.Errorf("aterm stage speaks for a session aterm launched, "+
+		return stageResult{}, withExit(exitUsage, fmt.Errorf("treehouse stage speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
@@ -84,7 +84,7 @@ func stageCommand(command, note string) (stageResult, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, stageFeature) {
-		return stageResult{}, fmt.Errorf("the running aterm daemon predates stage. " +
+		return stageResult{}, fmt.Errorf("the running treehouse daemon predates stage. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "stage", Token: token, Body: command, Text: note})

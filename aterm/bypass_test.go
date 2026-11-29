@@ -120,7 +120,7 @@ func TestBypassReportsAFailedCloseAndAFailedReopenAndExitsNonZero(t *testing.T) 
 	deps, _ = bypassFixture()
 	deps.relaunch = func(ledgerEntry) error { return errors.New("no window") }
 	out.Reset()
-	if err := runBypass(out, deps, false); err == nil || !strings.Contains(out.String(), "`aterm resume b-idle` retries it") {
+	if err := runBypass(out, deps, false); err == nil || !strings.Contains(out.String(), "`treehouse resume b-idle` retries it") {
 		t.Fatalf("a closed seat that was not reopened must say how to get it back:\n%s", out)
 	}
 }

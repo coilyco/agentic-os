@@ -7,7 +7,7 @@ import (
 
 // personHasControl is the CDP error an agent gets while a person drives the browser,
 // which Playwright surfaces as the tool's error.
-const personHasControl = "a person has control of this browser (aterm); wait for it to be handed back"
+const personHasControl = "a person has control of this browser (treehouse); wait for it to be handed back"
 
 // personHolds is whether a person has taken the browser from the agent.
 func (sb *sharedBrowser) personHolds() bool {

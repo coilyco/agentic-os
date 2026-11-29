@@ -20,7 +20,7 @@ type notifyResult struct {
 func notifyKai(title, body string) (notifyResult, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return notifyResult{}, withExit(exitUsage, fmt.Errorf("notify speaks for a session aterm launched, "+
+		return notifyResult{}, withExit(exitUsage, fmt.Errorf("notify speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
@@ -29,7 +29,7 @@ func notifyKai(title, body string) (notifyResult, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, notifyFeature) {
-		return notifyResult{}, errors.New("the running aterm daemon predates notify. " +
+		return notifyResult{}, errors.New("the running treehouse daemon predates notify. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "notify", Token: token, Title: title, Body: body})

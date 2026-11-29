@@ -26,7 +26,7 @@ func runCard(writer io.Writer) error {
 	payload := strings.TrimSpace(os.Getenv(cardEnv))
 	if payload == "" {
 		return withExit(exitMissing, fmt.Errorf(
-			"%s is unset, so this shell is not inside a session aterm opened", cardEnv))
+			"%s is unset, so this shell is not inside a session treehouse opened", cardEnv))
 	}
 	card, err := decodeSessionCard(payload)
 	if err != nil {

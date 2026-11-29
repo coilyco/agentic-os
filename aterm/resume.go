@@ -48,7 +48,7 @@ func findResumable(entries []ledgerEntry, live map[string]bool, target string) (
 	for _, entry := range entries {
 		if entry.Name == target {
 			if live[entry.Name] {
-				return ledgerEntry{}, withExit(exitUsage, fmt.Errorf("%s is live, so `aterm attach %s` reaches it", target, target))
+				return ledgerEntry{}, withExit(exitUsage, fmt.Errorf("%s is live, so `treehouse attach %s` reaches it", target, target))
 			}
 			return entry, nil
 		}
@@ -59,7 +59,7 @@ func findResumable(entries []ledgerEntry, live map[string]bool, target string) (
 	if len(byRole) > 0 {
 		return byRole[len(byRole)-1], nil
 	}
-	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `aterm resume --list` shows them", target))
+	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `treehouse resume --list` shows them", target))
 }
 
 // resumeArgs is the launch that reopens an entry's conversation, in its old directory
@@ -143,7 +143,7 @@ func newResumeCommand() *cli.Command {
 			}
 			target := strings.TrimSpace(cmd.Args().First())
 			if target == "" {
-				return withExit(exitUsage, fmt.Errorf("name a session or role. `aterm resume --list` shows what can be resumed"))
+				return withExit(exitUsage, fmt.Errorf("name a session or role. `treehouse resume --list` shows what can be resumed"))
 			}
 			entry, err := findResumable(entries, live, target)
 			if err != nil {

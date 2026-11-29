@@ -12,7 +12,7 @@ const maxSendBody = 256 << 10
 // errSendTooLong names the limit, so a long message is refused rather than cut.
 func errSendTooLong() error {
 	return withExit(exitUsage, fmt.Errorf(
-		"the message is over %d bytes (256 KiB), the most aterm send carries. "+
+		"the message is over %d bytes (256 KiB), the most treehouse send carries. "+
 			"Write it to a file and send the path, so the seat reads it whole", maxSendBody))
 }
 

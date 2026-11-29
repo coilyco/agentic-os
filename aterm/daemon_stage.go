@@ -98,7 +98,7 @@ func stageRefusal(message frame, reason string) frame {
 func (d *daemon) stage(cl *client, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
-		return withExit(exitUsage, errors.New("aterm stage speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse stage speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Target != "" || message.Session != "" || message.Role != "" || message.Identity != "" ||
 		message.Seat != "" || message.Label != "" || len(message.Argv) > 0 || len(message.Env) > 0 {
@@ -119,7 +119,7 @@ func (d *daemon) stage(cl *client, message frame) error {
 	if s == nil {
 		if !d.hasSubscribers() {
 			return cl.c.write(frame{Type: "stage_result", ID: message.ID, State: stageNoClient,
-				Text: "no aterm client is attached to this daemon, so nothing would show the staged line. " +
+				Text: "no treehouse client is attached to this daemon, so nothing would show the staged line. " +
 					"Nothing was opened or typed"})
 		}
 		var err error

@@ -30,7 +30,7 @@ func newPasskeyCommand() *cli.Command {
 					}
 					out := cmd.Root().Writer
 					fmt.Fprintf(out, "enrollment code %s, good for %d minutes and one enrollment.\n"+
-						"Enter it in the aterm client at %s, or in the aterm Android app.\n", reply.EnrollCode, reply.ExpiresIn/60, passkeyOrigin)
+						"Enter it in the treehouse client at %s, or in the treehouse Android app.\n", reply.EnrollCode, reply.ExpiresIn/60, passkeyOrigin)
 					name := cmd.String("passkeys-ssm")
 					if cmd.Bool("no-publish") || name == "off" {
 						return nil
@@ -91,7 +91,7 @@ func passkeyAdmin(kind string) (frame, error) {
 	}
 	defer c.Close()
 	if !slices.Contains(c.features, passkeyFeature) {
-		return frame{}, fmt.Errorf("the running aterm daemon predates passkeys. " +
+		return frame{}, fmt.Errorf("the running treehouse daemon predates passkeys. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: kind})

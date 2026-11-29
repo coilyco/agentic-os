@@ -29,7 +29,7 @@ type notifyEvent struct {
 func (d *daemon) notify(cl *client, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
-		return withExit(exitUsage, errors.New("aterm notify speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse notify speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Target != "" || message.Session != "" {
 		return withExit(exitUsage, errors.New("notify never names a seat: it speaks for the session its token belongs to"))

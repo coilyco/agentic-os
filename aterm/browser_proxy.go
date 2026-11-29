@@ -125,34 +125,34 @@ func (d *daemon) runsUnder(pids []int, root int) bool {
 func (d *daemon) serveCDP(w http.ResponseWriter, r *http.Request) {
 	remote, err := net.ResolveTCPAddr("tcp", r.RemoteAddr)
 	if err != nil || !remote.IP.IsLoopback() || r.Header.Get("Origin") != "" {
-		http.Error(w, "aterm browser: local harnesses only", http.StatusForbidden)
+		http.Error(w, "treehouse browser: local harnesses only", http.StatusForbidden)
 		return
 	}
 	s := d.byToken(strings.Trim(strings.TrimPrefix(r.URL.Path, cdpPrefix), "/"))
 	if s == nil {
-		http.Error(w, "aterm browser: no such session", http.StatusNotFound)
+		http.Error(w, "treehouse browser: no such session", http.StatusNotFound)
 		return
 	}
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		http.Error(w, "aterm browser: a CDP websocket only", http.StatusUpgradeRequired)
+		http.Error(w, "treehouse browser: a CDP websocket only", http.StatusUpgradeRequired)
 		return
 	}
 	local, _ := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
 	pids, err := d.peerLookup(remote, local)
 	if err != nil || !d.runsUnder(pids, s.pid) {
 		d.logf("refused a CDP peer for %s: not provably under the session (%v)", s.name, err)
-		http.Error(w, "aterm browser: this process does not run under that session", http.StatusForbidden)
+		http.Error(w, "treehouse browser: this process does not run under that session", http.StatusForbidden)
 		return
 	}
 	if !d.browserServed() {
-		http.Error(w, "aterm browser: this host has no browser", http.StatusServiceUnavailable)
+		http.Error(w, "treehouse browser: this host has no browser", http.StatusServiceUnavailable)
 		return
 	}
 	sb := d.browsers.sharedFor(d, s.name)
 	sb.ensureStarted()
 	cdp, err := sb.awaitLive(r.Context(), cdpStartWait)
 	if err != nil {
-		http.Error(w, "aterm browser: "+err.Error(), http.StatusBadGateway)
+		http.Error(w, "treehouse browser: "+err.Error(), http.StatusBadGateway)
 		return
 	}
 	ws, err := websocket.Accept(w, r, nil)

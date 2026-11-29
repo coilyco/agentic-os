@@ -14,7 +14,7 @@ import (
 func newArtifactCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "artifact",
-		Usage: "show a claude.ai artifact's source file in aterm's client, labeled with this seat",
+		Usage: "show a claude.ai artifact's source file in treehouse's client, labeled with this seat",
 		Description: "The artifact itself is private to claude.ai, which refuses to be framed, so the client\n" +
 			"shows the seat's own source file and links out to the page. The daemon reads the file, only\n" +
 			"from this seat's working directory or scratchpad, at most 2 MiB. The address must be exactly\n" +
@@ -47,7 +47,7 @@ func newArtifactCommand() *cli.Command {
 				Flags:     []cli.Flag{&cli.BoolFlag{Name: "off", Usage: "no longer waiting"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("aterm artifact waiting needs one address or id"))
+						return withExit(exitUsage, fmt.Errorf("treehouse artifact waiting needs one address or id"))
 					}
 					waiting := !cmd.Bool("off")
 					if _, err := artifactCall(frame{Type: "artifact_waiting", ArtifactID: cmd.Args().First(), Waiting: &waiting}); err != nil {
@@ -63,7 +63,7 @@ func newArtifactCommand() *cli.Command {
 				ArgsUsage: "<url|id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("aterm artifact focus needs one address or id"))
+						return withExit(exitUsage, fmt.Errorf("treehouse artifact focus needs one address or id"))
 					}
 					reply, err := artifactCall(frame{Type: "artifact_focus", ArtifactID: cmd.Args().First()})
 					if err != nil {
@@ -79,7 +79,7 @@ func newArtifactCommand() *cli.Command {
 				ArgsUsage: "<url|id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("aterm artifact remove needs one address or id"))
+						return withExit(exitUsage, fmt.Errorf("treehouse artifact remove needs one address or id"))
 					}
 					if _, err := artifactCall(frame{Type: "artifact_remove", ArtifactID: cmd.Args().First()}); err != nil {
 						return err
@@ -113,7 +113,7 @@ func describeArtifactFocused(reply frame) string {
 func artifactCall(request frame) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return frame{}, withExit(exitUsage, fmt.Errorf("aterm artifact speaks for a session aterm launched, "+
+		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse artifact speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
@@ -124,7 +124,7 @@ func artifactCall(request frame) (frame, error) {
 	// An older daemon would add the page and drop a focus without saying so.
 	focus := request.Type == "artifact_focus" || request.Focus
 	if !slices.Contains(c.features, artifactsFeature) || (focus && !slices.Contains(c.features, artifactFocusFeature)) {
-		return frame{}, fmt.Errorf("the running aterm daemon predates %s. "+
+		return frame{}, fmt.Errorf("the running treehouse daemon predates %s. "+
 			"It restarts on the upgraded binary after five idle minutes", request.Type)
 	}
 	request.Token = token

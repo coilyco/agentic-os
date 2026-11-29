@@ -119,7 +119,7 @@ func checkArtifactSize(view *artifactView) error {
 func (d *daemon) pageHost(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("aterm page speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
@@ -364,7 +364,7 @@ func (d *daemon) pageStorePut(cl *client, message frame) error {
 	if err := d.requireDurable(); err != nil {
 		return err
 	}
-	if err := d.typingRefusal(cl, "a process inside an aterm session writes a page store with write_page_store, not as a person"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside an treehouse session writes a page store with write_page_store, not as a person"); err != nil {
 		if reasonFor(err) == reasonPasskeyRequired {
 			return withReason(reasonLocked, errors.New("unlock this device before it answers a page"))
 		}
@@ -443,7 +443,7 @@ func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, ke
 func (d *daemon) pageStoreSeat(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("aterm page speaks for a session aterm launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
