@@ -119,10 +119,19 @@ func (s *passkeyStore) save() error {
 	return os.Rename(temp, s.path)
 }
 
+// primary refuses on a store that follows another daemon's. Mint meets it as a gate and
+// passkey_check reports it. COI-4003
+func (s *passkeyStore) primary() error {
+	if s.follow != "" {
+		return errFollowing
+	}
+	return nil
+}
+
 // mintCode issues the one live enrollment code, replacing any earlier one.
 func (s *passkeyStore) mintCode() (string, time.Duration, error) {
-	if s.follow != "" {
-		return "", 0, errFollowing
+	if err := s.primary(); err != nil {
+		return "", 0, err
 	}
 	random := make([]byte, 8)
 	if _, err := rand.Read(random); err != nil {

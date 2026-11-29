@@ -23,13 +23,18 @@ func shortSocket(t *testing.T) string {
 func captureExec(t *testing.T, args ...string) *[]string {
 	t.Helper()
 	var got []string
-	saved, savedArgs := execProcess, os.Args
+	saved, savedHop, savedArgs := execProcess, hopRunner, os.Args
 	execProcess = func(_ string, argv []string, _ []string) error {
 		got = argv
 		return errors.New("captured")
 	}
+	// A passkey verb runs the hop as a child, captured the same way.
+	hopRunner = func(_ string, argv []string) error {
+		got = argv
+		return errors.New("captured")
+	}
 	os.Args = args
-	t.Cleanup(func() { execProcess, os.Args = saved, savedArgs })
+	t.Cleanup(func() { execProcess, hopRunner, os.Args = saved, savedHop, savedArgs })
 	return &got
 }
 
