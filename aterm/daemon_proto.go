@@ -166,6 +166,11 @@ type frame struct {
 	Terminals []terminalView `json:"terminals,omitempty"`
 	// Dead rides beside Sessions too: seats whose holder died, each reopenable (COI-3799).
 	Dead []deadSeat `json:"dead,omitempty"`
+	// Delta asks a sessions subscribe for sessions_delta frames: the changed
+	// seats in Sessions, Removed by name, and Now. See daemon_sessions_delta.go.
+	Delta   bool       `json:"delta,omitempty"`
+	Removed []string   `json:"removed,omitempty"`
+	Now     *time.Time `json:"now,omitempty"`
 
 	// Lines is how many screen rows a status asks for, and Status is its answer.
 	Lines  int            `json:"lines,omitempty"`
@@ -341,6 +346,10 @@ type sessionView struct {
 	// Background counts the seat's background tasks. A pointer, so 0 is a reading and
 	// absence is unknown, never zero. See references/seat-state.md.
 	Background *int `json:"background,omitempty"`
+	// StateSince and QuietSince are when State began and output last arrived, so a delta
+	// client counts the seconds itself. A delta is not sent for them alone (COI-3992).
+	StateSince *time.Time `json:"state_since,omitempty"`
+	QuietSince *time.Time `json:"quiet_since,omitempty"`
 	// Origin is how the seat was launched, a fact of the launch that attaching never moves.
 	// Absent when the launcher or an older daemon did not say. See references/seat-state.md.
 	Origin string `json:"origin,omitempty"`

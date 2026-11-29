@@ -121,9 +121,11 @@ type daemon struct {
 	// so two launches at once never settle on one name.
 	claims      map[string]time.Time
 	subscribers map[*conn]*client
-	conns       int
-	lastActive  time.Time
-	processes   func() ([]processEntry, error)
+	// pushMu orders roster pushes, so a delta never overtakes the one before it.
+	pushMu     sync.Mutex
+	conns      int
+	lastActive time.Time
+	processes  func() ([]processEntry, error)
 	// users is every question of who a person is. See users.go.
 	users userManagement
 	// peerLookup names the processes holding a local TCP peer's end.
@@ -318,6 +320,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	contextDone := make(chan struct{})
 	defer close(contextDone)
 	go d.watchContext(contextDone, contextEvery)
+	go d.watchDeltas(contextDone)
 	if d.users.PushEnabled() {
 		go d.users.WatchWaiting(contextDone, pushWatchEvery)
 	}
@@ -532,6 +535,8 @@ type client struct {
 	// searchCancel stops this connection's transcript search still running (COI-3797).
 	searchMu     sync.Mutex
 	searchCancel context.CancelFunc
+	// rosterSent is what a delta subscriber last received, nil for a full-roster one.
+	rosterSent *rosterSent
 }
 
 func (d *daemon) serve(raw net.Conn) {
@@ -564,7 +569,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -793,6 +798,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 			return err
 		}
 		return cl.c.write(frame{Type: "claimed", ID: message.ID, Session: name})
+	case "ping":
+		// A cheap probe: frames on one connection are handled in order, so a pong proves the
+		// input before it landed, as list does without the roster (COI-3992).
+		return cl.c.write(frame{Type: "pong", ID: message.ID})
 	case "list":
 		views := d.views()
 		d.noteSeen(d.callerSession(cl, message.Token), views)
@@ -853,10 +862,18 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if message.Channel != "sessions" {
 			return fmt.Errorf("no channel named %q", message.Channel)
 		}
+		// Under pushMu, so no push lands between the first roster and the record of it.
+		d.pushMu.Lock()
+		views, terminals, dead := d.views(), d.terminalViews(), d.deadList()
+		if message.Delta {
+			cl.remember(views, terminals, dead)
+		}
 		d.mu.Lock()
 		d.subscribers[cl.c] = cl
 		d.mu.Unlock()
-		if err := cl.c.write(frame{Type: "sessions", ID: message.ID, Channel: "sessions", Sessions: d.views(), Terminals: d.terminalViews(), Dead: d.deadList()}); err != nil {
+		err := cl.c.write(frame{Type: "sessions", ID: message.ID, Channel: "sessions", Sessions: views, Terminals: terminals, Dead: dead})
+		d.pushMu.Unlock()
+		if err != nil {
 			return err
 		}
 		pins := d.pins.snapshot()
@@ -1412,7 +1429,10 @@ func (d *daemon) expireOrphans(now time.Time) {
 }
 
 func (d *daemon) pushSessions() {
-	d.broadcast(frame{Type: "sessions", Channel: "sessions", Sessions: d.views(), Terminals: d.terminalViews(), Dead: d.deadList()})
+	d.pushMu.Lock()
+	defer d.pushMu.Unlock()
+	views, terminals, dead := d.views(), d.terminalViews(), d.deadList()
+	d.fanout(func(cl *client) frame { return cl.sessionsFrameFor(views, terminals, dead) })
 }
 
 func (d *daemon) broadcast(message frame) {

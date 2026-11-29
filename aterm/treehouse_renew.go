@@ -224,6 +224,31 @@ func (l *brokerLink) emit(e waitEvent) {
 	}()
 }
 
+// emitEnroll tells the broker of a passkey store change, to push the phone (COI-4012).
+// A broker whose ready lacks enroll-event would end the link on it, so it is skipped.
+func (l *brokerLink) emitEnroll(event string, at time.Time) {
+	msg := brokerMsg{Type: "treehouse.reg.enroll.v1", Event: event, At: at.Unix()}
+	l.mu.Lock()
+	s := l.cur
+	l.mu.Unlock()
+	switch {
+	case s == nil:
+		l.d.logf("no broker enrollment event for %s: the Treehouse broker link is down", event)
+		return
+	case !s.enrollEvent:
+		l.d.logf("no broker enrollment event for %s: the Treehouse broker does not read it", event)
+		return
+	}
+	go func() {
+		defer l.d.guard("broker enrollment event")
+		if err := s.send(context.Background(), msg); err != nil {
+			l.d.logf("could not send the broker enrollment event for %s: %v", event, err)
+			return
+		}
+		l.d.logf("sent the Treehouse broker an enrollment event for %s", event)
+	}()
+}
+
 // watchSeats reads the roster on a timer and emits what the wait tracker finds, as the
 // local Web Push watcher does, on a tracker of its own.
 func (l *brokerLink) watchSeats(ctx context.Context, every time.Duration) {

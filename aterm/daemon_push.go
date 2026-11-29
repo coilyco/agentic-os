@@ -367,11 +367,24 @@ func (u *localUsers) pushFanOut(payload pushPayload, done func(accepted, tried i
 	return true
 }
 
-// notifyEnrollment pushes to every subscription, past mayPing, and logs the outcome.
-// It never carries the code. COI-4007, references/web-push.md
-func (u *localUsers) notifyEnrollment(event string) {
+// enrollEvent is a passkey store change: its treehouse.reg.enroll.v1 name and its words.
+type enrollEvent struct{ wire, words string }
+
+var (
+	enrollCodeMinted = enrollEvent{"code_minted", "an enrollment code was minted"}
+	enrollPasskey    = enrollEvent{"passkey_enrolled", "a passkey was enrolled"}
+	enrollDeviceKey  = enrollEvent{"device_key_added", "a device key was added"}
+)
+
+// notifyEnrollment tells the broker, then pushes to every subscription past mayPing and
+// logs each outcome, never the code. COI-4007, COI-4012, references/web-push.md
+func (u *localUsers) notifyEnrollment(e enrollEvent) {
 	host := cmp.Or(u.name, hostName())
 	at := time.Now().UTC()
+	if u.brokerEnroll != nil {
+		u.brokerEnroll(e.wire, at)
+	}
+	event := e.words
 	if !u.push.enabled() {
 		u.host.logf("no enrollment push for %q: this daemon has no VAPID key", event)
 		return

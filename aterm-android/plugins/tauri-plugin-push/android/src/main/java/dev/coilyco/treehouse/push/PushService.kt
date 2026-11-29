@@ -11,9 +11,10 @@ class PushService : FirebaseMessagingService() {
     }
 
     // An app on screen shows the seat itself, as the web worker's focused case does.
+    // An alarm still shows, since the app on screen does not say a key was added.
     override fun onMessageReceived(message: RemoteMessage) {
         val shown = PushMessage.parse(message.data) ?: return
-        if (PushPlugin.inFront) return
+        if (PushPlugin.inFront && !shown.alarm) return
         PushNotifier.show(this, shown)
     }
 }
