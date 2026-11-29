@@ -9,7 +9,7 @@
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
   import PageReader from "./components/PageReader.svelte";
   import HostedPageReader from "./components/HostedPageReader.svelte";
-  import { app, overviewShown, sessionById, waitingSeats } from "./lib/app.svelte";
+  import { app, sessionById, waitingSeats } from "./lib/app.svelte";
   import { roleFor } from "./lib/sessions";
   import HostPanel from "./panels/HostPanel.svelte";
   import LaunchPanel from "./panels/LaunchPanel.svelte";
@@ -47,7 +47,7 @@
 <!-- The page behind the reader is inert, so Tab out of the sandboxed frame has nowhere to go but back into the reader. -->
 <!-- Above the shell, not inside it, so the seat menu that drops over the page cannot cover it. -->
 <div class="frame">
-<div class="shell" class:overview={overviewShown()} inert={app.pageOpen !== null || app.hostedPages.open !== null}>
+<div class="shell" class:resting={!app.selectedSession && !app.selectedRole && !app.settingsOpen && !app.configurationOpen} inert={app.pageOpen !== null || app.hostedPages.open !== null}>
   <Sidebar />
   <Vine seed={3898} />
   <main>
@@ -82,10 +82,11 @@
   @media (max-width: 720px) {
     .shell { flex-direction: column; }
     /* The seat overview is where the app rests, so a phone shows it first and the hosts, roles and switches under it (COI-3518). */
-    .shell.overview { overflow-y: auto; }
-    .shell.overview main { order: -1; flex: none; overflow: visible; }
+    /* A locked or faulted host's own page goes first too, so the menu never pushes it off (COI-4027). */
+    .shell.resting { overflow-y: auto; }
+    .shell.resting main { order: -1; flex: none; overflow: visible; }
     /* The menu under it clears the gesture bar, so the list does not clear it a second time mid-page. */
-    .shell.overview .panel-root.clear-bottom { padding-bottom: 0; }
+    .shell.resting .panel-root.clear-bottom { padding-bottom: 0; }
     /* A phone on its side keeps the row, with the sidebar as a rail. */
     .shell:has(:global(.sidebar[data-mode="reading"])) { flex-direction: row; }
   }
