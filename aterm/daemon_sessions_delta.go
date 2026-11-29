@@ -121,3 +121,6 @@ func (d *daemon) watchDeltas(done <-chan struct{}) {
 		}
 	}
 }
+
+// pingFeature answers ping with pong, so a client's liveness probe costs no roster.
+const pingFeature = "ping"

@@ -145,3 +145,20 @@ func TestASeatCrossingTheQuietStepEitherWaySendsADelta(t *testing.T) {
 		t.Fatalf("no crossing, no delta: %+v", f)
 	}
 }
+
+// A probe costs a pong, not the roster, and lands after the input sent before it.
+func TestAPingIsAnsweredWithAPongAndNoRoster(t *testing.T) {
+	d, _ := wsDaemon(t)
+	wsSession(t, d, false)
+	device := pipeClient(t, d, peerStanding{web: true, remote: true})
+	if welcome := nextFrame(t, device, "welcome"); !containsString(welcome.Features, pingFeature) {
+		t.Fatalf("the welcome should offer %s", pingFeature)
+	}
+	reply, err := device.request(frame{Type: "ping"})
+	if err != nil || reply.Type != "pong" || len(reply.Sessions) != 0 {
+		t.Fatalf("ping should answer a bare pong: %+v, %v", reply, err)
+	}
+	if raw, _ := json.Marshal(reply); len(raw) > 64 {
+		t.Fatalf("a pong should be tiny: %s", raw)
+	}
+}
