@@ -19,6 +19,7 @@
     bare = false,
     onpopout,
     focus = null,
+    closeOutside = false,
   }: {
     channel: MediaChannel;
     items: MediaItem[];
@@ -34,6 +35,8 @@
     onpopout?: (id: string) => void;
     /** A seat asked for this item. Each new `n` brings it up. */
     focus?: { id: string; n: number } | null;
+    /** A tap on the stage around the file closes the viewer, as for a pending image in the composer (COI-4009). */
+    closeOutside?: boolean;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -189,7 +192,9 @@
         <button type="button" class="close" bind:this={closeButton} onclick={onclose}>Close</button>
       {/if}
     </header>
-    <div class="stage" data-turned={turn % 180 !== 0}>
+    <!-- Escape and Close are the keyboard's way out, so the stage's tap has no key of its own. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="stage" data-turned={turn % 180 !== 0} onclick={(event) => closeOutside && !docked && event.target === event.currentTarget && onclose()}>
       {#if load?.error}
         <div class="card" role="alert">
           <p>{load.error}</p>
