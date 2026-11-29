@@ -200,6 +200,28 @@ const dismissed = new Set<string>();
 const RESTORED_MS = 5000;
 let restoredTimer: ReturnType<typeof setTimeout> | undefined;
 
+// A routine daemon restart redials and resumes the unlock in seconds, plus launchd's
+// up-to-10 s throttle on a Mac. Inside this window a drop shows nothing (COI-4029).
+export const QUIET_REDIAL_MS = 12_000;
+let quiet: { timer: ReturnType<typeof setTimeout>; held: Link | null; redialed: boolean } | null = null;
+
+/** Ends the quiet window, showing `show`, or nothing when the redial came back whole. */
+function endQuiet(show: Link | null): void {
+  if (!quiet) return;
+  clearTimeout(quiet.timer);
+  quiet = null;
+  if (show?.state === "restored") showRestored();
+  else app.link = show ?? { state: "live" };
+}
+
+function showRestored(): void {
+  app.link = { state: "restored" };
+  clearTimeout(restoredTimer);
+  restoredTimer = setTimeout(() => {
+    if (app.link.state === "restored") app.link = { state: "live" };
+  }, RESTORED_MS);
+}
+
 /** True while the attached host is silent and the screen is its last known state. That
  * holds in the hour of tries and after it, when only a return to the page dials again. */
 export function reconnecting(): boolean {
@@ -684,6 +706,8 @@ function takePins(hostId: string, connection: HostConnection, pins: Pins): void 
 }
 
 function attach(host: Host, connection: HostConnection): void {
+  if (quiet) clearTimeout(quiet.timer);
+  quiet = null;
   app.connection = connection;
   app.brokered = (connection as HostConnection).brokered === true;
   app.attachedHostId = host.id;
@@ -701,7 +725,11 @@ function attach(host: Host, connection: HostConnection): void {
       app.typing = event.typing;
       if (event.typing.allowed) app.resume = null;
     }
-    else if (event.type === "resume") app.resume = event.state;
+    else if (event.type === "resume") {
+      app.resume = event.state;
+      // A refused proof is a lock Kai has to lift, so the redial shows as it always did.
+      if (quiet?.redialed && event.state !== "resuming") endQuiet(event.state === "ended" ? { state: "restored" } : null);
+    }
     else if (event.type === "notice") app.notice = event.text;
     else if (event.type === "open_url") offerPage(event.session, event.url);
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
@@ -808,8 +836,18 @@ function attach(host: Host, connection: HostConnection): void {
       if (event.state === "failed") launching = null;
       else if (event.state === "starting" || launching?.role !== event.role) launching = beginLaunch(event.role, app.sessions, Date.now());
     }
-    else if (event.type === "reconnecting") app.link = { state: "reconnecting", attempt: event.attempt, retryAt: event.retryAt };
-    else if (event.type === "resting") app.link = { state: "resting" };
+    else if (event.type === "reconnecting") {
+      const link: Link = { state: "reconnecting", attempt: event.attempt, retryAt: event.retryAt };
+      if (quiet) quiet.held = link;
+      else if (app.link.state === "live" || app.link.state === "restored") {
+        // The window ends showing whatever the redial has come to by then.
+        quiet = { timer: setTimeout(() => endQuiet(quiet?.held ?? null), QUIET_REDIAL_MS), held: link, redialed: false };
+      } else app.link = link;
+    }
+    else if (event.type === "resting") {
+      if (quiet) endQuiet({ state: "resting" });
+      else app.link = { state: "resting" };
+    }
     else if (event.type === "reconnected") {
       app.resume = null;
       // The new connection re-sends pending asks. The old ones belong to a dead daemon.
@@ -818,16 +856,21 @@ function attach(host: Host, connection: HostConnection): void {
       app.pageOpen = null;
       // The daemon replays each shelf on the new connection.
       app.media = {};
-      app.link = { state: "restored" };
-      clearTimeout(restoredTimer);
-      restoredTimer = setTimeout(() => {
-        if (app.link.state === "restored") app.link = { state: "live" };
-      }, RESTORED_MS);
+      if (quiet) {
+        // Back inside the window. A held proof decides, else it came back whole.
+        quiet.held = { state: "restored" };
+        quiet.redialed = true;
+        queueMicrotask(() => {
+          if (quiet?.redialed && app.resume !== "resuming") endQuiet(null);
+        });
+      } else showRestored();
       // A hosted page is not served by the daemon, so a reload brings no new build.
       if (event.newerBuild && !EXTERNAL) app.newerBuild = true;
     }
     else if (event.type === "closed") {
       clearTimeout(restoredTimer);
+      if (quiet) clearTimeout(quiet.timer);
+      quiet = null;
       launching = null;
       app.link = { state: "live" };
       host.status = { kind: "unreachable", reason: event.reason };

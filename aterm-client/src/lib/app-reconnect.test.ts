@@ -59,10 +59,13 @@ afterEach(() => {
 
 describe("the daemon restarts under an open window", () => {
   it("keeps the open seat, the roster and the same connection while it redials", async () => {
-    const { app, host, daemon } = await attached();
+    const { app, host, daemon, QUIET_REDIAL_MS } = await attached();
     const connection = app.connection;
     daemon.drop();
-    expect(app.link).toMatchObject({ state: "reconnecting", attempt: 1 });
+    // A routine restart is back inside the quiet window, so nothing shows yet (COI-4029).
+    expect(app.link.state).toBe("live");
+    vi.advanceTimersByTime(QUIET_REDIAL_MS);
+    expect(app.link).toMatchObject({ state: "reconnecting" });
     expect(app.selectedSession).toBe("s1");
     expect(app.sessions.map((session) => session.id)).toEqual(["s1"]);
     expect(app.attachedHostId).toBe(host.id);
@@ -70,7 +73,7 @@ describe("the daemon restarts under an open window", () => {
     expect(app.connection).toBe(connection);
   });
 
-  it("reconnects with no click, and says it is back for a few seconds", async () => {
+  it("reconnects with no click, and a redial inside the quiet window shows nothing at all", async () => {
     const { app, daemon } = await attached();
     daemon.drop();
     vi.advanceTimersByTime(1000);
@@ -78,9 +81,19 @@ describe("the daemon restarts under an open window", () => {
     expect(again).not.toBe(daemon);
     again.receive(welcome("0.443.0"));
     again.receive({ type: "sessions", sessions: [SEAT] });
-    expect(app.link.state).toBe("restored");
+    await Promise.resolve();
+    expect(app.link.state).toBe("live");
     expect(app.selectedSession).toBe("s1");
     expect(app.newerBuild).toBe(false);
+  });
+
+  it("a redial that outlasts the quiet window shows reconnecting, then says it is back for a few seconds", async () => {
+    const { app, daemon, QUIET_REDIAL_MS } = await attached();
+    daemon.drop();
+    vi.advanceTimersByTime(QUIET_REDIAL_MS);
+    expect(app.link.state).toBe("reconnecting");
+    FakeDaemon.all.at(-1)!.receive(welcome("0.443.0"));
+    expect(app.link.state).toBe("restored");
     vi.advanceTimersByTime(5000);
     expect(app.link.state).toBe("live");
   });
@@ -107,12 +120,15 @@ describe("the daemon restarts under an open window", () => {
   });
 
   it("lets Retry skip the wait", async () => {
-    const { app, retryNow, daemon } = await attached();
+    const { app, retryNow, daemon, QUIET_REDIAL_MS } = await attached();
     daemon.drop();
     const dialed = FakeDaemon.all.length;
     retryNow();
     expect(FakeDaemon.all).toHaveLength(dialed + 1);
-    expect(app.link).toMatchObject({ state: "reconnecting", retryAt: null });
+    // Still inside the quiet window, so the dial shows nothing until it has run out.
+    expect(app.link.state).toBe("live");
+    vi.advanceTimersByTime(QUIET_REDIAL_MS);
+    expect(app.link.state).toBe("reconnecting");
   });
 
   it("keeps the old not-answering state for a host that never answered the page", async () => {
