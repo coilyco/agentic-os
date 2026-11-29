@@ -3,9 +3,9 @@
   "start": "seat",
   "reply": "Run this from the repo root:\n\n```sh\njust aterm-client-gate && just aterm-client-testbed --project=phone-320\n  echo done\n```\n\nThen push.",
   "steps": [
-    { "op": "tap", "selector": "[aria-label^=\"Seats, starting a seat\"]" },
+    { "op": "tap", "selector": "[aria-label*=\"Seats, starting a seat\"]" },
     { "op": "retry", "times": 4, "every": 3, "steps": [
-      { "op": "tap-text", "text": "Reply", "within": ".overview button.open, nav button", "timeout": 10 },
+      { "op": "tap-text", "text": "Reply", "within": "[role=tab]", "timeout": 10 },
       { "op": "wait", "pattern": "Then push", "timeout": 10 }
     ] },
     { "op": "keyboard", "action": "close" },
