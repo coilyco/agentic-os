@@ -1218,8 +1218,11 @@ func (s *ptySession) view() sessionView {
 	if count, known := backgroundCount(s.seat, lines); known {
 		background = &count
 	}
+	stateSince, quietSince := s.stateSince.UTC(), s.lastOutput.UTC()
 	return sessionView{
 		Background:   background,
+		StateSince:   &stateSince,
+		QuietSince:   &quietSince,
 		Origin:       s.origin,
 		State:        state,
 		TUI:          s.screenNow,
