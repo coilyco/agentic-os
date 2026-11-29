@@ -87,8 +87,9 @@ var busyScreens = map[string]*regexp.Regexp{
 // idleScreens are each harness's empty input box, so idle is a reading and not the
 // absence of one. A quiet screen none of these match is unknown.
 var idleScreens = map[string]*regexp.Regexp{
-	// The ruled box, or the older boxed one with its shortcut hint.
-	"claude":   regexp.MustCompile(`(?m)^\s*─{8,}\n❯|\? for shortcuts`),
+	// The ruled box (its rule may carry the seat name), the prompt's no-break space when
+	// the rule is lost, or the older box's hint. Cards use a plain space after ❯.
+	"claude":   regexp.MustCompile(`(?m)^\s*─{8,}[^\n]*\n❯|^❯\x{a0}|\? for shortcuts`),
 	"codex":    regexp.MustCompile(`(?m)^\s*› .*(\n.*){0,3}\n\s*\? for shortcuts`),
 	"opencode": regexp.MustCompile(`ctrl\+p commands`),
 	"goose":    regexp.MustCompile(`(?m)^>\s+Enter to send`),
