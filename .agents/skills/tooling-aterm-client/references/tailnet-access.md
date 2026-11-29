@@ -27,3 +27,5 @@ How [the treehouse daemon](../../../../docs/aterm-daemon.md) decides which devic
 **The file checked is the one resolved when the daemon started.** The launch path is a Homebrew symlink an upgrade repoints at the new version, so a stat of it passes while the version the process runs is gone. A daemon older than this check needs one restart onto the installed build.
 
 **Host discovery dials each peer on this port**, so the direct listener stays with a Serve front beside it.
+
+**The client tries the direct listener first** (COI-4031). Same-LAN drops on Kai's phone were cut inside the Serve proxy (COI-3981), so a host saved by its bare name is probed on `wss://<name>:7419/` and on Serve at 443 at the same time. The direct path is dialed when it answers first, or within 400 ms of Serve, so a LAN keeps it and a slow link waits on neither (COI-4033). and the saved address and the device key's label stay the Serve one. Three lost redials in a row on the direct path move that connection to Serve for good, which covers COI-3437's failure mode, where the direct listener stops answering while Serve still does.

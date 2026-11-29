@@ -37,6 +37,8 @@ export interface Host {
   brokered?: { daemonId: string; substrate: string };
   /** Personal, ephemeral or durable, as the daemon, a peer or the broker last said. */
   machineKind?: MachineKind;
+  /** The daemon's own listener, when it answered before Serve (COI-4031). Not stored. */
+  dial?: string;
 }
 
 /** The attached host's link: live, lost and being redialed, or just back. */

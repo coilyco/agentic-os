@@ -17,9 +17,10 @@ async function add(page: import("@playwright/test").Page, input: string): Promis
   return toName;
 }
 
-test("a bare tailnet name is dialled on 443", async ({ bed }) => {
+test("a bare tailnet name is saved on 443, and its daemon's own 7419 is tried beside it", async ({ bed }) => {
   const dialled = await add(bed.page, NAME);
-  expect(new Set(dialled()), `dialled ${dialled().join(", ")}`).toEqual(new Set([`wss://${NAME}/`]));
+  // Both paths at once, since same-LAN drops were cut in Serve on 443 (COI-4031).
+  await expect.poll(() => new Set(dialled()), { message: `dialled ${dialled().join(", ")}` }).toEqual(new Set([`wss://${NAME}/`, `wss://${NAME}:7419/`]));
   const stored = await bed.page.evaluate(() => localStorage.getItem("aterm.hosts.v1"));
   expect(JSON.parse(stored ?? "[]")).toEqual([{ label: "mac", address: `wss://${NAME}/` }]);
   await bed.step("bare-name", { compare: false });

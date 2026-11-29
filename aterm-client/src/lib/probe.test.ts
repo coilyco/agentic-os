@@ -15,9 +15,51 @@ class ClosingRaisesError {
   }
 }
 
+class Answering {
+  static last: Answering;
+  sent: string[] = [];
+  private handlers: Record<string, Array<(event: unknown) => void>> = {};
+  constructor() {
+    Answering.last = this;
+  }
+  addEventListener(type: string, handler: (event: unknown) => void): void {
+    (this.handlers[type] ??= []).push(handler);
+  }
+  send(line: string): void {
+    this.sent.push(line);
+  }
+  close(): void {}
+  fire(type: string, event: unknown = {}): void {
+    for (const handler of this.handlers[type] ?? []) handler(event);
+  }
+  receive(frame: Record<string, unknown>): void {
+    this.fire("message", { data: JSON.stringify(frame) });
+  }
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   ClosingRaisesError.closes = 0;
+});
+
+describe("probe on a slow link", () => {
+  it("asks for the list behind the hello, without waiting a round trip for the welcome", async () => {
+    vi.stubGlobal("WebSocket", Answering);
+    const count = probe("ws://stub");
+    Answering.last.fire("open");
+    expect(Answering.last.sent.map((line) => JSON.parse(line).type)).toEqual(["hello", "list"]);
+    Answering.last.receive({ type: "welcome", format: "aterm.daemon.v1" });
+    Answering.last.receive({ type: "sessions", sessions: [{}, {}] });
+    await expect(count).resolves.toBe(2);
+  });
+
+  it("gives up at once on a welcome that refuses it, not at the timeout", async () => {
+    vi.stubGlobal("WebSocket", Answering);
+    const count = probe("ws://stub");
+    Answering.last.fire("open");
+    Answering.last.receive({ type: "welcome", format: "aterm.daemon.v1", error: "unsupported format x" });
+    await expect(count).rejects.toThrow("unsupported format x");
+  });
 });
 
 describe("probe", () => {

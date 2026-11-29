@@ -17,6 +17,9 @@ class StubSocket {
     this.sent.push(line);
   }
   close(): void {}
+  opened(): void {
+    for (const handler of this.handlers.get("open") ?? []) handler({});
+  }
   receive(frame: Record<string, unknown>): void {
     for (const handler of this.handlers.get("message") ?? []) handler({ data: JSON.stringify(frame) });
   }
@@ -235,13 +238,22 @@ describe("roster deltas (COI-4030)", () => {
   const seat = (name: string, extra: Record<string, unknown> = {}) => ({ name, role: "frontend-eng", identity: name, seat: "claude", ready: true, bracketed_paste: true, kai_drafting: false, pending: 0, ...extra });
   const roster = (events: HostEvent[]) => (ofType(events, "sessions").at(-1) as Extract<HostEvent, { type: "sessions" }>).sessions;
 
-  it("asks for deltas only from a daemon that lists them", () => {
-    const old = connect(["terminals"]);
-    expect(old.socket.sent.map((line) => JSON.parse(line)).find((frame) => frame.type === "subscribe" && frame.channel === "sessions")).not.toHaveProperty("delta");
-    old.host.close();
-    const fresh = connect(["sessions-delta"]);
-    expect(fresh.socket.sent.map((line) => JSON.parse(line)).find((frame) => frame.type === "subscribe" && frame.channel === "sessions")).toMatchObject({ delta: true });
-    fresh.host.close();
+  it("asks for deltas on open, before the welcome, since a daemon without them ignores the field (COI-4033)", () => {
+    vi.stubGlobal("WebSocket", StubSocket);
+    const host = new DaemonHost("ws://stub");
+    StubSocket.last.opened();
+    const sent = StubSocket.last.sent.map((line) => JSON.parse(line));
+    expect(sent.map((frame) => frame.type)).toEqual(["hello", "subscribe", "roster"]);
+    expect(sent.find((frame) => frame.type === "subscribe" && frame.channel === "sessions")).toMatchObject({ delta: true });
+    host.close();
+  });
+
+  it("takes a whole roster from a daemon that ignored the ask for deltas", () => {
+    const { host, events, socket } = connect(["terminals"]);
+    socket.receive({ type: "sessions", sessions: [seat("a"), seat("b")] });
+    socket.receive({ type: "sessions", sessions: [seat("b")] });
+    expect(roster(events).map((each) => each.id)).toEqual(["b"]);
+    host.close();
   });
 
   it("upserts changed seats, drops removed ones, and a seat it left out keeps its own clock", () => {
