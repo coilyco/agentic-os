@@ -194,6 +194,11 @@ aterm-client-drive:
 aterm-client-drive-hops:
     @uv run aterm-client/scripts/hops_drive.py
 
+# Run Kai's Treehouse journeys through the built client and a throwaway real daemon on a bad link: loss, latency, outages and a network switch, at desktop and Android widths. Pass `--conditions clean,loss-5` or `--viewports android` to narrow it. Results land in aterm-client/badnet-out/. See the aterm-client skill's bad-network reference.
+aterm-client-badnet *ARGS:
+    @just aterm-client-build
+    @uv run aterm-client/scripts/badnet_drive.py "$@"
+
 # Build the aterm web client's production bundle into aterm-client/dist/. An app build (VITE_ATERM_APP set) gets the accounts, broker and pages addresses unless it sets them, empty to opt out.
 aterm-client-build *ARGS:
     @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}"; fi && {{pnpm}} run build "$@"
