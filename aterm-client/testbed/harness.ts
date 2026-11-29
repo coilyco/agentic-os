@@ -61,9 +61,21 @@ export interface Bed {
   cols(seat: Seat): number;
 }
 
-export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions; wrapDefault: string }>({
+export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions; wrapDefault: string; buildStamp: boolean }>({
   // A journey sets it with test.use({ mockOptions: { images: true } }).
   mockOptions: [{}, { option: true }],
+  // The build stamp (COI-4028) is hidden, so it is in no baseline but its own journey's.
+  buildStamp: [false, { option: true }],
+  page: async ({ page, buildStamp }, use) => {
+    if (!buildStamp) {
+      await page.addInitScript(() => {
+        const style = document.createElement("style");
+        style.textContent = ".build-stamp { display: none !important; }";
+        document.documentElement.append(style);
+      });
+    }
+    await use(page);
+  },
   // Off: Auto folds a wide seat after its frame settles, so the frame would flap.
   wrapDefault: ["off", { option: true }],
   mock: async ({ mockOptions }, use) => {
