@@ -1356,7 +1356,7 @@ export class DaemonHost implements HostConnection {
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
         this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
-        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : frame.version ? { daemonVersion: frame.version } : {}) };
+        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
         this.request({ type: "subscribe", channel: "sessions" });
         this.request({ type: "roster" });
