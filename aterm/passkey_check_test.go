@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -99,19 +100,21 @@ func TestOnAServerASeatIsAFindingAndKaisTerminalPasses(t *testing.T) {
 
 func TestThePublishLineFollowsTheRuleARealEnrollFollows(t *testing.T) {
 	cases := []struct {
-		plan     publishPlan
-		personal bool
-		want     string
+		plan publishPlan
+		want string
+		off  string
 	}{
-		{publishPlan{name: passkeysSSMName}, true, ""},
-		{publishPlan{name: "/x/p", named: true}, true, "/x/p"},
-		{publishPlan{name: passkeysSSMName}, false, passkeysSSMName},
-		{publishPlan{name: passkeysSSMName, off: true}, false, ""},
-		{publishPlan{name: "off", named: true}, false, ""},
+		{publishPlan{}, "", "off (default)"},
+		{publishPlan{name: "/x/p", named: true}, "/x/p", ""},
+		{publishPlan{name: "/x/p", named: true, off: true}, "", "off: --no-publish"},
+		{publishPlan{name: "off", named: true}, "", "off: --no-publish"},
 	}
 	for _, c := range cases {
-		if got := c.plan.target(c.personal); got != c.want {
-			t.Errorf("%+v personal %v: %q, want %q", c.plan, c.personal, got, c.want)
+		if got := c.plan.target(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.plan, got, c.want)
+		}
+		if c.off != "" && !strings.HasPrefix(c.plan.offDetail(), c.off) {
+			t.Errorf("%+v: %q, want it to start %q", c.plan, c.plan.offDetail(), c.off)
 		}
 	}
 }

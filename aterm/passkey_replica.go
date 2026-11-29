@@ -14,10 +14,6 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// passkeysSSMName is where the enrolling daemon publishes its store and a replica's
-// ExternalSecret reads it. references/passkey-replica.md, COI-3542
-const passkeysSSMName = "/coilysiren/aterm/passkeys"
-
 var errFollowing = errors.New("this daemon follows the passkeys another one publishes, so enroll or revoke there")
 
 // newFollowingStore is a read-only store that tracks the file a secret mount holds.
