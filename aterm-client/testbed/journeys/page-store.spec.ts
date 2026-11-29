@@ -72,8 +72,10 @@ test.describe("on a durable host", () => {
 
   test("an offline machine says so in the reader", async ({ bed }) => {
     await openHosted(bed);
+    // It stays down, so the redial outlasts the quiet window (COI-4029).
+    bed.mock.dials("refuse");
     bed.mock.dropClients();
-    await expect(reader(bed)).toContainText("The machine that keeps this page is offline");
+    await expect(reader(bed)).toContainText("The machine that keeps this page is offline", { timeout: 20_000 });
   });
 
   test("an unlock that lapses refuses an answer as locked, and the reader offers Unlock", async ({ bed }) => {
