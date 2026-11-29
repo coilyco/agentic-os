@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"slices"
 	"time"
 
@@ -24,15 +25,15 @@ func newPasskeyCommand() *cli.Command {
 				Flags: []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish", Usage: "print the code and return, without waiting to publish"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					before := storeStamp()
-					reply, err := passkeyAdmin("passkey_mint")
+					out := cmd.Root().Writer
+					reply, personal, err := passkeyAdmin("passkey_mint", out)
 					if err != nil {
 						return err
 					}
-					out := cmd.Root().Writer
 					fmt.Fprintf(out, "enrollment code %s, good for %d minutes and one enrollment.\n"+
 						"Enter it in the treehouse client at %s, or in the treehouse Android app.\n", reply.EnrollCode, reply.ExpiresIn/60, passkeyOrigin)
-					name := cmd.String("passkeys-ssm")
-					if cmd.Bool("no-publish") || name == "off" {
+					name := publishTarget(cmd, personal)
+					if name == "" {
 						return nil
 					}
 					fmt.Fprintf(out, "Waiting for the enrollment, then publishing to %s for the other daemons. Ctrl-C skips it.\n", name)
@@ -64,19 +65,20 @@ func newPasskeyCommand() *cli.Command {
 				Usage: "forget every enrolled passkey, here and on the daemons that follow this one",
 				Flags: []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish", Usage: "revoke here only, leaving the published passkeys"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					if _, err := passkeyAdmin("passkey_revoke"); err != nil {
+					out := cmd.Root().Writer
+					_, personal, err := passkeyAdmin("passkey_revoke", out)
+					if err != nil {
 						return err
 					}
-					out := cmd.Root().Writer
 					fmt.Fprintln(out, "every passkey is revoked here")
-					name := cmd.String("passkeys-ssm")
-					if cmd.Bool("no-publish") || name == "off" {
+					name := publishTarget(cmd, personal)
+					if name == "" {
 						return nil
 					}
 					if err := publishPasskeys(name); err != nil {
 						return withExit(exitSpawn, fmt.Errorf("revoked here, but the published passkeys remain: %w", err))
 					}
-					_, err := fmt.Fprintf(out, "Published the revoke to %s. Followers drop the passkeys on their next refresh.\n", name)
+					_, err = fmt.Fprintf(out, "Published the revoke to %s. Followers drop the passkeys on their next refresh.\n", name)
 					return err
 				},
 			},
@@ -84,21 +86,37 @@ func newPasskeyCommand() *cli.Command {
 	}
 }
 
-func passkeyAdmin(kind string) (frame, error) {
+// passkeyAdmin sends kind and reports whether the daemon is a personal host, which asks
+// Touch ID first and publishes nothing by default (COI-4014).
+func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
 	c, err := dialDaemon(false)
 	if err != nil {
-		return frame{}, withExit(exitMissing, err)
+		return frame{}, false, withExit(exitMissing, err)
 	}
 	defer c.Close()
+	personal := c.peerKind == string(hostPersonal)
 	if !slices.Contains(c.features, passkeyFeature) {
-		return frame{}, fmt.Errorf("the running treehouse daemon predates passkeys. " +
+		return frame{}, personal, fmt.Errorf("the running treehouse daemon predates passkeys. " +
 			"It restarts on the upgraded binary after five idle minutes")
+	}
+	if personal {
+		fmt.Fprintln(notice, "This is a personal host, so it asks for Touch ID on it now.")
 	}
 	reply, err := c.request(frame{Type: kind})
 	if err != nil && reply.Code != 0 {
-		return reply, withExit(reply.Code, err)
+		return reply, personal, withExit(reply.Code, err)
 	}
-	return reply, err
+	return reply, personal, err
+}
+
+// publishTarget is where an enroll or revoke publishes, empty for nowhere. A personal
+// host publishes only to a parameter named on purpose, since SSM replication is cut.
+func publishTarget(cmd *cli.Command, personal bool) string {
+	name := cmd.String("passkeys-ssm")
+	if cmd.Bool("no-publish") || name == "off" || (personal && !cmd.IsSet("passkeys-ssm")) {
+		return ""
+	}
+	return name
 }
 
 func passkeysSSMFlag() cli.Flag {

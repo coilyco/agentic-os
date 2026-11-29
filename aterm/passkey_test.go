@@ -345,6 +345,8 @@ func TestRemoteDeviceTypesOnlyAfterAPasskeyAssertion(t *testing.T) {
 
 func TestMintAndRevokeRefuseFromInsideASession(t *testing.T) {
 	d, _ := wsDaemon(t)
+	// The process walk is the gate on a server. A personal host asks Touch ID instead.
+	d.host.kind = hostDurable
 	wsSession(t, d, true)
 	agent := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
 	nextFrame(t, agent, "welcome")
