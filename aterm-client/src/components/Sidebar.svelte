@@ -543,7 +543,7 @@
        Everything sits on the cards' gutter and the last block clears the gesture bar (COI-3907). */
     .menu[data-flow="page"] { padding: 4px 0 calc(var(--bottom-clear) + 16px); display: flex; flex-direction: column; gap: 4px; }
     .menu[data-flow="page"] > :is(.feedback, :global(.link), :global(.by)) { margin-inline: var(--gutter); width: auto; }
-    .menu[data-flow="page"] > .feedback { padding: 0; }
+    .menu[data-flow="page"] > .feedback { padding: 0; margin-top: 8px; }
     .menu[data-flow="page"] h2, .menu[data-flow="page"] .detail { display: none; }
     .menu[data-flow="page"] [role="tablist"] { flex-direction: row; overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: none; }
     .menu[data-flow="page"] .tab { width: auto; flex: none; }

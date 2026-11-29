@@ -84,6 +84,8 @@
     /* The seat overview is where the app rests, so a phone shows it first and the hosts, roles and switches under it (COI-3518). */
     .shell.overview { overflow-y: auto; }
     .shell.overview main { order: -1; flex: none; overflow: visible; }
+    /* The menu under it clears the gesture bar, so the list does not clear it a second time mid-page. */
+    .shell.overview .panel-root.clear-bottom { padding-bottom: 0; }
     /* A phone on its side keeps the row, with the sidebar as a rail. */
     .shell:has(:global(.sidebar[data-mode="reading"])) { flex-direction: row; }
   }
