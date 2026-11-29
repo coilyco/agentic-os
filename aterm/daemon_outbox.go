@@ -31,7 +31,7 @@ func (c *conn) drainOutbox(outbox <-chan frame, gone <-chan struct{}) {
 			return
 		case message := <-outbox:
 			if err := c.write(message); err != nil {
-				_ = c.Close()
+				c.closeFor("a queued write failed: " + err.Error())
 				return
 			}
 		}

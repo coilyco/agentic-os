@@ -32,3 +32,5 @@ How the client and daemon name the layer that kept a browser out (COI-2597). The
 **The daemon serves HTTPS on the tailnet address itself, with a `tailscale cert` certificate, and a Tailscale Serve front on 443 is a second way in** ([tailnet-access.md](tailnet-access.md)). So "nothing is serving HTTPS" means the listener the page dialled is unbound or failing its handshake, which the daemon logs, or no Serve front exists. A daemon whose binary an upgrade replaced resets every handshake while it looks bound, which is the "connection was reset" a page sees.
 
 **Where a daemon would help, not built.** A daemon the page can reach could dial the silent one and report Go's own error per hop (COI-3265).
+
+**A drop after the socket opened is in the [connection log](conn-log.md)**: one line per close, with who closed it and the code, and what the client saw while it was away.

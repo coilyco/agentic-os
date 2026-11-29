@@ -92,6 +92,7 @@ func forwardedPolicy(node *nodeReader, allowTags, allowOwners, allowOrigins []st
 			self, err := node.get()
 			return err == nil && siblingJudge(siblings, admission, admittedOwners(self, allowOwners))(origin)
 		}),
+		device: func(r *http.Request) string { return admission.device(r.Header.Get("X-Forwarded-For")) },
 	}
 }
 
@@ -114,6 +115,12 @@ func loopbackOrForwarded(forwardedAs accessPolicy) accessPolicy {
 				return local.origin(r, origin)
 			}
 			return forwardedAs.origin != nil && forwardedAs.origin(r, origin)
+		},
+		device: func(r *http.Request) string {
+			if !forwarded(r) || forwardedAs.device == nil {
+				return ""
+			}
+			return forwardedAs.device(r)
 		},
 	}
 }

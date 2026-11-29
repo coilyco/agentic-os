@@ -229,7 +229,11 @@ type frame struct {
 	// Typing is on a welcome to a websocket: whether the peer may type.
 	Typing  *typingStanding `json:"typing,omitempty"`
 	Channel string          `json:"channel,omitempty"`
-	PID     int             `json:"pid,omitempty"`
+	// Socket is a web client's name for the socket its hello opens, and ConnLog
+	// what it saw while away. See daemon_closelog.go.
+	Socket  string         `json:"socket,omitempty"`
+	ConnLog []connLogEntry `json:"conn_log,omitempty"`
+	PID     int            `json:"pid,omitempty"`
 	// Hold is what a session holder reports on attach, and is not part of the
 	// client wire.
 	Hold *holdInfo `json:"hold,omitempty"`
@@ -372,6 +376,9 @@ type conn struct {
 	outMu  sync.Mutex
 	outbox chan frame
 	gone   chan struct{}
+	// cause is the daemon's reason when it ended the connection. See daemon_closelog.go.
+	causeMu sync.Mutex
+	cause   string
 }
 
 // sendNewFeature is how a client knows the daemon reads `new` on a send. A
