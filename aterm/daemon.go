@@ -591,6 +591,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}
 	if peer.web {
 		welcome.Typing = d.typingStanding(cl)
+		welcome.DeviceKeyDomain = d.users.DeviceKeyDomain()
 	}
 	if err := c.write(welcome); err != nil {
 		ended = err

@@ -43,6 +43,14 @@ object DeviceKeyCodec {
     /** M = "aterm-device-assert-v1" || 0x00 || challenge. */
     fun assertionMessage(challenge: ByteArray): ByteArray = ASSERT_PREFIX + byteArrayOf(0) + challenge
 
+    /** One trust domain's Keystore alias (COI-4006). No label is the old single alias. */
+    fun alias(base: String, label: String?): String {
+        val name = label?.trim().orEmpty()
+        if (name.isEmpty()) return base
+        val digest = MessageDigest.getInstance("SHA-256").digest(name.toByteArray(Charsets.UTF_8))
+        return "$base.domain." + encode(digest).take(22)
+    }
+
     /** base64url of SHA-256 over the SubjectPublicKeyInfo DER. */
     fun keyId(spki: ByteArray): String = encode(MessageDigest.getInstance("SHA-256").digest(spki))
 }

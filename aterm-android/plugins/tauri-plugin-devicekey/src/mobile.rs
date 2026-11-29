@@ -4,7 +4,7 @@ use tauri::{
 };
 
 use crate::error::Result;
-use crate::models::{EnrollArgs, Enrolled, SignArgs, Signed, Status};
+use crate::models::{EnrollArgs, Enrolled, LabelArgs, SignArgs, Signed, Status};
 
 const ANDROID_PACKAGE: &str = "dev.coilyco.treehouse.devicekey";
 
@@ -20,19 +20,19 @@ pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
 pub struct DeviceKey<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> DeviceKey<R> {
-  pub fn status(&self) -> Result<Status> {
-    Ok(self.0.run_mobile_plugin("status", ())?)
+  pub fn status(&self, label: Option<String>) -> Result<Status> {
+    Ok(self.0.run_mobile_plugin("status", LabelArgs { label })?)
   }
 
-  pub fn enroll(&self, challenge: String) -> Result<Enrolled> {
-    Ok(self.0.run_mobile_plugin("enroll", EnrollArgs { challenge })?)
+  pub fn enroll(&self, challenge: String, label: Option<String>) -> Result<Enrolled> {
+    Ok(self.0.run_mobile_plugin("enroll", EnrollArgs { challenge, label })?)
   }
 
-  pub fn sign(&self, challenge: String, prompt: Option<String>) -> Result<Signed> {
-    Ok(self.0.run_mobile_plugin("sign", SignArgs { challenge, prompt })?)
+  pub fn sign(&self, challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
+    Ok(self.0.run_mobile_plugin("sign", SignArgs { challenge, prompt, label })?)
   }
 
-  pub fn forget(&self) -> Result<()> {
-    Ok(self.0.run_mobile_plugin("forget", ())?)
+  pub fn forget(&self, label: Option<String>) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("forget", LabelArgs { label })?)
   }
 }

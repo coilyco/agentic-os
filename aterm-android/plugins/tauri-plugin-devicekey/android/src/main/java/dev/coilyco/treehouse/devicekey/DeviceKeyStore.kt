@@ -17,7 +17,8 @@ data class KeyStatus(val enrolled: Boolean, val keyId: String?, val biometric: S
 
 data class EnrolledKey(val keyId: String, val publicKey: String, val attestation: List<String>)
 
-/** The one P-256 key in the AndroidKeyStore. The private half never leaves it. */
+/** P-256 keys in the AndroidKeyStore, one per trust domain (COI-4006).
+ *  The private half never leaves it. */
 class DeviceKeyStore(private val context: Context) {
     companion object {
         const val ALIAS = "dev.coilyco.treehouse.devicekey"
@@ -28,6 +29,16 @@ class DeviceKeyStore(private val context: Context) {
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
 
+    /** A domain's own key, else the single key an older app made for every host. */
+    private fun readAlias(store: KeyStore, label: String?): String? {
+        val own = DeviceKeyCodec.alias(ALIAS, label)
+        return when {
+            store.containsAlias(own) -> own
+            store.containsAlias(ALIAS) -> ALIAS
+            else -> null
+        }
+    }
+
     /** Whether a prompt can run now. It never shows one. */
     fun readiness(): String =
         when (context.getSystemService(BiometricManager::class.java)?.canAuthenticate(AUTHENTICATORS)) {
@@ -37,17 +48,18 @@ class DeviceKeyStore(private val context: Context) {
         }
 
     /** Silent: initSign alone is enough to see an invalidated key. */
-    fun status(): KeyStatus {
+    fun status(label: String?): KeyStatus {
         val store = keyStore()
         var biometric = readiness()
-        val certificate = if (store.containsAlias(ALIAS)) store.getCertificate(ALIAS) else null
-        if (certificate == null) return KeyStatus(false, null, biometric)
-        if (biometric == "ready" && !canInitSign(store)) biometric = "invalidated"
+        val alias = readAlias(store, label)
+        val certificate = alias?.let { store.getCertificate(it) }
+        if (alias == null || certificate == null) return KeyStatus(false, null, biometric)
+        if (biometric == "ready" && !canInitSign(store, alias)) biometric = "invalidated"
         return KeyStatus(true, DeviceKeyCodec.keyId(certificate.publicKey.encoded), biometric)
     }
 
-    private fun canInitSign(store: KeyStore): Boolean = try {
-        val key = store.getKey(ALIAS, null) as? PrivateKey
+    private fun canInitSign(store: KeyStore, alias: String): Boolean = try {
+        val key = store.getKey(alias, null) as? PrivateKey
         if (key == null) false else { Signature.getInstance("SHA256withECDSA").initSign(key); true }
     } catch (e: KeyPermanentlyInvalidatedException) {
         false
@@ -55,20 +67,21 @@ class DeviceKeyStore(private val context: Context) {
         false
     }
 
-    /** Replaces any earlier key. The attestation challenge is the daemon challenge. */
-    fun enroll(challenge: ByteArray): EnrolledKey {
+    /** Replaces this domain's key only. The attestation challenge is the daemon's. */
+    fun enroll(challenge: ByteArray, label: String?): EnrolledKey {
         when (readiness()) {
             "none_enrolled" -> throw DeviceKeyException(Codes.NONE_ENROLLED, "set up a fingerprint or screen lock first")
             "unsupported" -> throw DeviceKeyException(Codes.UNSUPPORTED, "this phone cannot prompt for a fingerprint or screen lock")
         }
         val store = keyStore()
-        if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
+        val alias = DeviceKeyCodec.alias(ALIAS, label)
+        if (store.containsAlias(alias)) store.deleteEntry(alias)
         try {
-            generate(challenge, strongBox = true)
+            generate(alias, challenge, strongBox = true)
         } catch (e: StrongBoxUnavailableException) {
-            generate(challenge, strongBox = false)
+            generate(alias, challenge, strongBox = false)
         }
-        val chain = store.getCertificateChain(ALIAS)
+        val chain = store.getCertificateChain(alias)
             ?: throw DeviceKeyException(Codes.OTHER, "the Keystore returned no certificate chain")
         val spki = chain[0].publicKey.encoded
         return EnrolledKey(
@@ -78,8 +91,8 @@ class DeviceKeyStore(private val context: Context) {
         )
     }
 
-    private fun generate(challenge: ByteArray, strongBox: Boolean) {
-        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
+    private fun generate(alias: String, challenge: ByteArray, strongBox: Boolean) {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setUserAuthenticationRequired(true)
@@ -93,13 +106,14 @@ class DeviceKeyStore(private val context: Context) {
     }
 
     /** A Signature initialised for signing, for a CryptoObject to unlock. */
-    fun signatureForPrompt(): Pair<Signature, String> {
+    fun signatureForPrompt(label: String?): Pair<Signature, String> {
         val store = keyStore()
-        val certificate = (if (store.containsAlias(ALIAS)) store.getCertificate(ALIAS) else null)
-            ?: throw DeviceKeyException(Codes.OTHER, "no device key is enrolled")
+        val alias = readAlias(store, label)
+        val certificate = alias?.let { store.getCertificate(it) }
+        if (alias == null || certificate == null) throw DeviceKeyException(Codes.OTHER, "no device key is enrolled")
         val keyId = DeviceKeyCodec.keyId(certificate.publicKey.encoded)
         try {
-            val key = store.getKey(ALIAS, null) as? PrivateKey
+            val key = store.getKey(alias, null) as? PrivateKey
                 ?: throw DeviceKeyException(Codes.OTHER, "no device key is enrolled")
             return Signature.getInstance("SHA256withECDSA").apply { initSign(key) } to keyId
         } catch (e: KeyPermanentlyInvalidatedException) {
@@ -109,8 +123,14 @@ class DeviceKeyStore(private val context: Context) {
         }
     }
 
-    fun forget() {
+    /** Deletes one domain's key, or with no label every key this app made. */
+    fun forget(label: String?) {
         val store = keyStore()
-        if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
+        if (!label.isNullOrBlank()) {
+            val alias = DeviceKeyCodec.alias(ALIAS, label)
+            if (store.containsAlias(alias)) store.deleteEntry(alias)
+            return
+        }
+        store.aliases().toList().filter { it == ALIAS || it.startsWith("$ALIAS.") }.forEach { store.deleteEntry(it) }
     }
 }

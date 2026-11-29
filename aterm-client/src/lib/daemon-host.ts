@@ -243,6 +243,7 @@ interface Frame {
   features?: string[];
   /** This host's kind, on a welcome, a set's reply, and a push with no id. */
   host_kind?: unknown;
+  device_key_domain?: unknown;
   /** On a brokered welcome only: which daemon this is and the channel's nonce. */
   unlock?: { daemon_id?: string; nonce?: string };
   challenge?: string;
@@ -920,14 +921,23 @@ export class DaemonHost implements HostConnection {
     return this.features.has("device-key") ? this.deviceKeyChannel : undefined;
   }
 
+  private deviceKeyDomain?: string;
+
+  // Which of the phone's keys this host takes, one per daemon store (COI-4006).
+  // An older daemon names no store, so its address stands in.
+  private deviceKeyLabel(): string {
+    return this.deviceKeyDomain ? `domain:${this.deviceKeyDomain}` : `address:${this.url}`;
+  }
+
   // Enrolling does not unlock the connection, so an assertion follows it at once.
   private assertDeviceKey = async (invoke: Invoke): Promise<void> => {
-    const status = await keyStatus(invoke);
+    const label = this.deviceKeyLabel();
+    const status = await keyStatus(invoke, label);
     if (!status.enrolled || !status.keyId) throw new DeviceKeyError(NO_KEY_YET);
     const notice = biometricNotice(status.biometric);
     if (notice) throw new DeviceKeyError(notice);
     const begun = await this.exchange({ type: "device_assert_begin", key_id: status.keyId });
-    const signed = await signChallenge(invoke, String(begun.challenge), UNLOCK_PROMPT);
+    const signed = await signChallenge(invoke, String(begun.challenge), UNLOCK_PROMPT, label);
     await this.exchange({ type: "device_assert_finish", key_id: signed.keyId, signature: signed.signature });
   };
 
@@ -935,17 +945,18 @@ export class DaemonHost implements HostConnection {
     status: async () => {
       const invoke = bridge();
       if (!invoke) throw new DeviceKeyError(NO_PLUGIN);
-      return keyStatus(invoke);
+      return keyStatus(invoke, this.deviceKeyLabel());
     },
     enroll: async (code) => {
       const invoke = bridge();
       if (!invoke) throw new DeviceKeyError(NO_PLUGIN);
+      const label = this.deviceKeyLabel();
       // The code is spent at begin, so a phone that cannot ask is caught first.
-      const status = await keyStatus(invoke);
+      const status = await keyStatus(invoke, label);
       if (!mayEnroll(status)) throw new DeviceKeyError(biometricNotice(status.biometric) ?? NO_PLUGIN);
       const begun = await this.exchange({ type: "device_enroll_begin", enroll_code: code });
       try {
-        const key = await enrollKey(invoke, String(begun.challenge));
+        const key = await enrollKey(invoke, String(begun.challenge), label);
         await this.exchange({ type: "device_enroll_finish", public_key: key.publicKey, attestation: key.attestation });
       } catch (error) {
         throw new DeviceKeyError(`${error instanceof Error ? error.message : String(error)} ${KEY_CODE_SPENT}`);
@@ -1333,6 +1344,7 @@ export class DaemonHost implements HostConnection {
         this.last.deviceKey = { type: "device_key", available: this.features.has("device-key") };
         this.emit(this.last.deviceKey);
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
+        this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);

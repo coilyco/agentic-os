@@ -282,3 +282,53 @@ func TestAnSSMFollowerWarnsOnceWhenItsReadsStayFailing(t *testing.T) {
 		t.Errorf("want a recovery line and one not-found line, got %q", logged[2:])
 	}
 }
+
+// The phone keys its device key by this domain, so a follower must name its primary's
+// and a second primary must not (COI-4006).
+func TestTheDeviceKeyDomainIsThePrimarysOnEveryFollowerAndNoOtherPrimarys(t *testing.T) {
+	dir := t.TempDir()
+	primaryPath, followed := filepath.Join(dir, "passkeys.json"), filepath.Join(dir, "followed.json")
+	remote := peerStanding{web: true, remote: true}
+	welcomeDomain := func(d *daemon) string {
+		t.Helper()
+		return nextFrame(t, pipeClient(t, d, remote), "welcome").DeviceKeyDomain
+	}
+
+	primary, _ := wsDaemon(t)
+	primary.local().passkeys, _ = newPasskeyStore(primaryPath, passkeyRPID, []string{passkeyOrigin})
+	domain := welcomeDomain(primary)
+	if domain == "" {
+		t.Fatal("a primary should name its domain on a web welcome")
+	}
+	if again := welcomeDomain(primary); again != domain {
+		t.Fatalf("the domain moved between welcomes: %q then %q", domain, again)
+	}
+	if terminal := nextFrame(t, pipeClient(t, primary, peerStanding{pids: []int{os.Getpid()}}), "welcome"); terminal.DeviceKeyDomain != "" {
+		t.Fatalf("only a web welcome names the domain: %q", terminal.DeviceKeyDomain)
+	}
+
+	replica, _ := wsDaemon(t)
+	replica.local().passkeys, _ = newFollowingStore(followed, passkeyRPID, []string{passkeyOrigin})
+	if empty := welcomeDomain(replica); empty != "" {
+		t.Fatalf("a follower that has read nothing should name no domain: %q", empty)
+	}
+	if err := primary.local().passkeys.addDeviceKey(deviceKey{KeyID: "phone", PublicKey: []byte{1}, Level: "strongbox"}); err != nil {
+		t.Fatal(err)
+	}
+	publishTo(t, primaryPath, followed, time.Now())
+	if got := welcomeDomain(replica); got != domain {
+		t.Fatalf("a follower should name its primary's domain %q, got %q", domain, got)
+	}
+
+	restarted, err := newPasskeyStore(primaryPath, passkeyRPID, []string{passkeyOrigin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restarted.deviceKeyDomain(); got != domain {
+		t.Fatalf("a restart should keep the domain %q, got %q", domain, got)
+	}
+	other, _ := newPasskeyStore(filepath.Join(dir, "other", "passkeys.json"), passkeyRPID, []string{passkeyOrigin})
+	if got := other.deviceKeyDomain(); got == "" || got == domain {
+		t.Fatalf("a second primary should name a domain of its own, got %q", got)
+	}
+}

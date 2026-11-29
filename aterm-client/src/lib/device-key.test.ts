@@ -45,18 +45,18 @@ describe("the attestation", () => {
 describe("the plugin calls", () => {
   it("name the command, and pass the challenge and the prompt the plugin signs", async () => {
     const invoke = vi.fn().mockResolvedValueOnce({ enrolled: false, key_id: null, biometric: "ready" }).mockResolvedValueOnce({ key_id: "k", public_key: "p", attestation: ["a"] }).mockResolvedValueOnce({ key_id: "k", signature: "s" });
-    await keyStatus(invoke);
-    await enrollKey(invoke, "CHAL");
-    await signChallenge(invoke, "CHAL2", "Unlock");
-    expect(invoke.mock.calls).toEqual([["plugin:devicekey|status", undefined], ["plugin:devicekey|enroll", { challenge: "CHAL" }], ["plugin:devicekey|sign", { challenge: "CHAL2", prompt: "Unlock" }]]);
+    await keyStatus(invoke, "domain:d1");
+    await enrollKey(invoke, "CHAL", "domain:d1");
+    await signChallenge(invoke, "CHAL2", "Unlock", "domain:d1");
+    expect(invoke.mock.calls).toEqual([["plugin:devicekey|status", { label: "domain:d1" }], ["plugin:devicekey|enroll", { challenge: "CHAL", label: "domain:d1" }], ["plugin:devicekey|sign", { challenge: "CHAL2", prompt: "Unlock", label: "domain:d1" }]]);
   });
 
   it("turn a plugin rejection into words for the person, whatever shape it arrives in", async () => {
     const reject = (error: unknown) => vi.fn().mockRejectedValue(error);
-    await expect(signChallenge(reject({ code: "cancelled", message: "x" }), "c", "p")).rejects.toThrow(/closed the prompt/);
-    await expect(signChallenge(reject({ code: "lockout" }), "c", "p")).rejects.toThrow(/Too many tries/);
-    await expect(signChallenge(reject("raw native stack trace"), "c", "p")).rejects.toThrow(/^The phone stopped the fingerprint prompt\.$/);
-    await expect(keyStatus(reject(new Error("boom")))).rejects.toThrow(DeviceKeyError);
+    await expect(signChallenge(reject({ code: "cancelled", message: "x" }), "c", "p", "l")).rejects.toThrow(/closed the prompt/);
+    await expect(signChallenge(reject({ code: "lockout" }), "c", "p", "l")).rejects.toThrow(/Too many tries/);
+    await expect(signChallenge(reject("raw native stack trace"), "c", "p", "l")).rejects.toThrow(/^The phone stopped the fingerprint prompt\.$/);
+    await expect(keyStatus(reject(new Error("boom")), "l")).rejects.toThrow(DeviceKeyError);
   });
 });
 
