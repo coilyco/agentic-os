@@ -117,3 +117,31 @@ func TestTheDaemonSendsADeltaSubscriberOnlyWhatChanged(t *testing.T) {
 		t.Fatalf("the changed seat should arrive as a delta: %+v", delta)
 	}
 }
+
+// A busy seat going quiet past quietStep, or printing again, is a change a client shows.
+func TestASeatCrossingTheQuietStepEitherWaySendsADelta(t *testing.T) {
+	views := rosterOf(3)
+	for i := range views {
+		views[i].QuietSeconds = 2
+	}
+	cl := &client{}
+	cl.remember(views, nil, nil)
+	quiet := rosterOf(3)
+	for i := range quiet {
+		quiet[i].QuietSeconds = 2
+	}
+	quiet[1].QuietSeconds = quietStep + 5
+	if f := cl.sessionsFrameFor(quiet, nil, nil); len(f.Sessions) != 1 || f.Sessions[0].Name != quiet[1].Name {
+		t.Fatalf("going quiet past the step should send that seat: %+v", f)
+	}
+	printing := rosterOf(3)
+	for i := range printing {
+		printing[i].QuietSeconds = 2
+	}
+	if f := cl.sessionsFrameFor(printing, nil, nil); len(f.Sessions) != 1 || f.Sessions[0].Name != printing[1].Name {
+		t.Fatalf("printing again should send that seat with its fresh quiet_since: %+v", f)
+	}
+	if f := cl.sessionsFrameFor(printing, nil, nil); f.Type != "" {
+		t.Fatalf("no crossing, no delta: %+v", f)
+	}
+}

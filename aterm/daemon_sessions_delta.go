@@ -17,11 +17,23 @@ type rosterSent struct {
 	dead      string
 }
 
-// deltaKey is a view as a change, leaving out what moves with the clock or with every
-// byte a busy seat prints. A delta still carries their current values.
+// quietStep is where a seat's silence starts to show on a client: it reads "working,
+// quiet" past it. Crossing it either way changes a view's key (COI-4030 asked).
+const quietStep = 30
+
+// deltaTick is how often a delta subscriber is checked for a seat crossing quietStep,
+// which no event marks.
+const deltaTick = 5 * time.Second
+
+// deltaKey is a view as a change: whether the seat has been quiet past quietStep, but not
+// the clock or each byte a busy seat prints. A delta still carries their current values.
 func deltaKey(view sessionView) string {
+	quiet := view.QuietSeconds >= quietStep
 	view.QuietSeconds, view.StateSeconds, view.QuietSince = 0, nil, nil
-	raw, _ := json.Marshal(view)
+	raw, _ := json.Marshal(struct {
+		View  sessionView `json:"view"`
+		Quiet bool        `json:"quiet"`
+	}{view, quiet})
 	return string(raw)
 }
 
@@ -70,4 +82,42 @@ func (cl *client) sessionsFrameFor(views []sessionView, terminals []terminalView
 		return frame{}
 	}
 	return delta
+}
+
+// pushDeltas offers each delta subscriber what changed, and a full-roster client nothing,
+// so the tick that catches quietStep crossings never resends a whole roster.
+func (d *daemon) pushDeltas() {
+	d.mu.Lock()
+	any := false
+	for _, cl := range d.subscribers {
+		any = any || cl.rosterSent != nil
+	}
+	d.mu.Unlock()
+	if !any {
+		return
+	}
+	d.pushMu.Lock()
+	defer d.pushMu.Unlock()
+	views, terminals, dead := d.views(), d.terminalViews(), d.deadList()
+	d.fanout(func(cl *client) frame {
+		if cl.rosterSent == nil {
+			return frame{}
+		}
+		return cl.sessionsFrameFor(views, terminals, dead)
+	})
+}
+
+// watchDeltas runs pushDeltas every deltaTick until done closes.
+func (d *daemon) watchDeltas(done <-chan struct{}) {
+	defer d.guard("delta watcher")
+	ticker := time.NewTicker(deltaTick)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+			d.pushDeltas()
+		}
+	}
 }
