@@ -22,7 +22,7 @@ The chosen image (Android 15 `google_apis` by default), the debug APK installed 
 
 ## The step file
 
-JSON: `{"name", "start", "steps": [...]}`. `start` is `seat` (install, open, add the host, open the seat, the default), `launch` (open the app and attach) or `none`. Every step has an `op`. A failed step stops the run after a `FAILED` screenshot.
+JSON: `{"name", "start", "steps": [...]}`. `start` is `seat` (install, open, add the host, open the seat, the default), `launch` (open the app and attach) or `none`. An optional `reply` (markdown) adds a second seat, `emulator-reply`, whose claude transcript holds that one reply, so a step can open it and read a rendered reply (`code-copy`, COI-3952). Every step has an `op`. A failed step stops the run after a `FAILED` screenshot.
 
 * `tap` - `selector`. A DevTools-measured tap at the element's centre.
 * `tap-text` - `text`, optionally `within`. The first element whose text or label holds it.

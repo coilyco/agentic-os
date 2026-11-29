@@ -1,4 +1,5 @@
 // A message just sent, shown in the transcript before the harness writes it (COI-3690).
+import { parseSent } from "./sent-images";
 import type { TranscriptItem } from "./transcript";
 
 /** After this the entry says the seat did not take it. A late prompt still settles it. */
@@ -36,8 +37,17 @@ export function sameWords(sent: string, prompt: string): boolean {
   return a !== "" && (b === a || b.endsWith(a));
 }
 
-/** A prompt of only pictures reads `[Image #1]`, once per picture. */
-const MARKERS = /^(\[image[^\]]*\]\s*)+$/i;
+/** Whether `prompt` records `send`. An upload path is unique to one send, so naming it
+ * settles it (COI-3964, references/seat-views.md). */
+export function tookSend(send: Pick<PendingSend, "text" | "paths">, prompt: string): boolean {
+  if (send.paths.some((path) => prompt.includes(path))) return true;
+  if (send.text) return sameWords(send.text, prompt);
+  const { words, paths } = parseSent(prompt);
+  return words === "" && (paths.length > 0 || MARKER_ONLY.test(flat(prompt)));
+}
+
+/** A picture's marker in any harness's spelling, such as `[Image #1]`. */
+const MARKER_ONLY = /^(\[image[^\]]*\]\s*)+$/i;
 
 /** The words an entry shows. A send of only pictures names them. */
 export function shownText(send: Pick<PendingSend, "text" | "images">): string {
@@ -101,7 +111,7 @@ export function settlePending(key: string, items: readonly TranscriptItem[], fre
         item.kind === "prompt" &&
         item.text !== undefined &&
         !claimed.has(`${key}|${item.id}`) &&
-        (send.text ? sameWords(send.text, item.text) : MARKERS.test(flat(item.text))) &&
+        tookSend(send, item.text) &&
         (fresh || (item.at !== undefined && item.at >= send.at - SKEW_MS)),
     );
     if (!hit) continue;

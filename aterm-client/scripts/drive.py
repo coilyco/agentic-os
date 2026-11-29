@@ -9,6 +9,7 @@ Reference: tooling-aterm-client, "One input at every width".
 """
 import base64
 import json
+import os
 import re
 import socket
 import subprocess
@@ -46,8 +47,8 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
-def serve(port: int) -> subprocess.Popen:
-    server = subprocess.Popen(["pnpm", "run", "dev", "--port", str(port), "--strictPort"], cwd=CLIENT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def serve(port: int, env: dict[str, str] | None = None) -> subprocess.Popen:
+    server = subprocess.Popen(["pnpm", "run", "dev", "--port", str(port), "--strictPort"], cwd=CLIENT, env={**os.environ, **(env or {})}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(100):
         try:
             urllib.request.urlopen(f"http://localhost:{port}/", timeout=1)
@@ -269,6 +270,112 @@ def dead_seats(browser, url: str, size: tuple[int, int], tag: str, expect) -> No
     page.close()
 
 
+# Accounts and the broker for the rename scenario, answered by page routes.
+ACCOUNTS = "https://accounts.drive.test"
+BROKER = "https://broker.drive.test"
+DAEMON = "dmn_drive01"
+
+
+def b64u(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def host_rename(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """Renaming a machine from the host list (COI-3970): refused first, then saved, then renamed elsewhere."""
+    page = browser.new_page(viewport={"width": size[0], "height": size[1]})
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("WebAuthn.enable")
+    cdp.send("WebAuthn.addVirtualAuthenticator", {"options": {"protocol": "ctap2", "transport": "internal", "hasResidentKey": True, "hasUserVerification": True, "isUserVerified": True}})
+    held = {"accounts": "drive box", "broker": "drive box"}
+    renames: list[object] = []
+    cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, POST, DELETE"}
+
+    def answer(route, status: int, body: object | None) -> None:
+        route.fulfill(status=status, headers={**cors, "Content-Type": "application/json"}, body="" if body is None else json.dumps(body))
+
+    def accounts(route) -> None:
+        req = route.request
+        path = req.url.removeprefix(ACCOUNTS)
+        if req.method == "OPTIONS":
+            return route.fulfill(status=204, headers=cors)
+        if path == "/v1/auth/register/begin":
+            return answer(route, 200, {"ceremony": "c1", "options": {
+                "rp": {"id": "localhost", "name": "drive"}, "user": {"id": b64u(b"drive-user"), "name": "drive", "displayName": "drive"},
+                "challenge": b64u(b"drive-challenge-0123456789"), "pubKeyCredParams": [{"type": "public-key", "alg": -7}],
+                "authenticatorSelection": {"residentKey": "required", "userVerification": "required"}}})
+        if path == "/v1/auth/register/finish":
+            return answer(route, 200, {"access_token": "a1", "expires_in": 900, "refresh_token": "r1", "account_id": "acct_drive", "name": "drive"})
+        if path == "/v1/daemons" and req.method == "GET":
+            return answer(route, 200, {"daemons": [{"id": DAEMON, "name": held["accounts"], "substrate": "other", "created": "2026-11-01T00:00:00Z"}]})
+        if path == f"/v1/daemons/{DAEMON}/name":
+            name = json.loads(req.post_data or "{}").get("name", "")
+            renames.append(name)
+            if name.startswith("bad"):
+                return answer(route, 400, {"error": "bad_request", "message": "accounts refused this name in the drive."})
+            held["accounts"] = name
+            return answer(route, 204, None)
+        answer(route, 404, {"error": "not_found", "message": path})
+
+    def broker(route) -> None:
+        req = route.request
+        if req.method == "OPTIONS":
+            return route.fulfill(status=204, headers=cors)
+        if req.url.endswith("/v1/daemons"):
+            return answer(route, 200, {"daemons": [{"daemon_id": DAEMON, "name": held["broker"], "substrate": "other", "state": "offline", "channels": 0}]})
+        answer(route, 503, {"error": "daemon_offline", "message": "offline in the drive"})
+
+    page.route(f"{ACCOUNTS}/**", accounts)
+    page.route(f"{BROKER}/**", broker)
+    page.goto(url)
+    if size[0] <= 720:
+        menu = page.get_by_role("button", name=re.compile("hosts", re.I))
+        if menu.count():
+            menu.first.click()
+    page.get_by_text("No account yet? Create one").click()
+    page.locator("#account-name").fill("drive")
+    page.get_by_role("button", name="Create account with a passkey").click()
+    row = page.get_by_role("tab", name=re.compile("^drive box"))
+    row.wait_for(timeout=8000)
+    row.click()
+    page.get_by_role("heading", name="drive box is offline").wait_for()
+    opener = page.get_by_role("button", name="Rename drive box")
+    expect(f"{tag} rename: an offline machine offers Rename", opener.is_visible(), opener.count())
+    opener.click()
+    field = page.locator("#host-name")
+    expect(f"{tag} rename: the field opens focused on the current name", field.input_value() == "drive box" and page.evaluate("() => document.activeElement?.id") == "host-name", field.input_value())
+    box = field.bounding_box() or {"height": 0}
+    expect(f"{tag} rename: the field is a 44px target", box["height"] >= 44, box)
+    field.fill("bad name")
+    field.press("Enter")
+    hint = page.locator("#host-name-hint")
+    page.wait_for_function("() => document.querySelector('#host-name-hint')?.getAttribute('role') === 'alert'")
+    expect(f"{tag} rename refused: the reason shows and the field goes back", "accounts refused this name" in hint.inner_text() and field.input_value() == "drive box", (hint.inner_text(), field.input_value()))
+    expect(f"{tag} rename refused: no sideways scroll", page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), size)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-rename-refused.png"))
+    field.fill("x" * 65)
+    field.press("Enter")
+    page.wait_for_timeout(200)
+    expect(f"{tag} rename: a 65-character name is refused before accounts", renames == ["bad name"] and "at most 64" in hint.inner_text(), (renames, hint.inner_text()))
+    field.press("Escape")
+    expect(f"{tag} rename: Escape closes and gives focus back to Rename", page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == "Rename drive box", None)
+    page.keyboard.press("Enter")
+    field.fill("  studio  ")
+    field.press("Enter")
+    page.get_by_role("heading", name="studio is offline").wait_for()
+    row = page.get_by_role("tab", name=re.compile("^studio"))
+    expect(f"{tag} rename: the heading and the host list show the new name at once", row.count() == 1, row.count())
+    expect(f"{tag} rename: the name is trimmed before it is sent", renames[-1] == "studio", renames)
+    note = page.get_by_role("status").filter(has_text="Renamed drive box to studio")
+    expect(f"{tag} rename: the status line says what changed", note.count() == 1, note.count())
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-renamed.png"))
+    # Another device renames it. The broker keeps the old name, and accounts' wins.
+    held["accounts"] = "named on the phone"
+    page.get_by_role("alert").get_by_role("button", name="Check again").click()
+    page.get_by_role("heading", name="named on the phone is offline").wait_for(timeout=5000)
+    expect(f"{tag} rename elsewhere: accounts' name wins over the broker's", held["broker"] == "drive box", held)
+    page.close()
+
+
 def main() -> int:
     port = free_port()
     server = serve(port)
@@ -288,6 +395,13 @@ def main() -> int:
                 host_kind(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             for size in WIDTHS:
                 dead_seats(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+            account_port = free_port()
+            accounted = serve(account_port, {"VITE_TREEHOUSE_ACCOUNTS_URL": ACCOUNTS, "VITE_TREEHOUSE_BROKER_URL": BROKER})
+            try:
+                for size in WIDTHS:
+                    host_rename(browser, f"http://localhost:{account_port}/", size, f"{size[0]}px", expect)
+            finally:
+                accounted.terminate()
             for size in WIDTHS:
                 tag = f"{size[0]}px"
                 page = open_seat(browser, f"http://localhost:{port}/", size, "Imp-Dragonfly")

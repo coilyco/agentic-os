@@ -84,8 +84,11 @@ type daemon struct {
 	// beside the socket, since /tmp is cleared daily. Empty means none is taken.
 	feedbackDir string
 	// pages publishes to the Treehouse pages host, nil when none is configured.
-	pages    *pagesClient
-	feedback feedbackState
+	pages *pagesClient
+	// treehouse is the broker link once the daemon holds a Treehouse certificate, which
+	// host_name reissues through. A provisioned daemon sets it late, from a goroutine.
+	treehouse atomic.Pointer[brokerLink]
+	feedback  feedbackState
 	// shimDir holds the `open` shims a seat's PATH leads with, empty for none.
 	shimDir string
 	// openers are the clients subscribed to open_url, guarded by mu.
@@ -541,7 +544,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, pinsFeature}, HostKind: string(d.hostKind())}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature}, HostKind: string(d.hostKind())}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -798,6 +801,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.hosts(cl.c, message)
 	case "host_kind":
 		return d.hostKindFrame(cl, message)
+	case "host_name":
+		return d.hostNameFrame(cl, message)
 	case "pin", "pins_merge":
 		return d.pinFrame(cl, message)
 	case "github_token":

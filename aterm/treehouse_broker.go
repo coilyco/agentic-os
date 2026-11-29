@@ -87,6 +87,8 @@ type brokerLink struct {
 	settings *settingsReader
 	// hostMu orders reg.host sends, so the last one carries the current kind.
 	hostMu sync.Mutex
+	// certMu orders certificate reissues at accounts. See reissue.
+	certMu sync.Mutex
 }
 
 func dialBroker(ctx context.Context, url string) (*websocket.Conn, error) {
@@ -525,6 +527,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 		}
 	}
 	d.onHostKind(func(hostKind) { go link.sendHost(ctx) })
+	d.treehouse.Store(link)
 	d.logf("dialing the Treehouse broker as %s", identity.ID)
 	go link.run(ctx)
 	go link.watchSeats(ctx, pushWatchEvery)

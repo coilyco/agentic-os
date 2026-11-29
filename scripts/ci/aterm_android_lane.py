@@ -51,6 +51,8 @@ class Lane(J.Journey):
         start = self.plan.get("start", "seat")
         steps = self.plan["steps"]
         try:
+            if "reply" in self.plan:
+                self.reply_seat(self.plan["reply"])
             if start in ("seat", "launch"):
                 self.install_and_launch()
                 self.attach_page()
@@ -70,6 +72,13 @@ class Lane(J.Journey):
             raise SystemExit(1) from err
         self.evidence()
         self.finish(None)
+
+    def reply_seat(self, text: str) -> None:
+        """A second seat, `emulator-reply`, whose claude transcript holds one reply with this text."""
+        source = self.out / "reply.md"
+        source.write_text(text)
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "reply", self.args.socket, "emulator-reply", str(source)]
+        subprocess.run(seat, check=True, timeout=30)
 
     def finish(self, failure: str | None) -> None:
         body = {"name": self.plan.get("name", ""), "failure": failure, "steps": self.results, "saved": self.saved}

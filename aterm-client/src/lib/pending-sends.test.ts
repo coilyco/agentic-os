@@ -80,6 +80,23 @@ describe("pending sends", () => {
     expect(pendingFor("i")).toHaveLength(0);
   });
 
+  // COI-3964: the shape a real claude transcript holds for a picture sent with no words.
+  it("settles a send of only a picture on claude's marker and attached path", () => {
+    const path = "/tmp/aterm-1/images/seat-1/cc8ace906ec2d558c4068e1b.png";
+    notePending("claude-only", "", Date.now(), 1, [path]);
+    expect(settlePending("claude-only", [prompt("p1", `[Image #6][Attached image: ${path}]`)], true)).toBe(1);
+    notePending("claude-other", "", Date.now(), 1, ["/tmp/aterm-1/images/seat-1/aaaa.png"]);
+    expect(settlePending("claude-other", [prompt("p2", "[Image #2][Attached image: /tmp/aterm-1/images/seat-1/bbbb.png] some words")], true)).toBe(0);
+  });
+
+  it("settles a send of words and a picture on its path, even when the harness changed the words", () => {
+    const path = "/tmp/aterm-1/images/seat-1/upload-3.png";
+    notePending("claude-both", "what is this", Date.now(), 1, [path]);
+    expect(settlePending("claude-both", [prompt("p1", `[Image #1][Attached image: ${path}] what is this`)], true)).toBe(1);
+    notePending("claude-bent", "what   is\nthis?", Date.now(), 1, [path]);
+    expect(settlePending("claude-bent", [prompt("p2", `[Image #2][Attached image: ${path}] what is this`)], true)).toBe(1);
+  });
+
   it("lets a send with words and a picture settle on the words, whatever marker leads them", () => {
     notePending("j", "what is this", Date.now(), 1);
     expect(settlePending("j", [prompt("p1", "[Image #1] what is this")], true)).toBe(1);

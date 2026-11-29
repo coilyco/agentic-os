@@ -196,6 +196,6 @@ func newHostCommand() *cli.Command {
 				_, err = fmt.Fprintln(cmd.Root().Writer, reply.HostKind)
 				return err
 			},
-		}},
+		}, newHostNameCommand()},
 	}
 }

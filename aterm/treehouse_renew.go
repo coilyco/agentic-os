@@ -82,30 +82,59 @@ func (l *brokerLink) currentCert() string {
 func (l *brokerLink) certExpiry() time.Time { return certExpiry(l.currentCert()) }
 
 func certExpiry(cert string) time.Time {
-	parts := strings.Split(cert, ".")
-	if len(parts) != 3 {
-		return time.Time{}
-	}
-	raw, err := rawURL.DecodeString(parts[1])
-	if err != nil {
-		return time.Time{}
-	}
-	var c struct{ Exp int64 }
-	if json.Unmarshal(raw, &c) != nil {
+	c, ok := certClaims(cert)
+	if !ok {
 		return time.Time{}
 	}
 	return time.Unix(c.Exp, 0)
 }
 
+// certName is the host name a certificate carries, accounts' name at issue.
+func certName(cert string) string {
+	c, _ := certClaims(cert)
+	return c.Name
+}
+
+type unverifiedClaims struct {
+	Exp  int64
+	Name string
+}
+
+// certClaims reads a certificate already verified when it was loaded or reissued.
+func certClaims(cert string) (unverifiedClaims, bool) {
+	var c unverifiedClaims
+	parts := strings.Split(cert, ".")
+	if len(parts) != 3 {
+		return c, false
+	}
+	raw, err := rawURL.DecodeString(parts[1])
+	if err != nil || json.Unmarshal(raw, &c) != nil {
+		return unverifiedClaims{}, false
+	}
+	return c, true
+}
+
 // renew trades the certificate for a new one at accounts, which takes a lapsed one on a
-// good proof. The reply must verify and name this daemon and owner before it is kept.
+// good proof.
 func (l *brokerLink) renew(ctx context.Context) error {
+	return l.reissue(ctx, "/v1/daemons/renew", nil)
+}
+
+// reissue trades a proof for a certificate that must verify and name this daemon and
+// owner. certMu keeps a renewal from landing after a rename with the old name.
+func (l *brokerLink) reissue(ctx context.Context, path string, extra map[string]string) error {
+	l.certMu.Lock()
+	defer l.certMu.Unlock()
 	proof, err := signDaemonProof(l.key, "treehouse-accounts", "", time.Now())
 	if err != nil {
 		return err
 	}
+	body := map[string]string{"cert": l.currentCert(), "proof": proof}
+	for k, v := range extra {
+		body[k] = v
+	}
 	var reply certReply
-	if err := l.post(ctx, "/v1/daemons/renew", map[string]string{"cert": l.currentCert(), "proof": proof}, &reply); err != nil {
+	if err := l.post(ctx, path, body, &reply); err != nil {
 		return err
 	}
 	identity, err := loadDaemonIdentity(ctx, l.keys, l.accounts, reply.Cert, time.Now(), false)
@@ -121,7 +150,7 @@ func (l *brokerLink) renew(ctx context.Context) error {
 	l.mu.Lock()
 	l.cert = strings.TrimSpace(reply.Cert)
 	l.mu.Unlock()
-	l.d.logf("renewed the Treehouse daemon certificate")
+	l.d.logf("Treehouse issued a new daemon certificate")
 	return nil
 }
 

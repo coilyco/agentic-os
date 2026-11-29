@@ -57,6 +57,9 @@ vi.mock("./accounts", async (original) => {
     async accessToken() {
       return "access-1";
     }
+    async daemons() {
+      return [];
+    }
     async signOut() {
       script.signedOut++;
       this.session = null;

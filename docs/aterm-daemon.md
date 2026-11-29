@@ -28,13 +28,13 @@
 
 **Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens the role and holds the message up to three minutes. `--new` opens another instance.
 
-**Delivery serializes with the keyboard**, one lock over all PTY writes. A message is `queued` till it is ready, `held` (and those behind) for Kai's typing, a draft or a card, then `delivered` or `failed`.
+**Delivery serializes with the keyboard**, one lock over all PTY writes. A message is `queued` till it is ready, `held` for Kai's typing, a draft or a card, then `delivered` or `failed`.
 
-**A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before the prompt, so **ready means `Try "` or `Ask anything` showed**, or 20s passed. **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen for 90s is `failed`, and a mid-turn seat that took no Enter is [parked](../.agents/skills/tooling-aterm-client/references/parked.md).
+**A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before it, so **ready means `Try "`, `Ask anything` or claude's drawn box**, else 20s on (for claude, from paste on: a launcher's cooked tty makes Enter a newline). **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen 90s is `failed`, and a mid-turn seat that took no Enter is [parked](../.agents/skills/tooling-aterm-client/references/parked.md).
 
 **A process inside a session cannot type into one.** It walks the connecting pid's parents. It may send, stamped, but type only into a session it spawned.
 
-**A websocket on this host gets the same walk**, by source port, so a browser a session started, or one the daemon cannot name, cannot type, answer, launch or clear. A browser outside every session types, an agent driving Kai's Chrome included.
+**A websocket on this host gets the same walk**, by source port, so a browser a session started, or one the daemon cannot name, cannot type, answer, launch or clear. A browser outside every session types.
 
 **A device on the tailnet types only after a passkey.** Its typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until an assertion with user verification succeeds on that connection, then `typing` pushes `allowed`. Only `https://coilyco.dev` may assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
 
@@ -60,4 +60,4 @@
 
 **Views** come from the [MCP Apps gateway](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md).
 
-**Before a restart**, run `just aterm-restart-guard`: it names each seat at a prompt or a Kai draft (COI-3615).
+**Before a restart**, run `just aterm-restart-guard`: it names each seat at a prompt or a Kai draft.
