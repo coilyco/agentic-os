@@ -226,6 +226,8 @@ interface Frame {
   size?: number;
   eof?: boolean;
   sessions?: SessionView[];
+  /** Seats that ended, by name, on a `sessions_delta` (COI-3992). */
+  removed?: string[];
   message?: MessageView;
   roster?: unknown;
   role?: string;
@@ -315,6 +317,7 @@ const OPEN_URL_FEATURE = "open-url";
 
 /** `welcome.features` names this when the daemon answers `feedback` (COI-3345). */
 const FEEDBACK_FEATURE = "feedback";
+const PING_FEATURE = "ping";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 /** `welcome.features` names this when the daemon answers `image_upload` (COI-3239). */
@@ -576,8 +579,9 @@ export class DaemonHost implements HostConnection {
   private tails = new ScreenTails();
   private heldDraws = new Map<string, Uint8Array>();
   private busy = new Set<string>();
-  // When the latest `sessions` frame arrived. Its `quiet_seconds` count back from here.
-  private viewsAt = 0;
+  // When each seat's view arrived. Its `quiet_seconds` and `state_seconds` count back
+  // from there, so a seat a delta left out keeps its own clock (COI-4030).
+  private viewsAt = new Map<string, number>();
   private ticker: ReturnType<typeof setInterval>;
   private refresher: ReturnType<typeof setInterval>;
   private browsers = new Map<string, SharedBrowser>();
@@ -637,9 +641,9 @@ export class DaemonHost implements HostConnection {
     // A socket this host has moved past must not speak for it.
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main" }));
-      // Asked for behind the hello, not after the welcome, so a slow link saves a round
-      // trip (COI-4033). Every daemon takes both, and it answers them after the welcome.
-      for (const frame of [{ type: "subscribe", channel: "sessions" }, { type: "roster" }]) socket.send(JSON.stringify({ id: `c${++this.nextId}`, ...frame }));
+      // Sent behind the hello to save a slow link a round trip (COI-4033). Answered
+      // after the welcome. A daemon without deltas ignores the field.
+      for (const frame of [{ type: "subscribe", channel: "sessions", delta: true }, { type: "roster" }]) socket.send(JSON.stringify({ id: `c${++this.nextId}`, ...frame }));
     });
     socket.addEventListener("message", (event) => {
       if (socket !== this.socket) return;
@@ -726,7 +730,8 @@ export class DaemonHost implements HostConnection {
   private probe(): void {
     if (!this.open) return;
     this.probeAt ??= Date.now();
-    this.request({ type: "list" });
+    // A `list` reply is the whole roster, 23 KB at 60 seats. A pong is a line (COI-4030).
+    this.request(this.features.has(PING_FEATURE) ? { type: "ping" } : { type: "list" });
   }
 
   private watchLink(now: number): void {
@@ -1299,7 +1304,10 @@ export class DaemonHost implements HostConnection {
   }
 
   private publishSessions(): void {
-    this.last.sessions = this.sessionViews.map((view) => toSession(view, this.busy.has(view.name), quietSince(view.quiet_seconds, this.viewsAt, this.lastOutput.get(view.name)), this.viewsAt));
+    this.last.sessions = this.sessionViews.map((view) => {
+      const at = this.viewsAt.get(view.name) ?? Date.now();
+      return toSession(view, this.busy.has(view.name), quietSince(view.quiet_seconds, at, this.lastOutput.get(view.name)), at);
+    });
     this.emit({ type: "sessions", sessions: this.last.sessions });
   }
 
@@ -1361,7 +1369,7 @@ export class DaemonHost implements HostConnection {
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
         this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
-        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : frame.version ? { daemonVersion: frame.version } : {}) };
+        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
@@ -1382,9 +1390,23 @@ export class DaemonHost implements HostConnection {
       case "asked":
         if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome });
         return;
-      case "sessions":
+      case "sessions_delta": {
+        const at = Date.now();
+        const gone = new Set(frame.removed ?? []);
+        const changed = new Map((frame.sessions ?? []).map((view) => [view.name, view]));
+        for (const name of gone) this.viewsAt.delete(name);
+        for (const name of changed.keys()) this.viewsAt.set(name, at);
+        const kept = this.sessionViews.filter((view) => !gone.has(view.name)).map((view) => changed.get(view.name) ?? view);
+        const known = new Set(kept.map((view) => view.name));
+        this.sessionViews = [...kept, ...[...changed.values()].filter((view) => !known.has(view.name))];
+        this.monitor();
+        this.publishSessions();
+        return;
+      }
+      case "sessions": {
         this.sessionViews = frame.sessions ?? [];
-        this.viewsAt = Date.now();
+        const at = Date.now();
+        this.viewsAt = new Map(this.sessionViews.map((view) => [view.name, at]));
         for (const { name } of frame.terminals ?? []) this.terminalNames.add(name);
         if (this.resync) this.reattach();
         this.monitor();
@@ -1395,6 +1417,7 @@ export class DaemonHost implements HostConnection {
         this.last.deadSeats = { type: "dead_seats", seats: toDeadSeats(frame.dead) };
         this.emit(this.last.deadSeats);
         return;
+      }
       case "pins":
         if (frame.id) this.pinWrites.delete(frame.id);
         this.last.pins = { type: "pins", pins: pinsFrom(frame.pins) };

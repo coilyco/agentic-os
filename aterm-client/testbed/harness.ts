@@ -61,9 +61,12 @@ export interface Bed {
   cols(seat: Seat): number;
 }
 
-export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions; wrapDefault: string }>({
+export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions; wrapDefault: string; buildStamp: boolean }>({
   // A journey sets it with test.use({ mockOptions: { images: true } }).
   mockOptions: [{}, { option: true }],
+  // The build stamp (COI-4028) is hidden at each compared screenshot, not by an init
+  // script, which throws before the document has a root (references/testbed.md).
+  buildStamp: [false, { option: true }],
   // Off: Auto folds a wide seat after its frame settles, so the frame would flap.
   wrapDefault: ["off", { option: true }],
   mock: async ({ mockOptions }, use) => {
@@ -74,7 +77,7 @@ export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions
   baseURL: async ({ mock }, use) => {
     await use(mock.url);
   },
-  bed: async ({ page, mock, wrapDefault }, use, info) => {
+  bed: async ({ page, mock, wrapDefault, buildStamp }, use, info) => {
     await page.addInitScript(
       (value) => {
         if (value !== "auto" && localStorage.getItem("aterm.terminal-wrap-default.v1") === null) {
@@ -117,7 +120,8 @@ export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions
         // ATERM_TESTBED_COMPARE=0 judges a fix's behavior and ignores how it now looks.
         if (options?.compare === false || process.env.ATERM_TESTBED_COMPARE === "0") return;
         // `hide` keeps a floating control out of the picture, as the baseline has it.
-        const hidden = (options?.hide ?? []).map((selector) => `${selector} { visibility: hidden !important }`).join("\n");
+        const hide = [...(options?.hide ?? []), ...(buildStamp ? [] : [".build-stamp"])];
+        const hidden = hide.map((selector) => `${selector} { visibility: hidden !important }`).join("\n");
         const sheet = hidden ? await page.addStyleTag({ content: hidden }) : undefined;
         try {
           await expect(page).toHaveScreenshot(file, { mask: options?.mask ?? [] });

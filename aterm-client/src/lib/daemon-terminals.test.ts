@@ -17,6 +17,9 @@ class StubSocket {
     this.sent.push(line);
   }
   close(): void {}
+  opened(): void {
+    for (const handler of this.handlers.get("open") ?? []) handler({});
+  }
   receive(frame: Record<string, unknown>): void {
     for (const handler of this.handlers.get("message") ?? []) handler({ data: JSON.stringify(frame) });
   }
@@ -228,5 +231,72 @@ describe("dead seats on the sessions frame", () => {
     socket.receive({ type: "error", id: again.id, code: 1, error: "no dead record matches" });
     expect(ofType(events, "seat_dismiss_refused")).toEqual([{ type: "seat_dismiss_refused", session: "eng-platform-gone-imp", text: "Not closed. no dead record matches" }]);
     host.close();
+  });
+});
+
+describe("roster deltas (COI-4030)", () => {
+  const seat = (name: string, extra: Record<string, unknown> = {}) => ({ name, role: "frontend-eng", identity: name, seat: "claude", ready: true, bracketed_paste: true, kai_drafting: false, pending: 0, ...extra });
+  const roster = (events: HostEvent[]) => (ofType(events, "sessions").at(-1) as Extract<HostEvent, { type: "sessions" }>).sessions;
+
+  it("asks for deltas on open, before the welcome, since a daemon without them ignores the field (COI-4033)", () => {
+    vi.stubGlobal("WebSocket", StubSocket);
+    const host = new DaemonHost("ws://stub");
+    StubSocket.last.opened();
+    const sent = StubSocket.last.sent.map((line) => JSON.parse(line));
+    expect(sent.map((frame) => frame.type)).toEqual(["hello", "subscribe", "roster"]);
+    expect(sent.find((frame) => frame.type === "subscribe" && frame.channel === "sessions")).toMatchObject({ delta: true });
+    host.close();
+  });
+
+  it("takes a whole roster from a daemon that ignored the ask for deltas", () => {
+    const { host, events, socket } = connect(["terminals"]);
+    socket.receive({ type: "sessions", sessions: [seat("a"), seat("b")] });
+    socket.receive({ type: "sessions", sessions: [seat("b")] });
+    expect(roster(events).map((each) => each.id)).toEqual(["b"]);
+    host.close();
+  });
+
+  it("upserts changed seats, drops removed ones, and a seat it left out keeps its own clock", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const { host, events, socket } = connect(["sessions-delta"]);
+    socket.receive({ type: "sessions", sessions: [seat("a", { state_seconds: 10 }), seat("b", { state_seconds: 20 })] });
+    expect(roster(events).map((each) => each.id)).toEqual(["a", "b"]);
+    expect(roster(events).find((each) => each.id === "a")?.stateSince).toBe(990_000);
+
+    vi.setSystemTime(1_060_000);
+    socket.receive({ type: "sessions_delta", sessions: [seat("b", { ready: false, state_seconds: 0 }), seat("c", { state_seconds: 5 })], removed: [], now: "2026-11-29T20:00:00Z" });
+    const after = roster(events);
+    expect(after.map((each) => each.id)).toEqual(["a", "b", "c"]);
+    expect(after.find((each) => each.id === "a")?.stateSince, "a was not in the delta, so its clock is unchanged").toBe(990_000);
+    expect(after.find((each) => each.id === "b")).toMatchObject({ state: "working", stateSince: 1_060_000 });
+    expect(after.find((each) => each.id === "c")?.stateSince).toBe(1_055_000);
+
+    socket.receive({ type: "sessions_delta", removed: ["a"], now: "2026-11-29T20:00:01Z" });
+    expect(roster(events).map((each) => each.id)).toEqual(["b", "c"]);
+    host.close();
+  });
+});
+
+describe("the link probe (COI-4030)", () => {
+  const probeAfterInput = (features: string[]) => {
+    vi.useFakeTimers();
+    const { host, socket } = connect(features);
+    socket.receive({ type: "sessions", sessions: [{ name: "s", role: "r", identity: "S", seat: "claude", ready: true, bracketed_paste: true, kai_drafting: false, pending: 0 }] });
+    socket.sent.length = 0;
+    host.input("s", "hi");
+    vi.advanceTimersByTime(10_000);
+    const kinds = socket.sent.map((line) => JSON.parse(line).type as string);
+    host.close();
+    return kinds;
+  };
+
+  it("asks with a ping when the daemon lists one, so a send does not pull the whole roster", () => {
+    expect(probeAfterInput(["ping"])).toContain("ping");
+    expect(probeAfterInput(["ping"])).not.toContain("list");
+  });
+
+  it("asks with list on a daemon without ping, as before", () => {
+    expect(probeAfterInput([])).toContain("list");
   });
 });

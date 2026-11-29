@@ -85,6 +85,9 @@ BUSY = SeatSpec("badnet-busy", "Busy")
 class Rig:
     """The throwaway daemon and its seats. Never the default socket, never the tailnet."""
 
+    # Extra seats that sit idle, so a roster's size can be measured at scale (COI-4030).
+    idle_seats = 0
+
     def __init__(self, aterm: Path, dist: Path):
         # A unix socket path is capped near 104 bytes, so this lives under /tmp.
         self.dir = Path(tempfile.mkdtemp(prefix="badnet-", dir="/tmp"))
@@ -155,6 +158,14 @@ class Rig:
                                    "seat": "claude", "argv": argv, "cwd": str(self.dir), "rows": 30, "cols": 100, "env": seat_env})
             if reply.get("type") != "spawned":
                 raise SystemExit(f"spawning {seat.session} failed: {reply}")
+        # An idle seat draws nothing, as an idle claude does, so only the roster grows.
+        for n in range(self.idle_seats):
+            name = f"badnet-idle-{n + 1}"
+            [reply] = self.frames({"type": "spawn", "id": name, "session": name, "role": "badnet", "identity": f"Idle {n + 1}",
+                                   "seat": "claude", "argv": ["/bin/sh", "-c", 'printf \'Try "\\r\\n\'; exec sleep 100000'],
+                                   "cwd": str(self.dir), "rows": 30, "cols": 100, "env": seat_env})
+            if reply.get("type") != "spawned":
+                raise SystemExit(f"spawning {name} failed: {reply}")
 
     @staticmethod
     def seed(path: Path, seat: SeatSpec) -> None:
@@ -171,7 +182,8 @@ class Rig:
 
     def stop(self) -> None:
         try:
-            self.frames(*({"type": "close", "id": s.session, "target": s.session, "force": True} for s in [*SEATS, BUSY]))
+            idle = [f"badnet-idle-{n + 1}" for n in range(self.idle_seats)]
+            self.frames(*({"type": "close", "id": name, "target": name, "force": True} for name in [*(s.session for s in [*SEATS, BUSY]), *idle]))
         except OSError:
             pass
         self.proc.terminate()
@@ -636,7 +648,9 @@ def main() -> int:
     parser.add_argument("--cap", type=float, default=150, help="seconds to wait for recovery with no touch before reloading by hand")
     parser.add_argument("--aterm", help="an aterm binary, else one is built from aterm/")
     parser.add_argument("--headed", action="store_true")
+    parser.add_argument("--idle-seats", type=int, default=0, help="extra idle seats, to measure a large roster (COI-4030)")
     args = parser.parse_args()
+    Rig.idle_seats = args.idle_seats
     dist = CLIENT / "dist"
     if not (dist / "index.html").exists():
         sys.exit("no built client at aterm-client/dist, run just aterm-client-build")
