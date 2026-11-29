@@ -2,7 +2,7 @@
 
 The app types with a key held in the phone's hardware, not a WebAuthn passkey (COI-2623). A page at `https://tauri.localhost` cannot assert for the `coilyco.dev` relying party, and WebView passkeys need a public Digital Asset Links file past the gate. The code is `aterm/daemon_devicekey.go` and `devicekey_attest.go`. The client half is [device-key.md](device-key.md).
 
-**Only Kai's terminal grants typing.** `aterm passkey enroll` mints the one-time code, and `aterm passkey revoke` forgets every passkey and device key. Both refuse inside a session. A code enrolls either credential, and a device key is stored beside the passkeys in `passkeys.json`.
+**Only Kai's terminal grants typing.** `treehouse passkey enroll` mints the one-time code, and `treehouse passkey revoke` forgets every passkey and device key. Both refuse inside a session. A code enrolls either credential, and a device key is stored beside the passkeys in `passkeys.json`.
 
 **Frames**, on a web connection, with every binary field base64url and no padding:
 

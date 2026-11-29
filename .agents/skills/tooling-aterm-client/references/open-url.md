@@ -2,11 +2,11 @@
 
 When a seat asks to open a page, the [host daemon](../../../../docs/aterm-daemon.md) hands the address to a client that can show it, labeled with the seat. With no such client the host's own browser opens, so nothing is lost (COI-3258). This page is the daemon half. The client half draws the page and is frontend-eng's.
 
-**`aterm open <url>` is the verb, and it is what a seat's `BROWSER`, `open` and `xdg-open` run.** One http or https address goes to the daemon. Anything else, a file, a folder, `open -a Safari`, two addresses, runs the host's opener with the arguments untouched. It is stamped by the seat's `ATERM_SESSION_TOKEN`, as `send` is, so outside a seat it just opens the native browser.
+**`treehouse open <url>` is the verb, and it is what a seat's `BROWSER`, `open` and `xdg-open` run.** One http or https address goes to the daemon. Anything else, a file, a folder, `open -a Safari`, two addresses, runs the host's opener with the arguments untouched. It is stamped by the seat's `ATERM_SESSION_TOKEN`, as `send` is, so outside a seat it just opens the native browser.
 
-**One image goes to the media view instead (COI-3900).** A single path or `file://` URL (host empty or `localhost`) naming a regular file whose bytes sniff as PNG, JPEG, GIF or WebP is sent as `media_show` with `focus: true`, the way `aterm show --focus` sends it ([media-daemon.md](media-daemon.md)). `delivered` of 0, no daemon, a daemon without `media-focus`, a path outside the seat's roots, or any refusal but `too_many` runs the native opener with the arguments untouched, so Preview opens. Video and other files keep the native path.
+**One image goes to the media view instead (COI-3900).** A single path or `file://` URL (host empty or `localhost`) naming a regular file whose bytes sniff as PNG, JPEG, GIF or WebP is sent as `media_show` with `focus: true`, the way `treehouse show --focus` sends it ([media-daemon.md](media-daemon.md)). `delivered` of 0, no daemon, a daemon without `media-focus`, a path outside the seat's roots, or any refusal but `too_many` runs the native opener with the arguments untouched, so Preview opens. Video and other files keep the native path.
 
-**Every seat launch is pointed at it by the daemon, not by the launcher.** At start the daemon writes `open` and `xdg-open` into `shims/` beside its socket (0700 directory, 0700 files, each `exec`s this binary's `aterm open`) and rewrites them at each start, so an upgraded binary's path replaces the old one. A seat's environment gets that directory first on `PATH` and `BROWSER=<shims>/open`, overriding any `BROWSER` the launch carried. A plain terminal is Kai's own shell and gets neither. A daemon that cannot write the shims logs it and leaves seats on their own browser.
+**Every seat launch is pointed at it by the daemon, not by the launcher.** At start the daemon writes `open` and `xdg-open` into `shims/` beside its socket (0700 directory, 0700 files, each `exec`s this binary's `treehouse open`) and rewrites them at each start, so an upgraded binary's path replaces the old one. A seat's environment gets that directory first on `PATH` and `BROWSER=<shims>/open`, overriding any `BROWSER` the launch carried. A plain terminal is Kai's own shell and gets neither. A daemon that cannot write the shims logs it and leaves seats on their own browser.
 
 **The frames.**
 * `subscribe` with `channel: "open_url"` is how a client says it can show an address. It answers `subscribed`. A client that does not subscribe is never counted, and a `sessions` subscriber is not one. The welcome feature is `open-url`.
@@ -35,7 +35,7 @@ Observed on 2026-11-04 against a private daemon on this build, with a fake clien
 
 * **A sign-in page never offers Show here.** Claude's `/oauth/authorize` on claude.ai and claude.com, `accounts.google.com`, GitHub's login, device and two-factor pages, and the build's Treehouse accounts origin get only **Open in browser**, in the app and in a browser tab alike, since Cloudflare's check never passes in the seat's streamed browser. `isSignInPage` in `sign-in-pages.ts` is the list.
 * **A seat's sign-in card takes over its own authorize page.** While COI-3679's card is up for a seat, an `open_url` for a Claude authorize page from that seat is no card, and one already waiting is cleared, since the card opens that page itself.
-* **The daemon half is unchanged.** `aterm open` still offers every address to subscribers, so the routing is the client's.
+* **The daemon half is unchanged.** `treehouse open` still offers every address to subscribers, so the routing is the client's.
 
 ## Who subscribes (COI-3559)
 

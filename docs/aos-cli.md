@@ -34,13 +34,13 @@ The portable CLI has an independent `aos-vMAJOR.MINOR.PATCH` clock inside the ag
 
 The promoted `release` branch drives `.github/workflows/aos-cli-release.yml`, whose path filter covers the shipped Go roots, AOSguard specs and bridges, the Specgen pin, the launch profiles stamped into the binaries, and release scripts, and manual dispatch against `release` is the retry path. A test derives the builder's inputs from `scripts/aos-release-build.sh` and fails when the filter omits one. The release job stages the embedded web client and tests the binary against it, computes the next CLI minor version without reading commit messages, cross-compiles and tag-stamps every native binary, packages each target bundle, renders checksums plus Homebrew and Scoop metadata, then creates the tag, the GitHub release and every asset, and commits the formula and manifest to `coilyco/homebrew-tap` and `coilyco/scoop-bucket`. The tag is created after the build, so a failed build leaves none behind. See [release.md](release.md) for the token and gate.
 
-Assets group `aos-*`, `aos-bundle-*`, `aoscompose-*`, `aosguard-*`, and `aterm-*` per target, with `SHA256SUMS`, `aos.rb`, and `aos.json` covering the version-aligned set. `aterm` reads its own [target list](../aterm/release-targets.txt), which has no Windows entry, so the Scoop manifest installs everything but it.
+Assets group `aos-*`, `aos-bundle-*`, `aoscompose-*`, `aosguard-*`, and `aterm-*` per target, with `SHA256SUMS`, `aos.rb`, and `aos.json` covering the version-aligned set. `treehouse` reads its own [target list](../aterm/release-targets.txt), which has no Windows entry, so the Scoop manifest installs everything but it.
 
 ## Install
 
 Homebrew on macOS or Linux taps `coilyco/tap` (github.com/coilyco/homebrew-tap), Scoop on Windows adds `https://github.com/coilyco/scoop-bucket`. Exact commands are in [the README](../README.md).
 
-Both put `aos`, `aoscompose`, `aoscomposed`, `aosguard`, and `aterm` on `PATH`. `aoscomposed` aliases `aoscompose`, `aosguard` carries the operator CLI and Actions bridge, and `aterm` is the [branded session launcher](aterm.md).
+Both put `aos`, `aoscompose`, `aoscomposed`, `aosguard`, and `treehouse` on `PATH`. `aoscomposed` aliases `aoscompose`, `aosguard` carries the operator CLI and Actions bridge, and `treehouse` is the [branded session launcher](aterm.md).
 
 Publication mints one coilyco-ops App token per run from the `COILYCO_OPS_APP_ID` and `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` Actions secrets, scoped to this repo, the tap, and the bucket.
 
@@ -62,8 +62,8 @@ The Forgejo-era PATs were never copied to GitHub. A secret with no GitHub source
 
 ## Local validation
 
-`just aos-release-build` creates the binaries and `SHA256SUMS`. With `AOS_RELEASE_VERSION` set, `aos-release-package` renders local metadata and `aos-release-check` verifies checksums, versions, `--help`, an `aterm --dry-run` against roster and overlay fixtures, and that `aterm` refuses an off-roster role. The ordinary Go tests and pre-commit verbs remain the release gate.
+`just aos-release-build` creates the binaries and `SHA256SUMS`. With `AOS_RELEASE_VERSION` set, `aos-release-package` renders local metadata and `aos-release-check` verifies checksums, versions, `--help`, an `treehouse --dry-run` against roster and overlay fixtures, and that `treehouse` refuses an off-roster role. The ordinary Go tests and pre-commit verbs remain the release gate.
 
-## Signed macOS aterm
+## Signed macOS treehouse
 
-**The macOS `aterm` ships as a signed `Treehouse.app`, so its privacy grants survive an upgrade (COI-50).** macOS keys a bare executable's grant by path, and the Homebrew path carries the version. A bundle is keyed by identifier (`dev.coilyco.treehouse`), and a certificate signature stores identifier plus certificate where ad-hoc pins the build. `scripts/aterm-sign-darwin.sh` signs on the Linux release job with the pinned `rcodesign` (`scripts/ci/install-rcodesign.sh`), using `TREEHOUSE_CODESIGN_CERT_PEM` and `_KEY_PEM` synced from SSM `/coilysiren/codesign/aterm-cert` and `aterm-key`, and fails closed without them. The formula installs `aterm-darwin-arm64.app.tar.gz` and links `bin/aterm` into it. The release check reads the archive back, since `rcodesign` exits 0 for a bundle whose executable it never found. Rotating the certificate expires every grant. After two releases `codesign -d -r-` shows the same requirement with different `CDHash` values.
+**The macOS `treehouse` ships as a signed `Treehouse.app`, so its privacy grants survive an upgrade (COI-50).** macOS keys a bare executable's grant by path, and the Homebrew path carries the version. A bundle is keyed by identifier (`dev.coilyco.treehouse`), and a certificate signature stores identifier plus certificate where ad-hoc pins the build. `scripts/aterm-sign-darwin.sh` signs on the Linux release job with the pinned `rcodesign` (`scripts/ci/install-rcodesign.sh`), using `TREEHOUSE_CODESIGN_CERT_PEM` and `_KEY_PEM` synced from SSM `/coilysiren/codesign/aterm-cert` and `aterm-key`, and fails closed without them. The formula installs `aterm-darwin-arm64.app.tar.gz` and links `bin/aterm` into it. The release check reads the archive back, since `rcodesign` exits 0 for a bundle whose executable it never found. Rotating the certificate expires every grant. After two releases `codesign -d -r-` shows the same requirement with different `CDHash` values.

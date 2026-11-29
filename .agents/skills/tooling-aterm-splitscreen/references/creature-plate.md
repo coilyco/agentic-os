@@ -7,14 +7,14 @@ Recomposing the plate moves it into the surviving pane.
 
 ## Read the current one
 
-`aterm pane off` does not read it at all: it re-derives the plate from the role
+`treehouse pane off` does not read it at all: it re-derives the plate from the role
 in the window's own session card, which is why it still restores after the
 process that changed the background is gone. Everything below is the fallback
-for a window aterm did not open.
+for a window treehouse did not open.
 
 There is no getter. The remote-control API has `set-background-image` and no
 matching read, `ls` reports only `background_opacity`, and `get-colors` returns
-palette entries. The launch arguments are the read path, because aterm passes
+palette entries. The launch arguments are the read path, because treehouse passes
 the plate as an override:
 
 ```
@@ -56,5 +56,5 @@ kitty @ --to "$KITTY_LISTEN_ON" set-background-image --layout cscaled "$ORIGINAL
 ```
 
 Never `--configured`, which rewrites what new windows inherit. Never overwrite
-the file under `~/Library/Caches/aterm/creature`, which aterm owns and names by
+the file under `~/Library/Caches/aterm/creature`, which treehouse owns and names by
 art and geometry together. Write the recomposed plate somewhere else.

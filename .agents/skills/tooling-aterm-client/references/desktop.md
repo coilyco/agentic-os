@@ -10,8 +10,8 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 
 `src-tauri/src/desktop.rs` runs before the window exists.
 
-* **It waits up to 30 seconds for the daemon**, since the daemon LaunchAgent and a Login Item start together, then asks `aterm agents --json` for a live `prod-director`.
-* **It opens one headless when there is none**, with `aterm --headless prod-director`. A live director is never duplicated.
+* **It waits up to 30 seconds for the daemon**, since the daemon LaunchAgent and a Login Item start together, then asks `treehouse agents --json` for a live `prod-director`.
+* **It opens one headless when there is none**, with `treehouse --headless prod-director`. A live director is never duplicated.
 * **It opens the window and injects nothing.** The client names its own host at build time. `treehouse-mac.sh` builds it with `VITE_ATERM_LOCAL_HOST=ws://127.0.0.1:7419/` and `VITE_ATERM_LOCAL_LABEL="this Mac"`, so an empty profile lists `this Mac` first, writes nothing to storage, and rests on that host's seat overview and not on the director's terminal (COI-3518, COI-3476). The director is still kept live for the overview to list.
 * **A person's own choices win.** A stored host list is theirs, even an empty one, so a removed `this Mac` stays removed. A last-open host beats the build's, and a profile an older build seeded lists the host once. Only an app build reads the setting, and Android names none.
 * **There is no open-this-role setting.** The overview replaced it, since no launch opens a seat (COI-3518).

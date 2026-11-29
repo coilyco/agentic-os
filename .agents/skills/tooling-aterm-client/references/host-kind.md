@@ -12,7 +12,7 @@ A host's display name is a separate fact, kept by Treehouse accounts: [host name
 
 **A host never told its kind is `personal`.** The daemon keeps the kind in `host.json` beside the session ledger (`~/.local/state/aterm/host.json`, or beside `ATERM_STATE_DIR`). A missing, unreadable or unknown file reads as `personal` and logs why. No host name is special. A server is durable only because someone set it.
 
-**Setting it.** `aterm host kind` prints the kind, and `aterm host kind durable` sets it, over the local socket. A client sends `host_kind` with a `host_kind` member to set it and without one to read it, and gets a `host_kind` reply with the kind now held. A change from a websocket is judged as typing is, so a locked tailnet or brokered device gets `passkey_required`, and a browser a seat started gets `session_descendant`. The file is written before the change is reported, so a kind that did not persist is never shown.
+**Setting it.** `treehouse host kind` prints the kind, and `treehouse host kind durable` sets it, over the local socket. A client sends `host_kind` with a `host_kind` member to set it and without one to read it, and gets a `host_kind` reply with the kind now held. A change from a websocket is judged as typing is, so a locked tailnet or brokered device gets `passkey_required`, and a browser a seat started gets `session_descendant`. The file is written before the change is reported, so a kind that did not persist is never shown.
 
 **Reporting it.** Every `welcome` carries `host_kind` and the feature `host-kind`. Each change pushes a `host_kind` frame with no `id` to every `sessions` subscriber. Each `hosts` entry carries the peer's `host_kind` from its welcome, absent from a daemon that predates it.
 

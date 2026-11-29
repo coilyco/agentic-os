@@ -1,14 +1,14 @@
-# aterm GitHub token and git credential helper
+# treehouse GitHub token and git credential helper
 
-A seat pushes to coilyco repos as the coilyco-ops GitHub App, not as Kai's host login. The daemon holds the App key, so a seat never does. Source: `aterm/github_token.go` and `aterm/git_credential.go`. The daemon is described in [the aterm host daemon](../../../../docs/aterm-daemon.md).
+A seat pushes to coilyco repos as the coilyco-ops GitHub App, not as Kai's host login. The daemon holds the App key, so a seat never does. Source: `aterm/github_token.go` and `aterm/git_credential.go`. The daemon is described in [the treehouse host daemon](../../../../docs/aterm-daemon.md).
 
 ## What a seat can run
 
-**`aterm github-token --repo OWNER/REPO`** prints one installation token for that repo and nothing else. The daemon mints it from the App id and key in SSM, using its own AWS access. Only a live seat's own session token may ask, and a browser client never may. Only the `coilyco` owner is minted for.
+**`treehouse github-token --repo OWNER/REPO`** prints one installation token for that repo and nothing else. The daemon mints it from the App id and key in SSM, using its own AWS access. Only a live seat's own session token may ask, and a browser client never may. Only the `coilyco` owner is minted for.
 
 **`--workflows` adds `workflows=write`**, which a push that changes `.github/workflows` needs. GitHub refuses that push on `contents=write` alone.
 
-**`aterm git-credential <get|store|erase>`** is a git credential helper. On `get` for `https://github.com/coilyco/<repo>` it asks the daemon for a token with workflows and prints `username=x-access-token` and the password. `store` and `erase` do nothing, since a token lives an hour. Any other host, owner or protocol gets no answer, so git asks the next helper.
+**`treehouse git-credential <get|store|erase>`** is a git credential helper. On `get` for `https://github.com/coilyco/<repo>` it asks the daemon for a token with workflows and prints `username=x-access-token` and the password. `store` and `erase` do nothing, since a token lives an hour. Any other host, owner or protocol gets no answer, so git asks the next helper.
 
 ## Granted wide, minted narrow
 
@@ -24,7 +24,7 @@ Git sends the repo path to a helper only with `useHttpPath`, so scope both to th
 [credential "https://github.com/coilyco"]
 	useHttpPath = true
 	helper =
-	helper = !aterm git-credential
+	helper = !treehouse git-credential
 	helper = !gh auth git-credential
 ```
 

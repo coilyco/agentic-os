@@ -11,8 +11,8 @@ Kai found Treehouse exhausting on a spotty outdoor link (COI-3962). `just aterm-
 
 ## What runs
 
-* **A throwaway daemon** - the `aterm` built from `aterm/`, on its own socket under `/tmp/badnet-*`, its own state directory, home and loopback port, `--tailnet-port ""`, serving `aterm-client/dist`. Nothing reaches the default socket or Kai's seats, and it ends every session when it stops.
-* **Three fixture seats** - Alpha and Beta run `badnet_seat.py`, which stands in for claude: bracketed paste on, a pasted image path recorded as `[Image #N]` as claude records it, one prompt and one reply per message in a claude-shaped transcript, and a received log the harness counts. Cards runs `aterm ask` in a loop and logs each pick. An idle seat draws nothing, as an idle claude does, since output reads as busy to the client.
+* **A throwaway daemon** - the `treehouse` built from `aterm/`, on its own socket under `/tmp/badnet-*`, its own state directory, home and loopback port, `--tailnet-port ""`, serving `aterm-client/dist`. Nothing reaches the default socket or Kai's seats, and it ends every session when it stops.
+* **Three fixture seats** - Alpha and Beta run `badnet_seat.py`, which stands in for claude: bracketed paste on, a pasted image path recorded as `[Image #N]` as claude records it, one prompt and one reply per message in a claude-shaped transcript, and a received log the harness counts. Cards runs `treehouse ask` in a loop and logs each pick. An idle seat draws nothing, as an idle claude does, since output reads as busy to the client.
 * **The link** - `badnet_link.py`, a loopback relay between the browser and the daemon. macOS shapes traffic only as root, so it works on writes, not packets, and models what TCP shows an app.
   * **Latency and jitter** each way, in order.
   * **Loss** as the retransmit timer it costs: a write of n segments loses one with probability 1-(1-p)^n, waits a timer (at least 200 ms, more on a slow link), and a lost retransmit doubles it. A quiet interactive flow has no duplicate acks behind a loss, so the timer is the cost.

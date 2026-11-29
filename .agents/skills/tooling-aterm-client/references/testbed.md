@@ -1,6 +1,6 @@
-# The aterm client test bed
+# The treehouse client test bed
 
-Seats drive the real aterm client in a browser against a mock daemon, at desktop and phone sizes, so a quirk shows up on a screenshot before Kai has to report it. It lives in `aterm-client/testbed/` and needs no live seat and no phone.
+Seats drive the real treehouse client in a browser against a mock daemon, at desktop and phone sizes, so a quirk shows up on a screenshot before Kai has to report it. It lives in `aterm-client/testbed/` and needs no live seat and no phone.
 
 ## Run it
 
