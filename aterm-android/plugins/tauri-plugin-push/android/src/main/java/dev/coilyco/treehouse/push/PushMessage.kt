@@ -9,10 +9,13 @@ data class PushMessage(
     val title: String,
     val body: String,
     val quiet: Boolean,
+    // An enrollment or approval may be a key the owner did not add: shown in front too.
+    val alarm: Boolean,
 ) {
     companion object {
         // A seat kind names its seat. `reachable` names only the machine.
         private val SEAT_KINDS = setOf("prompt", "ask", "done")
+        private val ALARM_KINDS = setOf("enroll", "approval")
         const val FALLBACK_TITLE = "Treehouse"
 
         /** Null for a message missing what a tap needs, which is dropped unshown. */
@@ -30,6 +33,7 @@ data class PushMessage(
                 title = data["title"]?.takeIf { it.isNotBlank() } ?: FALLBACK_TITLE,
                 body = data["body"].orEmpty(),
                 quiet = kind == "done",
+                alarm = kind in ALARM_KINDS,
             )
         }
     }
