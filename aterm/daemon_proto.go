@@ -210,6 +210,10 @@ type frame struct {
 	// ExpiresIn the seconds it outlives a dropped connection. See daemon_resume.go.
 	Resume    string `json:"resume,omitempty"`
 	ExpiresIn int    `json:"expires_in,omitempty"`
+	// passkey_check names the parameter a publish would write, and passkey_checked answers
+	// with each gate. See passkey_check.go.
+	PasskeysSSM   string         `json:"passkeys_ssm,omitempty"`
+	PasskeyChecks []passkeyCheck `json:"passkey_checks,omitempty"`
 	// Unlock rides the welcome of a brokered channel only, and UnlockToken is the accounts
 	// token an unlock frame presents. Token stays a seat's session token.
 	Unlock      *unlockOffer    `json:"unlock,omitempty"`
@@ -593,23 +597,29 @@ func dialDaemon(start bool) (*conn, error) {
 		return nil, dialFailure(socket, err)
 	}
 	c := newConn(raw)
-	if err := c.write(frame{Type: "hello", Format: daemonFormat, Version: version}); err != nil {
+	if err := c.greet(); err != nil {
 		_ = c.Close()
 		return nil, err
 	}
+	return c, nil
+}
+
+// greet exchanges hellos and keeps what the welcome says the daemon is.
+func (c *conn) greet() error {
+	if err := c.write(frame{Type: "hello", Format: daemonFormat, Version: version}); err != nil {
+		return err
+	}
 	reply, err := c.read()
 	if err != nil {
-		_ = c.Close()
-		return nil, fmt.Errorf("the aterm daemon did not answer its hello: %w", err)
+		return fmt.Errorf("the aterm daemon did not answer its hello: %w", err)
 	}
 	if reply.Type != "welcome" || reply.Format != daemonFormat {
-		_ = c.Close()
-		return nil, fmt.Errorf("the aterm daemon speaks %q, this aterm speaks %s: %s",
+		return fmt.Errorf("the aterm daemon speaks %q, this aterm speaks %s: %s",
 			reply.Format, daemonFormat, reply.Error)
 	}
 	c.features = reply.Features
 	c.peerVersion = reply.Version
-	return c, nil
+	return nil
 }
 
 // daemonStartArgs are extra flags for a daemon a client starts, which a test

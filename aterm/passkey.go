@@ -119,10 +119,19 @@ func (s *passkeyStore) save() error {
 	return os.Rename(temp, s.path)
 }
 
+// primary refuses on a store that follows another daemon's, the one gate every
+// change to who can type passes, and the one `passkey check` reports. COI-4003
+func (s *passkeyStore) primary() error {
+	if s.follow != "" {
+		return errFollowing
+	}
+	return nil
+}
+
 // mintCode issues the one live enrollment code, replacing any earlier one.
 func (s *passkeyStore) mintCode() (string, time.Duration, error) {
-	if s.follow != "" {
-		return "", 0, errFollowing
+	if err := s.primary(); err != nil {
+		return "", 0, err
 	}
 	random := make([]byte, 8)
 	if _, err := rand.Read(random); err != nil {
@@ -163,8 +172,8 @@ func (s *passkeyStore) spendCode(given string) error {
 func (s *passkeyStore) beginEnroll() (*protocol.CredentialCreation, *webauthn.SessionData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.follow != "" {
-		return nil, nil, errFollowing
+	if err := s.primary(); err != nil {
+		return nil, nil, err
 	}
 	if len(s.user.ID) == 0 {
 		s.user.ID = make([]byte, 64)

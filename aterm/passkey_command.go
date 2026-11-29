@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/urfave/cli/v3"
@@ -18,6 +17,7 @@ func newPasskeyCommand() *cli.Command {
 			"from the Android app. One code enrolls either, and revoke forgets both. Both verbs refuse\n" +
 			"from inside a session, since only Kai's own terminal may change who can type.",
 		Commands: []*cli.Command{
+			newPasskeyCheckCommand(),
 			{
 				Name:  "enroll",
 				Usage: "print a one-time code that lets one device enroll a passkey, then publish it for replicas",
@@ -90,9 +90,8 @@ func passkeyAdmin(kind string) (frame, error) {
 		return frame{}, withExit(exitMissing, err)
 	}
 	defer c.Close()
-	if !slices.Contains(c.features, passkeyFeature) {
-		return frame{}, fmt.Errorf("the running aterm daemon predates passkeys. " +
-			"It restarts on the upgraded binary after five idle minutes")
+	if err := requirePasskeyFeature(c.features); err != nil {
+		return frame{}, err
 	}
 	reply, err := c.request(frame{Type: kind})
 	if err != nil && reply.Code != 0 {

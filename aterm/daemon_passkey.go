@@ -29,6 +29,8 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 	switch message.Type {
 	case "passkey_mint", "passkey_revoke":
 		return u.passkeyAdmin(cl, message)
+	case "passkey_check":
+		return u.passkeyCheck(cl, message)
 	}
 	if !cl.web {
 		return withExit(exitUsage, errors.New("a passkey is enrolled and asserted from a browser"))
@@ -91,20 +93,62 @@ func (u *localUsers) openCeremony(cl *client, message frame, kind, reply string,
 	return cl.c.write(frame{Type: reply, ID: message.ID, Options: encoded})
 }
 
-func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
+// passkeyGate is one refusal passkey_mint can return before a code exists. finding
+// marks a refusal that is about this caller rather than the host.
+type passkeyGate struct {
+	name    string
+	check   func() error
+	finding func(err error) bool
+}
+
+// mintGates are mint's refusals in the order mint meets them. passkey_check runs the
+// same list, so the dry run cannot pass a gate the real mint refuses. COI-4003
+func (u *localUsers) mintGates(cl *client) []passkeyGate {
+	return []passkeyGate{
+		{name: "caller", check: func() error { return u.adminCaller(cl) }, finding: func(err error) bool {
+			// A browser or a seat is refused as itself, and Kai's terminal is neither.
+			return cl.web || reasonFor(err) == reasonSessionDescendant
+		}},
+		{name: "primary", check: u.passkeys.primary, finding: func(error) bool { return false }},
+	}
+}
+
+func (u *localUsers) adminCaller(cl *client) error {
 	if cl.web {
 		return withExit(exitUsage, errors.New("a passkey is minted and revoked from a terminal, not a browser"))
 	}
-	if err := u.host.typingRefusal(cl, "a process inside an aterm session cannot mint or revoke a passkey, use a terminal of your own"); err != nil {
-		return err
+	return u.host.typingRefusal(cl, "a process inside an aterm session cannot mint or revoke a passkey, use a terminal of your own")
+}
+
+// passkeyCheck answers passkey_check with every gate's result, minting nothing.
+func (u *localUsers) passkeyCheck(cl *client, message frame) error {
+	var checks []passkeyCheck
+	for _, gate := range u.mintGates(cl) {
+		checks = append(checks, gateResult(gate.name, gate.check(), gate.finding))
 	}
+	if message.PasskeysSSM != "" {
+		detail, err := publishReady(message.PasskeysSSM)
+		checks = append(checks, publishResult(detail, err))
+	}
+	return cl.c.write(frame{Type: "passkey_checked", ID: message.ID, PasskeyChecks: checks})
+}
+
+func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
 	if message.Type == "passkey_revoke" {
+		if err := u.adminCaller(cl); err != nil {
+			return err
+		}
 		if err := u.passkeys.revoke(); err != nil {
 			return err
 		}
 		u.resume.clear()
 		u.host.logf("every passkey was revoked")
 		return cl.c.write(frame{Type: "passkey_revoked", ID: message.ID})
+	}
+	for _, gate := range u.mintGates(cl) {
+		if err := gate.check(); err != nil {
+			return err
+		}
 	}
 	code, ttl, err := u.passkeys.mintCode()
 	if err != nil {
