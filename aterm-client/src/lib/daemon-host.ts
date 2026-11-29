@@ -1745,8 +1745,9 @@ function recordState(event: HostEvent): void {
   else if (event.type === "input_unconfirmed") recordConn({ at, event: "state", state: "input unconfirmed" });
 }
 
-/** One round trip to learn whether a daemon answers and how many sessions it holds. */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = 2000, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
+/** One round trip to learn whether a daemon answers and how many sessions it holds.
+ * It gets the dial's budget: at 1s latency the round trip takes over 4s (COI-3989). */
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
