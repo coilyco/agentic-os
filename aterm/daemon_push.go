@@ -317,19 +317,27 @@ func (u *localUsers) pushWaiting(payload pushPayload) {
 	if !u.push.enabled() {
 		return
 	}
+	u.pushFanOut(payload, nil)
+}
+
+// pushFanOut sends to every subscription in the background and hands done the count
+// that took it. It reports false when there was nothing to send to.
+func (u *localUsers) pushFanOut(payload pushPayload, done func(accepted, tried int)) bool {
 	subs := u.push.store.list()
 	if len(subs) == 0 {
-		return
+		return false
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		return
+		return false
 	}
 	go func() {
 		defer u.host.guard("push send")
 		ctx, cancel := context.WithTimeout(context.Background(), pushSendTimeout)
 		defer cancel()
 		var wg sync.WaitGroup
+		var mu sync.Mutex
+		accepted := 0
 		for _, sub := range subs {
 			wg.Add(1)
 			go func() {
@@ -344,11 +352,43 @@ func (u *localUsers) pushWaiting(payload pushPayload) {
 					_ = u.push.store.remove(sub.Endpoint)
 				case status < 200 || status > 299:
 					u.host.logf("a push service answered %d", status)
+				default:
+					mu.Lock()
+					accepted++
+					mu.Unlock()
 				}
 			}()
 		}
 		wg.Wait()
+		if done != nil {
+			done(accepted, len(subs))
+		}
 	}()
+	return true
+}
+
+// notifyEnrollment pushes to every subscription, past mayPing, and logs the outcome.
+// It never carries the code. COI-4007, references/web-push.md
+func (u *localUsers) notifyEnrollment(event string) {
+	host := cmp.Or(u.name, hostName())
+	at := time.Now().UTC()
+	if !u.push.enabled() {
+		u.host.logf("no enrollment push for %q: this daemon has no VAPID key", event)
+		return
+	}
+	payload := pushPayload{
+		Kind:  "enroll",
+		Title: host + ": " + event,
+		Body:  fmt.Sprintf("%s on %s at %s. If it was not you, run `aterm passkey revoke` there.", event, host, at.Format("15:04:05Z")),
+		// A tag of its own, so a second event never replaces the first in the tray.
+		Tag: fmt.Sprintf("aterm-enroll-%d", at.UnixNano()),
+	}
+	sent := u.pushFanOut(payload, func(accepted, tried int) {
+		u.host.logf("enrollment push for %q: %d of %d push services took it", event, accepted, tried)
+	})
+	if !sent {
+		u.host.logf("no enrollment push for %q: no browser is subscribed", event)
+	}
 }
 
 // newVAPIDCommand is `aterm vapid`: make the key the daemon signs push with.

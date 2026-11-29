@@ -87,6 +87,8 @@ type localUsers struct {
 	brokered *brokeredGate
 	// brokerEvent tells the broker a seat is waiting, nil when the brokered path is off.
 	brokerEvent func(waitEvent)
+	// name labels this host in an enrollment push: the Treehouse name, else the host name.
+	name string
 }
 
 // newLocalUsers is the unconfigured state a daemon starts in: no stored
@@ -99,6 +101,7 @@ func newLocalUsers(host userHost) *localUsers {
 // the options. A store that will not load leaves its feature off, as before.
 func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 	u := newLocalUsers(host)
+	u.name = options.Treehouse.Name
 	var err error
 	if options.PasskeysFrom != "" {
 		from := options.PasskeysFrom

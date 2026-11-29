@@ -213,6 +213,7 @@ func (u *localUsers) finishDeviceEnroll(store *passkeyStore, ceremony *deviceCer
 		return "", err
 	}
 	u.host.logf("a remote device enrolled a device key (%s)", level)
+	u.notifyEnrollment("a device key was added")
 	return keyID, nil
 }
 
