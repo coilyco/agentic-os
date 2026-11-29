@@ -88,8 +88,8 @@ const windowsOf = () => self.clients.matchAll({ type: "window", includeUncontrol
 async function showPush(event) {
   const note = readPush(event.data);
   const watched = (await windowsOf()).some((client) => client.visibilityState === "visible" && client.focused);
-  // An enrollment notice may be a key Kai did not add, so it always alerts and stays.
-  const alarm = note.kind === "enroll";
+  // An enrollment or approval may be a key Kai did not add, so it alerts and stays.
+  const alarm = note.kind === "enroll" || note.kind === "approval";
   const quiet = !alarm && (watched || note.kind === "done");
   await self.registration.showNotification(note.title, {
     body: note.body,
