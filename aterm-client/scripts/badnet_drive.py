@@ -177,9 +177,17 @@ class Wire:
 
     def __init__(self, page: Page):
         self.frames: dict[str, list[int]] = {}
+        # Each socket's open and close, in seconds since the page opened.
+        self.sockets: list[str] = []
+        self.t0 = time.monotonic()
         page.on("websocket", self._socket)
 
     def _socket(self, ws) -> None:
+        self.count = opened = getattr(self, "count", 0) + 1
+        self.sockets.append(f"{time.monotonic() - self.t0:.1f}s open #{opened}")
+        ws.on("close", lambda _: self.sockets.append(f"{time.monotonic() - self.t0:.1f}s close #{opened}"))
+        ws.on("socketerror", lambda err: self.sockets.append(f"{time.monotonic() - self.t0:.1f}s error #{opened} {err}"))
+
         def received(payload):
             size = len(payload)
             try:
@@ -227,15 +235,22 @@ class Journeys:
         c = self.link.snapshot()
         return self.wire.mark(), (c.down, c.up), time.monotonic()
 
-    def usable(self) -> bool:
-        """The open seat reads as connected: no reconnect words, a composer that takes input."""
+    def connected(self) -> bool:
+        """The page reads as connected: no reconnect words outside the transcript, and a composer
+        that takes input. The transcript's own stale badge is `fresh`."""
         return self.page.evaluate(
             f"""() => {{
-              const broken = {BROKEN}.test(document.body.innerText);
+              const text = document.body.innerText.replace(document.querySelector('.transcript')?.innerText ?? '', '');
               const field = document.querySelector('#composer-input');
-              return !broken && !!field && !field.disabled && !field.readOnly;
+              return !{BROKEN}.test(text) && !!field && !field.disabled && !field.readOnly;
             }}"""
         )
+
+    def fresh(self) -> bool:
+        return self.page.locator('.transcript[data-phase="stale"]').count() == 0
+
+    def usable(self) -> bool:
+        return self.connected() and self.fresh()
 
     def wait(self, check, timeout: float) -> float | None:
         start = time.monotonic()
@@ -351,7 +366,7 @@ class Journeys:
         draft = self.page.locator("#composer-input").input_value() if self.page.locator("#composer-input").count() else ""
         shown = self.text()
         self.record(
-            journey, got is not None and len(taken) == 1 and "unsent" not in self.states[states0:], got, mark, b0,
+            journey, got is not None and len(taken) == 1 and "unsent" not in self.states[states0:] and FALSE_UNSENT not in shown, got, mark, b0,
             seat_received=len(taken), duplicated=len(taken) > 1, lost=got is None,
             settled_seconds=None if settled_at is None or got is None else round(got + settled_at, 2),
             false_states=self.states[states0:], unsent_now=FALSE_UNSENT in shown,
@@ -390,6 +405,9 @@ class Journeys:
     def drop_and_recover(self, kind: str, seconds: int, cap: float) -> None:
         """The link goes, a message is tried meanwhile, the link comes back, and nothing is touched."""
         mark, b0, _ = self.begin()
+        sockets0 = len(self.wire.sockets)
+        self.wire.sockets.append(f"{time.monotonic() - self.wire.t0:.1f}s link {kind} starts")
+        dropped = time.monotonic()
         if kind.startswith("switch"):
             self.link.switch(reset=kind == "switch-reset")
         else:
@@ -403,29 +421,40 @@ class Journeys:
             self.page.locator("form.composer button.primary").click(timeout=5000)
         time.sleep(1)
         during = self.text()
-        noticed = self.wait(lambda: not self.usable(), max(0.0, seconds - 3) + 30)
+        # A switch has no end: the old path is gone at once, a new one up in seconds.
+        until = dropped + (seconds if seconds else 40)
+        noticed = self.wait(lambda: not self.usable(), max(0.0, until - time.monotonic()))
+        noticed = None if noticed is None else round(time.monotonic() - dropped, 2)
+        time.sleep(max(0.0, until - time.monotonic()))
         if not kind.startswith("switch"):
-            time.sleep(max(0.0, seconds - 3))
             self.link.restore()
+            self.wire.sockets.append(f"{time.monotonic() - self.wire.t0:.1f}s link back")
         up = time.monotonic()
         back = self.wait(self.usable, cap)
-        reloaded = None
+        connected_at = self.wait(self.connected, 0.5)
+        reloaded, stuck = None, None
         if back is None:
+            self.page.screenshot(path=str(OUT / f"stuck-{self.viewport}-{self.condition}.png"))
+            stuck = [line for line in self.text().splitlines() if line.strip()][-12:]
             t = time.monotonic()
             self.page.reload(timeout=60000)
             self.switch_to("Alpha")
             reloaded = self.wait(self.usable, 60)
             reloaded = None if reloaded is None else round(time.monotonic() - t, 2)
-        time.sleep(3)
+            self.watch_false_unsent()
+        # Held bytes land at the sender's next retransmit, seconds after the link is back.
+        looked = time.monotonic() - up
+        arrived = self.wait(lambda: any(words in r["text"] for r in self.rig.received(SEATS[0])[before:]), 45)
         taken = [r for r in self.rig.received(SEATS[0])[before:] if words in r["text"]]
         draft = self.page.locator("#composer-input").input_value() if self.page.locator("#composer-input").count() else ""
         self.record(
             f"recover-{kind}", back is not None, back, mark, b0,
-            outage_seconds=seconds, broken_shown_after=None if noticed is None else round(noticed + 3, 2),
-            needs_hand_reload=back is None, usable_after_reload=reloaded,
-            send_during_drop={"seat_received": len(taken), "not_sent_notice": "Not sent" in during, "draft_kept": words in draft,
+            outage_seconds=seconds, broken_shown_after=noticed,
+            needs_hand_reload=back is None, usable_after_reload=reloaded, stuck_screen=stuck,
+            sockets=self.wire.sockets[sockets0:],
+            send_during_drop={"seat_received": len(taken), "arrived_after_back": None if arrived is None else round(looked + arrived, 1), "not_sent_notice": "Not sent" in during, "draft_kept": words in draft,
                               "silently_lost": not taken and words not in draft and "Not sent" not in during},
-            since_link_up=None if back is None else round(time.monotonic() - up - 3, 2),
+            connected_now=connected_at is not None, transcript_stale_now=not self.fresh() if back is None else False,
         )
 
 
