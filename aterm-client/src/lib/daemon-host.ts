@@ -319,7 +319,6 @@ const OPEN_URL_FEATURE = "open-url";
 
 /** `welcome.features` names this when the daemon answers `feedback` (COI-3345). */
 const FEEDBACK_FEATURE = "feedback";
-const SESSIONS_DELTA_FEATURE = "sessions-delta";
 const PING_FEATURE = "ping";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
@@ -642,7 +641,12 @@ export class DaemonHost implements HostConnection {
     const openedAt = this.dialStartedAt;
     trackSocket(socket, "main", url, openedAt);
     // A socket this host has moved past must not speak for it.
-    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main" })));
+    socket.addEventListener("open", () => {
+      socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main" }));
+      // Sent behind the hello to save a slow link a round trip (COI-4033). Answered
+      // after the welcome. A daemon without deltas ignores the field.
+      for (const frame of [{ type: "subscribe", channel: "sessions", delta: true }, { type: "roster" }]) socket.send(JSON.stringify({ id: `c${++this.nextId}`, ...frame }));
+    });
     socket.addEventListener("message", (event) => {
       if (socket !== this.socket) return;
       this.lastHeard = Date.now();
@@ -1369,9 +1373,6 @@ export class DaemonHost implements HostConnection {
         const feedback = this.features.has(FEEDBACK_FEATURE);
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
-        // With deltas the daemon sends the whole roster once, then only changed seats.
-        this.request({ type: "subscribe", channel: "sessions", ...(this.features.has(SESSIONS_DELTA_FEATURE) ? { delta: true } : {}) });
-        this.request({ type: "roster" });
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
         // but the Android app takes it: no host's browser opens on a phone (COI-3559).
@@ -1817,14 +1818,19 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onK
     socket.addEventListener("close", (event) => {
       if (!settled || failed) recordClose(socket, "probe", url, openedAt, event);
     });
-    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" })));
+    // The list goes behind the hello: the daemon answers in order, and a slow link saves
+    // a round trip (COI-4033).
+    socket.addEventListener("open", () => {
+      socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" }));
+      socket.send(JSON.stringify({ type: "list", id: "probe" }));
+    });
     socket.addEventListener("error", () => finish(new Error("no answer")));
     socket.addEventListener("message", (event) => {
       const frame = JSON.parse(String(event.data)) as Frame;
       if (frame.type === "welcome") {
+        if (frame.error) finish(new Error(frame.error));
         // The welcome names the kind, so a host not attached still shows one.
-        if (!frame.error) onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
-        socket.send(JSON.stringify({ type: "list", id: "probe" }));
+        else onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
       } else if (frame.type === "sessions") finish(frame.sessions?.length ?? 0);
       else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
     });

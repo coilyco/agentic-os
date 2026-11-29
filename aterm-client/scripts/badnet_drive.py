@@ -205,30 +205,45 @@ class Result:
 
 
 class Wire:
-    """Websocket frames the page received, by type, from Chromium's own view of the socket."""
+    """Websocket frames the page received, by type, from Chromium's own view of the socket,
+    and a timeline of requests, sockets and frames, so a slow journey shows its round trips."""
 
     def __init__(self, page: Page):
         self.frames: dict[str, list[int]] = {}
         # Each socket's open and close, in seconds since the page opened.
         self.sockets: list[str] = []
+        self.timeline: list[tuple[float, str]] = []
         self.t0 = time.monotonic()
         page.on("websocket", self._socket)
+        page.on("request", lambda r: self.note(f"GET {r.url.split('/', 3)[-1][:60]}"))
+        page.on("requestfinished", lambda r: self.note(f"got {r.url.split('/', 3)[-1][:60]}"))
+
+    def note(self, what: str) -> None:
+        self.timeline.append((time.monotonic(), what))
+
+    def timeline_since(self, start: float) -> list[str]:
+        return [f"{at - start:6.2f}s {what}" for at, what in self.timeline if at >= start]
 
     def _socket(self, ws) -> None:
         self.count = opened = getattr(self, "count", 0) + 1
         self.sockets.append(f"{time.monotonic() - self.t0:.1f}s open #{opened}")
+        self.note(f"#{opened} open {ws.url.split('?')[0]}")
         ws.on("close", lambda _: self.sockets.append(f"{time.monotonic() - self.t0:.1f}s close #{opened}"))
         ws.on("socketerror", lambda err: self.sockets.append(f"{time.monotonic() - self.t0:.1f}s error #{opened} {err}"))
 
-        def received(payload):
-            size = len(payload)
+        def kind_of(payload) -> str:
             try:
-                kind = json.loads(payload).get("type", "?") if isinstance(payload, str) else "binary"
+                return json.loads(payload).get("type", "?") if isinstance(payload, str) else "binary"
             except ValueError:
-                kind = "?"
-            self.frames.setdefault(kind, []).append(size)
+                return "?"
+
+        def received(payload):
+            kind = kind_of(payload)
+            self.note(f"#{opened} <- {kind}")
+            self.frames.setdefault(kind, []).append(len(payload))
 
         ws.on("framereceived", received)
+        ws.on("framesent", lambda payload: self.note(f"#{opened} -> {kind_of(payload)}"))
 
     def mark(self) -> dict[str, tuple[int, int]]:
         return {k: (len(v), sum(v)) for k, v in self.frames.items()}
@@ -260,7 +275,7 @@ class Journeys:
             detail["known"] = KNOWN[journey]
         result = Result(self.viewport, self.condition, journey, ok, None if seconds is None else round(seconds, 2), detail)
         self.results.append(result)
-        print(f"  {self.viewport:8} {self.condition:13} {journey:22} {'ok ' if ok else 'BAD'} {result.seconds}s {json.dumps({k: v for k, v in detail.items() if k not in ('wire',)})}", flush=True)
+        print(f"  {self.viewport:8} {self.condition:13} {journey:22} {'ok ' if ok else 'BAD'} {result.seconds}s {json.dumps({k: v for k, v in detail.items() if k not in ('wire', 'timeline')})}", flush=True)
         return result
 
     def begin(self):
@@ -341,17 +356,22 @@ class Journeys:
             self.page.goto(self.url, timeout=self.budget * 1000, wait_until="commit")
             host = self.page.get_by_role("tab", name="this Mac")
             if self.wait(lambda: host.count() > 0 or self.seat_entry("Alpha").count() > 0, self.budget) is None:
-                return self.record("open-seat", False, None, mark, b0, why="no host tab or seat in the budget").ok
+                return self.record("open-seat", False, None, mark, b0, why="no host tab or seat in the budget", timeline=self.wire.timeline_since(t0)).ok
+            self.wire.note("page: host tab or seat listed")
             if host.count() and not self.seat_entry("Alpha").is_visible():
                 host.click(timeout=self.budget * 1000)
+                self.wire.note("page: host tab clicked")
             self.seat_entry("Alpha").click(timeout=self.budget * 1000)
+            self.wire.note("page: seat clicked")
             took = self.wait(lambda: "Alpha seat" in self.page.locator(".xterm-rows").first.inner_text(timeout=1000), self.budget)
+            self.wire.note("page: seat text shown")
             usable = self.wait(self.usable, self.budget)
+            self.wire.note("page: usable")
         except Exception as err:  # noqa: BLE001 - a journey that throws is a result, not a crash
-            return self.record("open-seat", False, None, mark, b0, why=str(err).splitlines()[0]).ok
+            return self.record("open-seat", False, None, mark, b0, why=str(err).splitlines()[0], timeline=self.wire.timeline_since(t0)).ok
         elapsed = time.monotonic() - t0
         self.watch_false_unsent()
-        return self.record("open-seat", took is not None and usable is not None, elapsed, mark, b0, seat_text=took is not None, usable=usable is not None).ok
+        return self.record("open-seat", took is not None and usable is not None, elapsed, mark, b0, seat_text=took is not None, usable=usable is not None, timeline=self.wire.timeline_since(t0)).ok
 
     def read_transcript(self) -> None:
         mark, b0, t0 = self.begin()
