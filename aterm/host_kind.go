@@ -142,7 +142,7 @@ func (d *daemon) hostKindFrame(cl *client, message frame) error {
 			return withExit(exitUsage, fmt.Errorf("no host kind named %q, it is personal, ephemeral or durable", message.HostKind))
 		}
 		if cl.web || cl.remote {
-			if err := d.typingRefusal(cl, "a process inside an treehouse session cannot set the host kind from a browser, use `treehouse host kind`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot set the host kind from a browser, use `treehouse host kind`"); err != nil {
 				return err
 			}
 		}

@@ -213,7 +213,7 @@ func resolveRole(tab kittyTab, requested string) (string, error) {
 		}
 	}
 	return "", withExit(exitUsage, fmt.Errorf(
-		"no window in this tab carries an treehouse session card, so the role is unknown. "+
+		"no window in this tab carries a treehouse session card, so the role is unknown. "+
 			"Pass --role <slug>, which `treehouse --list` names"))
 }
 

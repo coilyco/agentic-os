@@ -364,7 +364,7 @@ func (d *daemon) pageStorePut(cl *client, message frame) error {
 	if err := d.requireDurable(); err != nil {
 		return err
 	}
-	if err := d.typingRefusal(cl, "a process inside an treehouse session writes a page store with write_page_store, not as a person"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session writes a page store with write_page_store, not as a person"); err != nil {
 		if reasonFor(err) == reasonPasskeyRequired {
 			return withReason(reasonLocked, errors.New("unlock this device before it answers a page"))
 		}

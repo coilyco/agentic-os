@@ -70,7 +70,7 @@ func (d *daemon) uploadImage(cl *client, message frame) error {
 		return withReason(reasonSessionUnknown, fmt.Errorf("not attached to a seat named %q", message.Session))
 	}
 	if !cl.owned[s.name] {
-		if err := d.typingRefusal(cl, "a process inside an treehouse session cannot hand a seat an image, write a file and name its path"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot hand a seat an image, write a file and name its path"); err != nil {
 			return err
 		}
 	}

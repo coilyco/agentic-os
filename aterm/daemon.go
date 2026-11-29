@@ -710,7 +710,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 			return fmt.Errorf("not attached to %q", message.Session)
 		}
 		if !cl.owned[s.name] {
-			if err := d.typingRefusal(cl, "a process inside an treehouse session cannot type into one, use `treehouse send`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
 				return err
 			}
 		}
@@ -796,7 +796,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList()})
 	case "launch":
 		if cl.web {
-			if err := d.typingRefusal(cl, "a process inside an treehouse session cannot launch a seat as Kai, use `treehouse send --launch`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as Kai, use `treehouse send --launch`"); err != nil {
 				return err
 			}
 		}

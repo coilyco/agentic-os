@@ -90,7 +90,7 @@ func (d *daemon) feedbackImage(cl *client, message frame) error {
 	if d.feedbackDir == "" {
 		return fmt.Errorf("unknown frame type %q", message.Type)
 	}
-	if err := d.typingRefusal(cl, "a process inside an treehouse session cannot hand a seat a screenshot, write a file and name its path"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot hand a seat a screenshot, write a file and name its path"); err != nil {
 		return err
 	}
 	if len(message.Data) > maxImageBytes {
@@ -168,7 +168,7 @@ func (d *daemon) saveFeedback(cl *client, message frame) error {
 	if d.feedbackDir == "" {
 		return fmt.Errorf("unknown frame type %q", message.Type)
 	}
-	if err := d.typingRefusal(cl, "a process inside an treehouse session cannot hand a seat feedback, write a file and name its path"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot hand a seat feedback, write a file and name its path"); err != nil {
 		return err
 	}
 	if utf8.RuneCountInString(message.Text) > maxFeedbackText {

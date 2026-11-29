@@ -44,7 +44,7 @@ var (
 
 // mediaGuard is the refusal a client that may not type gets, since a seat's files
 // can hold secrets. It is the rule `message` text follows.
-const mediaGuard = "a process inside an treehouse session cannot read a seat's shared files"
+const mediaGuard = "a process inside a treehouse session cannot read a seat's shared files"
 
 // mediaView is what a client lists. The path never leaves the daemon.
 type mediaView struct {

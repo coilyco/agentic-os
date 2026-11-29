@@ -21,7 +21,7 @@ var (
 // connectors again. Every check runs before anything ends. See references/seat-state.md.
 func (d *daemon) reloadSession(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside an treehouse session cannot reload a seat as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reload a seat as Kai"); err != nil {
 			return err
 		}
 	}

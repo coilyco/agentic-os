@@ -114,7 +114,7 @@ func runOpen(args []string, deps openDeps) error {
 func askDaemonToOpen(address string) (int, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return 0, errors.New("not in an treehouse seat")
+		return 0, errors.New("not in a treehouse seat")
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
