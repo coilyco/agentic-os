@@ -203,7 +203,7 @@ func TestFindResumablePicksByNameThenByRoleAndRefusesALiveSession(t *testing.T) 
 	if got, err := findResumable(entries, live, "eng-platform"); err != nil || got.Name != "eng-platform-a-2222" {
 		t.Fatalf("a role takes its most recent: %v %v", got, err)
 	}
-	if _, err := findResumable(entries, live, "scientist-b-3333"); err == nil || !strings.Contains(err.Error(), "aterm attach") {
+	if _, err := findResumable(entries, live, "scientist-b-3333"); err == nil || !strings.Contains(err.Error(), "treehouse attach") {
 		t.Fatalf("a live session points at attach: %v", err)
 	}
 	if _, err := findResumable(entries, live, "scientist"); err == nil {
