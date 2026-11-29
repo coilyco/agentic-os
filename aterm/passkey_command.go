@@ -19,6 +19,7 @@ func newPasskeyCommand() *cli.Command {
 			"from the Android app. One code enrolls either, and revoke forgets both. Both verbs refuse\n" +
 			"from inside a session, since only Kai's own terminal may change who can type.",
 		Commands: []*cli.Command{
+			newPasskeyCheckCommand(),
 			{
 				Name:  "enroll",
 				Usage: "print a one-time code that lets one device enroll a passkey, then publish it for replicas",

@@ -198,7 +198,7 @@ func (u *localUsers) Handles(frameType string) bool {
 		return true
 	}
 	switch frameType {
-	case "passkey_mint", "passkey_revoke", "passkey_enroll_begin", "passkey_enroll_finish", "passkey_assert_begin", "passkey_assert_finish",
+	case "passkey_mint", "passkey_revoke", "passkey_check", "passkey_enroll_begin", "passkey_enroll_finish", "passkey_assert_begin", "passkey_assert_finish",
 		"approvals", "approval_begin", "approval_answer",
 		"device_enroll_begin", "device_enroll_finish", "device_assert_begin", "device_assert_finish",
 		"resume", "push_key", "push_subscribe", "push_unsubscribe":

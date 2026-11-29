@@ -15,6 +15,7 @@ func TestMain(m *testing.M) {
 	// A real prompt would land on Kai's screen, from a test or a daemon it starts. Tests of
 	// the gate set their own (COI-4014).
 	touchIDGate = func(string) error { return nil }
+	touchIDProbe = func() error { return nil }
 	if len(os.Args) > 1 && (os.Args[1] == holdCommand || os.Args[1] == "daemon") {
 		main()
 		os.Exit(0)
