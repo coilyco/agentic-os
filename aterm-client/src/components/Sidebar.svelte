@@ -303,7 +303,6 @@
       {#each live.failed as session (session.id)}{@render seatTab(session, live.failed)}{/each}
     </div>
   {/if}
-  {@render deadGroup()}
 {/snippet}
 
 {#snippet deadGroup()}
@@ -377,6 +376,7 @@
           <ViewChoice />
           <FeedbackEntry compact />
         {:else if app.attachedHostId}
+          <!-- Chips only: a dead list here sat off to the side and set the bar's height (COI-4027). -->
           <div class="seats">{@render runningGroup()}{@render failedGroup()}</div>
         {/if}
       </div>
@@ -386,9 +386,10 @@
       <div id="sidebar-menu" class="menu" data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
-          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render startGroup()}{/if}
+          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{@render startGroup()}{/if}
           {@render hostsGroup()}
         {:else}
+          {#if app.attachedHostId && !overviewShown()}{@render deadGroup()}{/if}
           {@render hostsGroup()}
           {#if app.attachedHostId}{@render startGroup()}{/if}
         {/if}
@@ -408,6 +409,7 @@
     {#if app.attachedHostId}
       {@render runningGroup()}
       {@render failedGroup()}
+      {@render deadGroup()}
       {@render startGroup()}
     {/if}
     <div class="feedback foot"><FeedbackEntry /></div>
@@ -550,6 +552,9 @@
     .menu[data-flow="page"] [role="tablist"] { flex-direction: row; overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: none; }
     .menu[data-flow="page"] .tab { width: auto; flex: none; }
     .menu[data-flow="page"] .waiting { display: none; }
+    /* With no overview the Dead list is the page's own, under the bar on the cards' gutter. */
+    .menu[data-flow="page"] #dead-label { display: block; margin: 8px var(--gutter) 2px; }
+    .menu[data-flow="page"] .dead li { margin-inline: var(--gutter); }
   }
 
   /* The seat sheet, phone and landscape drawer alike: two-line seats, roles in one sideways row, alerts and hosts folded. */

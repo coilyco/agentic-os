@@ -213,7 +213,7 @@ export function loadSessions(): SessionSpec[] {
 
 /** `lock`: a device kept read only until a key unlocks it (COI-3305).
  * `images`: Add image. `webPush`: Notify when closed. `dist`: another build to serve. */
-export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; noBrowser?: boolean; browserClose?: boolean };
+export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; noBrowser?: boolean; browserClose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const dist = options.dist ? join(HERE, "..", options.dist) : DIST;
   if (!existsSync(join(dist, "index.html"))) {
@@ -312,6 +312,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     type: "sessions",
     sessions: [...live.values()].filter(({ spec }) => !shells.has(spec.name)).map(({ spec }) => withoutScene(spec)),
     terminals: [...shells].map(([name, label]) => ({ name, label })),
+    // Seats whose holder died, as the daemon lists them (COI-3799), newest first.
+    ...(options.deadSeats ? { dead: Array.from({ length: options.deadSeats }, (_, at) => ({ name: `eng-platform-dead-${at + 1}`, ref: `d${String(at + 1).padStart(7, "0")}`, role: "eng-platform", identity: `Dead-${at + 1}`, seat: "claude", started: new Date(Date.now() - (at + 2) * 3600_000).toISOString(), ended: new Date(Date.now() - (at + 1) * 3600_000).toISOString() })) } : {}),
   });
   const addShell = (label: string, scene?: Scene): string => {
     const name = `terminal-${shells.size + 1}`;
