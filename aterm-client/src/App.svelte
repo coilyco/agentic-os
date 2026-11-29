@@ -1,5 +1,6 @@
 <script lang="ts">
   import Attention from "./components/Attention.svelte";
+  import BuildStamp from "./components/BuildStamp.svelte";
   import FeedbackSheet from "./components/FeedbackSheet.svelte";
   import LinkBanner from "./components/LinkBanner.svelte";
   import Sidebar from "./components/Sidebar.svelte";
@@ -38,6 +39,7 @@
 </script>
 
 <Attention />
+<BuildStamp />
 <SeatToast />
 <!-- Names the seat a keyboard page lands on, since the move itself says nothing (COI-3946). -->
 <p class="visually-hidden" role="status" aria-live="polite">{app.paged}</p>

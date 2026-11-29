@@ -26,4 +26,19 @@ describe("probe", () => {
     await expect(probe("ws://127.0.0.1:1", 20)).rejects.toThrow("no answer");
     expect(ClosingRaisesError.closes).toBe(1);
   });
+
+  it("waits out a slow link as long as the dial does, so a host 1s away still answers", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", ClosingRaisesError);
+    let outcome = "pending";
+    probe("ws://127.0.0.1:1").then(
+      () => (outcome = "answered"),
+      () => (outcome = "gave up"),
+    );
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(outcome).toBe("pending");
+    await vi.advanceTimersByTimeAsync(5500);
+    expect(outcome).toBe("gave up");
+    vi.useRealTimers();
+  });
 });

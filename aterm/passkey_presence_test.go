@@ -164,19 +164,19 @@ func TestTheTouchIDScriptReachesLocalAuthenticationWithoutAPrompt(t *testing.T) 
 	}
 }
 
-func TestAPersonalHostPublishesOnlyWhenTheParameterIsNamed(t *testing.T) {
+// Nothing is published unless a parameter is named, on every host kind, since SSM
+// replication is cut (COI-4032).
+func TestAnEnrollPublishesOnlyWhenTheParameterIsNamed(t *testing.T) {
 	t.Setenv("ATERM_PASSKEYS_SSM", "")
 	os.Unsetenv("ATERM_PASSKEYS_SSM")
 	cases := []struct {
-		args     []string
-		personal bool
-		want     string
+		args []string
+		want string
 	}{
-		{nil, true, ""},
-		{[]string{"--passkeys-ssm", "/x/passkeys"}, true, "/x/passkeys"},
-		{nil, false, passkeysSSMName},
-		{[]string{"--no-publish"}, false, ""},
-		{[]string{"--passkeys-ssm", "off"}, true, ""},
+		{nil, ""},
+		{[]string{"--passkeys-ssm", "/x/passkeys"}, "/x/passkeys"},
+		{[]string{"--passkeys-ssm", "/x/passkeys", "--no-publish"}, ""},
+		{[]string{"--passkeys-ssm", "off"}, ""},
 	}
 	for _, c := range cases {
 		var got string
@@ -184,7 +184,7 @@ func TestAPersonalHostPublishesOnlyWhenTheParameterIsNamed(t *testing.T) {
 			Name:  "enroll",
 			Flags: []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish"}},
 			Action: func(_ context.Context, cmd *cli.Command) error {
-				got = publishTarget(cmd, c.personal)
+				got = publishTarget(cmd)
 				return nil
 			},
 		}
@@ -192,7 +192,7 @@ func TestAPersonalHostPublishesOnlyWhenTheParameterIsNamed(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got != c.want {
-			t.Errorf("args %q personal %v: publish to %q, want %q", c.args, c.personal, got, c.want)
+			t.Errorf("args %q: publish to %q, want %q", c.args, got, c.want)
 		}
 	}
 }
