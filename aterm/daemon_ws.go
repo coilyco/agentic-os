@@ -156,11 +156,17 @@ func (d *daemon) serveClient(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "aterm daemon: no client is installed at "+d.clientDir, http.StatusNotFound)
 			return
 		}
+		if serveGzipTwin(w, r, os.DirFS(d.clientDir)) {
+			return
+		}
 		http.FileServer(http.Dir(d.clientDir)).ServeHTTP(w, r)
 		return
 	}
 	if d.clientFS == nil {
 		http.Error(w, "aterm daemon: this build embeds no client, run just aterm-client-embed or set "+clientDirEnv, http.StatusNotFound)
+		return
+	}
+	if serveGzipTwin(w, r, d.clientFS) {
 		return
 	}
 	http.FileServerFS(d.clientFS).ServeHTTP(w, r)
