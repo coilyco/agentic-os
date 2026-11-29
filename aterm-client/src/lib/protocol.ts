@@ -211,6 +211,8 @@ export type HostEvent =
   | { type: "artifact"; artifact: SeatArtifact }
   | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean }
   | { type: "artifact_closed"; id: string }
+  // A seat asked to bring one of its pages up (COI-3905). `session` is the page's owner.
+  | { type: "artifact_focus"; session: string; id: string }
   | { type: "page_store_changed"; id: string; rev: number; entries: PageStoreEntry[] }
   | { type: "seat_closed"; session: string }
   /** `unpushed`: work on no remote, so a forced close is the person's call. */

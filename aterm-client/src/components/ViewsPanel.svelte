@@ -1,10 +1,10 @@
 <script lang="ts">
   import PagesList from "./PagesList.svelte";
   import { app, openPage, viewsFor } from "../lib/app.svelte";
-  import { pageRows } from "../lib/artifact-pages";
+  import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import type { Session } from "../lib/protocol";
 
-  let { session }: { session: Session } = $props();
+  let { session, focus = null }: { session: Session; focus?: { id: string; n: number } | null } = $props();
   const views = $derived(viewsFor(session.id));
   // Every seat's pages, not just this one's: they are for Kai, wherever she is.
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
@@ -12,9 +12,40 @@
   // AppView holds AppBridge and its peers (ext-apps, the MCP SDK, zod), which outweigh the rest of
   // the client, so it loads when a view first exists. The two empty states never pay for it.
   const appView = $derived(views.length > 0 ? import("./AppView.svelte") : undefined);
+
+  // A page a seat asked to bring up docks at the top, beside the seat's question (COI-3905).
+  // A page kept by its host needs the reader's live store, so it offers the reader instead.
+  let dockedId = $state<string | null>(null);
+  let seen = 0;
+  $effect(() => {
+    if (!focus || focus.n === seen) return;
+    seen = focus.n;
+    dockedId = focus.id;
+  });
+  const docked = $derived(dockedId ? app.artifacts[dockedId] : undefined);
+  const dockedRow = $derived(docked ? pageRows([docked], app.sessions)[0] : undefined);
 </script>
 
 <div class="views">
+  {#if dockedId}
+    <section class="docked" aria-labelledby="docked-title">
+      <header>
+        <div class="who">
+          <h3 id="docked-title">{dockedRow?.title ?? "This page is gone"}</h3>
+          {#if dockedRow}<p class="from">{fromText(dockedRow)}</p>{/if}
+        </div>
+        {#if docked}<button type="button" onclick={() => openPage(docked.id)} aria-label={`Open ${dockedRow?.title ?? "the page"} full size`}>Open full</button>{/if}
+        <button type="button" onclick={() => (dockedId = null)} aria-label="Put the page away">Close</button>
+      </header>
+      {#if !docked}
+        <p class="empty" role="status">The seat closed this page, so there is nothing left to show.</p>
+      {:else if dockedRow?.hosted || !docked.html}
+        <p class="empty">This page opens full size{dockedRow?.hosted ? ", where its answers are kept" : ""}.</p>
+      {:else}
+        <iframe title={dockedRow?.title ?? "A seat's page"} sandbox={PAGE_SANDBOX} srcdoc={pageDocument(docked.html)}></iframe>
+      {/if}
+    </section>
+  {/if}
   {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="views-pages" />{/if}
   {#if !app.connection?.views}
     <p class="empty">This host doesn't forward MCP App views yet. Once its daemon does, a tool that returns a view opens it here, next to the terminal.</p>
@@ -36,6 +67,14 @@
 
 <style>
   .views { display: flex; flex-direction: column; gap: 12px; }
+  .docked { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .docked header { display: flex; align-items: center; gap: 8px; }
+  .docked .who { flex: 1; min-width: 0; }
+  .docked h3 { margin: 0; font: 600 15px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .docked .from { margin: 0; font-size: 12px; color: var(--muted); }
+  .docked button { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
+  .docked button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .empty { margin: 0; color: var(--muted); font-size: 13px; }
   .retry { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font-size: 12px; }
 </style>

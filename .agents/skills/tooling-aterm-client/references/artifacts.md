@@ -38,6 +38,13 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 * **A page that calls `window.claude`** says "Answer on the page", since a copy here cannot save an answer. A page whose seat ended says so, and a page its seat closes says so and leaves the list. A page with no source says so and still offers the real page.
 * **Attention.** A waiting page already counted as needing Kai (COI-3342). Its toast now opens the page, not the seat that left it. Focus moves into the reader and back to its row, Escape closes it, and the page behind is inert while it is open.
 
+## A seat brings a page up (COI-3905)
+
+* **The frame** is `artifact_focus {session, artifact_id}` on the `views` channel, live only, with welcome feature `artifact-focus` (COI-3939). `session` is the page's owner, so the client keys on `artifact_id`. A focus for a page the client does not hold changes nothing.
+* **Whose panel.** The owner's seat when it is live, or the seat on screen once the owner has ended. A focus for a live seat Kai is not looking at waits until she opens it.
+* **Beside the seat** the Views tab opens with the page docked at its top, under a pinned question (COI-3865), in the reader's sandbox, with Open full and Close. A page kept by its host (`origin: treehouse`) and a page with no source offer Open full only, since the live store is the reader's.
+* **Below the split** with no question, the sheet rises on it. With a question up, one row above the card names the page and opens the reader, and Back returns to the question.
+
 ## Treehouse pages
 
 A seat can also publish a page that Treehouse hosts, so the owner opens it from any client while this machine sleeps (COI-3770). The host is the shared static host in treehouse-servers `docs/pages.md`.

@@ -1371,6 +1371,9 @@ export class DaemonHost implements HostConnection {
       case "artifact_closed":
         if (frame.artifact_id) this.emit({ type: "artifact_closed", id: frame.artifact_id });
         return;
+      case "artifact_focus":
+        if (frame.artifact_id) this.emit({ type: "artifact_focus", session: frame.session ?? "", id: frame.artifact_id });
+        return;
       case "view_result":
       case "last_reply":
       case "transcript":
