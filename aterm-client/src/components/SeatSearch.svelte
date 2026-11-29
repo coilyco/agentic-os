@@ -94,8 +94,10 @@
 {/if}
 
 <style>
-  .seat-search { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
-  .bar { display: flex; align-items: center; gap: 8px; }
+  .seat-search { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+  /* The gap rides on the count, so an empty count leaves the box flush with the cards' edge. */
+  .bar { display: flex; align-items: center; }
+  .count:not(:empty) { margin-left: 8px; }
   input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px var(--font-body); }
   input:focus-visible, .hit:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
   .count { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; }

@@ -268,6 +268,30 @@ def dead_seats(browser, url: str, size: tuple[int, int], tag: str, expect) -> No
         expect(f"{tag} dead seat: Reopen takes it off the list", page.get_by_role("heading", name=re.compile("^Dead")).count() == 0, None)
         page.screenshot(path=str(CLIENT / f"drive-{size[0]}-dead-reopened.png"))
     page.close()
+    dead_seat_closed(browser, url, size, tag, expect)
+
+
+def dead_seat_closed(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """Close takes a dead seat off the list from the keyboard, and focus keeps a place (COI-4008)."""
+    page = browser.new_page(viewport={"width": size[0], "height": size[1]})
+    page.goto(url + "?dead=1")
+    page.get_by_role("tab", name=re.compile("^Mock host")).click()
+    page.wait_for_timeout(600)
+    label = "Close Sturdy-Imp, off the Dead list"
+    reached = False
+    for _ in range(80):
+        page.keyboard.press("Tab")
+        if page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == label:
+            reached = True
+            break
+    expect(f"{tag} dead seat: Tab reaches Close", reached, None)
+    if reached:
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(600)
+        expect(f"{tag} dead seat: Close takes it off the list", page.get_by_role("heading", name=re.compile("^Dead")).count() == 0, None)
+        landed = page.evaluate("() => document.activeElement?.tagName")
+        expect(f"{tag} dead seat: focus stays on the page after Close", landed != "BODY", landed)
+    page.close()
 
 
 # Accounts and the broker for the rename scenario, answered by page routes.

@@ -5,7 +5,7 @@
   import Creature from "./Creature.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, dismissDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { deadDetail } from "../lib/dead-seats";
   import { pageRows } from "../lib/artifact-pages";
   import { ageText } from "../lib/age";
@@ -26,6 +26,7 @@
   const running = $derived(splitSessions(app.sessions).running.length);
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
   const canReopen = $derived(!!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting());
+  const canDismiss = $derived(!!app.connection?.dismissSeat && app.connection.canDismiss === true && app.typing.allowed && !reconnecting());
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -81,10 +82,12 @@
       <h1 id="overview-title">Seats</h1>
       <p class="host">{host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
     </div>
-    <button type="button" class="settings" onclick={openSettings}>Settings</button>
+    <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
+    <div class="entries">
+      <button type="button" class="settings" onclick={openConfiguration}>Roles</button>
+      <button type="button" class="settings" onclick={openSettings}>Settings</button>
+    </div>
   </header>
-  <!-- Under Settings and not beside it: the header is full at 320px. -->
-  <div class="entries"><button type="button" class="settings" onclick={openConfiguration}>Roles</button></div>
 
   {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
 
@@ -135,6 +138,7 @@
               </span>
             </span>
             {#if canReopen}<button type="button" class="show" aria-label={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}>Reopen</button>{/if}
+            {#if canDismiss}<button type="button" class="show" aria-label={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "overview-title")}>Close</button>{/if}
           </li>
         {/each}
       </ul>
@@ -147,13 +151,13 @@
 
 <style>
   .overview { flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px var(--gutter) 32px; display: flex; flex-direction: column; gap: 18px; }
-  header { display: flex; align-items: center; gap: 12px; }
-  .who { flex: 1; min-width: 0; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .who { flex: 1 1 120px; min-width: 0; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }
   .settings { flex: none; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .entries { display: flex; justify-content: flex-end; margin-top: -4px; }
+  .entries { flex: none; margin-left: auto; display: flex; gap: 8px; }
   .logo:focus-visible, .settings:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 0; color: var(--text-soft); font-size: 14px; }
   .hidden-note { margin: 0; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -182,6 +186,10 @@
   .act { flex: none; max-width: 40%; font-size: 13px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
   .act[data-act="true"] { color: var(--warn-text); font-weight: 700; }
   /* At 320px the Close control goes under the row, as it does in the list. */
+  /* On a phone the host and role rows follow straight on, so the list does not end in a hole. */
+  @media (max-width: 720px) {
+    .overview { padding-bottom: 12px; }
+  }
   @media (max-width: 420px) {
     .row:has(:global(.close), :global(.ask)) { flex-direction: column; align-items: stretch; }
     .act { max-width: 34%; }

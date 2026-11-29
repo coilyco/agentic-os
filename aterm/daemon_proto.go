@@ -374,6 +374,8 @@ type conn struct {
 	features  []string
 	// peerVersion is the build the daemon reported in its welcome.
 	peerVersion string
+	// peerKind is the host kind the daemon reported in its welcome, empty from an older one.
+	peerKind string
 	// outbox, gone and outMu serve the daemon's broadcasts. See daemon_outbox.go.
 	outMu  sync.Mutex
 	outbox chan frame
@@ -614,6 +616,7 @@ func dialDaemon(start bool) (*conn, error) {
 	}
 	c.features = reply.Features
 	c.peerVersion = reply.Version
+	c.peerKind = reply.HostKind
 	return c, nil
 }
 

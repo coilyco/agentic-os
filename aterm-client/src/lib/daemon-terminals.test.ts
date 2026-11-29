@@ -213,4 +213,20 @@ describe("dead seats on the sessions frame", () => {
     expect(socket.lastSent()).toMatchObject({ type: "reopen", target: "eng-platform-sturdy-imp@0a1b2c3d" });
     host.close();
   });
+
+  it("dismisses a dead seat by name@ref only with the feature, and says a refusal (COI-4008)", () => {
+    expect(connect(["reopen"]).host.canDismiss).toBe(false);
+    const { host, events, socket } = connect(["reopen", "dismiss"]);
+    expect(host.canDismiss).toBe(true);
+    host.dismissSeat("eng-platform-sturdy-imp", "0a1b2c3d");
+    const sent = socket.lastSent() as { id: string };
+    expect(sent).toMatchObject({ type: "dismiss", target: "eng-platform-sturdy-imp@0a1b2c3d" });
+    socket.receive({ type: "dismissed", id: sent.id, session: "eng-platform-sturdy-imp@0a1b2c3d" });
+    expect(ofType(events, "seat_dismissed")).toEqual([{ type: "seat_dismissed", session: "eng-platform-sturdy-imp" }]);
+    host.dismissSeat("eng-platform-gone-imp", "ffff0000");
+    const again = socket.lastSent() as { id: string };
+    socket.receive({ type: "error", id: again.id, code: 1, error: "no dead record matches" });
+    expect(ofType(events, "seat_dismiss_refused")).toEqual([{ type: "seat_dismiss_refused", session: "eng-platform-gone-imp", text: "Not closed. no dead record matches" }]);
+    host.close();
+  });
 });
