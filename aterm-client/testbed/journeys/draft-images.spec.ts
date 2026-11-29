@@ -43,7 +43,7 @@ test("a removed or sent image does not come back", async ({ bed }) => {
   await expect.poll(() => stored(bed)).toBe(2);
   await reopenSeat(bed.page, SEATS.imp);
   await expect(chips(bed)).toHaveCount(2);
-  await chips(bed).first().getByRole("button").click();
+  await chips(bed).first().getByRole("button", { name: /^Remove image/ }).click();
   await expect.poll(() => stored(bed)).toBe(1);
   await reopenSeat(bed.page, SEATS.imp);
   await expect(chips(bed), "the removed image stays removed").toHaveCount(1);

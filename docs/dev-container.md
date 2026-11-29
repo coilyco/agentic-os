@@ -18,7 +18,7 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
 - **setup-ci adds** - `just`, `uv`, `pre-commit`, `trufflehog`, `golangci-lint`,
   `kdlfmt`, `yq` and `umbra`, each pinned with a SHA-256 value. Pick a subset with
   the `tools` input. The default is `just uv pre-commit`.
-- **agent-compose** - the aterm roster guard reads it. `scripts/ci/install-agent-compose.sh`
+- **agent-compose** - the treehouse roster guard reads it. `scripts/ci/install-agent-compose.sh`
   installs a pinned release and its roster from the directory the public fetch-release action
   filled from the private treehouse-servers release, checked against SHA-256 values.
 - **Per-language setup stays in the workflow** - `actions/setup-go` with

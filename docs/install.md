@@ -76,11 +76,11 @@ converged link and falls back to the checkout, so a host that has not run
 
 ## Cross-platform terminal
 
-kitty supplies the portable Sombra rendering baseline for `aterm` windows. Mac
+kitty supplies the portable Sombra rendering baseline for `treehouse` windows. Mac
 and Linux workstations symlink the live kitty config to the canonical AOS file.
 `just kitty-config-check` parses it headlessly.
-kitty does not ship on Windows, so **`aterm` is Mac and Linux only** and is not
-built or packaged for Windows (agentic-os#1264). Alacritty keeps the Windows
+kitty does not ship on Windows, so **`treehouse` is Mac and Linux only** and ships no
+Windows build (agentic-os#1264). Alacritty keeps the Windows
 terminal baseline for everything else: infrastructure renders Git Bash as
 Alacritty's direct shell and keeps the terminal free of an intermediate
 multiplexer.

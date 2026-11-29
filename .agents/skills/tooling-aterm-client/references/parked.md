@@ -1,6 +1,6 @@
 # Delivery to a busy claude seat
 
-`aterm send` into a claude seat that is mid-turn types the message and presses Enter. A busy seat can hold that Enter back for a minute or more, so the daemon used to give up after 55 seconds and report `failed: its prompt took the text but not Enter`, although the seat took the message moments later (COI-2619). The director's failed send at 05:08Z on 2026-10-09 was enqueued by the seat's own harness at 05:09:01.
+`treehouse send` into a claude seat that is mid-turn types the message and presses Enter. A busy seat can hold that Enter back for a minute or more, so the daemon used to give up after 55 seconds and report `failed: its prompt took the text but not Enter`, although the seat took the message moments later (COI-2619). The director's failed send at 05:08Z on 2026-10-09 was enqueued by the seat's own harness at 05:09:01.
 
 ## What the daemon does now
 

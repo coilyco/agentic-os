@@ -18,6 +18,6 @@ The test daemon holds two fixture seats. `fixture-cards` asks a three-option car
 * `eval` a capture-phase recorder for `pointerdown`, `touchend`, `click` and `focus*`, plus a `MutationObserver` counting `button.option`.
 * Before each tap, check the option is under its own centre with `document.elementFromPoint`, then send one `tap-selector 'li:nth-child(N) button.option'`.
 * Read the record. One tap that works shows `click` and then the options removed. A tap that needed a second one shows no `click`, or options that stay.
-* The seat's screen, `.xterm-rows` in the page, holds each pick that `aterm ask` printed. Compare it with the options tapped.
+* The seat's screen, `.xterm-rows` in the page, holds each pick that `treehouse ask` printed. Compare it with the options tapped.
 
 Result on 2026-11-09, build with #276, #280 and #287: six single taps in the real app, six picks received in order. That is the after-fix half only, on an emulator and not on Kai's phone.

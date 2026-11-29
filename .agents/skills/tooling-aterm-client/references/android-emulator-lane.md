@@ -18,7 +18,7 @@ The workflow file and the runner come from the ref you dispatch on, which is `ma
 
 ## What the job has
 
-The chosen image (Android 15 `google_apis` by default), the debug APK installed with every permission granted, a real `aterm daemon` on the runner behind the rig's relay, and one stub seat, `emulator-seat` (role `frontend-eng`), that asks no question. The app starts on a fresh install. A debug build is required, because DevTools is the way to read the page.
+The chosen image (Android 15 `google_apis` by default), the debug APK installed with every permission granted, a real `treehouse daemon` on the runner behind the rig's relay, and one stub seat, `emulator-seat` (role `frontend-eng`), that asks no question. The app starts on a fresh install. A debug build is required, because DevTools is the way to read the page.
 
 ## The step file
 

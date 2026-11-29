@@ -6,13 +6,13 @@ A seat on a durable host can host a page on its own daemon, with a small store t
 
 ## The seat side
 
-* **`host_page`** `{title, source, page?, waiting?, standing?}`, or `aterm page host --title --source [--page] [--waiting] [--standing]`. It answers `page_hosted` `{page_id, delivered}`.
+* **`host_page`** `{title, source, page?, waiting?, standing?}`, or `treehouse page host --title --source [--page] [--waiting] [--standing]`. It answers `page_hosted` `{page_id, delivered}`.
   * The source follows the [artifact](artifacts.md) rules: one file under the seat's roots, at most 2 MiB of UTF-8.
   * The daemon mints the id, `pg_` plus 20 base32 characters. Passing `page` replaces that page in place and keeps its store.
   * A source holding any live `ATERM_SESSION_TOKEN` is refused with `secret_in_page`.
   * The same per-seat and standing limits apply as for artifacts.
-* **`read_page_store`** `{page, since_rev?}`, or `aterm page store <page> [--since N]`, returns `{rev, full, entries}`. Only the seat that manages the page reads it.
-* **`write_page_store`** `{page, key, value, if_rev?}`, or `aterm page set <page> <key> <json> [--if-rev N]`. The entry is marked `by: "seat"`.
+* **`read_page_store`** `{page, since_rev?}`, or `treehouse page store <page> [--since N]`, returns `{rev, full, entries}`. Only the seat that manages the page reads it.
+* **`write_page_store`** `{page, key, value, if_rev?}`, or `treehouse page set <page> <key> <json> [--if-rev N]`. The entry is marked `by: "seat"`.
 * **The answer notice.** When a person writes, the owning seat, if it is still live, gets one `read_messages` line per page within 5 seconds: `page <id> "<title>": <keys> changed, rev <n>`. It names keys and never values.
 * `set_artifact_waiting` and `remove_artifact` take a page id. Removing a page deletes its store.
 

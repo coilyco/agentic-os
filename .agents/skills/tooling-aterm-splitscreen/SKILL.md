@@ -1,28 +1,28 @@
 ---
 name: tooling-aterm-splitscreen
-description: Split an aterm session's kitty window and draw an image in the new pane over the graphics protocol, then restore. Triggers - split screen, side by side, kitty pane, kitty remote control, kitten icat, show an image in the terminal, background image, creature plate.
+description: Split a treehouse session's kitty window and draw an image in the new pane over the graphics protocol, then restore. Triggers - split screen, side by side, kitty pane, kitty remote control, kitten icat, show an image in the terminal, background image, creature plate.
 ---
 
-# aterm split screen
+# treehouse split screen
 
 Use this to put something beside a running session: an image, a preview, a
-second program. The window is kitty, launched by [aterm](../../../docs/aterm.md),
+second program. The window is kitty, launched by [treehouse](../../../docs/aterm.md),
 and the agent drives it over remote control rather than by printing escapes.
 
 ## Reach for the verb first
 
-`aterm pane on -- <command>` and `aterm pane off` do the whole split-and-restore
+`treehouse pane on -- <command>` and `treehouse pane off` do the whole split-and-restore
 cycle, creature included, and `off` works after the agent that split the window
 has died. Use them instead of the calls below whenever the window came from
 aterm: [docs/aterm-pane.md](../../../docs/aterm-pane.md).
 
 The rest of this skill is what the verbs do, and it is what you still need for a
-kitty aterm did not open, for a pane layout the verbs do not cover, and for
+kitty treehouse did not open, for a pane layout the verbs do not cover, and for
 drawing into the pane once it exists, which stays hand-rolled.
 
 ## Transport
 
-* An agent inside an aterm session has **no controlling terminal**. `tty`
+* An agent inside a treehouse session has **no controlling terminal**. `tty`
   reports `not a tty` and `/dev/tty` fails with `device not configured`, so
   graphics escapes written to the agent's own stdout reach nothing.
 * `$KITTY_LISTEN_ON` holds the socket. Every command here is
@@ -68,7 +68,7 @@ alongside `--place`, and there is no crop option at all. Filling a pane edge
 to edge therefore means measuring the pane and cropping before the draw:
 [pane-image.md](references/pane-image.md).
 
-## The creature moves with the split (`aterm pane` does this for you)
+## The creature moves with the split (`treehouse pane` does this for you)
 
 The plate places the role creature at 60% of the window width, top right,
 which is exactly where a `tall` right-hand pane lands, so splitting hides it.

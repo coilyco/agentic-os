@@ -14,7 +14,7 @@ Canonical files live at `~/projects/coilyco/agentic-os/shell/`, symlinked per ho
 Files:
 
 - `common.sh` - the shared core (bash/zsh common subset). Sets env, per-OS PATH (via `uname -s`), aliases, git helpers, the `rg` wrapper, `ssm-get`, resolves `$PROJECTS_ROOT`, and auto-cds to `$AOS_STARTUP_DIR` with the projects root as its fallback. The env + PATH block runs once per terminal tree, gated by the exported `_SIREN_SHELL_ENV` guard. A nested shell inherits the env and skips it but still defines the aliases/functions.
-- `zshrc` - zsh entry. Sources `common.sh`, then zsh-only: `compinit`, the `vcs_info` siren prompt, the `aterm` completion.
+- `zshrc` - zsh entry. Sources `common.sh`, then zsh-only: `compinit`, the `vcs_info` siren prompt, the `treehouse` completion.
 - `bashrc` - bash entry. Sources `common.sh`, then bash-only: completion, the `PROMPT_COMMAND` siren prompt.
 - Host-local overrides: `~/.shellrc.local` (shared, sourced by `common.sh`), `~/.zshrc.local`, `~/.bashrc.local`. Untracked.
 
@@ -60,4 +60,4 @@ Built on `vcs_info` + `PROMPT_SUBST`. No starship dependency.
 
 ## Terminal
 
-kitty hosts `aterm` windows on Mac and Linux, and Alacritty is the terminal on Windows. Their config lives in `kitty/` and `alacritty/`. Shell config and terminal config are intentionally separate - the same `shell/` tree should work under any POSIX terminal.
+kitty hosts `treehouse` windows on Mac and Linux, and Alacritty is the terminal on Windows. Their config lives in `kitty/` and `alacritty/`. Shell config and terminal config are intentionally separate - the same `shell/` tree should work under any POSIX terminal.

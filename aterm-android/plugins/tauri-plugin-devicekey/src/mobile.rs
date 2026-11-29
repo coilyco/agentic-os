@@ -32,6 +32,10 @@ impl<R: Runtime> DeviceKey<R> {
     Ok(self.0.run_mobile_plugin("sign", SignArgs { challenge, prompt, label })?)
   }
 
+  pub fn sign_approval(&self, challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
+    Ok(self.0.run_mobile_plugin("signApproval", SignArgs { challenge, prompt, label })?)
+  }
+
   pub fn forget(&self, label: Option<String>) -> Result<()> {
     Ok(self.0.run_mobile_plugin("forget", LabelArgs { label })?)
   }

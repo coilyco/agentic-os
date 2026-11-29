@@ -39,13 +39,13 @@ Daemon fields the seat rows and the pinned reply read (COI-3289, COI-3303, COI-3
 ## Launch origin
 
 * `origin` is `window` or `headless`, how the seat was launched. Feature `origin`. Absent means unknown: an older daemon, an older launcher, or a seat adopted from a holder an older daemon started. Show no icon then.
-* `window` is a seat the `aterm` launcher started in a terminal window and attached to. `headless` is a seat started with no window: a `launch` frame from the app, `aterm send --launch`, `aterm resume --headless`, `aterm bypass`. The daemon cannot tell the app from those other headless launches, so label it "no window", not "app".
+* `window` is a seat the `treehouse` launcher started in a terminal window and attached to. `headless` is a seat started with no window: a `launch` frame from the app, `treehouse send --launch`, `treehouse resume --headless`, `treehouse bypass`. The daemon cannot tell the app from those other headless launches, so label it "no window", not "app".
 * It is a fact of the launch. Attaching or detaching a client never moves it, and it survives a daemon restart, since the holder keeps it.
 
 ## Activity line
 
 * `activity` is one line the seat wrote about what it is doing, and `activity_at` (RFC 3339) is when it set it. Both are absent until the seat sets one. Feature `activity`.
-* A seat sets it with `aterm activity "<text>"` and empties it with `aterm activity --clear`. On the wire that is `{type: "activity", token, text}`, answered by `{type: "activity", session, text}` where `text` is what was stored. Empty `text` clears.
+* A seat sets it with `treehouse activity "<text>"` and empties it with `treehouse activity --clear`. On the wire that is `{type: "activity", token, text}`, answered by `{type: "activity", session, text}` where `text` is what was stored. Empty `text` clears.
 * Only the session's own token names the session. There is no target, and the daemon never reads the line off the screen, so a seat's output cannot set it.
 * The daemon cuts the text to **57 characters** (runes, not bytes) and drops control and format characters. A line break or tab reads as one space. The cut is plain, with no ellipsis added.
 * Setting pushes a `sessions` frame at once. Setting the same text again moves `activity_at` and pushes, which is how a seat says the line is still true. The age is `now - activity_at`, and a client decides what counts as stale.
@@ -57,4 +57,4 @@ Beside `state`, each session view carries `tui`, one detector's reading (`aterm/
 
 ## Reload connectors (COI-3787)
 
-`reload` (feature `reload`, `aterm reload <seat>`, Reload connectors in the seat's header) restarts a seat on its own conversation, as `aterm resume` would, under the identity it had. It refuses a seat whose `tui` is not `idle` unless forced, and one holding Kai's draft, her recent typing, messages, or no conversation to resume even when forced, so nothing ends that cannot come back. It then waits up to 90s for `tui` to read `idle` and says which it saw. Claude reads its claude.ai connectors at start, so one added since reaches the seat. The daemon cannot see a tool list, and the reply says so.
+`reload` (feature `reload`, `treehouse reload <seat>`, Reload connectors in the seat's header) restarts a seat on its own conversation, as `treehouse resume` would, under the identity it had. It refuses a seat whose `tui` is not `idle` unless forced, and one holding Kai's draft, her recent typing, messages, or no conversation to resume even when forced, so nothing ends that cannot come back. It then waits up to 90s for `tui` to read `idle` and says which it saw. Claude reads its claude.ai connectors at start, so one added since reaches the seat. The daemon cannot see a tool list, and the reply says so.

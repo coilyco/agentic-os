@@ -1,12 +1,12 @@
 # The daemon half of media: a seat shows a file
 
-A seat reaches a client with an address (`open_url`) or a claude.ai page (`artifact_add`), and neither carries an image, a video or a file (COI-3458). `aterm show` does. The daemon copies the file, keeps it for the seat, and serves it to a client in chunks. The client half, the viewer, is [media.md](media.md).
+A seat reaches a client with an address (`open_url`) or a claude.ai page (`artifact_add`), and neither carries an image, a video or a file (COI-3458). `treehouse show` does. The daemon copies the file, keeps it for the seat, and serves it to a client in chunks. The client half, the viewer, is [media.md](media.md).
 
 ## The seat side
 
-**`aterm show <path> [--title NAME] [--focus]`, and the MCP tool `show_media`, send `media_show {token, path, title?, focus?}`.** The token names the seat as `send` does. The reply is `media_shown {session, media_id, media, delivered}`, `delivered` being how many clients took it. Each call is one item, in order. Both print the id last.
+**`treehouse show <path> [--title NAME] [--focus]`, and the MCP tool `show_media`, send `media_show {token, path, title?, focus?}`.** The token names the seat as `send` does. The reply is `media_shown {session, media_id, media, delivered}`, `delivered` being how many clients took it. Each call is one item, in order. Both print the id last.
 
-**`aterm show --focus-id <id>`, and the MCP tool `focus_media`, send `media_focus {token, media_id}`** for an item the seat already showed (COI-3900). The reply is `media_focused {session, media_id, delivered}`. The id must be one the same seat still keeps: another seat's, an evicted or an ended one is `media_unknown`. It spends the show window. A focus needs the welcome feature `media-focus`, and the verbs refuse without it rather than drop the focus.
+**`treehouse show --focus-id <id>`, and the MCP tool `focus_media`, send `media_focus {token, media_id}`** for an item the seat already showed (COI-3900). The reply is `media_focused {session, media_id, delivered}`. The id must be one the same seat still keeps: another seat's, an evicted or an ended one is `media_unknown`. It spends the show window. A focus needs the welcome feature `media-focus`, and the verbs refuse without it rather than drop the focus.
 
 * **The path** must be absolute and resolve, symlinks followed, to a regular file under the roots `artifact_add` allows: the seat's working directory, its session shadow root, `TMPDIR` and the harness scratchpad. Otherwise `bad_path`. An empty file is `bad_path`, and one over 64 MiB is `too_large`.
 * **The type is read from the bytes**, never from the name or the client. `image` is PNG, JPEG, GIF or WebP. `video` is MP4 (an `ftyp` brand a browser plays as MP4) or WebM. Anything else is `file` with the mime `application/octet-stream`, QuickTime and HEIC included.

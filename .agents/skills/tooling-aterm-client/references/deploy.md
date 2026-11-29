@@ -4,7 +4,7 @@ The client ships two ways, from the same source. The deployment, not this direct
 
 ## Served by a daemon
 
-The aterm binary embeds the client it was released with (`just aterm-client-embed` stages `dist/` into `aterm/clientdist/` before the Go build, and the release build runs it first), so `brew upgrade aos` plus a daemon restart serves that release's page, over loopback and over tailnet HTTPS. The page dials the daemon that served it. A client-only change re-releases, since `aterm-client/**` is a trigger path of `aos-cli-release`. `just aterm-client-install-dir` syncs a build into `ATERM_CLIENT_DIR` instead, which wins over the embedded client for a dev loop and is read by nothing otherwise.
+The treehouse binary embeds the client it was released with (`just aterm-client-embed` stages `dist/` into `aterm/clientdist/` before the Go build, and the release build runs it first), so `brew upgrade aos` plus a daemon restart serves that release's page, over loopback and over tailnet HTTPS. The page dials the daemon that served it. A client-only change re-releases, since `aterm-client/**` is a trigger path of `aos-cli-release`. `just aterm-client-install-dir` syncs a build into `ATERM_CLIENT_DIR` instead, which wins over the embedded client for a dev loop and is read by nothing otherwise.
 
 ## Hosted
 

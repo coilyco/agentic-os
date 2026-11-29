@@ -59,9 +59,19 @@ class DeviceKeyPlugin(activity: Activity) : Plugin(activity) {
     @Command
     fun sign(invoke: Invoke) = guarded(invoke) {
         val args = invoke.parseArgs(SignArgs::class.java)
-        val message = DeviceKeyCodec.assertionMessage(DeviceKeyCodec.decodeChallenge(args.challenge))
+        signPrompted(invoke, args, DeviceKeyCodec.assertionMessage(DeviceKeyCodec.decodeChallenge(args.challenge)), "Unlock Treehouse typing")
+    }
+
+    /** Signs an approval's challenge under a prefix fixed here, never by the page. */
+    @Command
+    fun signApproval(invoke: Invoke) = guarded(invoke) {
+        val args = invoke.parseArgs(SignArgs::class.java)
+        signPrompted(invoke, args, DeviceKeyCodec.approvalMessage(DeviceKeyCodec.decodeChallenge(args.challenge)), "Approve on Treehouse")
+    }
+
+    private fun signPrompted(invoke: Invoke, args: SignArgs, message: ByteArray, defaultTitle: String) {
         val (signature, keyId) = store.signatureForPrompt(args.label)
-        val title = args.prompt?.trim()?.take(64)?.takeIf { it.isNotEmpty() } ?: "Unlock Treehouse typing"
+        val title = args.prompt?.trim()?.take(64)?.takeIf { it.isNotEmpty() } ?: defaultTitle
         prompt.sign(
             signature, message, title,
             onSigned = { der ->

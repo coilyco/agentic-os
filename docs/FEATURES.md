@@ -9,10 +9,10 @@ Major shipped capabilities, not files.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` drives the real Treehouse app on one locked emulator, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a composer mic, and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - one stable certificate, so privacy grants survive upgrades.
-- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - a Tauri app around the aterm client, via `just treehouse-mac-*`.
+- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - a Tauri app around the treehouse client, via `just treehouse-mac-*`.
 - [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands a client a file, `treehouse page` publishes a page, or [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md) on a durable host.
-- [aterm client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys against a mock daemon.
-- [aterm screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for a frontend-eng seat.
+- [treehouse client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys against a mock daemon.
+- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for a frontend-eng seat.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
 - [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition

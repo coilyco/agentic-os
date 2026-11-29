@@ -1,26 +1,26 @@
-# The aterm host daemon
+# The treehouse host daemon
 
-`aterm daemon` routes every session [`aterm`](aterm.md) opens.
+`treehouse daemon` routes every session [`treehouse`](aterm.md) opens.
 
 ## What the daemon owns
 
-**`_session` hands the harness to the daemon instead of running it.** It sends a `spawn` with argv, environment, directory and window size, then attaches, argv untouched.
+**`_session` hands the harness to the daemon.** It sends a `spawn` with argv, environment, directory and window size, then attaches.
 
 **A session is named `<role>-<identity>`, and a live name refuses a spawn.** A seat takes an adjective first (`eng-platform-fast-beetle-ox`), and a used-up list adds `-2`, `-3`.
 
 **`list` reads each session's screen** into `state` and a finer `tui` ([seat state](../.agents/skills/tooling-aterm-client/references/seat-state.md)).
 
-**`aterm clear` types the harness's clear command, unstamped.** Only Kai's client and the `prod-director` role may, never on the caller's own session, a prompt, or a seat with no known command (claude only). It refuses Kai's draft always, and without `--force` a busy session or queued messages.
+**`treehouse clear` types the harness's clear command, unstamped.** Only Kai's client and the `prod-director` role may, never on the caller's own session, a prompt, or a seat with no known command (claude only). It refuses Kai's draft always, and without `--force` a busy session or queued messages.
 
 **A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` (feature `terminal-label`, up to 256 bytes) is opaque and kept by a restart. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 
-**Closing a window leaves its session, and `aterm close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on.
+**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on.
 
 **A holder owns each session's terminal, so a daemon crash leaves sessions running.** See [holders, launch, Sentry](aterm-bundles.md#daemon-internals-launch-holders-and-sentry).
 
 **The socket is `/tmp/aterm-<uid>/daemon.sock`, keyed by uid rather than `HOME`**, which a shadow moves. `ATERM_DAEMON_SOCKET` overrides it, in a directory only the user enters, the sole local auth. `ATERM_DAEMON_EXEC` is a prefix reaching one in a container.
 
-## `aterm send`
+## `treehouse send`
 
 **The sender is stamped by the daemon, never declared.** Each spawn gets a fresh `ATERM_SESSION_TOKEN`, `send` presents it, and the daemon types `[from <role> <identity>] <body>`.
 
@@ -54,7 +54,7 @@
 * `conn_log` (feature `conn-log`) logs a client's drops beside every close: [connection log](../.agents/skills/tooling-aterm-client/references/conn-log.md).
 * `push_*` serves [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md).
 * `hosts` lists tailnet daemons that answered ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).
-* `roster` answers `aterm.roster.v1`, the launchable roles `aterm --list --json` prints. `launch` with a `role` and `seat` opens it headless.
+* `roster` answers `aterm.roster.v1`, the launchable roles `treehouse --list --json` prints. `launch` with a `role` and `seat` opens it headless.
 * `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker and pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard as Kai's input.
 
 **Browsers get the embedded client at `/`, and a websocket there.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, port 7419. `tailscale whois` admits a peer, never the request. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
