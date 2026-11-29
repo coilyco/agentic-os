@@ -97,10 +97,13 @@ def reply_seat(args: argparse.Namespace) -> int:
     path = claude / "projects" / "lane" / f"{CONVERSATION}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    # The transcript reader keys items by uuid, so a line with none is dropped.
+    asked, answered = "e1e1e1e1-0000-4000-8000-000000000011", "e1e1e1e1-0000-4000-8000-000000000012"
     lines = [
-        {"type": "user", "timestamp": now, "message": {"role": "user", "content": "Show me the command."}},
-        {"type": "assistant", "timestamp": now, "message": {
-            "role": "assistant", "model": "claude-fixture", "stop_reason": "end_turn",
+        {"type": "user", "uuid": asked, "parentUuid": None, "timestamp": now, "isSidechain": False, "origin": {"kind": "human"},
+         "promptSource": "typed", "message": {"role": "user", "content": "Show me the command."}},
+        {"type": "assistant", "uuid": answered, "parentUuid": asked, "timestamp": now, "isSidechain": False, "message": {
+            "id": "msg_lane", "role": "assistant", "model": "claude-fixture", "stop_reason": "end_turn",
             "content": [{"type": "text", "text": Path(args.text).read_text()}],
         }},
     ]
