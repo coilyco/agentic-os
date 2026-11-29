@@ -5,24 +5,24 @@
   import Creature from "./Creature.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, needsKaiIds, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { deadDetail } from "../lib/dead-seats";
   import { pageRows } from "../lib/artifact-pages";
   import { ageText } from "../lib/age";
-  import { splitHidden } from "../lib/hidden-roles";
-  import { groupOf, groupSeats, type StateKey } from "../lib/overview";
+  import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { activityFlag } from "../lib/seat-activity";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
 
   // Where the app rests (COI-3518): every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
-  const needs = $derived(needsKaiIds());
-  // A hidden role's quiet seats stay off the screen, as they do in the list. A pinned one stays, and pins sort first.
-  const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id)));
+  // Shared with keyboard paging, so the two orders never drift (COI-3946).
+  const view = $derived(seatsOverview());
+  const needs = $derived(view.needs);
+  const split = $derived(view.split);
   // A pinned row still says what its seat wants of Kai (COI-3908).
-  const context = $derived({ needs, unseen: app.unseen, pinned: pinnedNow });
-  const groups = $derived(groupSeats(split.shown, context));
+  const context = $derived(view.context);
+  const groups = $derived(view.groups);
   const running = $derived(splitSessions(app.sessions).running.length);
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
   const canReopen = $derived(!!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting());

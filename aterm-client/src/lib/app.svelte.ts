@@ -26,7 +26,10 @@ import type { Ask, DeadSeat, Host, HostConnection, LaunchState, Link, Notify, Pe
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
-import { flipHidden, loadHidden, storeHidden } from "./hidden-roles";
+import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles";
+import { groupSeats } from "./overview";
+import { orderSessions } from "./sessions";
+import { pageStep, pageTo } from "./seat-paging";
 import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
@@ -91,6 +94,8 @@ export const app = $state({
   /** A role picked to start, when no session is on screen. */
   selectedRole: null as string | null,
   notice: "",
+  // What a keyboard page through seats lands on, for a screen reader (COI-3946).
+  paged: "",
   /** Pages seats asked to open. A card offers each, and nothing moves until a click. */
   openedPages: [] as OpenedPage[],
   /** The page a click is loading into a seat's pane, until it holds control and loads. */
@@ -311,6 +316,17 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
     if (seat) history.replaceState(null, "");
     if (app.selectedSession || app.selectedRole) showHost();
   });
+  // Capture, so a focused terminal never types Ctrl+Tab into the seat (COI-3946).
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const step = pageStep(event);
+      if (!step || !pageSeat(step)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
   window.addEventListener("keydown", (event) => {
     // The Mac app's Back and Forward, which a webview does not bind itself.
     if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey) return;
@@ -319,6 +335,26 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
     else return;
     event.preventDefault();
   });
+}
+
+/** The Seats view's rows, shared with paging so the two orders never drift (COI-3946). */
+export function seatsOverview() {
+  const needs = needsKaiIds();
+  // A hidden role's quiet seats stay off screen. A pinned one stays, and pins lead.
+  const split = splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id));
+  const context = { needs, unseen: app.unseen, pinned: pinnedNow };
+  return { needs, split, context, groups: groupSeats(split.shown, context) };
+}
+
+/** Opens the next or previous seat in the Seats view's order, and says which. */
+export function pageSeat(step: 1 | -1): boolean {
+  const order = seatsOverview().groups.flatMap((group) => group.seats.map((seat) => seat.id));
+  const id = pageTo(order, app.selectedSession, step);
+  if (!id || id === app.selectedSession) return false;
+  openByPerson(id);
+  const seat = app.sessions.find((session) => session.id === id);
+  app.paged = `${seat?.identity ?? "Seat"}, ${order.indexOf(id) + 1} of ${order.length}`;
+  return true;
 }
 
 /** From a seat to Seats, as Back does, so the history entry goes with it. */
