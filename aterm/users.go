@@ -34,6 +34,8 @@ type userManagement interface {
 	Disconnected(cl *client)
 	// PendingApprovals is what waits for an enrolled key, replayed to a new subscriber.
 	PendingApprovals() []approvalView
+	// HandOff leaves what a graceful stop should pass to the next daemon (COI-3991).
+	HandOff()
 
 	// ResumeEnabled and PushEnabled are the welcome's optional features.
 	ResumeEnabled() bool
@@ -144,6 +146,12 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 		host.logf("a remote device's unlock survives a reconnect until its app closes")
 	case u.resume.enabled():
 		host.logf("a remote device's unlock survives a reconnect for %s", u.resume.window)
+	}
+	u.resume.handoffPath = resumeHandoffPath()
+	if n, err := u.resume.adoptHandoff(); err != nil {
+		host.logf("%v, so each phone unlocks again", err)
+	} else if n > 0 {
+		host.logf("took %d resume grant(s) from the daemon before this one, so its phones need no new unlock", n)
 	}
 	if store, err := loadPushStore(pushStatePath()); err != nil {
 		host.logf("no stored push subscriptions, so no browser is notified while closed: %v", err)

@@ -38,16 +38,19 @@ func parseResumeWindow(value string) (window time.Duration, untilClose bool, err
 // resumeMaxGrants bounds the proofs kept when none expires, oldest closed first.
 const resumeMaxGrants = 64
 
-// resumeStore carries one unlock across a reconnect. No window and no untilClose is off.
-// In memory only. Design: references/resume.md in tooling-aterm-client.
+// resumeStore carries one unlock across a reconnect and a graceful restart. No window and
+// no untilClose is off. Design: references/resume.md in tooling-aterm-client.
 type resumeStore struct {
 	mu     sync.Mutex
 	window time.Duration
-	// untilClose keeps a proof until it is spent, revoked or the daemon restarts, since the
-	// client holds it in page memory and closing the app drops it (Kai, COI-3305).
+	// untilClose keeps a proof until spent, revoked or lost in a crash, since the client
+	// holds it in page memory and closing the app drops it (Kai, COI-3305).
 	untilClose bool
 	now        func() time.Time
 	grants     map[[sha256.Size]byte]*resumeGrant
+	// handoffPath is where a graceful stop leaves the grants for the next daemon, empty for
+	// none. See daemon_resume_handoff.go.
+	handoffPath string
 }
 
 // resumeGrant is held by hash, so the daemon never keeps a usable token.

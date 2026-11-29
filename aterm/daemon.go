@@ -402,6 +402,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	} else {
 		d.letGoAll()
 	}
+	d.users.HandOff()
 	logf("stopped")
 	if d.replaced.Load() {
 		return errExecutableReplaced
