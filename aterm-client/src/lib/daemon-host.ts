@@ -70,6 +70,8 @@ const PTY_SIZE_FEATURE = "pty-size";
 const NO_PLUGIN = "This app has no way to hold a key on this phone.";
 const NO_KEY_YET = "This phone has no key yet. Set one up with a code first.";
 const UNLOCK_PROMPT = "Unlock Treehouse to type";
+// How long a resumed unlock waits for its typing frame before it stops saying "resuming".
+const RESUME_SETTLE_MS = 2000;
 const KEY_SET_UP = "Your key is set up, so the Unlock button will work.";
 const KEY_UNKNOWN_REASON = "device_key_unknown";
 const KEY_UNKNOWN = "This host does not know this phone's key. Set one up again with a new code.";
@@ -1697,8 +1699,9 @@ export class DaemonHost implements HostConnection {
     const token = this.resumeToken;
     this.emit({ type: "resume", state: "resuming" });
     this.exchange({ type: "resume", resume: token }).then(
-      // The reply names the next proof, which the receive path already holds.
-      () => this.emit({ type: "resume", state: null }),
+      // The reply names the next proof, which the receive path holds. Typing comes
+      // back on a frame of its own, so the lock shows no button in between (COI-4029).
+      () => this.whenTyping(() => this.emit({ type: "resume", state: null })),
       (error: unknown) => {
         const ended = error instanceof ResumeEndedError;
         if (ended) this.resumeToken = undefined;
@@ -1745,10 +1748,29 @@ export class DaemonHost implements HostConnection {
     this.exchange({ type: "conn_log", conn_log: batch.entries }).then(batch.settle, () => {});
   }
 
+  // Runs `then` once typing is allowed, at the latest after RESUME_SETTLE_MS.
+  private whenTyping(then: () => void): void {
+    if (this.last.typing?.allowed) return then();
+    clearTimeout(this.typingWait?.timer);
+    const wait = { then, timer: setTimeout(() => this.settleTyping(wait), RESUME_SETTLE_MS) };
+    this.typingWait = wait;
+  }
+
+  private typingWait?: { then: () => void; timer: ReturnType<typeof setTimeout> };
+
+  private settleTyping(wait = this.typingWait): void {
+    if (!wait || wait !== this.typingWait) return;
+    clearTimeout(wait.timer);
+    this.typingWait = undefined;
+    wait.then();
+  }
+
   private setTyping(typing: Typing | null): void {
     if (!typing) return;
     const could = this.last.typing?.allowed === true;
     this.last.typing = keepStanding(typing, this.last.typing);
+    // Allowed before the event, so the lock and the resume clear in one paint.
+    if (this.last.typing.allowed) this.settleTyping();
     this.emit({ type: "typing", typing: this.last.typing });
     // A client that may not type is refused the media channel, so ask again.
     if (!could && this.last.typing.allowed && this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
