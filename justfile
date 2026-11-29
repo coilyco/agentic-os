@@ -213,20 +213,20 @@ aterm-client-gate:
     @just aterm-client-test
     @just aterm-client-build
 
-# The aterm client test bed: build the client, then drive every journey at desktop and phone sizes against a mock daemon. Writes baselines on a first run, diffs on later ones. Pass Playwright args, e.g. `--project=iphone`. See the aterm-client skill's testbed reference.
+# The aterm client test bed: build the client, its build stamp pinned to `testbed`, then drive every journey at desktop and phone sizes against a mock daemon. Writes baselines on a first run, diffs on later ones. Pass Playwright args, e.g. `--project=iphone`. See the aterm-client skill's testbed reference.
 aterm-client-testbed *ARGS:
     @just aterm-client-install
     @cd aterm-client && {{pnpm}} exec playwright install chromium webkit
-    @just aterm-client-build
-    @just aterm-client-build-testbed-treehouse
+    @ATERM_BUILD=testbed just aterm-client-build
+    @ATERM_BUILD=testbed just aterm-client-build-testbed-treehouse
     @cd aterm-client && {{pnpm}} run testbed "$@"
 
 # The iPhone lane (COI-3897): every journey on Playwright WebKit with the iPhone 15 profile, the closest stand-in for Mobile Safari until the Simulator lane lands. Pass Playwright args to narrow it.
 aterm-client-testbed-ios *ARGS:
     @just aterm-client-install
     @cd aterm-client && {{pnpm}} exec playwright install webkit
-    @just aterm-client-build
-    @just aterm-client-build-testbed-treehouse
+    @ATERM_BUILD=testbed just aterm-client-build
+    @ATERM_BUILD=testbed just aterm-client-build-testbed-treehouse
     @echo "iPhone lane: Playwright WebKit, iPhone 15 profile. Not Mobile Safari: see the aterm-client skill's ios-lane reference."
     @cd aterm-client && {{pnpm}} exec playwright test --project iphone --project iphone-landscape "$@"
 
@@ -240,8 +240,8 @@ aterm-client-testbed-deps:
 
 # Accept what the aterm client test bed shows now as the new baselines. Review `git diff --stat aterm-client/testbed/baselines` first.
 aterm-client-testbed-update *ARGS:
-    @just aterm-client-build
-    @just aterm-client-build-testbed-treehouse
+    @ATERM_BUILD=testbed just aterm-client-build
+    @ATERM_BUILD=testbed just aterm-client-build-testbed-treehouse
     @cd aterm-client && {{pnpm}} run testbed --update-snapshots "$@"
 
 # Open the last test bed run's report, with each failing step's baseline, new screenshot and diff.

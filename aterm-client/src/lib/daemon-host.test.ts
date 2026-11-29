@@ -1557,9 +1557,23 @@ describe("resuming an unlock after a redial", () => {
     expect(sentFrames(next).map((frame) => frame.type)).toEqual(["resume", "subscribe", "roster"]);
     expect(resumes(next)[0]).toMatchObject({ resume: "T1" });
     next.receive({ type: "resumed", id: resumes(next)[0]!.id, resume: "T2", expires_in: 600 });
-    await vi.waitFor(() => expect(states(events)).toEqual(["resuming", null]));
+    await Promise.resolve();
+    // Still resuming until typing is back, so no Unlock shows in between (COI-4029).
+    expect(states(events)).toEqual(["resuming"]);
     next.receive({ type: "typing", typing: OPEN });
+    expect(states(events)).toEqual(["resuming", null]);
     expect(typings(events).at(-1)).toEqual({ type: "typing", typing: OPEN });
+    host.close();
+  });
+
+  it("stops saying resuming after a while even when no typing frame follows", async () => {
+    const { host, events, socket } = await unlocked();
+    const next = redial(socket);
+    next.receive({ type: "resumed", id: resumes(next)[0]!.id, resume: "T2", expires_in: 600 });
+    await Promise.resolve();
+    expect(states(events)).toEqual(["resuming"]);
+    vi.advanceTimersByTime(2000);
+    expect(states(events)).toEqual(["resuming", null]);
     host.close();
   });
 
@@ -1623,6 +1637,8 @@ describe("resuming an unlock after a redial", () => {
     const { host, events, socket } = await unlocked("SECRET-PROOF");
     const next = redial(socket);
     next.receive({ type: "resumed", id: resumes(next)[0]!.id, resume: "SECRET-NEXT", expires_in: 600 });
+    await Promise.resolve();
+    next.receive({ type: "typing", typing: OPEN });
     await vi.waitFor(() => expect(states(events)).toEqual(["resuming", null]));
     expect(JSON.stringify(events)).not.toMatch(/SECRET/);
     host.close();

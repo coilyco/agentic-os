@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 object PushNotifier {
     private const val ALERT = "treehouse-push-alert"
     private const val QUIET = "treehouse-push-quiet"
+    private const val KEYS = "treehouse-push-keys"
     // One notification per tag, so a second push for a seat replaces the first.
     private const val ID = 1
     private const val EXTRA = "dev.coilyco.treehouse.push."
@@ -27,7 +28,7 @@ object PushNotifier {
         // No permission: the person said no to the page's one ask.
         if (!manager.areNotificationsEnabled()) return
         channels(context)
-        val notification = NotificationCompat.Builder(context, if (message.quiet) QUIET else ALERT)
+        val notification = NotificationCompat.Builder(context, channel(message))
             .setSmallIcon(smallIcon(context))
             .setContentTitle(message.title)
             .setContentText(message.body)
@@ -45,6 +46,13 @@ object PushNotifier {
         }
     }
 
+    // Keys ride a channel of their own, so muting seats never mutes them.
+    private fun channel(message: PushMessage) = when {
+        message.alarm -> KEYS
+        message.quiet -> QUIET
+        else -> ALERT
+    }
+
     private fun channels(context: Context) {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
         system.createNotificationChannel(
@@ -52,6 +60,9 @@ object PushNotifier {
         )
         system.createNotificationChannel(
             NotificationChannel(QUIET, "Seats done", NotificationManager.IMPORTANCE_LOW),
+        )
+        system.createNotificationChannel(
+            NotificationChannel(KEYS, "Keys and approvals", NotificationManager.IMPORTANCE_HIGH),
         )
     }
 

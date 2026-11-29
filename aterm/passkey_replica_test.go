@@ -332,3 +332,6 @@ func TestTheDeviceKeyDomainIsThePrimarysOnEveryFollowerAndNoOtherPrimarys(t *tes
 		t.Fatalf("a second primary should name a domain of its own, got %q", got)
 	}
 }
+
+// passkeysSSMName is the parameter these replica tests follow.
+const passkeysSSMName = "/coilysiren/aterm/passkeys"

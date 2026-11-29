@@ -48,6 +48,8 @@ type resumeStore struct {
 	untilClose bool
 	now        func() time.Time
 	grants     map[[sha256.Size]byte]*resumeGrant
+	// spent remembers recently spent proofs, only so a refusal can say why in the log.
+	spent map[[sha256.Size]byte]time.Time
 	// handoffPath is where a graceful stop leaves the grants for the next daemon, empty for
 	// none. See daemon_resume_handoff.go.
 	handoffPath string
@@ -119,7 +121,7 @@ func (r *resumeStore) issue(cl *client) (string, error) {
 }
 
 // redeem spends token for cl and returns the replacement. It fails for a token that
-// is unknown, spent, or past its window.
+// is unknown, spent, or past its window, and says which for the log, never the client.
 func (r *resumeStore) redeem(cl *client, token string) (string, error) {
 	if !r.enabled() {
 		return "", errors.New("resume is not on")
@@ -129,11 +131,35 @@ func (r *resumeStore) redeem(cl *client, token string) (string, error) {
 	r.pruneLocked()
 	_, live := r.grants[key]
 	delete(r.grants, key)
-	r.mu.Unlock()
-	if !live {
-		return "", errors.New("no live resume proof")
+	spentAt, spent := r.spent[key]
+	if live {
+		r.noteSpentLocked(key)
 	}
-	return r.issue(cl)
+	r.mu.Unlock()
+	switch {
+	case live:
+		return r.issue(cl)
+	case spent:
+		return "", fmt.Errorf("its proof was spent %s before, by a redial that may have dropped before its reply arrived", r.now().Sub(spentAt).Round(time.Second))
+	}
+	return "", errors.New("its proof is unknown here or past its window")
+}
+
+// resumeSpentKept is how long a spent proof's hash is remembered, only to name a refusal.
+const resumeSpentKept = 10 * time.Minute
+
+// noteSpentLocked remembers a spent proof, pruning old and excess. The caller holds mu.
+func (r *resumeStore) noteSpentLocked(key [sha256.Size]byte) {
+	now := r.now()
+	if r.spent == nil {
+		r.spent = map[[sha256.Size]byte]time.Time{}
+	}
+	for held, at := range r.spent {
+		if now.Sub(at) > resumeSpentKept || len(r.spent) >= resumeMaxGrants {
+			delete(r.spent, held)
+		}
+	}
+	r.spent[key] = now
 }
 
 // drop starts cl's window when its connection ends.
@@ -179,6 +205,7 @@ func (u *localUsers) resumeFrame(cl *client, message frame) error {
 	}
 	token, err := u.resume.redeem(cl, message.Resume)
 	if err != nil {
+		u.host.logf("a remote device's resume was refused, so it unlocks again: %v", err)
 		return withReason(reasonResumeEnded, errors.New("the unlock window ended, unlock this device again"))
 	}
 	cl.asserted = true

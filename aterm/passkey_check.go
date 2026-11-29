@@ -117,18 +117,26 @@ func newPasskeyCheckCommand() *cli.Command {
 	}
 }
 
-// publishPlan is what the enroll flags say about publishing, resolved by host kind as
-// publishTarget resolves it for a real enroll.
+// publishPlan is what the enroll flags say about publishing, resolved as publishTarget
+// resolves it for a real enroll.
 type publishPlan struct {
 	name       string
 	named, off bool
 }
 
-func (p publishPlan) target(personal bool) string {
-	if p.off || p.name == "off" || (personal && !p.named) {
+func (p publishPlan) target() string {
+	if p.off || p.name == "off" {
 		return ""
 	}
 	return p.name
+}
+
+// offDetail says why nothing would be published, naming the default when no flag did.
+func (p publishPlan) offDetail() string {
+	if !p.named && !p.off {
+		return "off (default): nothing is published unless --passkeys-ssm names a parameter"
+	}
+	return "off: --no-publish or --passkeys-ssm off"
 }
 
 func runPasskeyCheck(out io.Writer, host string, plan publishPlan) error {
@@ -176,7 +184,7 @@ func passkeyChecks(host string, plan publishPlan) ([]passkeyCheck, error) {
 	if err := requirePasskeyFeature(c.features); err != nil {
 		return append(checks, passkeyCheck{Name: "passkey", State: checkFail, Detail: err.Error()}), nil
 	}
-	name := plan.target(c.peerKind == string(hostPersonal))
+	name := plan.target()
 	if !slices.Contains(c.features, passkeyCheckFeature) {
 		why := fmt.Sprintf("the daemon's build %s predates passkey_check, so its gates cannot be asked without minting", c.peerVersion)
 		checks = append(checks, passkeyCheck{Name: "gates", State: checkUnknown, Detail: why})
@@ -199,7 +207,7 @@ func passkeyChecks(host string, plan publishPlan) ([]passkeyCheck, error) {
 		}
 	}
 	if name == "" {
-		return append(checks, passkeyCheck{Name: "publish", State: checkPass, Detail: "nothing is published: --no-publish, off, or a personal host with no --passkeys-ssm named"}), nil
+		return append(checks, passkeyCheck{Name: "publish", State: checkPass, Detail: plan.offDetail()}), nil
 	}
 	detail, err := publishReady(name)
 	return append(checks, publishResult(detail, err)), nil

@@ -71,6 +71,8 @@ const PTY_SIZE_FEATURE = "pty-size";
 const NO_PLUGIN = "This app has no way to hold a key on this phone.";
 const NO_KEY_YET = "This phone has no key yet. Set one up with a code first.";
 const UNLOCK_PROMPT = "Unlock Treehouse to type";
+// How long a resumed unlock waits for its typing frame before it stops saying "resuming".
+const RESUME_SETTLE_MS = 2000;
 const KEY_SET_UP = "Your key is set up, so the Unlock button will work.";
 const KEY_UNKNOWN_REASON = "device_key_unknown";
 const KEY_UNKNOWN = "This host does not know this phone's key. Set one up again with a new code.";
@@ -227,6 +229,8 @@ interface Frame {
   size?: number;
   eof?: boolean;
   sessions?: SessionView[];
+  /** Seats that ended, by name, on a `sessions_delta` (COI-3992). */
+  removed?: string[];
   message?: MessageView;
   roster?: unknown;
   role?: string;
@@ -316,6 +320,8 @@ const OPEN_URL_FEATURE = "open-url";
 
 /** `welcome.features` names this when the daemon answers `feedback` (COI-3345). */
 const FEEDBACK_FEATURE = "feedback";
+const SESSIONS_DELTA_FEATURE = "sessions-delta";
+const PING_FEATURE = "ping";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 /** `welcome.features` names this when the daemon answers `image_upload` (COI-3239). */
@@ -577,8 +583,9 @@ export class DaemonHost implements HostConnection {
   private tails = new ScreenTails();
   private heldDraws = new Map<string, Uint8Array>();
   private busy = new Set<string>();
-  // When the latest `sessions` frame arrived. Its `quiet_seconds` count back from here.
-  private viewsAt = 0;
+  // When each seat's view arrived. Its `quiet_seconds` and `state_seconds` count back
+  // from there, so a seat a delta left out keeps its own clock (COI-4030).
+  private viewsAt = new Map<string, number>();
   private ticker: ReturnType<typeof setInterval>;
   private refresher: ReturnType<typeof setInterval>;
   private browsers = new Map<string, SharedBrowser>();
@@ -734,7 +741,8 @@ export class DaemonHost implements HostConnection {
   private probe(): void {
     if (!this.open) return;
     this.probeAt ??= Date.now();
-    this.request({ type: "list" });
+    // A `list` reply is the whole roster, 23 KB at 60 seats. A pong is a line (COI-4030).
+    this.request(this.features.has(PING_FEATURE) ? { type: "ping" } : { type: "list" });
   }
 
   private watchLink(now: number): void {
@@ -1307,7 +1315,10 @@ export class DaemonHost implements HostConnection {
   }
 
   private publishSessions(): void {
-    this.last.sessions = this.sessionViews.map((view) => toSession(view, this.busy.has(view.name), quietSince(view.quiet_seconds, this.viewsAt, this.lastOutput.get(view.name)), this.viewsAt));
+    this.last.sessions = this.sessionViews.map((view) => {
+      const at = this.viewsAt.get(view.name) ?? Date.now();
+      return toSession(view, this.busy.has(view.name), quietSince(view.quiet_seconds, at, this.lastOutput.get(view.name)), at);
+    });
     this.emit({ type: "sessions", sessions: this.last.sessions });
   }
 
@@ -1369,9 +1380,10 @@ export class DaemonHost implements HostConnection {
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
         this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
-        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : frame.version ? { daemonVersion: frame.version } : {}) };
+        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
-        this.request({ type: "subscribe", channel: "sessions" });
+        // With deltas the daemon sends the whole roster once, then only changed seats.
+        this.request({ type: "subscribe", channel: "sessions", ...(this.features.has(SESSIONS_DELTA_FEATURE) ? { delta: true } : {}) });
         this.request({ type: "roster" });
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
@@ -1392,9 +1404,23 @@ export class DaemonHost implements HostConnection {
       case "asked":
         if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome });
         return;
-      case "sessions":
+      case "sessions_delta": {
+        const at = Date.now();
+        const gone = new Set(frame.removed ?? []);
+        const changed = new Map((frame.sessions ?? []).map((view) => [view.name, view]));
+        for (const name of gone) this.viewsAt.delete(name);
+        for (const name of changed.keys()) this.viewsAt.set(name, at);
+        const kept = this.sessionViews.filter((view) => !gone.has(view.name)).map((view) => changed.get(view.name) ?? view);
+        const known = new Set(kept.map((view) => view.name));
+        this.sessionViews = [...kept, ...[...changed.values()].filter((view) => !known.has(view.name))];
+        this.monitor();
+        this.publishSessions();
+        return;
+      }
+      case "sessions": {
         this.sessionViews = frame.sessions ?? [];
-        this.viewsAt = Date.now();
+        const at = Date.now();
+        this.viewsAt = new Map(this.sessionViews.map((view) => [view.name, at]));
         for (const { name } of frame.terminals ?? []) this.terminalNames.add(name);
         if (this.resync) this.reattach();
         this.monitor();
@@ -1405,6 +1431,7 @@ export class DaemonHost implements HostConnection {
         this.last.deadSeats = { type: "dead_seats", seats: toDeadSeats(frame.dead) };
         this.emit(this.last.deadSeats);
         return;
+      }
       case "pins":
         if (frame.id) this.pinWrites.delete(frame.id);
         this.last.pins = { type: "pins", pins: pinsFrom(frame.pins) };
@@ -1685,8 +1712,9 @@ export class DaemonHost implements HostConnection {
     const token = this.resumeToken;
     this.emit({ type: "resume", state: "resuming" });
     this.exchange({ type: "resume", resume: token }).then(
-      // The reply names the next proof, which the receive path already holds.
-      () => this.emit({ type: "resume", state: null }),
+      // The reply names the next proof, which the receive path holds. Typing comes
+      // back on a frame of its own, so the lock shows no button in between (COI-4029).
+      () => this.whenTyping(() => this.emit({ type: "resume", state: null })),
       (error: unknown) => {
         const ended = error instanceof ResumeEndedError;
         if (ended) this.resumeToken = undefined;
@@ -1733,10 +1761,29 @@ export class DaemonHost implements HostConnection {
     this.exchange({ type: "conn_log", conn_log: batch.entries }).then(batch.settle, () => {});
   }
 
+  // Runs `then` once typing is allowed, at the latest after RESUME_SETTLE_MS.
+  private whenTyping(then: () => void): void {
+    if (this.last.typing?.allowed) return then();
+    clearTimeout(this.typingWait?.timer);
+    const wait = { then, timer: setTimeout(() => this.settleTyping(wait), RESUME_SETTLE_MS) };
+    this.typingWait = wait;
+  }
+
+  private typingWait?: { then: () => void; timer: ReturnType<typeof setTimeout> };
+
+  private settleTyping(wait = this.typingWait): void {
+    if (!wait || wait !== this.typingWait) return;
+    clearTimeout(wait.timer);
+    this.typingWait = undefined;
+    wait.then();
+  }
+
   private setTyping(typing: Typing | null): void {
     if (!typing) return;
     const could = this.last.typing?.allowed === true;
     this.last.typing = keepStanding(typing, this.last.typing);
+    // Allowed before the event, so the lock and the resume clear in one paint.
+    if (this.last.typing.allowed) this.settleTyping();
     this.emit({ type: "typing", typing: this.last.typing });
     // A client that may not type is refused the media channel, so ask again.
     if (!could && this.last.typing.allowed && this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
@@ -1758,8 +1805,9 @@ function recordState(event: HostEvent): void {
   else if (event.type === "input_unconfirmed") recordConn({ at, event: "state", state: "input unconfirmed" });
 }
 
-/** One round trip to learn whether a daemon answers and how many sessions it holds. */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = 2000, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
+/** One round trip to learn whether a daemon answers and how many sessions it holds.
+ * It gets the dial's budget: at 1s latency the round trip takes over 4s (COI-3989). */
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();

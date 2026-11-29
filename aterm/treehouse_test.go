@@ -317,14 +317,18 @@ type fakeBroker struct {
 	certs    chan brokerMsg
 	// rawEvents are the bytes of each reg.event, for a test that asserts the exact payload.
 	rawEvents chan []byte
-	// features rides each ready, and hosts gets each reg.host.
+	// features rides each ready. hosts gets each reg.host, enrolls each reg.enroll's bytes.
 	features []string
 	hosts    chan brokerMsg
+	enrolls  chan []byte
+	// hellos gets each reg.hello, and mcpResults the bytes of each reg.mcp-result.
+	hellos     chan brokerMsg
+	mcpResults chan []byte
 }
 
 func newFakeBroker(t *testing.T, a *fakeAccounts, identity daemonIdentity) *fakeBroker {
 	b := &fakeBroker{t: t, accounts: a, identity: identity, up: make(chan *websocket.Conn, 4), inbox: map[string]chan brokerMsg{}, rejected: make(chan string, 8),
-		events: make(chan brokerMsg, 16), certs: make(chan brokerMsg, 16), rawEvents: make(chan []byte, 16), hosts: make(chan brokerMsg, 16)}
+		events: make(chan brokerMsg, 16), certs: make(chan brokerMsg, 16), rawEvents: make(chan []byte, 16), hosts: make(chan brokerMsg, 16), enrolls: make(chan []byte, 16), hellos: make(chan brokerMsg, 8), mcpResults: make(chan []byte, 16)}
 	b.server = httptest.NewServer(http.HandlerFunc(b.handle))
 	t.Cleanup(b.server.Close)
 	return b
@@ -376,6 +380,10 @@ func (b *fakeBroker) handle(w http.ResponseWriter, r *http.Request) {
 		b.reject(ws, "bad hello")
 		return
 	}
+	select {
+	case b.hellos <- hello:
+	default:
+	}
 	if why := b.checkProof(hello, nonce); why != "" {
 		b.reject(ws, why)
 		return
@@ -401,6 +409,10 @@ func (b *fakeBroker) handle(w http.ResponseWriter, r *http.Request) {
 			b.rawEvents <- append([]byte(nil), data...)
 		case m.Type == "treehouse.reg.host.v1":
 			b.hosts <- m
+		case m.Type == "treehouse.reg.enroll.v1":
+			b.enrolls <- append([]byte(nil), data...)
+		case m.Type == "treehouse.reg.mcp-result.v1":
+			b.mcpResults <- append([]byte(nil), data...)
 		case m.Type == "treehouse.reg.cert.v1":
 			b.certs <- m
 			_ = b.write(ws, brokerMsg{Type: "treehouse.reg.ready.v1", DaemonID: b.identity.ID, HeartbeatS: 5, CertExpires: time.Now().Add(time.Hour).Unix(), Features: b.features})

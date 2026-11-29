@@ -100,6 +100,8 @@ type localUsers struct {
 	brokered *brokeredGate
 	// brokerEvent tells the broker a seat is waiting, nil when the brokered path is off.
 	brokerEvent func(waitEvent)
+	// brokerEnroll tells the broker of a passkey store change, nil when brokering is off.
+	brokerEnroll func(event string, at time.Time)
 	// name labels this host in an enrollment push: the Treehouse name, else the host name.
 	name string
 	// presence raises Touch ID on a personal host. A test swaps it.
