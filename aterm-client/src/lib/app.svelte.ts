@@ -11,7 +11,7 @@ import { brokeredFor } from "./brokered";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host";
-import { DIRECT_PROBE_MS, directCandidate } from "./direct-path";
+import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import type { MachineKind } from "./machine-kind";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
@@ -431,14 +431,14 @@ export async function checkHost(host: Host): Promise<void> {
   if (host.kind !== "daemon" || host.brokered) return;
   host.status = { kind: "checking" };
   const kind = (seen: MachineKind | undefined) => (host.machineKind = seen);
-  // The daemon's own listener first, since same-LAN drops were cut in Serve (COI-3981).
+  // Both paths at once, the daemon's own listener preferred, since same-LAN drops were
+  // cut in Serve (COI-3981). A slow link waits on neither (COI-4031, COI-4033).
   const direct = directCandidate(host.address);
-  let count: number | undefined;
-  if (direct) count = await probe(direct, DIRECT_PROBE_MS, kind).catch(() => undefined);
-  host.dial = direct && count !== undefined ? direct : undefined;
   try {
-    count ??= await probe(host.address, undefined, kind);
-    host.status = { kind: "online", sessionCount: count };
+    const serve = probe(host.address, undefined, kind);
+    const picked = direct ? await pickPath(probe(direct, undefined, kind), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
+    host.dial = picked.path === "direct" && direct ? direct : undefined;
+    host.status = { kind: "online", sessionCount: picked.value };
     host.answered = true;
   } catch {
     // The socket failure says nothing, so ask over HTTPS which layer stopped it.

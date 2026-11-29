@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DIRECT_GRACE_MS } from "./direct-path";
 
 // COI-3476: an app build names its own host, so the shell seeds no storage. The page
 // boots with a stubbed environment and store, on a fresh and on a used profile.
@@ -94,8 +95,9 @@ describe("an app build that names its host", () => {
     stored.set("aterm.hosts.v1", JSON.stringify([{ label: "tower", address: "wss://tower.example.ts.net/" }, { label: "this Mac", address: MAC }]));
     stored.set("aterm.last-open.v1", JSON.stringify({ host: "saved:wss://tower.example.ts.net/" }));
     const { app } = await launched();
+    // Serve answers and the direct listener stays silent, so the window runs out first.
     Dial.all.find((dial) => dial.url.includes("tower"))!.answer();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(DIRECT_GRACE_MS);
     expect(app.selectedHostId).toBe("saved:wss://tower.example.ts.net/");
   });
 });
