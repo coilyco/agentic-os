@@ -275,6 +275,8 @@ type frame struct {
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.
 	HostKind string `json:"host_kind,omitempty"`
+	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
+	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
 
@@ -431,6 +433,9 @@ const notifyFeature = "notify"
 
 // reopenFeature is how a client knows the daemon answers a reopen frame.
 const reopenFeature = "reopen"
+
+// dismissFeature is how a client knows the daemon answers a dismiss frame. COI-4018
+const dismissFeature = "dismiss"
 
 // statusFeature is how a client knows the daemon answers a status frame.
 const statusFeature = "status"

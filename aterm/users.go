@@ -22,6 +22,8 @@ type userManagement interface {
 	// Standing is whether a passkey and a device key are enrolled, for the
 	// welcome and the typing frame.
 	Standing(cl *client) (passkey, deviceKey string)
+	// DeviceKeyDomain names the store a device key lands in, for the welcome.
+	DeviceKeyDomain() string
 	// Challenge is the unlock offer a brokered channel's welcome carries, nil for any
 	// other connection.
 	Challenge(cl *client) *unlockOffer
@@ -85,6 +87,8 @@ type localUsers struct {
 	brokered *brokeredGate
 	// brokerEvent tells the broker a seat is waiting, nil when the brokered path is off.
 	brokerEvent func(waitEvent)
+	// name labels this host in an enrollment push: the Treehouse name, else the host name.
+	name string
 }
 
 // newLocalUsers is the unconfigured state a daemon starts in: no stored
@@ -97,6 +101,7 @@ func newLocalUsers(host userHost) *localUsers {
 // the options. A store that will not load leaves its feature off, as before.
 func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 	u := newLocalUsers(host)
+	u.name = options.Treehouse.Name
 	var err error
 	if options.PasskeysFrom != "" {
 		from := options.PasskeysFrom
@@ -159,6 +164,8 @@ func (u *localUsers) Standing(cl *client) (passkey, deviceKey string) {
 	}
 	return passkey, deviceKey
 }
+
+func (u *localUsers) DeviceKeyDomain() string { return u.passkeys.deviceKeyDomain() }
 
 func (u *localUsers) Challenge(cl *client) *unlockOffer {
 	if !cl.brokered || u.brokered == nil {

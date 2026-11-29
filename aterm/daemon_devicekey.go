@@ -19,7 +19,9 @@ const (
 	reasonDeviceKeyGone = "device_key_unknown"
 	// assertPrefix and a zero byte lead the challenge in what the phone signs, so a
 	// page script cannot obtain a signature over anything else.
-	assertPrefix       = "aterm-device-assert-v1"
+	assertPrefix = "aterm-device-assert-v1"
+	// deviceDomainPrefix keeps the domain a hash of the store id, never the id itself.
+	deviceDomainPrefix = "aterm-device-domain-v1"
 	deviceChallengeTTL = 60 * time.Second
 	maxDeviceKeys      = 16
 )
@@ -58,6 +60,30 @@ func (s *passkeyStore) deviceKeyEnrolled() bool {
 	defer s.mu.Unlock()
 	s.sync()
 	return len(s.user.DeviceKeys) > 0
+}
+
+// deviceKeyDomain names the store, the same on a primary and its followers (COI-4006).
+// A primary mints the id on first ask, and a follower that has read none answers "".
+func (s *passkeyStore) deviceKeyDomain() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sync()
+	if len(s.user.ID) == 0 {
+		if s.follow != "" {
+			return ""
+		}
+		id := make([]byte, 64)
+		if _, err := rand.Read(id); err != nil {
+			return ""
+		}
+		s.user.ID = id
+		if err := s.save(); err != nil {
+			s.user.ID = nil
+			return ""
+		}
+	}
+	sum := sha256.Sum256(append([]byte(deviceDomainPrefix+"\x00"), s.user.ID...))
+	return rawURL.EncodeToString(sum[:16])
 }
 
 func (s *passkeyStore) findDeviceKey(keyID string) (deviceKey, bool) {
@@ -187,6 +213,7 @@ func (u *localUsers) finishDeviceEnroll(store *passkeyStore, ceremony *deviceCer
 		return "", err
 	}
 	u.host.logf("a remote device enrolled a device key (%s)", level)
+	u.notifyEnrollment("a device key was added")
 	return keyID, nil
 }
 

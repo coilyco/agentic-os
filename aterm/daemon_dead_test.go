@@ -136,3 +136,84 @@ func TestResumeListSaysDeadForALostRecord(t *testing.T) {
 		t.Fatalf("list = %q, want the seat shown dead", out.String())
 	}
 }
+
+// dismissRig is reopenRig with the entry seeded in a ledger the dead list reads.
+func dismissRig(t *testing.T, dir string, entry ledgerEntry) (*daemon, *conn) {
+	t.Helper()
+	d, c, _ := reopenRig(t, []ledgerEntry{entry})
+	d.ledgerDir = dir
+	d.refreshDead()
+	return d, c
+}
+
+func TestDismissingADeadSeatTakesItOffTheListForGoodAndKeepsItResumable(t *testing.T) {
+	started := time.Now().UTC().Add(-time.Hour)
+	entry := deadEntry("dead-to-dismiss", "c-dismiss", started)
+	dir := t.TempDir()
+	if err := writeLedger(dir, entry); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	d, c := dismissRig(t, dir, entry)
+	if names := deadNames(d.deadList()); len(names) != 1 {
+		t.Fatalf("dead before = %v, want the one seat", names)
+	}
+	reply, err := c.request(frame{Type: "dismiss", Target: entry.Name + "@" + sessionRef(entry.Name, started)})
+	if err != nil || reply.Type != "dismissed" || reply.Session != entry.Name {
+		t.Fatalf("dismiss = %+v, %v, want dismissed %s", reply, err, entry.Name)
+	}
+	if names := deadNames(d.deadList()); len(names) != 0 {
+		t.Fatalf("dead after = %v, want none", names)
+	}
+	held := readLedger(dir)
+	if len(held) != 1 || held[0].Dismissed == nil || held[0].Reopened != nil {
+		t.Fatalf("record = %+v, want it stamped dismissed and not reopened", held)
+	}
+
+	restarted, _ := dismissRig(t, dir, entry)
+	if names := deadNames(restarted.deadList()); len(names) != 0 {
+		t.Fatalf("dead after a restart = %v, want the dismissal kept", names)
+	}
+	if found, ok := reopenable(held, entry.Name, ""); !ok || found.Conversation != "c-dismiss" {
+		t.Fatalf("aterm resume should still find the conversation: %+v, %v", found, ok)
+	}
+	var out strings.Builder
+	if err := listResumable(&out, held, map[string]bool{}); err != nil || !strings.Contains(out.String(), entry.Name) {
+		t.Fatalf("aterm resume --list = %q, %v, want the dismissed seat shown", out.String(), err)
+	}
+}
+
+func TestDismissRefusesASeatNotOnTheDeadList(t *testing.T) {
+	started := time.Now().UTC().Add(-time.Hour)
+	entry := deadEntry("dead-seat", "c-dead", started)
+	dir := t.TempDir()
+	if err := writeLedger(dir, entry); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	_, c := dismissRig(t, dir, entry)
+	for _, target := range []string{"never-ran", "dead-seat@" + sessionRef("dead-seat", started.Add(time.Minute)), ""} {
+		if reply, err := c.request(frame{Type: "dismiss", Target: target}); err == nil {
+			t.Errorf("dismiss %q = %+v, want a refusal", target, reply)
+		}
+	}
+	if held := readLedger(dir); len(held) != 1 || held[0].Dismissed != nil {
+		t.Fatalf("record = %+v, want it untouched", held)
+	}
+}
+
+func TestDismissNeedsATypingConnection(t *testing.T) {
+	started := time.Now().UTC().Add(-time.Hour)
+	entry := deadEntry("dead-locked", "c-locked", started)
+	dir := t.TempDir()
+	if err := writeLedger(dir, entry); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	d, _ := dismissRig(t, dir, entry)
+	phone := pipeClient(t, d, peerStanding{web: true, remote: true})
+	nextFrame(t, phone, "welcome")
+	if reply, err := phone.request(frame{Type: "dismiss", Target: entry.Name}); err == nil || !strings.Contains(err.Error(), "unlock this device") {
+		t.Fatalf("a locked phone's dismiss = %+v, %v, want the unlock refusal", reply, err)
+	}
+	if names := deadNames(d.deadList()); len(names) != 1 {
+		t.Fatalf("dead = %v, want the seat still listed", names)
+	}
+}

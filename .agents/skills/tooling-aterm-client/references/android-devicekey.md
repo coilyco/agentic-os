@@ -6,12 +6,12 @@ The aterm app types into a seat by proving it is Kai's phone. A passkey cannot d
 
 ## Commands
 
-Every binary value is base64url without padding. A rejection is `{code, message}` with `code` one of `cancelled`, `lockout`, `none_enrolled`, `unsupported`, `invalidated`, `other`. The client words each code and never shows `message`.
+Every call takes an optional `label`, the trust domain whose key it reads or makes, so the phone holds one key per domain (COI-4006). The page sends `domain:<device_key_domain>` from the welcome, or `address:<dialed address>` for a daemon that names none. A read with no key for its label falls back to the single key an older app made for every host. Every binary value is base64url without padding. A rejection is `{code, message}` with `code` one of `cancelled`, `lockout`, `none_enrolled`, `unsupported`, `invalidated`, `other`. The client words each code and never shows `message`.
 
 * **`status()`** - never prompts, cheap - `{enrolled: bool, key_id: string or null, biometric: "ready" | "none_enrolled" | "unsupported" | "invalidated"}`. `none_enrolled` also covers a phone with no screen lock. Call it before sending an enrollment code, because the daemon spends the code at `device_enroll_begin`.
-* **`enroll({challenge})`** - no prompt - `{key_id, public_key, attestation: [string]}`. `challenge` is the daemon's 32 raw bytes and goes to the Keystore as the attestation challenge. `public_key` is the SubjectPublicKeyInfo DER. `attestation` is the certificate chain, leaf first. `key_id` is the base64url of SHA-256 over the SPKI. It replaces any earlier key, and it generates in StrongBox when the phone has one.
+* **`enroll({challenge})`** - no prompt - `{key_id, public_key, attestation: [string]}`. `challenge` is the daemon's 32 raw bytes and goes to the Keystore as the attestation challenge. `public_key` is the SubjectPublicKeyInfo DER. `attestation` is the certificate chain, leaf first. `key_id` is the base64url of SHA-256 over the SPKI. It replaces only that label's earlier key, and it generates in StrongBox when the phone has one.
 * **`sign({challenge, prompt})`** - one BiometricPrompt - `{key_id, signature}`. `prompt` is an optional title, 64 characters at most. `signature` is the ASN.1 DER ECDSA over SHA-256 of **M = "aterm-device-assert-v1" || 0x00 || challenge**. The plugin builds M, so a page script can sign nothing else. The daemon checks it with `ecdsa.VerifyASN1(pub, sha256(M), signature)`.
-* **`forget()`** - deletes the local key, returns `null`. It does not revoke on the daemon.
+* **`forget({label})`** - deletes that label's key, or every key with no label, returns `null`. It does not revoke on the daemon.
 
 `challenge` must be base64url, 16 to 64 bytes. Anything else rejects with `other`.
 
