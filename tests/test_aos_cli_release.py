@@ -20,7 +20,7 @@ RELEASE_BINARIES = (
     "aos",
     "aoscompose",
     "aosguard",
-    "aterm",
+    "treehouse",
 )
 
 
@@ -33,7 +33,7 @@ def release_targets(manifest: Path = TARGETS) -> list[str]:
 
 
 def targets_for(program: str) -> list[str]:
-    if program == "aterm":
+    if program == "treehouse":
         return release_targets(ATERM_TARGETS)
     return release_targets()
 
@@ -66,7 +66,7 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
         for target in targets_for(program):
             name = artifact_name(target, program)
             (tmp_path / name).write_bytes(f"{program}:{target}".encode())
-            if program == "aterm" and target.startswith("darwin/"):
+            if program == "treehouse" and target.startswith("darwin/"):
                 (tmp_path / f"{name}.app.tar.gz").write_bytes(f"app:{target}".encode())
 
     version = "aos-v1.2.3"
@@ -88,7 +88,7 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
         for target in targets_for(program):
             name = artifact_name(target, program)
             # The Mac formula installs the signed bundle, never the bare binary (COI-50).
-            if program == "aterm" and target.startswith("darwin/"):
+            if program == "treehouse" and target.startswith("darwin/"):
                 name = f"{name}.app.tar.gz"
                 bare = hashlib.sha256(
                     (tmp_path / artifact_name(target, program)).read_bytes()
@@ -106,11 +106,14 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     assert ["aoscompose-windows-amd64.exe", "aoscompose"] in bins
     assert ["aoscompose-windows-amd64.exe", "aoscomposed"] in bins
     assert ["aosguard-windows-amd64.exe", "aosguard"] in bins
-    # Nothing Windows-side may install aterm, on either surface.
-    assert not [entry for entry in bins if entry[1] == "aterm"]
+    # Nothing Windows-side may install treehouse or its alias, on either surface.
+    assert not [entry for entry in bins if entry[1] in ("treehouse", "aterm")]
     assert "aterm" not in json.dumps(manifest["pre_install"])
+    assert "treehouse" not in json.dumps(manifest["pre_install"])
     assert 'bin.install_symlink bin/"aoscompose" => "aoscomposed"' in formula
-    assert 'bin.install_symlink prefix/"Treehouse.app/Contents/MacOS/aterm"' in formula
+    assert 'bin.install_symlink prefix/"Treehouse.app/Contents/MacOS/treehouse"' in formula
+    # aterm is the old name, linked for one release window (COI-3950).
+    assert 'bin.install_symlink bin/"treehouse" => "aterm"' in formula
     # Homebrew reads the formula as every macOS arch, and a block that names only
     # arm leaves Intel with no URL, which fails `brew tap` outright.
     macos = formula.split("on_macos do", 1)[1].split("on_linux do", 1)[0]
@@ -161,12 +164,12 @@ def test_release_check_family_list_matches_the_released_binaries() -> None:
     families = set(match.group(1).split())
     # aterm is counted from its own target list rather than multiplied with the
     # rest, so it sits beside release_families instead of inside it.
-    assert families == (set(RELEASE_BINARIES) - {"aterm"}) | {"aos-bundle"}
+    assert families == (set(RELEASE_BINARIES) - {"treehouse"}) | {"aos-bundle"}
     assert "aterm_target_count" in release_check
 
     # The builder globs every family into SHA256SUMS, aterm included. A family
     # missing there is caught by the count above only at release time.
-    families |= {"aterm"}
+    families |= {"treehouse", "aterm"}
     builder = (ROOT / "scripts" / "aos-release-build.sh").read_text(encoding="utf-8")
     glob_line = re.search(r"^\s*for asset in ((?:\S+\*\s*)+);", builder, re.MULTILINE)
     assert glob_line, "aos-release-build.sh must glob release assets for SHA256SUMS"
@@ -210,7 +213,7 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert "just aterm-test" in workflow_script
     release_check = (ROOT / "scripts" / "check-aos-release.sh").read_text(encoding="utf-8")
     assert 'grep -Fx "aosguard version $version"' in release_check
-    assert 'grep -Fx "aterm version $version"' in release_check
+    assert 'grep -Fx "treehouse version $version"' in release_check
     assert "share/aos/aosguard-skill/aosguard/SKILL.md" in release_check
     assert "--dry-run" in release_check
     assert "agent-compose" in release_check
