@@ -750,7 +750,7 @@
   .input-notice button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; text-align: center; color: var(--muted); pointer-events: none; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
-  .chip-dock { position: absolute; z-index: 4; right: calc(env(safe-area-inset-right, 0px) + 12px); bottom: 12px; }
+  .chip-dock { position: absolute; z-index: 4; right: calc(var(--safe-right) + 12px); bottom: 12px; }
   .screen[data-chip] { --chip-room: 56px; }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
