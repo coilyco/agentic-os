@@ -318,6 +318,7 @@ const OPEN_URL_FEATURE = "open-url";
 /** `welcome.features` names this when the daemon answers `feedback` (COI-3345). */
 const FEEDBACK_FEATURE = "feedback";
 const SESSIONS_DELTA_FEATURE = "sessions-delta";
+const PING_FEATURE = "ping";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 /** `welcome.features` names this when the daemon answers `image_upload` (COI-3239). */
@@ -725,7 +726,8 @@ export class DaemonHost implements HostConnection {
   private probe(): void {
     if (!this.open) return;
     this.probeAt ??= Date.now();
-    this.request({ type: "list" });
+    // A `list` reply is the whole roster, 23 KB at 60 seats. A pong is a line (COI-4030).
+    this.request(this.features.has(PING_FEATURE) ? { type: "ping" } : { type: "list" });
   }
 
   private watchLink(now: number): void {

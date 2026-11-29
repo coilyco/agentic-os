@@ -265,3 +265,26 @@ describe("roster deltas (COI-4030)", () => {
     host.close();
   });
 });
+
+describe("the link probe (COI-4030)", () => {
+  const probeAfterInput = (features: string[]) => {
+    vi.useFakeTimers();
+    const { host, socket } = connect(features);
+    socket.receive({ type: "sessions", sessions: [{ name: "s", role: "r", identity: "S", seat: "claude", ready: true, bracketed_paste: true, kai_drafting: false, pending: 0 }] });
+    socket.sent.length = 0;
+    host.input("s", "hi");
+    vi.advanceTimersByTime(10_000);
+    const kinds = socket.sent.map((line) => JSON.parse(line).type as string);
+    host.close();
+    return kinds;
+  };
+
+  it("asks with a ping when the daemon lists one, so a send does not pull the whole roster", () => {
+    expect(probeAfterInput(["ping"])).toContain("ping");
+    expect(probeAfterInput(["ping"])).not.toContain("list");
+  });
+
+  it("asks with list on a daemon without ping, as before", () => {
+    expect(probeAfterInput([])).toContain("list");
+  });
+});
