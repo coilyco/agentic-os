@@ -2,6 +2,7 @@
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
 import { CONN_LOG_FEATURE, closeAs, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
+import { toUsageLimit } from "./usage-limit";
 import { ScreenTails } from "./screen-tail";
 import { toActivity } from "./seat-activity";
 import { backoffDelay, differentBuild } from "./backoff";
@@ -115,6 +116,8 @@ interface SessionView {
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
+  limit?: { until?: string; over?: boolean };
   last_reply?: string;
   /** When that reply ended (RFC 3339). */
   last_reply_at?: string;
@@ -449,6 +452,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.ref ? { ref: view.ref } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
+    ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
     ...(activity ? { activity } : {}),

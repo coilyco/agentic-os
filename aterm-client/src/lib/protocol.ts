@@ -1,5 +1,6 @@
 // The client's view of a host. `DaemonHost` maps aterm.daemon.v1 onto it,
 // and `MockHost` scripts it for `just dev`. Why: the architecture reference.
+import type { UsageLimit } from "./usage-limit";
 import type { SeatSearchResult, TranscriptReply, TranscriptSearchReply } from "./transcript";
 import type { MediaItem } from "./media";
 import type { KeyStatus } from "./device-key";
@@ -78,6 +79,8 @@ export interface Session {
   degraded: string[];
   /** Absent until a source has read one, and from a daemon that predates it. */
   context?: ContextReading;
+  /** Its last turn stopped on its plan's usage limit. Absent while it can run. */
+  limit?: UsageLimit;
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
   /** When that reply ended, in ms. Absent from a daemon without `last-reply`. */

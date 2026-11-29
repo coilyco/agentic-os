@@ -173,6 +173,10 @@ func codexContext(path string) (*contextView, error) {
 	if err != nil {
 		return nil, err
 	}
+	return codexContextOf(lines, path), nil
+}
+
+func codexContextOf(lines [][]byte, path string) *contextView {
 	for index := len(lines) - 1; index >= 0; index-- {
 		var line codexUsageLine
 		if json.Unmarshal(lines[index], &line) != nil || line.Type != "event_msg" || line.Payload.Type != "token_count" || line.Payload.Info == nil {
@@ -181,9 +185,9 @@ func codexContext(path string) (*contextView, error) {
 		if line.Payload.Info.Last.Total == 0 {
 			continue
 		}
-		return &contextView{Tokens: line.Payload.Info.Last.Total, Window: line.Payload.Info.Window, Source: "codex", Updated: stampOf(line.Timestamp, path)}, nil
+		return &contextView{Tokens: line.Payload.Info.Last.Total, Window: line.Payload.Info.Window, Source: "codex", Updated: stampOf(line.Timestamp, path)}
 	}
-	return nil, nil
+	return nil
 }
 
 // stampOf is a line's own time, else the file's.
@@ -280,8 +284,8 @@ func (s *ptySession) setContext(next *contextView) bool {
 }
 
 // readContext reads a seat's own transcript, answering nil when it has none or
-// the file has not changed.
-func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*contextView, error) {
+// the file has not changed, and whether a codex seat's usage limit moved.
+func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*contextView, bool, error) {
 	s.mu.Lock()
 	source := s.contextFile
 	s.mu.Unlock()
@@ -290,7 +294,7 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 		wait := time.Now().Before(s.contextRetry)
 		s.mu.Unlock()
 		if wait {
-			return nil, nil
+			return nil, false, nil
 		}
 		var err error
 		switch s.seat {
@@ -306,7 +310,7 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 			if errors.Is(err, errNoTranscript) {
 				err = nil
 			}
-			return nil, err
+			return nil, false, err
 		}
 	}
 	sig, ok := sigOf(source.path)
@@ -314,25 +318,32 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 		s.mu.Lock()
 		s.contextFile = contextSource{}
 		s.mu.Unlock()
-		return nil, nil
+		return nil, false, nil
 	}
 	if sig == source.sig {
-		return nil, nil
+		return nil, false, nil
 	}
 	var view *contextView
+	var limit *limitReading
 	var err error
 	if s.seat == "claude" {
 		view, err = claudeContext(source.path, claudeWindow(entry.Argv))
 	} else {
-		view, err = codexContext(source.path)
-	}
-	if err == nil {
-		source.sig = sig
+		var lines [][]byte
+		if lines, err = fileTailLines(source.path, contextTail); err == nil {
+			view, limit = codexContextOf(lines, source.path), codexLimit(lines)
+		}
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	moved := false
+	if err == nil {
+		source.sig = sig
+		moved = !sameLimit(s.limit, limit)
+		s.limit = limit
+	}
 	s.contextFile = source
-	s.mu.Unlock()
-	return view, err
+	return view, moved, err
 }
 
 // refreshContexts reads every live seat once and pushes the roster if a reading
@@ -360,11 +371,11 @@ func (d *daemon) refreshContexts() {
 				continue
 			}
 			entry = withLiveCwd(entry, s.pid)
-			view, err := s.readContext(entry, recorded)
+			view, limitMoved, err := s.readContext(entry, recorded)
 			if err != nil {
 				d.logf("context of %s: %v", s.name, err)
 			}
-			changed = s.setContext(view) || changed
+			changed = s.setContext(view) || limitMoved || changed
 			changed = s.refreshReply(entry, recorded) || changed
 		default:
 			proxied = append(proxied, s)

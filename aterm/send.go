@@ -466,6 +466,9 @@ func agentState(view sessionView) string {
 	} else if !view.Ready {
 		parts = append(parts, "starting")
 	}
+	if words := limitWords(view.Limit, time.Local); words != "" {
+		parts = append(parts, words)
+	}
 	if len(view.Degraded) > 0 {
 		parts = append(parts, "degraded: "+strings.Join(view.Degraded, " "))
 	}
@@ -492,6 +495,19 @@ func agentStateWord(view sessionView) string {
 		return fmt.Sprintf("idle %s", (time.Duration(view.QuietSeconds) * time.Second).String())
 	}
 	return view.State
+}
+
+// limitWords is a usage limit in the reader's local time, empty for none.
+func limitWords(limit *limitView, zone *time.Location) string {
+	switch {
+	case limit == nil:
+		return ""
+	case limit.Until == nil:
+		return "usage limit, reset time unknown"
+	case limit.Over:
+		return "usage limit over at " + limit.Until.In(zone).Format(time.Kitchen)
+	}
+	return "usage limit until " + limit.Until.In(zone).Format(time.Kitchen)
 }
 
 func listAgents() ([]sessionView, error) {
