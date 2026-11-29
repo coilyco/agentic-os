@@ -384,7 +384,9 @@
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
         {:else if send.state === "dropped"}
-          <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here. {#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if} <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
+          <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here.</p>
+          <!-- Its own row at the start, clear of the search button over the newest entry's end. -->
+          <p class="maybe warn actions">{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "unsent"}
           <p class="maybe warn" role="alert">Not in the transcript yet. The seat may not have taken it, for example while a dialog is open. <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else}
@@ -432,6 +434,7 @@
   .turn.sending[data-state="unsent"] { border-left-color: var(--warn); }
   .turn .maybe.warn { color: var(--warn-text); }
   .turn .maybe.warn .peer { padding-left: 0; }
+  .turn .maybe.actions { display: flex; gap: 20px; margin: 0; }
   .step { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: 400 13px/1.45 var(--font-mono); color: var(--muted); }
   .step[data-failed="true"] { border-color: var(--danger-line); }
   .line { margin: 0; overflow-wrap: anywhere; color: var(--text-soft); }
