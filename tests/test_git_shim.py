@@ -241,7 +241,7 @@ def test_an_alias_defined_in_the_environment_is_refused(repo) -> None:
 
 
 def test_git_still_runs_when_the_caller_passes_no_path(stubs: Path, tmp_path: Path) -> None:
-    """trufflehog starts its `git log` child with no PATH at all (COI-2797)."""
+    """A tool may start its `git log` child with no PATH at all, as trufflehog did (COI-2797)."""
     env = {k: v for k, v in BASE_ENV.items() if k != "PATH"}
     result = subprocess.run([str(stubs / "git"), "--version"], cwd=tmp_path, env=env,
                             capture_output=True, text=True)

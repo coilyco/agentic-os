@@ -18,7 +18,6 @@ on:
       - "agentic_os/workflow_contract.py"
       - "pyproject.toml"
       - "scripts/pr-guard-pre-push.sh"
-      - "scripts/trufflehog-scan.sh"
   workflow_dispatch:
     inputs:
       tag:

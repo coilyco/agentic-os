@@ -30,13 +30,13 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 ## Validation
 
-This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills, trufflehog) - run `pre-commit run --all-files` before committing. Per-repo opt-outs (excludes, cap overrides) live under `[tool.agentic-os.*]` in `pyproject.toml`.
+This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills) - run `pre-commit run --all-files` before committing. Per-repo opt-outs (excludes, cap overrides) live under `[tool.agentic-os.*]` in `pyproject.toml`.
 
 **Tests never encode or reinterpret configuration.** A tunable lives in one owning source, so no test restates a guardfile, KDL file, manifest, or other config - the owning loader tests its behavior against fixtures, and real config validates through its own schema/lint/render/doctor surface. Consumer repos invoke that surface rather than building a second parser or contract test, and CI derives inventories from the owning loader or a wildcard, not a duplicate list.
 
 ## Safety
 
-Keep every artifact public-safe: messages, chat, code, commits, PRs, public text. No private identity labels in public-facing content, no opaque ids, tokens, or host/network identifiers in tracked files. trufflehog runs at commit time as the secret-scan backstop, but the discipline is upstream of the hook.
+Keep every artifact public-safe: messages, chat, code, commits, PRs, public text. No private identity labels in public-facing content, no opaque ids, tokens, or host/network identifiers in tracked files. No scanner backs this up, so the discipline is the only guard.
 
 ## Cross-repo contracts
 

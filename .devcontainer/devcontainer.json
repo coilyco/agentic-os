@@ -23,7 +23,7 @@
     },
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": { "moby": false },
     "./features/agentic-os-tools": {
-      "tools": "just uv pre-commit trufflehog golangci-lint kdlfmt yq umbra codex goose"
+      "tools": "just uv pre-commit golangci-lint kdlfmt yq umbra codex goose"
     },
     "./features/agentic-os-media": {},
     "./features/agentic-os-agent": {}

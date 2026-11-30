@@ -25,7 +25,7 @@ LONG_VALUE = {
     "push": {"--push-option", "--repo", "--receive-pack", "--exec"},
 }
 SHORT_VALUE = {"commit": set("mFCct"), "push": set("o")}
-# Where git lives when the caller passes no PATH, as trufflehog's `git log` child does.
+# Where git lives when the caller passes no PATH, as a scanner's `git log` child can.
 FALLBACKS = ("/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git", "/bin/git")
 CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l",
                 "--unset", "--unset-all", "--show-origin", "--default"}
