@@ -17,6 +17,7 @@
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
   import { stateWithAge } from "../lib/age";
+  import { limitText } from "../lib/usage-limit";
   import { deadDetail } from "../lib/dead-seats";
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { splitHidden } from "../lib/hidden-roles";
@@ -167,11 +168,17 @@
   // A seat with a page card waiting is cued like one asking (COI-3328).
   const opened = $derived(new Set(app.openedPages.map((page) => page.sessionId)));
 
+  /** Whether the state slot shows the usage limit, which only an ask or a page outranks. */
+  function limitShown(session: Session, asking: string | null): boolean {
+    return !!session.limit && !reconnecting() && session.state !== "failed" && !asking && !opened.has(session.id);
+  }
+
   function stateText(session: Session, asking: string | null): string {
     if (reconnecting()) return `${session.state}, last known`;
     if (session.state === "failed") return "launch failed";
     if (asking) return asking;
     if (opened.has(session.id)) return "opened a page";
+    if (session.limit) return limitText(session.limit, now);
     if (app.unseen[session.id]) return stateWithAge("done, your turn", session.quietSince, now);
     if (session.drafting) return "you're typing";
     if (session.pending) return `${session.pending} ${session.pending === 1 ? "message" : "messages"} waiting`;
@@ -232,7 +239,7 @@
         {#if code}<span class="code-inline mono">{code}</span>{/if}
       </span>
       <span class="detail">{code ? `${role.displayName} // ${code}` : role.displayName}</span>
-      <span class="detail state-text">{stateText(session, asking)}</span>
+      <span class="detail state-text" data-limited={limitShown(session, asking)}>{stateText(session, asking)}</span>
       {#if session.activity}
         {@const flag = activityFlag(session.activity, now, session.stateSince)}
         <span class="activity" data-stale={flag !== ""}>
@@ -495,6 +502,7 @@
   .state-text { color: var(--text-soft); }
   [data-activity="unseen"] .state-text { color: var(--text); }
   [data-activity="asking"] .state-text { color: var(--warn-text); }
+  .state-text[data-limited="true"] { color: var(--warn-text); }
   .count { font-family: var(--font-body); letter-spacing: 0; color: var(--text-soft); }
   /* One line, cut with an ellipsis. Past a few minutes the text mutes and the age stays whole. */
   .activity { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-soft); }

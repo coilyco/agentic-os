@@ -160,6 +160,8 @@ type ptySession struct {
 	context      *contextView
 	contextFile  contextSource
 	contextRetry time.Time
+	// limit is a codex seat's last turn stopped on its usage limit, read with context.
+	limit *limitReading
 	// lastReply is kept across rounds, and replySig is the transcript it was read at.
 	lastReply string
 	replySig  fileSig
@@ -1241,6 +1243,7 @@ func (s *ptySession) view() sessionView {
 		Pending:      len(s.pending),
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,
+		Limit:        s.limit.view(now),
 		LastReply:    s.lastReply,
 		LastReplyAt:  repliedAt,
 		Ref:          sessionRef(s.name, s.started),
