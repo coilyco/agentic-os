@@ -47,6 +47,8 @@ test.describe("a phone under 720px wide on its side", () => {
     const rail = await bed.page.locator(".sidebar").boundingBox();
     const main = await bed.page.locator("main").boundingBox();
     expect(rail?.width, "the rail is a column").toBeLessThanOrEqual(52);
-    expect(main?.y, "the seat starts at the top, not under a bar").toBe(0);
+    // The build stamp's row (COI-4087) is the only thing above it.
+    const row = await bed.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stamp-row")) || 0);
+    expect(main?.y, "the seat starts at the top, not under a bar").toBe(row);
   });
 });

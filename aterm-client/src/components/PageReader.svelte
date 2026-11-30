@@ -167,7 +167,7 @@
 <style>
   .reader {
     position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
-    padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
+    padding: calc(var(--top-clear) + 8px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
   }
   header { display: flex; align-items: center; gap: 10px; }
   .who { flex: 1; min-width: 0; }

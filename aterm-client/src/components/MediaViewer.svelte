@@ -239,7 +239,7 @@
 {/if}
 
 <style>
-  .viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--backdrop); color: var(--text); padding-top: var(--safe-top); padding-bottom: var(--bottom-clear); }
+  .viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--backdrop); color: var(--text); padding-top: var(--top-clear); padding-bottom: var(--bottom-clear); }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
   .who { min-width: 0; display: flex; flex-direction: column; }
   .who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px var(--font-body); }

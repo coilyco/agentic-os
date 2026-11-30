@@ -40,7 +40,8 @@ test("the terminal paints the background, text, cursor, and selection colours it
   expect(paint.foreground, "terminal text").toBe(rgb(FOREGROUND));
   expect(paint.cursor, "cursor").toBe(rgb(ACCENT));
 
-  const row = page.locator(".xterm-rows > div", { hasText: "colour check" }).first();
+  // The prompt row: the bottom row is the one the terminal keeps in view (COI-4092).
+  const row = page.locator(".xterm-rows > div", { hasText: "$" }).first();
   const box = (await row.boundingBox())!;
   await page.mouse.move(box.x + 2, box.y + box.height / 2);
   await page.mouse.down();

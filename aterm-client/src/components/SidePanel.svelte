@@ -332,7 +332,7 @@
     .panel[data-reading="true"][data-open="false"] .head { display: none; }
     .panel[data-reading="true"][data-open="true"] { height: auto; border-left: 1px solid var(--line); background: var(--ground); }
     .panel[data-reading="true"][data-open="true"] .head { height: 44px; }
-    .panel[data-reading="true"] .reveal { position: fixed; display: grid; place-items: center; top: max(4px, var(--safe-top)); right: max(4px, var(--safe-right)); width: 44px; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--control-line); background: color-mix(in srgb, var(--ground) 82%, transparent); color: var(--text); }
+    .panel[data-reading="true"] .reveal { position: fixed; display: grid; place-items: center; top: max(4px, var(--top-clear)); right: max(4px, var(--safe-right)); width: 44px; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--control-line); background: color-mix(in srgb, var(--ground) 82%, transparent); color: var(--text); }
     .reveal:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   }
 </style>
