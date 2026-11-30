@@ -52,6 +52,11 @@ export function splitSessions<T extends Pick<Session, "state">>(sessions: readon
   };
 }
 
+/** Live seats against the limit, "2 of 2", or the count alone with none (COI-4110). */
+export function seatsText(running: number, limit?: number): string {
+  return limit ? `${running} of ${limit}` : `${running}`;
+}
+
 /** Attached host: count the list the Running heading lists, not the connect probe. */
 export function hostRunning(host: Host, attachedHostId: string | null, sessions: readonly Session[]): number | null {
   if (host.status.kind !== "online") return null;

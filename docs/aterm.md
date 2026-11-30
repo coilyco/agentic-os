@@ -27,7 +27,7 @@ The window opens fullscreen at font size 14.5, which `--start-as` and `--font-si
 
 **The title leads with what separates two windows.** A window manager truncates near 30 characters, so segments run workspace, task title, role, emblems and seat name, expression. The workspace is `repo@branch` for the checkout `--working-directory` names, left out when that is the default projects root.
 
-**`--dry-run` reads for a person, and failures split by code.** The default renders the identity, workspace, brand swatches, each personality in its color, and the child argv. `--dry-run --json` keeps the machine plan `scripts/check-aos-release.sh` asserts against. Exit codes: 2 usage, 3 off-roster role or seat, 4 a missing dependency, 5 the window failed to open, 1 anything else, and a child's own code passes through.
+**`--dry-run` reads for a person, and failures split by code.** It renders the identity, workspace, brand swatches, each personality in its color, and the child argv. `--dry-run --json` keeps the machine plan `scripts/check-aos-release.sh` asserts against. Exit codes: 2 usage, 3 off-roster role or seat, 4 a missing dependency, 5 the window failed to open, 9 seat limit, 1 anything else, and a child's own code passes through.
 
 **`treehouse doctor` preflights the whole chain**, exits 1 on a broken link, and names the unleased-shadow case a launch makes silently. `--json` is `aterm.doctor.v1`.
 

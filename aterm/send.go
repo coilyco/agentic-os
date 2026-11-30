@@ -145,6 +145,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device's unlock survives a dropped connection, so a phone lock costs no new fingerprint. app lasts until the client app closes, 0 keeps an unlock on one connection, or give a duration",
 				Sources: cli.EnvVars(resumeWindowEnv),
 			},
+			&cli.IntFlag{
+				Name:    "seat-limit",
+				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
+				Sources: cli.EnvVars(seatLimitEnv),
+			},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			peerPorts, err := parsePeerPorts(cmd.StringSlice("peer-port"))
@@ -154,6 +159,9 @@ func newDaemonCommand() *cli.Command {
 			resumeWindow, resumeUntilClose, err := parseResumeWindow(cmd.String("resume-window"))
 			if err != nil {
 				return withExit(exitUsage, err)
+			}
+			if cmd.Int("seat-limit") < 0 {
+				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
 			}
 			placement, err := parsePlacement(cmd.String("placement"))
 			if err != nil {
@@ -178,6 +186,7 @@ func newDaemonCommand() *cli.Command {
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
+				SeatLimit:          int(cmd.Int("seat-limit")),
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
 					Accounts:    cmd.String("treehouse-accounts"),

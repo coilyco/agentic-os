@@ -75,7 +75,8 @@ than editing it by hand.
 * [reach.md](references/reach.md) - why a device cannot reach the daemon, the layers the client names, and the six-hop connection check.
 * [seat-views.md](references/seat-views.md) - a seat's five views on the View button, and the client half of the transcript read: peers, paging, refusals.
 * [media.md](references/media.md) - the viewer for images, video and files a seat shares, the sequence, the file fallback, and trying it with no daemon that shares files.
-* [sizing.md](references/sizing.md) - how a session's PTY is sized when clients of different sizes attach, the `size` frame, and `pty-size`.
+* [sizing.md](references/sizing.md) - sizing a PTY for clients of different sizes, the `size` frame, and `pty-size`.
+* [seat-limit.md](references/seat-limit.md) - `ATERM_SEAT_LIMIT`, a cap on live seats.
 * [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: its identity, what it does at launch, and the verbs that build and install it.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
@@ -84,7 +85,7 @@ than editing it by hand.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
 * [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
 * [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet, the plugin, and what is not yet checked on a phone.
-* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, the return into the page, and what is unchecked on a device.
+* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, the return to the page, and what is unchecked on a device.
 * [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key, as a person sees it.
 * [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
 * [resume.md](references/resume.md) - the unlock that survives a phone lock: the resume proof, the window setting, the gate it leaves closed, and the Pixel procedure.
@@ -102,4 +103,4 @@ than editing it by hand.
 * [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
 * [running.md](references/running.md) - alt-tab use and running it.
-* [slack-adapter.md](references/slack-adapter.md) - the Slack client design. New work on this client froze on 2026-10-02 (`teable:coilyco/agentic-os#8700`).
+* [slack-adapter.md](references/slack-adapter.md) - the Slack client design, frozen 2026-10-02.

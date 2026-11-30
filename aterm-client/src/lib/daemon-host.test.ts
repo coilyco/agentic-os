@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostEvent } from "./protocol";
 import { ImageReadRefused } from "./sent-images";
 import { TranscriptRefused } from "./transcript";
-import { DaemonHost, daemonUrl, hostLabel, launchRefusal, toAsk, toMessage, toSession, toView } from "./daemon-host";
+import { DaemonHost, daemonUrl, hostLabel, launchRefusal, seatLimitOf, toAsk, toMessage, toSession, toView } from "./daemon-host";
 
 describe("aterm.daemon.v1 mapping", () => {
   it("reads a ready session as idle and carries the draft flag", () => {
@@ -1885,5 +1885,15 @@ describe("a seat's staged command (COI-3306)", () => {
     socket.receive({ type: "staged", session: "terminal-2", body: "ls" });
     expect(events.filter((event) => event.type === "staged")).toEqual([{ type: "staged", session: "terminal-2", label: "a-seat", body: "ls", text: "" }]);
     host.close();
+  });
+});
+
+describe("seatLimitOf (COI-4110)", () => {
+  it("takes a positive whole limit off a welcome, and nothing else", () => {
+    expect(seatLimitOf({ type: "welcome", seat_limit: 8 })).toBe(8);
+    expect(seatLimitOf({ type: "welcome" })).toBeUndefined();
+    expect(seatLimitOf({ type: "welcome", seat_limit: 0 })).toBeUndefined();
+    expect(seatLimitOf({ type: "welcome", seat_limit: "8" })).toBeUndefined();
+    expect(seatLimitOf({ type: "welcome", seat_limit: 2.5 })).toBeUndefined();
   });
 });

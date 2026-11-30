@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Host, Session } from "./protocol";
 import type { Role } from "./roster";
-import { hostRunning, orderSessions, roleFor, sessionCode, sessionLabel, splitSessions } from "./sessions";
+import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "./sessions";
 
 function live(id: string, role: string, identity: string, seat = "claude"): Session {
   return { id, role, identity, seat, state: "idle", pending: 0, drafting: false, paste: true, degraded: [] };
@@ -86,5 +86,13 @@ describe("splitSessions", () => {
   it("is all running with no failure, and all failed when nothing started", () => {
     expect(splitSessions([live("a", "scientist", "Frog-Ox")]).failed).toEqual([]);
     expect(splitSessions([{ ...live("a", "scientist", "Frog-Ox"), state: "failed" as const }]).running).toEqual([]);
+  });
+});
+
+describe("seatsText (COI-4110)", () => {
+  it("reads live seats against the limit, and the count alone with none", () => {
+    expect(seatsText(2, 2)).toBe("2 of 2");
+    expect(seatsText(1, 8)).toBe("1 of 8");
+    expect(seatsText(3, undefined)).toBe("3");
   });
 });

@@ -42,6 +42,8 @@ export interface Host {
   dial?: string;
   /** The daemon's weight for a seat started with no host, from its welcome. */
   placement?: number;
+  /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */
+  seatLimit?: number;
 }
 
 /** The attached host's link: live, lost and being redialed, or just back. */
