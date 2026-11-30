@@ -253,6 +253,66 @@ def feedback(page, tag: str, expect) -> None:
     expect(f"{tag} feedback: a send names its record", "fb-mock-" in done, done)
 
 
+def focus_seat(browser, url: str, size: tuple[int, int], seat: str):
+    """A seat on a Mock host that sends transcripts, with no view picked for it yet."""
+    page = browser.new_page(viewport={"width": size[0], "height": size[1]})
+    page.add_init_script("localStorage.setItem('aterm.mock-transcript', '1')")
+    page.goto(url)
+    page.get_by_role("tab", name="Mock host").click()
+    tab = page.get_by_role("tab", name=seat)
+    (tab if tab.count() else page.get_by_role("button", name=re.compile("^" + re.escape(seat)))).first.click()
+    page.wait_for_timeout(1500)
+    return page
+
+
+def pick_focus(page) -> None:
+    """Focus, picked by the person from the seat sidebar."""
+    dismiss_toast(page)
+    page.locator("#side-toggle").click()
+    page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).click()
+    page.get_by_role("dialog", name="View").get_by_role("radio", name=re.compile("^Focus")).click()
+    page.wait_for_timeout(600)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") == "true":
+        page.locator("#side-toggle").click()
+
+
+def focus_peers(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4091: a seat another seat started shows that message and its answer in Focus, each with its author's creature."""
+    page = focus_seat(browser, url, size, "Beetle-Ox, Platform Engineer on codex")
+    if size[0] > 720:
+        pick_focus(page)
+    peer = page.locator(".transcript .from-seat")
+    expect(f"{tag} focus peers: the other seat's message shows", peer.count() == 1 and peer.is_visible(), peer.count())
+    name = peer.locator(".by .name").inner_text() if peer.count() else ""
+    art = peer.locator("img.creature").get_attribute("src") if peer.count() else ""
+    expect(f"{tag} focus peers: it names the sender, with the sender's creature", name == "Imp-Dragonfly" and "frontend-eng" in (art or ""), (name, art))
+    expect(f"{tag} focus peers: the stamp is not in the words", "[from" not in peer.inner_text(), peer.inner_text())
+    reply = page.locator(".transcript .turn:not(.from-seat):not(.me)").last
+    who = reply.locator(".by .name").inner_text() if reply.count() else ""
+    own = reply.locator("img.creature").get_attribute("src") if reply.count() else ""
+    expect(f"{tag} focus peers: the answer shows with the seat's own creature", who == "Beetle-Ox" and "eng-platform" in (own or "") and "Rebuilt and pushed" in reply.inner_text(), (who, own))
+    ground = peer.evaluate("(e) => getComputedStyle(e).backgroundColor")
+    expect(f"{tag} focus peers: the other seat's message has its own ground", ground not in ("rgba(0, 0, 0, 0)", "transparent"), ground)
+    expect(f"{tag} focus peers: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-focus-peers.png"))
+    page.close()
+
+
+def focus_empty(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4091: a seat with nothing for Focus opens on its screen, and a Focus the person picks says so."""
+    page = focus_seat(browser, url, size, "Imp-Dragonfly")
+    dismiss_toast(page)
+    expect(f"{tag} focus empty: the seat opens on its screen", page.locator(".xterm").first.is_visible() and not page.get_by_text("No messages yet").is_visible(), None)
+    page.locator("#side-toggle").click()
+    label = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).get_attribute("aria-label") or ""
+    expect(f"{tag} focus empty: View names Raw", label.startswith("View: Raw"), label)
+    page.locator("#side-toggle").click()
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-focus-empty.png"))
+    pick_focus(page)
+    expect(f"{tag} focus empty: a Focus the person picks stays, and says it is empty", page.get_by_text("No messages yet").is_visible(), None)
+    page.close()
+
+
 def sign_in(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
     """The signed-out seat: the card, the hop to the browser, a refused code, and a code that works (COI-3678, COI-3679)."""
     page = browser.new_page(viewport={"width": size[0], "height": size[1]})
@@ -517,6 +577,9 @@ def main() -> int:
                 host_kind(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             for size in WIDTHS:
                 dead_seats(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+            for size in WIDTHS:
+                focus_peers(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+                focus_empty(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             account_port = free_port()
             accounted = serve(account_port, {"VITE_TREEHOUSE_ACCOUNTS_URL": ACCOUNTS, "VITE_TREEHOUSE_BROKER_URL": BROKER})
             try:

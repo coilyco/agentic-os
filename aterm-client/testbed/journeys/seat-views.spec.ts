@@ -78,7 +78,7 @@ test.describe("on a phone", () => {
     await bed.step("no-transcript", { compare: false });
   });
 
-  test("opens on Focus, with the last reply of each turn and a line per tool, and no peer message", async ({ bed }) => {
+  test("opens on Focus, with the last reply of each turn, a line per tool, and another seat's message with its creature", async ({ bed }) => {
     await open(bed);
     await expectView(bed.page, "View: Focus. Change the view");
     await expect(view(bed)).toContainText("Why does the wrapped row hide the stripe?");
@@ -86,9 +86,15 @@ test.describe("on a phone", () => {
     await expect(view(bed)).toContainText("Ran just aterm-client-gate");
     await expect(view(bed), "an earlier reply in the same turn is not Focus").not.toContainText("I will read the component first.");
     await expect(view(bed), "no result text in Focus").not.toContainText("gate line 1");
-    await expect(view(bed), "a peer message is not here").not.toContainText("Is the frame fixed");
-    await expect(view(bed), "nor the reply that answers it").not.toContainText("Yes, the frame is fixed.");
-    await expect(view(bed), "nor the tool step that answers it").not.toContainText("Ran git log");
+    // COI-4091: another seat's message is part of the view, named, without its stamp.
+    const peer = view(bed).locator(".from-seat");
+    await expect(peer, "another seat's message shows").toContainText("Is the frame fixed?");
+    await expect(peer.locator(".by"), "with its sender").toContainText("Beetle-Ox");
+    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveCount(1);
+    await expect(view(bed).locator(".turn:not(.from-seat):not(.me) img.creature").first(), "a reply carries the seat's creature").toBeVisible();
+    await expect(view(bed), "the stamp is not in the words").not.toContainText("[from eng-platform");
+    await expect(view(bed), "the reply that answers it").toContainText("Yes, the frame is fixed.");
+    await expect(view(bed), "and its tool step").toContainText("Ran git log");
     await expect(view(bed)).toContainText("Carrying on.");
     await expect(view(bed)).toHaveAttribute("data-phase", "ready");
     await expect(view(bed).locator(".source"), "a current transcript says nothing").toHaveCount(0);
@@ -102,7 +108,7 @@ test.describe("on a phone", () => {
     await expect(view(bed)).toContainText("gate line 3");
     await expect(view(bed)).not.toContainText("gate line 4");
     await expect(view(bed)).toContainText("5 more lines. Verbose shows them.");
-    await expect(view(bed), "still no peer message").not.toContainText("Is the frame fixed");
+    await expect(view(bed), "another seat's message shows here too").toContainText("Is the frame fixed");
     await bed.step("default", { compare: false });
 
     await pickView(bed.page, "Verbose");
@@ -125,7 +131,8 @@ test.describe("on a phone", () => {
     await expect(bed.page.getByRole("heading", { name: SEATS.imp.name, level: 1 })).toBeAttached();
     await expectView(bed.page, "View: Default. Change the view");
     await bed.switchSeat(SEATS.beetle);
-    await expectView(bed.page, "View: Focus. Change the view", "another seat opens on Focus");
+    // That seat has nothing for Focus, so on Auto it opens on its screen (COI-4091).
+    await expectView(bed.page, /^View: Raw/, "another seat with nothing to show opens on its screen");
   });
 
   test("Raw wrapped and Raw unwrapped take effect at once, and fold the screen as the switch does", async ({ bed }) => {
@@ -148,7 +155,7 @@ test.describe("on a phone", () => {
     await open(bed);
     await expectView(bed.page, "View: Raw wrapped. Change the view", "verbose with the screen up, wrapped");
     await bed.switchSeat(SEATS.beetle);
-    await expectView(bed.page, "View: Focus. Change the view", "a seat with nothing stored opens on Focus");
+    await expectView(bed.page, /^View: Raw/, "a seat with nothing stored and nothing to show opens on its screen");
   });
 
   test("a line the seat writes later arrives on its own, asked for by the cursor", async ({ bed }) => {
@@ -159,7 +166,7 @@ test.describe("on a phone", () => {
     expect(bed.mock.transcriptCalls.some((call) => call.since !== undefined), "it asked since a cursor").toBe(true);
   });
 
-  test("an item the host calls shared stays and says it may answer another seat", async ({ bed }) => {
+  test("an item the host calls shared reads as an ordinary reply under the message", async ({ bed }) => {
     bed.mock.setTranscript(imp, [
       { id: "p1", kind: "prompt", text: "Refactor it." },
       { id: "x1", kind: "peer", text: "ping", from: { role: "eng-platform", identity: "Beetle-Ox" } },
@@ -167,17 +174,9 @@ test.describe("on a phone", () => {
     ]);
     await bed.openSeat(SEATS.imp);
     await expect(view(bed)).toContainText("Refactor done.");
-    await expect(view(bed)).toContainText("May answer a message from Beetle-Ox.");
-    await expect(view(bed)).not.toContainText("[from eng-platform");
+    await expect(view(bed).locator(".from-seat")).toContainText("ping");
+    await expect(view(bed), "no pointer to a message already in view").not.toContainText("May answer");
     await bed.step("shared", { compare: false });
-    // The marker points at the message, which only the Messages panel shows.
-    bed.mock.push({ type: "message", message: { id: "m9", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "ping" } });
-    await view(bed).getByRole("button", { name: "Show the message" }).click();
-    await expect(bed.page.getByRole("tab", { name: /^Messages/, selected: true })).toBeVisible();
-    const row = bed.page.locator("#message-row-m9");
-    await expect(row).toHaveAttribute("aria-expanded", "true");
-    await expect(bed.page.getByRole("region", { name: "Full text from Beetle-Ox" })).toContainText("ping");
-    await bed.step("shown", { compare: false });
   });
 
   test("Show earlier reads the page before the first one and keeps the view where it was", async ({ bed }) => {
@@ -199,12 +198,12 @@ test.describe("on a phone", () => {
     await expect(view(bed).getByRole("button", { name: "Show earlier" })).toBeVisible();
   });
 
-  test("a peer message shows in the Messages panel and not in the view", async ({ bed }) => {
+  test("a peer message shows in the Messages panel and in the view", async ({ bed }) => {
     await open(bed);
     bed.mock.push({ type: "message", message: { id: "m1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "Is the frame fixed?" } });
     await openSideTab(bed.page, "Messages");
     await expect(bed.page.getByText("Is the frame fixed?").first()).toBeVisible();
-    await expect(view(bed)).not.toContainText("Is the frame fixed");
+    await expect(view(bed)).toContainText("Is the frame fixed");
   });
 });
 
@@ -230,7 +229,7 @@ test.describe("the daemon's golden replies", () => {
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "read on a phone"));
 
   for (const reader of ["claude", "codex", "opencode"]) {
-    test(`${reader}: reads as prompts, replies and tool lines, and shows no peer message`, async ({ bed }) => {
+    test(`${reader}: reads as prompts, replies, tool lines and other seats' messages`, async ({ bed }) => {
       const reply = JSON.parse(readFileSync(`${golden}${reader}.golden.json`, "utf8")) as { items: { kind: string; text?: string; tool?: { summary: string; ok?: boolean } }[] };
       bed.mock.setTranscript(imp, reply.items);
       await bed.openSeat(SEATS.imp);
@@ -240,9 +239,7 @@ test.describe("the daemon's golden replies", () => {
       const failed = reply.items.find((item) => item.tool?.ok === false)!;
       await expect(view(bed)).toContainText(failed.tool!.summary);
       await expect(view(bed)).toContainText("failed");
-      for (const peer of reply.items.filter((item) => item.kind === "peer")) {
-        await expect(view(bed), "a peer message is not drawn").not.toContainText(peer.text!.slice(0, 40));
-      }
+      expect(await view(bed).locator(".from-seat").count(), "another seat's message is drawn").toBeGreaterThan(0);
       await bed.step(`${reader}-verbose`, { compare: false });
     });
   }

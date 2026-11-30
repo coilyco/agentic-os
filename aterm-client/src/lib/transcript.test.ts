@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeItem, decodeReply, mayClear, mergeItems, refusalText, rowsFor, withoutPeers, withoutThinking, type TranscriptItem } from "./transcript";
+import { decodeItem, decodeReply, mayClear, mergeItems, peerMessage, refusalText, rowsFor, withoutThinking, type TranscriptItem } from "./transcript";
 
 const turn: TranscriptItem[] = [
   { id: "1", kind: "prompt", text: "Why does the wrapped row hide the stripe?" },
@@ -113,32 +113,25 @@ describe("peer messages", () => {
     { id: "7", kind: "reply", text: "Welcome.", complete: true },
   ];
 
-  it("leaves a peer message out at every level, with the replies and steps tagged to it", () => {
-    for (const level of ["focus", "default", "verbose"] as const) {
-      expect(rowsFor(peer, level).map((row) => row.key), level).toEqual(["1", "2", "6", "7"]);
-    }
+  it("shows another seat's message at every level, without its stamp, and the turn that answers it (COI-4091)", () => {
+    expect(rowsFor(peer, "focus").map((row) => row.key)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    for (const level of ["default", "verbose"] as const) expect(rowsFor(peer, level).map((row) => row.key), level).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    const row = rowsFor(peer, "focus").find((each) => each.key === "3");
+    expect(row).toMatchObject({ kind: "peer", text: "Is the frame fixed?", from: { role: "eng-platform", identity: "Beetle-Ox" } });
   });
 
-  it("never drops the person's own turns", () => {
-    expect(withoutPeers(peer).filter((item) => item.kind === "prompt").map((item) => item.id)).toEqual(["1", "6"]);
-  });
-
-  it("reads an item with no `for` as answering nobody, whatever the harness, so it shows", () => {
-    const untagged: TranscriptItem[] = [{ id: "1", kind: "prompt", text: "Go." }, { id: "2", kind: "peer", text: "[from x y] hi" }, { id: "3", kind: "reply", text: "Working on it." }];
-    expect(withoutPeers(untagged).map((item) => item.id)).toEqual(["1", "3"]);
-  });
-
-  it("keeps an item the daemon calls shared and marks it, since it may be the person's own work", () => {
-    const mid: TranscriptItem[] = [
-      { id: "1", kind: "prompt", text: "Refactor it." },
-      { id: "2", kind: "tool", tool: { name: "Edit", class: "edit", summary: "Edited a.ts +3 -1" } },
-      { id: "3", kind: "peer", text: "[from eng-platform Beetle-Ox] ping" },
-      { id: "4", kind: "reply", text: "Refactor done.", complete: true, for: "3", shared: true },
+  it("opens a turn on a peer message, so Focus keeps only that turn's last reply", () => {
+    const busy: TranscriptItem[] = [
+      { id: "1", kind: "peer", text: "[from eng-platform Beetle-Ox] Check the frame." },
+      { id: "2", kind: "reply", text: "Looking.", complete: true, for: "1" },
+      { id: "3", kind: "reply", text: "The frame is fixed.", complete: true, for: "1" },
     ];
-    const rows = rowsFor(mid, "focus");
-    expect(rows.map((row) => row.key)).toEqual(["1", "2", "4"]);
-    expect(rows.map((row) => row.peer?.id)).toEqual([undefined, undefined, "3"]);
-    expect(rows[2]!.peer).toEqual({ id: "3", text: "[from eng-platform Beetle-Ox] ping" });
+    expect(rowsFor(busy, "focus").map((row) => row.key)).toEqual(["1", "3"]);
+  });
+
+  it("names the sender the daemon gave over the stamp's", () => {
+    expect(peerMessage({ id: "1", kind: "peer", text: "[from x y] hi", from: { role: "eng-platform", identity: "Beetle-Ox" } })).toEqual({ from: { role: "eng-platform", identity: "Beetle-Ox" }, text: "hi" });
+    expect(peerMessage({ id: "1", kind: "peer", text: "no stamp" })).toEqual({ text: "no stamp" });
   });
 
   it("decodes the peer kind, the answer link and the shared mark", () => {

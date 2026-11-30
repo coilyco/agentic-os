@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
+  import Creature from "./Creature.svelte";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
@@ -11,14 +12,16 @@
   import { openLink } from "../lib/link-notice.svelte";
   import type { TranscriptChannel } from "../lib/protocol";
   import { linkTarget } from "../lib/terminal-extras";
-  import { mergeItems, rowsFor, TranscriptRefused, type Level, type PeerRef, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
+  import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
   import { cancelPending, pendingFor, putBack, readPast, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
   import { app, layout } from "../lib/app.svelte";
   import { parseSent } from "../lib/sent-images";
 
   // `restore` is false for a device that has not unlocked, which never shows a kept page.
-  let { channel, sessionId, hostId, restore, level, marker, onread, onrefused, onpeer, onmedia }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; onread: () => void; onrefused: (reason: string) => void; onpeer: (peer: PeerRef) => void; onmedia: (id: string) => void } = $props();
+  // `seat` draws the seat's own creature on its replies, and `colorOf` another seat's on its messages (COI-4091).
+  // `onrows` says how many rows there are, so a seat with nothing to show can open on its screen.
+  let { channel, sessionId, hostId, restore, level, marker, seat, colorOf, onread, onrefused, onmedia, onrows }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; seat: { role: string; identity: string; color: string }; colorOf: (role: string) => string; onread: () => void; onrefused: (reason: string) => void; onmedia: (id: string) => void; onrows?: (count: number) => void } = $props();
 
   const PAGE = 50;
   // The most items held at once, so a seat watched for hours costs what a fresh one does (COI-3648).
@@ -63,6 +66,9 @@
   // A jump waits for the first read, which would otherwise land after it and replace its page.
   const readOnce = new Promise<void>((done) => (loaded = done));
   const rows = $derived(rowsFor(items, level, whole));
+  $effect(() => {
+    if (phase === "ready") onrows?.(rows.length);
+  });
   const sending = $derived(pendingFor(key));
   const markerKey = $derived(markerRow(items, rows.map((row) => row.key), newFrom));
   const age = $derived(replyAge(updatedAt, now));
@@ -339,9 +345,8 @@
   }
 </script>
 
-<!-- A shared item may be the person's own work or an answer to a peer, so it stays and points at the message. -->
-{#snippet maybe(peer: PeerRef)}
-  <p class="maybe">May answer {peer.from ? `a message from ${peer.from.identity}` : "another seat's message"}. <button type="button" class="peer" onclick={() => onpeer(peer)}>Show the message</button></p>
+{#snippet author(role: string, color: string, name: string)}
+  <span class="by"><Creature {role} {color} size={24} /><span class="name">{name}</span></span>
 {/snippet}
 
 <section class="transcript" aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
@@ -355,15 +360,20 @@
     {#if phase === "loading"}
       <p class="status" role="status">Reading this seat's transcript.</p>
     {:else if rows.length === 0 && sending.length === 0}
-      <p class="status" role="status">No messages yet. View shows the seat's own screen as Raw.</p>
+      <p class="status" role="status">No messages yet. View, in the seat's sidebar, shows its own screen as Raw.</p>
     {/if}
     {#each rows as row (row.key)}
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
         <div class="turn me" data-row={row.key}><span class="who">You</span>{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
+      {:else if row.kind === "peer"}
+        <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
+          {#if row.from}{@render author(row.from.role, colorOf(row.from.role), row.from.identity)}{:else}<span class="who">Another seat</span>{/if}
+          <Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
+        </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}><Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}{#if row.peer}{@render maybe(row.peer)}{/if}</div>
+        <div class="turn" data-row={row.key}>{@render author(seat.role, seat.color, seat.identity)}<Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
           <p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>
@@ -371,7 +381,6 @@
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
           {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
           {#if row.cut}<p class="more">The host cut this output.</p>{/if}
-          {#if row.peer}{@render maybe(row.peer)}{/if}
         </div>
       {:else}
         <p class="note" data-row={row.key}>{row.text}</p>
@@ -427,6 +436,10 @@
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
+  .by { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; font: 600 13px var(--font-body); color: var(--text); }
+  .by .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Another seat's message: its own colour down the side and a faint ground, apart from Kai's brand line (COI-4091). */
+  .turn.from-seat { border-left: 3px solid var(--sender); padding: 6px 10px; border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--sender) 10%, transparent); color: var(--text); }
   .who { display: block; font: 600 11px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .plain { margin: 2px 0 0; white-space: pre-wrap; }
   /* Dashed until the harness has it, amber if it has not taken it: the colour rule's "take care". */
