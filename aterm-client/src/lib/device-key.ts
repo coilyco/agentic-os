@@ -1,5 +1,6 @@
 // The app's unlock: a key held by the phone's Keystore behind the fingerprint prompt.
 // The plugin is the app's. This reads what it returns and says what went wrong.
+import { deviceWords, type DeviceWords } from "./device-words";
 
 /** Whether the phone can ask for a fingerprint or screen lock, per the plugin. */
 export type Biometric = "ready" | "none_enrolled" | "unsupported" | "invalidated";
@@ -54,7 +55,7 @@ export function parseEnrolled(raw: unknown): EnrolledKey {
   const keyId = str(key_id);
   const publicKey = str(public_key);
   const chain = Array.isArray(attestation) && attestation.length > 0 && attestation.every((cert) => str(cert) !== null) ? (attestation as string[]) : null;
-  if (!keyId || !publicKey || !chain) throw new DeviceKeyError("The phone made a key the app could not read.");
+  if (!keyId || !publicKey || !chain) throw new DeviceKeyError(`The ${deviceWords().device} made a key the app could not read.`);
   return { keyId, publicKey, attestation: chain };
 }
 
@@ -62,38 +63,38 @@ export function parseSigned(raw: unknown): Signed {
   const { key_id, signature } = (raw ?? {}) as Record<string, unknown>;
   const keyId = str(key_id);
   const proof = str(signature);
-  if (!keyId || !proof) throw new DeviceKeyError("The phone answered the prompt in a way the app could not read.");
+  if (!keyId || !proof) throw new DeviceKeyError(`The ${deviceWords().device} answered the prompt in a way the app could not read.`);
   return { keyId, signature: proof };
 }
 
-/** What a person reads when the phone cannot ask, or null when it can. */
-export function biometricNotice(biometric: Biometric): string | null {
+/** What a person reads when the device cannot ask, or null when it can. */
+export function biometricNotice(biometric: Biometric, words: DeviceWords = deviceWords()): string | null {
   switch (biometric) {
     case "none_enrolled":
-      return "Set up a fingerprint or screen lock in Android settings, then come back.";
+      return words.noneEnrolled;
     case "unsupported":
-      return "This phone has no fingerprint or screen lock the app can use.";
+      return words.unsupported;
     case "invalidated":
-      return "A fingerprint was added, so the key stopped working. Set it up again with a new code.";
+      return words.invalidated;
     default:
       return null;
   }
 }
 
 /** The plugin rejects with a code and a message. Anything else is a plain stop. */
-export function deviceKeyFailure(error: unknown): string {
+export function deviceKeyFailure(error: unknown, words: DeviceWords = deviceWords()): string {
   const code = (error as { code?: unknown } | null)?.code;
   switch (code) {
     case "cancelled":
       return "You closed the prompt, so nothing was unlocked.";
     case "lockout":
-      return "Too many tries. Wait a moment, or unlock the phone with its screen lock, then try again.";
+      return words.lockout;
     case "none_enrolled":
     case "unsupported":
     case "invalidated":
-      return biometricNotice(code) ?? "";
+      return biometricNotice(code, words) ?? "";
     default:
-      return "The phone stopped the fingerprint prompt.";
+      return `The ${words.device} stopped the ${words.biometric} prompt.`;
   }
 }
 
