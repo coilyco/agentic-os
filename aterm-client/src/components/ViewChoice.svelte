@@ -71,12 +71,14 @@
       <h2 id={`${id}-title`}>View</h2>
       <button type="button" class="close" onclick={hide}>Close</button>
     </header>
-    <div class="choices" role="radiogroup" aria-labelledby={`${id}-title`} bind:this={group}>
+    <div class="choices" role="radiogroup" aria-labelledby={`${id}-title`} aria-describedby={viewChoice.levels ? undefined : `${id}-why`} bind:this={group}>
+      <!-- Said once above the five, not under each level it rules out (COI-4039). -->
+      {#if !viewChoice.levels}<p class="why" id={`${id}-why`}>This host sends no transcript, so only its screen shows.</p>{/if}
       {#each CHOICES as each (each.choice)}
         {@const off = !viewChoice.levels && !each.choice.startsWith("raw")}
         <button type="button" role="radio" aria-checked={current === each.choice} disabled={off} tabindex={current === each.choice ? 0 : -1} onclick={() => choose(each.choice)}>
           <span class="name">{each.label}</span>
-          <span class="detail">{off ? "This host sends no transcript, so only its screen shows." : each.detail}</span>
+          <span class="detail">{each.detail}</span>
         </button>
       {/each}
     </div>
@@ -101,5 +103,6 @@
   [role="radio"][aria-checked="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 22%, var(--surface)); }
   .name { font: 600 16px var(--font-body); }
   .detail { font-size: 13px; color: var(--muted); }
+  .why { margin: 0 0 4px; font-size: 14px; color: var(--text-soft); }
   [role="radio"]:disabled { opacity: 0.55; cursor: not-allowed; }
 </style>

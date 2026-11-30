@@ -39,7 +39,7 @@ Daemon fields the seat rows and the pinned reply read (COI-3289, COI-3303, COI-3
 
 ## Launch origin
 
-* `origin` is `window` or `headless`, how the seat was launched. Feature `origin`. Absent means unknown: an older daemon, an older launcher, or a seat adopted from a holder an older daemon started. Show no icon then.
+* `origin` is `window` or `headless`, how the seat was launched. Feature `origin`. Absent means unknown: an older daemon, an older launcher, or a seat adopted from a holder an older daemon started. The client shows none of it: Kai had the origin box taken out of the rows, the header and the phone bar on 2026-11-30 (COI-4039).
 * `window` is a seat the `treehouse` launcher started in a terminal window and attached to. `headless` is a seat started with no window: a `launch` frame from the app, `treehouse send --launch`, `treehouse resume --headless`, `treehouse bypass`. The daemon cannot tell the app from those other headless launches, so label it "no window", not "app".
 * It is a fact of the launch. Attaching or detaching a client never moves it, and it survives a daemon restart, since the holder keeps it.
 
