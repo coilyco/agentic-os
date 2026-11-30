@@ -597,6 +597,10 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	if offer := d.users.Challenge(cl); offer != nil {
 		welcome.Features, welcome.Unlock = append(welcome.Features, unlockTokenFeature), offer
 	}
+	// Only a loopback page shares this device, so only it hears the tailnet.
+	if peer.web && !peer.remote {
+		welcome.Features, welcome.Tailnet = append(welcome.Features, tailnetStateFeature), localTailnetState()
+	}
 	if peer.web {
 		welcome.Typing = d.typingStanding(cl)
 		welcome.DeviceKeyDomain = d.users.DeviceKeyDomain()
