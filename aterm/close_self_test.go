@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -133,5 +135,28 @@ func TestTargetCloseStillRefusesTheCallersOwnSessionAfterSelf(t *testing.T) {
 	t.Setenv(sessionTokenEnv, self.token())
 	if _, _, err := closeSession("eng-platform-weevil-ox", true); err == nil || !strings.Contains(err.Error(), "is this session") {
 		t.Fatalf("closeSession on the caller's own name must still refuse, got %v", err)
+	}
+}
+
+// --self is the flag form of the self target, and the CLI checks its shape before
+// dialing, so these run with no daemon and no seat token.
+func TestCloseSelfFlagShape(t *testing.T) {
+	t.Setenv(sessionTokenEnv, "")
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"close"}, "or --self to end this seat"},
+		{[]string{"close", "--self", "ox"}, "--self or a target, not both"},
+		{[]string{"close", "--self"}, "close self needs a seat"},
+		{[]string{"close", "self"}, "close self needs a seat"},
+	}
+	for _, c := range cases {
+		cmd := newCloseCommand()
+		cmd.Writer = io.Discard
+		err := cmd.Run(context.Background(), c.args)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: err = %v, want %q", c.args, err, c.want)
+		}
 	}
 }

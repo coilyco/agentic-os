@@ -44,6 +44,9 @@ func fakeBackend() mcpBackend {
 		close: func(target string, force bool) (string, int, error) {
 			return target, 0, nil
 		},
+		closeSelf: func(force bool) (string, error) {
+			return "eng-platform-beetle-ox", nil
+		},
 		stage: func(command, note string) (stageResult, error) {
 			if strings.Contains(command, "\n") {
 				return stageResult{State: stageRefused, Reason: "the command may not carry U+000A"}, nil
@@ -192,6 +195,7 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"read_messages", map[string]any{}, `"text": "[from eng-platform Beetle-Ox] hi"`},
 		{"clear_session", map[string]any{"to": "ox"}, "typed /clear into ox"},
 		{"close_session", map[string]any{"to": "ox", "force": true}, "closed ox (exit 0)"},
+		{"close_session", map[string]any{"self": true}, "closing eng-platform-beetle-ox"},
 		{"stage_command", map[string]any{"command": "ls", "note": "check"}, "staged in terminal-abc. Nothing ran"},
 		{"notify_kai", map[string]any{"title": "Decision", "body": "Ship it?"}, `"id": "n1"`},
 		{"add_artifact", map[string]any{"url": "https://claude.ai/artifact/abc", "title": "T", "source": "/x/y.html"}, "added abc, shown to 2 clients"},
@@ -227,6 +231,8 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		{"failed delivery", "send_message", map[string]any{"to": "ox", "message": "fail"}, "failed m1 to ox"},
 		{"inbox error", "read_messages", map[string]any{"all": true}, "inbox of all"},
 		{"status error", "session_status", map[string]any{"to": "ox"}, "status of ox"},
+		{"close self and a name", "close_session", map[string]any{"self": true, "to": "ox"}, "give either self or to, not both"},
+		{"close with no target", "close_session", map[string]any{}, "close_session needs to, or self"},
 		{"cancelled ask", "ask_choice", map[string]any{"question": "cancel", "options": []map[string]any{{"label": "a"}}},
 			"the ask was cancelled: a client dismissed it"},
 		{"both ask shapes", "ask_choice", map[string]any{"question": "x", "options": []map[string]any{{"label": "a"}},

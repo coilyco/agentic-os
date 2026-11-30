@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -31,6 +32,7 @@ type mcpBackend struct {
 	status     func(target string, lines int) (sessionStatus, error)
 	clear      func(target string, force bool) (string, string, error)
 	close      func(target string, force bool) (string, int, error)
+	closeSelf  func(force bool) (string, error)
 	stage      func(command, note string) (stageResult, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
@@ -54,6 +56,7 @@ var liveBackend = mcpBackend{
 	status:      sessionStatusOf,
 	clear:       clearTarget,
 	close:       closeSession,
+	closeSelf:   closeSelf,
 	stage:       stageCommand,
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
@@ -112,7 +115,8 @@ type clearSessionInput struct {
 }
 
 type closeSessionInput struct {
-	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
+	To    string `json:"to,omitempty" jsonschema:"session name from list_agents, or role, identity, or harness. Omit it with self"`
+	Self  bool   `json:"self,omitempty" jsonschema:"end your own session, found from your session token and never from a name"`
 	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. Kai's draft, her typing and undelivered messages still hold it"`
 }
 
@@ -329,12 +333,26 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "close_session",
-		Description: "End another live agent session and drop it from the daemon, which closing its window does not. " +
-			"`to` resolves as in send_message, and a target matching several sessions refuses. It will not " +
-			"close your own session or one you run inside, and one holding Kai's unsent draft or undelivered " +
-			"messages stays open unless force is set. Names are reused, so list_agents first: a name you did not " +
-			"list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
+		Description: "End a live agent session and drop it from the daemon, which closing its window does not. " +
+			"`to` resolves as in send_message, and a target matching several sessions refuses. Set self, with no " +
+			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
+			"named `to` never reaches your own session. Kai's unsent draft, her typing and undelivered messages " +
+			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
+			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input closeSessionInput) (*mcp.CallToolResult, any, error) {
+		if input.Self {
+			if input.To != "" {
+				return nil, nil, errors.New("give either self or to, not both")
+			}
+			name, err := backend.closeSelf(input.Force)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(fmt.Sprintf("closing %s", name), false)
+		}
+		if input.To == "" {
+			return nil, nil, errors.New("close_session needs to, or self to end your own session")
+		}
 		name, code, err := backend.close(input.To, input.Force)
 		if err != nil {
 			return nil, nil, err
