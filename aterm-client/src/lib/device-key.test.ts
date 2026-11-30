@@ -62,7 +62,7 @@ describe("the plugin calls", () => {
 
 describe("the words for a phone that cannot ask", () => {
   it("name each state differently, and say nothing when the phone is ready", () => {
-    const words = (["none_enrolled", "unsupported", "invalidated"] as const).map(biometricNotice);
+    const words = (["none_enrolled", "unsupported", "invalidated"] as const).map((biometric) => biometricNotice(biometric));
     expect(new Set(words).size).toBe(3);
     expect(biometricNotice("ready")).toBeNull();
     expect(deviceKeyFailure({ code: "invalidated" })).toBe(biometricNotice("invalidated"));

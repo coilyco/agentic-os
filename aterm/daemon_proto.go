@@ -284,6 +284,9 @@ type frame struct {
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.
 	HostKind string `json:"host_kind,omitempty"`
+	// Placement is this host's weight for a seat started with no host, on a welcome.
+	// A pointer, since 0 means never and absent means a daemon that predates it.
+	Placement *int `json:"placement,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
 	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.

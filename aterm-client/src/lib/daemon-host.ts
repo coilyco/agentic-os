@@ -19,6 +19,7 @@ import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
 import { inAndroidApp } from "./open-external";
+import { deviceWords } from "./device-words";
 import { bridge, DeviceKeyError, type Invoke, enrollKey, keyStatus, KEY_CODE_SPENT, mayEnroll, signChallenge, signApproval, biometricNotice } from "./device-key";
 import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyError } from "./passkey";
 import { parseApprovals, pickSigner } from "./approvals";
@@ -71,17 +72,16 @@ const INPUT_IDS_KEPT = 64;
 const CONFIRM_AFTER_MS = 400;
 const NOT_SENT_CLOSED = "Not sent. The connection to the host closed, and it is reconnecting.";
 const PTY_SIZE_FEATURE = "pty-size";
-const NO_PLUGIN = "This app has no way to hold a key on this phone.";
-const NO_KEY_YET = "This phone has no key yet. Set one up with a code first.";
+const NO_PLUGIN = "This app has no way to hold a key on this device.";
+const noKeyYet = (): string => `This ${deviceWords().device} has no key yet. Set one up with a code first.`;
 const UNLOCK_PROMPT = "Unlock Treehouse to type";
-const APPROVE_PROMPT = "Approve with your fingerprint";
-const DENY_PROMPT = "Deny with your fingerprint";
+const approvePrompt = (approve: boolean): string => `${approve ? "Approve" : "Deny"} with ${deviceWords().biometric}`;
 const NO_SIGNER = "This device has no key that can answer. Answer from the Treehouse app, or from a browser with your passkey.";
 // How long a resumed unlock waits for its typing frame before it stops saying "resuming".
 const RESUME_SETTLE_MS = 2000;
 const KEY_SET_UP = "Your key is set up, so the Unlock button will work.";
 const KEY_UNKNOWN_REASON = "device_key_unknown";
-const KEY_UNKNOWN = "This host does not know this phone's key. Set one up again with a new code.";
+const keyUnknown = (): string => `This host does not know this ${deviceWords().device}'s key. Set one up again with a new code.`;
 
 /** A queued attach with a box says it pans, once the welcome lists pty-size. */
 function withScales(line: string): string {
@@ -258,6 +258,8 @@ interface Frame {
   features?: string[];
   /** This host's kind, on a welcome, a set's reply, and a push with no id. */
   host_kind?: unknown;
+  /** This host's weight for a seat started with no host, on a welcome (COI-4101). */
+  placement?: unknown;
   device_key_domain?: unknown;
   /** On a brokered welcome only: which daemon this is and the channel's nonce. */
   unlock?: { daemon_id?: string; nonce?: string };
@@ -978,7 +980,7 @@ export class DaemonHost implements HostConnection {
   private assertDeviceKey = async (invoke: Invoke): Promise<void> => {
     const label = this.deviceKeyLabel();
     const status = await keyStatus(invoke, label);
-    if (!status.enrolled || !status.keyId) throw new DeviceKeyError(NO_KEY_YET);
+    if (!status.enrolled || !status.keyId) throw new DeviceKeyError(noKeyYet());
     const notice = biometricNotice(status.biometric);
     if (notice) throw new DeviceKeyError(notice);
     const begun = await this.exchange({ type: "device_assert_begin", key_id: status.keyId });
@@ -1036,7 +1038,7 @@ export class DaemonHost implements HostConnection {
       const status = invoke ? await keyStatus(invoke, label).catch(() => null) : null;
       const signer = pickSigner({ deviceKey: !!status?.enrolled, passkeyOffered: begun.options !== undefined, passkeyUsable: passkeySupport() === null });
       if (signer === "device-key" && invoke) {
-        const signed = await signApproval(invoke, String(begun.challenge), approve ? APPROVE_PROMPT : DENY_PROMPT, label);
+        const signed = await signApproval(invoke, String(begun.challenge), approvePrompt(approve), label);
         await this.exchange({ type: "approval_answer", approval_id: id, approve, key_id: signed.keyId, signature: signed.signature });
         return;
       }
@@ -1756,7 +1758,7 @@ export class DaemonHost implements HostConnection {
           else if (frame.id && this.imageReadIds.delete(frame.id)) call.reject(new ImageReadRefused(typeof frame.reason === "string" ? frame.reason : ""));
           else if (frame.reason === "media_unknown") call.reject(new Error(mediaRefusal(frame.reason)));
           else if (frame.reason === RESUME_ENDED_REASON) call.reject(new ResumeEndedError());
-          else if (frame.reason === KEY_UNKNOWN_REASON) call.reject(new DeviceKeyError(KEY_UNKNOWN, KEY_UNKNOWN_REASON));
+          else if (frame.reason === KEY_UNKNOWN_REASON) call.reject(new DeviceKeyError(keyUnknown(), KEY_UNKNOWN_REASON));
           else if (imageWords) call.reject(new Error(imageWords));
           else call.reject(new Refusal(refused ? typingNotice(refused) : (frame.error ?? "The daemon refused the request."), refused?.allowed === false ? refused.reason : undefined));
           return;
@@ -1883,9 +1885,14 @@ function recordState(event: HostEvent): void {
   else if (event.type === "input_unconfirmed") recordConn({ at, event: "state", state: "input unconfirmed" });
 }
 
+/** The welcome's placement weight, absent from a daemon that predates it. */
+export function placementOf(frame: Frame): number | undefined {
+  return frame.features?.includes("placement") && typeof frame.placement === "number" && Number.isInteger(frame.placement) ? frame.placement : undefined;
+}
+
 /** One round trip to learn whether a daemon answers and how many sessions it holds.
  * It gets the dial's budget: at 1s latency the round trip takes over 4s (COI-3989). */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
@@ -1920,7 +1927,10 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onK
       if (frame.type === "welcome") {
         if (frame.error) finish(new Error(frame.error));
         // The welcome names the kind, so a host not attached still shows one.
-        else onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
+        else {
+          onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
+          onPlacement?.(placementOf(frame));
+        }
       } else if (frame.type === "sessions") finish(frame.sessions?.length ?? 0);
       else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
     });

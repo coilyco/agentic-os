@@ -4,6 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 const landscape = /landscape\.spec\.ts/;
 const common = { serviceWorkers: "block" as const, colorScheme: "dark" as const, reducedMotion: "reduce" as const };
+// ATERM_TESTBED_SET=pr is the pull-request set (COI-4047). Weekly runs take all.
+const PR_SET = new Set(["desktop-1440", "android", "phone-320", "iphone-landscape", "android-landscape"]);
+const prOnly = process.env.ATERM_TESTBED_SET === "pr";
 
 export default defineConfig({
   testDir: "testbed/journeys",
@@ -13,6 +16,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // Four browsers fit a 4 vCPU runner. A broken build stops at ten failures.
+  workers: process.env.CI ? 4 : undefined,
+  maxFailures: process.env.CI ? 10 : 0,
   reporter: [["list"], ["html", { outputFolder: "testbed/out/report", open: "never" }]],
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.002, animations: "disabled", caret: "hide" } },
   // Locally the first run writes baselines. In CI a missing baseline fails.
@@ -28,5 +34,5 @@ export default defineConfig({
     // Landscape runs only landscape.spec.ts. Height is the scarce dimension there.
     { name: "iphone-landscape", metadata: { kind: "landscape" }, testMatch: landscape, use: { ...devices["iPhone 15"], viewport: { width: 844, height: 390 } } },
     { name: "android-landscape", metadata: { kind: "landscape" }, testMatch: landscape, use: { ...devices["Pixel 7"], viewport: { width: 740, height: 360 } } },
-  ],
+  ].filter((project) => !prOnly || PR_SET.has(project.name)),
 });

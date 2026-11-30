@@ -1,5 +1,6 @@
 // Whether this connection may type, as the daemon's typing guard reports it.
 // A websocket the guard refuses can still watch. Frames: docs/aterm-daemon.md.
+import { deviceWords } from "./device-words";
 
 /** A remote device's passkey, as the daemon last said: one exists, or none yet. */
 export type PasskeyStanding = "enrolled" | "unenrolled";
@@ -88,7 +89,7 @@ export function typingNotice(typing: Typing, place: Place = PLACE): string {
       return "Accounts could not unlock this connection, so it can watch but not type. Unlock again to retry.";
     case "passkey_required":
       if (place === "account") return "This connection is locked. It can watch, and types once your account unlocks it.";
-      if (place === "app-key") return "This device is locked. It can watch, and types after you unlock it with your fingerprint or screen lock.";
+      if (place === "app-key") return `This device is locked. It can watch, and types after you unlock it with ${deviceWords().unlockWith}.`;
       if (place === "app") return "This device is locked, and the app cannot unlock it yet. It can watch but not type.";
       return place === "hosted"
         ? "This device is locked. It can watch, and types after you unlock it with a passkey."

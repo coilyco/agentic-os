@@ -6,6 +6,7 @@
   import { DeviceKeyError, keyOffer, type KeyStatus } from "../lib/device-key";
   import { resumeNotice } from "../lib/resume";
   import { needsPasskey } from "../lib/typing";
+  import { deviceWords } from "../lib/device-words";
 
   // `always` is the host page, where enrollment stays reachable when nothing is locked.
   let { always = false }: { always?: boolean } = $props();
@@ -13,6 +14,7 @@
   const channel = $derived(app.connection?.deviceKey);
   const hostName = $derived(app.hosts.find((host) => host.id === app.attachedHostId)?.label ?? "the host");
   const locked = $derived(needsPasskey(app.typing));
+  const words = deviceWords();
 
   let status = $state<KeyStatus | null>(null);
   // The host did not know this phone's key, so a prompt cannot help and the steps open.
@@ -62,9 +64,9 @@
     {/if}
     {#if offer.unlock && app.resume !== "resuming"}
       <button class="button primary" type="button" disabled={busy} onclick={() => run(() => channel!.assert())}>
-        {busy ? "Waiting for your fingerprint" : "Unlock with fingerprint"}
+        {busy ? `Waiting for ${words.waiting}` : `Unlock with ${words.biometric}`}
       </button>
-      <p class="hint">Your phone asks for a fingerprint or its screen lock.</p>
+      <p class="hint">{words.asks}</p>
     {/if}
     {#if offer.enroll}
       <details open={offer.enrollOpen}>
@@ -76,7 +78,7 @@
         </ol>
         <form class="row" onsubmit={enroll}>
           <EnrollCodeField id="key-code" bind:value={code} disabled={busy} />
-          <button class="button primary" type="submit" disabled={busy || !enrollCodeComplete(code)}>{busy ? "Waiting for your phone" : "Set up key"}</button>
+          <button class="button primary" type="submit" disabled={busy || !enrollCodeComplete(code)}>{busy ? `Waiting for your ${words.device}` : "Set up key"}</button>
         </form>
       </details>
     {/if}
