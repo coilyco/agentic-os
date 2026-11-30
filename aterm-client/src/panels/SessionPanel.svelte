@@ -4,11 +4,10 @@
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
-  import CloseSeat from "../components/CloseSeat.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
-  import ReloadSeat from "../components/ReloadSeat.svelte";
   import Origin from "../components/Origin.svelte";
-  import PinSeat from "../components/PinSeat.svelte";
+  import SeatSettings from "../components/SeatSettings.svelte";
+  import SidebarToggle from "../components/SidebarToggle.svelte";
   import Composer from "../components/Composer.svelte";
   import LastReply from "../components/LastReply.svelte";
   import MediaChip from "../components/MediaChip.svelte";
@@ -16,11 +15,11 @@
   import RelayNotice from "../components/RelayNotice.svelte";
   import SidePanel from "../components/SidePanel.svelte";
   import SplitHandle from "../components/SplitHandle.svelte";
-  import ViewChoice from "../components/ViewChoice.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
+  import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksShownOn, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, needsKaiIds, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
+  import { app, asksShownOn, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -67,7 +66,7 @@
   function closeSide(): void {
     sideOpen = false;
     storeSideOpen(session.id, false);
-    void tick().then(() => document.getElementById("side-toggle")?.focus());
+    void tick().then(focusSidebarButton);
   }
   onMount(() => {
     const query = matchMedia("(max-width: 720px)");
@@ -196,6 +195,7 @@
     // A raised sheet on a phone closes before the seat is left.
     if (!split && raised) {
       raised = false;
+      void tick().then(focusSidebarButton);
       return;
     }
     backToSeats();
@@ -230,6 +230,28 @@
     read();
     return () => observer.disconnect();
   });
+  // One button at the top right opens and closes the seat's sidebar, beside the seat or as a sheet over it (COI-4088).
+  function toggleSidebar(): void {
+    const opening = split ? !sideOpen : !raised;
+    if (split) toggleSide();
+    else raised = opening;
+    if (opening) void tick().then(() => document.querySelector<HTMLElement>("aside.panel .settings button")?.focus());
+  }
+  const sidebarOpen = $derived(split ? sideOpen : raised);
+  $effect(() => {
+    seatSidebar.open = sidebarOpen;
+    seatSidebar.count = messages.length;
+    seatSidebar.identity = session.identity;
+    seatSidebar.toggle = toggleSidebar;
+    return () => {
+      seatSidebar.toggle = null;
+      seatSidebar.open = false;
+    };
+  });
+  // On a phone the sheet covers what Find and feedback open over, so those put it away first.
+  function leaveSheet(): void {
+    if (!split) raised = false;
+  }
   // A question waiting sits at the foot of the terminal, which a raised sheet would cover.
   $effect(() => {
     if (dialogOpen) raised = false;
@@ -530,6 +552,10 @@
   />
 {/snippet}
 
+{#snippet seatSettings()}
+  <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
+{/snippet}
+
 {#snippet sideQuestion()}
   {#if ask}
     {#key ask.id}{@render askCard(ask)}{/key}
@@ -565,19 +591,10 @@
       {/if}
       <span class="state mono">{session.state}</span>
     {/if}
-    {#if !phone}<ViewChoice />{/if}
-    {#if !phone}
-      <button type="button" class="head-button" aria-label="Find in output" title={`Find in output (${findChord})`} onclick={find}>Find</button>
-    {/if}
-    {#if !phone}<PinSeat {session} />{/if}
-    <ReloadSeat {session} />
-    <!-- A phone closes from the seat menu and a sheet, never a row under the header (COI-3913). -->
-    {#if phone}<CloseSheet {session} />{:else}<CloseSeat {session} needsKai={needsKaiIds().has(session.id)} where="view" />{/if}
-    {#if split}
-      <button type="button" id="side-toggle" class="head-button" aria-expanded={sideOpen} aria-controls="side-panel" title={sideOpen ? "Close the side panel" : "Open the side panel"} onclick={toggleSide}>
-        Side panel{#if messages.length}<span class="count">{messages.length}</span>{/if}
-      </button>
-    {/if}
+    <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
+    {#if !phone}<SidebarToggle />{/if}
+    <!-- A phone asks Close in a sheet, with Keep under the thumb (COI-3913). -->
+    {#if phone}<CloseSheet {session} />{/if}
     {#if session.degraded.length}
       <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
     {/if}
@@ -718,7 +735,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} {focusPage} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
     {/if}
   </div>
 </section>
@@ -735,11 +752,6 @@
   .role { font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
-  .head-button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  .head-button[aria-expanded="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, var(--ground)); }
-  .head-button:hover { border-color: var(--brand); }
-  .head-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .count { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--brand); color: var(--brand-ink); font: 700 12px/20px var(--font-body); text-align: center; }
   .state { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--control-line); }
   .context { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
   .context + .state { margin-left: 0; }
@@ -768,7 +780,7 @@
   .page-glance:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .glance { flex: 0 1 auto; height: clamp(140px, 38vh, 340px); min-height: 112px; display: flex; flex-direction: column; padding: 0 12px; }
   .overlay[data-glance="true"] > :global(:not(.glance)) { flex-shrink: 0; }
-  .body { --side: 360px; --strip: calc(44px + var(--bottom-clear)); flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
+  .body { --side: 360px; --strip: var(--bottom-clear); flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
   .body.wide { --side: minmax(360px, 50%); }
   .body.away { grid-template-columns: minmax(0, 1fr); }
   .body :global(.panel) { border-left: none; }

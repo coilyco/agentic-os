@@ -22,8 +22,48 @@ export function viewButton(page: Page): Locator {
   return page.getByRole("button", { name: /^View: / });
 }
 
+/** The one button at the seat view's top right that opens the seat sidebar (COI-4088). */
+export function sidebarButton(page: Page): Locator {
+  return page.locator("#side-toggle");
+}
+
+/** Opens the seat sidebar: every seat setting and the side panel's tabs (COI-4088). */
+export async function openSidebar(page: Page): Promise<void> {
+  const toast = page.getByRole("group", { name: "Waiting seats" }).getByRole("button", { name: "Dismiss" });
+  if (await toast.isVisible()) await toast.click();
+  const button = sidebarButton(page);
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+}
+
+/** Opens the seat sidebar on one of its tabs, such as Messages or Browser. */
+export async function openSideTab(page: Page, name: string): Promise<void> {
+  await openSidebar(page);
+  const panel = page.locator("aside.panel");
+  const folded = panel.locator("#side-switch");
+  if (await folded.isVisible()) {
+    await folded.click();
+    await panel.getByRole("menuitemradio", { name: new RegExp(`^${name}`) }).click();
+  } else await panel.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+}
+
+/** Puts a phone's sidebar sheet away, so the seat shows. Beside the seat it stays. */
+export async function leaveSidebar(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) > 1000) return;
+  const button = sidebarButton(page);
+  if ((await button.getAttribute("aria-expanded")) === "true") await button.click();
+}
+
+/** Checks the seat's view by its View button in the sidebar, then shows the seat. */
+export async function expectView(page: Page, name: string | RegExp, message?: string): Promise<void> {
+  await openSidebar(page);
+  await expect(viewButton(page), message).toHaveAccessibleName(name);
+  await leaveSidebar(page);
+}
+
 /** Opens the View picker and takes one of its five views, by the start of its name. */
 export async function pickView(page: Page, name: string): Promise<void> {
+  await openSidebar(page);
   await viewButton(page).click();
   await page.getByRole("dialog", { name: "View" }).getByRole("radio", { name: new RegExp(`^${name}\\b`) }).click();
 }

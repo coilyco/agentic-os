@@ -46,6 +46,8 @@ type commandDeps struct {
 	// claim settles a launch's pool name, peek without holding it. An unreachable
 	// daemon answers base, so the spawn's refusal of a live name is the backstop.
 	claim func(base string, peek bool) string
+	// ledger is the resume records a new seat's name must not collide with, nil for none.
+	ledger func() []ledgerEntry
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -80,6 +82,7 @@ func systemDeps() commandDeps {
 		pick:   pickRoleAndSeat,
 		tty:    func() bool { return interactiveTTY(os.Stdin, os.Stdout) },
 		claim:  claimPoolName,
+		ledger: func() []ledgerEntry { return readLedger(ledgerDir()) },
 		notice: os.Stderr,
 	}
 }
@@ -364,7 +367,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	// Two seats of a role differ by an adjective, so a stamp says which sent it. An
 	// agent-compose too old to honor the name falls back to a slot.
-	chosen, err := chooseIdentity(identityPoolOf(roster, role), role, cmd.String("identity"), cmd.String("prefer-identity"), deps.claim)
+	var held func(string) bool
+	if deps.ledger != nil {
+		held = resumableHeld(deps.ledger)
+	}
+	chosen, err := chooseIdentity(identityPoolOf(roster, role), role, cmd.String("identity"), cmd.String("prefer-identity"), deps.claim, held)
 	if err != nil {
 		return err
 	}
