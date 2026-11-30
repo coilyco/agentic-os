@@ -1,6 +1,6 @@
-// COI-3488: a fully idle seat shows Close on its row and in its own view. A seat that
+// COI-3488: a fully idle seat shows Close in its own view, never on its row. A seat that
 // works, waits on background work, asks, holds a message or is silent about it does not.
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { expect, kindOf, SEATS, test, seatEntry } from "../harness.ts";
 import type { SessionSpec } from "../mock-daemon.ts";
 
@@ -41,32 +41,49 @@ const ask = {
 const openSeats = async (page: Page, phone: boolean) => {
   if (phone) await page.getByRole("button", { name: /Seats, starting a seat, hosts and settings/ }).click();
 };
-const closeButtons = (page: Page) => page.getByRole("button", { name: /^Close [A-Z][a-z]+-Ox$/ });
+// Close sits inside the seat: the desktop header, or the phone's seat menu (left open).
+const visit = async (page: Page, phone: boolean, name: string) => {
+  if (phone && !(await page.locator("#sidebar-menu").isVisible())) await openSeats(page, true);
+  await page.getByRole("tab", { name: new RegExp(name) }).first().click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeAttached();
+  await openSeats(page, phone);
+};
+const ownClose = (page: Page, phone: boolean, name: string) =>
+  phone ? page.locator("#sidebar-menu .close-seat").filter({ hasText: `Close ${name}` }) : page.locator("header").getByRole("button", { name: `Close ${name}` });
+const desktopOnly = (info: TestInfo) => test.skip(kindOf(info) !== "desktop", "a phone closes from the seat menu and a sheet (COI-3913)");
 
 test.describe("close a fully idle seat", () => {
   test.use({ mockOptions: { sessions: SESSIONS } });
 
-  test("Close shows on the seats that are fully idle and no others", async ({ bed }, info) => {
+  test("Close shows inside the seats that are fully idle and no others, and never on a row", async ({ bed }, info) => {
+    const phone = kindOf(info) === "phone";
     await bed.openSeat(SEATS.imp);
     bed.mock.push(ask);
-    await openSeats(bed.page, kindOf(info) === "phone");
+    await openSeats(bed.page, phone);
     await expect(bed.page.getByRole("tab", { name: /Asks-Ox/ }).first()).toBeVisible();
-    await expect(closeButtons(bed.page).filter({ hasText: "Close" })).toHaveCount(3);
-    for (const name of ["Calm-Ox", "Draft-Ox", "Push-Ox"]) await expect(bed.page.getByRole("button", { name: `Close ${name}` })).toBeVisible();
-    for (const name of ["Busy-Ox", "Ci-Ox", "Silent-Ox", "Queued-Ox", "Asks-Ox"]) await expect(bed.page.getByRole("button", { name: `Close ${name}` }), `${name} is not fully idle`).toHaveCount(0);
+    await expect(bed.page.locator(".seat-row").getByRole("button", { name: /^Close / }), "no row carries Close").toHaveCount(0);
     await bed.step("rows", { compare: false });
+    for (const name of ["Calm-Ox", "Draft-Ox", "Push-Ox"]) {
+      await visit(bed.page, phone, name);
+      await expect(ownClose(bed.page, phone, name)).toBeVisible();
+    }
+    for (const name of ["Busy-Ox", "Ci-Ox", "Silent-Ox", "Queued-Ox", "Asks-Ox"]) {
+      await visit(bed.page, phone, name);
+      await expect(ownClose(bed.page, phone, name), `${name} is not fully idle`).toHaveCount(0);
+    }
   });
 
   test("a tap asks first, Keep leaves the seat, Close it ends it by name and ref and says how to bring it back", async ({ bed }, info) => {
+    desktopOnly(info);
     await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
-    await bed.page.getByRole("button", { name: "Close Calm-Ox" }).click();
+    await visit(bed.page, false, "Calm-Ox");
+    await ownClose(bed.page, false, "Calm-Ox").click();
     await expect(bed.page.getByRole("group", { name: "Close Calm-Ox?" })).toBeVisible();
     expect(bed.mock.closes, "one tap closes nothing").toEqual([]);
     await bed.step("asking", { compare: false });
     await bed.page.getByRole("button", { name: "Keep" }).click();
-    await expect(bed.page.getByRole("button", { name: "Close Calm-Ox" })).toBeVisible();
-    await bed.page.getByRole("button", { name: "Close Calm-Ox" }).click();
+    await expect(ownClose(bed.page, false, "Calm-Ox")).toBeVisible();
+    await ownClose(bed.page, false, "Calm-Ox").click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
     await expect(bed.page.getByRole("tab", { name: /Calm-Ox/ })).toHaveCount(0);
@@ -75,9 +92,10 @@ test.describe("close a fully idle seat", () => {
   });
 
   test("the daemon's refusal is said and the seat stays", async ({ bed }, info) => {
+    desktopOnly(info);
     await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
-    await bed.page.getByRole("button", { name: "Close Draft-Ox" }).click();
+    await visit(bed.page, false, "Draft-Ox");
+    await ownClose(bed.page, false, "Draft-Ox").click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect(bed.page.getByRole("status").filter({ hasText: /Not closed\. Draft-Ox holds Kai's unsent draft/ })).toBeVisible();
     await expect(bed.page.getByRole("tab", { name: /Draft-Ox/ }).first()).toBeVisible();
@@ -85,9 +103,10 @@ test.describe("close a fully idle seat", () => {
   });
 
   test("commits on no remote are said first, and Close anyway is the person's second decision", async ({ bed }, info) => {
+    desktopOnly(info);
     await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
-    await bed.page.getByRole("button", { name: "Close Push-Ox" }).click();
+    await visit(bed.page, false, "Push-Ox");
+    await ownClose(bed.page, false, "Push-Ox").click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect(bed.page.getByRole("status").filter({ hasText: /Not closed\. Push-Ox holds commits on no remote\./ })).toBeVisible();
     expect(bed.mock.forced, "the first close was not forced").toEqual([]);
@@ -99,9 +118,10 @@ test.describe("close a fully idle seat", () => {
   });
 
   test("Reopen brings the closed seat back under a fresh name and opens it", async ({ bed }, info) => {
+    desktopOnly(info);
     await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
-    await bed.page.getByRole("button", { name: "Close Calm-Ox" }).click();
+    await visit(bed.page, false, "Calm-Ox");
+    await ownClose(bed.page, false, "Calm-Ox").click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await bed.page.getByRole("button", { name: "Reopen" }).click();
     await expect.poll(() => bed.mock.reopens).toEqual(["eng-platform-calm0001@calm0001"]);
@@ -109,8 +129,8 @@ test.describe("close a fully idle seat", () => {
     await bed.step("reopened", { compare: false });
   });
 
-  test("in its own view a fully idle seat has the same Close", async ({ bed }, info) => {
-    test.skip(kindOf(info) !== "desktop", "a phone closes from the seat menu and a sheet (COI-3913)");
+  test("in its own view a fully idle seat has Close", async ({ bed }, info) => {
+    desktopOnly(info);
     await bed.page.goto("/");
     await bed.page.getByRole("tab", { name: /this Mac/ }).click();
     await seatEntry(bed.page, /Calm-Ox/).click();
