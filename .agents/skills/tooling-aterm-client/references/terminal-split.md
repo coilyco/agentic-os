@@ -30,6 +30,16 @@ The split handle is a window splitter. Drag, Left and Right (Shift for larger st
 
 `?terminals=` picks one: `ok`, `early` (reply before the list), `off` (no channel), `refuse`, `silent` (never answers), `mute` (no first list), `locked` (typing refused). They script COI-2498's frame, with the list ahead of the `spawned` reply and the exit.
 
+## One button, one sidebar (COI-4088)
+
+Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar, on phone and desktop.
+
+* **The button** - one 44px square at the seat view's top right (`SidebarToggle`, `#side-toggle`): the desktop header's right end, the phone bar's right end, the landscape rail. It carries the message count, and its name says open or close. `seat-sidebar.svelte.ts` holds the open seat's state, so the button can live in the bar while the panel lives in the seat.
+* **Inside, above the tabs** (`SeatSettings`) - View (the five choices), Find, Pin, Reload connectors while it is offered, Close while the seat is fully idle (a phone asks in its sheet), and Send feedback. Find and Send feedback put a phone's sheet away first, since it covers what they open.
+* **Outside, nothing of it** - the header keeps the creature, name, activity, role, context and state. The phone bar keeps the seat switcher. Below 1000px there is no strip: the sheet is out of sight until the button raises it, up to the seat bar. Over a seat, Send feedback leaves the left sidebar and the phone menu, which keep it on the host pages.
+* **Keyboard** - Enter on the button opens it and moves focus to View. Escape from the settings or the reading tabs closes it, and focus returns to the button.
+* **Checked by** `just aterm-client-drive`, the `seat_sidebar` case at 1280px and 320px.
+
 ## When the tabs do not fit (COI-3865)
 
 * **A badge sits on its tab's corner** at every width, a count as a small bubble and "live" as a dot still in the accessible name, so the four usual tabs fit the panel's own 360px and a 320px phone.
@@ -39,8 +49,8 @@ The split handle is a window splitter. Drag, Left and Right (Shift for larger st
 
 Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the seat, only the header's Side panel button closed it.
 
-* **Close** - an X at the right end of the tab strip, a 44px target named Close the side panel. Beside the seat it closes the panel and returns focus to the header's Side panel button, whose `aria-expanded` and tint say which it is. On the sheet it puts the sheet away to its strip, as the chevron did.
-* **Escape** - closes the panel beside the seat as it puts the sheet away, from the strip and the Messages and Views tabs. The shell and a driven page keep Escape (`escapeAnswered` in `sheet.ts`).
+* **Close** - an X at the right end of the tab strip, a 44px target named Close the side panel. It closes the panel, beside the seat or as a sheet, and returns focus to the seat sidebar button, whose `aria-expanded` and tint say which it is.
+* **Escape** - closes the panel beside the seat as it puts the sheet away, from the settings, the tabs and the Messages and Views tabs. The shell and a driven page keep Escape (`escapeAnswered` in `sheet.ts`).
 * **Kept per seat** - `aterm.side-open.v2` holds each seat's choice, the newest 100. A seat with none falls back to the device-wide `aterm.side-open.v1`. A sheet starts put away on every load, as before.
 * **Close page** - on a host whose welcome lists `browser-close`, the Browser tab's bar offers Close page. It sends `browser_close` with the seat, and the host ends that page and answers `browser_state` `none`, which reads "You closed the page." A page the seat is driving asks first, with focus on Keep it so a second Enter ends nothing. A page this screen holds closes at once. The daemon half is COI-3828 ([browser.md](browser.md)), and the mock's `browserClose` option models it.
 

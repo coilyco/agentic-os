@@ -1,7 +1,7 @@
 // COI-3904: Escape and Back take a seat to Seats. Escape never takes a key the seat
 // needs, a draft is let go of first and kept, and what is open over the seat goes first.
 import type { Page } from "@playwright/test";
-import { card, expect, kindOf, SEATS, test, type Bed } from "../harness.ts";
+import { card, expect, kindOf, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
 const seats = (page: Page) => page.getByRole("region", { name: "Seats", exact: true });
 const composer = (page: Page) => page.getByRole("textbox", { name: /^Message / });
@@ -99,7 +99,7 @@ test.describe("on a phone", () => {
 
   test("a raised sheet closes first, and the next Escape goes to Seats", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
-    await bed.page.locator("#side-tab-messages").click();
+    await openSideTab(bed.page, "Messages");
     await expect(bed.page.getByRole("button", { name: "Close the side panel" })).toBeVisible();
     await bed.page.locator("body").focus();
     await bed.page.keyboard.press("Escape");

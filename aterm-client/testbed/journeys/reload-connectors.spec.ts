@@ -1,10 +1,11 @@
 // COI-3787: an idle seat offers Reload connectors in its own view, asks once, and says
 // what the daemon answered, with no terminal on the path.
-import { expect, SEATS, test } from "../harness.ts";
+import { expect, SEATS, test, openSidebar } from "../harness.ts";
 
 test("Reload connectors asks first, reloads the seat by its ref, and says it is back", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
-  const header = bed.page.locator("header");
+  await openSidebar(bed.page);
+  const header = bed.page.locator("aside.panel .settings");
   const reload = header.getByRole("button", { name: `Reload connectors for ${SEATS.imp.name}` });
   await expect(reload, "a seat the daemon has not read idle offers no reload").toHaveCount(0);
   bed.mock.patchSession(SEATS.imp.id, { tui: "idle", ref: "imp00001" });
