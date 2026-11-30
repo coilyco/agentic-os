@@ -40,6 +40,8 @@ export interface Host {
   machineKind?: MachineKind;
   /** The daemon's own listener, when it answered before Serve (COI-4031). Not stored. */
   dial?: string;
+  /** The daemon's weight for a seat started with no host, from its welcome. */
+  placement?: number;
 }
 
 /** The attached host's link: live, lost and being redialed, or just back. */

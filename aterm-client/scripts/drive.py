@@ -116,6 +116,32 @@ def keyboard_up(page, tag: str, expect) -> None:
     page.wait_for_timeout(300)
 
 
+def emoji_picker(page, tag: str, expect) -> None:
+    """`:` completion (COI-4102): a time and a URL stay quiet, :spark then Tab puts sparkles in, a tap does too, Escape closes."""
+    field = page.locator("#composer-input")
+    picker = page.locator("#composer-mentions[aria-label='Emoji']")
+    field.click()
+    field.fill("")
+    field.type("at 10:30 see https://example.com")
+    expect(f"{tag} emoji: a time and a URL open no picker", picker.count() == 0, field.input_value())
+    field.fill("")
+    field.type("so :spark")
+    first = picker.locator("[role=option]").first
+    expect(f"{tag} emoji: :spark opens the picker with sparkles first", picker.count() == 1 and "".join((first.text_content() or "").split()) == "✨:sparkles:", first.text_content() if picker.count() else None)
+    page.screenshot(path=str(CLIENT / f"drive-{page.viewport_size['width']}-emoji.png"))
+    tree = picker.aria_snapshot() if picker.count() else ""
+    expect(f"{tag} emoji: the list is announced as Emoji options by shortcode", 'listbox "Emoji"' in tree and 'option ":sparkles:" [selected]' in tree, tree)
+    field.press("Tab")
+    expect(f"{tag} emoji: Tab puts sparkles in the draft", field.input_value() == "so ✨ " and picker.count() == 0, field.input_value())
+    field.type(":spark")
+    picker.locator("[role=option]", has_text=":sparkles:").click()
+    expect(f"{tag} emoji: a tap on sparkles puts it in the draft", field.input_value() == "so ✨ ✨ ", field.input_value())
+    field.type(":fire")
+    field.press("Escape")
+    expect(f"{tag} emoji: Escape closes the picker and keeps the words", picker.count() == 0 and field.input_value().endswith(":fire"), field.input_value())
+    field.fill("")
+
+
 def open_entry(page) -> None:
     """Over a seat, Send feedback is in the seat's sidebar on every width (COI-4088)."""
     dismiss_toast(page)
@@ -594,6 +620,7 @@ def main() -> int:
                 page.wait_for_timeout(400)
                 expect(f"{tag} Enter sends and empties the field", field.input_value() == "", field.input_value())
                 page.screenshot(path=str(CLIENT / f"drive-{size[0]}-resting.png"))
+                emoji_picker(page, tag, expect)
                 if size[0] <= 1000:
                     side_sheet(page, tag, expect)
                     keyboard_up(page, tag, expect)

@@ -1,4 +1,5 @@
 # Gate the aterm web client only when its tree changes, so other changes pay nothing.
+# Test bed triggers and sets: the aterm-client skill's testbed reference (COI-4047).
 name: aterm-client
 
 on:
@@ -8,6 +9,12 @@ on:
         description: Rewrite the test bed's Linux baselines and upload them as an artifact.
         type: boolean
         default: false
+      full:
+        description: Run every project and the @quirk report, as the weekly run does.
+        type: boolean
+        default: true
+  schedule:
+    - cron: "23 9 * * 1"
   push:
     branches: [main]
     paths:
@@ -46,8 +53,12 @@ jobs:
       - run: just aterm-client-gate
 
   testbed:
+    needs: gate
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,11 +73,15 @@ jobs:
       - run: just aterm-client-testbed-deps
       - if: ${{ inputs.update }}
         run: just aterm-client-testbed-update
-      - if: ${{ !inputs.update }}
+      - if: ${{ !inputs.update && env.FULL != 'true' }}
         run: just aterm-client-testbed --grep-invert @quirk
-      - if: ${{ !inputs.update }}
+        env:
+          ATERM_TESTBED_SET: pr
+      - if: ${{ !inputs.update && env.FULL == 'true' }}
+        run: just aterm-client-testbed --grep-invert @quirk
+      - if: ${{ !inputs.update && env.FULL == 'true' }}
         continue-on-error: true
-        run: just aterm-client-testbed --grep @quirk
+        run: just aterm-client-testbed --grep @quirk --max-failures=0
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -79,7 +94,7 @@ jobs:
 
   alert:
     needs: [gate, testbed]
-    if: ${{ always() && github.event_name == 'push' && (needs.gate.result == 'failure' || needs.testbed.result == 'failure') }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'schedule') && (needs.gate.result == 'failure' || needs.testbed.result == 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

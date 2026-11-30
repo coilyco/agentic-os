@@ -12,6 +12,8 @@ A served client lists the other tailnet nodes running a treehouse daemon, with n
 
 ## What the client does
 
+A seat started with no host picked chooses among these hosts by [placement](placement.md).
+
 `src/lib/discovery.ts` asks every online daemon host it lists, when one answers its probe and again every minute while the page is visible, and `newFoundHosts` merges the reply. A found host has id `found:<address>`, shows `found on tailnet` in the sidebar, and is not stored on the device until saved. A host already listed by address, whether local, saved or found, is not listed twice. The client probes each found host like any other, so one this browser cannot reach shows as not answering.
 
 **Pruning.** A found host is dropped when a refresh got at least one reply, no reply lists it, and its daemon never answered this browser. One that answered once stays, and a refresh where every ask failed drops nothing. **Saving.** The host panel's save button, or typing the found host's name, turns it into a `saved:` host through `storeSavedHosts`. A daemon that predates the frame answers `error`, and the client adds nothing from it.

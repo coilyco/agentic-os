@@ -30,8 +30,8 @@ const KEY = "aterm.app-push.v1";
 export const NOT_SET_UP = "Notifications with the app closed are not set up on this server. Notifications while the app is open still work.";
 export const NOT_IN_THIS_APP = "This app cannot show notifications while it is closed. Notifications while it is open still work.";
 export const SIGNED_OUT = "Sign in to your Treehouse account to turn this on.";
-export const DENIED = "Notifications are off for Treehouse in this phone's settings. Allow them there, then switch this on again.";
-const NO_TOKEN = "The phone's push service gave no token, so nothing was turned on. Check the connection and try again.";
+export const DENIED = "Notifications are off for Treehouse in this device's settings. Allow them there, then switch this on again.";
+const NO_TOKEN = "The push service gave no token, so nothing was turned on. Check the connection and try again.";
 const FAILED = "Notifications with the app closed could not be turned on. Try again.";
 
 export function loadAppPushOn(): boolean {
