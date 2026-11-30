@@ -10,6 +10,7 @@ The Android app types after proving it holds a key in the phone's Keystore, behi
 * **Enrolling** - one tap on Set up key, then one fingerprint prompt. The daemon does not unlock on `device_enrolled`, so an assertion follows at once. A closed prompt keeps the key and says the Unlock button will work.
 * **A key the host knows** - "Unlock with fingerprint". A phone redials on every wake. With a resume window each wake costs nothing inside it and one tap and one prompt after it, see [passkey.md](passkey.md#resuming-after-a-redial). Without one, every wake costs a tap and a prompt.
 * **A key the host forgot** - the enrollment steps, with a sentence saying so.
+* **The Mac app** - the same screens in the Mac's words, Touch ID and the login password, chosen by the WebKit user agent in `src/lib/device-words.ts` (COI-4111). Its plugin build is still a stub, so every Mac reads "cannot hold a Touch ID key yet" and watches. The Secure Enclave key and the daemon's admission of it are eng-platform's, under COI-4014's chained enrollment.
 * **A closed prompt** - one line, and the button stays.
 
 ## The plugin

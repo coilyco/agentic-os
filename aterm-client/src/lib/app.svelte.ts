@@ -30,7 +30,7 @@ import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles";
 import { groupSeats } from "./overview";
-import { orderSessions, splitSessions } from "./sessions";
+import { hostRunning, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
 import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
@@ -42,6 +42,7 @@ import { offer, pageLabel, type OpenedPage } from "./pages";
 import { isClaudeSignIn } from "./sign-in-pages";
 import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
+import { loadKnownRoles, placementFailure, planPlacement, storeKnownRoles, type Passed } from "./placement";
 import { markDropped } from "./pending-sends.svelte";
 import { cacheKey } from "./transcript-cache";
 
@@ -91,6 +92,10 @@ export const app = $state({
   /** The welcome lists passkey. Reactive, which the connection's feature list is not. */
   passkeyAvailable: false,
   roles: [] as Role[],
+  /** The last roster this device read, for a start with no host attached (COI-4101). */
+  knownRoles: loadKnownRoles<Role>(),
+  /** A start with no host picked, until a host takes it or every host passes. */
+  placement: null as PlacementView | null,
   sessions: [] as Session[],
   messages: [] as PeerMessage[],
   /** The session on screen. Instances are peers, so selection is by session, not role. */
@@ -453,12 +458,13 @@ export async function checkHost(host: Host): Promise<void> {
   if (host.kind !== "daemon" || host.brokered) return;
   host.status = { kind: "checking" };
   const kind = (seen: MachineKind | undefined) => (host.machineKind = seen);
+  const weight = (seen: number | undefined) => (host.placement = seen);
   // Both paths at once, the daemon's own listener preferred, since same-LAN drops were
   // cut in Serve (COI-3981). A slow link waits on neither (COI-4031, COI-4033).
   const direct = directCandidate(host.address);
   try {
-    const serve = probe(host.address, undefined, kind);
-    const picked = direct ? await pickPath(probe(direct, undefined, kind), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
+    const serve = probe(host.address, undefined, kind, weight);
+    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
     host.dial = picked.path === "direct" && direct ? direct : undefined;
     host.status = { kind: "online", sessionCount: picked.value };
     host.answered = true;
@@ -498,7 +504,7 @@ function stopWatching(host: Host): void {
  * Attaches the host if it was the one picked. */
 async function recheckHost(host: Host): Promise<boolean> {
   try {
-    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind)) };
+    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight)) };
   } catch {
     return false;
   }
@@ -679,6 +685,7 @@ function resetAttached(): void {
   app.drafts = {};
   app.roles = [];
   app.sessions = [];
+  sessionsIn = false;
   app.messages = [];
   app.asks = {};
   app.artifacts = {};
@@ -735,12 +742,24 @@ function attach(host: Host, connection: HostConnection): void {
   app.attachedHostId = host.id;
   connection.subscribe((event) => {
     // The roster's colour per role is not drawn. Every seat gets one mark (COI-3621).
-    if (event.type === "roster") app.roles = event.roles.map((role) => ({ ...role, color: SEAT_MARK }));
+    if (event.type === "roster") {
+      app.roles = event.roles.map((role) => ({ ...role, color: SEAT_MARK }));
+      app.knownRoles = app.roles;
+      storeKnownRoles(app.roles);
+    }
     else if (event.type === "sessions") {
       app.unseen = nextUnseen(app.sessions, event.sessions, viewingSession(), app.unseen);
       app.sessions = event.sessions;
+      sessionsIn = true;
       const arrived = launching ? newSeatFor(launching, event.sessions, Date.now()) : null;
-      if (arrived) selectSession(arrived);
+      if (arrived) {
+        // Listed before or after `launched`, so a start still in flight counts too.
+        const placed = app.placement?.state !== "failed" && app.placement?.hostId === host.id && app.placement.role === launching?.role;
+        selectSession(arrived);
+        if (placed && app.placement) app.placement.session = arrived;
+      }
+      // The list is in, so a launch here can tell its new seat from the ones already up.
+      if (placing?.hostId === host.id && !placing.sent) launchPlaced(connection);
     }
     else if (event.type === "message") app.messages = upsertMessage(app.messages, event.message);
     else if (event.type === "typing") {
@@ -853,6 +872,7 @@ function attach(host: Host, connection: HostConnection): void {
       app.closeAction = null;
     }
     else if (event.type === "launch") {
+      if (placing?.hostId === host.id && placing.sent && placing.role === event.role && event.state !== "starting") placementAnswered(host, event.state === "started", event.text);
       app.launches[event.role] = { state: event.state, text: event.text };
       // Watch from the tap: the seat can be listed before `launched`, or after it.
       if (event.state === "failed") launching = null;
@@ -1023,6 +1043,79 @@ export function dismissCloseNote(): void {
   app.closeNote = "";
   app.closeAction = null;
   closePending = null;
+}
+
+/** What the start panel says about a start with no host picked. */
+export interface PlacementView {
+  role: string;
+  state: "placing" | "placed" | "failed";
+  text: string;
+  hostId?: string;
+  /** The seat it opened, once listed, so the seat can name where it landed. */
+  session?: string;
+}
+
+/** The attached host has listed its sessions since it attached. */
+let sessionsIn = false;
+
+/** A start in flight: the hosts left to try, and why each tried one passed. */
+let placing: { role: string; seat: string; hostId: string; label: string; sent: boolean; queue: Host[]; passed: Passed[]; timer: ReturnType<typeof setTimeout> } | null = null;
+
+/** How long one host gets to attach and answer the launch before the next is tried. */
+export const PLACEMENT_TRY_MS = 20_000;
+
+/** The roles a start offers: the attached host's roster, else the last one read here. */
+export function startRoles(): Role[] {
+  return app.roles.length ? app.roles : app.knownRoles;
+}
+
+/** Starts a seat of role on whichever host placement picks (COI-4101). */
+export function startAnywhere(role: string, seat: string): void {
+  if (placing) return;
+  const plan = planPlacement(app.hosts, (host) => hostRunning(host, app.attachedHostId, app.sessions), app.attachedHostId, !reconnecting());
+  placing = { role, seat, hostId: "", label: "", sent: false, queue: plan.order, passed: plan.passed, timer: setTimeout(() => {}, 0) };
+  tryNextHost();
+}
+
+function tryNextHost(): void {
+  if (!placing) return;
+  clearTimeout(placing.timer);
+  const host = placing.queue.shift();
+  if (!host) {
+    app.placement = { role: placing.role, state: "failed", text: placementFailure(placing.role, placing.passed) };
+    placing = null;
+    return;
+  }
+  Object.assign(placing, { hostId: host.id, label: host.label, sent: false });
+  const { role } = placing;
+  placing.timer = setTimeout(() => placementAnswered(host, false, `did not answer within ${PLACEMENT_TRY_MS / 1000}s`), PLACEMENT_TRY_MS);
+  app.placement = { role, state: "placing", text: `Starting ${role} on ${host.label}, the host placement picked.`, hostId: host.id };
+  if (app.attachedHostId === host.id && app.connection) {
+    if (sessionsIn) launchPlaced(app.connection);
+    return;
+  }
+  selectHost(host);
+  // Attaching clears the pick, so the start panel stays up while the host answers.
+  app.selectedRole = role;
+}
+
+function launchPlaced(connection: HostConnection): void {
+  if (!placing || placing.sent) return;
+  placing.sent = true;
+  connection.launch(placing.role, placing.seat);
+}
+
+/** The host placing tried answered, or ran out of time: done, or on to the next. */
+function placementAnswered(host: Host, started: boolean, text: string): void {
+  if (!placing || placing.hostId !== host.id) return;
+  clearTimeout(placing.timer);
+  if (started) {
+    app.placement = { role: placing.role, state: "placed", text: `Started ${placing.role} on ${host.label}.`, hostId: host.id };
+    placing = null;
+    return;
+  }
+  placing.passed.push({ host: host.label, reason: text.replace(/\.$/, "") });
+  tryNextHost();
 }
 
 /** Opens a role's start panel. */

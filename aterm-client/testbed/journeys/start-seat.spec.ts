@@ -26,6 +26,16 @@ test("start a seat", async ({ bed }, info) => {
   await bed.step("opened", { compare: false });
 });
 
+// COI-4101: no host picked. The bed's one daemon is the host placement picks.
+test("start a seat on any host, and the seat names the host it landed on", async ({ bed }, info) => {
+  await toStartPanel(bed, kindOf(info) === "phone");
+  await bed.page.getByRole("button", { name: "Start on claude, any host" }).click();
+  await expect.poll(() => bed.mock.launches).toEqual([{ role: "frontend-eng", seat: "claude" }]);
+  await expect(newSeatHeading(bed)).toBeAttached();
+  await expect(bed.page.getByRole("status").filter({ hasText: /^Started frontend-eng on .+\.$/ })).toBeVisible();
+  await bed.step("placed", { compare: false });
+});
+
 test.describe("a slow roster", () => {
   test.use({ mockOptions: { launchDelayMs: 2500 } });
 
