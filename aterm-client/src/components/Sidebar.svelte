@@ -2,9 +2,7 @@
   import { onMount, tick } from "svelte";
   import { canopy } from "../lib/theme.svelte";
   import coil from "../assets/by-coilyco.svg?url";
-  import CloseSeat from "./CloseSeat.svelte";
   import Origin from "./Origin.svelte";
-  import PinSeat from "./PinSeat.svelte";
   import Creature from "./Creature.svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
   import ConfigurationLink from "./ConfigurationLink.svelte";
@@ -12,7 +10,7 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import ViewChoice from "./ViewChoice.svelte";
   import SeatPreview from "./SeatPreview.svelte";
-  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, togglePinned, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
@@ -205,14 +203,15 @@
   {@const code = sessionCode(session)}
   {@const asking = askLineFor(session.id)}
   {@const stop = group.some((each) => each.id === app.selectedSession) ? selected : session === group[0]}
-  <div class="seat-row" class:stacked={narrow} role="presentation">
-  <div class="seat-top" role="presentation">
+  {@const pinned = pinnedNow(session)}
+  <!-- Pin and Close live inside the seat, so a row is only the way in. -->
+  <div class="seat-row" role="presentation">
   <button
     role="tab"
     id={`tab-session-${session.id}`}
     aria-selected={selected}
     aria-controls="main-panel"
-    aria-label={sessionLabel(session, role, [stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
+    aria-label={sessionLabel(session, role, [pinned ? "pinned" : "", stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
     tabindex={stop ? 0 : -1}
     class="tab seat"
     data-state={session.state}
@@ -230,6 +229,9 @@
     <span class="avatar">
       <Creature role={role.slug} color={role.color} size={36} />
       {#if session.degraded.length}<span class="warn-badge" aria-hidden="true">!</span>{/if}
+      {#if pinned}
+        <span class="pin-badge" aria-hidden="true"><svg viewBox="0 0 16 16" width="10" height="10"><path d="M6 1.8h4l-.6 4.2 2.4 2.4v1H8.8V14L8 15l-.8-1V9.4H4.2v-1L6.6 6z" fill="currentColor" /></svg></span>
+      {/if}
     </span>
     <span class="text">
       <span class="name-row">
@@ -252,9 +254,6 @@
       {/if}
     </span>
   </button>
-  <PinSeat {session} />
-  </div>
-  <CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />
   </div>
 {/snippet}
 
@@ -403,6 +402,10 @@
         <div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>
         <ConfigurationLink onopen={closeMenu} />
         <SettingsLink onopen={closeMenu} />
+        {#if onScreen && current}
+          {@const pinned = pinnedNow(current)}
+          <button type="button" class="pin-seat" aria-pressed={pinned} onclick={() => togglePinned(current)}>{pinned ? `Unpin ${current.identity}` : `Pin ${current.identity} to the top`}</button>
+        {/if}
         {#if onScreen && current && closable(current, needs.has(current.id))}
           <!-- Away from the everyday entries, and it only asks: the sheet closes (COI-3913). -->
           <button type="button" class="close-seat" aria-haspopup="dialog" onclick={() => { app.closing = `sheet:${current.id}`; closeMenu(); }}>Close {current.identity}</button>
@@ -434,7 +437,9 @@
   .sidebar { width: 280px; flex: none; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .feedback { margin-top: 14px; padding: 0 2px; }
   .close-seat { min-height: 44px; margin-top: 24px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); font: 600 14px var(--font-body); text-align: left; }
-  .close-seat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .pin-seat { min-height: 44px; margin-top: 24px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); text-align: left; }
+  .pin-seat + .close-seat { margin-top: 8px; }
+  .pin-seat:focus-visible, .close-seat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* The footer sits at the bottom, where the Alerts block used to push it. */
   .feedback.foot { margin-top: auto; padding-top: 14px; }
   .mark { align-self: flex-start; display: flex; gap: 6px; margin: 2px 10px 4px; }
@@ -450,12 +455,9 @@
   .dead .name { color: var(--text); font: 600 14px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dead .detail { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dead button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); flex: none; }
-  .seat-row { display: flex; align-items: center; gap: 6px; }
-  .seat-top { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; }
-  .seat-top .tab { flex: 1; min-width: 0; width: auto; }
+  .seat-row { display: flex; align-items: stretch; }
+  .seat-row .tab { flex: 1; min-width: 0; width: auto; }
   /* Beside a 320px row the button leaves no room for the name, so it goes under. */
-  .seat-row.stacked { flex: none; flex-direction: column; align-items: stretch; gap: 4px; }
-  .seat-row.stacked .seat-top { flex: none; }
   .tab { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .tab:hover { background: var(--hover); }
   .tab[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--chip-line); }
@@ -511,6 +513,10 @@
   .activity[data-stale="true"] .line { color: var(--muted); }
   .degraded { font-size: 12px; color: var(--warn-text); }
   .degraded::before { content: "! "; font-weight: 700; color: var(--warn); }
+  .pin-badge {
+    position: absolute; bottom: -4px; left: -4px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 8px; background: var(--ground); color: var(--brand); box-shadow: 0 0 0 1px var(--control-line);
+  }
   .warn-badge {
     position: absolute; bottom: -4px; right: -4px; z-index: 2; width: 16px; height: 16px;
     border-radius: 8px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);

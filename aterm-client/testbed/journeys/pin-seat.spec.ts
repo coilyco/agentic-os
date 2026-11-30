@@ -13,42 +13,47 @@ const reload = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "Seats", level: 1 })).toBeVisible();
 };
 const first = (page: Page) => order(page).then((ids) => ids[0]);
+// A seat pins from inside itself: the desktop header, or the phone's seat menu.
+const ownPin = async (page: Page, phone: boolean) => {
+  await openList(page, phone);
+  return phone ? page.locator("#sidebar-menu .pin-seat") : page.locator("header").getByRole("button", { name: "Pin to the top" });
+};
 
 test.describe("pin a seat", () => {
   test("a pinned seat leads the list and the pin survives a reload", async ({ bed }, info) => {
     const phone = kindOf(info) === "phone";
-    await bed.openSeat(SEATS.imp);
-    await openList(bed.page, phone);
+    await bed.openSeat(SEATS.griffin);
+    const pin = await ownPin(bed.page, phone);
     expect(await first(bed.page), "roster order before any pin").toBe(SEATS.beetle.id);
-    const pin = bed.page.locator(".seat-row").filter({ hasText: "Griffin-Goose" }).getByRole("button", { name: "Pin to the top" });
     await expect(pin).toHaveAttribute("aria-pressed", "false");
     await pin.click();
     await expect(pin).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => first(bed.page)).toBe(SEATS.griffin.id);
+    await expect(bed.page.getByRole("tab", { name: /Griffin-Goose, .*pinned/ }), "the row says it is pinned").toHaveCount(1);
     await bed.step("pinned", { compare: false });
     await reload(bed.page);
     await expect.poll(() => first(bed.page)).toBe(SEATS.griffin.id);
   });
 
-  test("the open seat's header pins and unpins it too", async ({ bed }, info) => {
+  test("a row carries no Pin or Close, and the seat's own pin toggles", async ({ bed }, info) => {
     const phone = kindOf(info) === "phone";
     await bed.openSeat(SEATS.imp);
-    const own = phone ? undefined : bed.page.locator("header").getByRole("button", { name: "Pin to the top" });
-    if (own) {
-      await own.click();
-      await expect(own).toHaveAttribute("aria-pressed", "true");
-      await own.click();
-      await expect(own).toHaveAttribute("aria-pressed", "false");
-    }
-    await openList(bed.page, phone);
-    const row = bed.page.locator(".seat-row").filter({ hasText: "Imp-Dragonfly" }).getByRole("button", { name: "Pin to the top" });
-    await row.click();
+    const own = await ownPin(bed.page, phone);
+    const rows = bed.page.locator(".seat-row");
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.getByRole("button", { name: "Pin to the top" })).toHaveCount(0);
+    await expect(rows.getByRole("button", { name: /^Close / })).toHaveCount(0);
+    await own.click();
+    await expect(own).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => first(bed.page)).toBe(SEATS.imp.id);
+    await own.click();
+    await expect(own).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => first(bed.page)).toBe(SEATS.beetle.id);
   });
 });
 
-// COI-3562: the pin takes row width, so the harness tag gives way before the name.
-test("a long seat name shows whole beside the pin", async ({ bed }, info) => {
+// COI-3562: the harness tag gives way before the name.
+test("a long seat name shows whole in its row", async ({ bed }, info) => {
   const phone = kindOf(info) === "phone";
   await bed.openSeat(SEATS.imp);
   await openList(bed.page, phone);
@@ -65,10 +70,9 @@ test.describe("pinned by default", () => {
 
   test("a role with the attribute starts pinned, and unpinning it sticks", async ({ bed }, info) => {
     const phone = kindOf(info) === "phone";
-    await bed.openSeat(SEATS.imp);
-    await openList(bed.page, phone);
+    await bed.openSeat(SEATS.griffin);
+    const pin = await ownPin(bed.page, phone);
     expect(await first(bed.page), "the coordinator is pinned with no tap").toBe(SEATS.griffin.id);
-    const pin = bed.page.locator(".seat-row").filter({ hasText: "Griffin-Goose" }).getByRole("button", { name: "Pin to the top" });
     await expect(pin).toHaveAttribute("aria-pressed", "true");
     await pin.click();
     await expect.poll(() => first(bed.page)).toBe(SEATS.beetle.id);

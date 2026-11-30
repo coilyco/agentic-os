@@ -78,8 +78,11 @@ test.describe("hide a role", () => {
   test("a pinned seat of a hidden role stays in the list", async ({ bed }, info) => {
     const phone = kindOf(info) === "phone";
     await bed.openSeat(SEATS.imp);
+    // A seat pins from inside itself, so Eng-3 is opened first.
     await openList(bed.page, phone);
-    await bed.page.locator(".seat-row").filter({ hasText: "Eng-3" }).getByRole("button", { name: "Pin to the top" }).click();
+    await bed.page.getByRole("tab", { name: /Eng-3/ }).first().click();
+    await openList(bed.page, phone);
+    await (phone ? bed.page.locator("#sidebar-menu .pin-seat") : bed.page.locator("header").getByRole("button", { name: "Pin to the top" })).click();
     await openSettings(bed.page, phone);
     await role(bed.page).uncheck();
     await backToList(bed.page, phone);
