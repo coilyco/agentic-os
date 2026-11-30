@@ -18,8 +18,8 @@
     <button type="button" class="no" onclick={() => (app.closing = null)}>Keep</button>
   </span>
 {:else if offered}
-  <button type="button" class="close" class:compact class:icon={!compact} aria-label={`Close ${session.identity}`} title={compact ? undefined : `Close ${session.identity}`} onclick={() => (app.closing = key)}>
-    {#if compact}Close {session.identity}{:else}<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>{/if}
+  <button type="button" class="close" class:compact class:icon={where === "view"} aria-label={`Close ${session.identity}`} title={where === "view" ? `Close ${session.identity}` : undefined} onclick={() => (app.closing = key)}>
+    {#if where !== "view"}{compact ? `Close ${session.identity}` : "Close"}{:else}<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>{/if}
   </button>
 {/if}
 

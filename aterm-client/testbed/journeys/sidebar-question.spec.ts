@@ -64,7 +64,7 @@ test.describe("on a phone", () => {
     await expect(pinned(bed)).toHaveCount(0);
   });
 
-  test("five tabs at 320px either fit or fold, and nothing runs off the screen", async ({ bed }) => {
+  test("six tabs at 320px, Files and the Seat gear among them, either fit or fold, and nothing runs off the screen", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     bed.mock.shareMedia(imp, picture);
     await bed.page.getByRole("tab", { name: /^Messages/ }).click();
@@ -77,7 +77,7 @@ test.describe("on a phone", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
       return;
     }
-    await expect(bed.page.getByRole("tab")).toHaveCount(5);
+    await expect(bed.page.getByRole("tab")).toHaveCount(6);
     for (const tab of await bed.page.getByRole("tab").all()) {
       const box = (await tab.boundingBox())!;
       expect(box.x + box.width, "every tab on screen").toBeLessThanOrEqual(width + 1);
@@ -95,11 +95,11 @@ test.describe("a narrow panel beside the seat", () => {
     await bed.openSeat(SEATS.imp);
     bed.mock.shareMedia(imp, picture);
     bed.mock.push(ask("narrow"));
-    await expect(switcher(bed), "five tabs fold").toBeVisible();
+    await expect(switcher(bed), "six tabs fold").toBeVisible();
     await expect(bed.page.locator("aside.panel").getByRole("tab")).toHaveCount(0);
     await switcher(bed).click();
     const menu = bed.page.getByRole("menu", { name: "Side panel views" });
-    await expect(menu.getByRole("menuitemradio")).toHaveCount(5);
+    await expect(menu.getByRole("menuitemradio")).toHaveCount(6);
     for (const item of await menu.getByRole("menuitemradio").all()) expect((await item.boundingBox())!.height, "44px targets").toBeGreaterThanOrEqual(44);
     await bed.step("menu", { compare: false });
     await menu.getByRole("menuitemradio", { name: /Views/ }).click();
