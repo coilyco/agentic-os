@@ -4,6 +4,7 @@
   import { openLink } from "../lib/link-notice.svelte";
   import { inApp } from "../lib/open-external";
   import type { Host } from "../lib/protocol";
+  import Vine from "./Vine.svelte";
 
   let { host, auto = false }: { host: Host; auto?: boolean } = $props();
 
@@ -64,6 +65,7 @@
   </div>
   <!-- The status is on the page before it has words, since a status inserted with its text is not announced. -->
   <p class="verdict" role="status" class:bad={broken}>{running ? "Checking each hop. This takes up to 8 seconds." : (report?.verdict ?? "")}</p>
+  {#if running || report}<Vine seed={4106} shape="sprig" growing={running} width={160} />{/if}
 
   {#if running || report}
     <ol class="hops">

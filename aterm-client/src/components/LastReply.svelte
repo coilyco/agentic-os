@@ -6,6 +6,7 @@
   import type { HostConnection, Session } from "../lib/protocol";
   import InlineText from "./InlineText.svelte";
   import Markdown from "./Markdown.svelte";
+  import Vine from "./Vine.svelte";
 
   let { session, connection, hidden = false }: { session: Session; connection: HostConnection; hidden?: boolean } = $props();
 
@@ -83,6 +84,7 @@
       {:else}
         <p class="text first"><InlineText nodes={parseLine(line)} /></p>
         <p class="note" role="status">{failed ? "The host would not send the whole reply, so only its first line shows." : connection.lastReplies ? "Loading the whole reply." : "This host sends only the first line of a reply."}</p>
+        {#if !failed && connection.lastReplies}<Vine seed={4121} shape="sprig" growing />{/if}
       {/if}
       {#if linkNote}<p class="note" role="status">{linkNote}</p>{/if}
     </div>

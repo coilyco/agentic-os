@@ -6,6 +6,7 @@
   import { inApp } from "../lib/open-external";
   import { bridge } from "../lib/device-key";
   import { saveAvailable, saveInApp } from "../lib/save-file";
+  import Vine from "./Vine.svelte";
 
   let {
     channel,
@@ -205,6 +206,7 @@
           <img src={load.url} alt={current.name} style:--turn={`${turn}deg`} />
         {:else}
           <p class="status" role="status">Loading {current.name}{load?.bytes ? `, ${formatSize(load.bytes)} so far` : ""}.</p>
+          <Vine seed={4115} shape="sprig" growing />
         {/if}
       {:else if current.kind === "video"}
         {#if load?.url}
@@ -212,6 +214,7 @@
           <video src={load.url} controls playsinline preload="metadata"></video>
         {:else}
           <p class="status" role="status">Loading {current.name}{load?.bytes ? `, ${formatSize(load.bytes)} so far` : ""}.</p>
+          <Vine seed={4115} shape="sprig" growing />
         {/if}
       {:else}
         <div class="card">

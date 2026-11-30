@@ -4,6 +4,8 @@
 export interface Leaf {
   d: string;
   transform: string;
+  /** How far along the stem the leaf sits, so it buds as the growing tip passes. */
+  at: number;
 }
 
 export interface Vine {
@@ -58,11 +60,11 @@ export function vinePath(seed: number, height: number, sides: "both" | "end" = "
     // Leaves point up and out, as they do on a climbing stem.
     const tilt = 35 + next() * 25;
     const angle = right ? -tilt : 180 + tilt;
-    leaves.push({ d: leafShape(length, width), transform: `translate(${fmt(xAt(y))} ${fmt(y)}) rotate(${fmt(angle)})` });
+    leaves.push({ d: leafShape(length, width), transform: `translate(${fmt(xAt(y))} ${fmt(y)}) rotate(${fmt(angle)})`, at: Math.round(y) });
     // Now and then a second leaf opposite, so the rhythm is not a strict zigzag.
     if (sides === "both" && next() < 0.45) {
       const opposite = right ? 180 + tilt * 0.8 : -tilt * 0.8;
-      leaves.push({ d: leafShape(length * 0.8, width * 0.85), transform: `translate(${fmt(xAt(y + 3))} ${fmt(y + 3)}) rotate(${fmt(opposite)})` });
+      leaves.push({ d: leafShape(length * 0.8, width * 0.85), transform: `translate(${fmt(xAt(y + 3))} ${fmt(y + 3)}) rotate(${fmt(opposite)})`, at: Math.round(y + 3) });
     }
   }
   // A curl every so often, toward the side with room, so it reads as a climbing vine.

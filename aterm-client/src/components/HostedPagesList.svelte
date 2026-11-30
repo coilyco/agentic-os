@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, openHostedPage, refreshHostedPages } from "../lib/app.svelte";
+  import Vine from "./Vine.svelte";
 
   // The account's pages. They come from the pages server, not a machine, so this list fills while every machine is offline.
   const pages = $derived(app.hostedPages);
@@ -33,6 +34,7 @@
             <button class="row" type="button" data-page={entry.page} onclick={() => openHostedPage(entry.page)} aria-busy={pages.opening === entry.page}>
               <span class="title">{entry.title}</span>
               <span class="meta">{pages.opening === entry.page ? "Opening" : `Updated ${when(entry.updated)}`}</span>
+              {#if pages.opening === entry.page}<span class="row-vine"><Vine seed={4125} shape="rule" sides="end" growing /></span>{/if}
             </button>
           </li>
         {/each}
@@ -46,6 +48,8 @@
   h2 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
   p { margin: 0; color: var(--text-soft); font-size: 15px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .row:has(.row-vine) { position: relative; }
+  .row-vine { position: absolute; left: 12px; right: 12px; bottom: 0; }
   .row {
     width: 100%; min-height: 52px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
     padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--terminal); color: var(--text); text-align: left; cursor: pointer;

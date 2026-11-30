@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import Creature from "../components/Creature.svelte";
+  import Vine, { vineWaits } from "../components/Vine.svelte";
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
@@ -52,6 +53,8 @@
   import { searchJump } from "../lib/search-jump.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
+  // Every loading vine below this seat counts here, so the header's rule can echo them.
+  const waits = vineWaits();
   // On a phone the switcher bar names the seat, so the header keeps only a heading for screen readers.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   // A phone on its side folds the header too: the rail names the seat, and the height goes to the terminal.
@@ -578,6 +581,8 @@
       <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
     {/if}
   </header>
+  <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
+  {#if !phone}<Vine seed={4111} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
   <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
     <div class="work">
       {#if app.connection}
@@ -594,7 +599,7 @@
               {/if}
             </div>
             {#if session.starting && blank}
-              <p class="starting" role="status">Starting {session.identity} on {session.seat}. Its first screen shows here as soon as {session.seat} has opened.</p>
+              <div class="starting" role="status"><p>Starting {session.identity} on {session.seat}. Its first screen shows here as soon as {session.seat} has opened.</p><Vine seed={4110} shape="sprig" growing /></div>
             {/if}
             {#if ask && !askInPanel}
               {#key ask.id}
@@ -748,7 +753,8 @@
   .screen[data-link="reconnecting"] :global(.xterm) { filter: grayscale(1); opacity: 0.7; }
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
   .input-notice button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
-  .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; text-align: center; color: var(--muted); pointer-events: none; }
+  .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
+  .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
   .chip-dock { position: absolute; z-index: 4; right: calc(var(--safe-right) + 12px); bottom: 12px; }
   .screen[data-chip] { --chip-room: 56px; }

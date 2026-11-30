@@ -7,6 +7,7 @@
   import type { Session } from "../lib/protocol";
   import type { SharedBrowser } from "../lib/screencast";
   import { driverLabel, isDriving, keyParams, mouseParams, paneSize, tabLabel, toPagePoint, wheelParams } from "../lib/screencast";
+  import Vine from "./Vine.svelte";
 
   let { session }: { session: Session } = $props();
 
@@ -249,12 +250,14 @@
 <div class="browser" bind:this={root}>
   {#if toShow}
     <p class="opening" role="status">Opening {pageLabel(toShow.url)} here. This takes control of {session.identity}'s browser until you hand it back.</p>
+    <Vine seed={4122} shape="sprig" growing />
   {/if}
   {#if !channel}
     <p class="empty">This host doesn't stream a browser yet. Once its daemon does, you'll see the page {session.identity} is working in here, and you can take control of it.</p>
   {:else if restartBar}
     <div class="bar" bind:this={bar} data-driver="closed">
       <p class="who" role="status">{restarting ? `Starting a new browser for ${session.identity}.` : browser ? driverLabel(browser, session.identity) : ""}</p>
+      {#if restarting}<Vine seed={4120} shape="sprig" growing />{/if}
       <button type="button" class="button primary" aria-disabled={restarting} onclick={restart}>{restarting ? "Restarting" : "Restart browser"}</button>
     </div>
   {:else if !browser || browser.state === "none"}
