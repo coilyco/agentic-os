@@ -537,6 +537,10 @@
 {/snippet}
 
 <section class="session" style:--accent={role.color}>
+  {#if app.placement?.session === session.id}
+    <!-- A seat started with no host picked names the host it landed on (COI-4101). -->
+    <p class="placed" role="status">{app.placement.text}</p>
+  {/if}
   <header class:folded={phone}>
     {#if !phone}<Creature role={role.slug} color={role.color} size={40} />{/if}
     <div class="name-block">
@@ -730,6 +734,7 @@
   .activity[data-stale="true"] .line { color: var(--muted); }
   .role { font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
+  .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
   .head-button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   .head-button[aria-expanded="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, var(--ground)); }
   .head-button:hover { border-color: var(--brand); }

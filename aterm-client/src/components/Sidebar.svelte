@@ -12,7 +12,7 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import ViewChoice from "./ViewChoice.svelte";
   import SeatPreview from "./SeatPreview.svelte";
-  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
@@ -32,7 +32,7 @@
   const glowing = $derived(new Set(app.alerts.visual ? glowSeats().map((seat) => seat.sessionId) : []));
   // On a phone the one seat on screen is named here and nowhere else, and the rest waits behind it.
   const current = $derived(sessionById(app.selectedSession));
-  const currentRole = $derived(current ? roleFor(current, app.roles) : app.roles.find((role) => role.slug === app.selectedRole));
+  const currentRole = $derived(current ? roleFor(current, app.roles) : startRoles().find((role) => role.slug === app.selectedRole));
   const waitingElsewhere = $derived(waitingSeats().filter((seat) => seat.sessionId !== app.selectedSession).length);
   // A phone on its side reads one seat edge to edge. The list and bar fold into a rail, and the lists open beside it.
   const reading = $derived(layout.reading && onScreen);
@@ -331,18 +331,18 @@
 
 {#snippet startGroup()}
   <h2 id="start-label">Start a seat</h2>
-  {#if app.roles.length === 0}
+  {#if startRoles().length === 0}
     <p class="waiting">Waiting for the roster.</p>
   {:else}
     <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
-      {#each app.roles as role (role.slug)}
+      {#each startRoles() as role (role.slug)}
         {@const selected = app.selectedRole === role.slug}
         <button
           role="tab"
           id={`tab-role-${role.slug}`}
           aria-selected={selected}
           aria-controls="main-panel"
-          tabindex={selected || (!app.selectedRole && role === app.roles[0]) ? 0 : -1}
+          tabindex={selected || (!app.selectedRole && role === startRoles()[0]) ? 0 : -1}
           class="tab start"
           style:--accent={role.color}
           onclick={() => openRole(role.slug)}
@@ -393,12 +393,13 @@
       <div id="sidebar-menu" class="menu" data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
-          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{@render startGroup()}{/if}
+          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{/if}
+          {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
           {@render hostsGroup()}
         {:else}
           {#if app.attachedHostId && !overviewShown()}{@render deadGroup()}{/if}
           {@render hostsGroup()}
-          {#if app.attachedHostId}{@render startGroup()}{/if}
+          {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
         {/if}
         <div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>
         <ConfigurationLink onopen={closeMenu} />
@@ -417,8 +418,8 @@
       {@render runningGroup()}
       {@render failedGroup()}
       {@render deadGroup()}
-      {@render startGroup()}
     {/if}
+    {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
     <div class="feedback foot"><FeedbackEntry /></div>
     <ConfigurationLink />
     <SettingsLink />
