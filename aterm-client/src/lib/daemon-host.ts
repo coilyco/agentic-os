@@ -255,6 +255,8 @@ interface Frame {
   features?: string[];
   /** This host's kind, on a welcome, a set's reply, and a push with no id. */
   host_kind?: unknown;
+  /** This host's weight for a seat started with no host, on a welcome (COI-4101). */
+  placement?: unknown;
   device_key_domain?: unknown;
   /** On a brokered welcome only: which daemon this is and the channel's nonce. */
   unlock?: { daemon_id?: string; nonce?: string };
@@ -1854,9 +1856,14 @@ function recordState(event: HostEvent): void {
   else if (event.type === "input_unconfirmed") recordConn({ at, event: "state", state: "input unconfirmed" });
 }
 
+/** The welcome's placement weight, absent from a daemon that predates it. */
+export function placementOf(frame: Frame): number | undefined {
+  return frame.features?.includes("placement") && typeof frame.placement === "number" && Number.isInteger(frame.placement) ? frame.placement : undefined;
+}
+
 /** One round trip to learn whether a daemon answers and how many sessions it holds.
  * It gets the dial's budget: at 1s latency the round trip takes over 4s (COI-3989). */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void): Promise<number> {
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
@@ -1891,7 +1898,10 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onK
       if (frame.type === "welcome") {
         if (frame.error) finish(new Error(frame.error));
         // The welcome names the kind, so a host not attached still shows one.
-        else onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
+        else {
+          onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
+          onPlacement?.(placementOf(frame));
+        }
       } else if (frame.type === "sessions") finish(frame.sessions?.length ?? 0);
       else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
     });

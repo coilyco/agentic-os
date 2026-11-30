@@ -83,6 +83,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "VAPID private key that turns on Web Push to a closed browser, empty for none",
 				Sources: cli.EnvVars(vapidKeyEnv),
 			},
+			&cli.StringFlag{
+				Name:    "placement",
+				Usage:   "weight from 0 to 100 for a seat started with no host, 0 for never. Empty gives 0 on an ephemeral host and 1 elsewhere",
+				Sources: cli.EnvVars(daemonPlacementEnv),
+			},
 			&cli.BoolFlag{
 				Name:    "approve-enrollments",
 				Usage:   "on a personal host holding a key, an enrolled device approves a new one instead of Touch ID",
@@ -150,7 +155,12 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			placement, err := parsePlacement(cmd.String("placement"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			return runDaemon(daemonOptions{
+				Placement:          placement,
 				PeerPorts:          peerPorts,
 				Socket:             cmd.String("socket"),
 				Websocket:          cmd.String("websocket"),

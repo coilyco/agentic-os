@@ -1,6 +1,6 @@
 <script lang="ts">
   import Creature from "../components/Creature.svelte";
-  import { app, failedLaunchOf, placeNow, reconnecting, openByPerson } from "../lib/app.svelte";
+  import { app, failedLaunchOf, placeNow, reconnecting, openByPerson, startAnywhere } from "../lib/app.svelte";
   import type { Role } from "../lib/roster";
   import { sessionCode } from "../lib/sessions";
   import Unlock from "../components/Unlock.svelte";
@@ -11,6 +11,9 @@
   const launch = $derived(app.launches[role.slug]);
   // A role runs as many instances as you start, so only an open request holds the buttons.
   const starting = $derived(launch?.state === "starting");
+  const place = $derived(app.placement?.role === role.slug ? app.placement : null);
+  const placing = $derived(place?.state === "placing");
+  const attachedLabel = $derived(app.hosts.find((host) => host.id === app.attachedHostId)?.label ?? "this host");
   const running = $derived(app.sessions.filter((each) => each.role === role.slug && each.state !== "failed"));
 </script>
 
@@ -36,17 +39,26 @@
       </ul>
     </div>
   {/if}
+  <div class="seats" role="group" aria-label="Start on any host">
+    {#each role.seats as seat, index (seat.key)}
+      <button class="button" class:primary={index === 0 && session?.state !== "failed"} disabled={placing || starting} onclick={() => startAnywhere(role.slug, seat.key)}>
+        Start on {seat.key}, any host
+      </button>
+    {/each}
+  </div>
+  <p class="launch-state" data-state={place?.state ?? "idle"} role="status">{place?.text ?? "Placement picks a host that is up. The seat names where it landed."}</p>
   {#if app.connection?.canLaunch}
+    <p class="pin">Or only on {attachedLabel}:</p>
     <div class="seats" role="group" aria-label="Launch on a harness">
-      {#each role.seats as seat, index (seat.key)}
-        <button class="button" class:primary={index === 0 && session?.state !== "failed"} disabled={starting || !app.typing.allowed || reconnecting()} onclick={() => app.connection?.launch(role.slug, seat.key)}>
+      {#each role.seats as seat (seat.key)}
+        <button class="button" disabled={starting || placing || !app.typing.allowed || reconnecting()} onclick={() => app.connection?.launch(role.slug, seat.key)}>
           Launch on {seat.key}
         </button>
       {/each}
     </div>
-    <p class="launch-state" data-state={launch?.state ?? "idle"} role="status">{app.typing.allowed ? (launch?.text ?? "") : `Read only. ${typingNotice(app.typing, placeNow())}`}</p>
+    <p class="launch-state" data-state={launch?.state ?? "idle"} role="status">{app.typing.allowed ? (place ? "" : (launch?.text ?? "")) : `Read only. ${typingNotice(app.typing, placeNow())}`}</p>
     <Unlock />
-  {:else}
+  {:else if app.connection}
     <p class="howto">Not running. Launching from this window is not wired to the daemon yet, so start it on the host:</p>
     <pre class="mono">aterm {role.slug}</pre>
   {/if}
@@ -61,6 +73,7 @@
   .failure { margin: 0; padding: 12px 16px; border: 1px solid var(--danger); border-radius: 10px; background: var(--danger-fill); color: var(--danger-text); }
   .seats { display: flex; gap: 10px; flex-wrap: wrap; }
   .howto { margin: 0; color: var(--muted); }
+  .pin { margin: 0; color: var(--muted); }
   .running p { margin: 0 0 6px; color: var(--muted); }
   .running ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
   .link { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
