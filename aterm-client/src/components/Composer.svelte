@@ -7,6 +7,7 @@
   import { keepOnly, loadSendImages, saveSendImages } from "../lib/history-images";
   import { ESCAPE, HOLD_MS, INTERRUPT, showStop } from "../lib/stop";
   import { findMention, insertMention, mentionMatches } from "../lib/mentions";
+  import { emojiMatches, findEmoji, type EmojiMatch } from "../lib/emoji";
   import type { HostConnection, MediaChannel, Session } from "../lib/protocol";
   import type { MediaItem } from "../lib/media";
   import { toBody } from "../lib/to-body";
@@ -231,12 +232,21 @@
 
   const mention = $derived(findMention(text, caret));
   const matches = $derived(mention ? mentionMatches(sessions, mention.query) : []);
-  const open = $derived(mention !== null && matches.length > 0 && dismissedAt !== mention.start);
+  // `:sparkles` and `@seat` share one list over the field and one set of keys (COI-4102).
+  const shortcode = $derived(mention ? null : findEmoji(text, caret));
+  const emojis = $derived(shortcode ? emojiMatches(shortcode.query) : []);
+  const token = $derived(mention ?? shortcode);
+  const count = $derived(mention ? matches.length : emojis.length);
+  const open = $derived(token !== null && count > 0 && dismissedAt !== token.start);
   // Where a "!" draft runs, while it starts with one and no list is over the field (COI-3802).
   const bang = $derived(startsWithBang(text) && !open && !historyOpen ? seatHint(session.seat, session.identity) : "");
-  const current = $derived(Math.min(active, Math.max(matches.length - 1, 0)));
+  const current = $derived(Math.min(active, Math.max(count - 1, 0)));
   const note = $derived(
-    open ? `${matches.length} live ${matches.length === 1 ? "session matches" : "sessions match"}. Up and down choose, Tab or Enter inserts, Escape closes.` : status,
+    !open
+      ? status
+      : mention
+        ? `${count} live ${count === 1 ? "session matches" : "sessions match"}. Up and down choose, Tab or Enter inserts, Escape closes.`
+        : `${count} ${count === 1 ? "emoji matches" : "emoji match"}. Up and down choose, Tab or Enter inserts, Escape closes.`,
   );
 
   function take(files: File[]): void {
@@ -502,6 +512,28 @@
     field?.setSelectionRange(next.caret, next.caret);
   }
 
+  async function pickEmoji(chosen: EmojiMatch): Promise<void> {
+    if (!shortcode) return;
+    const next = insertMention(text, shortcode, chosen.emoji);
+    text = next.text;
+    caret = next.caret;
+    active = 0;
+    status = `Inserted ${chosen.name.replaceAll("_", " ")} emoji.`;
+    await tick();
+    field?.focus();
+    field?.setSelectionRange(next.caret, next.caret);
+  }
+
+  function choose(index: number): void {
+    if (mention) {
+      const chosen = matches[index];
+      if (chosen) void pick(chosen);
+      return;
+    }
+    const chosen = emojis[index];
+    if (chosen) void pickEmoji(chosen);
+  }
+
   // Whether this logical line wraps in the field. The field's own height says nothing, since it never shrinks below three lines on a desktop.
   function wraps(line: string): boolean {
     if (!field) return false;
@@ -575,21 +607,20 @@
 
   function keydown(event: KeyboardEvent): void {
     if (event.isComposing) return;
-    if (open && mention) {
+    if (open && token) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        active = (current + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length;
+        active = (current + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
         return;
       }
       if ((event.key === "Tab" && !event.shiftKey) || (event.key === "Enter" && !event.shiftKey)) {
         event.preventDefault();
-        const chosen = matches[current];
-        if (chosen) void pick(chosen);
+        choose(current);
         return;
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        dismissedAt = mention.start;
+        dismissedAt = token.start;
         return;
       }
     }
@@ -698,7 +729,24 @@
   {/if}
   <div class="field" data-working={ringing}>
     <BangHint id="composer-bang" text={bang} />
-    {#if open}
+    {#if open && !mention}
+      <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Emoji">
+        {#each emojis as match, index (match.emoji)}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <li
+            id={`mention-${index}`}
+            class="mention emoji"
+            class:active={index === current}
+            role="option"
+            aria-selected={index === current}
+            onmousedown={(event) => { event.preventDefault(); void pickEmoji(match); }}
+          >
+            <span class="glyph" aria-hidden="true">{match.emoji}</span>
+            <code class="shortcode">:{#each match.name.split("_") as part, at (at)}{#if at}_<wbr />{/if}{part}{/each}:</code>
+          </li>
+        {/each}
+      </ul>
+    {:else if open}
       <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Live sessions">
         {#each matches as match, index (match.id)}
           <!-- The textarea keeps focus and the keyboard drives the list, so the options take no key events. -->
@@ -741,7 +789,7 @@
       aria-describedby={[ringing && "composer-working", bang && "composer-bang"].filter(Boolean).join(" ") || undefined}
       aria-activedescendant={open ? `mention-${current}` : undefined}
       rows="1"
-      placeholder={narrow || reading ? `Message ${session.identity}` : `Type or dictate to ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session.${connection.images ? " Paste or drop an image to attach it." : ""}`}
+      placeholder={narrow || reading ? `Message ${session.identity}` : `Type or dictate to ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session, :name adds an emoji.${connection.images ? " Paste or drop an image to attach it." : ""}`}
       autocomplete="off"
       spellcheck="true"
     ></textarea>
@@ -836,6 +884,9 @@
   .role { font-size: 13px; color: var(--muted); }
   .name { flex-basis: 100%; font: 13px/1.3 var(--font-mono); overflow-wrap: anywhere; }
   .mention.active .role { color: var(--brand-ink); }
+  .mention.emoji { flex-wrap: nowrap; align-items: center; min-height: 44px; padding: 4px 10px; }
+  .glyph { flex: none; width: 1.6em; font-size: 22px; line-height: 1; text-align: center; }
+  .shortcode { min-width: 0; font: 14px/1.3 var(--font-mono); }
   /* The one input on a desktop window is also the one Kai types in, so it opens at three lines. */
   @media (min-width: 721px) {
     .composer { padding: 12px 16px; }
