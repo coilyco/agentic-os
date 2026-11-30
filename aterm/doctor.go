@@ -428,7 +428,21 @@ func checkDaemon(report *doctorReport) bool {
 		return true
 	}
 	report.add("daemon", daemonStatus(c, len(reply.Sessions)), "%s", daemonDetail(c, socket, len(reply.Sessions)))
+	status, detail := seatsLine(len(reply.Sessions), reply.SeatLimit)
+	report.add("seats", status, "%s", detail)
 	return true
+}
+
+// seatsLine is live seats against the host's limit (COI-4110). At the limit a launch
+// refuses, which is a warning: the host is sound, it is full.
+func seatsLine(live, limit int) (string, string) {
+	if limit <= 0 {
+		return doctorOK, fmt.Sprintf("%d live, no limit set (%s)", live, seatLimitEnv)
+	}
+	if live >= limit {
+		return doctorWarn, fmt.Sprintf("%d of %d, at the limit, so the next launch refuses until a seat closes", live, limit)
+	}
+	return doctorOK, fmt.Sprintf("%d of %d", live, limit)
 }
 
 // checkTailnetListener completes a TLS handshake against the tailnet listener,

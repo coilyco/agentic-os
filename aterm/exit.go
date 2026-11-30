@@ -13,6 +13,7 @@ const (
 	exitNested    = 6
 	exitDrift     = 7
 	exitNoClient  = 8
+	exitSeatLimit = 9
 )
 
 type exitError struct {

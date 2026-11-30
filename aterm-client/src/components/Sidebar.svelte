@@ -21,7 +21,7 @@
   import { deadDetail } from "../lib/dead-seats";
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { splitHidden } from "../lib/hidden-roles";
-  import { hostRunning, orderSessions, roleFor, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
+  import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
@@ -152,8 +152,8 @@
   function hostStatus(host: Host): string {
     if (kindOf(host) === "reconnecting") return app.link.state === "resting" ? "not answering" : "reconnecting";
     const running = hostRunning(host, app.attachedHostId, app.sessions);
-    if (host.brokered) return host.status.kind === "online" ? (running === null ? "online" : `${running} running`) : "offline";
-    if (running !== null) return host.found ? `${running} running, found on tailnet` : `${running} running`;
+    if (host.brokered) return host.status.kind === "online" ? (running === null ? "online" : `${seatsText(running, host.seatLimit)} running`) : "offline";
+    if (running !== null) return host.found ? `${seatsText(running, host.seatLimit)} running, found on tailnet` : `${seatsText(running, host.seatLimit)} running`;
     if (host.status.kind === "unreachable") return host.status.layer && host.status.layer !== "network" ? "refused" : "no answer";
     return "checking";
   }

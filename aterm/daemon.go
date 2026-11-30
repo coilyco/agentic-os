@@ -38,9 +38,12 @@ type daemon struct {
 	host hostKindStore
 	// placement is the configured weight for a hostless seat, nil to follow the kind.
 	placement *int
-	pins     pinStore
-	github   *githubBroker
-	sessions map[string]*ptySession
+	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
+	seatLimit int
+	seatMu    sync.Mutex
+	pins      pinStore
+	github    *githubBroker
+	sessions  map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
 	searching searchRunner
 	// terminals are plain login shells. They sit in their own map so every walk
@@ -243,6 +246,8 @@ type daemonOptions struct {
 	// connection, and ResumeUntilClose lifts the limit. Neither keeps it on one connection.
 	ResumeWindow     time.Duration
 	ResumeUntilClose bool
+	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
+	SeatLimit int
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -363,6 +368,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	}
 	d.clientDir = options.ClientDir
 	d.placement = options.Placement
+	d.seatLimit = options.SeatLimit
 	d.discovery.port = func() string { return options.TailnetPort }
 	d.discovery.peerPorts = options.PeerPorts
 	treehouseCtx, stopTreehouse := context.WithCancel(context.Background())
@@ -574,7 +580,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer()}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -668,7 +674,11 @@ func (d *daemon) handle(cl *client, message frame) error {
 			if message.Label != "" {
 				return withExit(exitUsage, errors.New("a label belongs to a terminal spawn, and a seat is named by its role and identity"))
 			}
-			s, err = d.spawn(message)
+			d.seatMu.Lock()
+			if err = d.seatRoom(); err == nil {
+				s, err = d.spawn(message)
+			}
+			d.seatMu.Unlock()
 		case kindTerminal:
 			// A shell on this host is what COI-2488 gates for a remote device.
 			if cl.remote {
@@ -814,7 +824,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "list":
 		views := d.views()
 		d.noteSeen(d.callerSession(cl, message.Token), views)
-		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList()})
+		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit})
 	case "launch":
 		if cl.web {
 			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as Kai, use `treehouse send --launch`"); err != nil {
@@ -823,6 +833,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 		}
 		if !safeRoleSlug(message.Role) || (message.Seat != "" && !isNativeHarness(message.Seat)) {
 			return withExit(exitUsage, fmt.Errorf("launch needs a role slug and, optionally, a native seat"))
+		}
+		if err := d.seatRoom(); err != nil {
+			return err
 		}
 		if err := d.launch(message.Role, message.Seat); err != nil {
 			return withExit(exitSpawn, err)
