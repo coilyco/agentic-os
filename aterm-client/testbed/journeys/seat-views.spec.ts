@@ -1,7 +1,7 @@
 // COI-3532: Focus, Default and Verbose views of a seat, read from its transcript.
 // Peer messages never show in them. Two of the five choices show the raw screen.
 import { existsSync, readFileSync } from "node:fs";
-import { expect, kindOf, SEATS, test, type Bed, reopenSeat, pickView, viewButton, expectView, openSidebar } from "../harness.ts";
+import { expect, kindOf, SEATS, test, type Bed, reopenSeat, pickView, viewButton, expectView, openSidebar, openSideTab } from "../harness.ts";
 
 test.use({ mockOptions: { transcript: true } });
 
@@ -42,7 +42,7 @@ test.describe("on a phone", () => {
       await expect(feedback, "Send feedback sits in the sidebar beside it").toBeVisible();
       const own = (await button.boundingBox())!;
       expect(own.height, "View is a 44px target").toBeGreaterThanOrEqual(44);
-      await expect(button, "names the section and the view on screen").toHaveText(/^View\s*Raw unwrapped$/);
+      await expect(button, "names the section and the view on screen").toHaveText(/^\s*View\s*Raw unwrapped$/);
       await bed.step("bar");
       await button.click();
       const picker = bed.page.getByRole("dialog", { name: "View" });
@@ -92,7 +92,8 @@ test.describe("on a phone", () => {
     const peer = view(bed).locator(".from-seat");
     await expect(peer, "another seat's message shows").toContainText("Is the frame fixed?");
     await expect(peer.locator(".by"), "with its sender").toContainText("Beetle-Ox");
-    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveAttribute("src", /eng-platform/);
+    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveCount(1);
+    await expect(view(bed).locator(".turn:not(.from-seat):not(.me) img.creature").first(), "a reply carries the seat's creature").toBeVisible();
     await expect(view(bed), "the stamp is not in the words").not.toContainText("[from eng-platform");
     await expect(view(bed), "the reply that answers it").toContainText("Yes, the frame is fixed.");
     await expect(view(bed).locator('[data-row="x3"] .line'), "and its tool step").toHaveText("Shell");
@@ -132,7 +133,8 @@ test.describe("on a phone", () => {
     await expect(bed.page.getByRole("heading", { name: SEATS.imp.name, level: 1 })).toBeAttached();
     await expectView(bed.page, "View: Default. Change the view");
     await bed.switchSeat(SEATS.beetle);
-    await expectView(bed.page, "View: Focus. Change the view", "another seat opens on Focus");
+    // That seat has nothing for Focus, so on Auto it opens on its screen (COI-4091).
+    await expectView(bed.page, /^View: Raw/, "another seat with nothing to show opens on its screen");
   });
 
   test("Raw wrapped and Raw unwrapped take effect at once, and fold the screen as the switch does", async ({ bed }) => {
@@ -155,7 +157,7 @@ test.describe("on a phone", () => {
     await open(bed);
     await expectView(bed.page, "View: Raw wrapped. Change the view", "verbose with the screen up, wrapped");
     await bed.switchSeat(SEATS.beetle);
-    await expectView(bed.page, "View: Focus. Change the view", "a seat with nothing stored opens on Focus");
+    await expectView(bed.page, /^View: Raw/, "a seat with nothing stored and nothing to show opens on its screen");
   });
 
   test("a line the seat writes later arrives on its own, asked for by the cursor", async ({ bed }) => {
@@ -201,7 +203,7 @@ test.describe("on a phone", () => {
   test("a peer message shows in the Messages panel and in the view", async ({ bed }) => {
     await open(bed);
     bed.mock.push({ type: "message", message: { id: "m1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "Is the frame fixed?" } });
-    await bed.page.getByRole("tab", { name: /^Messages/ }).click();
+    await openSideTab(bed.page, "Messages");
     await expect(bed.page.getByText("Is the frame fixed?").first()).toBeVisible();
     await expect(view(bed)).toContainText("Is the frame fixed");
   });

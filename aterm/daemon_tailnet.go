@@ -80,6 +80,29 @@ func vpnGate(statusLine string) error {
 	}
 }
 
+// This device's tailnet as a loopback welcome reports it (COI-4099).
+const (
+	tailnetUp      = "up"
+	tailnetDown    = "down"
+	tailnetUnknown = "unknown"
+)
+
+// localTailnetState reads this device's tailnet for a loopback welcome. Tests replace it.
+var localTailnetState = platformTailnetState
+
+// vpnState reads the same line as vpnGate. Down is only a VPN that is off or
+// going off, since a page hearing it tells a person to turn Tailscale on.
+func vpnState(statusLine string) string {
+	switch strings.TrimSpace(statusLine) {
+	case "Connected":
+		return tailnetUp
+	case "Disconnected", "Disconnecting":
+		return tailnetDown
+	default:
+		return tailnetUnknown
+	}
+}
+
 // tailscaleCommand is the only way the daemon builds a tailscale CLI call.
 func tailscaleCommand(args ...string) (*exec.Cmd, error) {
 	if err := tailnetGate(); err != nil {

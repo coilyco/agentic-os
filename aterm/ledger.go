@@ -47,6 +47,8 @@ type ledgerEntry struct {
 	Reopened *time.Time `json:"reopened,omitempty"`
 	// Dismissed is when Treehouse took this record off the dead list, leaving it resumable.
 	Dismissed *time.Time `json:"dismissed,omitempty"`
+	// path is the file readLedger found it in, not always the name's own (COI-4105).
+	path string
 }
 
 // ledgerDir is under the real home from the password database, since a shadow
@@ -67,7 +69,20 @@ func defaultLedgerDir() string {
 // earlier tests' daemon goroutines read it. Tests pass their own to the *Guarded forms.
 var ledgerGuard func(dir string) error
 
-func (e ledgerEntry) file(dir string) string { return filepath.Join(dir, fileStem(e.Name)+".json") }
+// file is where the record lives: under its name, unless that file holds another
+// session, which a reused name never overwrites (COI-4105).
+func (e ledgerEntry) file(dir string) string {
+	own := filepath.Join(dir, fileStem(e.Name)+"-"+sessionRef(e.Name, e.Started)+".json")
+	if _, err := os.Stat(own); err == nil {
+		return own
+	}
+	named := filepath.Join(dir, fileStem(e.Name)+".json")
+	if held, ok := readLedgerFile(named); ok && !held.Started.Equal(e.Started) &&
+		(held.Conversation == "" || held.Conversation != e.Conversation) {
+		return own
+	}
+	return named
+}
 
 // writeLedger replaces a record atomically, so a crash never leaves half of one.
 func writeLedger(dir string, entry ledgerEntry) error {
@@ -113,18 +128,25 @@ func readLedger(dir string) []ledgerEntry {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	entries := make([]ledgerEntry, 0, len(files))
 	for _, file := range files {
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			continue
+		if entry, ok := readLedgerFile(file); ok {
+			entries = append(entries, entry)
 		}
-		var entry ledgerEntry
-		if json.Unmarshal(raw, &entry) != nil || entry.Format != ledgerFormat || entry.Name == "" {
-			continue
-		}
-		entries = append(entries, entry)
 	}
 	sortLedger(entries)
 	return entries
+}
+
+func readLedgerFile(file string) (ledgerEntry, bool) {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return ledgerEntry{}, false
+	}
+	var entry ledgerEntry
+	if json.Unmarshal(raw, &entry) != nil || entry.Format != ledgerFormat || entry.Name == "" {
+		return ledgerEntry{}, false
+	}
+	entry.path = file
+	return entry, true
 }
 
 func sortLedger(entries []ledgerEntry) {
@@ -146,7 +168,7 @@ func pruneLedgerGuarded(guard func(string) error, dir string, now time.Time) {
 	}
 	for _, entry := range readLedger(dir) {
 		if entry.Ended != nil && now.Sub(*entry.Ended) > ledgerKeep {
-			_ = os.Remove(entry.file(dir))
+			_ = os.Remove(entry.path)
 		}
 	}
 }
