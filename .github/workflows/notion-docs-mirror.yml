@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: coilyco/.github/actions/notion-docs-mirror@4dde1d7069ee565b908c1db2aa52b1413dda441d
+      - uses: coilyco/.github/actions/notion-docs-mirror@3ad62e0e58b39128b8deef0b970e6041a2d86349
         with:
           token: ${{ secrets.NOTION_DOCS_MIRROR_TOKEN }}
           config: ${{ secrets.NOTION_DOCS_MIRROR_CONFIG }}
