@@ -48,7 +48,7 @@ func applyNativeLaunchCredentials(ctx context.Context, stderr io.Writer, role st
 	applyNativeMCPCredentials(ctx, stderr, role)
 }
 
-// applyNativeLinearEnvironment exports the Linear key for public_coilyco_linear.
+// applyNativeLinearEnvironment exports the Linear key for linear.
 // A failed read never blocks the launch. See docs/aos-auth.md.
 func applyNativeLinearEnvironment(ctx context.Context, stderr io.Writer, role string) {
 	ambient, _ := os.LookupEnv(linearMCPAuthorizationEnv)
@@ -181,7 +181,7 @@ func applyLinearEnvironment(
 	if !ok || key == "" {
 		fetched, err := fetch(ctx)
 		if err != nil {
-			fmt.Fprintf(stderr, "aos: warning: the SSM read of %s failed (%v), so public_coilyco_linear gets no Authorization header. %s\n", linearKeyParameter, err, ssmReadFixHint)
+			fmt.Fprintf(stderr, "aos: warning: the SSM read of %s failed (%v), so linear gets no Authorization header. %s\n", linearKeyParameter, err, ssmReadFixHint)
 			return
 		}
 		key = strings.TrimSpace(fetched)

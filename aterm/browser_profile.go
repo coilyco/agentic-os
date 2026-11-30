@@ -58,8 +58,13 @@ func (c *profileClaims) release(dir, session string) {
 	}
 }
 
-// playwrightConfigDir is where `local_coilyco_playwright_<role>.json` lives.
+// playwrightConfigDir is where `playwright_<role>.json` lives.
 // The files are Kai's per-host input, so they are read here and never embedded.
+
+// playwrightConfigNames is newest first. The second is the pre-COI-4073 name,
+// read until every host's agentic-os-kai checkout has the rename (COI-4075).
+var playwrightConfigNames = []string{"playwright_%s.json", "local_coilyco_playwright_%s.json"}
+
 func playwrightConfigDir() string {
 	if named := strings.TrimSpace(os.Getenv(playwrightConfigEnv)); named != "" {
 		return named
@@ -73,7 +78,14 @@ func rolePlaywrightDir(role string) (dir, why string) {
 	if !safeRoleSlug(role) {
 		return "", "this session has no role"
 	}
-	raw, err := os.ReadFile(filepath.Join(playwrightConfigDir(), "local_coilyco_playwright_"+role+".json"))
+	var raw []byte
+	err := os.ErrNotExist
+	for _, name := range playwrightConfigNames {
+		raw, err = os.ReadFile(filepath.Join(playwrightConfigDir(), fmt.Sprintf(name, role)))
+		if !errors.Is(err, os.ErrNotExist) {
+			break
+		}
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Sprintf("No Playwright profile is configured for the %s role.", role)
 	}

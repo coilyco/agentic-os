@@ -186,7 +186,7 @@ describe("mayClear", () => {
 describe("a step that shared a file", () => {
   const turn: TranscriptItem[] = [
     { id: "p1", kind: "prompt", text: "Show me the banner." },
-    { id: "t1", kind: "tool", at: 1000, tool: { name: "mcp__local_coilyco_aterm__show_media", class: "mcp", summary: "Called local_coilyco_aterm.show_media", output: 'image "banner.png", 51234 bytes, shown to 2 clients', ok: true } },
+    { id: "t1", kind: "tool", at: 1000, tool: { name: "mcp__treehouse__show_media", class: "mcp", summary: "Called treehouse.show_media", output: 'image "banner.png", 51234 bytes, shown to 2 clients', ok: true } },
     { id: "t2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran ls", output: "banner.png", ok: true } },
   ];
 
