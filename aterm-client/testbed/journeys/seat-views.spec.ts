@@ -1,7 +1,7 @@
 // COI-3532: Focus, Default and Verbose views of a seat, read from its transcript.
 // Peer messages never show in them. Two of the five choices show the raw screen.
 import { existsSync, readFileSync } from "node:fs";
-import { expect, kindOf, SEATS, test, type Bed, reopenSeat, pickView, viewButton, expectView, openSidebar } from "../harness.ts";
+import { expect, kindOf, SEATS, test, type Bed, reopenSeat, pickView, viewButton, expectView, openSidebar, openSideTab } from "../harness.ts";
 
 test.use({ mockOptions: { transcript: true } });
 
@@ -42,7 +42,7 @@ test.describe("on a phone", () => {
       await expect(feedback, "Send feedback sits in the sidebar beside it").toBeVisible();
       const own = (await button.boundingBox())!;
       expect(own.height, "View is a 44px target").toBeGreaterThanOrEqual(44);
-      await expect(button, "names the section and the view on screen").toHaveText(/^View\s*Raw unwrapped$/);
+      await expect(button, "names the section and the view on screen").toHaveText(/^\s*View\s*Raw unwrapped$/);
       await bed.step("bar");
       await button.click();
       const picker = bed.page.getByRole("dialog", { name: "View" });
@@ -202,7 +202,7 @@ test.describe("on a phone", () => {
   test("a peer message shows in the Messages panel and not in the view", async ({ bed }) => {
     await open(bed);
     bed.mock.push({ type: "message", message: { id: "m1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "Is the frame fixed?" } });
-    await bed.page.getByRole("tab", { name: /^Messages/ }).click();
+    await openSideTab(bed.page, "Messages");
     await expect(bed.page.getByText("Is the frame fixed?").first()).toBeVisible();
     await expect(view(bed)).not.toContainText("Is the frame fixed");
   });

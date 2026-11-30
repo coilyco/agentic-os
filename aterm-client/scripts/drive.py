@@ -160,7 +160,12 @@ def seat_sidebar(page, tag: str, expect) -> None:
     expect(f"{tag} seat sidebar: View opens the picker", picker.is_visible(), None)
     picker.get_by_role("radio", name=re.compile("^Raw wrapped")).click()
     page.wait_for_timeout(300)
-    label = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).get_attribute("aria-label") if page.locator("aside.panel").count() else ""
+    if width <= 1000:
+        # A pick puts the sheet away to show the view, and focus goes to the button.
+        expect(f"{tag} seat sidebar: a pick from the sheet puts it away", toggle.get_attribute("aria-expanded") == "false" and page.evaluate("() => document.activeElement?.id") == "side-toggle", None)
+        toggle.click()
+        page.wait_for_timeout(200)
+    label = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).get_attribute("aria-label")
     expect(f"{tag} seat sidebar: a pick from inside it changes the view", (label or "").startswith("View: Raw wrapped"), label)
     # Pin toggles from inside it, and back.
     pin = page.locator("aside.panel").get_by_role("button", name="Pin to the top")
