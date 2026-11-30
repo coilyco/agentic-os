@@ -3,7 +3,6 @@
   import { canopy } from "../lib/theme.svelte";
   import coil from "../assets/by-coilyco.svg?url";
   import CloseSeat from "./CloseSeat.svelte";
-  import Origin from "./Origin.svelte";
   import PinSeat from "./PinSeat.svelte";
   import Creature from "./Creature.svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
@@ -234,7 +233,6 @@
     <span class="text">
       <span class="name-row">
         <span class="name">{session.identity}</span>
-        <Origin origin={session.origin} />
         <span class="harness mono">{session.seat}</span>
         {#if code}<span class="code-inline mono">{code}</span>{/if}
       </span>
@@ -375,7 +373,6 @@
           >
             {#if currentRole}<Creature role={currentRole.slug} color={currentRole.color} size={28} />{/if}
             <span class="who">{current?.identity ?? `Start ${currentRole?.displayName ?? "a seat"}`}</span>
-            {#if current}<Origin origin={current.origin} />{/if}
             {#if current}<span class="state mono" data-state={current.state}>{current.state}</span>{/if}
             {#if waitingElsewhere}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
             <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
