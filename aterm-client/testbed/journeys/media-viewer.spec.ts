@@ -231,7 +231,7 @@ test.describe("in the transcript, where the seat said it shared", () => {
   test.use({ mockOptions: { media: true, transcript: true } });
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "a phone opens on the transcript"));
 
-  const step = (id: string, name: string, kind: string, size: number) => ({ id, kind: "tool", tool: { name: "mcp__local_coilyco_aterm__show_media", class: "mcp", summary: "Called local_coilyco_aterm.show_media", output: `${kind} ${JSON.stringify(name)}, ${size} bytes, shown to 2 clients`, ok: true } });
+  const step = (id: string, name: string, kind: string, size: number) => ({ id, kind: "tool", tool: { name: "mcp__treehouse__show_media", class: "mcp", summary: "Called treehouse.show_media", output: `${kind} ${JSON.stringify(name)}, ${size} bytes, shown to 2 clients`, ok: true } });
 
   test("a shared image draws under its step, opens the viewer on it, and a file the host lost says why", async ({ bed }) => {
     const banner = frame(1);
