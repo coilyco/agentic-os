@@ -41,6 +41,8 @@ export function sessionLabel(session: Session, role: Role, activity: string): st
   const where = originWords(session.origin);
   if (where) parts.push(where);
   if (session.degraded.length) parts.push(`started without ${session.degraded.join(", ")}`);
+  const warnings = session.notices?.length ?? 0;
+  if (warnings) parts.push(`${warnings} ${warnings === 1 ? "warning" : "warnings"} from ${session.seat}`);
   return parts.join(", ");
 }
 

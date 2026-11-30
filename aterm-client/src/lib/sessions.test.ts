@@ -44,6 +44,13 @@ describe("sessionLabel", () => {
       "Beetle-Ox, Platform Engineer on codex, session gd85, working, started without telemetry",
     );
   });
+
+  it("says how many harness warnings are open, so the badge is heard too", () => {
+    const one = { ...live("eng-platform-beetle-ox-eb64", "eng-platform", "Beetle-Ox", "claude"), notices: [{ text: "1 MCP server needs authentication · run /mcp", since: 0 }] };
+    expect(sessionLabel(one, role("eng-platform", "Platform Engineer"), "idle")).toBe("Beetle-Ox, Platform Engineer on claude, session eb64, idle, 1 warning from claude");
+    const two = { ...one, notices: [...one.notices, { text: "3 instruction files add up to 157.7k chars", since: 0 }] };
+    expect(sessionLabel(two, role("eng-platform", "Platform Engineer"), "idle")).toMatch(/2 warnings from claude$/);
+  });
 });
 
 describe("hostRunning", () => {
