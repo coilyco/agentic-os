@@ -78,3 +78,12 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Test the Python package and pre-commit hooks
         run: bash scripts/ci/repo-test-gate.sh
+      - name: Record the tree this run tested, for promote
+        if: github.event_name == 'pull_request'
+        run: git rev-parse 'HEAD^{tree}' > tested-tree
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: tested-tree
+          path: tested-tree
+          retention-days: 14

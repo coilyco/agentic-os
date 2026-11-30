@@ -5,7 +5,7 @@ each file's own header until the two-line comment cap reached YAML (#1119).
 
 ## `.github/workflows/ci.yml`
 
-Pull-request CI gate for director-merge repos. Branch protection can require the resulting `ci / gate` status context on PR-gated workflows. `release` is the promoted last-known-good branch (ward#1117 / aos#469) and never re-gates: promote.yml already ran the suite on the exact sha it fast-forwarded, so a flaky rerun cannot fail a vouched promotion (Kai's call, 2026-07-12).
+Pull-request CI gate for director-merge repos. Branch protection can require the resulting `ci / gate` status context on PR-gated workflows. `release` is the promoted last-known-good branch (ward#1117 / aos#469) and never re-gates: promote.yml released only a tree the suite already passed, so a flaky rerun cannot fail a vouched promotion (Kai's call, 2026-07-12). A pull request run records the tree it tested as the `tested-tree` artifact, which promote reads (COI-4048).
 
 AOS CLI and Python package tests stay on every build. The separate dev-base-pr workflow is path-filtered to Docker changes.
 
@@ -17,7 +17,7 @@ Live check of per-role model profiles against the Anthropic model list, so a ret
 
 ## `.github/workflows/promote.yml`
 
-Promote main to release after the same suite ci.yml runs. ci.yml never re-gates release precisely because this gate already vouched for the exact sha. promote calls ci.yml as its gate, so it cannot run a narrower suite and promote a red main. test_pull_request_ci_workflow.py holds that. Draft dev-base image publishing runs in a separate workflow keyed by the promoted SHA, so a transient registry or build failure cannot stall the release branch.
+Promote main to release on a tree the full ci.yml suite passed. `scripts/ci/promote-tested-tree.sh` finds the merged pull request's successful ci run and compares the tree it recorded with the pushed commit's tree. When they match, promote releases on that run, because the same suite already passed on the same tree. When they differ, or there is no such run, promote calls ci.yml as its gate, so it never runs a narrower suite or promotes a red main. Re-running the suite on every merge cost 3,586 runner minutes in November 2026 (COI-4048). test_pull_request_ci_workflow.py and test_promote_tested_tree.py hold that. Draft dev-base image publishing runs in a separate workflow keyed by the promoted SHA, so a transient registry or build failure cannot stall the release branch.
 
 uv builds the local packages through PEP 517, which resolves setuptools from PyPI whenever the uv cache is cold. That egress flakes on this runner, so the jobs cache ~/.cache/uv and raise uv's 30s HTTP timeout.
 
