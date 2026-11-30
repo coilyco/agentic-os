@@ -1,7 +1,7 @@
 // COI-3488: a fully idle seat shows Close on its row and in its own view. A seat that
 // works, waits on background work, asks, holds a message or is silent about it does not.
 import type { Page } from "@playwright/test";
-import { expect, kindOf, SEATS, test, seatEntry } from "../harness.ts";
+import { expect, kindOf, SEATS, test, seatEntry, openSidebar } from "../harness.ts";
 import type { SessionSpec } from "../mock-daemon.ts";
 
 const seat = (n: string, identity: string, extra: Record<string, unknown> = {}) => ({
@@ -115,7 +115,8 @@ test.describe("close a fully idle seat", () => {
     await bed.page.getByRole("tab", { name: /this Mac/ }).click();
     await seatEntry(bed.page, /Calm-Ox/).click();
     await expect(bed.page.getByRole("heading", { name: "Calm-Ox", level: 1 })).toBeAttached();
-    const own = bed.page.locator("header").getByRole("button", { name: "Close Calm-Ox" });
+    await openSidebar(bed.page);
+    const own = bed.page.locator("aside.panel").getByRole("button", { name: "Close Calm-Ox" });
     await expect(own).toBeVisible();
     await bed.step("own-view", { compare: false });
     await own.click();
@@ -123,8 +124,8 @@ test.describe("close a fully idle seat", () => {
     await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
   });
 
-  // COI-3913: on a phone no Close row sits under the header. Close is in the seat menu,
-  // and a bottom sheet asks, with Keep as the default.
+  // COI-3913: on a phone no Close row sits under the header. Close is in the seat sidebar
+  // (COI-4088), and a bottom sheet asks, with Keep as the default.
   const openOwn = async (bed: import("../harness.ts").Bed, name: string) => {
     await bed.page.goto("/");
     await bed.page.getByRole("tab", { name: /this Mac/ }).click();
@@ -133,12 +134,12 @@ test.describe("close a fully idle seat", () => {
   };
   const fromMenu = async (bed: import("../harness.ts").Bed, name: string) => {
     await expect(bed.page.locator("header").getByRole("button", { name: /^Close/ }), "a Close row under the header").toHaveCount(0);
-    await openSeats(bed.page, true);
-    await bed.page.locator(".close-seat").filter({ hasText: `Close ${name}` }).click();
+    await openSidebar(bed.page);
+    await bed.page.locator("aside.panel").getByRole("button", { name: `Close ${name}` }).click();
     return bed.page.getByRole("dialog", { name: `Close ${name}?` });
   };
 
-  test("on a phone Close is in the seat menu, and a sheet asks with Keep first", async ({ bed }, info) => {
+  test("on a phone Close is in the seat sidebar, and a sheet asks with Keep first", async ({ bed }, info) => {
     test.skip(kindOf(info) !== "phone", "the sheet is a phone's");
     await openOwn(bed, "Calm-Ox");
     const sheet = await fromMenu(bed, "Calm-Ox");
@@ -149,7 +150,7 @@ test.describe("close a fully idle seat", () => {
     expect(keep.x, "Keep sits on the thumb side").toBeGreaterThan(close.x);
     expect(keep.y + keep.height, "the sheet sits at the bottom").toBeGreaterThan(bed.page.viewportSize()!.height * 0.75);
     await bed.step("close-sheet", { compare: false });
-    expect(bed.mock.closes, "the menu entry closes nothing by itself").toEqual([]);
+    expect(bed.mock.closes, "the sidebar entry closes nothing by itself").toEqual([]);
     await bed.page.keyboard.press("Enter");
     await expect(sheet).toHaveCount(0);
     expect(bed.mock.closes, "Keep closes nothing").toEqual([]);

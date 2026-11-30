@@ -1,7 +1,7 @@
 // COI-3346: anyone can pin a seat. Pinned seats lead the list, the pin outlives a reload,
 // and a role the roster marks pinned by default starts that way until a person unpins it.
 import type { Page } from "@playwright/test";
-import { expect, kindOf, listedSeats, SEATS, test } from "../harness.ts";
+import { expect, kindOf, listedSeats, SEATS, test, openSidebar, leaveSidebar } from "../harness.ts";
 
 const order = (page: Page) => listedSeats(page);
 const openList = async (page: Page, phone: boolean) => {
@@ -30,16 +30,16 @@ test.describe("pin a seat", () => {
     await expect.poll(() => first(bed.page)).toBe(SEATS.griffin.id);
   });
 
-  test("the open seat's header pins and unpins it too", async ({ bed }, info) => {
+  test("the open seat's sidebar pins and unpins it too", async ({ bed }, info) => {
     const phone = kindOf(info) === "phone";
     await bed.openSeat(SEATS.imp);
-    const own = phone ? undefined : bed.page.locator("header").getByRole("button", { name: "Pin to the top" });
-    if (own) {
-      await own.click();
-      await expect(own).toHaveAttribute("aria-pressed", "true");
-      await own.click();
-      await expect(own).toHaveAttribute("aria-pressed", "false");
-    }
+    await openSidebar(bed.page);
+    const own = bed.page.locator("aside.panel").getByRole("button", { name: "Pin to the top" });
+    await own.click();
+    await expect(own).toHaveAttribute("aria-pressed", "true");
+    await own.click();
+    await expect(own).toHaveAttribute("aria-pressed", "false");
+    await leaveSidebar(bed.page);
     await openList(bed.page, phone);
     const row = bed.page.locator(".seat-row").filter({ hasText: "Imp-Dragonfly" }).getByRole("button", { name: "Pin to the top" });
     await row.click();

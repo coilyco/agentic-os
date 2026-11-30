@@ -293,6 +293,8 @@ type frame struct {
 	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
+	// Tailnet is this device's tailnet, up, down or unknown, on a loopback welcome.
+	Tailnet string `json:"tailnet,omitempty"`
 
 	// Web Push: Key is the VAPID public key on a push_key reply, and Push is a
 	// browser's PushSubscription.toJSON(). See docs/aterm-daemon.md.
@@ -462,6 +464,10 @@ const reopenFeature = "reopen"
 
 // dismissFeature is how a client knows the daemon answers a dismiss frame. COI-4018
 const dismissFeature = "dismiss"
+
+// tailnetStateFeature is how a client knows a loopback welcome carries
+// `tailnet`, so a connection check can name Tailscale being off. COI-4099
+const tailnetStateFeature = "tailnet-state"
 
 // statusFeature is how a client knows the daemon answers a status frame.
 const statusFeature = "status"

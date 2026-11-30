@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -680,5 +681,41 @@ func TestAddressBookKeepsAnAnswerBrieflyAndNeverAFailure(t *testing.T) {
 	}
 	if reads != 2 {
 		t.Fatalf("a failure is retried and a success reused, got %d reads", reads)
+	}
+}
+
+func TestVPNStateSaysDownOnlyForAVPNThatIsOff(t *testing.T) {
+	for line, want := range map[string]string{
+		"Connected":     tailnetUp,
+		"Disconnected":  tailnetDown,
+		"Disconnecting": tailnetDown,
+		"Connecting":    tailnetUnknown,
+		"No service":    tailnetUnknown,
+		"":              tailnetUnknown,
+	} {
+		if got := vpnState(line); got != want {
+			t.Fatalf("%q: state %q, want %q", line, got, want)
+		}
+	}
+}
+
+func TestOnlyALoopbackWelcomeCarriesTheTailnet(t *testing.T) {
+	prev := localTailnetState
+	t.Cleanup(func() { localTailnetState = prev })
+	localTailnetState = func() string { return tailnetDown }
+	d := newDaemon(func(string, ...any) {})
+	d.holdDir = testHoldDir(t)
+	for name, tc := range map[string]struct {
+		peer peerStanding
+		want string
+	}{
+		"a loopback page":    {peerStanding{web: true}, tailnetDown},
+		"a remote device":    {peerStanding{web: true, remote: true}, ""},
+		"a unix socket peer": {peerStanding{}, ""},
+	} {
+		welcome := nextFrame(t, pipeClient(t, d, tc.peer), "welcome")
+		if welcome.Tailnet != tc.want || slices.Contains(welcome.Features, tailnetStateFeature) != (tc.want != "") {
+			t.Fatalf("%s: tailnet %q, features %v, want %q", name, welcome.Tailnet, welcome.Features, tc.want)
+		}
 	}
 }
