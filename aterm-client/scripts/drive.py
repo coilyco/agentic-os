@@ -71,17 +71,25 @@ def open_seat(browser, url: str, size: tuple[int, int], seat: str):
     return page
 
 
+def dismiss_toast(page) -> None:
+    """The waiting toast sits over the bar, and over the sidebar button with it."""
+    dismiss = page.get_by_role("group", name="Waiting seats").get_by_role("button", name="Dismiss")
+    if dismiss.count():
+        dismiss.click()
+        page.wait_for_timeout(200)
+
+
 def side_sheet(page, tag: str, expect) -> None:
-    """Below 1000px: the strip clears the gesture bar, stays up mid-draft, and a raised sheet reaches the seat bar."""
+    """Below 1000px: no strip under the composer, and the one button raises the sheet up to the seat bar."""
     field = page.locator("#composer-input")
     field.click()
     field.type("a draft in progress")
-    tab = page.locator("#side-tab-messages")
-    box = tab.bounding_box()
+    expect(f"{tag} side sheet: no tab strip under the composer", not page.locator("#side-tab-messages").is_visible(), None)
+    field_box = field.bounding_box()
     height = page.viewport_size["height"]
-    expect(f"{tag} side sheet: the strip stays while a draft is in the composer", box is not None and tab.is_visible(), box)
-    expect(f"{tag} side sheet: the strip clears the bottom 24px", box is not None and height - (box["y"] + box["height"]) >= 24, box)
-    tab.click()
+    expect(f"{tag} side sheet: the composer clears the bottom", field_box is not None and field_box["y"] + field_box["height"] <= height, field_box)
+    dismiss_toast(page)
+    page.locator("#side-toggle").click()
     page.wait_for_timeout(300)
     tops = page.evaluate("() => [document.querySelector('.session .body'), document.querySelector('aside.panel')].map((e) => Math.round(e.getBoundingClientRect().top))")
     expect(f"{tag} side sheet: a raised sheet reaches the seat bar", tops[0] == tops[1], tops)
@@ -100,8 +108,8 @@ def keyboard_up(page, tag: str, expect) -> None:
     page.set_viewport_size({"width": size["width"], "height": size["height"] // 2})
     page.wait_for_timeout(600)
     field_box = field.bounding_box()
-    strip = page.locator("aside.panel").bounding_box()
-    expect(f"{tag} keyboard up: the composer sits above the tab strip", field_box is not None and strip is not None and field_box["y"] + field_box["height"] <= strip["y"], (field_box, strip))
+    bottom = page.viewport_size["height"]
+    expect(f"{tag} keyboard up: the composer stays above the keyboard", field_box is not None and field_box["y"] + field_box["height"] <= bottom, (field_box, bottom))
     page.screenshot(path=str(CLIENT / f"drive-{size['width']}-keyboard.png"))
     field.fill("")
     page.set_viewport_size(size)
@@ -109,20 +117,79 @@ def keyboard_up(page, tag: str, expect) -> None:
 
 
 def open_entry(page) -> None:
-    """A phone has the icon in its bar, one tap. A desktop has the sidebar's entry."""
-    icon = page.locator("button.icon[aria-label='Send feedback']")
-    (icon if icon.count() else page.locator("nav button.entry")).click()
+    """Over a seat, Send feedback is in the seat's sidebar on every width (COI-4088)."""
+    dismiss_toast(page)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    page.locator("aside.panel button.entry").click()
+
+
+def seat_sidebar(page, tag: str, expect) -> None:
+    """COI-4088: one button at the top right opens every seat setting, by keyboard, and nothing of them shows outside it."""
+    width = page.viewport_size["width"]
+    dismiss_toast(page)
+    toggle = page.locator("#side-toggle")
+    box = toggle.bounding_box()
+    expect(f"{tag} seat sidebar: one button at the top right", toggle.count() == 1 and box is not None and box["x"] + box["width"] >= width - 32 and box["y"] < 72, box)
+    expect(f"{tag} seat sidebar: the button is a 44px target", box is not None and box["width"] >= 44 and box["height"] >= 44, box)
+    if toggle.get_attribute("aria-expanded") == "true":
+        toggle.click()
+        page.wait_for_timeout(200)
+    outside = page.evaluate("""() => {
+      const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+      const names = /^(View: |Find in output$|Pin to the top$|Reload connectors|Close |Send feedback$)/;
+      const strip = [...document.querySelectorAll('[id^="side-tab-"], #side-switch')].filter(seen).map((e) => e.id);
+      const controls = [...document.querySelectorAll('button')].filter((b) => !b.closest('aside.panel') && !b.closest('nav ul.dead') && !b.closest('nav [role="tablist"]') && names.test(b.getAttribute('aria-label') || b.textContent.trim())).filter(seen).map((b) => b.getAttribute('aria-label') || b.textContent.trim());
+      return [...strip, ...controls];
+    }""")
+    expect(f"{tag} seat sidebar: no seat setting shows outside it while it is closed", outside == [], outside)
+    expect(f"{tag} seat sidebar: the composer is where it was", page.locator("#composer-input").is_visible(), None)
+    toggle.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    inside = page.evaluate("() => !!document.activeElement?.closest('aside.panel .settings')")
+    expect(f"{tag} seat sidebar: Enter opens it and focus moves into it", toggle.get_attribute("aria-expanded") == "true" and inside, None)
+    page.screenshot(path=str(CLIENT / f"drive-{width}-seat-sidebar.png"))
+    panel = page.locator("aside.panel")
+    for name in ["View", "Find", "Pin", "Send feedback"]:
+        expect(f"{tag} seat sidebar: {name} is inside it", panel.get_by_role("button", name=re.compile("^" + name)).first.is_visible(), name)
+    expect(f"{tag} seat sidebar: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
+    # The view choice works from inside it.
+    panel.get_by_role("button", name=re.compile("^View: ")).click()
+    picker = page.get_by_role("dialog", name="View")
+    expect(f"{tag} seat sidebar: View opens the picker", picker.is_visible(), None)
+    picker.get_by_role("radio", name=re.compile("^Raw wrapped")).click()
+    page.wait_for_timeout(300)
+    label = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).get_attribute("aria-label") if page.locator("aside.panel").count() else ""
+    expect(f"{tag} seat sidebar: a pick from inside it changes the view", (label or "").startswith("View: Raw wrapped"), label)
+    # Pin toggles from inside it, and back.
+    pin = page.locator("aside.panel").get_by_role("button", name="Pin to the top")
+    before = pin.get_attribute("aria-pressed")
+    pin.click()
+    expect(f"{tag} seat sidebar: Pin toggles from inside it", pin.get_attribute("aria-pressed") != before, before)
+    pin.click()
+    # Escape from inside closes it and gives focus back to the button.
+    page.locator("aside.panel .settings button").first.focus()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    expect(f"{tag} seat sidebar: Escape closes it", toggle.get_attribute("aria-expanded") == "false", None)
+    expect(f"{tag} seat sidebar: focus returns to the button", page.evaluate("() => document.activeElement?.id") == "side-toggle", None)
+    # Find works from inside it.
+    toggle.click()
+    page.wait_for_timeout(200)
+    page.locator("aside.panel").get_by_role("button", name="Find in output").click()
+    page.wait_for_timeout(300)
+    found = page.locator("[role='search'] input")
+    expect(f"{tag} seat sidebar: Find opens the search on the seat", found.count() == 1 and found.is_visible(), found.count())
+    page.keyboard.press("Escape")
+    if toggle.get_attribute("aria-expanded") == "true":
+        toggle.click()
 
 
 def feedback(page, tag: str, expect) -> None:
     """The feedback sheet, worst states first: a refused screenshot, an empty note, then a send."""
-    icon = page.locator("button.icon[aria-label='Send feedback']")
-    if page.viewport_size["width"] <= 720:
-        target = icon.bounding_box()
-        expect(f"{tag} feedback: the phone bar has the icon, with no menu open", icon.is_visible() and not page.locator("#sidebar-menu").count(), None)
-        expect(f"{tag} feedback: the icon is a 44px touch target", target is not None and target["width"] >= 44 and target["height"] >= 44, target)
     open_entry(page)
-    expect(f"{tag} feedback: one tap opens the sheet", page.get_by_role("dialog", name="Send feedback").is_visible(), None)
+    expect(f"{tag} feedback: the seat sidebar opens the sheet", page.get_by_role("dialog", name="Send feedback").is_visible(), None)
     # The heading names the dialog and reads Sent after a send, so find it by being open.
     sheet = page.locator("dialog[open]")
     line = sheet.locator(".sent-with").inner_text()
@@ -445,6 +512,7 @@ def main() -> int:
                 if size[0] <= 1000:
                     side_sheet(page, tag, expect)
                     keyboard_up(page, tag, expect)
+                seat_sidebar(page, tag, expect)
                 feedback(page, tag, expect)
                 page.close()
                 page = open_seat(browser, f"http://localhost:{port}/", size, "Beetle-Ox, Platform Engineer on claude")

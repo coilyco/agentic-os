@@ -10,9 +10,9 @@
   import ConfigurationLink from "./ConfigurationLink.svelte";
   import SettingsLink from "./SettingsLink.svelte";
   import FeedbackEntry from "./FeedbackEntry.svelte";
-  import ViewChoice from "./ViewChoice.svelte";
+  import SidebarToggle from "./SidebarToggle.svelte";
   import SeatPreview from "./SeatPreview.svelte";
-  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, closable, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
@@ -380,8 +380,8 @@
             {#if waitingElsewhere}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
             <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-          <ViewChoice />
-          <FeedbackEntry compact />
+          <!-- The seat's view, Send feedback and the rest sit in the sidebar this opens (COI-4088). -->
+          <SidebarToggle />
         {:else if app.attachedHostId}
           <!-- Chips only: a dead list here sat off to the side and set the bar's height (COI-4027). -->
           <div class="seats">{@render runningGroup()}{@render failedGroup()}</div>
@@ -400,13 +400,10 @@
           {@render hostsGroup()}
           {#if app.attachedHostId}{@render startGroup()}{/if}
         {/if}
-        <div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>
+        <!-- Over a seat, Send feedback and Close are in that seat's sidebar (COI-4088). -->
+        {#if !onScreen}<div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>{/if}
         <ConfigurationLink onopen={closeMenu} />
         <SettingsLink onopen={closeMenu} />
-        {#if onScreen && current && closable(current, needs.has(current.id))}
-          <!-- Away from the everyday entries, and it only asks: the sheet closes (COI-3913). -->
-          <button type="button" class="close-seat" aria-haspopup="dialog" onclick={() => { app.closing = `sheet:${current.id}`; closeMenu(); }}>Close {current.identity}</button>
-        {/if}
         {#if onScreen || !overviewShown()}<ByCoilyco />{/if}
       </div>
     {/if}
@@ -419,7 +416,7 @@
       {@render deadGroup()}
       {@render startGroup()}
     {/if}
-    <div class="feedback foot"><FeedbackEntry /></div>
+    {#if onScreen}<span class="foot"></span>{:else}<div class="feedback foot"><FeedbackEntry /></div>{/if}
     <ConfigurationLink />
     <SettingsLink />
     {#if !overviewShown()}<ByCoilyco />{/if}
@@ -433,10 +430,8 @@
 <style>
   .sidebar { width: 280px; flex: none; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .feedback { margin-top: 14px; padding: 0 2px; }
-  .close-seat { min-height: 44px; margin-top: 24px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); font: 600 14px var(--font-body); text-align: left; }
-  .close-seat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* The footer sits at the bottom, where the Alerts block used to push it. */
-  .feedback.foot { margin-top: auto; padding-top: 14px; }
+  .foot { margin-top: auto; padding-top: 14px; }
   .mark { align-self: flex-start; display: flex; gap: 6px; margin: 2px 10px 4px; }
   .mark img:first-child { border-radius: 8px; }
   h2 { margin: 14px 10px 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
