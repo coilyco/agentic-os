@@ -355,6 +355,10 @@ type sessionView struct {
 	// Origin is how the seat was launched, a fact of the launch that attaching never moves.
 	// Absent when the launcher or an older daemon did not say. See references/seat-state.md.
 	Origin string `json:"origin,omitempty"`
+	// Notices are the harness's open warnings and Harness its mode, model and effort,
+	// both absent when unread. See references/seat-state.md.
+	Notices []noticeView `json:"notices,omitempty"`
+	Harness *harnessView `json:"harness,omitempty"`
 }
 
 // terminalView is one plain terminal as a client sees it. Cwd is where the shell

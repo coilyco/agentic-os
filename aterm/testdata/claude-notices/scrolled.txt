@@ -1,0 +1,12 @@
+⏺ The build is green. One caution from the log:
+
+  ⚠ deprecated flag in the old config, which this reply quotes and is not a notice
+
+⏺ Bash(go test ./...)
+  ⎿  ok  	example/aterm	3.1s
+
+                                                                                                         146259 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle)
