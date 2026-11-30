@@ -1,13 +1,13 @@
-// Journey: replay each real Claude Code 2.1.318 capture and ask if it becomes a card.
+// Journey: replay each real Claude Code capture and ask if it becomes a card.
 // One test per screen. Desktop only: a capture is fixed width and does not reflow.
 import { card, expect, kindOf, quirk, SEATS, test } from "../harness.ts";
 import { captured } from "../scenes.ts";
 
 test.beforeEach(({}, info) => test.skip(kindOf(info) !== "desktop", "captures are fixed width"));
 
-const show = async (bed: Parameters<Parameters<typeof test>[2]>[0]["bed"], file: string) => {
+const show = async (bed: Parameters<Parameters<typeof test>[2]>[0]["bed"], file: string, version = "2.1.318") => {
   await bed.openSeat(SEATS.imp);
-  bed.mock.setScene(SEATS.imp.id, captured(`claude-2.1.318-${file}`));
+  bed.mock.setScene(SEATS.imp.id, captured(`claude-${version}-${file}`));
 };
 
 test("capture: first question of three", async ({ bed }) => {
@@ -46,4 +46,18 @@ test("capture: last multi-select at 134 columns reads Submit", quirk("COI-3243 b
   await show(bed, "134-01-q2");
   await expect(card(bed.page).locator(".actions").getByRole("button", { name: /^Submit$/ }), "no Submit button on the card").toBeVisible();
   await bed.step("card");
+});
+
+// COI-4044: a question with previews draws a box beside its options, on the same rows.
+test("capture: a question with previews, focus on Chat about this", async ({ bed }) => {
+  await show(bed, "80-preview-chat-row", "2.1.332");
+  await expect(card(bed.page).getByRole("heading", { name: /blip is in flight/ })).toBeVisible();
+  await expect(card(bed.page).getByRole("button", { name: /Hold, then send \(Recommended\)/ })).toBeVisible();
+});
+
+test("capture: a question with previews answers with the footer's arrows", async ({ bed }, info) => {
+  test.skip(info.project.name !== "desktop-1920", "needs a 120 column terminal");
+  await show(bed, "120-preview-q", "2.1.332");
+  await card(bed.page).getByRole("button", { name: /Hold, then send \(Recommended\)/ }).click();
+  await expect.poll(() => bed.mock.typed(SEATS.imp.id).join(""), { message: "Up from option 2, then Enter" }).toBe("\x1b[A\r");
 });
