@@ -172,10 +172,15 @@ export function mergeItems(held: readonly TranscriptItem[], next: readonly Trans
   return out;
 }
 
-// A peer message and the replies tagged to it leave the view. A tagged item the daemon
-// calls shared may also be the person's own work, so it stays and says so (Kai decides).
-export function withoutPeers(items: readonly TranscriptItem[]): TranscriptItem[] {
-  return items.filter((item) => item.kind !== "peer" && (item.for === undefined || item.shared === true));
+// The daemon's stamp on what another seat typed in, `[from <role> <identity>]`.
+const STAMP = /^\[from (\S+) ([^\]\n]+)\]\s*/;
+
+/** Another seat's message: who sent it, and its words without the stamp (COI-4091). */
+export function peerMessage(item: TranscriptItem): { from?: { role: string; identity: string }; text: string } {
+  const text = item.text ?? "";
+  const stamp = STAMP.exec(text);
+  const from = item.from ?? (stamp ? { role: stamp[1]!, identity: stamp[2]!.trim() } : undefined);
+  return { ...(from ? { from } : {}), text: stamp ? text.slice(stamp[0].length) : text };
 }
 
 /** The peer message a shared item may answer. */
@@ -192,8 +197,9 @@ export function withoutThinking(text: string): string {
 
 /** A row the view draws. */
 export type Row =
-  | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; peer?: PeerRef; cut: boolean }
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; peer?: PeerRef; at?: number; shown?: Shown };
+  | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
+  | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean }
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
@@ -203,30 +209,31 @@ const replyText = (item: TranscriptItem, level: Level): string => (level === "ve
 
 // Claude Code's viewMode: Focus is a turn's prompt, a line per tool and its final reply.
 // Default keeps every reply and a few lines of each result. Verbose keeps everything.
-export function rowsFor(all: readonly TranscriptItem[], level: Level, whole?: ReadonlySet<string>): Row[] {
-  const items = withoutPeers(all);
-  const peers = new Map(all.filter((item) => item.kind === "peer").map((item) => [item.id, { id: item.id, ...(item.from ? { from: item.from } : {}), ...(item.text ? { text: item.text } : {}) } as PeerRef]));
-  // A shared item names the peer it may answer, even when only its id is known.
-  const peerOf = (item: TranscriptItem): { peer?: PeerRef } => (item.shared ? { peer: peers.get(item.for ?? "") ?? { id: item.for ?? "" } } : {});
+export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: ReadonlySet<string>): Row[] {
   const rows: Row[] = [];
   const lastReply = new Map<number, string>();
   let turn = 0;
   const base = level;
+  // Another seat's message opens a turn as Kai's prompt does (COI-4091).
   items.forEach((item) => {
-    if (item.kind === "prompt") turn += 1;
+    if (item.kind === "prompt" || item.kind === "peer") turn += 1;
     else if (item.kind === "reply" && replyText(item, base)) lastReply.set(turn, item.id);
   });
   turn = 0;
   for (const item of items) {
     const level = whole?.has(item.id) ? "verbose" : base;
-    if (item.kind === "prompt") {
+    if (item.kind === "peer") {
       turn += 1;
-      if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...peerOf(item), ...(item.at ? { at: item.at } : {}) });
+      const message = peerMessage(item);
+      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}) });
+    } else if (item.kind === "prompt") {
+      turn += 1;
+      if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}) });
     } else if (item.kind === "reply") {
       const text = replyText(item, level);
       if (!text) continue;
       if (level === "focus" && lastReply.get(turn) !== item.id) continue;
-      rows.push({ key: item.id, kind: "reply", text, cut: item.truncated === true, ...peerOf(item), ...(item.at ? { at: item.at } : {}), ...(item.model ? { model: item.model } : {}) });
+      rows.push({ key: item.id, kind: "reply", text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}), ...(item.model ? { model: item.model } : {}) });
     } else if (item.kind === "tool" && item.tool) {
       const all = level === "focus" || !item.tool.output ? [] : item.tool.output.replace(/\n+$/, "").split("\n");
       const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
@@ -241,12 +248,11 @@ export function rowsFor(all: readonly TranscriptItem[], level: Level, whole?: Re
         hidden: all.length - shown.length,
         ok: item.tool.ok,
         cut: item.tool.truncated === true,
-        ...peerOf(item),
         ...(item.at ? { at: item.at } : {}),
         ...(shared ? { shown: shared } : {}),
       });
     } else if (item.kind === "note" && level !== "focus" && item.text) {
-      rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true, ...peerOf(item) });
+      rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true });
     }
   }
   return rows;
