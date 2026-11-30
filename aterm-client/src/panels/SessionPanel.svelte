@@ -33,10 +33,9 @@
   import { readScreenMenu, screenChoiceAllowed, type ScreenMenu } from "../lib/screen-menu";
   import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
-  import { choiceOf, loadView, storeView, type ViewPick } from "../lib/seat-view";
+  import { choiceOf, loadView, loadViewDefault, storeView, viewPicked, type ViewPick } from "../lib/seat-view";
   import { sessionCode } from "../lib/sessions";
-  import { findPeerMessage } from "../lib/peer-link";
-  import { mayClear, refusalText, type Level, type PeerRef } from "../lib/transcript";
+  import { mayClear, refusalText, type Level } from "../lib/transcript";
   import { cacheKey } from "../lib/transcript-cache";
   import { cancelPending, notePending } from "../lib/pending-sends.svelte";
   import { needsPasskey } from "../lib/typing";
@@ -116,7 +115,12 @@
   let fallback = $state<string | null>(null);
   // The first read of this panel may mark what is new. A later view switch may not.
   let hasRead = $state(false);
-  const showRaw = $derived(!transcripts || view.raw || fallback !== null);
+  // A seat on Auto shows its screen while Focus has nothing, and Focus once the first row lands (COI-4091).
+  // svelte-ignore state_referenced_locally
+  let auto = $state(!viewPicked(session.id) && loadViewDefault() === "auto");
+  let rowCount = $state<number | null>(null);
+  const emptyFocus = $derived(auto && !view.raw && rowCount === 0);
+  const showRaw = $derived(!transcripts || view.raw || fallback !== null || emptyFocus);
   // A match picked in the every-seat search shows in the transcript, whatever view was kept.
   $effect(() => {
     if (transcripts && searchJump.next?.session === session.id && view.raw) untrack(() => (view = { level: view.level, raw: false }));
@@ -138,21 +142,13 @@
     const timer = setInterval(again, RETRY_MS);
     return () => clearInterval(timer);
   });
-  // A shared item points at the message it may answer, which only the Messages panel shows.
-  let focusMessage = $state<{ id: string; n: number } | null>(null);
-  function showPeer(peer: PeerRef): void {
-    side = "messages";
-    sideOpen = true;
-    raised = true;
-    const found = findPeerMessage(messages, peer);
-    focusMessage = found ? { id: found.id, n: (focusMessage?.n ?? 0) + 1 } : null;
-  }
   // One of five views (COI-3757). A raw pick folds or unfolds the screen as the toolbar switch does.
   let wrapping = $state(false);
   function pickChoice(choice: ViewPick): void {
     const raw = choice === "raw-wrapped" || choice === "raw-unwrapped";
     view = raw ? { level: view.level, raw: true } : { level: choice, raw: false };
     fallback = null;
+    auto = false;
     storeView(session.id, view);
     if (raw) seatTerminal?.wrap(choice === "raw-wrapped");
   }
@@ -615,8 +611,11 @@
               <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
                 <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
-              {#if transcripts && !showRaw}
-                <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onpeer={showPeer} onmedia={openFile} />
+              {#if transcripts && (!showRaw || emptyFocus)}
+                <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
+                <div class="transcript-slot" class:away={emptyFocus} inert={emptyFocus}>
+                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} />
+                </div>
               {/if}
             </div>
             {#if session.starting && blank}
@@ -740,7 +739,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusMessage} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
     {/if}
   </div>
 </section>
@@ -765,7 +764,10 @@
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .screen { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .stage { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-  .rawscreen { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  /* Isolated, so the screen's own stripes (xterm decorations, z-index 6) stay under the transcript. */
+  .rawscreen { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; isolation: isolate; }
+  .transcript-slot { display: contents; }
+  .transcript-slot.away { display: none; }
   .fallback { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--warn-line); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .screen[data-link="reconnecting"] :global(.xterm) { filter: grayscale(1); opacity: 0.7; }
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
