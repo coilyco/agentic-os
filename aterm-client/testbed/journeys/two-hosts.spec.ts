@@ -8,18 +8,20 @@ const seat = (name: string, identity: string) => ({ name, role: "eng-platform", 
 const row = (page: Page, label: string) => page.getByRole("tab", { name: new RegExp(`^${label}`) });
 const count = async (page: Page, label: string) => Number(/(\d+) running/.exec((await row(page, label).textContent()) ?? "")?.[1] ?? NaN);
 
-let server: Mock;
+let server: Mock | undefined;
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(kindOf(info) !== "desktop", "the host list is the same list in the phone's menu");
-  server = await startMock({ sessions: [seat("eng-platform-solo-ox", "Solo-Ox")] });
-  const address = `${server.url.replace(/^http/, "ws")}/`;
+  const solo = await startMock({ sessions: [seat("eng-platform-solo-ox", "Solo-Ox")] });
+  server = solo;
+  const address = `${solo.url.replace(/^http/, "ws")}/`;
   await page.addInitScript((saved) => localStorage.setItem("aterm.hosts.v1", saved), JSON.stringify([{ label: "server", address }]));
   await page.clock.install();
 });
 
 test.afterEach(async () => {
-  await server.stop();
+  await server?.stop();
+  server = undefined;
 });
 
 test("each host's row keeps its own count, whichever host is selected", async ({ bed, mock }) => {
@@ -40,7 +42,7 @@ test("each host's row keeps its own count, whichever host is selected", async ({
   await expect(row(bed.page, "this Mac"), "its row counts the new seat without being selected").toContainText(`${mac + 1} running`);
 
   await row(bed.page, "this Mac").click();
-  server.addSession(seat("eng-platform-late-goose", "Late-Goose"));
+  server!.addSession(seat("eng-platform-late-goose", "Late-Goose"));
   await bed.page.clock.fastForward(16_000);
   await expect(row(bed.page, "server")).toContainText("2 running");
   await expect(row(bed.page, "this Mac")).toContainText(`${mac + 1} running`);
