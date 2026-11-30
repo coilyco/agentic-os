@@ -13,13 +13,14 @@ import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, MachineKindChannel, MediaChannel, MessageState, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, MachineKindChannel, MediaChannel, MessageState, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
 import { inAndroidApp } from "./open-external";
-import { bridge, DeviceKeyError, type Invoke, enrollKey, keyStatus, KEY_CODE_SPENT, mayEnroll, signChallenge, biometricNotice } from "./device-key";
+import { bridge, DeviceKeyError, type Invoke, enrollKey, keyStatus, KEY_CODE_SPENT, mayEnroll, signChallenge, signApproval, biometricNotice } from "./device-key";
 import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyError } from "./passkey";
+import { parseApprovals, pickSigner } from "./approvals";
 import { RESUME_ENDED_REASON, RESUME_FEATURE, ResumeEndedError, resumeProof } from "./resume";
 import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typing } from "./typing";
 import { parseMachineKind, type MachineKind } from "./machine-kind";
@@ -72,6 +73,9 @@ const PTY_SIZE_FEATURE = "pty-size";
 const NO_PLUGIN = "This app has no way to hold a key on this phone.";
 const NO_KEY_YET = "This phone has no key yet. Set one up with a code first.";
 const UNLOCK_PROMPT = "Unlock Treehouse to type";
+const APPROVE_PROMPT = "Approve with your fingerprint";
+const DENY_PROMPT = "Deny with your fingerprint";
+const NO_SIGNER = "This device has no key that can answer. Answer from the Treehouse app, or from a browser with your passkey.";
 // How long a resumed unlock waits for its typing frame before it stops saying "resuming".
 const RESUME_SETTLE_MS = 2000;
 const KEY_SET_UP = "Your key is set up, so the Unlock button will work.";
@@ -288,6 +292,8 @@ interface Frame {
   cancelled?: string;
   result?: unknown;
   options?: unknown;
+  /** The pending guarded actions, on an `approvals` reply (COI-3960). */
+  approvals?: unknown;
   resume?: string;
   expires_in?: number;
   /** The VAPID public key on a `push_key` reply. */
@@ -323,6 +329,7 @@ const OPEN_URL_FEATURE = "open-url";
 
 /** `welcome.features` names this when the daemon answers `feedback` (COI-3345). */
 const FEEDBACK_FEATURE = "feedback";
+const APPROVAL_FEATURE = "approval";
 const PING_FEATURE = "ping";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
@@ -1006,6 +1013,35 @@ export class DaemonHost implements HostConnection {
     },
   };
 
+  /** Only a welcome listing `approval` holds guarded actions for Kai's key (COI-3960). */
+  get approvals(): ApprovalChannel | undefined {
+    return this.features.has(APPROVAL_FEATURE) ? this.approvalChannel : undefined;
+  }
+
+  // The app signs with its own key, whose plugin adds the approval prefix. Elsewhere a
+  // passkey the daemon offered signs. A deny needs the same proof as an approve.
+  private approvalChannel: ApprovalChannel = {
+    list: async () => parseApprovals((await this.exchange({ type: "approvals" })).approvals),
+    answer: async (id, approve) => {
+      const begun = await this.exchange({ type: "approval_begin", approval_id: id });
+      const invoke = this.features.has("device-key") ? bridge() : null;
+      const label = this.deviceKeyLabel();
+      const status = invoke ? await keyStatus(invoke, label).catch(() => null) : null;
+      const signer = pickSigner({ deviceKey: !!status?.enrolled, passkeyOffered: begun.options !== undefined, passkeyUsable: passkeySupport() === null });
+      if (signer === "device-key" && invoke) {
+        const signed = await signApproval(invoke, String(begun.challenge), approve ? APPROVE_PROMPT : DENY_PROMPT, label);
+        await this.exchange({ type: "approval_answer", approval_id: id, approve, key_id: signed.keyId, signature: signed.signature });
+        return;
+      }
+      if (signer === "passkey") {
+        const credential = await getCredential(begun.options);
+        await this.exchange({ type: "approval_answer", approval_id: id, approve, credential });
+        return;
+      }
+      throw new Error(NO_SIGNER);
+    },
+  };
+
   private passkeyChannel: PasskeyChannel = {
     enroll: async (code) => {
       const unsupported = passkeySupport();
@@ -1496,6 +1532,9 @@ export class DaemonHost implements HostConnection {
       case "passkey_enroll_options":
       case "passkey_enrolled":
       case "passkey_assert_options":
+      case "approvals":
+      case "approval_options":
+      case "approval_settled":
       case "passkey_asserted":
       case "push_key":
       case "push_subscribed":
@@ -1515,6 +1554,11 @@ export class DaemonHost implements HostConnection {
         if (frame.type === "host_kind" && this.features.has(HOST_KIND_FEATURE)) {
           const kind = parseMachineKind(frame.host_kind);
           if (kind) this.setMachineKind(kind);
+        }
+        // The daemon also pushes the list, with no id, as one opens, settles or expires.
+        if (frame.type === "approvals" && !frame.id && this.features.has(APPROVAL_FEATURE)) {
+          this.emit({ type: "approvals", approvals: parseApprovals(frame.approvals) });
+          return;
         }
         const call = frame.id ? this.calls.get(frame.id) : undefined;
         if (call && frame.id) {

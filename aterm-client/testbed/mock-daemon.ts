@@ -101,6 +101,10 @@ export interface Mock {
   reopens: string[];
   /** Every `reload` target, COI-3787. */
   reloads: string[];
+  /** Every `approval_answer` the client sent (COI-3960). */
+  approvalAnswers: { approval_id: string; approve: boolean; key_id?: string; signature?: string; credential?: unknown }[];
+  /** Opens an approval, as a seat asking for a guarded action would. */
+  openApproval(spec?: Partial<{ id: string; kind: string; what: string; host: string; asker: string; expiresInMs: number }>): string;
   /** Every `browser_*` frame and `subscribe` the client sent about a page, in order. */
   browserCalls: { type: string; session?: string; take?: boolean; url?: string; channel?: string }[];
   /** The scene a seat runs, to read what a native dialog received. */
@@ -213,7 +217,7 @@ export function loadSessions(): SessionSpec[] {
 
 /** `lock`: a device kept read only until a key unlocks it (COI-3305).
  * `images`: Add image. `webPush`: Notify when closed. `dist`: another build to serve. */
-export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; noBrowser?: boolean; browserClose?: boolean };
+export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const dist = options.dist ? join(HERE, "..", options.dist) : DIST;
   if (!existsSync(join(dist, "index.html"))) {
@@ -228,6 +232,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const typedBy = new Map<string, string[]>();
   let uploadRefusal: string | null = null;
   const held = new Map<string, Buffer>();
+  // Pending approvals by id, as the daemon lists them (COI-3960).
+  const approvals = new Map<string, { id: string; kind: string; what: string; host: string; asker: string; expires: string }>();
   let feedbackRefusal: string | null = null;
   const staged = new Map<string, Buffer>();
   let stagedCount = 0;
@@ -255,7 +261,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -361,7 +367,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (options.lock) {
             send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
             unlocked.add(socket);
           }
           return;
@@ -688,6 +694,24 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           setTimeout(() => send(socket, { type: "reloaded", id: frame.id, session: name, state: "idle", text: `${name} is back on its conversation and idle.` }), 300);
           return;
         }
+        case "approvals":
+          send(socket, { type: "approvals", id: frame.id, approvals: [...approvals.values()] });
+          return;
+        case "approval_begin": {
+          const one = approvals.get(String(frame.approval_id));
+          if (!one) return void send(socket, { type: "error", id: frame.id, error: "no approval with that id is waiting, it was settled or it expired", reason: "approval_expired" });
+          send(socket, { type: "approval_options", id: frame.id, approval_id: one.id, challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
+          return;
+        }
+        case "approval_answer": {
+          const one = approvals.get(String(frame.approval_id));
+          if (!one) return void send(socket, { type: "error", id: frame.id, error: "no approval with that id is waiting, it was settled or it expired", reason: "approval_expired" });
+          mock.approvalAnswers.push({ approval_id: one.id, approve: frame.approve === true, ...(frame.key_id ? { key_id: String(frame.key_id), signature: String(frame.signature) } : {}), ...(frame.credential ? { credential: frame.credential } : {}) });
+          approvals.delete(one.id);
+          send(socket, { type: "approval_settled", id: frame.id, approval_id: one.id, approve: frame.approve === true });
+          broadcast({ type: "approvals", approvals: [...approvals.values()] });
+          return;
+        }
         case "reopen": {
           const target = String(frame.target);
           mock.reopens.push(target);
@@ -744,6 +768,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     forced: mock.forced,
     reopens: mock.reopens,
     reloads: mock.reloads,
+    approvalAnswers: mock.approvalAnswers,
     browserCalls: mock.browserCalls,
     pushCalls: mock.pushCalls,
     sceneOf: (session) => live.get(session)?.scene,
@@ -876,6 +901,12 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       uploadRefusal = reason;
     },
     endResumeWindow: () => proofs.clear(),
+    openApproval(spec = {}) {
+      const id = spec.id ?? `ap${approvals.size + 1}`;
+      approvals.set(id, { id, kind: spec.kind ?? "passkey-enroll", what: spec.what ?? "Mint a passkey enrollment code that expires in 10 minutes", host: spec.host ?? "this Mac", asker: spec.asker ?? "Imp-Dragonfly", expires: new Date(Date.now() + (spec.expiresInMs ?? 300_000)).toISOString() });
+      broadcast({ type: "approvals", approvals: [...approvals.values()] });
+      return id;
+    },
     async stop() {
       for (const socket of clients) socket.terminate();
       for (const socket of hung) socket.destroy();
