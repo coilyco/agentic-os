@@ -1,6 +1,6 @@
 // COI-3238 item 1: a seat's text should hold up next to iTerm. Solid boxes, links,
 // find, and history that goes back.
-import { expect, kindOf, pushOutput, quirk, SEATS, test } from "../harness.ts";
+import { expect, kindOf, pushOutput, quirk, SEATS, test, openSidebar } from "../harness.ts";
 
 const text = async (bed: { page: import("@playwright/test").Page }) =>
   bed.page.locator(".xterm-rows > div").evaluateAll((rows) => rows.map((row) => (row.textContent ?? "").replace(/\u00a0/g, " ").trimEnd()));
@@ -59,6 +59,8 @@ test("a link in the output is clickable", quirk("COI-3238 item 1"), async ({ bed
 
 test("find text in the terminal", quirk("COI-3238 item 1"), async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
+  // Find sits in the seat sidebar since COI-4088.
+  await openSidebar(bed.page);
   const find = bed.page.getByRole("searchbox").or(bed.page.getByRole("button", { name: /^(find|search)/i }));
   await expect(find.first(), "the terminal has no find control").toBeVisible();
 });
