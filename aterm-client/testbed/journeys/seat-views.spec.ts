@@ -90,7 +90,8 @@ test.describe("on a phone", () => {
     const peer = view(bed).locator(".from-seat");
     await expect(peer, "another seat's message shows").toContainText("Is the frame fixed?");
     await expect(peer.locator(".by"), "with its sender").toContainText("Beetle-Ox");
-    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveAttribute("src", /eng-platform/);
+    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveCount(1);
+    await expect(view(bed).locator(".turn:not(.from-seat):not(.me) img.creature").first(), "a reply carries the seat's creature").toBeVisible();
     await expect(view(bed), "the stamp is not in the words").not.toContainText("[from eng-platform");
     await expect(view(bed), "the reply that answers it").toContainText("Yes, the frame is fixed.");
     await expect(view(bed), "and its tool step").toContainText("Ran git log");
@@ -130,7 +131,8 @@ test.describe("on a phone", () => {
     await expect(bed.page.getByRole("heading", { name: SEATS.imp.name, level: 1 })).toBeAttached();
     await expectView(bed.page, "View: Default. Change the view");
     await bed.switchSeat(SEATS.beetle);
-    await expectView(bed.page, "View: Focus. Change the view", "another seat opens on Focus");
+    // That seat has nothing for Focus, so on Auto it opens on its screen (COI-4091).
+    await expectView(bed.page, /^View: Raw/, "another seat with nothing to show opens on its screen");
   });
 
   test("Raw wrapped and Raw unwrapped take effect at once, and fold the screen as the switch does", async ({ bed }) => {
@@ -153,7 +155,7 @@ test.describe("on a phone", () => {
     await open(bed);
     await expectView(bed.page, "View: Raw wrapped. Change the view", "verbose with the screen up, wrapped");
     await bed.switchSeat(SEATS.beetle);
-    await expectView(bed.page, "View: Focus. Change the view", "a seat with nothing stored opens on Focus");
+    await expectView(bed.page, /^View: Raw/, "a seat with nothing stored and nothing to show opens on its screen");
   });
 
   test("a line the seat writes later arrives on its own, asked for by the cursor", async ({ bed }) => {
