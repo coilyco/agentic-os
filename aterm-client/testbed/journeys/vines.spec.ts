@@ -1,6 +1,6 @@
 // COI-3898: vines grow on the transcript's two vertical edges on a desktop, and nowhere
 // on a phone until a phone sample is approved. They are hidden and take no pointer.
-import { expect, kindOf, SEATS, test } from "../harness.ts";
+import { expect, kindOf, SEATS, test, openSidebar } from "../harness.ts";
 
 // The edge decoration only. A loading vine (COI-4104) has its own journey.
 const vines = (bed: { page: import("@playwright/test").Page }) => bed.page.locator(".vine:not(.loading)");
@@ -10,8 +10,7 @@ test.describe("on a desktop", () => {
 
   test("a vine grows on each edge of the transcript, hidden from the accessibility tree", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
-    const toggle = bed.page.getByRole("button", { name: /side panel/i }).first();
-    if (!(await bed.page.locator('[role="separator"]').isVisible())) await toggle.click();
+    await openSidebar(bed.page);
     await expect(vines(bed), "one on the sidebar's edge, one on the side panel's").toHaveCount(2);
     for (const vine of await vines(bed).all()) {
       await expect(vine).toHaveAttribute("aria-hidden", "true");
