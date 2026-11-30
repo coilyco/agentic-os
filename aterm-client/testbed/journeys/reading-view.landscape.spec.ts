@@ -13,7 +13,9 @@ test("the seat list is a rail, and its lists open beside it", async ({ bed }) =>
   await switcher(bed.page).click();
   const menu = await bed.page.locator("#sidebar-menu").boundingBox();
   const height = bed.page.viewportSize()!.height;
-  expect(menu?.y, "the lists start at the top of the screen").toBe(0);
+  // Only the build stamp's row (COI-4087) sits above them.
+  const row = await bed.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stamp-row")) || 0);
+  expect(menu?.y, "the lists start at the top of the screen, under the stamp's row").toBe(row);
   expect((menu?.y ?? 0) + (menu?.height ?? 0), "and run to the bottom, past the tab strip").toBe(height);
   await bed.page.locator("#tab-role-frontend-eng").scrollIntoViewIfNeeded();
   await expect(bed.page.locator("#tab-role-frontend-eng"), "Start a seat is reachable").toBeInViewport();
