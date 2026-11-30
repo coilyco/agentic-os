@@ -272,6 +272,22 @@ def focus_peers(browser, url: str, size: tuple[int, int], tag: str, expect) -> N
     page.close()
 
 
+def shell_steps(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4093: a shell step reads Shell on one line, and no other step's label changes."""
+    page = focus_seat(browser, url, size, "Beetle-Ox, Platform Engineer on codex")
+    if size[0] > 720:
+        pick_focus(page)
+    lines = page.locator(".transcript .step .line")
+    texts = [each.strip() for each in lines.all_inner_texts()]
+    expect(f"{tag} shell steps: each shell step reads Shell", texts.count("Shell") == 2, texts)
+    expect(f"{tag} shell steps: no command shows on the line", not any(text.startswith("Ran ") for text in texts) and "grep -rnE" not in page.locator(".transcript").inner_text(), texts)
+    expect(f"{tag} shell steps: another tool keeps its own label", "Skill" in texts, texts)
+    heights = lines.evaluate_all("(all) => all.map((e) => [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).lineHeight)])")
+    expect(f"{tag} shell steps: each is one line", all(h <= line * 1.5 for h, line in heights), heights)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-shell-steps.png"))
+    page.close()
+
+
 def focus_empty(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
     """COI-4091: a seat with nothing for Focus opens on its screen, and a Focus the person picks says so."""
     page = focus_seat(browser, url, size, "Imp-Dragonfly")
@@ -554,6 +570,7 @@ def main() -> int:
             for size in WIDTHS:
                 focus_peers(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
                 focus_empty(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+                shell_steps(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             account_port = free_port()
             accounted = serve(account_port, {"VITE_TREEHOUSE_ACCOUNTS_URL": ACCOUNTS, "VITE_TREEHOUSE_BROKER_URL": BROKER})
             try:

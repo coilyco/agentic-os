@@ -199,10 +199,13 @@ export function withoutThinking(text: string): string {
 export type Row =
   | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
   | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean }
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown };
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; command?: string; shown?: Shown };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
+
+// The daemon's shell summary is "Ran <command>". The command alone is the detail.
+const shellCommand = (tool: NonNullable<TranscriptItem["tool"]>): string => (tool.fullSummary || tool.summary).replace(/^Ran /, "");
 
 // Focus and Default leave out a reply's `<think>` text. Verbose keeps it.
 const replyText = (item: TranscriptItem, level: Level): string => (level === "verbose" ? (item.text ?? "") : withoutThinking(item.text ?? ""));
@@ -239,11 +242,13 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
       const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
       // A file the step shared shows at every level, Focus included.
       const shared = parseShown(item.tool.output);
+      const shell = item.tool.class === "shell";
       rows.push({
         key: item.id,
         kind: "tool",
         name: item.tool.name,
-        summary: (level === "verbose" && item.tool.fullSummary) || item.tool.summary,
+        // A shell step reads "Shell", and Verbose keeps its command (COI-4093).
+        ...(shell ? { summary: "Shell", ...(level === "verbose" ? { command: shellCommand(item.tool) } : {}) } : { summary: (level === "verbose" && item.tool.fullSummary) || item.tool.summary }),
         lines: shown,
         hidden: all.length - shown.length,
         ok: item.tool.ok,
