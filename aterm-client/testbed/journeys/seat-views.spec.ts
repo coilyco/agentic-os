@@ -83,7 +83,9 @@ test.describe("on a phone", () => {
     await expectView(bed.page, "View: Focus. Change the view");
     await expect(view(bed)).toContainText("Why does the wrapped row hide the stripe?");
     await expect(view(bed)).toContainText("The stripe was placed by row number");
-    await expect(view(bed)).toContainText("Ran just aterm-client-gate");
+    // COI-4093: a shell step reads Shell on its line, with no command.
+    await expect(view(bed).locator('[data-row="t2"] .line')).toHaveText(/^Shell/);
+    await expect(view(bed)).not.toContainText("just aterm-client-gate");
     await expect(view(bed), "an earlier reply in the same turn is not Focus").not.toContainText("I will read the component first.");
     await expect(view(bed), "no result text in Focus").not.toContainText("gate line 1");
     // COI-4091: another seat's message is part of the view, named, without its stamp.
@@ -94,7 +96,7 @@ test.describe("on a phone", () => {
     await expect(view(bed).locator(".turn:not(.from-seat):not(.me) img.creature").first(), "a reply carries the seat's creature").toBeVisible();
     await expect(view(bed), "the stamp is not in the words").not.toContainText("[from eng-platform");
     await expect(view(bed), "the reply that answers it").toContainText("Yes, the frame is fixed.");
-    await expect(view(bed), "and its tool step").toContainText("Ran git log");
+    await expect(view(bed).locator('[data-row="x3"] .line'), "and its tool step").toHaveText("Shell");
     await expect(view(bed)).toContainText("Carrying on.");
     await expect(view(bed)).toHaveAttribute("data-phase", "ready");
     await expect(view(bed).locator(".source"), "a current transcript says nothing").toHaveCount(0);
@@ -237,7 +239,8 @@ test.describe("the daemon's golden replies", () => {
       await bed.step(`${reader}-focus`, { compare: false });
       await pickView(bed.page, "Verbose");
       const failed = reply.items.find((item) => item.tool?.ok === false)!;
-      await expect(view(bed)).toContainText(failed.tool!.summary);
+      // A shell step's line is Shell, and Verbose keeps its command under it (COI-4093).
+      await expect(view(bed)).toContainText(failed.tool!.summary.replace(/^Ran /, ""));
       await expect(view(bed)).toContainText("failed");
       expect(await view(bed).locator(".from-seat").count(), "another seat's message is drawn").toBeGreaterThan(0);
       await bed.step(`${reader}-verbose`, { compare: false });
