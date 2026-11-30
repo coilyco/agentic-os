@@ -1,7 +1,7 @@
 // COI-3306: a seat stages a command on the shell beside it. The shell comes forward with
 // the note over it, and the line goes when it is run. The daemon types the line itself.
 import type { Scene } from "../scenes.ts";
-import { expect, SEATS, test } from "../harness.ts";
+import { expect, SEATS, test, openSideTab } from "../harness.ts";
 
 const BODY = "git push origin main";
 const NOTE = "Push once the gate is green";
@@ -41,10 +41,7 @@ test("a command staged for another seat waits in its shell until that seat is op
   bed.mock.push({ type: "staged", session: terminal, label: SEATS.beetle.id, body: BODY, text: "" });
   await expect(bed.page.locator('#side-tab-terminal[aria-selected="true"]'), "the seat on screen keeps its own tab").toHaveCount(0);
   await bed.switchSeat(SEATS.beetle);
-  // The panel may be put away, as it is on a phone and on a wide screen until opened.
-  const tab = bed.page.locator("#side-tab-terminal");
-  if (!(await tab.isVisible())) await bed.page.getByRole("button", { name: /Side panel|Show panel/ }).first().click();
-  await tab.click();
+  await openSideTab(bed.page, "Terminal");
   await expect(note(bed, "Beetle-Ox")).toContainText(BODY);
   await expect(note(bed, "Beetle-Ox").locator(".why"), "no note, no empty line").toHaveCount(0);
 });

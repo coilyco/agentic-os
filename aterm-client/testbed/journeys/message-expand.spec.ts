@@ -1,6 +1,6 @@
 // COI-3362: a row in the Messages tab opens in place to the full text, and closes again.
 // Opening only reads, so the waiting cue is untouched.
-import { card, expect, kindOf, SEATS, test, type Bed } from "../harness.ts";
+import { card, expect, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
 const LONG = Array.from({ length: 40 }, (_, i) => `Step ${i + 1}: run the gate, read what it says, and tell the person which step is next.`).join("\n");
 const SHORT = "Run the gate.";
@@ -10,17 +10,11 @@ const message = (id: string, text: string) => ({
   message: { id, from: "eng-platform Beetle-Ox", target: "frontend-eng", session: SEATS.imp.id, state: "delivered", text },
 });
 
-async function openMessages(bed: Bed, desktop: boolean) {
-  const { page } = bed;
-  if (desktop) {
-    const toggle = page.getByRole("button", { name: /side panel/i }).first();
-    // A question opens the panel beside the seat itself (COI-3865).
-    if ((await toggle.isVisible()) && (await page.locator("aside.panel").count()) === 0) await toggle.click();
-  }
-  await page.getByRole("tab", { name: /^Messages/ }).click();
+async function openMessages(bed: Bed) {
+  await openSideTab(bed.page, "Messages");
 }
 
-test("a long and a short message each open to their full text and close again", async ({ bed }, info) => {
+test("a long and a short message each open to their full text and close again", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.push(message("long-1", LONG));
   bed.mock.push(message("short-1", SHORT));
@@ -30,7 +24,7 @@ test("a long and a short message each open to their full text and close again", 
     ask: { id: "wait-1", session: SEATS.imp.id, header: "Scope", question: "Ship it?", options: [{ label: "Yes", description: "Now." }, { label: "No", description: "Later." }], allow_other: false, multi: false },
   });
   await expect(card(bed.page)).toBeVisible();
-  await openMessages(bed, kindOf(info) === "desktop");
+  await openMessages(bed);
 
   const rows = bed.page.getByRole("button", { name: /Beetle-Ox/ });
   await expect(rows).toHaveCount(2);
@@ -71,20 +65,20 @@ test("a long and a short message each open to their full text and close again", 
   expect(bed.mock.answers, "opening a message answered something").toEqual([]);
 });
 
-test("a host that sends no text says so instead of showing an empty row", async ({ bed }, info) => {
+test("a host that sends no text says so instead of showing an empty row", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.push({ type: "message", message: { id: "old-1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: SEATS.imp.id, state: "delivered" } });
-  await openMessages(bed, kindOf(info) === "desktop");
+  await openMessages(bed);
   const row = bed.page.getByRole("button", { name: /Beetle-Ox/ });
   await row.click();
   await expect(bed.page.getByText(/did not send the text of this message/)).toBeVisible();
 });
 
-test("a message the host cut says so under its text", async ({ bed }, info) => {
+test("a message the host cut says so under its text", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   const frame = message("cut-1", "The first part of a very long message.");
   bed.mock.push({ type: "message", message: { ...frame.message, text_cut: true } });
-  await openMessages(bed, kindOf(info) === "desktop");
+  await openMessages(bed);
   await bed.page.getByRole("button", { name: /Beetle-Ox/ }).click();
   await expect(bed.page.getByText(/sent only the first 32 KiB/)).toBeVisible();
 });

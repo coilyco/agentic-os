@@ -1,7 +1,7 @@
 // COI-3802: a line starting with "!" says where it runs, in the seat composer and in the
 // shell beside the seat, and goes as soon as the line stops starting with "!".
 import type { Scene } from "../scenes.ts";
-import { expect, kindOf, SEATS, test, type Bed } from "../harness.ts";
+import { expect, kindOf, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
 test.beforeEach(({}, info) => test.skip(kindOf(info) === "landscape", "the composer and shell at phone and desktop widths"));
 
@@ -87,9 +87,7 @@ const shell = (): Scene => {
 test("the shell beside the seat says a ! line runs in a plain terminal, and only while it starts with !", async ({ bed }) => {
   await bed.openSeat(SEATS.griffin);
   bed.mock.addTerminal(SEATS.griffin.id, shell());
-  const tab = bed.page.locator("#side-tab-terminal");
-  if (!(await tab.isVisible())) await bed.page.getByRole("button", { name: /Side panel|Show panel/ }).first().click();
-  await tab.click();
+  await openSideTab(bed.page, "Terminal");
   const input = bed.page.locator(".pane .xterm-helper-textarea");
   await bed.page.locator(".pane .xterm").click();
   await expect(input).toBeFocused();

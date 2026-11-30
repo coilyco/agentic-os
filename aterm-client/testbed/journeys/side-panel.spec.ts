@@ -18,7 +18,8 @@ test("the side panel opens put away", quirk("COI-3238 item 2"), async ({ bed }) 
 
 test("one click opens and closes it, and the choice is kept", quirk("COI-3238 item 2"), async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
-  const toggle = bed.page.getByRole("button", { name: /side panel/i });
+  // The seat sidebar's one button is the control since COI-4088.
+  const toggle = bed.page.locator("#side-toggle");
   await expect(toggle.first(), "no control to show or hide the panel").toBeVisible();
   await toggle.first().click();
   await bed.step("toggled");

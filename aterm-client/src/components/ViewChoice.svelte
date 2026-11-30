@@ -3,6 +3,9 @@
   import { CHOICES, choiceLabel, choiceShort, type ViewPick } from "../lib/seat-view";
   import { viewChoice } from "../lib/view-choice.svelte";
 
+  // `labelled` is the seat sidebar's row: the glyph, the word View and the pick (COI-4088).
+  // `onpicked` takes the focus after a pick, as a phone's sheet goes away to show the new view.
+  let { labelled = false, onpicked }: { labelled?: boolean; onpicked?: () => void } = $props();
   const id = $props.id();
   let open = $state(false);
   let button = $state<HTMLButtonElement>();
@@ -31,7 +34,9 @@
 
   function choose(choice: ViewPick): void {
     viewChoice.pick?.(choice);
-    hide();
+    if (!onpicked) return hide();
+    open = false;
+    onpicked();
   }
 
   // Arrows move between the five as a radio group does. Escape goes back to the seat.
@@ -52,9 +57,9 @@
 </script>
 
 {#if current}
-  <button type="button" class="view" bind:this={button} aria-haspopup="dialog" aria-expanded={open} aria-label={`View: ${choiceLabel(current)}. Change the view`} title={`View: ${choiceLabel(current)}`} onclick={show}>
+  <button type="button" class="view" class:labelled bind:this={button} aria-haspopup="dialog" aria-expanded={open} aria-label={`View: ${choiceLabel(current)}. Change the view`} title={`View: ${choiceLabel(current)}`} onclick={show}>
     <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d={GLYPHS[current]} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    <span class="short">{choiceShort(current)}</span>
+    {#if labelled}<span class="words">View <span class="pick">{choiceLabel(current)}</span></span>{:else}<span class="short">{choiceShort(current)}</span>{/if}
   </button>
 {/if}
 
@@ -82,6 +87,9 @@
   /* The size of the phone bar's Send feedback square, everywhere, so a desktop header never wraps for a long name (COI-3757). */
   .view { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1px solid var(--control-line); border-radius: 8px; background: transparent; color: var(--text-soft); white-space: nowrap; }
   .view:hover { border-color: var(--brand); }
+  .view.labelled { width: auto; padding: 0 14px 0 10px; flex-direction: row; gap: 8px; color: var(--text); }
+  .words { font: 600 13px var(--font-body); }
+  .pick { font-weight: 400; color: var(--text-soft); }
   .short { font: 600 9.5px/1 var(--font-body); letter-spacing: -0.01em; }
   .view:focus-visible, .close:focus-visible, [role="radio"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .picker { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--ground); color: var(--text); padding: var(--safe-top) var(--safe-right) var(--bottom-clear) var(--safe-left); overflow-y: auto; }

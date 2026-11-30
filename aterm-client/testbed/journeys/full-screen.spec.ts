@@ -1,7 +1,7 @@
 // COI-3741: a sheet, drawer or picker is its own screen, nothing of the seat behind it.
 // Going back finds the draft and the scroll where they were.
 import type { Page } from "@playwright/test";
-import { expect, kindOf, loadFonts, SEATS, test } from "../harness.ts";
+import { expect, kindOf, loadFonts, openSideTab, openSidebar, SEATS, test } from "../harness.ts";
 
 const DRAFT = "half a thought about the gate";
 
@@ -61,6 +61,8 @@ test.describe("every surface over a seat", () => {
     if (phone) bed.mock.setLastReply(SEATS.imp.id, { text: "The gate is green.", ageSeconds: 30 });
     await page.locator("#composer-input").fill(DRAFT);
     await page.locator("#composer-input").blur();
+    // Beside the seat the sidebar narrows it, so it opens before the scroll is marked.
+    if (!phone) await openSidebar(page);
     // A late font or frame refits the screen, so the mark waits for a quiet one.
     await expect.poll(() => bed.mock.idleMs(), { timeout: 15000 }).toBeGreaterThan(1500);
     await markSpot(page);
@@ -68,12 +70,16 @@ test.describe("every surface over a seat", () => {
     expect(await shows(page, ".screen"), "the seat shows before anything opens").toBe(true);
     const escape = () => page.keyboard.press("Escape");
 
-    await behind(page, "feedback", () => page.getByRole("button", { name: /Send feedback/ }).first().click(), escape);
+    const feedback = async () => {
+      await openSidebar(page);
+      await page.locator("aside.panel").getByRole("button", { name: /Send feedback/ }).click();
+    };
+    await behind(page, "feedback", feedback, escape);
     if (!phone) return;
 
     const opener = page.getByRole("button", { name: /Seats, starting a seat, hosts and settings/ });
     await behind(page, "seat-menu", () => opener.click(), escape);
-    await behind(page, "side-panel", () => page.getByRole("tab", { name: "Messages" }).click(), escape);
+    await behind(page, "side-panel", () => openSideTab(page, "Messages"), escape);
 
     const pin = page.getByRole("button", { name: /Last reply from Imp-Dragonfly/ });
     if (await pin.count()) await behind(page, "last-reply", () => pin.click(), escape);

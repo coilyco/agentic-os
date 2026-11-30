@@ -56,7 +56,7 @@ function dialFailure(error: unknown, answered: boolean): { reason: string; final
   const reason = code === "daemon_offline" ? MACHINE_OFFLINE : error instanceof Error ? error.message : "The connection failed.";
   return { reason, final: !answered };
 }
-const LOOPBACK_DAEMON = "ws://127.0.0.1:7419";
+export const LOOPBACK_DAEMON = "ws://127.0.0.1:7419";
 // A sleeping tailnet path can hold a dial open for minutes. Give up on it sooner.
 const DIAL_TIMEOUT_MS = 10000;
 // A link that carries nothing back is dead, whatever the socket says: a slept phone
