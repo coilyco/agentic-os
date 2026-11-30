@@ -2,7 +2,7 @@
 // uncovered and a file the seat focused stays in view under it. When the panel's tabs
 // would overflow they fold into one menu button. The host's frames are scripted here.
 import { readFileSync } from "node:fs";
-import { expect, kindOf, SEATS, test, type Bed } from "../harness.ts";
+import { expect, kindOf, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
 test.use({ mockOptions: { media: true } });
 
@@ -67,7 +67,7 @@ test.describe("on a phone", () => {
   test("five tabs at 320px either fit or fold, and nothing runs off the screen", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     bed.mock.shareMedia(imp, picture);
-    await bed.page.getByRole("tab", { name: /^Messages/ }).click();
+    await openSideTab(bed.page, "Messages");
     const width = bed.page.viewportSize()!.width;
     // A wider font on one platform folds what fits on another, so either is right.
     await expect(bed.page.locator("aside.panel").getByRole("tab").or(switcher(bed)).first()).toBeVisible();

@@ -121,9 +121,12 @@ describe("what the switch says", () => {
 
 describe("a tapped push", () => {
   it("reads a seat tap and a machine tap, and drops anything else", () => {
-    expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-tender-beetle", tag: "t" })).toEqual({ kind: "ask", daemonId: "d1", session: "eng-platform-tender-beetle" });
-    expect(parseTap({ kind: "reachable", daemon_id: "d1", session: null, tag: "t" })).toEqual({ kind: "reachable", daemonId: "d1", session: null });
+    expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-tender-beetle", tag: "t" })).toEqual({ kind: "ask", daemonId: "d1", session: "eng-platform-tender-beetle", tag: "t" });
+    expect(parseTap({ kind: "reachable", daemon_id: "d1", session: null, tag: "t" })).toEqual({ kind: "reachable", daemonId: "d1", session: null, tag: "t" });
     expect(parseTap({ kind: "ask", session: "s" })).toBeNull();
+    // An approval's button carries its choice. Anything else is no choice (COI-3960).
+    expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" })).toEqual({ kind: "approval", daemonId: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" });
+    expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "maybe" })).not.toHaveProperty("choice");
     expect(parseTap(null)).toBeNull();
   });
 

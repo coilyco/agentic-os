@@ -30,7 +30,7 @@ test("many seats scroll inside the sheet and still end at the screen's edge", as
   const height = bed.page.viewportSize()!.height;
   const menu = await bed.page.locator("#sidebar-menu").boundingBox();
   expect((menu?.y ?? 0) + (menu?.height ?? 0), "a long sheet runs to the bottom edge").toBeGreaterThanOrEqual(height - 1);
-  await bed.page.getByRole("button", { name: "Send feedback" }).scrollIntoViewIfNeeded();
+  await bed.page.locator("#sidebar-menu").getByRole("button", { name: "Settings" }).scrollIntoViewIfNeeded();
   await expect(bed.page.locator("#tab-role-frontend-eng")).toBeAttached();
   await bed.step("many-seats");
 });

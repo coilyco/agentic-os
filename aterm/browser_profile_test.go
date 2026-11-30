@@ -18,11 +18,22 @@ func roleConfigs(t *testing.T, role, body string) string {
 	dir := t.TempDir()
 	t.Setenv(playwrightConfigEnv, dir)
 	if body != "" {
-		if err := os.WriteFile(filepath.Join(dir, "local_coilyco_playwright_"+role+".json"), []byte(body), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "playwright_"+role+".json"), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return dir
+}
+
+func TestRolePlaywrightDirStillReadsTheConfigNameBeforeTheRename(t *testing.T) {
+	dir, good := t.TempDir(), t.TempDir()
+	t.Setenv(playwrightConfigEnv, dir)
+	if err := os.WriteFile(filepath.Join(dir, "local_coilyco_playwright_eng-platform.json"), []byte(profileConfig(good)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, why := rolePlaywrightDir("eng-platform"); got != good {
+		t.Fatalf("dir %q why %q, want %q", got, why, good)
+	}
 }
 
 func profileConfig(userDataDir string) string {

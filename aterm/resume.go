@@ -41,20 +41,39 @@ func liveSessionNames() map[string]bool {
 	return live
 }
 
+// liveRecords marks, per index, the record a live session is writing: the newest under
+// its name, since an older one under a reused name is a dead seat's (COI-4105).
+func liveRecords(entries []ledgerEntry, live map[string]bool) []bool {
+	marked := make([]bool, len(entries))
+	newest := map[string]int{}
+	for index, entry := range entries {
+		newest[entry.Name] = index
+	}
+	for name, index := range newest {
+		marked[index] = live[name]
+	}
+	return marked
+}
+
 // findResumable picks the record a name or role slug means, among sessions that
-// are not live. A role slug takes its most recent record.
+// are not live. Either takes its most recent record.
 func findResumable(entries []ledgerEntry, live map[string]bool, target string) (ledgerEntry, error) {
-	var byRole []ledgerEntry
-	for _, entry := range entries {
-		if entry.Name == target {
-			if live[entry.Name] {
-				return ledgerEntry{}, withExit(exitUsage, fmt.Errorf("%s is live, so `treehouse attach %s` reaches it", target, target))
-			}
-			return entry, nil
-		}
-		if entry.Role == target && !live[entry.Name] {
+	var byName, byRole []ledgerEntry
+	for index, isLive := range liveRecords(entries, live) {
+		entry := entries[index]
+		switch {
+		case isLive:
+		case entry.Name == target:
+			byName = append(byName, entry)
+		case entry.Role == target:
 			byRole = append(byRole, entry)
 		}
+	}
+	if len(byName) > 0 {
+		return byName[len(byName)-1], nil
+	}
+	if live[target] {
+		return ledgerEntry{}, withExit(exitUsage, fmt.Errorf("%s is live, so `treehouse attach %s` reaches it", target, target))
 	}
 	if len(byRole) > 0 {
 		return byRole[len(byRole)-1], nil
@@ -174,8 +193,9 @@ func resumeCause(text string) string {
 
 func listResumable(out io.Writer, entries []ledgerEntry, live map[string]bool) error {
 	shown := 0
-	for _, entry := range entries {
-		if live[entry.Name] {
+	for index, isLive := range liveRecords(entries, live) {
+		entry := entries[index]
+		if isLive {
 			continue
 		}
 		state, note := "running when last seen", ""

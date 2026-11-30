@@ -122,6 +122,12 @@ export async function signChallenge(invoke: Invoke, challenge: string, prompt: s
   return parseSigned(await call(invoke, "sign", { challenge, prompt, label }));
 }
 
+/** Signs an approval's challenge. The plugin adds the approval prefix itself, so a page
+ * can never turn an unlock signature into an approval (COI-3960). */
+export async function signApproval(invoke: Invoke, challenge: string, prompt: string, label: string): Promise<Signed> {
+  return parseSigned(await call(invoke, "sign_approval", { challenge, prompt, label }));
+}
+
 /** A phone that can ask may enroll. One that cannot would only waste the code. */
 export function mayEnroll(status: KeyStatus): boolean {
   return status.biometric === "ready" || status.biometric === "invalidated";

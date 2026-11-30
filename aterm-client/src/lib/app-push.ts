@@ -3,6 +3,7 @@
 // commands and the broker's shapes: the aterm-client skill's android-push reference.
 import { BrokerError } from "./broker";
 import { askPermission, permissionOf, rememberAsked, type Core } from "./native-notify";
+import { parseChoice, type Choice } from "./approvals";
 
 /** Where the token goes: the broker's push app-register.v1 and app-unregister.v1. */
 export interface AppRegistrar {
@@ -15,6 +16,10 @@ export interface PushTap {
   kind: string;
   daemonId: string;
   session: string | null;
+  /** The push's tag, which names an approval (COI-3960). */
+  tag?: string;
+  /** Approve or Deny, when an approval's button was pressed rather than its body. */
+  choice?: Choice | null;
 }
 
 /** A failure already in words for the person. */
@@ -103,10 +108,10 @@ export async function reRegister(core: Core, registrar: AppRegistrar): Promise<b
 
 /** The plugin's tap, or null for anything that is not one. */
 export function parseTap(value: unknown): PushTap | null {
-  const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown } | null;
+  const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown; tag?: unknown; choice?: unknown } | null;
   if (!tap || typeof tap.daemon_id !== "string" || !tap.daemon_id) return null;
   const session = typeof tap.session === "string" && tap.session ? tap.session : null;
-  return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session };
+  return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session, ...(typeof tap.tag === "string" && tap.tag ? { tag: tap.tag } : {}), ...(parseChoice(tap.choice) ? { choice: parseChoice(tap.choice) } : {}) };
 }
 
 /** The tap that started or woke the app, once. */

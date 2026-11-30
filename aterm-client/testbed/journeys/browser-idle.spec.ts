@@ -1,7 +1,7 @@
 // COI-3823: Chromium casts only what repaints, so a still page sends no frames,
 // and an idle live page must never read as a stalled stream. COI-3825: a page that
 // leaves the daemon's probe unanswered does, and the strip clears when it answers.
-import { expect, SEATS, test, type Bed } from "../harness.ts";
+import { expect, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
 // A 4x4 JPEG, the shape of a real `browser_frame`'s data.
 const JPEG = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAEAAQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AK0ABP/Z";
@@ -12,10 +12,7 @@ async function openPage(bed: Bed) {
   await bed.page.clock.install();
   bed.mock.loadPage(SEATS.beetle.id, { url: "https://example.com/", title: "Example Domain" });
   await bed.openSeat(SEATS.beetle);
-  // A desktop opens this seat with its side panel shut. A phone always shows the strip.
-  const reveal = bed.page.getByRole("button", { name: "Side panel" });
-  if (await reveal.isVisible()) await reveal.click();
-  await bed.page.getByRole("tab", { name: /^Browser/ }).click();
+  await openSideTab(bed.page, "Browser");
   await expect.poll(() => bed.mock.browserCalls.some((call) => call.type === "browser_watch" && call.session === SEATS.beetle.id)).toBe(true);
   // Stamped with the page's clock, as Chromium stamps a frame with when it painted it.
   const timestamp = (await bed.page.evaluate(() => Date.now())) / 1000;

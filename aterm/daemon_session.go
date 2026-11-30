@@ -160,6 +160,8 @@ type ptySession struct {
 	context      *contextView
 	contextFile  contextSource
 	contextRetry time.Time
+	// limit is a codex seat's last turn stopped on its usage limit, read with context.
+	limit *limitReading
 	// lastReply is kept across rounds, and replySig is the transcript it was read at.
 	lastReply string
 	replySig  fileSig
@@ -174,6 +176,10 @@ type ptySession struct {
 	stateSince time.Time
 	// screenNow is the detector's finer reading, pushed when it flips. See detectScreen.
 	screenNow string
+	// notices and settings are what the harness shows its user beyond the transcript.
+	// See harness_state.go.
+	notices  noticeState
+	settings settingsState
 	// activity is the line a seat set with `treehouse activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
@@ -954,8 +960,10 @@ func (s *ptySession) sampleState(now time.Time) {
 		return
 	}
 	before, screenBefore := s.stateNow, s.screenNow
-	s.currentState(now, s.scr.text(), s.ready(now), now.Sub(s.lastOutput))
+	lines := s.scr.text()
+	s.currentState(now, lines, s.ready(now), now.Sub(s.lastOutput))
 	flipped := before != "" && (s.stateNow != before || s.screenNow != screenBefore)
+	flipped = s.observeScreen(lines, now) || flipped
 	s.mu.Unlock()
 	if flipped && s.d != nil {
 		s.d.pushSessions()
@@ -1241,11 +1249,14 @@ func (s *ptySession) view() sessionView {
 		Pending:      len(s.pending),
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,
+		Limit:        s.limit.view(now),
 		LastReply:    s.lastReply,
 		LastReplyAt:  repliedAt,
 		Ref:          sessionRef(s.name, s.started),
 		Activity:     s.activity,
 		ActivityAt:   activityAt,
+		Notices:      s.notices.view(),
+		Harness:      s.settings.view(),
 	}
 }
 

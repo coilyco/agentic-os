@@ -1,5 +1,7 @@
 import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openSeat, placeNow, selectHost } from "./app.svelte";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
+import { approvalIdOfTag } from "./approvals";
+import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
 import { askedBefore, askPermission, listenForTaps, nativeCore, permissionOf, rememberAsked, showNative } from "./native-notify";
 import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
@@ -209,6 +211,9 @@ export function settlePushTap(): void {
     if (host.status.kind === "online") selectHost(host);
     else app.selectedHostId = host.id;
   }
+  // An approval's push opens its prompt, with the button pressed on it if any (COI-3960).
+  const approval = tap.kind === "approval" ? approvalIdOfTag(tap.tag) : null;
+  if (approval) focusApproval(approval, tap.choice ?? null);
   // Not openSeatFromNotification: its Web Push host would win over the tapped machine.
   if (tap.session) {
     pending = { session: tap.session, until: null };

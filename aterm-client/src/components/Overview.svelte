@@ -9,6 +9,7 @@
   import { deadDetail } from "../lib/dead-seats";
   import { pageRows } from "../lib/artifact-pages";
   import { ageText } from "../lib/age";
+  import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { activityFlag } from "../lib/seat-activity";
@@ -53,6 +54,7 @@
   function trailing(session: Session, key: StateKey): string {
     if (session.state === "failed") return "launch failed";
     if (key === "needs") return askLineFor(session.id) ? "Answer" : "Open";
+    if (session.limit) return limitText(session.limit, now);
     if (key === "working") return since(session);
     const age = since(session);
     if (app.unseen[session.id]) return age ? `your turn ${age}` : "your turn";
@@ -116,7 +118,7 @@
                   <span class="line" data-stale={said.old !== ""}><span class="said">{said.text}</span>{#if said.old}<span class="old">{said.old}</span>{/if}</span>
                 {/if}
               </span>
-              <span class="act" data-act={key === "needs"}>{trailing(session, key)}</span>
+              <span class="act" data-act={key === "needs"} data-limited={key !== "needs" && session.state !== "failed" && !!session.limit}>{trailing(session, key)}</span>
             </button>
             {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />{/if}
           </li>
@@ -185,6 +187,7 @@
   .old { flex: none; color: var(--muted); }
   .act { flex: none; max-width: 40%; font-size: 13px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
   .act[data-act="true"] { color: var(--warn-text); font-weight: 700; }
+  .act[data-limited="true"] { color: var(--warn-text); white-space: nowrap; }
   /* At 320px the Close control goes under the row, as it does in the list. */
   /* On a phone the host and role rows follow straight on, so the list does not end in a hole. */
   @media (max-width: 720px) {

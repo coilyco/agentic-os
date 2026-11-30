@@ -1,7 +1,7 @@
 // COI-3820: the side panel has a visible close, Escape closes it on a desktop, a closed
 // panel stays closed for its seat across reloads, and the Browser tab can close its page.
 import type { Page } from "@playwright/test";
-import { expect, kindOf, reopenSeat, SEATS, test, type Bed } from "../harness.ts";
+import { expect, kindOf, openSideTab, reopenSeat, SEATS, test, type Bed } from "../harness.ts";
 
 test.beforeEach(({}, info) => test.skip(kindOf(info) === "landscape" || info.project.name === "desktop-1920", "320px and 1280px"));
 
@@ -32,8 +32,7 @@ test.describe("on a desktop", () => {
     await expect(toggle(bed.page), "focus goes back to the button that opens it").toBeFocused();
     await expect(toggle(bed.page)).toHaveAttribute("aria-expanded", "false");
 
-    await toggle(bed.page).click();
-    await bed.page.locator("#side-tab-messages").click();
+    await openSideTab(bed.page, "Messages");
     await bed.page.keyboard.press("Escape");
     await expect(panel(bed.page), "Escape closes it from the tab strip").toHaveCount(0);
   });
@@ -42,8 +41,7 @@ test.describe("on a desktop", () => {
     await at1280(bed);
     await bed.openSeat(SEATS.imp);
     const shell = bed.mock.addTerminal(SEATS.imp.id);
-    await toggle(bed.page).click();
-    await bed.page.locator("#side-tab-terminal").click();
+    await openSideTab(bed.page, "Terminal");
     await bed.page.locator(".pane .xterm").click();
     await bed.page.keyboard.press("Escape");
     await expect(panel(bed.page)).toBeVisible();
@@ -71,7 +69,7 @@ test.describe("on a phone", () => {
 
   test("the raised sheet has a visible close, and stays put away after a reload", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
-    await bed.page.locator("#side-tab-messages").click();
+    await openSideTab(bed.page, "Messages");
     await expect(panel(bed.page)).toHaveAttribute("data-open", "true");
     await expect(close(bed.page)).toBeVisible();
     const box = (await close(bed.page).boundingBox())!;
@@ -89,8 +87,7 @@ test.describe("closing the page", () => {
   test.use({ mockOptions: { browserClose: true } });
 
   async function browserTab(bed: Bed): Promise<void> {
-    if (kindOf(test.info()) === "desktop") await toggle(bed.page).click();
-    await bed.page.locator("#side-tab-browser").click();
+    await openSideTab(bed.page, "Browser");
   }
 
   test("a page the seat is driving asks once, and Keep it keeps it", async ({ bed }) => {
@@ -137,8 +134,7 @@ test("a host without browser-close offers no Close page", async ({ bed }) => {
   await at1280(bed);
   bed.mock.loadPage(SEATS.imp.id, { url: "https://example.com/cart", title: "Cart" });
   await bed.openSeat(SEATS.imp);
-  if (kindOf(test.info()) === "desktop") await toggle(bed.page).click();
-  await bed.page.locator("#side-tab-browser").click();
+  await openSideTab(bed.page, "Browser");
   await expect(bed.page.getByRole("button", { name: "Take control" })).toBeVisible();
   await expect(bed.page.getByRole("button", { name: "Close page" })).toHaveCount(0);
 });

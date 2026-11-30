@@ -499,3 +499,74 @@ describe("a captured multi-select with its free-text row and footer", () => {
     expect(found?.options.filter((option) => option.freeText)).toHaveLength(1);
   });
 });
+
+// Claude Code 2.1.332's AskUserQuestion with previews: a boxed preview of the highlighted
+// option shares the options' rows (COI-4044).
+describe("a question with previews", () => {
+  const shot = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-2.1.332-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+
+  it("reads the options off the left of the box, with the wrapped Recommended label kept", () => {
+    const found = detectChoice(shot("120-preview-q"));
+    expect(found).toMatchObject({ header: "Send in blip", question: "How should Send behave while a blip is in flight?", cursor: 1, cancellable: true, multi: false, notes: true });
+    expect(found?.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found?.options.map((option) => option.description)).toEqual(["", "", "", ""]);
+  });
+
+  it("gives the highlighted option the box's text and no other option any", () => {
+    const found = detectChoice(shot("120-preview-q"));
+    expect(found?.options.map((option) => option.preview)).toEqual([
+      undefined,
+      "[ Send ]  idle\n[ Send ]  blip in flight, dimmed\n[ Send ]  click ignored, no message\n[ Send ]  idle again after blip",
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("walks from the highlight to the pick, as the footer's arrows do", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysFor(found, 0)).toEqual(["\x1b[A", "\r"]);
+    expect(keysFor(found, 3)).toEqual(["\x1b[B\x1b[B", "\r"]);
+  });
+
+  it("keeps the preview on the list's option while the focus is on Chat about this", () => {
+    const found = detectChoice(shot("80-preview-chat-row"))!;
+    expect(found.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found.cursor).toBe(3);
+    expect(found.options[2]?.preview?.split("\n")).toEqual(["[ Send ]  (disabled)", "[blip: in flight ]", "  ...waiting...", "[ re-enables on finish ]", "[ no queue ]"]);
+    expect(keysFor(found, 0)).toEqual(["\x1b[A\x1b[A\x1b[A", "\r"]);
+  });
+
+  // Authored after a 44 column capture, whose own rows came out shifted (COI-4046).
+  it("joins wrapped labels and reads the wrapped notes line at a narrow terminal", () => {
+    const narrow = [
+      " ☐ Send in blip", "", "How should Send behave?", "",
+      "  1. Hold, then send     ┌────────┐",
+      "    (Recommended)        │ [ Send │",
+      "❯ 2. Keep refusing,      │  ]     │",
+      "    quieter              │ idle   │",
+      "  3. Disable Send        │ [ Sent │",
+      "    briefly              │  ✓ ]   │",
+      "                         │ done   │",
+      "                         └────────┘",
+      "",
+      "                         Notes: press n to",
+      "                                add notes",
+      "",
+      "────────────────────────────────────────────",
+      "  Chat about this",
+      "",
+      "Enter to select · ↑/↓ to navigate · n to add",
+      "notes · Esc to cancel",
+    ];
+    const found = detectChoice(narrow);
+    expect(found).toMatchObject({ header: "Send in blip", cursor: 1, notes: true, cancellable: true });
+    expect(found?.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found?.options[1]?.preview).toBe("[ Send\n ]\nidle\n[ Sent\n ✓ ]\ndone");
+  });
+
+  it("leaves a dialog with no box as it was, with no preview and no notes", () => {
+    const found = detectChoice(["Which?", "", "❯ 1. Black", "  2. Gold", "", "Enter to select · Esc to cancel"]);
+    expect(found?.notes).toBeUndefined();
+    expect(found?.options.every((option) => option.preview === undefined)).toBe(true);
+  });
+});

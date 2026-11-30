@@ -27,7 +27,7 @@ Kai found Treehouse exhausting on a spotty outdoor link (COI-3962). `just aterm-
 
 ## Journeys and what each records
 
-* **open-seat** - a cold page load to the seat's terminal on screen and the composer usable.
+* **open-seat** - a cold page load to the seat's terminal on screen and the composer usable. Its seconds step by the 0.25s poll and grow with host load, so compare clean links on `first_output_s` (the first terminal output frame) beside `load_1m`. `timeline` lists every request, socket and frame in order.
 * **read-transcript** - the seat's transcript showing its seeded reply.
 * **send-text, send-image-and-words, send-image-only** - from Send to the seat's received log, then to the pending entry settling. Lost, duplicated, and every false state the entry showed for a message the seat had taken (`queued`, `unsent`).
 * **answer-card** - the card on screen, then the pick in the seat's log. Lost or duplicated picks.

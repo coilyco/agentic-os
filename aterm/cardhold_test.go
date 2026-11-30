@@ -77,7 +77,7 @@ func TestAMessageStaysHeldThroughACardRepaintGap(t *testing.T) {
 }
 
 // Claude Code 2.1.293 screens read off a PTY on 2026-10-08, one per AskUserQuestion page,
-// plus an idle control (idle-*). Recapture after a Claude Code upgrade.
+// plus an idle control (idle-*), and 2.1.332's previews (q-preview*). Recapture on bump.
 const claudeScreens = "testdata/claude-screens"
 
 func recordedScreens(t *testing.T) map[string]string {

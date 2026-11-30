@@ -11,6 +11,8 @@ export interface ChoiceOption {
   checked?: boolean;
   /** The number the harness printed before the label. Typing it addresses the row. */
   number?: number;
+  /** The text of the preview box beside the list, on the option it shows (COI-4044). */
+  preview?: string;
 }
 
 export interface Choice {
@@ -25,6 +27,8 @@ export interface Choice {
   hidden?: number;
   /** The screen asks nothing and waits on Enter, so the card is one Continue button. */
   waiting?: boolean;
+  /** The dialog takes a note on `n`, which a question with previews offers. */
+  notes?: boolean;
 }
 
 const CURSOR = "❯";
@@ -71,11 +75,56 @@ function detectContinue(lines: readonly string[]): Choice | null {
   return { header: "", question: text.trim(), options: [{ label: "Continue", description: "", freeText: false }], cursor: 0, cancellable: false, multi: false, waiting: true };
 }
 
+// A question with previews draws a box beside its options, on their rows (COI-4044).
+const BOX_TOP = /┌─+┐\s*$/;
+const NOTES = /\bn to add notes\b/i;
+
+interface PreviewPane {
+  /** The screen with the box and the notes line taken out, so the list reads as usual. */
+  lines: string[];
+  /** For each of those rows, its row on the screen. */
+  origin: number[];
+  /** The screen row of the option the box shows, or -1. */
+  shown: number;
+  text: string;
+  notes: boolean;
+}
+
+// The last box opening on an option's row, closed by a └ at its column below.
+function previewPane(lines: readonly string[]): PreviewPane | null {
+  const top = lines.findLastIndex((line) => {
+    const at = line.search(BOX_TOP);
+    return at > 0 && line.slice(0, at).trim() !== "";
+  });
+  if (top === -1) return null;
+  const column = lines[top]!.search(BOX_TOP);
+  const bottom = lines.findIndex((line, at) => at > top && line[column] === "└");
+  if (bottom === -1) return null;
+  const inside = lines.slice(top + 1, bottom).map((line) => line.slice(column + 1).replace(/│\s*$/, "").replace(/^ /, "").trimEnd());
+  let after = bottom + 1;
+  // Under the box: blanks and the notes line, at the box's column.
+  while (after < lines.length && (lines[after]!.trim() === "" || lines[after]!.search(/\S/) >= column)) after++;
+  const kept: string[] = [];
+  const origin: number[] = [];
+  lines.forEach((line, at) => {
+    const left = at >= top && at < after ? line.slice(0, column).trimEnd() : line;
+    if (at >= top && at < after && left.trim() === "") return;
+    kept.push(left);
+    origin.push(at);
+  });
+  const shown = lines.findIndex((line, at) => at >= top && at < bottom && line.trimStart().startsWith(CURSOR));
+  // A narrow terminal wraps the notes line and the footer, so they are read joined.
+  const notes = NOTES.test(lines.slice(bottom).join(" ").replace(/\s+/g, " "));
+  return { lines: kept, origin, shown, text: inside.join("\n").replace(/\n+$/, ""), notes };
+}
+
 /** The last select menu on screen, or null when none is showing. */
 export function detectChoice(screen: readonly string[]): Choice | null {
-  const lines = screen.map(strip);
-  const waiting = detectContinue(lines);
+  const stripped = screen.map(strip);
+  const waiting = detectContinue(stripped);
   if (waiting) return waiting;
+  const pane = previewPane(stripped);
+  const lines = pane ? pane.lines : stripped;
   let cursorRow = lines.findLastIndex((line) => line.trimStart().startsWith(CURSOR));
   let column = cursorRow === -1 ? -1 : lines[cursorRow]!.indexOf(CURSOR);
   // A dialog taller than the screen loses its top, highlight included.
@@ -109,12 +158,15 @@ export function detectChoice(screen: readonly string[]): Choice | null {
       const box = CHECKBOX.exec(numbered);
       const text = box ? numbered.slice(box[0].length) : numbered;
       const printed = /^(\d+)\./.exec(label);
-      options.push({ label: text, description: "", freeText: FREE_TEXT.test(text), ...(box ? { checked: box[1] !== " " } : {}), ...(printed ? { number: Number(printed[1]) } : {}) });
+      const preview = pane && pane.origin[row] === pane.shown ? { preview: pane.text } : {};
+      options.push({ label: text, description: "", freeText: FREE_TEXT.test(text), ...(box ? { checked: box[1] !== " " } : {}), ...(printed ? { number: Number(printed[1]) } : {}), ...preview });
     } else if (RULE.test(line) && optionAt(lines[row + 1] ?? "") !== null) {
       continue;
     } else if (options.length && isDescription(line, column)) {
       const last = options[options.length - 1]!;
-      last.description = `${last.description} ${line.trim()}`.trim();
+      // Beside a preview box the list is narrow, and a deeper row is the label wrapping.
+      if (pane) last.label = `${last.label} ${line.trim()}`;
+      else last.description = `${last.description} ${line.trim()}`.trim();
     } else {
       break;
     }
@@ -139,7 +191,7 @@ export function detectChoice(screen: readonly string[]): Choice | null {
   const header = chipped ? first.replace(CHIP, "") : "";
   const question = (chipped || tabbed ? rest : [first ?? "", ...rest]).join("\n\n").trim();
   const multi = options.some((option) => option.checked !== undefined);
-  return { header, question, options, cursor, cancellable: /Esc to/.test(footerText), multi };
+  return { header, question, options, cursor, cancellable: /Esc to/.test(footerText), multi, ...(pane?.notes ? { notes: true } : {}) };
 }
 
 // With no highlight row, the last numbered row above the footer anchors the options.

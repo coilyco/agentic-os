@@ -47,6 +47,7 @@ DROPS = {"outage-10": 10, "outage-30": 30, "outage-60": 60, "switch": 0, "switch
 # Same LAN, clean link: the phone stops reading for a few seconds (Wi-Fi power save, a
 # screen-off moment) while a busy seat streams to it (COI-3981).
 STALLS = {"lan-stall-3": 3, "lan-stall-6": 6, "lan-stall-12": 12}
+QUIET_LINE_S = 30
 # A working seat redraws constantly. Bytes a second the Busy seat prints.
 BUSY_BPS = 100_000
 # A clean link left alone, watched for any moment the page reads as not connected.
@@ -166,6 +167,10 @@ class Rig:
                                    "cwd": str(self.dir), "rows": 30, "cols": 100, "env": seat_env})
             if reply.get("type") != "spawned":
                 raise SystemExit(f"spawning {name} failed: {reply}")
+        # Idle seats spawned together cross the daemon's 30s quiet line together (#574),
+        # one delta naming all of them. Wait it out so no journey is charged for it.
+        if self.idle_seats:
+            time.sleep(QUIET_LINE_S + 2)
 
     @staticmethod
     def seed(path: Path, seat: SeatSpec) -> None:
@@ -371,7 +376,11 @@ class Journeys:
             return self.record("open-seat", False, None, mark, b0, why=str(err).splitlines()[0], timeline=self.wire.timeline_since(t0)).ok
         elapsed = time.monotonic() - t0
         self.watch_false_unsent()
-        return self.record("open-seat", took is not None and usable is not None, elapsed, mark, b0, seat_text=took is not None, usable=usable is not None, timeline=self.wire.timeline_since(t0)).ok
+        # The seconds above step by the 0.25s poll and swell with host load, so a clean
+        # link is compared on the first output frame, with the load beside it.
+        output = next((at - t0 for at, what in self.wire.timeline if at >= t0 and what.endswith("<- output")), None)
+        detail = dict(first_output_s=None if output is None else round(output, 2), load_1m=round(os.getloadavg()[0], 1))
+        return self.record("open-seat", took is not None and usable is not None, elapsed, mark, b0, seat_text=took is not None, usable=usable is not None, timeline=self.wire.timeline_since(t0), **detail).ok
 
     def read_transcript(self) -> None:
         mark, b0, t0 = self.begin()

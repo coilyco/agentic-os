@@ -15,21 +15,17 @@ test("type to a seat with the keyboard up", async ({ bed }, info) => {
   await expect.poll(() => bed.mock.boxOf(SEATS.imp.id)!.rows).not.toBe(before);
   // A late font or a slow frame can resize once more, so the shot waits for a long quiet.
   await expect.poll(() => bed.mock.idleMs(), { timeout: 15000 }).toBeGreaterThan(1500);
-  // The tab strip stays put mid-draft, above the keyboard, one tap from the side panel.
+  // No strip under the composer since COI-4088. The sidebar button stays a tap away.
   await composer.focus();
-  const tab = bed.page.getByRole("tab", { name: "Messages" });
-  await expect(tab, "the tab strip stays while the composer has focus").toBeVisible();
-  const strip = (await tab.boundingBox())!;
-  expect(strip.y + strip.height, "the strip sits above the keyboard's edge").toBeLessThanOrEqual(size.height - keyboard);
+  await expect(bed.page.getByRole("tab", { name: "Messages" }), "no tab strip under the composer").toBeHidden();
+  await expect(bed.page.locator("#side-toggle"), "the sidebar button stays while the composer has focus").toBeVisible();
   await bed.step("keyboard-up");
   await composer.fill("run the gate again and tell me what changed");
   await bed.step("typed");
   const box = (await composer.boundingBox())!;
   expect(box.y + box.height, "the composer sits below the keyboard's edge").toBeLessThanOrEqual(size.height - keyboard);
-  // The strip is fixed to the window, so a seat taller than it slid the composer under.
-  const sheet = (await bed.page.locator("aside.panel").boundingBox())!;
-  expect(box.y + box.height, "the composer sits above the tab strip").toBeLessThanOrEqual(sheet.y);
-  expect(sheet.y + sheet.height, "the keyboard covers the gesture bar, so the strip keeps no gap above it").toBe(size.height - keyboard);
+  // The keyboard covers the gesture bar, so the composer keeps no gap above it.
+  expect(size.height - keyboard - (box.y + box.height), "the composer sits at the keyboard's edge").toBeLessThanOrEqual(24);
   const terminal = (await bed.screen().boundingBox())!;
   expect(terminal.height, "pixels of the seat's text left above the composer").toBeGreaterThanOrEqual(120);
   // On touch the return key is a newline (COI-3514), so Send sends.
