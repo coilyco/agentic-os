@@ -1,6 +1,7 @@
 // Which hop between this page and a daemon broke, from what a page can observe.
 // A page sees no DNS, route or TLS of its own, so most hops are read from which
 // request failed and how. references/reach.md says what is seen and what is not.
+import { LOOPBACK_DAEMON } from "./daemon-host";
 import { askReach, daemonPage, type Io, type Reach } from "./reach";
 
 export type HopId = "resolve" | "route" | "tls" | "http" | "socket" | "admit";
@@ -104,11 +105,56 @@ export function probeSocket(address: string, io: SocketIo): Promise<Socket> {
   });
 }
 
+/** This device's tailnet per its own daemon. `unknown` when none answers. */
+export type Tailnet = "up" | "down" | "unknown";
+
+const TAILNET_FEATURE = "tailnet-state";
+// Loopback answers or refuses at once, so this adds little to a failed check.
+const LOCAL_TIMEOUT_MS = 1500;
+
+/** Reads the tailnet off this device's loopback daemon welcome. Never throws. */
+export function askLocalTailnet(io: SocketIo, address = LOOPBACK_DAEMON): Promise<Tailnet> {
+  return new Promise((resolve) => {
+    let socket: WebSocket;
+    const done = (state: Tailnet): void => {
+      clearTimeout(timer);
+      try {
+        socket.close();
+      } catch {
+        // Already closed.
+      }
+      resolve(state);
+    };
+    const timer = setTimeout(() => done("unknown"), io.timeoutMs);
+    try {
+      socket = io.open(address);
+    } catch {
+      clearTimeout(timer);
+      resolve("unknown");
+      return;
+    }
+    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "tailnet-check" })));
+    socket.addEventListener("message", (event) => {
+      try {
+        const frame = JSON.parse(String(event.data)) as { type?: string; features?: string[]; tailnet?: string };
+        if (frame.type !== "welcome") return;
+        const said = frame.features?.includes(TAILNET_FEATURE) ? frame.tailnet : undefined;
+        done(said === "up" || said === "down" ? said : "unknown");
+      } catch {
+        done("unknown");
+      }
+    });
+    socket.addEventListener("close", () => done("unknown"));
+  });
+}
+
 interface Seams {
   reach: Io;
   socket: SocketIo;
   /** The page's own scheme and host, for the one failure it knows before asking. */
   here: { protocol: string; hostname: string };
+  /** This device's tailnet, asked only after a remote host's request failed. */
+  tailnet: () => Promise<Tailnet>;
 }
 
 function withDefaults(seams: Partial<Seams>, timeoutMs: number): Seams {
@@ -116,6 +162,7 @@ function withDefaults(seams: Partial<Seams>, timeoutMs: number): Seams {
     reach: seams.reach ?? { ask: (url, init) => fetch(url, init), timeoutMs, now: () => performance.now() },
     socket: seams.socket ?? { open: (url) => new WebSocket(url), timeoutMs, now: () => performance.now() },
     here: seams.here ?? { protocol: location.protocol, hostname: location.hostname },
+    tailnet: seams.tailnet ?? (() => askLocalTailnet({ open: (url) => new WebSocket(url), timeoutMs: LOCAL_TIMEOUT_MS, now: () => performance.now() })),
   };
 }
 
@@ -219,7 +266,7 @@ export async function checkHops(address: string, seams: Partial<Seams> = {}, tim
   const started = io.reach.now();
   const hops = blank();
   const page = daemonPage(address);
-  const done = (): HopReport => ({ address, checkedAt: new Date().toISOString(), ms: Math.round(io.reach.now() - started), hops, verdict: verdict(hops), page: page?.toString() ?? null });
+  const done = (said = verdict(hops)): HopReport => ({ address, checkedAt: new Date().toISOString(), ms: Math.round(io.reach.now() - started), hops, verdict: said, page: page?.toString() ?? null });
 
   if (!page) {
     set(hops, "resolve", "fail", "seen", `${address} is not a websocket address.`, "The host address has to start with wss:// or ws://, so remove it and add the host again.");
@@ -233,6 +280,11 @@ export async function checkHops(address: string, seams: Partial<Seams> = {}, tim
   }
 
   const reach = await askReach(page, io.reach);
+  // This device's own daemon can say what no page sees: Tailscale is off here (COI-4099).
+  if ((reach.kind === "failed" || reach.kind === "silent") && !loopback && (await io.tailnet()) === "down") {
+    set(hops, "resolve", "fail", "seen", "This device's own Treehouse daemon reads Tailscale as off.", "Tailscale is off on this device, so no tailnet name resolves. Turn Tailscale on.");
+    return done("Tailscale is off on this device. Turn it on, then check again.");
+  }
   const answered = fromReach(hops, reach, timeoutMs);
   // An unreadable answer still gets the socket, which says more than the refusal.
   if (answered) {
