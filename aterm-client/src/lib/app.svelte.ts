@@ -30,7 +30,7 @@ import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles";
 import { groupSeats } from "./overview";
-import { hostRunning, orderSessions } from "./sessions";
+import { hostRunning, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
 import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
@@ -515,13 +515,20 @@ async function recheckHost(host: Host): Promise<boolean> {
   return true;
 }
 
+// A host not attached is counted by its probe, which goes stale as seats start and end,
+// so each one is asked again while the page is open (COI-4112, discovery.md).
+const COUNT_REFRESH_MS = 15_000;
+let counting = false;
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const wake = () => {
     if (document.visibilityState === "visible") for (const recheck of rechecks.values()) recheck.wake();
+    void refreshCounts();
   };
   window.addEventListener("online", wake);
   window.addEventListener("focus", wake);
   document.addEventListener("visibilitychange", wake);
+  setInterval(() => void refreshCounts(), COUNT_REFRESH_MS);
 }
 
 const FOUND_REFRESH_MS = 60_000;
@@ -650,10 +657,17 @@ export function selectHost(host: Host): void {
   app.pageToShow = null;
   app.signingIn = {};
   if (host.status.kind !== "online" || app.attachedHostId === host.id) return;
+  keepCount();
   resetAttached();
   // DEV first, so a production build folds the branch away and ships no mock.
   const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined);
   attach(host, connection);
+}
+
+/** The host being left keeps the count it last showed live (COI-4112). */
+function keepCount(): void {
+  const left = app.hosts.find((each) => each.id === app.attachedHostId);
+  if (left?.status.kind === "online") left.status = { kind: "online", sessionCount: splitSessions(app.sessions).running.length };
 }
 
 /** Drops the attached host's state, so the next screen starts clean. */
@@ -1721,3 +1735,25 @@ export function unlockAgain(): void {
 setInterval(() => {
   if (document.visibilityState === "visible" && app.accounts.status === "signed-in") void refreshBrokered();
 }, BROKERED_REFRESH_MS);
+
+/** Asks each online host that is not attached for its count again. */
+export async function refreshCounts(): Promise<void> {
+  if (counting || (typeof document !== "undefined" && document.visibilityState !== "visible")) return;
+  counting = true;
+  const others = app.hosts.filter((host) => host.kind === "daemon" && !host.brokered && host.status.kind === "online" && host.id !== app.attachedHostId);
+  try {
+    await Promise.all(
+      others.map(async (host) => {
+        try {
+          const count = await probe(host.dial ?? host.address);
+          if (host.status.kind === "online" && host.id !== app.attachedHostId) host.status = { kind: "online", sessionCount: count };
+        } catch {
+          // Gone quiet since it last answered, so the usual check says so.
+          if (host.status.kind === "online" && host.id !== app.attachedHostId) void checkHost(host);
+        }
+      }),
+    );
+  } finally {
+    counting = false;
+  }
+}
