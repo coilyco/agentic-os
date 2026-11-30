@@ -234,6 +234,7 @@
     <span class="text">
       <span class="name-row">
         <span class="name">{session.identity}</span>
+        {#if session.notices?.length}<span class="notice-badge" aria-hidden="true">⚠ {session.notices.length}</span>{/if}
         <Origin origin={session.origin} />
         <span class="harness mono">{session.seat}</span>
         {#if code}<span class="code-inline mono">{code}</span>{/if}
@@ -507,6 +508,7 @@
   .activity[data-stale="true"] .line { color: var(--muted); }
   .degraded { font-size: 12px; color: var(--warn-text); }
   .degraded::before { content: "! "; font-weight: 700; color: var(--warn); }
+  .notice-badge { flex: none; font: 700 11px/16px var(--font-body); padding: 0 6px; border-radius: 8px; background: var(--warn-fill); color: var(--warn-text); }
   .warn-badge {
     position: absolute; bottom: -4px; right: -4px; z-index: 2; width: 16px; height: 16px;
     border-radius: 8px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);

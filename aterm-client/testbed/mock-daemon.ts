@@ -14,7 +14,7 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 const DIST = process.env.ATERM_TESTBED_DIST ?? join(HERE, "..", "dist");
 const ROSTER = join(HERE, "..", "src", "lib", "fixtures", "roster.json");
 /** What the real daemon offers on a loopback page, so the client takes its real paths. */
-const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify"];
+const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify", "notices"];
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -63,6 +63,8 @@ export interface SessionSpec {
   background?: number;
   /** The daemon refuses a close with this text, as it does for a held draft. */
   refuse_close?: string;
+  /** Harness warnings the daemon read off the seat's screen, COI-4107. */
+  notices?: { text: string; since: string }[];
   /** Which scene draws it: a name from scenes.ts. */
   scene: string;
 }
@@ -101,6 +103,8 @@ export interface Mock {
   reopens: string[];
   /** Every `reload` target, COI-3787. */
   reloads: string[];
+  /** Every `dismiss_notice`, as session and text, COI-4116. */
+  noticeDismissals: { session: string; text: string }[];
   /** Every `approval_answer` the client sent (COI-3960). */
   approvalAnswers: { approval_id: string; approve: boolean; key_id?: string; signature?: string; credential?: unknown }[];
   /** Opens an approval, as a seat asking for a guarded action would. */
@@ -261,7 +265,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], noticeDismissals: [] as Mock["noticeDismissals"], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -712,6 +716,18 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           broadcast({ type: "approvals", approvals: [...approvals.values()] });
           return;
         }
+        case "dismiss_notice": {
+          // As the daemon does: close the warning, push the roster, then answer.
+          const name = String(frame.session), text = String(frame.text ?? "");
+          mock.noticeDismissals.push({ session: name, text });
+          const seat = live.get(name);
+          if (!seat) return void send(socket, { type: "error", id: frame.id, error: `no live session named ${name}` });
+          const left = (seat.spec.notices ?? []).filter((notice) => text !== "" && notice.text !== text);
+          seat.spec = { ...seat.spec, notices: left.length ? left : undefined };
+          broadcast(sessionsFrame());
+          send(socket, { type: "notice_dismissed", id: frame.id, session: name });
+          return;
+        }
         case "reopen": {
           const target = String(frame.target);
           mock.reopens.push(target);
@@ -768,6 +784,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     forced: mock.forced,
     reopens: mock.reopens,
     reloads: mock.reloads,
+    noticeDismissals: mock.noticeDismissals,
     approvalAnswers: mock.approvalAnswers,
     browserCalls: mock.browserCalls,
     pushCalls: mock.pushCalls,

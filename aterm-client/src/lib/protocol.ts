@@ -104,9 +104,25 @@ export interface Session {
   origin?: "window" | "headless";
   /** Background tasks the seat has running. Absent from a daemon without the field. */
   background?: number;
+  /** Warnings its harness printed, open until dismissed or cleared (COI-4107). */
+  notices?: HarnessNotice[];
+  /** Its permission mode, model and effort. A missing one reads unknown (COI-4108). */
+  harness?: HarnessSettings;
   /** Names this session and not its name, which is reused. Close takes `name@ref`. */
   ref?: string;
   failure?: string;
+}
+
+/** One warning a harness printed, and when the daemon first saw it, in ms. */
+export interface HarnessNotice {
+  text: string;
+  since: number;
+}
+
+export interface HarnessSettings {
+  mode?: string;
+  model?: string;
+  effort?: string;
 }
 
 export type LaunchState = "starting" | "started" | "failed";
@@ -234,6 +250,9 @@ export type HostEvent =
   // A dead seat taken off the list for good, or refused (COI-4008).
   | { type: "seat_dismissed"; session: string }
   | { type: "seat_dismiss_refused"; session: string; text: string }
+  // A harness warning closed, or the refusal in the daemon's words (COI-4116).
+  | { type: "notice_dismissed"; session: string; notice: string }
+  | { type: "notice_dismiss_refused"; session: string; notice: string; text: string }
   // A reload asked for, done, or refused, in the daemon's words (COI-3787).
   | { type: "seat_reload"; session: string; state: ReloadState; text: string }
   | { type: "launch"; role: string; state: LaunchState; text: string }
@@ -450,6 +469,10 @@ export interface HostConnection {
   readonly canDismiss?: boolean;
   /** Takes a dead seat off the Dead list. `aterm resume` can still resume it. */
   dismissSeat?(session: string, ref: string): void;
+  /** The daemon answers `dismiss_notice`, COI-4107. */
+  readonly canDismissNotice?: boolean;
+  /** Closes one of a seat's harness warnings. The next sessions push drops it. */
+  dismissNotice?(session: string, notice: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */
   reloadSeat?(session: string, ref: string): void;
   attach(sessionId: string, rows: number, cols: number): void;

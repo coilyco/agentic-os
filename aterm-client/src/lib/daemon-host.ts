@@ -5,6 +5,7 @@ import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
 import { ScreenTails } from "./screen-tail";
 import { toActivity } from "./seat-activity";
+import { toHarness, toNotices } from "./harness-state";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
 import { parseFrom } from "./messages";
@@ -133,6 +134,8 @@ interface SessionView {
   ref?: string;
   origin?: string;
   background?: number;
+  notices?: { text: string; since: string }[];
+  harness?: { mode?: string; model?: string; effort?: string };
   /** The seat's own line about what it is doing, and when (RFC 3339). */
   activity?: string;
   activity_at?: string;
@@ -458,6 +461,8 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(SCREEN_STATES.includes(view.state as never) ? { screen: view.state as NonNullable<Session["screen"]> } : {}),
     ...(view.tui !== undefined && TUI_STATES.includes(view.tui) ? { tui: view.tui as TuiState } : {}),
     ...(typeof view.background === "number" ? { background: view.background } : {}),
+    ...(Array.isArray(view.notices) && view.notices.length ? { notices: toNotices(view.notices) } : {}),
+    ...(view.harness ? { harness: toHarness(view.harness) } : {}),
     ...(view.ref ? { ref: view.ref } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
@@ -539,6 +544,7 @@ export class DaemonHost implements HostConnection {
   private pinWrites = new Map<string, "pin" | "merge">();
   private reopens = new Map<string, string>();
   private dismisses = new Map<string, string>();
+  private noticeDismisses = new Map<string, { session: string; notice: string }>();
   private reloads = new Map<string, string>();
   private features = new Set<string>();
   private calls = new Map<string, { resolve: (reply: Frame) => void; reject: (error: Error) => void }>();
@@ -703,6 +709,7 @@ export class DaemonHost implements HostConnection {
     this.closes.clear();
     this.reopens.clear();
     this.dismisses.clear();
+    this.noticeDismisses.clear();
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
@@ -1239,6 +1246,14 @@ export class DaemonHost implements HostConnection {
     return this.features.has("reopen");
   }
 
+  dismissNotice(session: string, notice: string): void {
+    this.noticeDismisses.set(this.request({ type: "dismiss_notice", session, text: notice }), { session, notice });
+  }
+
+  get canDismissNotice(): boolean {
+    return this.features.has("notices");
+  }
+
   dismissSeat(session: string, ref: string): void {
     this.dismisses.set(this.request({ type: "dismiss", target: `${session}@${ref}` }), session);
   }
@@ -1669,6 +1684,14 @@ export class DaemonHost implements HostConnection {
         }
         return;
       }
+      case "notice_dismissed": {
+        const asked = frame.id ? this.noticeDismisses.get(frame.id) : undefined;
+        if (asked && frame.id) {
+          this.noticeDismisses.delete(frame.id);
+          this.emit({ type: "notice_dismissed", ...asked });
+        }
+        return;
+      }
       case "dismissed": {
         const seat = frame.id ? this.dismisses.get(frame.id) : undefined;
         if (seat !== undefined && frame.id) {
@@ -1706,6 +1729,12 @@ export class DaemonHost implements HostConnection {
         if (reopening !== undefined && frame.id) {
           this.reopens.delete(frame.id);
           this.emit({ type: "seat_reopen_refused", session: reopening, text: refused ? typingNotice(refused) : `Not reopened. ${frame.error ?? "The daemon would not reopen it."}` });
+          return;
+        }
+        const noticeAsked = frame.id ? this.noticeDismisses.get(frame.id) : undefined;
+        if (noticeAsked && frame.id) {
+          this.noticeDismisses.delete(frame.id);
+          this.emit({ type: "notice_dismiss_refused", ...noticeAsked, text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not close that warning."}` });
           return;
         }
         const dismissing = frame.id ? this.dismisses.get(frame.id) : undefined;
