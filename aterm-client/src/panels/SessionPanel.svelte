@@ -49,6 +49,7 @@
   import { wantsFind } from "../lib/terminal-extras";
   import { wantsTranscriptFind } from "../lib/transcript-search";
   import { searchJump } from "../lib/search-jump.svelte";
+  import SeatNotices from "../components/SeatNotices.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
   // On a phone the switcher bar names the seat, so the header keeps only a heading for screen readers.
@@ -598,6 +599,7 @@
     {#if session.degraded.length}
       <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
     {/if}
+    <SeatNotices {session} />
   </header>
   <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
     <div class="work">
