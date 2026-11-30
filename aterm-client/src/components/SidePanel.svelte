@@ -11,7 +11,8 @@
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { app, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
   import type { PeerMessage, Session } from "../lib/protocol";
-  import { escapeAnswered, escapeHides, openAfterPick } from "../lib/sheet";
+  import { escapeAnswered, escapeHides } from "../lib/sheet";
+  import { focusSidebarButton } from "../lib/seat-sidebar.svelte";
   import type { SideTab } from "../lib/side-tab";
   import { terminalFor } from "../lib/terminals";
   import { tablistKeys } from "../lib/tabs";
@@ -31,6 +32,7 @@
     focusPage = null,
     onpopout,
     question,
+    settings,
   }: {
     session: Session;
     messages: PeerMessage[];
@@ -54,6 +56,8 @@
     onpopout?: (id: string) => void;
     /** A seat's question, pinned above the tab content so a file stays in view under it (COI-3865). */
     question?: Snippet;
+    /** The seat's own settings, above everything else in it (COI-4088). */
+    settings?: Snippet;
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
@@ -67,12 +71,11 @@
   });
 
   function pick(id: SideTab): void {
-    open = openAfterPick(narrow, open, tab, id);
     tab = id;
     onpick?.(id);
   }
 
-  // A phone on its side has no strip: the panel is out of sight until one small button raises it.
+  // A phone on its side lays the panel beside the rail rather than under the bar.
   const reading = $derived(layout.reading && narrow);
 
   // The strip folds into one menu button when its tabs would overflow, and opens again when they fit (COI-3865).
@@ -84,19 +87,14 @@
 
   function hide(): void {
     open = false;
-    void tick().then(() => document.getElementById(reading ? "side-reveal" : switchId())?.focus());
-  }
-
-  function reveal(): void {
-    open = true;
-    void tick().then(() => document.getElementById(switchId())?.focus());
+    void tick().then(focusSidebarButton);
   }
 
   function escape(event: KeyboardEvent): void {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     // A question that cannot be cancelled keeps its Escape, and the panel stays.
     if ((event.target as HTMLElement).closest(".question")) return;
-    const inStrip = (event.target as HTMLElement).closest(".head") !== null;
+    const inStrip = (event.target as HTMLElement).closest(".head, .settings") !== null;
     if (!narrow && onclose && escapeAnswered(tab, inStrip)) {
       event.preventDefault();
       onclose();
@@ -194,13 +192,9 @@
   aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
   onkeydown={escape}
 >
+  {#if settings}{@render settings()}{/if}
   {#if question}
     <div class="question">{@render question()}</div>
-  {/if}
-  {#if reading && !open}
-    <button type="button" id="side-reveal" class="reveal" aria-label={`Open the side panel, ${messages.length} messages`} aria-controls="side-panel" aria-expanded="false" onclick={reveal}>
-      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M10 3v10" stroke="currentColor" stroke-width="1.5" /></svg>
-    </button>
   {/if}
   <div class="head" bind:this={headEl}>
     <div class="tabs measure" bind:this={measureEl} aria-hidden="true">
@@ -218,7 +212,7 @@
         </button>
         {#if menuOpen}
           <!-- svelte-ignore a11y_interactive_supports_focus -->
-          <div id="side-menu" class="menu" role="menu" aria-label="Side panel views" data-up={narrow && !open} onkeydown={menuKeys}>
+          <div id="side-menu" class="menu" role="menu" aria-label="Side panel views" onkeydown={menuKeys}>
             {#each tabs as each (each.id)}
               <button type="button" role="menuitemradio" id={`side-item-${each.id}`} aria-checked={tab === each.id} tabindex="-1" onclick={() => choose(each.id)}>
                 <span>{each.label}</span>
@@ -287,7 +281,6 @@
   .switch-button { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid var(--brand); background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .switch-button:focus-visible, .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .menu { position: absolute; z-index: 8; top: calc(100% + 4px); left: 8px; min-width: 200px; max-width: calc(100% - 16px); padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
-  .menu[data-up="true"] { top: auto; bottom: calc(100% + 4px); }
   .menu button { min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--text-soft); font: 600 15px var(--font-display); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
   .menu button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
   .menu button[aria-checked="true"] { color: var(--text); box-shadow: inset 3px 0 0 var(--brand); }
@@ -316,23 +309,15 @@
   @media (max-width: 360px) {
     [role="tab"], .tab-copy { padding: 0 5px; font-size: 13px; }
   }
-  /* A bottom sheet over the seat's terminal. Its tab strip always shows, and SessionPanel keeps that strip's height clear of the composer.
-     Fixed to the window, since the shell's own sidebar and header can leave the page body too short to read a sheet in.
-     The strip stays even with nothing to show: it is the only way to reach Messages, Views, Browser and Terminal. Its tabs are the full 44px strip, so the touch target is the strip. */
+  /* Below the split the sidebar is a sheet over the seat, out of sight until the one button at the top right raises it (COI-4088).
+     Fixed to the window, since the shell's own sidebar and header can leave the page body too short to read a sheet in. */
   @media (max-width: 1000px) {
     .tabs, .switch { padding: 0; }
     [role="tab"], .switch-button { min-height: 44px; }
-    .panel { position: fixed; left: var(--safe-left); right: var(--safe-right); bottom: 0; z-index: 5; height: var(--strip); border-left: none; border-top: 1px solid var(--line); background: var(--ground); }
-    .head { height: calc(var(--strip) - var(--bottom-clear)); flex: none; }
-    .panel[data-open="false"] .content { display: none; }
-    .panel[data-open="true"] { top: var(--sheet-top, 72px); height: auto; padding-bottom: var(--bottom-clear); }
-    /* Reading mode, a phone on its side: no strip. One 44px button, inside the safe-area insets, raises the panel over the whole terminal beside the 52px rail, only while open (COI-3741). */
-    .panel[data-reading="true"] { left: auto; right: 0; top: 0; bottom: 0; height: auto; width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; background: transparent; }
-    .panel[data-reading="true"][data-open="false"] { width: 0; padding: 0; }
-    .panel[data-reading="true"][data-open="false"] .head { display: none; }
-    .panel[data-reading="true"][data-open="true"] { height: auto; border-left: 1px solid var(--line); background: var(--ground); }
-    .panel[data-reading="true"][data-open="true"] .head { height: 44px; }
-    .panel[data-reading="true"] .reveal { position: fixed; display: grid; place-items: center; top: max(4px, var(--top-clear)); right: max(4px, var(--safe-right)); width: 44px; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--control-line); background: color-mix(in srgb, var(--ground) 82%, transparent); color: var(--text); }
-    .reveal:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .panel { position: fixed; left: var(--safe-left); right: var(--safe-right); top: var(--sheet-top, 72px); bottom: 0; z-index: 5; padding-bottom: var(--bottom-clear); border-left: none; border-top: 1px solid var(--line); background: var(--ground); }
+    .panel[data-open="false"] { display: none; }
+    .head { height: 44px; flex: none; }
+    /* A phone on its side: the panel covers the seat beside the 52px rail (COI-3741). */
+    .panel[data-reading="true"] { left: auto; right: 0; top: var(--top-clear); width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; border-left: 1px solid var(--line); }
   }
 </style>

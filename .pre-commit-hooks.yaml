@@ -245,7 +245,7 @@
 
 - id: agent-compose-size
   name: agent-compose source size budget
-  description: "Cap each AGENTS.COMPOSE.md and the repo's aggregate AGENTS.COMPOSE.md size. The composed file loads every session. See docs/context-budget.md."
+  description: "Cap each AGENTS.COMPOSE.md, the repo's aggregate AGENTS.COMPOSE.md size, and the composed global plus its @ imports at Claude Code's 150,000-character limit. The composed file loads every session. See docs/context-budget.md."
   entry: check-agent-compose-size
   language: python
   always_run: true
@@ -254,7 +254,7 @@
 
 - id: agent-compose-dedup
   name: agent-compose dedup
-  description: "Reject doctrine duplicated across AGENTS.COMPOSE.md sources or already present in the repo's AGENTS.md cascade. See docs/context-budget.md."
+  description: "Reject doctrine duplicated across AGENTS.COMPOSE.md sources or already present in the repo's AGENTS.md cascade. See docs/features-agents.md."
   entry: check-agent-compose-dedup
   language: python
   always_run: true

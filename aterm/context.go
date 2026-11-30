@@ -125,6 +125,10 @@ func claudeContext(path string, window int) (*contextView, error) {
 	if err != nil {
 		return nil, err
 	}
+	return claudeContextOf(lines, path, window), nil
+}
+
+func claudeContextOf(lines [][]byte, path string, window int) *contextView {
 	for index := len(lines) - 1; index >= 0; index-- {
 		var line claudeUsageLine
 		if json.Unmarshal(lines[index], &line) != nil || line.Type != "assistant" || line.IsSidechain {
@@ -135,9 +139,9 @@ func claudeContext(path string, window int) (*contextView, error) {
 		if tokens == 0 || line.Message.Model == "<synthetic>" {
 			continue
 		}
-		return &contextView{Tokens: tokens, Window: window, Source: "claude", Model: line.Message.Model, Updated: stampOf(line.Timestamp, path)}, nil
+		return &contextView{Tokens: tokens, Window: window, Source: "claude", Model: line.Message.Model, Updated: stampOf(line.Timestamp, path)}
 	}
-	return nil, nil
+	return nil
 }
 
 // claudeWindow is known only from a [1m] suffix on --model, since the transcript
@@ -326,8 +330,13 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 	var view *contextView
 	var limit *limitReading
 	var err error
+	settingsMoved := false
 	if s.seat == "claude" {
-		view, err = claudeContext(source.path, claudeWindow(entry.Argv))
+		var lines [][]byte
+		if lines, err = fileTailLines(source.path, contextTail); err == nil {
+			view = claudeContextOf(lines, source.path, claudeWindow(entry.Argv))
+			settingsMoved = s.setFileSettings(claudeSettingsOf(lines))
+		}
 	} else {
 		var lines [][]byte
 		if lines, err = fileTailLines(source.path, contextTail); err == nil {
@@ -336,7 +345,7 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	moved := false
+	moved := settingsMoved
 	if err == nil {
 		source.sig = sig
 		moved = !sameLimit(s.limit, limit)

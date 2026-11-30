@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // identityEnv is the variable agent-compose reads to name a launch or a card.
@@ -43,8 +44,8 @@ var shuffleAdjectives = func(words []string) {
 }
 
 // chooseIdentity picks a new seat's name, "" keeping the base name and slot suffix. A
-// requested name must be allowed, a resume's preferred one is kept only if free.
-func chooseIdentity(pool identityPool, role, requested, preferred string, claim func(string, bool) string) (string, error) {
+// requested name must be allowed, a preferred one free, a drawn one not held (COI-4105).
+func chooseIdentity(pool identityPool, role, requested, preferred string, claim func(string, bool) string, held func(string) bool) (string, error) {
 	free := func(name string) bool {
 		base := sessionName(name, role, "")
 		return claim == nil || claim(base, true) == base
@@ -71,11 +72,33 @@ func chooseIdentity(pool identityPool, role, requested, preferred string, claim 
 	drawn := slices.Clone(pool.Adjectives)
 	shuffleAdjectives(drawn)
 	for _, adjective := range drawn {
-		if name := adjective + " " + pool.Base; free(name) {
+		name := adjective + " " + pool.Base
+		if held != nil && held(sessionName(name, role, "")) {
+			continue
+		}
+		if free(name) {
 			return name, nil
 		}
 	}
 	return "", nil
+}
+
+// resumableHeld reports a session name that a record which can still be resumed answers
+// to. It reads the ledger once, on the first name asked about.
+func resumableHeld(read func() []ledgerEntry) func(string) bool {
+	entries := sync.OnceValue(read)
+	return func(session string) bool {
+		all := entries()
+		for _, entry := range all {
+			if entry.Name != session {
+				continue
+			}
+			if _, err := resumeHarnessArgs(entry, all); err == nil {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // withIdentityEnv runs argv with the identity variable set, so the name reaches

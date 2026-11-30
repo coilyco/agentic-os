@@ -1,7 +1,7 @@
 // COI-3532: Focus, Default and Verbose views of a seat, read from its transcript.
 // Peer messages never show in them. Two of the five choices show the raw screen.
 import { existsSync, readFileSync } from "node:fs";
-import { expect, kindOf, SEATS, test, type Bed, reopenSeat, pickView, viewButton } from "../harness.ts";
+import { expect, kindOf, SEATS, test, type Bed, reopenSeat, pickView, viewButton, expectView, openSidebar, openSideTab } from "../harness.ts";
 
 test.use({ mockOptions: { transcript: true } });
 
@@ -31,19 +31,18 @@ async function open(bed: Bed) {
 test.describe("on a phone", () => {
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "a phone's default view"));
 
-  test.describe("with Send feedback in the bar", () => {
+  test.describe("with Send feedback in the sidebar", () => {
     test.use({ mockOptions: { feedback: true, version: "aos-v0.578.0" } });
 
     test("one tap on View shows all five as 44px targets, arrows move between them, and Escape goes back", async ({ bed }, info) => {
       await open(bed);
+      await openSidebar(bed.page);
       const button = viewButton(bed.page);
-      const feedback = (await bed.page.getByRole("button", { name: "Send feedback", exact: true }).boundingBox())!;
+      const feedback = bed.page.locator("aside.panel").getByRole("button", { name: "Send feedback" });
+      await expect(feedback, "Send feedback sits in the sidebar beside it").toBeVisible();
       const own = (await button.boundingBox())!;
-      const seats = (await bed.page.getByRole("button", { name: /Seats, starting a seat, hosts and settings$/ }).boundingBox())!;
-      expect([own.width, own.height], "the same size as Send feedback beside it").toEqual([feedback.width, feedback.height]);
-      expect(own.x, "right of the seat picker").toBeGreaterThanOrEqual(seats.x + seats.width);
-      expect(own.x + own.width, "and left of Send feedback").toBeLessThanOrEqual(feedback.x);
-      await expect(button, "names the view on screen in a word").toHaveText("Raw");
+      expect(own.height, "View is a 44px target").toBeGreaterThanOrEqual(44);
+      await expect(button, "names the section and the view on screen").toHaveText(/^\s*View\s*Raw unwrapped$/);
       await bed.step("bar");
       await button.click();
       const picker = bed.page.getByRole("dialog", { name: "View" });
@@ -75,13 +74,13 @@ test.describe("on a phone", () => {
     await expect(bed.page.locator(".fallback")).toHaveText("This seat's transcript is in a format Treehouse does not read yet. Showing the screen.");
     await expect(view(bed)).toHaveCount(0);
     await expect(bed.screen(), "the raw screen is up").toBeVisible();
-    await expect(viewButton(bed.page), "the control is still there, naming the screen").toHaveAccessibleName(/^View: Raw/);
+    await expectView(bed.page, /^View: Raw/, "the control is still there, naming the screen");
     await bed.step("no-transcript", { compare: false });
   });
 
   test("opens on Focus, with the last reply of each turn and a line per tool, and no peer message", async ({ bed }) => {
     await open(bed);
-    await expect(viewButton(bed.page)).toHaveAccessibleName("View: Focus. Change the view");
+    await expectView(bed.page, "View: Focus. Change the view");
     await expect(view(bed)).toContainText("Why does the wrapped row hide the stripe?");
     await expect(view(bed)).toContainText("The stripe was placed by row number");
     await expect(view(bed)).toContainText("Ran just aterm-client-gate");
@@ -112,7 +111,7 @@ test.describe("on a phone", () => {
     await expect(view(bed), "a failed step says so").toContainText("failed");
     await bed.step("verbose", { compare: false });
     await pickView(bed.page, "Raw unwrapped");
-    await expect(viewButton(bed.page)).toHaveAccessibleName("View: Raw unwrapped. Change the view");
+    await expectView(bed.page, "View: Raw unwrapped. Change the view");
     await expect(view(bed)).toHaveCount(0);
     await expect(bed.screen()).toBeVisible();
     await pickView(bed.page, "Verbose");
@@ -124,19 +123,19 @@ test.describe("on a phone", () => {
     await pickView(bed.page, "Default");
     await reopenSeat(bed.page, SEATS.imp);
     await expect(bed.page.getByRole("heading", { name: SEATS.imp.name, level: 1 })).toBeAttached();
-    await expect(viewButton(bed.page)).toHaveAccessibleName("View: Default. Change the view");
+    await expectView(bed.page, "View: Default. Change the view");
     await bed.switchSeat(SEATS.beetle);
-    await expect(viewButton(bed.page), "another seat opens on Focus").toHaveAccessibleName("View: Focus. Change the view");
+    await expectView(bed.page, "View: Focus. Change the view", "another seat opens on Focus");
   });
 
   test("Raw wrapped and Raw unwrapped take effect at once, and fold the screen as the switch does", async ({ bed }) => {
     await open(bed);
     await pickView(bed.page, "Raw wrapped");
-    await expect(viewButton(bed.page)).toHaveAccessibleName("View: Raw wrapped. Change the view");
+    await expectView(bed.page, "View: Raw wrapped. Change the view");
     await expect(view(bed)).toHaveCount(0);
     await expect(bed.page.locator(".term-host"), "the screen folds its lines").toHaveClass(/wrapping/);
     await pickView(bed.page, "Raw unwrapped");
-    await expect(viewButton(bed.page)).toHaveAccessibleName("View: Raw unwrapped. Change the view");
+    await expectView(bed.page, "View: Raw unwrapped. Change the view");
     await expect(bed.page.locator(".term-host"), "and unfolds them").not.toHaveClass(/wrapping/);
   });
 
@@ -147,9 +146,9 @@ test.describe("on a phone", () => {
       localStorage.setItem("aterm.terminal-wrap.v1", JSON.stringify([id]));
     }, imp);
     await open(bed);
-    await expect(viewButton(bed.page), "verbose with the screen up, wrapped").toHaveAccessibleName("View: Raw wrapped. Change the view");
+    await expectView(bed.page, "View: Raw wrapped. Change the view", "verbose with the screen up, wrapped");
     await bed.switchSeat(SEATS.beetle);
-    await expect(viewButton(bed.page), "a seat with nothing stored opens on Focus").toHaveAccessibleName("View: Focus. Change the view");
+    await expectView(bed.page, "View: Focus. Change the view", "a seat with nothing stored opens on Focus");
   });
 
   test("a line the seat writes later arrives on its own, asked for by the cursor", async ({ bed }) => {
@@ -203,7 +202,7 @@ test.describe("on a phone", () => {
   test("a peer message shows in the Messages panel and not in the view", async ({ bed }) => {
     await open(bed);
     bed.mock.push({ type: "message", message: { id: "m1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "Is the frame fixed?" } });
-    await bed.page.getByRole("tab", { name: /^Messages/ }).click();
+    await openSideTab(bed.page, "Messages");
     await expect(bed.page.getByText("Is the frame fixed?").first()).toBeVisible();
     await expect(view(bed)).not.toContainText("Is the frame fixed");
   });
@@ -214,7 +213,7 @@ test.describe("on a desktop", () => {
 
   test("keeps the screen it has always had, named Raw unwrapped, and Focus is one pick away", async ({ bed }) => {
     await open(bed);
-    await expect(viewButton(bed.page), "a desktop pane scrolls its long lines").toHaveAccessibleName("View: Raw unwrapped. Change the view");
+    await expectView(bed.page, "View: Raw unwrapped. Change the view", "a desktop pane scrolls its long lines");
     await expect(view(bed)).toHaveCount(0);
     await expect(bed.screen()).toBeVisible();
     await pickView(bed.page, "Focus");
