@@ -18,6 +18,7 @@ import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
 import { inAndroidApp } from "./open-external";
+import { deviceWords } from "./device-words";
 import { bridge, DeviceKeyError, type Invoke, enrollKey, keyStatus, KEY_CODE_SPENT, mayEnroll, signChallenge, signApproval, biometricNotice } from "./device-key";
 import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyError } from "./passkey";
 import { parseApprovals, pickSigner } from "./approvals";
@@ -70,17 +71,16 @@ const INPUT_IDS_KEPT = 64;
 const CONFIRM_AFTER_MS = 400;
 const NOT_SENT_CLOSED = "Not sent. The connection to the host closed, and it is reconnecting.";
 const PTY_SIZE_FEATURE = "pty-size";
-const NO_PLUGIN = "This app has no way to hold a key on this phone.";
-const NO_KEY_YET = "This phone has no key yet. Set one up with a code first.";
+const NO_PLUGIN = "This app has no way to hold a key on this device.";
+const noKeyYet = (): string => `This ${deviceWords().device} has no key yet. Set one up with a code first.`;
 const UNLOCK_PROMPT = "Unlock Treehouse to type";
-const APPROVE_PROMPT = "Approve with your fingerprint";
-const DENY_PROMPT = "Deny with your fingerprint";
+const approvePrompt = (approve: boolean): string => `${approve ? "Approve" : "Deny"} with ${deviceWords().biometric}`;
 const NO_SIGNER = "This device has no key that can answer. Answer from the Treehouse app, or from a browser with your passkey.";
 // How long a resumed unlock waits for its typing frame before it stops saying "resuming".
 const RESUME_SETTLE_MS = 2000;
 const KEY_SET_UP = "Your key is set up, so the Unlock button will work.";
 const KEY_UNKNOWN_REASON = "device_key_unknown";
-const KEY_UNKNOWN = "This host does not know this phone's key. Set one up again with a new code.";
+const keyUnknown = (): string => `This host does not know this ${deviceWords().device}'s key. Set one up again with a new code.`;
 
 /** A queued attach with a box says it pans, once the welcome lists pty-size. */
 function withScales(line: string): string {
@@ -971,7 +971,7 @@ export class DaemonHost implements HostConnection {
   private assertDeviceKey = async (invoke: Invoke): Promise<void> => {
     const label = this.deviceKeyLabel();
     const status = await keyStatus(invoke, label);
-    if (!status.enrolled || !status.keyId) throw new DeviceKeyError(NO_KEY_YET);
+    if (!status.enrolled || !status.keyId) throw new DeviceKeyError(noKeyYet());
     const notice = biometricNotice(status.biometric);
     if (notice) throw new DeviceKeyError(notice);
     const begun = await this.exchange({ type: "device_assert_begin", key_id: status.keyId });
@@ -1029,7 +1029,7 @@ export class DaemonHost implements HostConnection {
       const status = invoke ? await keyStatus(invoke, label).catch(() => null) : null;
       const signer = pickSigner({ deviceKey: !!status?.enrolled, passkeyOffered: begun.options !== undefined, passkeyUsable: passkeySupport() === null });
       if (signer === "device-key" && invoke) {
-        const signed = await signApproval(invoke, String(begun.challenge), approve ? APPROVE_PROMPT : DENY_PROMPT, label);
+        const signed = await signApproval(invoke, String(begun.challenge), approvePrompt(approve), label);
         await this.exchange({ type: "approval_answer", approval_id: id, approve, key_id: signed.keyId, signature: signed.signature });
         return;
       }
@@ -1727,7 +1727,7 @@ export class DaemonHost implements HostConnection {
           else if (frame.id && this.imageReadIds.delete(frame.id)) call.reject(new ImageReadRefused(typeof frame.reason === "string" ? frame.reason : ""));
           else if (frame.reason === "media_unknown") call.reject(new Error(mediaRefusal(frame.reason)));
           else if (frame.reason === RESUME_ENDED_REASON) call.reject(new ResumeEndedError());
-          else if (frame.reason === KEY_UNKNOWN_REASON) call.reject(new DeviceKeyError(KEY_UNKNOWN, KEY_UNKNOWN_REASON));
+          else if (frame.reason === KEY_UNKNOWN_REASON) call.reject(new DeviceKeyError(keyUnknown(), KEY_UNKNOWN_REASON));
           else if (imageWords) call.reject(new Error(imageWords));
           else call.reject(new Refusal(refused ? typingNotice(refused) : (frame.error ?? "The daemon refused the request."), refused?.allowed === false ? refused.reason : undefined));
           return;
