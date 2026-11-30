@@ -53,9 +53,9 @@ Journeys that hold today: `reconnect` (COI-3352: a restart ridden out, a silent 
 
 ## In CI
 
-The `testbed` job in `.github/workflows/aterm-client.yml` runs on a GitHub-hosted Ubuntu runner whenever `aterm-client/**` changes. It gates on `--grep-invert @quirk`, so reported quirks do not fail a pull request, and it runs the `@quirk` set as a report that cannot fail the job. A missing baseline fails in CI. The report, results and diffs upload as the `testbed` artifact.
+The `testbed` job in `.github/workflows/aterm-client.yml` runs on a GitHub-hosted Ubuntu runner, after `gate` passes, on a pull request that changes `aterm-client/**` (COI-4047). A pull request runs the PR set (`ATERM_TESTBED_SET=pr`: desktop-1440, android, phone-320 and both landscapes) and skips `@quirk`. A push to `main` runs only `gate`, since its pull request already ran the bed. Every Monday a scheduled run takes every project and the `@quirk` report on `main`, and a manual run does the same with `full` on. CI runs four workers and stops a run at ten failures. Reported quirks never fail a run. A missing baseline fails in CI. The report, results and diffs upload as the `testbed` artifact.
 
-To write or refresh the Linux baselines, run the workflow by hand with `update` on, download the `testbed` artifact, and commit `baselines/linux/`. Do the same after a change that moves pixels. Run it on a branch with an open pull request, since an update run on `main` would commit nothing. Only a pull request branch cancels its own stale run, and every `main` push keys on its commit so each gets a verdict. A red `main` run files or comments on a Linear record through the `alert` job (`scripts/file_main_red.py`, secret `LINEAR_ALERT_KEY`, COI-3606).
+To write or refresh the Linux baselines, run the workflow by hand with `update` on, download the `testbed` artifact, and commit `baselines/linux/`. Do the same after a change that moves pixels. Run it on a branch with an open pull request, since an update run on `main` would commit nothing. Only a pull request branch cancels its own stale run, and every `main` push keys on its commit so each gets a verdict. A red `gate` on a `main` push, or a red weekly run, files or comments on a Linear record through the `alert` job (`scripts/file_main_red.py`, secret `LINEAR_ALERT_KEY`, COI-3606).
 
 ## Beside the drive
 
