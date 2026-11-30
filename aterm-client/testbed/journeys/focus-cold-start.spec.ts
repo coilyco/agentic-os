@@ -1,5 +1,5 @@
 // COI-3646: a seat whose view is Focus opens in Focus on a cold start, with no switching.
-import { expect, reopenSeat, SEATS, test, type Bed, viewButton } from "../harness.ts";
+import { expect, reopenSeat, SEATS, test, type Bed, expectView } from "../harness.ts";
 
 test.use({ mockOptions: { transcript: true } });
 
@@ -21,7 +21,7 @@ test("a cold start opens a Focus seat in Focus", async ({ bed }) => {
   bed.mock.setTranscript(imp, transcript);
   await bed.openSeat(SEATS.imp);
   await reopenSeat(bed.page, SEATS.imp);
-  await expect(viewButton(bed.page)).toHaveAccessibleName("View: Focus. Change the view");
+  await expectView(bed.page, "View: Focus. Change the view");
   await expect(feed(bed)).toContainText("The stripe was placed by row number.");
   await expect(bed.page.locator(".rawscreen")).toHaveAttribute("aria-hidden", "true");
 });

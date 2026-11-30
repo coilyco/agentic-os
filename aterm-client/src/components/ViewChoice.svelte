@@ -4,7 +4,8 @@
   import { viewChoice } from "../lib/view-choice.svelte";
 
   // `labelled` is the seat sidebar's row: the glyph, the word View and the pick (COI-4088).
-  let { labelled = false }: { labelled?: boolean } = $props();
+  // `onpicked` takes the focus after a pick, as a phone's sheet goes away to show the new view.
+  let { labelled = false, onpicked }: { labelled?: boolean; onpicked?: () => void } = $props();
   const id = $props.id();
   let open = $state(false);
   let button = $state<HTMLButtonElement>();
@@ -33,7 +34,9 @@
 
   function choose(choice: ViewPick): void {
     viewChoice.pick?.(choice);
-    hide();
+    if (!onpicked) return hide();
+    open = false;
+    onpicked();
   }
 
   // Arrows move between the five as a radio group does. Escape goes back to the seat.

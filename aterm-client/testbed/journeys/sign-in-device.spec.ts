@@ -1,7 +1,7 @@
 // COI-3803: Cloudflare's check never passes in a seat's streamed browser, so a sign-in
 // page and a challenge page open in the device's own browser instead.
 import type { Page } from "@playwright/test";
-import { expect, SEATS, test } from "../harness.ts";
+import { expect, SEATS, test, openSideTab } from "../harness.ts";
 
 const AUTHORIZE = "https://claude.ai/oauth/authorize?code=true&state=SECRET";
 const CHECKED = "https://shop.example.com/cart";
@@ -44,10 +44,7 @@ test("a seat's sign-in page offers only a new tab, in a browser", async ({ bed }
 test("a Cloudflare check in the pane shows one button that opens the page in the device's browser", async ({ bed }) => {
   await inApp(bed.page);
   await bed.openSeat(SEATS.beetle);
-  // A wide screen may keep the side panel folded away, so open it first.
-  const side = bed.page.getByRole("button", { name: /^Side panel/ });
-  if ((await side.count()) && (await side.getAttribute("aria-expanded")) === "false") await side.click();
-  await bed.page.getByRole("tab", { name: /^Browser/ }).click();
+  await openSideTab(bed.page, "Browser");
   await expect.poll(() => bed.mock.browserCalls.some((call) => call.type === "browser_watch")).toBe(true);
   const check = bed.page.getByRole("group", { name: "Cloudflare check" });
   await expect(check, "an ordinary page has no button").toHaveCount(0);

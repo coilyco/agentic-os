@@ -553,7 +553,7 @@
 {/snippet}
 
 {#snippet seatSettings()}
-  <SeatSettings {session} {phone} {findChord} onfind={find} onleave={leaveSheet} />
+  <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
 {/snippet}
 
 {#snippet sideQuestion()}
