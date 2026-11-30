@@ -47,7 +47,7 @@
 
 <style>
   /* Below the seat header so its controls stay reachable, and above the brief toast. It stays until answered. */
-  .region { position: fixed; z-index: 61; top: calc(var(--safe-top) + 76px); right: calc(var(--safe-right) + 16px); width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .region { position: fixed; z-index: 61; top: calc(var(--top-clear) + 76px); right: calc(var(--safe-right) + 16px); width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
   .card { pointer-events: auto; width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); font-family: var(--font-display); }
   .card.failed { border-color: var(--danger-text); }
   .who { margin: 0; font-weight: 600; font-size: 15px; }
@@ -55,6 +55,6 @@
   .actions { display: flex; gap: 8px; margin-top: 4px; }
   .actions :global(.button) { min-height: 44px; flex: 1; justify-content: center; }
   @media (max-width: 720px) {
-    .region { top: calc(var(--safe-top) + 64px); left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); width: auto; align-items: center; }
+    .region { top: calc(var(--top-clear) + 64px); left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); width: auto; align-items: center; }
   }
 </style>

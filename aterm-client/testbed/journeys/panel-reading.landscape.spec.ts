@@ -23,7 +23,10 @@ test("no strip, and one 44px button inside the screen opens the panel", async ({
   await expect(bed.page.locator("#side-panel")).toBeVisible();
   const panel = await bed.page.locator("aside.panel").boundingBox();
   expect(panel?.x, "the rail stays uncovered").toBeGreaterThanOrEqual(52);
-  expect(panel?.height, "the panel runs the full height").toBeGreaterThanOrEqual(height - 1);
+  // Below the build stamp's row (COI-4087), to the bottom.
+  const row = await bed.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stamp-row")) || 0);
+  expect(panel?.y, "the panel starts below the stamp's row").toBe(row);
+  expect(panel?.height, "the panel runs the rest of the height").toBeGreaterThanOrEqual(height - row - 1);
   for (const tab of await bed.page.getByRole("tab").all()) expect((await tab.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await bed.step("open");
 });

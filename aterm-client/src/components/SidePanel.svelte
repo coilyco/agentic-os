@@ -318,6 +318,6 @@
     .panel[data-open="false"] { display: none; }
     .head { height: 44px; flex: none; }
     /* A phone on its side: the panel covers the seat beside the 52px rail (COI-3741). */
-    .panel[data-reading="true"] { left: auto; right: 0; top: 0; width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; border-left: 1px solid var(--line); }
+    .panel[data-reading="true"] { left: auto; right: 0; top: var(--top-clear); width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; border-left: 1px solid var(--line); }
   }
 </style>

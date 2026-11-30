@@ -3,6 +3,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
 import { appShell, osChrome } from "./pwa-plugin.ts";
 import { gzipTwins } from "./compress-plugin.ts";
+import { stampTime } from "./src/lib/build-stamp.ts";
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
@@ -18,8 +19,18 @@ function buildStamp(): string {
   }
 }
 
+// When the client's commit was made, so the stamp dates the build (COI-4087).
+function buildTime(): string {
+  if (env.ATERM_BUILD_TIME !== undefined) return env.ATERM_BUILD_TIME;
+  try {
+    return execSync(`git log -1 --format=%cI ${env.GITHUB_SHA ?? "HEAD"}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
+
 export default defineConfig({
-  define: { __ATERM_BUILD__: JSON.stringify(buildStamp()) },
+  define: { __ATERM_BUILD__: JSON.stringify(buildStamp()), __ATERM_BUILD_TIME__: JSON.stringify(stampTime(buildTime())) },
   // coilyco.dev serves the client under /aterm/, the daemon serves it at /.
   base: env.ATERM_CLIENT_BASE ?? "/",
   plugins: [svelte(), osChrome(), appShell(), gzipTwins()],
