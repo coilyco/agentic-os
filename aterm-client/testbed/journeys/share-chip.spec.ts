@@ -25,7 +25,8 @@ test("the chip sits at the transcript's bottom right, small, and shows the image
   expect(await look.evaluate((img: HTMLImageElement) => img.naturalWidth), "the newest file's own pixels").toBe(320);
   await expect(chip(bed)).toHaveAccessibleName("Imp-Dragonfly shared 1 file, 1 new. Open in Files");
   const last = bed.page.locator(".transcript .feed > *").last();
-  if (await last.count()) {
+  // An empty Focus keeps its transcript out of sight (COI-4091).
+  if (await last.isVisible()) {
     const end = (await last.boundingBox())!;
     expect(end.y + end.height, "the transcript's last line scrolls clear of the chip").toBeLessThanOrEqual(box.y + 1);
   }

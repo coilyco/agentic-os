@@ -1,7 +1,7 @@
 // COI-3330: the pages seats leave for Kai are listed, and one opens as the source it was
 // published from, in a frame that runs scripts and has no origin of its own.
 import { readFileSync } from "node:fs";
-import { expect, kindOf, SEATS, test, type Bed } from "../harness.ts";
+import { expect, kindOf, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
 test.use({ mockOptions: { artifacts: true } });
 
@@ -134,14 +134,10 @@ test("the keyboard opens a page, keeps focus inside it, and Escape returns to th
   await expect(row, "focus returns to where it came from").toBeFocused();
 });
 
-test("the same list is at the top of a seat's Views tab", async ({ bed }, info) => {
+test("the same list is at the top of a seat's Views tab", async ({ bed }) => {
   await bed.openSeat(SEATS.imp);
   bed.mock.addArtifact(SEATS.beetle.id, page());
-  if (kindOf(info) === "desktop") {
-    const toggle = bed.page.getByRole("button", { name: /side panel/i }).first();
-    if (await toggle.isVisible()) await toggle.click();
-  }
-  await bed.page.getByRole("tab", { name: /^Views/ }).click();
+  await openSideTab(bed.page, "Views");
   await expect(rowOf(bed, "Desk")).toBeVisible();
   await rowOf(bed, "Desk").click();
   await expect(reader(bed)).toBeVisible();
