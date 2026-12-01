@@ -752,7 +752,7 @@ func TestBrowserCloseIsRefusedToAProcessInsideASession(t *testing.T) {
 	}
 	client.send(frame{Type: "browser_close", ID: "x", Session: "scientist-evie"})
 	if refused := client.refusal("x"); refused.Reason != reasonSessionDescendant {
-		t.Fatalf("an agent's own browser may not close the page as Kai: %+v", refused)
+		t.Fatalf("an agent's own browser may not close the page as the operator: %+v", refused)
 	}
 	if len(fake.called("Target.closeTarget")) != 0 {
 		t.Fatal("a refused close reached the browser")

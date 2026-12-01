@@ -534,6 +534,34 @@ func TestClaudeTranscriptReadsATypedTurnAndAnAbsorbedMessageDeepInALongFile(t *t
 	}
 }
 
+// COI-4160: a queued message with an image carries its prompt as a block list. The line
+// used to fail to unmarshal and be skipped, so the client's pending send never settled.
+func TestClaudeTranscriptReadsAQueuedMessageWithAnImageBlockList(t *testing.T) {
+	const imageText = "[Image #6][Attached image: /tmp/x/images/s/abc.png] some words"
+	lines := []string{
+		`{"parentUuid":"p","isSidechain":false,"attachment":{"type":"queued_command","prompt":[{"type":"text","text":"` + imageText + `"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}],"commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"queued-image","timestamp":"2026-12-01T19:58:17.000Z"}`,
+		`{"parentUuid":"p","isSidechain":false,"attachment":{"type":"queued_command","prompt":[{"type":"text","text":"first"},{"type":"text","text":"second"}],"commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"queued-two-texts","timestamp":"2026-12-01T19:58:58.000Z"}`,
+		`{"parentUuid":"p","isSidechain":false,"attachment":{"type":"queued_command","prompt":"and pick up the rest","commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"queued-string","timestamp":"2026-12-01T19:59:47.000Z"}`,
+	}
+	reply, err := claudeTranscript(transcriptTempFile(t, strings.Join(lines, "\n")+"\n"), transcriptRequest{Limit: 50}, transcriptLedger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := itemsByID(reply.Items)
+	if len(items) != 3 {
+		t.Fatalf("every queued line is one prompt, got %+v", reply.Items)
+	}
+	if image := items["queued-image"]; image.Kind != "prompt" || image.From != nil || image.Text != imageText || image.At == "" {
+		t.Fatalf("image-with-text message = %+v", image)
+	}
+	if two := items["queued-two-texts"]; two.Text != "first\nsecond" {
+		t.Fatalf("text blocks join by a newline, got %q", two.Text)
+	}
+	if str := items["queued-string"]; str.Text != "and pick up the rest" {
+		t.Fatalf("a string prompt still reads, got %q", str.Text)
+	}
+}
+
 // COI-3912: a multi-line send arrives inside pasted_content tags, so the stamp is not
 // first. A peer's and a person's own wrapped send must each read as what it is.
 func TestClaudeTranscriptUnwrapsPastedContentBeforeReadingTheStamp(t *testing.T) {
@@ -565,5 +593,92 @@ func TestUnwrapPastedLeavesPlainTextAlone(t *testing.T) {
 		if got := unwrapPasted(text); got != text {
 			t.Fatalf("unwrapPasted(%q) = %q, want it unchanged", text, got)
 		}
+	}
+}
+
+// bigReplyFile writes count assistant replies of about 60 KiB each, so a page of them
+// passes transcriptReplyCap well before it reaches the page limit.
+func bigReplyFile(t *testing.T, count int) (string, []string) {
+	t.Helper()
+	body := strings.Repeat("x", 60<<10)
+	var lines strings.Builder
+	var ids []string
+	for index := 0; index < count; index++ {
+		id := fmt.Sprintf("msg_big%03d", index)
+		ids = append(ids, id)
+		fmt.Fprintf(&lines, `{"type":"assistant","uuid":"u%03d","timestamp":"2026-11-10T20:%02d:00.000Z","message":{"id":%q,"model":"m","stop_reason":"end_turn","content":[{"type":"text","text":%q}]}}`+"\n", index, index%60, id, body)
+	}
+	return transcriptTempFile(t, lines.String()), ids
+}
+
+// A page the reply cap cuts must hand back a cursor at the first item it kept, so reading
+// back returns the items the cap dropped, through to the start of the file.
+func TestTranscriptReadBackReturnsTheItemsTheReplyCapCut(t *testing.T) {
+	const count = 40
+	path, ids := bigReplyFile(t, count)
+	var got []string
+	page, err := claudeTranscript(path, transcriptRequest{Limit: 30}, transcriptLedger)
+	for {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Items) == 0 || len(page.Items) >= 30 {
+			t.Fatalf("the cap should cut a 30 item page of 60 KiB replies: got %d items", len(page.Items))
+		}
+		for index := len(page.Items) - 1; index >= 0; index-- {
+			got = append([]string{page.Items[index].ID}, got...)
+		}
+		if !page.More {
+			break
+		}
+		if page.Older == "" {
+			t.Fatalf("a page with more behind it has no older cursor after %v", got)
+		}
+		page, err = claudeTranscript(path, transcriptRequest{Limit: 30, Before: page.Older}, transcriptLedger)
+	}
+	if strings.Join(got, ",") != strings.Join(ids, ",") {
+		t.Fatalf("reading back lost or reordered items:\n got %d: %v\nwant %d: %v", len(got), got, len(ids), ids)
+	}
+}
+
+func TestOpencodeReadBackReturnsTheItemsTheReplyCapCut(t *testing.T) {
+	needSqlite(t)
+	const count = 40
+	body := strings.Repeat("x", 60<<10)
+	statements := []string{
+		`INSERT INTO session VALUES ('ses_big', '/work/demo', NULL, 1794000000000);`,
+		`INSERT INTO message VALUES ('msg_a', 'ses_big', 1794000001000, '{"role":"assistant","modelID":"m","finish":"stop"}');`,
+	}
+	var ids []string
+	for index := 0; index < count; index++ {
+		id := fmt.Sprintf("prt_big%03d", index)
+		ids = append(ids, id)
+		statements = append(statements, fmt.Sprintf(`INSERT INTO part VALUES (%q, 'msg_a', 'ses_big', %d, '{"type":"text","text":%q}');`, id, 1794000002000+index, body))
+	}
+	home := t.TempDir()
+	makeOpencodeDB(t, home, statements...)
+	entry := ledgerEntry{Name: "eng-platform-a-1111", Seat: "opencode", Cwd: "/work/demo", Home: home, Started: time.UnixMilli(1794000000000 - 1000)}
+	var got []string
+	page, err := opencodeTranscript(entry, nil, transcriptRequest{Limit: 30})
+	for {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Items) == 0 || len(page.Items) >= 30 {
+			t.Fatalf("the cap should cut a 30 item page of 60 KiB replies: got %d items", len(page.Items))
+		}
+		for index := len(page.Items) - 1; index >= 0; index-- {
+			got = append([]string{page.Items[index].ID}, got...)
+		}
+		if !page.More {
+			break
+		}
+		if page.Older == "" {
+			t.Fatalf("a page with more behind it has no older cursor after %v", got)
+		}
+		page, err = opencodeTranscript(entry, nil, transcriptRequest{Limit: 30, Before: page.Older})
+	}
+	if strings.Join(got, ",") != strings.Join(ids, ",") {
+		t.Fatalf("reading back lost or reordered items:\n got %d: %v\nwant %d: %v", len(got), got, len(ids), ids)
 	}
 }
