@@ -59,7 +59,7 @@ To write or refresh the Linux baselines, run the workflow by hand with `update` 
 
 ## Beside the drive
 
-`just aterm-client-drive` drives the dev Mock host at 1280px and 320px with a few assertions. The bed is the wider tool: a mock daemon, five viewports, per step baselines. They do not share code.
+`just aterm-client-drive` drives the dev Mock host at 1280px and 320px with a few assertions. The bed is the wider tool: a mock daemon, five viewports, per step baselines. They do not share code. `just aterm-client-review` reuses the bed's mock to shoot every state of a release at three widths, as a gallery for Kai ([review-pass.md](review-pass.md)).
 
 ## How many seats it holds
 

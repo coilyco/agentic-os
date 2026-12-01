@@ -1,0 +1,122 @@
+<title>Treehouse UI Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: a contact sheet. One state per row, phone then tablet then desktop at one shared height. */
+:root {
+  --bg: #eef0ee; --panel: #ffffff; --fg: #17201a; --soft: #4b5a50; --line: #cfd6d0;
+  --accent: #1d7a43; --missing: #a4471f; --frame: #0d0f0e;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --row: clamp(260px, 46vh, 440px);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111513; --panel: #1a201c; --fg: #e8eee9; --soft: #a3b1a7; --line: #2c3530;
+  --accent: #66dd8a; --missing: #ffb08a; --frame: #000; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111513; --panel: #1a201c; --fg: #e8eee9; --soft: #a3b1a7; --line: #2c3530;
+  --accent: #66dd8a; --missing: #ffb08a; --frame: #000; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 64px; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, .strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.wrap { max-width: 1480px; margin: 0 auto; display: grid; gap: 40px; }
+.intro { display: grid; gap: 14px; max-width: 72ch; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+h1 { font: 700 clamp(28px, 4vw, 42px)/1.1 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 700 22px/1.2 var(--display); margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+h3 { font: 600 17px/1.3 var(--display); margin: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font: 13px/1.4 var(--mono); color: var(--soft); }
+.facts b { color: var(--fg); font-weight: 500; }
+.how-to { margin: 0; color: var(--soft); }
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0; }
+.card h2 { font-size: 16px; border: 0; padding: 0 0 8px; }
+.index { margin: 0; padding: 0; list-style: none; columns: 2 200px; column-gap: 24px; }
+.index > li { break-inside: avoid; margin-bottom: 12px; }
+.index ul { margin: 4px 0 0; padding-left: 16px; font-size: 13.5px; }
+.group-link { font-weight: 600; }
+.skipped { margin: 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 6px; }
+.group { display: grid; gap: 28px; scroll-margin-top: 16px; }
+.state { display: grid; gap: 10px; scroll-margin-top: 16px; }
+.state header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.state .how { margin: 0; color: var(--soft); font-size: 13.5px; flex: 1 1 40ch; min-width: 0; }
+.state code { font: 12px var(--mono); color: var(--soft); }
+.strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; min-width: 0; }
+.shot { margin: 0; flex: none; scroll-snap-align: start; display: grid; gap: 6px; height: auto; }
+.frame { display: block; height: var(--row); aspect-ratio: var(--ratio); max-width: calc(100vw - 32px);
+  padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--frame); cursor: zoom-in; }
+.frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.missing .frame { display: grid; place-items: center; cursor: default; background: var(--panel); border-style: dashed; }
+.missing .frame p { margin: 0; padding: 12px; color: var(--missing); font-size: 13px; text-align: center; }
+figcaption { font: 12px/1.35 var(--mono); color: var(--soft); inline-size: 0; min-inline-size: 100%; }
+figcaption .note { display: block; color: var(--fg); font-family: var(--body); }
+dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+dialog::backdrop { background: rgb(0 0 0 / .82); }
+dialog img { display: block; max-width: 96vw; max-height: 90vh; object-fit: contain; }
+dialog button { position: absolute; top: 8px; right: 8px; font: 600 14px var(--body); padding: 8px 14px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+dialog p { margin: 6px 0 0; font: 12px var(--mono); color: #ddd; }
+@media (max-width: 720px) { :root { --row: 380px; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <span class="eyebrow">Treehouse client // visual review pass</span>
+    <h1>Treehouse UI Review</h1>
+    <ul class="facts">
+      <li>release <b>{{VERSION}}</b></li>
+      <li>commit <b>{{COMMIT}}</b></li>
+      <li>shot <b>{{DATE}}</b></li>
+      <li><b>{{STATE_COUNT}}</b> states</li>
+      <li><b>{{SHOT_COUNT}}</b> shots</li>
+      <li><b>{{SKIP_COUNT}}</b> left out</li>
+    </ul>
+    <p class="how-to">Each row is one state at phone (390), tablet (820) and desktop (1440) widths, shot against the test bed's mock daemon with fixture seats, dark theme. Tap a shot to see it full size. Leave a comment on any shot and it becomes a record or a reply.</p>
+  </header>
+
+  <div class="lists">
+    <nav class="card" aria-label="States">
+      <h2>States shot</h2>
+      <ul class="index">{{INDEX}}</ul>
+    </nav>
+    <section class="card" aria-labelledby="skipped-title">
+      <h2 id="skipped-title">Left out, and why</h2>
+      <ul class="skipped">{{SKIPPED}}</ul>
+    </section>
+  </div>
+
+  {{SECTIONS}}
+</div>
+
+<dialog id="zoom" aria-label="Full size shot">
+  <button type="button" id="zoom-close">Close</button>
+  <img id="zoom-img" alt="">
+  <p id="zoom-cap"></p>
+</dialog>
+
+<script>
+const zoom = document.getElementById("zoom");
+const zoomImg = document.getElementById("zoom-img");
+const zoomCap = document.getElementById("zoom-cap");
+document.addEventListener("click", (event) => {
+  const frame = event.target.closest("button.frame");
+  if (!frame) return;
+  const img = frame.querySelector("img");
+  zoomImg.src = frame.dataset.full;
+  zoomImg.alt = img.alt;
+  zoomCap.textContent = img.alt;
+  zoom.showModal();
+});
+document.getElementById("zoom-close").addEventListener("click", () => zoom.close());
+zoom.addEventListener("click", (event) => { if (event.target === zoom) zoom.close(); });
+// Arrow keys move along a focused strip of three widths.
+document.addEventListener("keydown", (event) => {
+  const strip = event.target.closest?.(".strip");
+  if (!strip || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
+  event.preventDefault();
+  strip.scrollBy({ left: (event.key === "ArrowRight" ? 1 : -1) * strip.clientWidth * 0.8, behavior: "smooth" });
+});
+</script>
