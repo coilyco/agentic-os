@@ -7,6 +7,7 @@
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
   import Origin from "../components/Origin.svelte";
+  import SeatInfo from "../components/SeatInfo.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import SidebarToggle from "../components/SidebarToggle.svelte";
   import Composer from "../components/Composer.svelte";
@@ -26,7 +27,6 @@
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
   import { menuFooterShowing } from "../lib/menu-footer";
   import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, keysForPicks, type Choice } from "../lib/choices";
-  import { contextPercent, contextText } from "../lib/context";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
@@ -553,6 +553,7 @@
 
 {#snippet seatSettings()}
   <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
+  <SeatInfo {session} />
 {/snippet}
 
 {#snippet sideQuestion()}
@@ -581,14 +582,6 @@
     {#if !phone}<Origin origin={session.origin} />{/if}
     {#if !phone}
       <span class="role">{role.displayName} // {session.seat}{sessionCode(session) ? ` // ${sessionCode(session)}` : ""}</span>
-      {#if session.context}
-        {@const percent = contextPercent(session.context)}
-        <span class="context mono" data-source={session.context.source} title={`context read from ${session.context.source}`}>
-          {contextText(session.context)}
-          {#if percent !== null}<span class="bar" aria-hidden="true" style:--fill={`${Math.min(percent, 100)}%`}></span>{/if}
-        </span>
-      {/if}
-      <span class="state mono">{session.state}</span>
     {/if}
     <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
     {#if !phone}<SidebarToggle />{/if}
@@ -753,14 +746,10 @@
   .activity .line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .activity .age { flex: none; color: var(--muted); }
   .activity[data-stale="true"] .line { color: var(--muted); }
-  .role { font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
+  /* The role is the last thing in the row, so it pushes the sidebar button to the right edge. */
+  .role { margin-right: auto; font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
-  .state { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--control-line); }
-  .context { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
-  .context + .state { margin-left: 0; }
-  .bar { display: inline-block; position: relative; width: 48px; height: 6px; margin-left: 8px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--line); }
-  .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: var(--muted); }
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .screen { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .stage { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
