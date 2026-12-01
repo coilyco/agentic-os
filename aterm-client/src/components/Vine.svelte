@@ -16,7 +16,7 @@
   /** One grow, a hold, then a fresh vine, for as long as the wait lasts. */
   const CYCLE_MS = 2600;
   /** How far a leaf may reach from the line, per shape, inside the spacing beside it. */
-  const REACH = { edge: [13, 11], rule: [11, 11], sprig: [10, 10] } as const;
+  const REACH = { edge: [12.5, 11], rule: [11, 11], sprig: [10, 10] } as const;
 </script>
 
 <script lang="ts">
