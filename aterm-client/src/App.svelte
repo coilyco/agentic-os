@@ -79,7 +79,7 @@
 <style>
   /* viewport-fit=cover draws under the status bar, the cutout and the Android nav buttons, so the shell keeps clear of them (COI-2817). */
   .frame { height: 100%; display: flex; flex-direction: column; }
-  .shell { flex: 1; min-height: 0; display: flex; padding: var(--safe-top) var(--safe-right) 0 var(--safe-left); }
+  .shell { flex: 1; min-height: 0; display: flex; padding: var(--top-clear) var(--safe-right) 0 var(--safe-left); }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
   .panel-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* A seat's panel clears the bottom itself, through the tab strip it reserves. The list and launch screens have no strip. */

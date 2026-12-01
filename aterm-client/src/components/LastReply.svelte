@@ -98,7 +98,7 @@
   .age { font-weight: 500; letter-spacing: 0; text-transform: none; }
   .line { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   /* COI-3741: the whole reply is its own screen, with nothing of the seat behind it. */
-  .sheet { position: fixed; z-index: 41; inset: 0; display: flex; flex-direction: column; background: var(--ground); padding: var(--safe-top) var(--safe-right) var(--bottom-clear) var(--safe-left); }
+  .sheet { position: fixed; z-index: 41; inset: 0; display: flex; flex-direction: column; background: var(--ground); padding: var(--top-clear) var(--safe-right) var(--bottom-clear) var(--safe-left); }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 4px 16px; border-bottom: 1px solid var(--line); }
   h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 600 16px var(--font-display); }
   h2 .age { font: 400 13px var(--font-body); color: var(--muted); }
