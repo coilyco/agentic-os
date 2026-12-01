@@ -197,28 +197,75 @@ func TestRealChromiumRoleProfileKeepsACookieAcrossLaunches(t *testing.T) {
 	}
 	profile := filepath.Join(t.TempDir(), "role-profile")
 	hold := testHoldDir(t)
-	run := func(use func(ctx context.Context, cdp *cdpClient)) {
+	run := func(use func(ctx context.Context, cdp *cdpClient, fail func(format string, args ...any))) {
 		t.Helper()
 		link, err := launchChromium(hold, "probe", browserProfile{dir: profile})
 		if err != nil {
 			t.Fatalf("launch: %v", err)
 		}
+		defer link.stop()
 		cdp := newCDPClient(link.r, link.w, func(string, string, json.RawMessage) {})
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		use(ctx, cdp)
-		link.stop()
+		// A call that never answers says nothing by itself, so a failure carries
+		// what the browser printed and whether it was still running (COI-4156).
+		fail := func(format string, args ...any) {
+			t.Helper()
+			alive := "still running"
+			select {
+			case <-link.exited:
+				alive = "exited"
+			default:
+			}
+			t.Fatalf("%s\nbrowser %s, stderr tail:\n%s", fmt.Sprintf(format, args...), alive, link.stderr())
+		}
+		// Told apart from the cookie call, so a hang names its phase: a browser
+		// that never starts answering, or a cookie store that never does.
+		if _, err := cdp.call(ctx, "", "Browser.getVersion", nil); err != nil {
+			fail("the browser never answered Browser.getVersion: %v", err)
+		}
+		use(ctx, cdp, fail)
 	}
-	run(func(ctx context.Context, cdp *cdpClient) {
+	run(func(ctx context.Context, cdp *cdpClient, fail func(string, ...any)) {
 		cookie := map[string]any{"name": "login", "value": "kept", "domain": "example.com", "path": "/", "expires": float64(time.Now().Add(24 * time.Hour).Unix())}
 		if _, err := cdp.call(ctx, "", "Storage.setCookies", map[string]any{"cookies": []any{cookie}}); err != nil {
-			t.Fatalf("set cookie: %v", err)
+			fail("set cookie: %v", err)
 		}
 	})
-	run(func(ctx context.Context, cdp *cdpClient) {
+	run(func(ctx context.Context, cdp *cdpClient, fail func(string, ...any)) {
 		raw, err := cdp.call(ctx, "", "Storage.getCookies", nil)
 		if err != nil || !strings.Contains(string(raw), `"value":"kept"`) {
-			t.Fatalf("the second launch should find the login: %v %s", err, raw)
+			fail("the second launch should find the login: %v %s", err, raw)
 		}
+	})
+}
+
+func TestTailBufferKeepsOnlyTheLastBytes(t *testing.T) {
+	var tail tailBuffer
+	for i := 0; i < 3; i++ {
+		if _, err := tail.Write([]byte(strings.Repeat("a", stderrTailBytes))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = tail.Write([]byte("last line"))
+	got := tail.String()
+	if len(got) != stderrTailBytes || !strings.HasSuffix(got, "last line") {
+		t.Fatalf("len %d, want %d ending in the last write", len(got), stderrTailBytes)
+	}
+}
+
+func TestLaunchChromiumKeepsWhatTheBrowserWroteToStderr(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "noisy-chrome")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho 'cannot reach the keyring' >&2\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(browserEnv, script)
+	link, err := launchChromium(testHoldDir(t), "noisy", browserProfile{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-link.exited
+	waitFor(t, "stderr to be read", 5*time.Second, func() bool {
+		return strings.Contains(link.stderr(), "cannot reach the keyring")
 	})
 }

@@ -196,12 +196,14 @@ const STATES: State[] = [
   { id: "launch-panel", group: G.home, name: "Start a seat for a role", how: "A role picked in the seat list, with its harness buttons.", reach: async ({ bed, page, phone }) => {
     await bed.openSeat(SEATS.beetle);
     if (phone) await page.getByRole("button", { name: SEATS_BUTTON }).click();
+    await page.getByRole("button", { name: "Start a seat" }).click();
     await page.locator("#tab-role-frontend-eng").click();
     await expect(page.getByRole("group", { name: "Launch on a harness" })).toBeVisible();
   } },
   { id: "launch-starting", group: G.home, name: "A seat starting", how: "Launch pressed, with the daemon slow to list the new seat.", options: { launchDelayMs: 8000 }, reach: async ({ bed, page, phone }) => {
     await bed.openSeat(SEATS.beetle);
     if (phone) await page.getByRole("button", { name: SEATS_BUTTON }).click();
+    await page.getByRole("button", { name: "Start a seat" }).click();
     await page.locator("#tab-role-frontend-eng").click();
     await page.getByRole("button", { name: "Launch on claude" }).click();
     await page.waitForTimeout(800);

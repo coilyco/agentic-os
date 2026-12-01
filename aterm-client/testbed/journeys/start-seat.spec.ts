@@ -7,6 +7,8 @@ const SEATS_BUTTON = /Seats, starting a seat, hosts and settings/;
 async function toStartPanel(bed: Parameters<Parameters<typeof test>[2]>[0]["bed"], phone: boolean) {
   await bed.openSeat(SEATS.beetle);
   if (phone) await bed.page.getByRole("button", { name: SEATS_BUTTON }).click();
+  // With a seat open the roles fold to one row (COI-4154).
+  await bed.page.getByRole("button", { name: "Start a seat" }).click();
   await bed.page.locator("#tab-role-frontend-eng").click();
   await expect(bed.page.getByRole("group", { name: "Launch on a harness" })).toBeVisible();
 }
