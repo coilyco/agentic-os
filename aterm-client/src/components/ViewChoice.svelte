@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { tick } from "svelte";
   import { CHOICES, choiceLabel, choiceShort, type ViewPick } from "../lib/seat-view";
   import { viewChoice } from "../lib/view-choice.svelte";
@@ -68,6 +70,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="picker" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabindex="-1" onkeydown={key}>
     <header>
+      <SeamVine seed={spotSeed(20)} edge="bottom" sides="end" reach={8} />
       <h2 id={`${id}-title`}>View</h2>
       <button type="button" class="close" onclick={hide}>Close</button>
     </header>

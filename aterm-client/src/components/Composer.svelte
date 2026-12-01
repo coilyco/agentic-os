@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { onMount, tick, untrack } from "svelte";
   import { restoreRefused } from "../lib/drafts";
   import { replyAge } from "../lib/last-reply";
@@ -644,6 +646,7 @@
 <p class="visually-hidden" role="status">{unlocked}</p>
 {#if !typing.allowed}
   <div class="composer locked">
+    <SeamVine seed={spotSeed(10)} edge="top" sides="start" reach={7} />
     <p role="status"><strong>Read only.</strong> {typingNotice(typing, place)}</p>
     {#if kept}
       <p class="kept" role="status"><strong>That message was not sent.</strong> It is kept as your draft and comes back here once typing is allowed again.</p>
@@ -661,6 +664,7 @@
   ondragleave={dragLeave}
   ondrop={dropped}
 >
+  <SeamVine seed={spotSeed(10)} edge="top" sides="start" reach={7} />
   {#if uploading || resizing || imageNote || imageInfo || chips.length}
     <div class="attachments">
       {#if uploading}
