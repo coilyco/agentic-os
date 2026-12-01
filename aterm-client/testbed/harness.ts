@@ -65,7 +65,7 @@ export async function expectView(page: Page, name: string | RegExp, message?: st
 export async function pickView(page: Page, name: string): Promise<void> {
   await openSidebar(page);
   await viewButton(page).click();
-  await page.getByRole("dialog", { name: "View" }).getByRole("radio", { name: new RegExp(`^${name}\\b`) }).click();
+  await page.getByRole("menu", { name: "View" }).getByRole("menuitemradio", { name: new RegExp(`^${name}\\b`) }).click();
 }
 
 /** A seat as found with none open: its tab on a desktop, else its overview row. */

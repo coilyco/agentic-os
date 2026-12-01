@@ -44,6 +44,7 @@ Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar
 
 * **A badge sits on its tab's corner** at every width, a count as a small bubble and "live" as a dot still in the accessible name, so the four usual tabs fit the panel's own 360px and a 320px phone.
 * **One menu button picks the tab** at every width, never a row of tabs (COI-4144, which finished COI-4088). The button names the tab showing with its badge, and its menu lists every tab with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open.
+* **One green rule per section** - the 2px rule is the picker row's own, edge to edge under the menu button and the close button, for every tab (COI-4152). The shell's vertical padding sits on xterm's own element, the one FitAddon subtracts, so the first row clears the pane header by 12px at every size (COI-4148).
 
 ## Closing the panel and its page (COI-3820)
 
