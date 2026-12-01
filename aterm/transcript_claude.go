@@ -25,8 +25,10 @@ type claudeLine struct {
 	} `json:"message"`
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	Attachment    struct {
-		Type   string          `json:"type"`
-		Prompt string          `json:"prompt"`
+		Type string `json:"type"`
+		// Prompt is a string, or a block list when the message carried an image (COI-4160).
+		// Typing it as a string made json.Unmarshal fail and the reader skip the whole line.
+		Prompt json.RawMessage `json:"prompt"`
 		Origin json.RawMessage `json:"origin"`
 	} `json:"attachment"`
 }
@@ -65,6 +67,18 @@ func blocksOf(raw json.RawMessage) []claudeBlock {
 	var blocks []claudeBlock
 	_ = json.Unmarshal(raw, &blocks)
 	return blocks
+}
+
+// blockText is the words of a string or block list, as a plain user line reads them: the
+// text blocks joined by a newline, image blocks left out.
+func blockText(raw json.RawMessage) string {
+	var texts []string
+	for _, block := range blocksOf(raw) {
+		if block.Type == "text" {
+			texts = append(texts, block.Text)
+		}
+	}
+	return strings.Join(texts, "\n")
 }
 
 // toolResultText is a tool_result's content, a string or a list of text blocks.
@@ -211,7 +225,7 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 				continue
 			}
 			origin := originOf(entry.Attachment.Origin)
-			text := unwrapPasted(strings.TrimSpace(entry.Attachment.Prompt))
+			text := unwrapPasted(strings.TrimSpace(blockText(entry.Attachment.Prompt)))
 			item := transcriptItem{ID: entry.UUID, Kind: transcriptKindPrompt, At: entry.Timestamp, pos: line.pos}
 			switch {
 			case origin.Kind == "peer":
