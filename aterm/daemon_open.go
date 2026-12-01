@@ -75,15 +75,20 @@ func (d *daemon) openURL(cl *client, message frame) error {
 // watchOpens subscribes a client that can show an address. A client that cannot
 // never subscribes, so it is never counted as having taken one.
 func (d *daemon) watchOpens(cl *client, message frame) error {
-	if err := cl.c.write(frame{Type: "subscribed", ID: message.ID, Channel: "open_url"}); err != nil {
-		return err
-	}
+	// Registered before the ack: a client that sees `subscribed` may ask another
+	// connection to open an address at once, and must be counted (COI-4156).
 	d.mu.Lock()
 	if d.openers == nil {
 		d.openers = map[*conn]bool{}
 	}
 	d.openers[cl.c] = true
 	d.mu.Unlock()
+	if err := cl.c.write(frame{Type: "subscribed", ID: message.ID, Channel: "open_url"}); err != nil {
+		d.mu.Lock()
+		delete(d.openers, cl.c)
+		d.mu.Unlock()
+		return err
+	}
 	return nil
 }
 
