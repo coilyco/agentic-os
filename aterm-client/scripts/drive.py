@@ -184,9 +184,9 @@ def seat_sidebar(page, tag: str, expect) -> None:
     expect(f"{tag} seat sidebar: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
     # The view choice works from inside it.
     panel.get_by_role("button", name=re.compile("^View: ")).click()
-    picker = page.get_by_role("dialog", name="View")
+    picker = page.get_by_role("menu", name="View")
     expect(f"{tag} seat sidebar: View opens the picker", picker.is_visible(), None)
-    picker.get_by_role("radio", name=re.compile("^Raw wrapped")).click()
+    picker.get_by_role("menuitemradio", name=re.compile("^Raw wrapped")).click()
     page.wait_for_timeout(300)
     if width <= 1000:
         # A pick puts the sheet away to show the view, and focus goes to the button.
@@ -272,7 +272,7 @@ def pick_focus(page, level: str = "Focus") -> None:
     dismiss_toast(page)
     page.locator("#side-toggle").click()
     page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).click()
-    page.get_by_role("dialog", name="View").get_by_role("radio", name=re.compile("^" + level)).click()
+    page.get_by_role("menu", name="View").get_by_role("menuitemradio", name=re.compile("^" + level)).click()
     page.wait_for_timeout(600)
     if page.locator("#side-toggle").get_attribute("aria-expanded") == "true":
         page.locator("#side-toggle").click()
@@ -297,6 +297,43 @@ def focus_peers(browser, url: str, size: tuple[int, int], tag: str, expect) -> N
     expect(f"{tag} focus peers: the other seat's message has its own ground", ground not in ("rgba(0, 0, 0, 0)", "transparent"), ground)
     expect(f"{tag} focus peers: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
     page.screenshot(path=str(CLIENT / f"drive-{size[0]}-focus-peers.png"))
+    page.close()
+
+
+def view_menu(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4151: View is a dropdown hung from its button, within the screen, closed by Escape or a tap elsewhere."""
+    page = focus_seat(browser, url, size, "Beetle-Ox, Platform Engineer on codex")
+    dismiss_toast(page)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    button = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: "))
+    before = button.get_attribute("aria-label")
+    button.click()
+    menu = page.get_by_role("menu", name="View")
+    expect(f"{tag} view menu: it opens as a menu, not a dialog", menu.is_visible() and page.get_by_role("dialog", name="View").count() == 0, None)
+    expect(f"{tag} view menu: all five are there, with their descriptions", menu.get_by_role("menuitemradio").count() == 5 and "Each prompt" in menu.inner_text(), menu.inner_text())
+    box, anchor = menu.bounding_box(), button.bounding_box()
+    wide, high = page.evaluate("[innerWidth, innerHeight]")
+    expect(f"{tag} view menu: it stays inside the screen", box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= wide and box["y"] + box["height"] <= high, (box, wide, high))
+    hung = box["y"] >= anchor["y"] + anchor["height"] - 1 or box["y"] + box["height"] <= anchor["y"] + 1
+    expect(f"{tag} view menu: it hangs from the button, not over it", hung and box["x"] <= anchor["x"] + anchor["width"] and box["x"] + box["width"] >= anchor["x"], (box, anchor))
+    expect(f"{tag} view menu: it is not the whole screen", box["height"] < high * 0.9, box)
+    expect(f"{tag} view menu: the view on screen is marked", menu.get_by_role("menuitemradio", checked=True).count() == 1, None)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-view-menu.png"))
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Escape")
+    expect(f"{tag} view menu: Escape closes it with the view unchanged", menu.count() == 0 and button.get_attribute("aria-label") == before, button.get_attribute("aria-label"))
+    button.click()
+    page.mouse.click(wide - 4, high - 4)
+    expect(f"{tag} view menu: a tap elsewhere closes it with the view unchanged", menu.count() == 0 and button.get_attribute("aria-label") == before, None)
+    button.click()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    after = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).get_attribute("aria-label")
+    expect(f"{tag} view menu: arrows and Enter pick one and close it", menu.count() == 0 and after != before, (before, after))
     page.close()
 
 
@@ -597,6 +634,7 @@ def main() -> int:
                 focus_peers(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
                 focus_empty(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
                 shell_line(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+                view_menu(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             account_port = free_port()
             accounted = serve(account_port, {"VITE_TREEHOUSE_ACCOUNTS_URL": ACCOUNTS, "VITE_TREEHOUSE_BROKER_URL": BROKER})
             try:
