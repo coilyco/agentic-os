@@ -14,6 +14,11 @@ export function startsWithBang(text: string): boolean {
   return text.trimStart().startsWith("!");
 }
 
+/** The command a "!" line carries, without the bang, or undefined for any other words. */
+export function bangCommand(text: string): string | undefined {
+  return startsWithBang(text) ? text.trimStart().slice(1).trim() : undefined;
+}
+
 /** The seat composer's line for a "!" draft, in the harness's own terms. */
 export function seatHint(harness: string, identity: string): string {
   if (SHELL_MODE.includes(harness)) return `Runs in ${identity}'s shell. The seat sees the output.`;
