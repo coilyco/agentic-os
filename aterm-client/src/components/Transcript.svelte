@@ -384,6 +384,15 @@
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
         <div class="turn me" data-row={row.key}><span class="who">You</span>{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
+      {:else if row.kind === "shell"}
+        <div class="turn me shell" data-row={row.key}>
+          <span class="who">You, in the shell</span>
+          {#if row.command !== undefined}<p class="cmd"><span class="bang" aria-hidden="true">!</span><code>{row.command}</code></p>{/if}
+          {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
+          {#if row.errors.length}<span class="who">stderr</span><pre>{row.errors.join("\n")}</pre>{/if}
+          {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
+          {#if row.cut}<p class="more">The host cut this output.</p>{/if}
+        </div>
       {:else if row.kind === "peer"}
         <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
           {#if row.from}{@render author(row.from.role, colorOf(row.from.role), row.from.identity)}{:else}<span class="who">Another seat</span>{/if}
@@ -459,6 +468,12 @@
   .turn.from-seat { border-left: 3px solid var(--sender); padding: 6px 10px; border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--sender) 10%, transparent); color: var(--text); }
   .who { display: block; font: 600 11px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .plain { margin: 2px 0 0; white-space: pre-wrap; }
+  /* Kai's own shell line: her words in mono, and the output under it as a step's is (COI-4149). */
+  .cmd { margin: 2px 0 0; font: 400 14px/1.45 var(--font-mono); overflow-wrap: anywhere; color: var(--text); }
+  .cmd code { font: inherit; }
+  .cmd .bang { margin-right: 0.6ch; color: var(--muted); }
+  .turn.shell pre { margin: 6px 0 0; font: 400 13px/1.45 var(--font-mono); color: var(--muted); }
+  .turn.shell .who + pre { margin-top: 2px; }
   /* Dashed until the harness has it, amber if it has not taken it: the colour rule's "take care". */
   .turn.sending { border-left-style: dashed; color: var(--text-soft); }
   .turn.sending[data-state="unsent"] { border-left-color: var(--warn); }

@@ -267,12 +267,12 @@ def focus_seat(browser, url: str, size: tuple[int, int], seat: str):
     return page
 
 
-def pick_focus(page) -> None:
-    """Focus, picked by the person from the seat sidebar."""
+def pick_focus(page, level: str = "Focus") -> None:
+    """A view (Focus by default), picked by the person from the seat sidebar."""
     dismiss_toast(page)
     page.locator("#side-toggle").click()
     page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).click()
-    page.get_by_role("dialog", name="View").get_by_role("radio", name=re.compile("^Focus")).click()
+    page.get_by_role("dialog", name="View").get_by_role("radio", name=re.compile("^" + level)).click()
     page.wait_for_timeout(600)
     if page.locator("#side-toggle").get_attribute("aria-expanded") == "true":
         page.locator("#side-toggle").click()
@@ -297,6 +297,20 @@ def focus_peers(browser, url: str, size: tuple[int, int], tag: str, expect) -> N
     expect(f"{tag} focus peers: the other seat's message has its own ground", ground not in ("rgba(0, 0, 0, 0)", "transparent"), ground)
     expect(f"{tag} focus peers: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
     page.screenshot(path=str(CLIENT / f"drive-{size[0]}-focus-peers.png"))
+    page.close()
+
+
+def shell_line(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4149: a line Kai ran with ! reads as her shell command and its output, with no tags on screen."""
+    page = focus_seat(browser, url, size, "Beetle-Ox, Platform Engineer on codex")
+    if size[0] > 720:
+        pick_focus(page, "Verbose")
+    row = page.locator(".transcript .turn.shell")
+    expect(f"{tag} shell line: it shows as one entry", row.count() == 1 and row.is_visible(), row.count())
+    words = row.inner_text() if row.count() else ""
+    expect(f"{tag} shell line: it names the command and not the tags", "gcloud projects list" in words and "bash-" not in words and "<" not in words, words)
+    expect(f"{tag} shell line: it has no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-shell-line.png"))
     page.close()
 
 
@@ -582,6 +596,7 @@ def main() -> int:
             for size in WIDTHS:
                 focus_peers(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
                 focus_empty(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+                shell_line(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             account_port = free_port()
             accounted = serve(account_port, {"VITE_TREEHOUSE_ACCOUNTS_URL": ACCOUNTS, "VITE_TREEHOUSE_BROKER_URL": BROKER})
             try:
