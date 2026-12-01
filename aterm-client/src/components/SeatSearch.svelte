@@ -3,6 +3,7 @@
   import Creature from "./Creature.svelte";
   import Vine from "./Vine.svelte";
   import { app, openByPerson } from "../lib/app.svelte";
+  import { replyAge } from "../lib/last-reply";
   import { jumpTo } from "../lib/search-jump.svelte";
   import { roleFor } from "../lib/sessions";
   import { refusalText, type SeatSearchResult, type TranscriptMatch } from "../lib/transcript";
@@ -52,6 +53,9 @@
     openByPerson(session);
   }
 
+  // When it was said, as the seat rows say it. A match the host gave no time for has none.
+  const said = (match: TranscriptMatch) => (match.at === undefined ? "" : replyAge(match.at, Date.now()));
+  const saidAt = (match: TranscriptMatch) => (match.at === undefined ? undefined : new Date(match.at));
   const seatOf = (id: string) => app.sessions.find((one) => one.id === id);
   const status = $derived(
     !query.trim() ? "" : phase === "searching" ? "Searching" : phase === "failed" ? "Search failed" : phase === "done" ? (count ? `${count} ${count === 1 ? "match" : "matches"} in ${found.length} ${found.length === 1 ? "seat" : "seats"}` : "No matches") : "",
@@ -62,9 +66,11 @@
   <section class="seat-search" aria-labelledby="seat-search-title">
     <h2 id="seat-search-title" class="visually-hidden">Search every seat</h2>
     <div class="bar" role="search">
-      <input bind:value={query} type="search" aria-label="Search every seat's transcript" placeholder="Search every seat" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={(event) => event.key === "Enter" && (clearTimeout(timer), void run())} />
+      <div class="field">
+        <input bind:value={query} type="search" aria-label="Search every seat's transcript" placeholder="Search every seat" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={(event) => event.key === "Enter" && (clearTimeout(timer), void run())} />
+        {#if phase === "searching" && query.trim()}<span class="bar-vine"><Vine seed={4124} shape="rule" sides="end" growing /></span>{/if}
+      </div>
       <span class="count" role="status" aria-live="polite">{status}</span>
-      {#if phase === "searching" && query.trim()}<span class="bar-vine"><Vine seed={4124} shape="rule" sides="end" growing /></span>{/if}
     </div>
     {#each found as seat (seat.session)}
       {@const session = seatOf(seat.session)}
@@ -78,9 +84,13 @@
         </h3>
         <ul>
           {#each [...seat.matches].reverse() as match (match.id)}
+            {@const when = saidAt(match)}
             <li>
               <button type="button" class="hit" onclick={() => open(seat.session, match)}>
-                <span class="kind">{matchKindText(match.kind, match.field)}</span>
+                <span class="meta">
+                  <span class="kind">{matchKindText(match.kind, match.field)}</span>
+                  {#if when}<time class="when" datetime={when.toISOString()} title={when.toLocaleString()}>{said(match)}</time>{/if}
+                </span>
                 <span class="snippet">{#each splitMarks(match.snippet, query) as part, at (at)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
               </button>
             </li>
@@ -97,14 +107,14 @@
 
 <style>
   .seat-search { display: flex; flex-direction: column; gap: 10px; margin: 0; }
-  /* The gap rides on the count, so an empty count leaves the box flush with the cards' edge. */
-  .bar:has(.bar-vine) { position: relative; }
+  /* The count sits under the box, so a long phrase never squeezes the field. It takes no room while empty. */
+  .bar { display: flex; flex-direction: column; }
+  .field { position: relative; display: flex; }
   .bar-vine { position: absolute; left: 0; right: 0; bottom: 0; }
-  .bar { display: flex; align-items: center; }
-  .count:not(:empty) { margin-left: 8px; }
+  .count:not(:empty) { padding: 4px 2px 0; }
   input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px var(--font-body); }
   input:focus-visible, .hit:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-  .count { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .count { font-size: 13px; color: var(--muted); }
   .seat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
   h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 14px var(--font-body); color: var(--text); }
   .role { font-weight: 400; font-size: 12px; color: var(--muted); }
@@ -112,12 +122,15 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .hit { display: flex; gap: 10px; width: 100%; min-height: 44px; align-items: center; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--text-soft); text-align: left; font: 14px/1.4 var(--font-body); }
   .hit:hover { background: var(--selected); }
-  .kind { flex: none; min-width: 72px; font: 600 11px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .meta { flex: none; min-width: 72px; display: flex; flex-direction: column; gap: 1px; }
+  .kind { font: 600 11px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .when { font: 12px var(--font-body); color: var(--muted); white-space: nowrap; }
   .snippet { min-width: 0; overflow-wrap: anywhere; }
   mark { background: color-mix(in srgb, var(--treehouse) 30%, transparent); color: inherit; border-radius: 2px; }
   .more { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 360px) {
     .hit { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .meta { flex-direction: row; gap: 8px; }
   }
 </style>
