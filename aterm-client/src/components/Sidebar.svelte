@@ -136,6 +136,15 @@
       : null,
   );
 
+  // With a seat open the roles to start fold to one row, and a person unfolds them in place.
+  // A different seat folds them again, so what was opened for one seat does not follow to the next.
+  let startOpen = $state(false);
+  const startFolded = $derived(Boolean(app.selectedSession) && !startOpen);
+  $effect(() => {
+    void app.selectedSession;
+    startOpen = false;
+  });
+
   function openRole(slug: string): void {
     selectRole(slug);
     closeMenu();
@@ -333,27 +342,40 @@
 {/snippet}
 
 {#snippet startGroup()}
-  <h2 id="start-label">Start a seat</h2>
-  {#if startRoles().length === 0}
-    <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={4107} shape="sprig" growing /></div>
+  {#if app.selectedSession}
+    <h2 id="start-label" class="fold">
+      <button type="button" class="fold-toggle" aria-expanded={startOpen} aria-controls="start-roles" onclick={() => (startOpen = !startOpen)}>
+        <span>Start a seat</span>
+        <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </h2>
   {:else}
-    <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
-      {#each startRoles() as role (role.slug)}
-        {@const selected = app.selectedRole === role.slug}
-        <button
-          role="tab"
-          id={`tab-role-${role.slug}`}
-          aria-selected={selected}
-          aria-controls="main-panel"
-          tabindex={selected || (!app.selectedRole && role === startRoles()[0]) ? 0 : -1}
-          class="tab start"
-          style:--accent={role.color}
-          onclick={() => openRole(role.slug)}
-        >
-          <span class="avatar"><Creature role={role.slug} color={role.color} size={24} /></span>
-          <span class="text"><span class="name">{role.displayName}</span><span class="detail">{harnesses(role.seats)}</span></span>
-        </button>
-      {/each}
+    <h2 id="start-label">Start a seat</h2>
+  {/if}
+  {#if !startFolded}
+    <div id="start-roles">
+      {#if startRoles().length === 0}
+        <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={4107} shape="sprig" growing /></div>
+      {:else}
+        <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
+          {#each startRoles() as role (role.slug)}
+            {@const selected = app.selectedRole === role.slug}
+            <button
+              role="tab"
+              id={`tab-role-${role.slug}`}
+              aria-selected={selected}
+              aria-controls="main-panel"
+              tabindex={selected || (!app.selectedRole && role === startRoles()[0]) ? 0 : -1}
+              class="tab start"
+              style:--accent={role.color}
+              onclick={() => openRole(role.slug)}
+            >
+              <span class="avatar"><Creature role={role.slug} color={role.color} size={24} /></span>
+              <span class="text"><span class="name">{role.displayName}</span><span class="detail">{harnesses(role.seats)}</span></span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -439,6 +461,13 @@
   .mark img:first-child { border-radius: 8px; }
   h2 { margin: 14px 10px 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
+  /* The folded row keeps the heading's look, with a 44px target and a chevron that turns when open. */
+  h2.fold { margin: 14px 0 0; }
+  .fold-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; }
+  .fold-toggle:hover { background: var(--hover); }
+  .fold-toggle .chevron { flex: none; color: var(--muted); transition: transform 0.15s; }
+  .fold-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { .fold-toggle .chevron { transition: none; } }
   .note-actions { display: flex; gap: 8px; margin: 4px 10px 8px; }
   .note-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   .note-actions .danger { border-color: var(--danger); color: var(--danger-text); }
