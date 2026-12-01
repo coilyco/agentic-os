@@ -12,6 +12,7 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
   import SeatPreview from "./SeatPreview.svelte";
+  import Vine from "./Vine.svelte";
   import { app, startRoles, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
@@ -251,6 +252,7 @@
         <span class="degraded">started without {session.degraded.join(", ")}</span>
       {/if}
     </span>
+    {#if session.starting}<span class="row-vine"><Vine seed={4109} shape="rule" sides="end" growing counted={false} /></span>{/if}
   </button>
   <PinSeat {session} />
   </div>
@@ -275,6 +277,7 @@
       >
         <span class="dot" aria-hidden="true"></span>
         <span class="text"><span class="name">{host.label}</span><span class="detail">{hostDetail(host)}</span></span>
+        {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
       </button>
     {/each}
   </div>
@@ -332,7 +335,7 @@
 {#snippet startGroup()}
   <h2 id="start-label">Start a seat</h2>
   {#if startRoles().length === 0}
-    <p class="waiting">Waiting for the roster.</p>
+    <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={4107} shape="sprig" growing /></div>
   {:else}
     <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
       {#each startRoles() as role (role.slug)}
@@ -452,6 +455,9 @@
   /* Beside a 320px row the button leaves no room for the name, so it goes under. */
   .seat-row.stacked { flex: none; flex-direction: column; align-items: stretch; gap: 4px; }
   .seat-row.stacked .seat-top { flex: none; }
+  .tab:has(.row-vine) { position: relative; }
+  .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
+  .roster { display: grid; gap: 6px; }
   .tab { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .tab:hover { background: var(--hover); }
   .tab[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--chip-line); }

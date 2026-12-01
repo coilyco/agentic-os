@@ -23,6 +23,7 @@
   import { isBlank, screenRows, tabBarReading, type TabBarCells } from "../lib/screen";
   import { afterQueued, safely, watchDelay } from "../lib/pane-watch";
   import type { HostConnection, PeerMessage } from "../lib/protocol";
+  import Vine from "./Vine.svelte";
 
   let {
     connection,
@@ -73,6 +74,7 @@
   let trackView = () => {};
   // Said in the pane while it has drawn nothing and the host is being asked again. Empty otherwise.
   let waiting = $state("");
+  let reasking = $state(false);
   const HIDE_SETTLE_MS = 350;
   // How long a screen that does not read as the harness box is given before the box counts as gone.
   const BOX_GRACE_MS = 3000;
@@ -598,6 +600,7 @@
       if (empty()) return;
       waiting = "";
       asked = 0;
+      reasking = false;
       clearTimeout(watching);
     };
     function watch(): void {
@@ -605,12 +608,14 @@
       const wait = watchDelay(asked);
       if (wait === null) {
         waiting = "This seat's screen has not arrived. Select the seat again to ask once more.";
+        reasking = false;
         return;
       }
       watching = setTimeout(() => {
         if (!empty()) return noteDrawn();
         asked += 1;
         waiting = "Waiting for this seat's screen. Asking the host again.";
+        reasking = true;
         // The replay is the whole history, so the half-drawn screen goes before it.
         afterQueued(terminal, "clearing for the replay", () => {
           terminal.reset();
@@ -781,6 +786,7 @@
 <div class="term-frame">
   <div class="term-host" class:panning class:wrapping role="region" aria-label={`Terminal for ${label}`} bind:this={host}>
     <p class="waiting" role="status">{waiting}</p>
+    {#if waiting}<span class="waiting-vine"><Vine seed={4123} shape="sprig" growing={reasking} /></span>{/if}
   </div>
   <span class="edge left" class:on={past.left} aria-hidden="true">‹</span>
   <span class="edge right" class:on={past.right} aria-hidden="true">›</span>
@@ -819,6 +825,7 @@
   .term-frame { position: relative; flex: 1 1 auto; min-height: 240px; min-width: 0; display: flex; flex-direction: column; }
   .term-host { position: relative; flex: 1 1 auto; min-height: 0; padding: 12px 0 12px 16px; background: var(--terminal); overflow: hidden; }
   .waiting { position: absolute; z-index: 1; top: 12px; left: 16px; right: 16px; margin: 0; color: var(--muted); font-size: 13px; pointer-events: none; }
+  .waiting-vine { position: absolute; z-index: 1; top: 34px; left: 16px; }
   /* The client scrolls a vertical drag itself, so the browser keeps only the sideways pan and pinch. */
   .term-host { touch-action: pan-x pinch-zoom; }
   .term-host.panning { overflow: auto; }

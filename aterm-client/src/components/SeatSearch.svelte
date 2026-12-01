@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Creature from "./Creature.svelte";
+  import Vine from "./Vine.svelte";
   import { app, openByPerson } from "../lib/app.svelte";
   import { jumpTo } from "../lib/search-jump.svelte";
   import { roleFor } from "../lib/sessions";
@@ -63,6 +64,7 @@
     <div class="bar" role="search">
       <input bind:value={query} type="search" aria-label="Search every seat's transcript" placeholder="Search every seat" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={(event) => event.key === "Enter" && (clearTimeout(timer), void run())} />
       <span class="count" role="status" aria-live="polite">{status}</span>
+      {#if phase === "searching" && query.trim()}<span class="bar-vine"><Vine seed={4124} shape="rule" sides="end" growing /></span>{/if}
     </div>
     {#each found as seat (seat.session)}
       {@const session = seatOf(seat.session)}
@@ -96,6 +98,8 @@
 <style>
   .seat-search { display: flex; flex-direction: column; gap: 10px; margin: 0; }
   /* The gap rides on the count, so an empty count leaves the box flush with the cards' edge. */
+  .bar:has(.bar-vine) { position: relative; }
+  .bar-vine { position: absolute; left: 0; right: 0; bottom: 0; }
   .bar { display: flex; align-items: center; }
   .count:not(:empty) { margin-left: 8px; }
   input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px var(--font-body); }

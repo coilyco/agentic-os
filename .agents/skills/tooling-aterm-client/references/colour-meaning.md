@@ -10,7 +10,7 @@ Every colour in the client says one thing, so a reader learns the screen once. T
 * **Red** (`--danger`, `--danger-text`, `--danger-fill`, `--danger-line`) - failed, or cannot be undone. It shows only when something has.
 * **Text, soft, muted** - words, in falling weight. `--line` and `--control-line` draw every border that means nothing, the header's rule among them. A seat with new output is a white dot and a white state line.
 * **The brown steps** (`--ground`, `--terminal`, `--surface`, `--raised`, `--selected`, `--hover`) - depth and selection, never a signal.
-* **Vines** (`--vine-stem`, `--vine-leaf`) - decoration on the transcript's two vertical edges on a desktop, and nothing else (COI-3898). The leaf takes the accent's value and none of its meaning, so a vine never touches a control. `Vine.svelte` draws it `aria-hidden` with no pointer, and `lib/vine.ts` holds its shape.
+* **Vines** (`--vine-stem`, `--vine-leaf`) - decoration on the transcript's two vertical edges on a desktop (COI-3898), and the one loading signal, a vine that grows while the client waits ([loading-vine.md](loading-vine.md), COI-4104). The leaf takes the accent's value and none of its meaning, so a vine never touches a control. `Vine.svelte` draws it `aria-hidden` with no pointer, and `lib/vine.ts` holds its shape.
 * **The terminal palette** (`--ansi-*`) - the harness's own. The client chooses the 16 values and never recolours the harness's output. Chrome reads none of them.
 
 ## How many hues the chrome shows

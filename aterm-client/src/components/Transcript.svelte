@@ -8,6 +8,7 @@
   import { takeJump } from "../lib/search-jump.svelte";
   import SentImages from "./SentImages.svelte";
   import TranscriptMedia from "./TranscriptMedia.svelte";
+  import Vine from "./Vine.svelte";
   import { replyAge } from "../lib/last-reply";
   import { openLink } from "../lib/link-notice.svelte";
   import type { TranscriptChannel } from "../lib/protocol";
@@ -359,6 +360,7 @@
     {/if}
     {#if phase === "loading"}
       <p class="status" role="status">Reading this seat's transcript.</p>
+      <Vine seed={4112} shape="sprig" growing />
     {:else if rows.length === 0 && sending.length === 0}
       <p class="status" role="status">No messages yet. View, in the seat's sidebar, shows its own screen as Raw.</p>
     {/if}
