@@ -1,6 +1,6 @@
 // COI-3865: beside the seat, a question is pinned atop the side panel, so the terminal is
-// uncovered and a file the seat focused stays in view under it. When the panel's tabs
-// would overflow they fold into one menu button. The host's frames are scripted here.
+// uncovered and a file the seat focused stays in view under it. One menu button picks
+// the tab at every width (COI-4144). The host's frames are scripted here.
 import { readFileSync } from "node:fs";
 import { expect, kindOf, SEATS, test, type Bed, openSideTab } from "../harness.ts";
 
@@ -91,7 +91,7 @@ test.describe("a narrow panel beside the seat", () => {
     await bed.page.addInitScript(() => localStorage.setItem("aterm.side-width.v1", "280"));
   });
 
-  test("tabs that no longer fit fold into one menu the keyboard can drive, and unfold when the panel widens", async ({ bed, browserName }) => {
+  test("one menu the keyboard can drive picks the tab, and stays one button when the panel widens", async ({ bed, browserName }) => {
     await bed.openSeat(SEATS.imp);
     bed.mock.shareMedia(imp, picture);
     bed.mock.push(ask("narrow"));
@@ -119,6 +119,7 @@ test.describe("a narrow panel beside the seat", () => {
       await expect(bed.page.locator("aside.panel"), "and leaves the panel open").toBeVisible();
     }
     await bed.page.getByRole("separator").first().dblclick();
-    await expect(bed.page.locator("aside.panel").getByRole("tab", { name: /^Files/ }), "a wider panel has room again").toBeVisible();
+    await expect(switcher(bed), "a wider panel keeps the one button").toBeVisible();
+    await expect(bed.page.locator("aside.panel").getByRole("tab"), "and grows no row of tabs").toHaveCount(0);
   });
 });

@@ -24,7 +24,7 @@ test("a command staged for the seat on screen brings its shell forward, with the
   await bed.openSeat(SEATS.griffin);
   const terminal = bed.mock.addTerminal(SEATS.griffin.id, shell(BODY));
   bed.mock.push({ type: "staged", session: terminal, label: SEATS.griffin.id, body: BODY, text: NOTE });
-  await expect(bed.page.locator("#side-tab-terminal"), "the Terminal tab is the one showing").toHaveAttribute("aria-selected", "true");
+  await expect(bed.page.locator("#side-panel"), "the Terminal tab is the one showing").toHaveAttribute("data-tab", "terminal");
   await expect(note(bed, "Griffin-Goose")).toContainText(BODY);
   await expect(note(bed, "Griffin-Goose")).toContainText(NOTE);
   await expect(bed.page.locator(".pane .xterm-rows"), "the line is on the shell's input").toContainText(`$ ${BODY}`);
@@ -39,7 +39,7 @@ test("a command staged for another seat waits in its shell until that seat is op
   await bed.openSeat(SEATS.griffin);
   const terminal = bed.mock.addTerminal(SEATS.beetle.id, shell(BODY));
   bed.mock.push({ type: "staged", session: terminal, label: SEATS.beetle.id, body: BODY, text: "" });
-  await expect(bed.page.locator('#side-tab-terminal[aria-selected="true"]'), "the seat on screen keeps its own tab").toHaveCount(0);
+  await expect(bed.page.locator('#side-panel[data-tab="terminal"]'), "the seat on screen keeps its own tab").toHaveCount(0);
   await bed.switchSeat(SEATS.beetle);
   await openSideTab(bed.page, "Terminal");
   await expect(note(bed, "Beetle-Ox")).toContainText(BODY);
