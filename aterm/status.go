@@ -20,7 +20,7 @@ func newStatusCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session>",
 		Description: "Targets resolve as `treehouse close`'s do. It reports whether the session sits on a\n" +
 			"permission or choice prompt (with the text), how long since it wrote and since\n" +
-			"anyone typed, whether Kai has a draft, and the last rows of the screen. It is\n" +
+			"anyone typed, whether the operator has a draft, and the last rows of the screen. It is\n" +
 			"read-only: it never types and never focuses a window.",
 		Flags: []cli.Flag{
 			&cli.IntFlag{Name: "lines", Value: defaultStatusLines, Usage: "screen rows to show, at most 200"},
@@ -72,7 +72,7 @@ func sessionStatusOf(target string, lines int) (sessionStatus, error) {
 func writeStatus(w io.Writer, status sessionStatus) error {
 	held := []string{}
 	if status.Drafted {
-		held = append(held, "Kai drafting")
+		held = append(held, "operator drafting")
 	}
 	if status.Pending > 0 {
 		held = append(held, fmt.Sprintf("%d pending", status.Pending))

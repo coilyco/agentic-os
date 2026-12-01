@@ -306,7 +306,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "session_status",
 		Description: "Read another live agent session without typing into it: its state (starting, prompt, " +
 			"busy, idle), whether it sits on a permission or choice prompt and the prompt text, seconds since " +
-			"it last wrote and since anyone typed, whether Kai has a draft, and the last rows of its screen. " +
+			"it last wrote and since anyone typed, whether the operator has a draft, and the last rows of its screen. " +
 			"`to` resolves as in send_message. Use it to tell a seat waiting on Kai from one still working.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sessionStatusInput) (*mcp.CallToolResult, any, error) {
 		status, err := backend.status(input.To, input.Lines)
@@ -321,7 +321,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Start another live agent session over by typing its harness's clear command, which " +
 			"discards its context. Only the director role may call it. `to` resolves as in send_message. " +
 			"It refuses your own session, a session on a permission or choice prompt, and unless force is " +
-			"set one that is busy, holds Kai's unsent draft, or has undelivered messages. Like close_session it " +
+			"set one that is busy, holds the operator's unsent draft, or has undelivered messages. Like close_session it " +
 			"refuses a name you did not list or that was reassigned, and takes `name@ref`.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input clearSessionInput) (*mcp.CallToolResult, any, error) {
 		name, command, err := backend.clear(input.To, input.Force)

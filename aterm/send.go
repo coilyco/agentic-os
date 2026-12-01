@@ -213,7 +213,7 @@ func newSendCommand() *cli.Command {
 		Description: "The daemon stamps `[from <role> <identity>]` from this session's token,\n" +
 			"so the sender cannot choose that line. A message of `-` reads stdin.\n" +
 			"A message over 256 KiB is refused, so send a file's path instead.\n" +
-			"It waits while Kai is typing in the target and lands after her draft.",
+			"It waits while the operator is typing in the target and lands after their draft.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
@@ -492,7 +492,7 @@ func agentState(view sessionView) string {
 		parts = append(parts, "degraded: "+strings.Join(view.Degraded, " "))
 	}
 	if view.Drafted {
-		parts = append(parts, "Kai drafting")
+		parts = append(parts, "operator drafting")
 	}
 	if view.Pending > 0 {
 		parts = append(parts, fmt.Sprintf("%d pending", view.Pending))
@@ -576,7 +576,7 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 func newAskCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "ask",
-		Usage:     "put a multiple-choice question to Kai's client and print the pick",
+		Usage:     "put a multiple-choice question to the operator's client and print the pick",
 		ArgsUsage: "<question> <option[::description]>...",
 		Description: "The daemon stamps the asking seat from this session's token and shows the\n" +
 			"question on every attached client. It exits 1 when the ask is cancelled or times out.",
