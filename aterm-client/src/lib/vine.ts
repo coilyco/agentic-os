@@ -64,11 +64,18 @@ export interface Strand {
   species: Species;
 }
 
-/** Pothos trail, the vine Kai picked on the COI-4140 gate: two pothos stems that hang. */
+/** Two pothos stems that hang. */
 export const POTHOS_TRAIL: Strand[] = [
   { from: "start", species: POTHOS },
   { from: "start", reach: 0.7, offset: 1.4, thin: 0.8, species: POTHOS },
 ];
+
+/** The look picked on the COI-4140 gate and the seed it was picked at. */
+export const PICKED = { strands: POTHOS_TRAIL, seed: 4140 };
+
+/** A spot's seed as the gate made it, so each spot draws the vine seen there: 1 the edge,
+    2 the header rule, 3 the phone seat bar, 4 a sprig, 5 a row rule. */
+export const spotSeed = (spot: number) => PICKED.seed * 31 + spot;
 
 export interface Stroke {
   d: string;
@@ -191,7 +198,7 @@ function curl(x: number, y: number, angle: number, length: number, turn: number)
   return d;
 }
 
-function growVine({ seed, length, sides = "both", reach = 13, reachStart = 11, strands = POTHOS_TRAIL }: Grow): Vine {
+function growVine({ seed, length, sides = "both", reach = 13, reachStart = 11, strands = PICKED.strands }: Grow): Vine {
   const next = random(seed);
   const vine: Vine = { length, reach, reachStart, back: [], stems: [], petioles: [], tendrils: [], leaves: [], buds: [] };
   for (const strand of strands) growStrand(next, strand, length, sides, reach, reachStart, vine);
