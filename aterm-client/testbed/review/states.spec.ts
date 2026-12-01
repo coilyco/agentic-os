@@ -392,17 +392,53 @@ writeFileSync(
 );
 
 const widthOf = (info: TestInfo) => info.project.metadata.width as number;
-const meta = (info: TestInfo, id: string, body: { ok: boolean; note?: string }) =>
+type Edges = { top: number; bottom: number; topWhat: string; bottomWhat: string };
+const meta = (info: TestInfo, id: string, body: { ok: boolean; note?: string; edges?: Edges }) =>
   writeFileSync(join(GALLERY, "meta", `${id}-${widthOf(info)}.json`), JSON.stringify(body));
 
+/** Gap from each screen edge to the nearest text or control, a measurement and not a
+ * verdict (COI-4138). The build stamp is left out, since COI-4087 moves it. */
+const measureEdges = (page: Page): Promise<Edges> =>
+  page.evaluate(() => {
+    const height = window.innerHeight;
+    const name = (el: Element) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
+    // A scroller with more to show that way runs off the edge on purpose.
+    const scrolls = (el: Element, side: "top" | "bottom") => {
+      for (let at = el.parentElement; at; at = at.parentElement) {
+        const { overflowY } = getComputedStyle(at);
+        if (!/auto|scroll/.test(overflowY) || at.scrollHeight <= at.clientHeight + 1) continue;
+        if (side === "top" ? at.scrollTop > 0 : at.scrollTop + at.clientHeight < at.scrollHeight - 1) return true;
+      }
+      const page = document.scrollingElement!;
+      return side === "top" ? page.scrollTop > 0 : page.scrollTop + page.clientHeight < page.scrollHeight - 1;
+    };
+    let top = { gap: height, what: "" };
+    let bottom = { gap: height, what: "" };
+    for (const el of document.querySelectorAll("body *")) {
+      if (el.closest(".build-stamp")) continue;
+      const own = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim());
+      if (!own && !el.matches("button, a, input, textarea, select, img, svg, [role=button]")) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.opacity === "0") continue;
+      const box = el.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2 || box.top < 0 || box.bottom > height) continue;
+      if (box.top < top.gap && !scrolls(el, "top")) top = { gap: box.top, what: name(el) };
+      if (height - box.bottom < bottom.gap && !scrolls(el, "bottom")) bottom = { gap: height - box.bottom, what: name(el) };
+    }
+    // -1: everything near that edge belongs to a scroller with more to show.
+    const px = (side: { gap: number; what: string }) => (side.what ? Math.round(side.gap) : -1);
+    return { top: px(top), bottom: px(bottom), topWhat: top.what, bottomWhat: bottom.what };
+  });
+
 /** Settle as the testbed's step does, then shoot a light JPEG at CSS pixels. */
-async function shoot(bed: Bed, info: TestInfo, id: string): Promise<void> {
+async function shoot(bed: Bed, info: TestInfo, id: string): Promise<Edges> {
   await loadFonts(bed.page);
   await bed.page.mouse.move(0, 0);
   await expect.poll(() => bed.mock.idleMs(), { timeout: 10000 }).toBeGreaterThan(500);
   await bed.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await bed.page.waitForTimeout(700);
   await bed.page.screenshot({ path: join(GALLERY, "shots", `${id}-${widthOf(info)}.jpg`), type: "jpeg", quality: 72, scale: "css" });
+  return measureEdges(bed.page);
 }
 
 for (const state of STATES) {
@@ -419,8 +455,8 @@ for (const state of STATES) {
       try {
         await state.init?.(bed.page);
         await state.reach({ bed, page: bed.page, phone });
-        await shoot(bed, info, state.id);
-        meta(info, state.id, { ok: true });
+        const edges = await shoot(bed, info, state.id);
+        meta(info, state.id, { ok: true, edges });
       } catch (error) {
         const first = String((error as Error).message ?? error).split("\n")[0]!.replace(/\u001b\[[0-9;]*m/g, "");
         meta(info, state.id, { ok: false, note: `The pass could not reach it: ${first}` });
