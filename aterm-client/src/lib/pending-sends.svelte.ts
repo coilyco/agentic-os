@@ -1,6 +1,7 @@
 // A message just sent, shown in the transcript before the harness writes it (COI-3690).
+import { bangCommand } from "./bang";
 import { parseSent } from "./sent-images";
-import type { TranscriptItem } from "./transcript";
+import { parseBash, type TranscriptItem } from "./transcript";
 
 /** After this the entry says the seat did not take it. A late prompt still settles it. */
 export const UNSENT_AFTER_MS = 30_000;
@@ -41,6 +42,12 @@ export function sameWords(sent: string, prompt: string): boolean {
 /** Whether `prompt` records `send`. An upload path is unique to one send, so naming it
  * settles it (COI-3964, references/seat-views.md). */
 export function tookSend(send: Pick<PendingSend, "text" | "paths">, prompt: string): boolean {
+  // A "!" line is recorded as its command inside shell-mode tags (COI-4149).
+  const bash = parseBash(prompt);
+  if (bash) {
+    const command = bangCommand(send.text);
+    return bash.command !== undefined && command !== undefined && command !== "" && flat(command) === flat(bash.command);
+  }
   if (send.paths.some((path) => prompt.includes(path))) return true;
   if (send.text) return sameWords(send.text, prompt);
   const { words, paths } = parseSent(prompt);
