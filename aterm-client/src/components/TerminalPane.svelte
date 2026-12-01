@@ -101,7 +101,7 @@
 <div class="pane" bind:this={pane}>
   {#if view.kind === "live" || view.kind === "exited"}
     <div class="bar">
-      <SeamVine seed={spotSeed(14)} edge="bottom" sides="end" reach={8} />
+      <SeamVine seed={spotSeed(14)} edge="bottom" sides="end" reach={4} />
       <!-- The label says where a ! line runs. A floating line covered a fresh prompt. -->
       {#if bang}<span class="name bang" aria-hidden="true">{bang}</span>{:else}<span class="name">Shell beside {session.identity}</span>{/if}
       <button type="button" class="quiet" onclick={dismiss}>Close</button>
