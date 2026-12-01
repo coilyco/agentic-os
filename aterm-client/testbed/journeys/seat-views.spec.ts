@@ -179,22 +179,24 @@ test.describe("on a phone", () => {
     await bed.step("shared", { compare: false });
   });
 
-  test("Show earlier reads the page before the first one and keeps the view where it was", async ({ bed }) => {
+  // COI-4142: the top reads the page before itself. Show earlier stays for a keyboard.
+  test("scrolling to the top reads the page before the first one and keeps the view where it was", async ({ bed }) => {
     const long = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, kind: index % 2 === 0 ? "prompt" : "reply", text: `message ${index}` }));
     bed.mock.setTranscript(imp, long);
     await bed.openSeat(SEATS.imp);
     await pickView(bed.page, "Default");
     await expect(view(bed)).toContainText("message 119");
     await expect(view(bed)).not.toContainText("message 69");
-    const earlier = view(bed).getByRole("button", { name: "Show earlier" });
-    await expect(earlier).toBeVisible();
-    await view(bed).locator(".feed").evaluate((feed) => (feed.scrollTop = 0));
-    const first = await view(bed).getByText("message 70", { exact: true }).boundingBox();
-    await earlier.click();
+    await expect(view(bed).getByRole("button", { name: "Show earlier" })).toBeVisible();
+    // Measured in the same task as the scroll, before the read it starts can land.
+    const first = await view(bed).locator(".feed").evaluate((feed) => {
+      feed.scrollTop = 0;
+      return [...feed.querySelectorAll("p")].find((p) => p.textContent === "message 70")!.getBoundingClientRect().top;
+    });
     await expect(view(bed)).toContainText("message 20");
     expect(bed.mock.transcriptCalls.some((call) => call.before !== undefined), "it asked for the page before").toBe(true);
     const after = await view(bed).getByText("message 70", { exact: true }).boundingBox();
-    expect(Math.abs(after!.y - first!.y), "the message the person was reading did not move").toBeLessThan(80);
+    expect(Math.abs(after!.y - first), "the message the person was reading did not move").toBeLessThan(80);
     await expect(view(bed).getByRole("button", { name: "Show earlier" })).toBeVisible();
   });
 

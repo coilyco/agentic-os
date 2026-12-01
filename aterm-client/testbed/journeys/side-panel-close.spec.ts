@@ -111,7 +111,7 @@ test.describe("closing the page", () => {
     await ask.getByRole("button", { name: "Close it anyway" }).click();
     await expect.poll(() => bed.mock.browserCalls.filter((call) => call.type === "browser_close").length).toBe(1);
     await expect(bed.page.getByText("You closed the page. Imp-Dragonfly's next page shows up here.")).toBeVisible();
-    await expect(bed.page.locator("#side-tab-browser"), "the panel stays, on its Browser tab").toHaveAttribute("aria-selected", "true");
+    await expect(bed.page.locator("#side-panel"), "the panel stays, on its Browser tab").toHaveAttribute("data-tab", "browser");
 
     bed.mock.loadPage(SEATS.imp.id, { url: "https://example.com/next", title: "Next" });
     await expect(bed.page.getByRole("button", { name: "Close page" }), "the seat's next page comes back").toBeVisible();

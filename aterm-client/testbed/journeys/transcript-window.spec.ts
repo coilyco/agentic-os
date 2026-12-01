@@ -23,11 +23,12 @@ test("reading far back drops the newest rows, and Jump to latest comes back to t
   bed.mock.setTranscript(imp, run(1, 2000));
   await openVerbose(bed);
   await expect(feed(bed)).toContainText("Item number 2000.");
-  for (let page = 0; page < 12; page++) {
-    const before = await rows(bed).count();
-    await bed.page.locator(".earlier").click();
+  // Each trip to the top reads a page before by itself (COI-4142).
+  for (let page = 0; page < 12 && !(await feed(bed).textContent())?.includes("Item number 1500."); page++) {
+    const calls = bed.mock.transcriptCalls.length;
+    await feed(bed).evaluate((el) => (el.scrollTop = 0));
+    await expect.poll(() => bed.mock.transcriptCalls.slice(calls).some((call) => call.before)).toBe(true);
     await expect(bed.page.locator(".earlier")).toBeEnabled();
-    await expect.poll(() => rows(bed).count()).toBeGreaterThan(Math.min(before, HOLD - 1));
   }
   expect(await rows(bed).count(), "twelve pages back holds the window and no more").toBeLessThanOrEqual(HOLD);
   await expect(feed(bed), "the oldest page read is held").toContainText("Item number 1500.");

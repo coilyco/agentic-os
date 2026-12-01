@@ -84,7 +84,7 @@ def side_sheet(page, tag: str, expect) -> None:
     field = page.locator("#composer-input")
     field.click()
     field.type("a draft in progress")
-    expect(f"{tag} side sheet: no tab strip under the composer", not page.locator("#side-tab-messages").is_visible(), None)
+    expect(f"{tag} side sheet: no tab strip under the composer", not page.locator("#side-switch").is_visible(), None)
     field_box = field.bounding_box()
     height = page.viewport_size["height"]
     expect(f"{tag} side sheet: the composer clears the bottom", field_box is not None and field_box["y"] + field_box["height"] <= height, field_box)
@@ -179,6 +179,8 @@ def seat_sidebar(page, tag: str, expect) -> None:
     panel = page.locator("aside.panel")
     for name in ["View", "Find", "Pin", "Send feedback"]:
         expect(f"{tag} seat sidebar: {name} is inside it", panel.get_by_role("button", name=re.compile("^" + name)).first.is_visible(), name)
+    # COI-4144: the tabs are one switch inside it, never a row of their own.
+    expect(f"{tag} seat sidebar: one switch picks its tab, with no tab row", panel.locator("#side-switch").is_visible() and panel.get_by_role("tab").count() == 0, None)
     expect(f"{tag} seat sidebar: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
     # The view choice works from inside it.
     panel.get_by_role("button", name=re.compile("^View: ")).click()
