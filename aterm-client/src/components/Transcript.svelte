@@ -90,6 +90,17 @@
 
   const atEnd = () => !list || list.scrollHeight - list.scrollTop - list.clientHeight < 4;
   const follow = () => tick().then(() => pinned && list && (list.scrollTop = list.scrollHeight));
+  // A wheel, finger or key that nears the top reads the page before, a screen ahead of the reader (COI-4142).
+  const nearTop = () => !!list && list.scrollTop < list.clientHeight;
+  function scrolled(): void {
+    pinned = atEnd();
+    if (!pinned && nearTop()) void earlier();
+  }
+  // A page that does not fill the box has no scroll to start a read with, so it reads back until it does.
+  async function fill(): Promise<void> {
+    await tick();
+    if (list && older && list.scrollHeight <= list.clientHeight) void earlier();
+  }
 
   function refused(error: unknown): boolean {
     if (!(error instanceof TranscriptRefused)) return false;
@@ -119,6 +130,7 @@
     loaded();
     if (newFrom) void showMarker();
     else void follow();
+    void fill();
     keep();
   }
 
@@ -255,7 +267,10 @@
         detached = true;
       }
       await tick();
-      if (list && anchor?.isConnected) list.scrollTop += anchor.getBoundingClientRect().top - was;
+      // Chromium anchors the row itself, and a zero move would still stop a trackpad's glide.
+      const moved = anchor?.isConnected ? anchor.getBoundingClientRect().top - was : 0;
+      if (list && Math.abs(moved) >= 1) list.scrollTop += moved;
+      void fill();
     } catch (error) {
       // A pointer from an earlier visit may have gone stale. That ends the way back, not the view.
       if (error instanceof TranscriptRefused && error.reason === "bad_cursor") older = undefined;
@@ -354,7 +369,7 @@
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
   {/if}
-  <div class="feed" bind:this={list} onscroll={() => (pinned = atEnd())} tabindex="-1">
+  <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1">
     {#if older}
       <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
     {/if}
