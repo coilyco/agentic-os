@@ -95,7 +95,9 @@ test.describe("on a phone", () => {
     const peer = view(bed).locator(".from-seat");
     await expect(peer, "another seat's message shows").toContainText("Is the frame fixed?");
     await expect(peer.locator(".by"), "with its sender").toContainText("Beetle-Ox");
-    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveCount(1);
+    // COI-4168: the header reads sender to this seat, a creature at each end.
+    await expect(peer.locator(".by"), "addressed to this seat").toContainText("Beetle-Ox to Imp-Dragonfly");
+    await expect(peer.locator("img.creature"), "the sender's creature and this seat's").toHaveCount(2);
     await expect(view(bed).locator(".turn:not(.from-seat):not(.me) img.creature").first(), "a reply carries the seat's creature").toBeVisible();
     await expect(view(bed), "the stamp is not in the words").not.toContainText("[from eng-platform");
     await expect(view(bed), "the reply that answers it").toContainText("Yes, the frame is fixed.");

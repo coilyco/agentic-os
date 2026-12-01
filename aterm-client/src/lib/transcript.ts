@@ -1,5 +1,6 @@
 // A seat's transcript, read by the daemon from its harness's files (COI-3532).
 // The client only reads it. See the transcript reference in the aterm-client skill.
+import { isSend, sendTarget } from "./direction";
 import { parseShown, type Shown } from "./media";
 
 export type Level = "focus" | "default" | "verbose";
@@ -222,7 +223,7 @@ export type Row =
   | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
   | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean }
   | { key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean }
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown };
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; send?: { to?: string } };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
@@ -312,6 +313,8 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         cut: item.tool.truncated === true,
         ...(item.at ? { at: item.at } : {}),
         ...(shared ? { shown: shared } : {}),
+        // A send to another seat says where it went, once its receipt is in (COI-4168).
+        ...(isSend(item.tool) ? { send: { ...(sendTarget(item.tool) ? { to: sendTarget(item.tool) } : {}) } } : {}),
       });
     } else if (item.kind === "note" && level !== "focus" && item.text) {
       rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true });
