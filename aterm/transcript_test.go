@@ -534,6 +534,34 @@ func TestClaudeTranscriptReadsATypedTurnAndAnAbsorbedMessageDeepInALongFile(t *t
 	}
 }
 
+// COI-4160: a queued message with an image carries its prompt as a block list. The line
+// used to fail to unmarshal and be skipped, so the client's pending send never settled.
+func TestClaudeTranscriptReadsAQueuedMessageWithAnImageBlockList(t *testing.T) {
+	const imageText = "[Image #6][Attached image: /tmp/x/images/s/abc.png] some words"
+	lines := []string{
+		`{"parentUuid":"p","isSidechain":false,"attachment":{"type":"queued_command","prompt":[{"type":"text","text":"` + imageText + `"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}],"commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"queued-image","timestamp":"2026-12-01T19:58:17.000Z"}`,
+		`{"parentUuid":"p","isSidechain":false,"attachment":{"type":"queued_command","prompt":[{"type":"text","text":"first"},{"type":"text","text":"second"}],"commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"queued-two-texts","timestamp":"2026-12-01T19:58:58.000Z"}`,
+		`{"parentUuid":"p","isSidechain":false,"attachment":{"type":"queued_command","prompt":"and pick up the rest","commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"queued-string","timestamp":"2026-12-01T19:59:47.000Z"}`,
+	}
+	reply, err := claudeTranscript(transcriptTempFile(t, strings.Join(lines, "\n")+"\n"), transcriptRequest{Limit: 50}, transcriptLedger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := itemsByID(reply.Items)
+	if len(items) != 3 {
+		t.Fatalf("every queued line is one prompt, got %+v", reply.Items)
+	}
+	if image := items["queued-image"]; image.Kind != "prompt" || image.From != nil || image.Text != imageText || image.At == "" {
+		t.Fatalf("image-with-text message = %+v", image)
+	}
+	if two := items["queued-two-texts"]; two.Text != "first\nsecond" {
+		t.Fatalf("text blocks join by a newline, got %q", two.Text)
+	}
+	if str := items["queued-string"]; str.Text != "and pick up the rest" {
+		t.Fatalf("a string prompt still reads, got %q", str.Text)
+	}
+}
+
 // COI-3912: a multi-line send arrives inside pasted_content tags, so the stamp is not
 // first. A peer's and a person's own wrapped send must each read as what it is.
 func TestClaudeTranscriptUnwrapsPastedContentBeforeReadingTheStamp(t *testing.T) {
