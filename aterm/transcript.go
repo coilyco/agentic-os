@@ -391,9 +391,11 @@ func fileTranscript(reader, path string, req transcriptRequest, parse func([]jso
 			} else {
 				reply.More = start > 0
 			}
-			reply.Items = boundItems(items)
-			if reply.More && len(items) > 0 {
-				reply.Older = fileCursor(items[0].pos)
+			// The cap drops the oldest items, so the older cursor and More come from what it kept.
+			bounded := boundItems(items)
+			reply.Items, reply.More = bounded, reply.More || len(bounded) < len(items)
+			if reply.More && len(bounded) > 0 {
+				reply.Older = fileCursor(bounded[0].pos)
 			}
 			reply.Cursor = fileCursor(sinceCursorEnd(end, parsed.openPos, false))
 			return reply, nil
