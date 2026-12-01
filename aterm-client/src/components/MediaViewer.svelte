@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { onMount } from "svelte";
   import { describe, stepped, turned, type MediaItem } from "../lib/media";
   import type { MediaChannel } from "../lib/protocol";
@@ -183,6 +185,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="viewer" data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
     <header>
+      <SeamVine seed={spotSeed(15)} edge="bottom" sides="end" reach={12} />
       <div class="who">
         <strong>{current.name}</strong>
         <span>{describe(current)}{total > 1 ? `, ${at + 1} of ${total}` : ""}</span>
@@ -227,6 +230,7 @@
     </div>
     {#if !bare}
     <footer>
+      <SeamVine seed={spotSeed(16)} edge="top" sides="start" reach={12} />
       <button type="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file">Previous</button>
       {#if current.kind === "image"}
         <button type="button" onclick={() => (turns[current.id] = turned(turn))}>Rotate</button>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { onMount, tick, untrack } from "svelte";
   import Terminal from "./Terminal.svelte";
   import { startsWithBang, TERMINAL_HINT, trackLine } from "../lib/bang";
@@ -99,6 +101,7 @@
 <div class="pane" bind:this={pane}>
   {#if view.kind === "live" || view.kind === "exited"}
     <div class="bar">
+      <SeamVine seed={spotSeed(14)} edge="bottom" sides="end" reach={4} />
       <!-- The label says where a ! line runs. A floating line covered a fresh prompt. -->
       {#if bang}<span class="name bang" aria-hidden="true">{bang}</span>{:else}<span class="name">Shell beside {session.identity}</span>{/if}
       <button type="button" class="quiet" onclick={dismiss}>Close</button>
@@ -113,7 +116,7 @@
     {#key view.entry.id}
       <Terminal connection={app.connection!} sessionId={view.entry.id} label={`shell beside ${session.identity}`} {accent} messages={[]} {colorOf} locked={!app.typing.allowed || view.kind === "exited"} ontype={typedIn} />
     {/key}
-    <p class="hint mono">Ctrl+Alt+Left returns to {session.identity}</p>
+    <p class="hint mono"><SeamVine seed={spotSeed(13)} edge="top" sides="start" reach={10} />Ctrl+Alt+Left returns to {session.identity}</p>
     <p id={`bang-${session.id}`} class="visually-hidden" role="status">{bang}</p>
     <!-- Present from the first frame, since a status inserted at exit is not announced. -->
     <div role="status">
