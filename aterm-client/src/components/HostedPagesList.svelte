@@ -34,7 +34,7 @@
             <button class="row" type="button" data-page={entry.page} onclick={() => openHostedPage(entry.page)} aria-busy={pages.opening === entry.page}>
               <span class="title">{entry.title}</span>
               <span class="meta">{pages.opening === entry.page ? "Opening" : `Updated ${when(entry.updated)}`}</span>
-              {#if pages.opening === entry.page}<span class="row-vine"><Vine seed={4125} shape="rule" sides="end" growing /></span>{/if}
+              {#if pages.opening === entry.page}<span class="row-vine"><Vine seed={4125} shape="rule" sides="end" reach={8} growing /></span>{/if}
             </button>
           </li>
         {/each}

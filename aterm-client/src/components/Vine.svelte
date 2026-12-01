@@ -15,23 +15,25 @@
 
   /** One grow, a hold, then a fresh vine, for as long as the wait lasts. */
   const CYCLE_MS = 2600;
+  /** How far a leaf may reach from the line, per shape, inside the spacing beside it. */
+  const REACH = { edge: [12.5, 11], rule: [11, 11], sprig: [10, 10] } as const;
 </script>
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { vinePath } from "../lib/vine";
+  import { grow } from "../lib/vine";
 
-  // An edge vine (COI-3898) and the client's loading signal (COI-4104). Hidden from assistive
-  // tech, so the words beside it carry the state. With `growing` it regrows while true and sits
-  // still once false. Shapes, sides and the inventory: the aterm-client skill's loading-vine.md.
+  // An edge vine and the loading signal, hidden from assistive tech. `growing` regrows while
+  // true and sits still once false. Shapes, sides and inventory: the skill's loading-vine.md.
   let {
     seed,
     sides = "both",
     shape = "edge",
     growing,
     width = 96,
+    reach,
     counted = true,
-  }: { seed: number; sides?: "both" | "end" | "start"; shape?: "edge" | "rule" | "sprig"; growing?: boolean; width?: number; counted?: boolean } = $props();
+  }: { seed: number; sides?: "both" | "end" | "start"; shape?: "edge" | "rule" | "sprig"; growing?: boolean; width?: number; reach?: number; counted?: boolean } = $props();
 
   let host: HTMLSpanElement;
   let length = $state(0);
@@ -39,10 +41,16 @@
   let cycle = $state(0);
   const loading = $derived(growing !== undefined);
   const across = $derived(shape !== "edge");
-  const vine = $derived(length ? vinePath(seed, length, sides === "both" ? "both" : "end") : null);
-  // Across swaps x and y, so the vine grows from the left and an `end` leaf hangs below the line.
-  // `start` turns it the other way, for leaves above a rule or left of an edge.
-  const turn = $derived(across ? (sides === "start" ? "matrix(0 -1 1 0 0 24)" : "matrix(0 1 1 0 0 0)") : sides === "start" ? "matrix(-1 0 0 1 24 0)" : undefined);
+  const room = $derived(REACH[shape]);
+  const vine = $derived(length ? grow({ seed, length, sides, reach: reach ?? room[0], reachStart: reach ?? room[1] }) : null);
+  const before = $derived(vine ? vine.reachStart + 3 : 0);
+  const thick = $derived(vine ? vine.reachStart + vine.reach + 6 : 0);
+  // The vine is grown upright. Across swaps x and y, so it grows from the left and `end` leaves hang below.
+  const turn = $derived(across ? "matrix(0 1 1 0 0 0)" : undefined);
+  const total = $derived(loading ? 1400 : 1600);
+  const time = (at: number) => Math.round(Math.min(1, Math.max(0, at)) * total * 0.85);
+  const fill = (shade: number, young: number) =>
+    `fill: color-mix(in oklab, color-mix(in oklab, var(--vine-leaf-deep) ${Math.round(shade * 70)}%, var(--vine-leaf)) ${Math.round(100 - young * 100)}%, var(--vine-leaf-new))`;
 
   onMount(() => {
     // Rounded, so a resize redraws the vine only when it has grown or shrunk a step.
@@ -76,21 +84,43 @@
     untrack(() => waits.count++);
     return () => untrack(() => waits.count--);
   });
-
-  const delay = (index: number, at: number) => (loading ? Math.round((at / length) * 1400) : Math.min(index * 30, 1200));
 </script>
 
 <span class="vine" class:across class:sprig={shape === "sprig"} class:loading class:growing={growing && !still} style:width={shape === "sprig" ? `${width}px` : undefined} style:--cycle={`${CYCLE_MS}ms`} bind:this={host} aria-hidden="true">
   {#if vine}
     {#key cycle}
-      <svg width={across ? length : 24} height={across ? 24 : length} viewBox={across ? `0 0 ${length} 24` : `0 0 24 ${length}`} focusable="false">
+      <svg
+        width={across ? length : thick}
+        height={across ? thick : length}
+        viewBox={across ? `0 ${-before} ${length} ${thick}` : `${-before} 0 ${thick} ${length}`}
+        style:left={across ? "0" : `${-before}px`}
+        style:top={across ? `${(shape === "sprig" ? 12 : 0) - before}px` : "0"}
+        focusable="false"
+      >
         <g transform={turn}>
-          <path class="stem" d={vine.stem} pathLength="1" />
+          {#each vine.back as run, index (index)}
+            <path class="stem back" d={run.d} pathLength="1" style={`stroke-width: ${run.width}; --delay: ${time(run.from)}ms; --span: ${Math.max(30, time(run.to) - time(run.from))}ms`} />
+          {/each}
+          {#each vine.stems as run, index (index)}
+            <path class="stem" d={run.d} pathLength="1" style={`stroke-width: ${run.width}; --delay: ${time(run.from)}ms; --span: ${Math.max(30, time(run.to) - time(run.from))}ms`} />
+          {/each}
+          {#each vine.petioles as stalk, index (index)}
+            <path class="stalk" d={stalk.d} style={`stroke-width: ${stalk.width}; --delay: ${time(stalk.at)}ms`} />
+          {/each}
           {#each vine.tendrils as tendril, index (index)}
-            <path class="tendril" d={tendril} />
+            <path class="tendril" d={tendril.d} style={`--delay: ${time(tendril.at) + 80}ms`} />
           {/each}
           {#each vine.leaves as leaf, index (index)}
-            <path class="leaf" d={leaf.d} transform={leaf.transform} style={`--delay: ${delay(index, leaf.at)}ms`} />
+            <g class="leaf" transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.angle})`} style={`--delay: ${time(leaf.at) + 60}ms`}>
+              <path d={leaf.d} style={fill(leaf.shade, leaf.young)} />
+              {#each leaf.marble as streak, at (at)}
+                <path class="marble" d={streak.d} style={`stroke-width: ${streak.width}`} />
+              {/each}
+              {#if leaf.rib}<path class="rib" d={leaf.rib} style={`opacity: ${leaf.ribOpacity}`} />{/if}
+            </g>
+          {/each}
+          {#each vine.buds as bud, index (index)}
+            <ellipse class="bud" cx={bud.cx} cy={bud.cy} rx={bud.rx} ry={bud.ry} transform={`rotate(${bud.angle} ${bud.cx} ${bud.cy})`} style={`--delay: ${total * 0.85 + 120}ms`} />
           {/each}
         </g>
       </svg>
@@ -100,27 +130,28 @@
 
 <style>
   .vine { display: block; position: relative; width: 0; flex: none; align-self: stretch; pointer-events: none; z-index: 2; }
-  svg { position: absolute; top: 0; left: -12px; overflow: visible; }
+  svg { position: absolute; overflow: visible; }
   .vine.across { width: 100%; height: 0; align-self: auto; }
-  .across svg { top: -12px; left: 0; }
   .vine.sprig { height: 24px; max-width: 100%; }
-  .sprig svg { top: 0; }
-  .stem { fill: none; stroke: var(--vine-stem); stroke-width: 2.4; stroke-linecap: round; }
-  .tendril { fill: none; stroke: var(--vine-stem); stroke-width: 1.3; stroke-linecap: round; }
-  .leaf { fill: var(--vine-leaf); opacity: 0.9; }
+  .stem { fill: none; stroke: var(--vine-stem); stroke-linecap: round; stroke-linejoin: round; }
+  .stem.back { opacity: 0.5; }
+  .stalk { fill: none; stroke: var(--vine-stem); stroke-linecap: round; }
+  .tendril { fill: none; stroke: var(--vine-stem); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
+  .marble { fill: none; stroke: var(--vine-marble); stroke-linecap: round; opacity: 0.85; }
+  .rib { fill: none; stroke: var(--vine-rib); stroke-width: 0.5; stroke-linecap: round; }
+  .bud { fill: var(--vine-bud); }
   @media (prefers-reduced-motion: no-preference) {
-    .vine:not(.loading) .stem, .growing .stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: grow 1.6s ease-out forwards; }
-    .vine:not(.loading) :is(.leaf, .tendril), .growing :is(.leaf, .tendril) { opacity: 0; animation: bud 600ms ease-out var(--delay, 900ms) forwards; }
+    .vine:not(.loading) .stem, .growing .stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: grow var(--span) linear var(--delay) forwards; }
+    .vine:not(.loading) :is(.leaf, .stalk, .tendril, .bud), .growing :is(.leaf, .stalk, .tendril, .bud) { opacity: 0; animation: bud 420ms ease-out var(--delay, 900ms) forwards; }
     /* The end of each cycle fades the grown vine, so the next one starts from bare ground rather than a cut. */
     .growing svg { animation: cycle var(--cycle) linear forwards; }
   }
   @keyframes grow { to { stroke-dashoffset: 0; } }
-  @keyframes bud { to { opacity: 0.9; } }
+  @keyframes bud { to { opacity: 1; } }
   @keyframes cycle { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
-  /* The edge vines are desktop only until a phone sample is approved (COI-3898). Width alone
-     let a phone held on its side through, so a touch screen shows none at any width. A loading
-     vine is a signal rather than an edge, so it shows everywhere (COI-4104). */
-  @media (max-width: 720px), (pointer: coarse) {
-    .vine:not(.loading) { display: none; }
+  /* An edge vine stands on a desktop or a tablet. A phone, upright or on its side, has no
+     vertical edge, so its rules carry the vine instead (COI-4129, COI-4130). */
+  @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+    .vine:not(.loading):not(.across) { display: none; }
   }
 </style>

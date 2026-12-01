@@ -5,6 +5,7 @@
   import LinkBanner from "./components/LinkBanner.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Vine from "./components/Vine.svelte";
+  import { spotSeed } from "./lib/vine";
   import SeatToast from "./components/SeatToast.svelte";
   import ShareSheet from "./components/ShareSheet.svelte";
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
@@ -54,7 +55,7 @@
 <div class="frame">
 <div class="shell" class:resting={!app.selectedSession && !app.selectedRole && !app.settingsOpen && !app.configurationOpen} inert={app.pageOpen !== null || app.hostedPages.open !== null || (approvals.list.length > 0 && currentApproval(Date.now()) !== null)}>
   <Sidebar />
-  <Vine seed={3898} />
+  <Vine seed={spotSeed(1)} />
   <main>
     <LinkBanner />
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy}>

@@ -13,6 +13,7 @@
   import SidebarToggle from "./SidebarToggle.svelte";
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { app, startRoles, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
@@ -252,7 +253,7 @@
         <span class="degraded">started without {session.degraded.join(", ")}</span>
       {/if}
     </span>
-    {#if session.starting}<span class="row-vine"><Vine seed={4109} shape="rule" sides="end" growing counted={false} /></span>{/if}
+    {#if session.starting}<span class="row-vine"><Vine seed={spotSeed(5)} shape="rule" sides="end" reach={8} growing counted={false} /></span>{/if}
   </button>
   <PinSeat {session} />
   </div>
@@ -277,7 +278,7 @@
       >
         <span class="dot" aria-hidden="true"></span>
         <span class="text"><span class="name">{host.label}</span><span class="detail">{hostDetail(host)}</span></span>
-        {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
+        {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" reach={8} growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
       </button>
     {/each}
   </div>
@@ -335,7 +336,7 @@
 {#snippet startGroup()}
   <h2 id="start-label">Start a seat</h2>
   {#if startRoles().length === 0}
-    <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={4107} shape="sprig" growing /></div>
+    <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={spotSeed(4)} shape="sprig" growing /></div>
   {:else}
     <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
       {#each startRoles() as role (role.slug)}
@@ -425,6 +426,8 @@
     <SettingsLink />
     {#if !overviewShown()}<ByCoilyco />{/if}
   {/if}
+  <!-- A phone has no vertical edge, so the seat bar's lower edge carries the vine (COI-4130). -->
+  {#if narrow && !reading}<span class="bar-edge"><Vine seed={spotSeed(3)} shape="rule" sides="end" reach={12} /></span>{/if}
 </nav>
 {#if hover && preview}
   <SeatPreview {preview} top={hover.top} left={hover.left} color={colorOf(sessionById(hover.id)?.role ?? "")} />
@@ -457,6 +460,7 @@
   .seat-row.stacked .seat-top { flex: none; }
   .tab:has(.row-vine) { position: relative; }
   .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
+  .bar-edge { position: absolute; left: 0; right: 0; bottom: 0; }
   .roster { display: grid; gap: 6px; }
   .tab { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .tab:hover { background: var(--hover); }
@@ -529,7 +533,7 @@
 
   /* A phone: one row of seats and a Menu button, so the terminal gets the screen. Hosts, roles and alerts open over it. */
   @media (max-width: 720px) {
-    .sidebar { width: auto; flex: none; position: relative; z-index: 7; padding: 0; gap: 0; overflow: visible; border-right: none; border-bottom: 1px solid var(--line); }
+    .sidebar { width: auto; flex: none; position: relative; z-index: 7; padding: 0; gap: 0; overflow: visible; border-right: none; }
     .bar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 8px 4px 12px; background: var(--ground); }
     .bar.on-seat { min-height: 48px; padding: 2px 8px; }
     .switcher { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font-weight: 600; text-align: left; }
