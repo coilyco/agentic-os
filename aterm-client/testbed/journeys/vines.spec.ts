@@ -1,5 +1,5 @@
-// COI-3898: vines grow on the transcript's two vertical edges on a desktop, and nowhere
-// on a phone until a phone sample is approved. They are hidden and take no pointer.
+// COI-3898, COI-4140: vines grow on the vertical edges on a desktop, and a phone has one
+// under its seat bar instead. They are hidden and take no pointer.
 import { expect, kindOf, SEATS, test, openSidebar } from "../harness.ts";
 
 // The edge decoration only. A loading vine (COI-4104) has its own journey.
@@ -15,7 +15,7 @@ test.describe("on a desktop", () => {
     for (const vine of await vines(bed).all()) {
       await expect(vine).toHaveAttribute("aria-hidden", "true");
       expect(await vine.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe("none");
-      await expect(vine.locator("path.leaf").first(), "it has leaves").toBeAttached();
+      await expect(vine.locator(".leaf").first(), "it has leaves").toBeAttached();
     }
     const snapshot = await bed.page.locator("body").ariaSnapshot();
     expect(snapshot, "no vine in what a screen reader hears").not.toMatch(/vine|leaf/i);
@@ -38,22 +38,25 @@ test.describe("on a desktop", () => {
   test("a leaf never reaches past the transcript's own padding", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     const reach = await bed.page.evaluate(() => {
-      const leaves = [...document.querySelectorAll(".vine:not(.loading) path.leaf")].map((leaf) => leaf.getBoundingClientRect());
-      const vine = document.querySelector(".vine:not(.loading)")!.getBoundingClientRect();
-      return Math.max(...leaves.filter((leaf) => leaf.left < vine.left + 40).map((leaf) => leaf.right - vine.left));
+      const leaves = [...document.querySelectorAll(".vine:not(.loading):not(.across) .leaf")].map((leaf) => leaf.getBoundingClientRect());
+      const vine = document.querySelector(".vine:not(.loading):not(.across)")!.getBoundingClientRect();
+      return { count: leaves.length, reach: Math.max(...leaves.filter((leaf) => leaf.left < vine.left + 40).map((leaf) => leaf.right - vine.left)) };
     });
-    expect(reach, "inside the 16px the transcript keeps clear").toBeLessThan(14);
+    expect(reach.count, "it has leaves to measure").toBeGreaterThan(5);
+    expect(reach.reach, "inside the 16px the transcript keeps clear").toBeLessThan(14);
   });
 });
 
 test.describe("on a phone", () => {
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "the phone layout"));
 
-  test("no vine shows until a phone sample is approved, held either way", async ({ bed }) => {
+  test("the seat bar's lower edge is a vine, and no edge vine stands, held either way", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
-    for (const vine of await vines(bed).all()) await expect(vine).toBeHidden();
+    for (const vine of await bed.page.locator(".vine:not(.loading):not(.across)").all()) await expect(vine).toBeHidden();
+    await expect(bed.page.locator(".bar-edge svg"), "the vine under the seat bar (COI-4130)").toBeVisible();
+    await expect(bed.page.locator(".bar-edge .leaf").first()).toBeAttached();
     // On its side a phone is wider than the phone breakpoint, and still a phone.
     await bed.page.setViewportSize({ width: 844, height: 390 });
-    for (const vine of await vines(bed).all()) await expect(vine, "a phone on its side").toBeHidden();
+    for (const vine of await bed.page.locator(".vine:not(.loading):not(.across)").all()) await expect(vine, "a phone on its side").toBeHidden();
   });
 });
