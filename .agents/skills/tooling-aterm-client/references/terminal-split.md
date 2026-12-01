@@ -43,13 +43,13 @@ Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar
 ## When the tabs do not fit (COI-3865)
 
 * **A badge sits on its tab's corner** at every width, a count as a small bubble and "live" as a dot still in the accessible name, so the four usual tabs fit the panel's own 360px and a 320px phone.
-* **The strip folds into one menu button** only when its tabs would overflow, as with five tabs in a panel dragged narrow. The button names the tab showing, and its menu lists every tab with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open. A hidden copy of the strip is measured on every resize, font load and tab change, so the strip comes back as soon as it fits.
+* **One menu button picks the tab** at every width, never a row of tabs (COI-4144, which finished COI-4088). The button names the tab showing with its badge, and its menu lists every tab with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open.
 
 ## Closing the panel and its page (COI-3820)
 
 Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the seat, only the header's Side panel button closed it.
 
-* **Close** - an X at the right end of the tab strip, a 44px target named Close the side panel. It closes the panel, beside the seat or as a sheet, and returns focus to the seat sidebar button, whose `aria-expanded` and tint say which it is.
+* **Close** - an X beside the tab button, a 44px target named Close the side panel. It closes the panel, beside the seat or as a sheet, and returns focus to the seat sidebar button, whose `aria-expanded` and tint say which it is.
 * **Escape** - closes the panel beside the seat as it puts the sheet away, from the settings, the tabs and the Messages and Views tabs. The shell and a driven page keep Escape (`escapeAnswered` in `sheet.ts`).
 * **Kept per seat** - `aterm.side-open.v2` holds each seat's choice, the newest 100. A seat with none falls back to the device-wide `aterm.side-open.v1`. A sheet starts put away on every load, as before.
 * **Close page** - on a host whose welcome lists `browser-close`, the Browser tab's bar offers Close page. It sends `browser_close` with the seat, and the host ends that page and answers `browser_state` `none`, which reads "You closed the page." A page the seat is driving asks first, with focus on Keep it so a second Enter ends nothing. A page this screen holds closes at once. The daemon half is COI-3828 ([browser.md](browser.md)), and the mock's `browserClose` option models it.

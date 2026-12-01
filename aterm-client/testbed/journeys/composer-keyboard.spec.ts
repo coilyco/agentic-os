@@ -17,7 +17,7 @@ test("type to a seat with the keyboard up", async ({ bed }, info) => {
   await expect.poll(() => bed.mock.idleMs(), { timeout: 15000 }).toBeGreaterThan(1500);
   // No strip under the composer since COI-4088. The sidebar button stays a tap away.
   await composer.focus();
-  await expect(bed.page.getByRole("tab", { name: "Messages" }), "no tab strip under the composer").toBeHidden();
+  await expect(bed.page.locator("#side-switch"), "no tab strip under the composer").toBeHidden();
   await expect(bed.page.locator("#side-toggle"), "the sidebar button stays while the composer has focus").toBeVisible();
   await bed.step("keyboard-up");
   await composer.fill("run the gate again and tell me what changed");
