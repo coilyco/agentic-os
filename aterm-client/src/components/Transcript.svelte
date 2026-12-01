@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
-  import Creature from "./Creature.svelte";
+  import Direction from "./Direction.svelte";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
@@ -11,6 +11,7 @@
   import Vine from "./Vine.svelte";
   import { replyAge } from "../lib/last-reply";
   import { openLink } from "../lib/link-notice.svelte";
+  import { HUMAN, resolveSeat, seatParty, type Party } from "../lib/direction";
   import type { TranscriptChannel } from "../lib/protocol";
   import { linkTarget } from "../lib/terminal-extras";
   import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
@@ -23,6 +24,11 @@
   // `seat` draws the seat's own creature on its replies, and `colorOf` another seat's on its messages (COI-4091).
   // `onrows` says how many rows there are, so a seat with nothing to show can open on its screen.
   let { channel, sessionId, hostId, restore, level, marker, seat, colorOf, onread, onrefused, onmedia, onrows }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; seat: { role: string; identity: string; color: string }; colorOf: (role: string) => string; onread: () => void; onrefused: (reason: string) => void; onmedia: (id: string) => void; onrows?: (count: number) => void } = $props();
+
+  // Every header reads `from -> to`. This seat is one end of most, and a seat that cannot be named is still a seat (COI-4168).
+  const self = $derived<Party>(seatParty(seat));
+  const unnamed = (name: string): Party => ({ kind: "seat", role: "", name, known: false });
+  const sentTo = (target: string | undefined): Party => (target ? resolveSeat(target, app.sessions) : unnamed("a seat"));
 
   const PAGE = 50;
   // The most items held at once, so a seat watched for hours costs what a fresh one does (COI-3648).
@@ -361,10 +367,6 @@
   }
 </script>
 
-{#snippet author(role: string, color: string, name: string)}
-  <span class="by"><Creature {role} {color} size={24} /><span class="name">{name}</span></span>
-{/snippet}
-
 <section class="transcript" aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
@@ -383,7 +385,7 @@
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><span class="who">You</span>{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
       {:else if row.kind === "shell"}
         <div class="turn me shell" data-row={row.key}>
           <span class="who">You, in the shell</span>
@@ -395,13 +397,14 @@
         </div>
       {:else if row.kind === "peer"}
         <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
-          {#if row.from}{@render author(row.from.role, colorOf(row.from.role), row.from.identity)}{:else}<span class="who">Another seat</span>{/if}
+          <Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />
           <Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
         </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}>{@render author(seat.role, seat.color, seat.identity)}<Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
+        <div class="turn" data-row={row.key}><Direction from={self} to={HUMAN} {colorOf} /><Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
+          {#if row.send}<Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{/if}
           <p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>
           {#if row.shown}<TranscriptMedia shown={row.shown} at={row.at} {sessionId} onopen={onmedia} />{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
@@ -414,7 +417,7 @@
     {/each}
     {#each sending as send (send.id)}
       <div class="turn me sending" data-row={`sending-${send.id}`} data-state={shownState(send.state)}>
-        <span class="who">You</span>{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
+        <Direction from={HUMAN} to={self} {colorOf} />{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
@@ -462,8 +465,6 @@
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
-  .by { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; font: 600 13px var(--font-body); color: var(--text); }
-  .by .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Another seat's message: its own colour down the side and a faint ground, apart from Kai's brand line (COI-4091). */
   .turn.from-seat { border-left: 3px solid var(--sender); padding: 6px 10px; border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--sender) 10%, transparent); color: var(--text); }
   .who { display: block; font: 600 11px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
