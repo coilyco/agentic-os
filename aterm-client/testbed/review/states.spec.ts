@@ -179,8 +179,8 @@ const STATES: State[] = [
     await expect(page.getByRole("button", { name: /^Desk, from / }).first()).toBeVisible();
   } },
   { id: "seat-search", group: G.home, name: "Search every seat", how: "The overview's search field, with two seats matching.", options: { transcript: true, transcriptSearch: true, transcriptSearchAll: true }, reach: async ({ bed, page }) => {
-    bed.mock.setTranscript(SEATS.beetle.id, [{ id: "b1", kind: "prompt", text: "Move the lighthouse backups first." }]);
-    bed.mock.setTranscript(SEATS.imp.id, [{ id: "i1", kind: "reply", text: "The lighthouse page is done.", complete: true }]);
+    bed.mock.setTranscript(SEATS.beetle.id, [{ id: "b1", kind: "prompt", text: "Move the lighthouse backups first.", at: new Date(Date.now() - 2 * 24 * 3600_000).toISOString() }]);
+    bed.mock.setTranscript(SEATS.imp.id, [{ id: "i1", kind: "reply", text: "The lighthouse page is done.", complete: true, at: new Date(Date.now() - 5 * 60_000).toISOString() }]);
     await overview(page);
     await page.getByRole("searchbox", { name: "Search every seat's transcript" }).fill("lighthouse");
     await expect(page.locator(".seat-search [role=status]")).toContainText("match");

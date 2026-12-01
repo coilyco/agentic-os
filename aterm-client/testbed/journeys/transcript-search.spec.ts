@@ -46,6 +46,8 @@ test("no match, one match from early in a long transcript, and many with older a
   // Item 3 of 1,200: the client holds the newest 50, so the host finds it.
   await field(bed).fill("LIGHTHOUSE");
   await expect(status(bed)).toHaveText("1 of 1");
+  const [box, count] = [(await field(bed).boundingBox())!, (await status(bed).boundingBox())!];
+  expect(count.y, "the count is under the field").toBeGreaterThanOrEqual(box.y + box.height);
   await expect(row(bed, "i3")).toBeInViewport();
   await expect(row(bed, "i3")).toContainText("lighthouse migration");
   await expect(bed.page.getByRole("button", { name: /Jump to latest/ }), "the newest lines left, so the way back shows").toBeVisible();
