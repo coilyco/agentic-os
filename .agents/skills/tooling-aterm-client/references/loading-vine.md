@@ -4,9 +4,11 @@ The growing vine is the client's one loading signal (COI-4104). Where the client
 
 ## The component
 
-`src/components/Vine.svelte`, with its shape in `src/lib/vine.ts`. One component draws both the edge decoration and the loading signal.
+`src/components/Vine.svelte`, grown by `src/lib/vine.ts`. One component draws both the edge decoration and the loading signal.
 
-* **`growing`** - leave it out for decoration, which grows once on a desktop and hides on a phone. Pass it for a wait: while true the vine grows, fades, and grows again every 2.6 s, and once false it sits full and still. A loading vine shows at every width.
+**The look (COI-4140)** - every vine is grown from its seed, halfway between a pothos and a star jasmine: Kai picked the `Halfway` recipe on the gate artifact. A species is data, so moss (COI-4120) and the canopy (COI-4122) can grow from the same engine. Each vine is grown once per seed, length, side and reach, then cached.
+
+* **`growing`** - leave it out for decoration, which grows once. An edge vine stands on a desktop or a tablet and hides on a phone, upright or on its side. A phone draws the vine as the seat bar's lower edge instead (COI-4130). Pass it for a wait: while true the vine grows, fades, and grows again every 2.6 s, and once false it sits full and still. A loading vine shows at every width.
 * **`shape`** - `edge` runs down a vertical edge, `rule` runs left to right along a line it straddles and takes no height, and `sprig` is a short one in the flow beside words (`width`, 96 px by default).
 * **`sides`** - `both`, `end` (below a rule, right of an edge), or `start` (above a rule, left of an edge). Pick the side with room, so a leaf never covers text.
 * **Reduced motion** - the vine is drawn full and still, and the words beside it carry the state. It is always `aria-hidden` with no pointer, so every wait keeps its own words in a `role="status"` line.
