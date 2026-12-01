@@ -15,7 +15,7 @@ const ask = (id: string) => ({
 });
 
 const phone = (bed: Bed) => (bed.page.viewportSize()?.width ?? 1440) <= 1000;
-const filesTab = (bed: Bed) => bed.page.getByRole("tab", { name: /^Files/ });
+const filesTab = (bed: Bed) => bed.page.locator("#side-item-files, #side-switch:has-text(\"Files\")");
 const docked = (bed: Bed) => bed.page.getByRole("region", { name: "Files Imp-Dragonfly shared" });
 const glance = (bed: Bed) => bed.page.getByRole("region", { name: "Imp-Dragonfly is asking about this" });
 
