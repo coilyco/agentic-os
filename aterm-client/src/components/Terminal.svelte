@@ -224,9 +224,14 @@
   const contentPx = () => {
     // A timer can outlive the terminal, and an unmounted host is null.
     if (!host) return 0;
-    const style = getComputedStyle(host);
     const screen = host.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0;
-    return parseFloat(style.paddingTop) + screen + parseFloat(style.paddingBottom);
+    return padOf("paddingTop") + screen + padOf("paddingBottom");
+  };
+  // The vertical padding sits on xterm's own element, the one FitAddon subtracts. On the host
+  // it was counted into the row count, and the first row scrolled under the header.
+  const padOf = (side: "paddingTop" | "paddingBottom") => {
+    const element = host?.querySelector<HTMLElement>(".xterm");
+    return element ? parseFloat(getComputedStyle(element)[side]) || 0 : 0;
   };
   const lastTop = () => (host ? Math.max(0, contentPx() - host.clientHeight - hiddenPx()) : 0);
   const atBottom = () => !host || lastTop() - host.scrollTop < 2;
@@ -464,7 +469,7 @@
       wrapping
         ? [...host.querySelectorAll<HTMLElement>(".xterm-rows > div")].slice(-rows).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
         : rows * cell();
-    hiddenPx = () => (host && extra() > 0 ? tailPx(extra()) + parseFloat(getComputedStyle(host).paddingBottom) : 0);
+    hiddenPx = () => (host && extra() > 0 ? tailPx(extra()) + padOf("paddingBottom") : 0);
     // This client's capacity is what its box can hold, which is not what xterm currently is.
     const own = () => ({ rows: terminal.rows, cols: terminal.cols });
     let reported: { rows: number; cols: number } | undefined;
@@ -823,7 +828,10 @@
 
 <style>
   .term-frame { position: relative; flex: 1 1 auto; min-height: 240px; min-width: 0; display: flex; flex-direction: column; }
-  .term-host { position: relative; flex: 1 1 auto; min-height: 0; padding: 12px 0 12px 16px; background: var(--terminal); overflow: hidden; }
+  .term-host { position: relative; flex: 1 1 auto; min-height: 0; padding: 0 0 0 16px; background: var(--terminal); overflow: hidden; }
+  .term-host :global(.xterm) { padding: 12px 0; }
+  /* xterm's own #000 viewport spans the padding too, so it takes the terminal's ground. */
+  .term-host :global(.xterm-viewport) { background-color: var(--terminal); }
   .waiting { position: absolute; z-index: 1; top: 12px; left: 16px; right: 16px; margin: 0; color: var(--muted); font-size: 13px; pointer-events: none; }
   .waiting-vine { position: absolute; z-index: 1; top: 34px; left: 16px; }
   /* The client scrolls a vertical drag itself, so the browser keeps only the sideways pan and pinch. */

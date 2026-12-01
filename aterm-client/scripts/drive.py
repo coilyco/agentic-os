@@ -255,6 +255,37 @@ def feedback(page, tag: str, expect) -> None:
     expect(f"{tag} feedback: a send names its record", "fb-mock-" in done, done)
 
 
+def side_terminal(page, tag: str, expect) -> None:
+    """COI-4148 and COI-4152: the shell's first row clears the pane header before and after a resize, and every section has the one full-width rule."""
+    dismiss_toast(page)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    page.locator("#side-switch").click()
+    names =[n.strip() for n in page.locator("#side-menu [role=menuitemradio] > span:first-child").all_inner_texts()]
+    page.keyboard.press("Escape")
+    rule = """() => { const head = document.querySelector('aside.panel .head'); const panel = document.querySelector('aside.panel');
+      const h = head.getBoundingClientRect(), p = panel.getBoundingClientRect(); return { left: Math.round(h.left - p.left), right: Math.round(p.right - h.right), shadow: getComputedStyle(head).boxShadow }; }"""
+    for name in names:
+        page.locator("#side-switch").click()
+        page.get_by_role("menuitemradio", name=re.compile("^" + re.escape(name))).click()
+        page.wait_for_timeout(300)
+        got = page.evaluate(rule)
+        expect(f"{tag} side rule: {name} has the full-width rule", got["left"] <= 1 and got["right"] <= 1 and "rgb" in got["shadow"], got)
+    page.locator("#side-switch").click()
+    page.get_by_role("menuitemradio", name=re.compile("^Terminal")).click()
+    page.wait_for_timeout(1500)
+    row = """() => { const bar = document.querySelector('aside.panel .pane .bar').getBoundingClientRect(); const host = document.querySelector('aside.panel .term-host');
+      const first = host.querySelector('.xterm-rows').firstElementChild.getBoundingClientRect(); return { gap: Math.round(first.top - bar.bottom), scrollTop: host.scrollTop }; }"""
+    for when in ["before a resize", "after a resize"]:
+        got = page.evaluate(row)
+        expect(f"{tag} side terminal: the first row is clear of the header {when}", 8 <= got["gap"] <= 16 and got["scrollTop"] == 0, got)
+        size = page.viewport_size
+        page.set_viewport_size({"width": size["width"], "height": size["height"] - 120})
+        page.wait_for_timeout(800)
+    page.screenshot(path=str(CLIENT / f"drive-{page.viewport_size['width']}-side-terminal.png"))
+    page.set_viewport_size({"width": page.viewport_size["width"], "height": page.viewport_size["height"] + 120})
+
+
 def focus_seat(browser, url: str, size: tuple[int, int], seat: str):
     """A seat on a Mock host that sends transcripts, with no view picked for it yet."""
     page = browser.new_page(viewport={"width": size[0], "height": size[1]})
@@ -663,6 +694,7 @@ def main() -> int:
                     side_sheet(page, tag, expect)
                     keyboard_up(page, tag, expect)
                 seat_sidebar(page, tag, expect)
+                side_terminal(page, tag, expect)
                 feedback(page, tag, expect)
                 page.close()
                 page = open_seat(browser, f"http://localhost:{port}/", size, "Beetle-Ox, Platform Engineer on claude")
