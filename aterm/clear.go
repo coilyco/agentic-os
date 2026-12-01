@@ -18,7 +18,7 @@ func newClearCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session>",
 		Description: "Targets resolve as `treehouse close`'s do. The command is typed unstamped, so it lands as\n" +
 			"input rather than text. It refuses an idle session's opposite: one on a prompt always,\n" +
-			"one holding Kai's draft or recent typing always, and one busy or with undelivered\n" +
+			"one holding the operator's draft or their recent typing always, and one busy or with undelivered\n" +
 			"messages unless --force. It never\n" +
 			"clears the caller's own session, and only the director role or Kai's client may ask.",
 		Flags: []cli.Flag{

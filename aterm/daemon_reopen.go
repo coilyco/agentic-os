@@ -9,7 +9,7 @@ import (
 // `name@ref`. The seat claims a fresh name, so the reply names role and seat only.
 func (d *daemon) reopenSession(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reopen a seat as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reopen a seat as the operator"); err != nil {
 			return err
 		}
 	}
