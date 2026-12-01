@@ -252,7 +252,7 @@
         <span class="degraded">started without {session.degraded.join(", ")}</span>
       {/if}
     </span>
-    {#if session.starting}<span class="row-vine"><Vine seed={128562} shape="rule" sides="end" reach={8} growing counted={false} /></span>{/if}
+    {#if session.starting}<span class="row-vine"><Vine seed={128345} shape="rule" sides="end" reach={8} growing counted={false} /></span>{/if}
   </button>
   <PinSeat {session} />
   </div>
@@ -335,7 +335,7 @@
 {#snippet startGroup()}
   <h2 id="start-label">Start a seat</h2>
   {#if startRoles().length === 0}
-    <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={128561} shape="sprig" growing /></div>
+    <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={128344} shape="sprig" growing /></div>
   {:else}
     <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
       {#each startRoles() as role (role.slug)}
@@ -426,7 +426,7 @@
     {#if !overviewShown()}<ByCoilyco />{/if}
   {/if}
   <!-- A phone has no vertical edge, so the seat bar's lower edge carries the vine (COI-4130). -->
-  {#if narrow && !reading}<span class="bar-edge"><Vine seed={128560} shape="rule" sides="end" reach={12} /></span>{/if}
+  {#if narrow && !reading}<span class="bar-edge"><Vine seed={128343} shape="rule" sides="end" reach={12} /></span>{/if}
 </nav>
 {#if hover && preview}
   <SeatPreview {preview} top={hover.top} left={hover.left} color={colorOf(sessionById(hover.id)?.role ?? "")} />

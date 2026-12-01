@@ -1,4 +1,4 @@
-// The vine (COI-4140), grown from a seed, halfway between a pothos and a star jasmine.
+// The vine (COI-4140), grown from a seed: Kai's pick, two pothos stems that hang.
 // Drawn in a vertical frame: x runs across the line (+x is the `end` side), y along it.
 
 /** What grows at each node. Moss (COI-4120) and the canopy (COI-4122) bring their own. */
@@ -54,6 +54,22 @@ export function blend(a: Species, b: Species, t: number): Species {
 /** Halfway, the vine Kai picked on the COI-4140 gate. */
 export const HALFWAY: Species = { ...blend(POTHOS, JASMINE, 0.5), cord: 0.6, twine: 0, sway: 2.6, opposite: 0.4, marble: 0.45 };
 
+/** One stem: where it roots, how far along the line it grows, and what grows on it. */
+export interface Strand {
+  from: "start" | "end";
+  reach?: number;
+  /** Shifts the stem across the line, so two stems do not lie on one another. */
+  offset?: number;
+  thin?: number;
+  species: Species;
+}
+
+/** Pothos trail, the vine Kai picked on the COI-4140 gate: two pothos stems that hang. */
+export const POTHOS_TRAIL: Strand[] = [
+  { from: "start", species: POTHOS },
+  { from: "start", reach: 0.7, offset: 1.4, thin: 0.8, species: POTHOS },
+];
+
 export interface Stroke {
   d: string;
   width: number;
@@ -108,7 +124,7 @@ export interface Grow {
   /** How far a leaf may reach on the `end` side, and on the `start` side. */
   reach?: number;
   reachStart?: number;
-  species?: Species;
+  strands?: Strand[];
 }
 
 /** mulberry32, a small seeded generator, so the vine is stable across redraws. */
@@ -175,15 +191,26 @@ function curl(x: number, y: number, angle: number, length: number, turn: number)
   return d;
 }
 
-function growVine({ seed, length: L, sides = "both", reach = 13, reachStart = 11, species: sp = HALFWAY }: Grow): Vine {
+function growVine({ seed, length, sides = "both", reach = 13, reachStart = 11, strands = POTHOS_TRAIL }: Grow): Vine {
   const next = random(seed);
-  const vine: Vine = { length: L, reach, reachStart, back: [], stems: [], petioles: [], tendrils: [], leaves: [], buds: [] };
+  const vine: Vine = { length, reach, reachStart, back: [], stems: [], petioles: [], tendrils: [], leaves: [], buds: [] };
+  for (const strand of strands) growStrand(next, strand, length, sides, reach, reachStart, vine);
+  return vine;
+}
+
+function growStrand(next: () => number, strand: Strand, length: number, sides: Sides, reach: number, reachStart: number, vine: Vine): void {
+  const sp = strand.species;
+  const L = length * (strand.reach ?? 1);
+  const g = strand.from === "end" ? -1 : 1;
+  const root = g > 0 ? 0 : length;
+  const offset = strand.offset ?? 0;
+  const stemWidth = sp.stemWidth * (strand.thin ?? 1);
   const ph1 = next() * TAU, ph2 = next() * TAU, ph3 = next() * TAU;
   const p1 = 40 + next() * 40, p2 = 110 + next() * 90;
   const wave = sp.twineWave * (0.85 + next() * 0.3);
-  const xOf = (u: number) => sp.sway * (0.6 * Math.sin(u / p1 + ph1) + 0.4 * Math.sin(u / p2 + ph2)) + sp.twine * Math.sin((TAU * u) / wave + ph3);
+  const xOf = (u: number) => offset + sp.sway * (0.6 * Math.sin(u / p1 + ph1) + 0.4 * Math.sin(u / p2 + ph2)) + sp.twine * Math.sin((TAU * u) / wave + ph3);
   const front = (u: number) => !sp.twine || Math.cos((TAU * u) / wave + ph3) >= 0;
-  const at = (u: number): [number, number] => [xOf(u), u];
+  const at = (u: number): [number, number] => [xOf(u), root + g * u];
   const heading = (u: number) => {
     const a = at(Math.max(0, u - 1)), b = at(Math.min(L, u + 1));
     return Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -195,7 +222,7 @@ function growVine({ seed, length: L, sides = "both", reach = 13, reachStart = 11
   const flush = () => {
     if (!run || run.points.length < 2) return;
     const d = "M" + run.points.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join("L");
-    const width = sp.stemWidth * (1 - (0.55 * (run.from + run.to)) / 2 / L);
+    const width = stemWidth * (1 - (0.55 * (run.from + run.to)) / 2 / L);
     (run.front ? vine.stems : vine.back).push({ d, width, from: run.from / L, to: run.to / L });
   };
   let previous = 0;
@@ -220,14 +247,20 @@ function growVine({ seed, length: L, sides = "both", reach = 13, reachStart = 11
     let out = h + Math.PI / 2;
     if (Math.sign(Math.cos(out)) !== s) out = h - Math.PI / 2;
     const tilt = ((pick(next, sp.tilt) + lean) * Math.PI) / 180;
-    const angle = Math.atan2(Math.sin(out) * Math.cos(tilt) + Math.sin(h) * Math.sin(tilt), Math.cos(out) * Math.cos(tilt) + Math.cos(h) * Math.sin(tilt));
+    let angle = Math.atan2(Math.sin(out) * Math.cos(tilt) + Math.sin(h) * Math.sin(tilt), Math.cos(out) * Math.cos(tilt) + Math.cos(h) * Math.sin(tilt));
     let length = fixedLength ?? pick(next, sp.leaf) * Math.exp(sp.spread * gauss(next)) * (1 - 0.4 * tip);
     let stalk = length * sp.petiole;
     const edgeOn = edgeOnly || next() < sp.edgeOn;
     let w = length * lerp(0.26, 0.43, sp.cord) * (0.9 + next() * 0.2) * (edgeOn ? 0.28 : 1);
+    const base = s * node[0];
+    // A one-sided vine has text or a control across the line, so a hanging leaf turns
+    // outward until its tip is at most 2px over.
+    if (sides !== "both" && base + (stalk + length) * s * Math.cos(angle) < -2) {
+      const c = clamp((-2 - base) / (stalk + length), -1, 1);
+      angle = Math.atan2(Math.sign(Math.sin(angle)) * Math.sqrt(1 - c * c), s * c);
+    }
     // Keep the leaf inside the room on its side, so it never reaches text.
     const room = s > 0 ? reach : reachStart;
-    const base = s * node[0];
     const extent = base + (stalk + length) * s * Math.cos(angle) + w * Math.abs(Math.sin(angle)) * 0.9;
     if (extent > room) {
       const k = Math.max(0.3, (room - base) / Math.max(0.1, extent - base));
@@ -239,7 +272,7 @@ function growVine({ seed, length: L, sides = "both", reach = 13, reachStart = 11
     if (stalk > 0.8) {
       const cx = node[0] + Math.cos(out) * stalk * 0.7 + Math.cos(h) * stalk * 0.25;
       const cy = node[1] + Math.sin(out) * stalk * 0.7 + Math.sin(h) * stalk * 0.25;
-      vine.petioles.push({ d: `M${fmt(node[0])} ${fmt(node[1])}Q${fmt(cx)} ${fmt(cy)} ${fmt(bx)} ${fmt(by)}`, width: Math.max(0.6, sp.stemWidth * 0.45), from: zone, to: zone, at: zone });
+      vine.petioles.push({ d: `M${fmt(node[0])} ${fmt(node[1])}Q${fmt(cx)} ${fmt(cy)} ${fmt(bx)} ${fmt(by)}`, width: Math.max(0.6, stemWidth * 0.45), from: zone, to: zone, at: zone });
     }
     vine.leaves.push({
       d: leafShape(length, w, sp.cord, (next() - 0.5) * 0.24),
@@ -267,7 +300,7 @@ function growVine({ seed, length: L, sides = "both", reach = 13, reachStart = 11
     }
     if (next() < sp.tendril) {
       const node = at(u), s = fixed || -side;
-      vine.tendrils.push({ d: curl(node[0], node[1], heading(u) - s * 0.9, 7, s), at: u / L });
+      vine.tendrils.push({ d: curl(node[0], node[1], heading(u) - s * 0.9 * g, 7, s * g), at: u / L });
     }
   }
 
@@ -286,7 +319,6 @@ function growVine({ seed, length: L, sides = "both", reach = 13, reachStart = 11
     }
   }
   if (sp.cord > 0.5) leaf(Math.max(0, L - 1), fixed || (next() < 0.5 ? 1 : -1), 30, 6, true, sp.lime);
-  return vine;
 }
 
 const grown = new Map<string, Vine>();
@@ -294,7 +326,7 @@ const grown = new Map<string, Vine>();
 /** Grow a vine once per seed, length, side and room, and keep it, so a scroll or a resize
     that lands on the same length draws without growing it again. */
 export function grow(options: Grow): Vine {
-  const key = [options.seed, Math.round(options.length), options.sides, options.reach, options.reachStart, options.species ? JSON.stringify(options.species) : ""].join("|");
+  const key = [options.seed, Math.round(options.length), options.sides, options.reach, options.reachStart, options.strands ? JSON.stringify(options.strands) : ""].join("|");
   let vine = grown.get(key);
   if (!vine) {
     if (grown.size > 200) grown.clear();
