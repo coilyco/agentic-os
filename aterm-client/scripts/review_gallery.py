@@ -39,6 +39,17 @@ def figure(state: dict, width: int, meta: dict | None) -> str:
         )
     src = f"shots/{anchor}.jpg"
     note = f'<span class="note">{esc(meta["note"])}</span>' if meta.get("note") else ""
+    edges = meta.get("edges")
+    if edges:
+        # A raw measurement under the page gutter (16px) is marked, never judged.
+        def gap(side: str) -> str:
+            px, what = edges[side], edges[f"{side}What"]
+            if px < 0:
+                return f'<span class="gap">{side} scrolls</span>'
+            tight = " tight" if px < 16 else ""
+            return f'<span class="gap{tight}" title="{esc(what)}">{side} {px}px</span>'
+
+        note += f'<span class="edges">{gap("top")} {gap("bottom")}</span>'
     return (
         f'<figure class="shot" id="{anchor}" style="--ratio:{ratio}">'
         f'<button class="frame" type="button" data-full="{src}" aria-label="Open {label} full size">'

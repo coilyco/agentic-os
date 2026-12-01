@@ -9,6 +9,8 @@ A gallery of the client's states at phone (390), tablet (820) and desktop (1440)
 3. `scripts/review_gallery.py` writes `testbed/review/out/gallery/index.html` beside the shots, with the release, its commit, the state list, and what was left out.
 4. Publish `index.html` as an Artifact with the `shots/` folder as its files, then `treehouse artifact add --waiting` from a copy in the scratchpad, since the daemon reads a source only from the seat's own folders.
 
+Each shot also carries its edge gaps: how far the nearest text or control sits from the screen's top and bottom. Content a scroller still has more of is left out. The gallery prints both under the shot and marks any under the 16px gutter (COI-4138). That is a measurement for the reviewer, not a verdict.
+
 To refresh an existing gallery, publish to its URL. A state that fails to reach still gets its row, saying why, so one broken state never stops the pass.
 
 ## Add a state
