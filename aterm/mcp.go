@@ -111,13 +111,13 @@ type sessionStatusInput struct {
 
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
-	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. Kai's draft and her typing still hold it"`
+	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
 }
 
 type closeSessionInput struct {
 	To    string `json:"to,omitempty" jsonschema:"session name from list_agents, or role, identity, or harness. Omit it with self"`
 	Self  bool   `json:"self,omitempty" jsonschema:"end your own session, found from your session token and never from a name"`
-	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. Kai's draft, her typing and undelivered messages still hold it"`
+	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. The operator's draft, their typing and undelivered messages still hold it"`
 }
 
 type addArtifactInput struct {
@@ -336,7 +336,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "End a live agent session and drop it from the daemon, which closing its window does not. " +
 			"`to` resolves as in send_message, and a target matching several sessions refuses. Set self, with no " +
 			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
-			"named `to` never reaches your own session. Kai's unsent draft, her typing and undelivered messages " +
+			"named `to` never reaches your own session. The operator's unsent draft, their typing and undelivered messages " +
 			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
 			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input closeSessionInput) (*mcp.CallToolResult, any, error) {
