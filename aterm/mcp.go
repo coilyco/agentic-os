@@ -111,13 +111,13 @@ type sessionStatusInput struct {
 
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
-	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. Kai's draft and her typing still hold it"`
+	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
 }
 
 type closeSessionInput struct {
 	To    string `json:"to,omitempty" jsonschema:"session name from list_agents, or role, identity, or harness. Omit it with self"`
 	Self  bool   `json:"self,omitempty" jsonschema:"end your own session, found from your session token and never from a name"`
-	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. Kai's draft, her typing and undelivered messages still hold it"`
+	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. The operator's draft, their typing and undelivered messages still hold it"`
 }
 
 type addArtifactInput struct {

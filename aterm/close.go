@@ -26,7 +26,7 @@ func newCloseCommand() *cli.Command {
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
 			"`self` is reserved, so `self@ref` is how a session actually named self is closed.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding Kai's draft"},
+			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding the operator's draft"},
 			&cli.BoolFlag{Name: "self", Usage: "end the caller's own session, the same as the `self` target"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
