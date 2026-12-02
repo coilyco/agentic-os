@@ -15,6 +15,10 @@ describe("deviceWords", () => {
     for (const line of Object.values(MAC)) expect(line.toLowerCase()).not.toContain("phone");
   });
 
+  it("names no fingerprint and no wait on a Mac, since its key is software and built (COI-4189)", () => {
+    for (const line of Object.values(MAC)) expect(line).not.toMatch(/fingerprint|\byet\b|for now/i);
+  });
+
   it("words the Mac's refusals as the Mac", () => {
     expect(biometricNotice("unsupported", MAC)).toBe(MAC.unsupported);
     expect(deviceKeyFailure({ code: "lockout" }, MAC)).toBe(MAC.lockout);
