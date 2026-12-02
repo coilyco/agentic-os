@@ -123,6 +123,9 @@ export interface Mock {
   push(frame: Record<string, unknown>): void;
   /** A seat's agent loads a page, which every later `browser_state` for it carries. */
   loadPage(session: string, page: { url: string; title?: string; cloudflareCheck?: boolean }): void;
+  /** The seat's agent acts on its page. Refused while a person holds control, as the
+   * daemon's proxy does. Returns whether it landed. */
+  agentActs(session: string, page: { url: string; title?: string }): boolean;
   /** A seat's page stops answering the daemon's probe, or answers again (COI-3825). */
   setStalled(session: string, stalled: boolean): void;
   /** A seat's page, as `aterm artifact add` registers it, replayed on subscribe. */
@@ -446,9 +449,17 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           send(socket, { type: reply, id: frame.id, ...(frame.type === "push_key" ? { key: Buffer.alloc(65, 4).toString("base64url") } : {}) });
           return;
         }
-        case "browser_unwatch":
-          mock.browserCalls.push({ type: "browser_unwatch", session: String(frame.session) });
+        case "browser_unwatch": {
+          const session = String(frame.session);
+          mock.browserCalls.push({ type: "browser_unwatch", session });
+          // As the daemon does: a holder that leaves hands control back.
+          const page = pages.get(session);
+          if (page?.holder === socket) {
+            page.holder = null;
+            tellWatchers(session);
+          }
           return;
+        }
         case "browser_control": {
           const session = String(frame.session);
           mock.browserCalls.push({ type: "browser_control", session, take: frame.take === true });
@@ -807,6 +818,13 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       closedPages.delete(session);
       pages.set(session, { holder: pages.get(session)?.holder ?? null, ...page });
       tellWatchers(session);
+    },
+    agentActs(session, page) {
+      if (pages.get(session)?.holder) return false;
+      closedPages.delete(session);
+      pages.set(session, { holder: null, ...page });
+      tellWatchers(session);
+      return true;
     },
     setStalled(session, stalled) {
       const page = pages.get(session);
