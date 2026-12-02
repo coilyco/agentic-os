@@ -26,7 +26,7 @@
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
   import { menuFooterShowing } from "../lib/menu-footer";
-  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, keysForPicks, type Choice } from "../lib/choices";
+  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, keysForPicks, keysToPreview, type Choice } from "../lib/choices";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
@@ -431,6 +431,10 @@
       choice = found;
     } else if (choice) {
       if (choice.cursor !== found.cursor) choice.cursor = found.cursor;
+      // The box follows the highlight, and the key leaves it out so an arrow does not remake the card (COI-4045).
+      found.options.forEach((option, at) => {
+        if (choice!.options[at] && choice!.options[at]!.preview !== option.preview) choice!.options[at]!.preview = option.preview;
+      });
       // A counter in the question ticks in place, without making a new card.
       if (choice.question !== found.question) choice.question = found.question;
     }
@@ -672,7 +676,7 @@
               {@const current = choice}
               {#key shownKey}
                 <div class="overlay" data-card="screen">
-                  <ChoiceCard choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} memo={cardMemo(memoKey(screenScope(session.id), current.options), tickedRows(current.options))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text))} oncancel={() => answer(CANCEL)} />
+                  <ChoiceCard choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current.options), tickedRows(current.options))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
             {/if}

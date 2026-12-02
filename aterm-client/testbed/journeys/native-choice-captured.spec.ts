@@ -52,12 +52,12 @@ test("capture: last multi-select at 134 columns reads Submit", quirk("COI-3243 b
 test("capture: a question with previews, focus on Chat about this", async ({ bed }) => {
   await show(bed, "80-preview-chat-row", "2.1.332");
   await expect(card(bed.page).getByRole("heading", { name: /blip is in flight/ })).toBeVisible();
-  await expect(card(bed.page).getByRole("button", { name: /Hold, then send \(Recommended\)/ })).toBeVisible();
+  await expect(card(bed.page).getByRole("button", { name: /^Hold, then send \(Recommended\)$/ })).toBeVisible();
 });
 
 test("capture: a question with previews answers with the footer's arrows", async ({ bed }, info) => {
   test.skip(info.project.name !== "desktop-1920", "needs a 120 column terminal");
   await show(bed, "120-preview-q", "2.1.332");
-  await card(bed.page).getByRole("button", { name: /Hold, then send \(Recommended\)/ }).click();
+  await card(bed.page).getByRole("button", { name: /^Hold, then send \(Recommended\)$/ }).click();
   await expect.poll(() => bed.mock.typed(SEATS.imp.id).join(""), { message: "Up from option 2, then Enter" }).toBe("\x1b[A\r");
 });

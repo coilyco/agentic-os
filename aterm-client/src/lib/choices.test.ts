@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, keysFor, keysForPicks, nextRowIndex } from "./choices";
+import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, keysFor, keysForPicks, keysToPreview, nextRowIndex, takesNote } from "./choices";
 
 // Captured from Claude Code's workspace trust prompt in an aterm daemon session.
 const trust = [
@@ -503,7 +503,7 @@ describe("a captured multi-select with its free-text row and footer", () => {
 // Claude Code 2.1.332's AskUserQuestion with previews: a boxed preview of the highlighted
 // option shares the options' rows (COI-4044).
 describe("a question with previews", () => {
-  const shot = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-2.1.332-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+  const shot = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-${name.startsWith("120-notes") ? "2.1.334" : "2.1.332"}-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
   it("reads the options off the left of the box, with the wrapped Recommended label kept", () => {
     const found = detectChoice(shot("120-preview-q"));
@@ -562,6 +562,47 @@ describe("a question with previews", () => {
     expect(found).toMatchObject({ header: "Send in blip", cursor: 1, notes: true, cancellable: true });
     expect(found?.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
     expect(found?.options[1]?.preview).toBe("[ Send\n ]\nidle\n[ Sent\n ✓ ]\ndone");
+  });
+
+  // `n` turns the notes line into a text box (real 2.1.334, COI-4045).
+  it("still reads the dialog while the note's text box is open, though its footer no longer offers a note", () => {
+    const found = detectChoice(shot("120-notes-open"))!;
+    expect(found).toMatchObject({ cursor: 0, cancellable: true, multi: false });
+    expect(found.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found.options[0]?.preview?.split("\n")[0]).toBe("[ Send ]  idle");
+    expect(found.notes).toBeUndefined();
+  });
+
+  // Real 2.1.334 (COI-4045): the note rides with the highlighted row only
+  // once the highlight has moved, and answers "notes only" when it never did.
+  it("types a note with the pick, nudging a pick already under the highlight so it counts", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysFor(found, 0, "", "quiet")).toEqual(["\x1b[A", "n", "quiet", "\r"]);
+    expect(keysFor(found, 1, "", "quiet")).toEqual(["\x1b[B\x1b[A", "n", "quiet", "\r"]);
+    expect(keysFor({ ...found, cursor: 2 }, 2, "", "quiet")).toEqual(["\x1b[B\x1b[A", "n", "quiet", "\r"]);
+  });
+
+  it("sends no note with Chat about this, with no note typed, or without the dialog's notes", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysFor(found, 3, "", "quiet")).toEqual(["\x1b[B\x1b[B", "\r"]);
+    expect(keysFor(found, 0, "", "")).toEqual(["\x1b[A", "\r"]);
+    expect(keysFor({ ...found, notes: undefined }, 0, "", "quiet")).toEqual(["\x1b[A", "\r"]);
+    expect(takesNote(found, 3)).toBe(false);
+    expect(takesNote(found, 0)).toBe(true);
+  });
+
+  it("moves the highlight onto an option for its preview and answers nothing", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysToPreview(found, 2)).toEqual(["\x1b[B"]);
+    expect(keysToPreview(found, 0)).toEqual(["\x1b[A"]);
+    expect(keysToPreview(found, 1)).toEqual([]);
+    expect(keysToPreview({ ...found, cursor: -1 }, 2)).toEqual([]);
+  });
+
+  it("is the same card when the highlight and so the preview move", () => {
+    const second = detectChoice(shot("120-preview-q"))!;
+    const moved = { ...second, cursor: 2, options: second.options.map((option, at) => ({ ...option, preview: at === 2 ? "[ Send ]  (disabled)" : undefined })) };
+    expect(choiceKey(moved)).toBe(choiceKey(second));
   });
 
   it("leaves a dialog with no box as it was, with no preview and no notes", () => {
