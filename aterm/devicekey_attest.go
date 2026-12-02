@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/asn1"
@@ -16,6 +17,14 @@ import (
 var attestationOID = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 11129, 2, 1, 17}
 
 const (
+	// attestationMacSoftware is a P-256 key in the Mac's login keychain. It carries no
+	// chain, so the one-time code from the terminal is its only trust root.
+	attestationMacSoftware = "macos-software"
+	levelSoftware          = "software"
+	// enrollPrefix and a zero byte lead the challenge in the proof a software key signs
+	// at enrollment, apart from the assert prefix so one signature never serves both.
+	enrollPrefix = "aterm-device-enroll-v1"
+
 	levelTrustedEnvironment = 1
 	levelStrongBox          = 2
 	// AuthorizationList tag numbers and the values the policy asks for.
@@ -140,6 +149,23 @@ func verifyAttestation(chain []*x509.Certificate, roots *x509.CertPool, challeng
 		return "strongbox", nil
 	}
 	return "tee", nil
+}
+
+// verifySoftwareProof checks the enroller holds pub's private half, by a signature over
+// the enroll prefix and challenge. It says nothing of where the key lives.
+func verifySoftwareProof(kind string, pub *ecdsa.PublicKey, challenge []byte, signature string) (string, error) {
+	if kind != attestationMacSoftware {
+		return "", fmt.Errorf("attestation_kind %q is not one this daemon admits", kind)
+	}
+	der, err := rawURL.DecodeString(signature)
+	if err != nil || len(der) == 0 {
+		return "", errors.New("a software key must sign the challenge, signature is missing or not base64url")
+	}
+	digest := sha256.Sum256(append(append([]byte(enrollPrefix), 0), challenge...))
+	if !ecdsa.VerifyASN1(pub, digest[:], der) {
+		return "", errors.New("the enrollment proof does not match the enrolled key")
+	}
+	return levelSoftware, nil
 }
 
 // parsePublicKey reads an SPKI DER P-256 key.

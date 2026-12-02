@@ -14,6 +14,17 @@ tauri = "=2.12.1"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 
+# The Mac keeps a software P-256 key in the login keychain behind a Touch ID prompt.
+[target.'cfg(target_os = "macos")'.dependencies]
+base64 = "0.22"
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-local-authentication = "0.3"
+p256 = { version = "0.14", features = ["ecdsa", "getrandom"] }
+security-framework = "3"
+sha2 = "0.10"
+
 [build-dependencies]
 tauri-plugin = { version = "=2.7.1", features = ["build"] }
 

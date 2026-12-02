@@ -2,25 +2,69 @@ use std::marker::PhantomData;
 
 use tauri::{AppHandle, Runtime, plugin::PluginApi};
 
-use crate::error::{Code, Error, Result};
-use crate::models::{Biometric, Enrolled, Signed, Status};
+use crate::error::Result;
+use crate::models::{Enrolled, Signed, Status};
+
+#[cfg(not(target_os = "macos"))]
+use crate::error::{Code, Error};
+#[cfg(not(target_os = "macos"))]
+use crate::models::Biometric;
+#[cfg(target_os = "macos")]
+use crate::{core::Core, mac};
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
   _app: &AppHandle<R>,
   _api: PluginApi<R, C>,
 ) -> Result<DeviceKey<R>> {
-  Ok(DeviceKey(PhantomData))
+  Ok(DeviceKey::new())
 }
 
-/// A desktop build has no Keystore. It exists so the crate tests on a laptop.
-/// `fn() -> R` keeps it Send and Sync, which `manage` demands.
-pub struct DeviceKey<R: Runtime>(PhantomData<fn() -> R>);
-
-fn unsupported() -> Error {
-  Error::new(Code::Unsupported, "a device key exists only in the Android app")
+/// A Mac holds a software key behind Touch ID (`core.rs`), other desktops answer
+/// unsupported. `fn() -> R` keeps it Send and Sync, which `manage` demands.
+pub struct DeviceKey<R: Runtime> {
+  #[cfg(target_os = "macos")]
+  core: Core,
+  _runtime: PhantomData<fn() -> R>,
 }
 
+#[cfg(target_os = "macos")]
 impl<R: Runtime> DeviceKey<R> {
+  fn new() -> Self {
+    Self { core: Core::new(Box::new(mac::Keychain::login()), Box::new(mac::TouchId)), _runtime: PhantomData }
+  }
+
+  pub fn status(&self, label: Option<String>) -> Result<Status> {
+    self.core.status(label)
+  }
+
+  pub fn enroll(&self, challenge: String, label: Option<String>) -> Result<Enrolled> {
+    self.core.enroll(challenge, label)
+  }
+
+  pub fn sign(&self, challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
+    self.core.sign(challenge, prompt, label)
+  }
+
+  pub fn sign_approval(&self, challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
+    self.core.sign_approval(challenge, prompt, label)
+  }
+
+  pub fn forget(&self, label: Option<String>) -> Result<()> {
+    self.core.forget(label)
+  }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn unsupported() -> Error {
+  Error::new(Code::Unsupported, "a device key exists only in the Android app and the Mac app")
+}
+
+#[cfg(not(target_os = "macos"))]
+impl<R: Runtime> DeviceKey<R> {
+  fn new() -> Self {
+    Self { _runtime: PhantomData }
+  }
+
   pub fn status(&self, _label: Option<String>) -> Result<Status> {
     Ok(Status { enrolled: false, key_id: None, biometric: Biometric::Unsupported })
   }
