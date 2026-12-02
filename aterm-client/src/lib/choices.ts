@@ -292,17 +292,38 @@ export function keysForPicks(choice: Choice, picks: number[], text = ""): string
   return chunks;
 }
 
+// A note goes with a previewed option, never with the "Chat about this" row.
+const CHAT_ROW = /^chat about this$/i;
+
+/** The row under the rule that leaves for a chat. It has no preview and no note. */
+export const isChatRow = (option: ChoiceOption | undefined): boolean => CHAT_ROW.test(option?.label ?? "");
+
+/** Whether the card may send a note with this option. */
+export const takesNote = (choice: Choice, index: number): boolean => choice.notes === true && choice.cursor !== -1 && !choice.options[index]?.freeText && !isChatRow(choice.options[index]);
+
 /** Key chunks to reach `target`, type `text`, and confirm. See the choices reference. */
-export function keysFor(choice: Choice, target: number, text = ""): string[] {
+export function keysFor(choice: Choice, target: number, text = "", note = ""): string[] {
   // 2.1.318 answers a single-select on a typed number wherever the highlight is.
   if (choice.cursor === -1) {
     const printed = choice.options[target]?.number;
     return printed === undefined || choice.options[target]?.freeText ? [] : [String(printed)];
   }
   const steps = target - choice.cursor;
-  const arrow = steps > 0 ? "\x1b[B" : "\x1b[A";
+  const arrow = steps > 0 ? DOWN : UP;
+  // A highlight that never moved answers "notes only", so nudge it off and back first.
+  // Observed on 2.1.334 (COI-4045), see the choices reference.
+  if (note && takesNote(choice, target)) {
+    const touch = steps !== 0 ? arrow.repeat(Math.abs(steps)) : target < choice.options.length - 1 ? DOWN + UP : UP + DOWN;
+    return [touch, "n", note, "\r"];
+  }
   const chunks = [arrow.repeat(Math.abs(steps)), text, "\r"];
   return chunks.filter((chunk) => chunk !== "");
+}
+
+/** Arrows that move the highlight onto `target` and answer nothing. */
+export function keysToPreview(choice: Choice, target: number): string[] {
+  const steps = target - choice.cursor;
+  return choice.cursor === -1 || steps === 0 ? [] : [(steps > 0 ? DOWN : UP).repeat(Math.abs(steps))];
 }
 
 export const CANCEL = ["\x1b"];
