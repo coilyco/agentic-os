@@ -41,9 +41,11 @@ type daemon struct {
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatMu    sync.Mutex
-	pins      pinStore
-	github    *githubBroker
-	sessions  map[string]*ptySession
+	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
+	sizePolicy sizePolicy
+	pins       pinStore
+	github     *githubBroker
+	sessions   map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
 	searching searchRunner
 	// terminals are plain login shells. They sit in their own map so every walk
@@ -248,6 +250,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
+	// PtySize is whose box a session's PTY takes, empty for latest.
+	PtySize sizePolicy
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -369,6 +373,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.clientDir = options.ClientDir
 	d.placement = options.Placement
 	d.seatLimit = options.SeatLimit
+	d.sizePolicy = options.PtySize
 	d.discovery.port = func() string { return options.TailnetPort }
 	d.discovery.peerPorts = options.PeerPorts
 	treehouseCtx, stopTreehouse := context.WithCancel(context.Background())
@@ -741,7 +746,14 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		s.touch(cl.c)
 		return s.typeInput(message.Data)
+	case "focus":
+		// A client says a person is looking at this seat, so under latest its box counts.
+		if s := cl.attached[message.Session]; s != nil && d.mayResize(cl) {
+			s.touch(cl.c)
+		}
+		return nil
 	case "image_upload":
 		return d.uploadImage(cl, message)
 	case "image_thumb":

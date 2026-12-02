@@ -150,6 +150,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
 				Sources: cli.EnvVars(seatLimitEnv),
 			},
+			&cli.StringFlag{
+				Name:    "pty-size",
+				Value:   string(sizeLatest),
+				Usage:   "whose box a session's PTY takes when clients of different sizes attach. latest is the client a person last typed or focused in, largest the biggest box, smallest the smallest",
+				Sources: cli.EnvVars(ptySizeEnv),
+			},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			peerPorts, err := parsePeerPorts(cmd.StringSlice("peer-port"))
@@ -162,6 +168,10 @@ func newDaemonCommand() *cli.Command {
 			}
 			if cmd.Int("seat-limit") < 0 {
 				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
+			}
+			ptySize, err := parseSizePolicy(cmd.String("pty-size"))
+			if err != nil {
+				return withExit(exitUsage, err)
 			}
 			placement, err := parsePlacement(cmd.String("placement"))
 			if err != nil {
@@ -187,6 +197,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				SeatLimit:          int(cmd.Int("seat-limit")),
+				PtySize:            ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
 					Accounts:    cmd.String("treehouse-accounts"),
