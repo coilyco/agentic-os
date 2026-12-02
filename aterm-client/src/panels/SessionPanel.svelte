@@ -26,7 +26,7 @@
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
   import { menuFooterShowing } from "../lib/menu-footer";
-  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, keysForPicks, keysToPreview, type Choice } from "../lib/choices";
+  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, type Choice } from "../lib/choices";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
@@ -426,18 +426,11 @@
     }
     // Our own keys redraw the same question while they land: a checkbox ticks, a typed row fills. That is not a new menu.
     if (performance.now() < holdUntil && found.question === heldQuestion) return;
-    if (key !== shownKey) {
+    if (choice && key !== shownKey && sameCard(choice, found)) followReading(choice, found);
+    else if (key !== shownKey) {
       shownKey = key;
       choice = found;
-    } else if (choice) {
-      if (choice.cursor !== found.cursor) choice.cursor = found.cursor;
-      // The box follows the highlight, and the key leaves it out so an arrow does not remake the card (COI-4045).
-      found.options.forEach((option, at) => {
-        if (choice!.options[at] && choice!.options[at]!.preview !== option.preview) choice!.options[at]!.preview = option.preview;
-      });
-      // A counter in the question ticks in place, without making a new card.
-      if (choice.question !== found.question) choice.question = found.question;
-    }
+    } else if (choice) followReading(choice, found);
   }
 
   // The daemon's reading can change after the last output, so the cards follow it too.

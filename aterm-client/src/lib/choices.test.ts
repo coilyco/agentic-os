@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, keysFor, keysForPicks, keysToPreview, nextRowIndex, takesNote } from "./choices";
+import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, followReading, keysFor, keysForPicks, keysToPreview, nextRowIndex, sameCard, takesNote } from "./choices";
 
 // Captured from Claude Code's workspace trust prompt in an aterm daemon session.
 const trust = [
@@ -609,5 +609,49 @@ describe("a question with previews", () => {
     const found = detectChoice(["Which?", "", "❯ 1. Black", "  2. Gold", "", "Enter to select · Esc to cancel"]);
     expect(found?.notes).toBeUndefined();
     expect(found?.options.every((option) => option.preview === undefined)).toBe(true);
+  });
+});
+
+describe("sameCard, a dialog taller than the screen (COI-4190)", () => {
+  const card = (header: string, question: string, labels = ["Hold", "Keep"]) => ({
+    header,
+    question,
+    options: labels.map((label) => ({ label, description: "", freeText: false })),
+    cursor: 0,
+    cancellable: true,
+    multi: false,
+  });
+  const whole = card("Send in blip", "How should Send behave while a blip is in flight?");
+
+  it("is the same card when the header scrolled off the top and back", () => {
+    expect(sameCard(whole, card("", whole.question))).toBe(true);
+    expect(sameCard(card("", whole.question), whole)).toBe(true);
+  });
+
+  it("is the same card when the start of the question went with the header", () => {
+    expect(sameCard(whole, card("", "behave while a blip is in flight?"))).toBe(true);
+  });
+
+  it("is a new card for another header, another question or other options", () => {
+    expect(sameCard(whole, card("Other", whole.question))).toBe(false);
+    expect(sameCard(card("", "Which route?"), card("", whole.question))).toBe(false);
+    expect(sameCard(whole, card("", "Which route?"))).toBe(false);
+    expect(sameCard(whole, card("", whole.question, ["Hold", "Gold"]))).toBe(false);
+  });
+
+  it("keeps the header and the whole question the screen has lost", () => {
+    const shown = { ...whole };
+    followReading(shown, { ...card("", "in flight?"), cursor: 1 });
+    expect([shown.header, shown.question, shown.cursor]).toEqual([whole.header, whole.question, 1]);
+    followReading(shown, card("Send in blip", "How should Send behave while a blip is in flight?"));
+    expect(shown.header).toBe("Send in blip");
+  });
+
+  it("reads the real 120 column capture, with its top cut off, as the same card", () => {
+    const rows = readFileSync(new URL("../../testbed/fixtures/captures/claude-2.1.332-120-preview-q.txt", import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+    const found = detectChoice(rows)!;
+    const cut = detectChoice(["", ...rows.slice(rows.findIndex((row: string) => /☐/.test(row)) + 1)])!;
+    expect(cut.header).toBe("");
+    expect(sameCard(found, cut)).toBe(true);
   });
 });
