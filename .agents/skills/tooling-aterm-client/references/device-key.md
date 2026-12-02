@@ -10,8 +10,9 @@ The Android app types after proving it holds a key in the phone's Keystore, behi
 * **Enrolling** - one tap on Set up key, then one fingerprint prompt. The daemon does not unlock on `device_enrolled`, so an assertion follows at once. A closed prompt keeps the key and says the Unlock button will work.
 * **A key the host knows** - "Unlock with fingerprint". A phone redials on every wake. With a resume window each wake costs nothing inside it and one tap and one prompt after it, see [passkey.md](passkey.md#resuming-after-a-redial). Without one, every wake costs a tap and a prompt.
 * **A key the host forgot** - the enrollment steps, with a sentence saying so.
-* **The Mac app** - the same screens in the Mac's words, Touch ID and the login password, chosen by the WebKit user agent in `src/lib/device-words.ts` (COI-4111). Its plugin build is still a stub, so every Mac reads "cannot hold a Touch ID key yet" and watches. The Secure Enclave key and the daemon's admission of it are eng-platform's, under COI-4014's chained enrollment.
+* **The Mac app** - the same screens in the Mac's words, Touch ID and the login password, chosen by the WebKit user agent in `src/lib/device-words.ts` (COI-4111). Its plugin build is still a stub (`desktop.rs` answers `unsupported`), so every Mac reads "cannot hold a Touch ID key yet", is pointed at an Android device, and watches (COI-3961). COI-4014 landed the daemon's own Touch ID gate on minting, not this key. The Mac key needs two eng-platform pieces: the plugin's macOS side, and a daemon variant of enrollment, since the daemon admits only Google's Android attestation roots. A Secure Enclave key needs an App ID the self-signed build lacks (`errSecMissingEntitlement`, -34018). `parseEnrolled` requires a non-empty attestation chain, so it changes with that variant.
 * **A closed prompt** - one line, and the button stays.
+* **A browser with no passkey support** - one sentence in place of the code field, since there is no plugin to fall back on (`passkeyOffer`'s `blocked`). It sends the person to Treehouse on a phone, not the Mac app, which cannot type yet.
 
 ## The plugin
 

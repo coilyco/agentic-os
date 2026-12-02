@@ -86,6 +86,12 @@ describe("passkeyOffer", () => {
   const on = { hosted: true, channel: true };
   const locked = (passkey?: "enrolled" | "unenrolled"): Typing => ({ allowed: false, reason: "passkey_required", ...(passkey ? { passkey } : {}) });
 
+  it("says what to do in place of every control when the browser can hold no passkey", () => {
+    const offer = passkeyOffer(locked("unenrolled"), { hosted: true, channel: true, unsupported: "This browser cannot make or use passkeys." });
+    expect(offer).toEqual({ blocked: "This browser cannot make or use passkeys. Use Treehouse on a phone to type into this host.", unlock: false, enroll: false, enrollOpen: false });
+    expect(passkeyOffer(locked("unenrolled"), { hosted: true, channel: true, unsupported: null })?.enroll, "a browser that can is still offered the code").toBe(true);
+  });
+
   it("offers nothing where this page cannot run a ceremony, locked or not", () => {
     expect(passkeyOffer(locked("enrolled"), { hosted: false, channel: true })).toBeNull();
     expect(passkeyOffer(locked("enrolled"), { hosted: true, channel: false })).toBeNull();
@@ -93,18 +99,18 @@ describe("passkeyOffer", () => {
   });
 
   it("leads with the unlock for an enrolled device and with the code steps for an unenrolled one", () => {
-    expect(passkeyOffer(locked("enrolled"), on)).toEqual({ unlock: true, enroll: true, enrollOpen: false });
-    expect(passkeyOffer(locked("unenrolled"), on)).toEqual({ unlock: false, enroll: true, enrollOpen: true });
+    expect(passkeyOffer(locked("enrolled"), on)).toEqual({ blocked: null, unlock: true, enroll: true, enrollOpen: false });
+    expect(passkeyOffer(locked("unenrolled"), on)).toEqual({ blocked: null, unlock: false, enroll: true, enrollOpen: true });
   });
 
   it("shows both paths when a refusal left the standing unknown, instead of none", () => {
-    expect(passkeyOffer(locked(), on)).toEqual({ unlock: true, enroll: true, enrollOpen: true });
+    expect(passkeyOffer(locked(), on)).toEqual({ blocked: null, unlock: true, enroll: true, enrollOpen: true });
   });
 
   it("stays quiet on an unlocked device unless the host page asks for enrollment to stay reachable", () => {
     expect(passkeyOffer({ allowed: true, passkey: "enrolled" }, on)).toBeNull();
-    expect(passkeyOffer({ allowed: true, passkey: "enrolled" }, { ...on, always: true })).toEqual({ unlock: false, enroll: true, enrollOpen: false });
-    expect(passkeyOffer(TYPING_OPEN, { ...on, always: true })).toEqual({ unlock: false, enroll: true, enrollOpen: true });
+    expect(passkeyOffer({ allowed: true, passkey: "enrolled" }, { ...on, always: true })).toEqual({ blocked: null, unlock: false, enroll: true, enrollOpen: false });
+    expect(passkeyOffer(TYPING_OPEN, { ...on, always: true })).toEqual({ blocked: null, unlock: false, enroll: true, enrollOpen: true });
   });
 
   it("never offers a passkey for a lock a passkey cannot lift", () => {
