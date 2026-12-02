@@ -60,9 +60,6 @@ def pull(run_id: str | None, any_head: bool) -> int:
     elif not any_head:
         runs = [r for r in runs if r["headSha"] == head]
     for candidate in runs:
-        if candidate.get("status") not in (None, "completed"):
-            print(f"run {candidate['databaseId']} at {head[:9]} is still {candidate['status']}, try again when it ends", file=sys.stderr)
-            return 2
         with tempfile.TemporaryDirectory() as tmp:
             done = subprocess.run(["gh", "run", "download", str(candidate["databaseId"]), "-n", ARTIFACT, "-D", tmp], cwd=CLIENT, capture_output=True, text=True)
             if done.returncode != 0:
@@ -74,7 +71,8 @@ def pull(run_id: str | None, any_head: bool) -> int:
                 shutil.copy2(source, target)
             print(f"laid {len(files)} baselines from run {candidate['databaseId']} (head {candidate['headSha'][:9]}). Review with `git status --short`, then commit them.")
             return 0
-    print(f"no run of {branch} at {head[:9]} left a {ARTIFACT} artifact: either its baselines already match or it has not run (--any-head takes an older run)", file=sys.stderr)
+    waiting = any(r.get("status") != "completed" for r in runs)
+    print(f"no run of {branch} at {head[:9]} has a {ARTIFACT} artifact yet. {'A run is still going, the visual lane uploads it when its compare ends.' if waiting else 'Its baselines already match, or it has not run.'} --any-head takes an older run.", file=sys.stderr)
     return 1
 
 
