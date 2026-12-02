@@ -242,6 +242,18 @@ aterm-client-build-testbed-treehouse:
 aterm-client-testbed-deps:
     @cd aterm-client && {{pnpm}} exec playwright install --with-deps chromium webkit
 
+# Re-run only the journeys the last test bed run failed, accepting what they show as the new baselines. Needs a built client and the last run's results (COI-4175), so CI uses it right after a red compare.
+aterm-client-testbed-rerun *ARGS:
+    @cd aterm-client && {{pnpm}} run testbed --last-failed --update-snapshots "$@"
+
+# CI half of the baseline proposal (COI-4175): copy the Linux baselines that differ from the checkout into aterm-client/testbed/out/proposed and list them in the job summary.
+aterm-client-baselines-collect:
+    @uv run aterm-client/scripts/baselines.py collect
+
+# Lay the Linux baselines a pull request run proposed over this branch, ready to commit (COI-4175). Needs gh. Pass `--run <id>` for a dispatched update run, `--any-head` for an older commit's run.
+aterm-client-baselines-pull *ARGS:
+    @uv run aterm-client/scripts/baselines.py pull "$@"
+
 # Accept what the aterm client test bed shows now as the new baselines. Review `git diff --stat aterm-client/testbed/baselines` first.
 aterm-client-testbed-update *ARGS:
     @ATERM_BUILD=testbed just aterm-client-build
