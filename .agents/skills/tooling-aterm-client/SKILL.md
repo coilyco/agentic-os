@@ -81,13 +81,14 @@ than editing it by hand.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, the one-time ask, and what a tap does.
-* [android-dictation.md](references/android-dictation.md) - the composer's mic on Android: the phone's own speech recognition, why that engine, and what is not yet checked on a phone.
+* [android-dictation.md](references/android-dictation.md) - the composer's mic on Android: the phone's own speech recognition and why that engine.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
 * [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
-* [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet, the plugin, and what is not yet checked on a phone.
-* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, the return to the page, and what is unchecked on a device.
+* [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet and the plugin.
+* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, and the return to the page.
 * [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key, as a person sees it.
 * [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
+* [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
 * [resume.md](references/resume.md) - the unlock that survives a phone lock: the resume proof, the window setting, the gate it leaves closed, and the Pixel procedure.
 * [passkey-replica.md](references/passkey-replica.md) - one passkey enrollment unlocking every daemon of Kai's: a primary publishes only to a named SSM parameter, a replica follows it.
 * [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: the three settings, how a brokered channel unlocks with an accounts token, and what is not built yet.
