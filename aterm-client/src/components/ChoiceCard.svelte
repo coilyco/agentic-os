@@ -2,9 +2,9 @@
   import { onMount, tick } from "svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
   import { progressText, type TabReading } from "../lib/dialog-tabs";
-  import { advanceIndex, nextRowIndex, type Choice } from "../lib/choices";
+  import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice } from "../lib/choices";
 
-  let { choice, identity, memo, tabs = null, ontab, onmove, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only" }: {
+  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only" }: {
     choice: Choice;
     identity: string;
     /** The card's working state, held by its parent so a rebuilt card keeps its text box and draft. */
@@ -15,12 +15,14 @@
     ontab?: (index: number) => void;
     /** Asked to move the seat's highlight down one row. The pane types the arrow. */
     onmove?: () => void;
+    /** Asked to move the seat's highlight onto an option, so its preview shows. Nothing is answered. */
+    onpreview?: (index: number) => void;
     /** Each change asks the card to take the keyboard, as when you alt-tab in. */
     focusToken?: number;
     /** Said once the card has taken the keyboard, so the request is spent and a later card does not repeat it. */
     onfocused?: () => void;
-    /** Indexes of the picked options, and the typed text when "Type something." was one. */
-    onanswer: (picks: number[], text?: string) => void;
+    /** Indexes of the picked options, the typed text when "Type something." was one, and the note sent with the pick. */
+    onanswer: (picks: number[], text?: string, note?: string) => void;
     oncancel: () => void;
     /** The daemon refuses this connection's answers. The composer below says why. */
     locked?: boolean;
@@ -74,6 +76,34 @@
   // Claude Code draws that row without a number, so the rows after it count one fewer than their place in the list.
   const shown = (index: number): number => choice.options[index]?.number ?? index + 1 - (next !== -1 && next < index ? 1 : 0);
   const rows = $derived(choice.options.flatMap((_, index) => (index === next ? [] : [index])));
+  // A question with previews shows one box, on the option the seat's highlight is on (COI-4045).
+  const previews = $derived(choice.options.some((option) => option.preview !== undefined));
+  const previewable = (index: number): boolean => previews && !choice.multi && !choice.options[index]?.freeText && !isChatRow(choice.options[index]);
+  const note = $derived(memo.note.trim());
+
+  // A Preview press waits for the seat to redraw with the box on the option, then brings the box into view.
+  const shownAt = $derived(choice.options.findIndex((option) => option.preview !== undefined));
+  let peeked = -1;
+  const showBox = (): Promise<void> => tick().then(() => card?.querySelector(".box")?.scrollIntoView({ block: "nearest" }));
+  $effect(() => {
+    if (peeked === -1 || shownAt !== peeked) return;
+    peeked = -1;
+    void showBox();
+  });
+
+  function peek(index: number): void {
+    if (shownAt === index) void showBox();
+    else {
+      peeked = index;
+      onpreview?.(index);
+    }
+  }
+
+  async function openNote(): Promise<void> {
+    memo.noting = true;
+    await tick();
+    card?.querySelector<HTMLInputElement>("#choice-note")?.focus();
+  }
 
   // A press on a button takes focus from the composer, the keyboard closes and the card moves under the tap (COI-3500).
   function holdComposer(event: MouseEvent): void {
@@ -92,7 +122,7 @@
       memo.focused = true;
       return;
     }
-    onanswer([index]);
+    onanswer([index], undefined, note && takesNote(choice, index) ? note : undefined);
   }
 
   // The box beside Answer is about 150px on a phone, so its hint has to be short there.
@@ -164,7 +194,7 @@
   <ol hidden={stuck}>
     {#each choice.options as option, index (index)}
       {#if index !== advance && index !== next}
-      <li>
+      <li class:row={previewable(index)}>
         {#if memo.writing === index && !choice.multi}
           <form class="write" onsubmit={submitText}>
             <label for="choice-text" class="visually-hidden">Your own answer</label>
@@ -180,6 +210,16 @@
               {#if option.description}<span class="description">{option.description}</span>{:else if lost && option.freeText}<span class="description">Move the highlight onto this row to type.</span>{/if}
             </span>
           </button>
+          {#if previewable(index)}
+            <button type="button" class="peek-option" aria-label={`Preview ${option.label}`} aria-pressed={option.preview !== undefined} disabled={locked || lost} onclick={() => peek(index)}>Preview</button>
+            {#if option.preview !== undefined}
+              <div class="preview">
+                <p class="caption" aria-hidden="true">Preview</p>
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div class="box" role="region" tabindex="0" aria-label={`Preview of ${option.label}`}><pre>{option.preview}</pre></div>
+              </div>
+            {/if}
+          {/if}
           {#if choice.multi && memo.writing === index}
             <label for="choice-text" class="visually-hidden">Your own answer</label>
             <!-- svelte-ignore a11y_autofocus -->
@@ -190,6 +230,17 @@
       {/if}
     {/each}
   </ol>
+  {#if choice.notes && !stuck}
+    <div class="note">
+      {#if memo.noting}
+        <label for="choice-note">Note with your answer</label>
+        <input id="choice-note" bind:value={memo.note} placeholder="Goes with the option you pick" autocomplete="off" disabled={locked} />
+        <p class="hint">Sent with the option you pick, except Chat about this.</p>
+      {:else}
+        <button type="button" class="button note-open" disabled={locked} onclick={openNote}>{memo.note ? "Edit note" : "Add a note"}</button>
+      {/if}
+    </div>
+  {/if}
   {/if}
   <p class="keys" aria-hidden="true" hidden={stuck || hidden > 0 || choice.waiting}>
     {choice.multi ? `1 to ${rows.length} to pick // Enter to ${next === -1 ? "submit" : nextLabel.toLowerCase()}` : `1 to ${choice.options.length} to answer`}{choice.cancellable ? " // Esc to cancel" : ""}
@@ -259,6 +310,21 @@
   .text { display: flex; flex-direction: column; gap: 2px; }
   .label { font-weight: 600; }
   .description { font-size: 13px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+  .row .option { flex: 1 1 0; min-width: 0; width: auto; }
+  .peek-option { flex: none; min-width: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font: 600 12px var(--font-body); }
+  .peek-option[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
+  .peek-option:focus-visible, .box:focus-visible, .note input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* The box's text is wrapped as the harness drew it, so it scrolls sideways at a phone's width and never rewraps. */
+  .preview { flex: 1 0 100%; margin: 0; min-width: 0; }
+  .preview .caption { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .box { padding: 8px 10px; max-height: 40vh; overflow: auto; border-radius: 8px; border: 1px solid var(--chip-line); background: var(--terminal); color: var(--text); font: 12px/1.4 var(--font-mono); }
+  .box pre { margin: 0; font: inherit; white-space: pre; }
+  .note { display: flex; flex-direction: column; gap: 6px; }
+  .note label { font-size: 13px; color: var(--text-soft); }
+  .note input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px var(--font-body); width: 100%; box-sizing: border-box; }
+  .note-open { align-self: flex-start; }
+  @media (pointer: coarse) { .peek-option { min-height: 44px; } }
   .write { display: flex; gap: 8px; }
   .write input, .multi-text { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--brand); background: var(--terminal); color: var(--text); font: 15px var(--font-body); }
   .multi-text { margin-top: 6px; width: 100%; box-sizing: border-box; }
