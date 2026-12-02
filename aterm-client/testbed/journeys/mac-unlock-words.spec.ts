@@ -40,7 +40,7 @@ for (const biometric of ["unsupported", "ready"] as const) {
       await expect(page.getByRole("button", { name: "Unlock with Touch ID" }).first()).toBeVisible();
       await expect(page.getByText("Your Mac asks for Touch ID or its login password.").first()).toBeVisible();
     } else {
-      await expect(page.getByText("Treehouse for the Mac cannot hold a Touch ID key yet, so this Mac can watch but not type.").first()).toBeVisible();
+      await expect(page.getByText("Treehouse for the Mac cannot hold a Touch ID key yet, so this Mac can watch but not type. The Treehouse app on an Android device can type for now.").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Set up key" }), "a Mac that cannot ask is never offered a code it would spend").toHaveCount(0);
     }
     await page.screenshot({ path: info.outputPath(`mac-${biometric}.png`) });

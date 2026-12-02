@@ -38,8 +38,8 @@ export const MAC: DeviceWords = {
   unlockWith: "Touch ID or your login password",
   lockout: "Too many tries. Wait a moment, or unlock the Mac with its login password, then try again.",
   noneEnrolled: "Set up Touch ID in System Settings, then come back.",
-  // The Mac app's key is not built yet, so this is what every Mac reads today.
-  unsupported: "Treehouse for the Mac cannot hold a Touch ID key yet, so this Mac can watch but not type.",
+  // The Mac app's key is not built yet (COI-3961), so this is what every Mac reads today.
+  unsupported: "Treehouse for the Mac cannot hold a Touch ID key yet, so this Mac can watch but not type. The Treehouse app on an Android device can type for now.",
   invalidated: "A fingerprint was added to Touch ID, so the key stopped working. Set it up again with a new code.",
 };
 
