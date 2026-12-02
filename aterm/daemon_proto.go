@@ -232,6 +232,8 @@ type frame struct {
 	KeyID       string          `json:"key_id,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
 	Attestation json.RawMessage `json:"attestation,omitempty"`
+	// AttestationKind names a key the Mac holds in software. Absent is the Android chain.
+	AttestationKind string `json:"attestation_kind,omitempty"`
 	// Reason is the stable name of a typing refusal on an error, and of a
 	// refusal standing on a welcome. See docs/aterm-daemon.md.
 	Reason string `json:"reason,omitempty"`
