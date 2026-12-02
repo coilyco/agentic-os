@@ -76,6 +76,8 @@ interface Live {
   wideCols?: number;
   /** Rows a raw client caps the PTY at, however many rows another client asks for. */
   capRows?: number;
+  /** The box another active client holds the PTY at (COI-4197). */
+  held?: { rows: number; cols: number };
   /** Bytes sent to each socket so far, the stream offset when `offsets` is on. */
   sent: Map<WebSocket, number>;
 }
@@ -111,6 +113,8 @@ export interface Mock {
   sceneOf(session: string): Scene | undefined;
   /** Size a seat's PTY to at least this many columns, as a wider client does. */
   holdWide(session: string, cols: number): void;
+  /** Hold a seat's PTY to exactly this box, as another active client does. */
+  holdBox(session: string, box: { rows: number; cols: number } | null): void;
   /** Hold a seat's PTY to at most this many rows, as a raw client's window does. */
   capRows(session: string, rows: number): void;
   /** Replace a seat's scene and redraw it on every client attached. */
@@ -158,6 +162,8 @@ export interface Mock {
   dialCount(): number;
   /** Frame types the daemon received, in order, to see that a probe went out. */
   heard: string[];
+  /** The seat of every `focus` frame, in order: a person looking at it (COI-4197). */
+  focused: string[];
   /** Every proof the client presented in a `resume` frame, in order. */
   resumes: string[];
   /** Every `enroll_code` a `device_enroll_begin` carried. The live code is `abcd2345`. */
@@ -247,6 +253,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   let dials = 0;
   let refusals = 0;
   const heard: string[] = [];
+  const focused: string[] = [];
   let lastFrameAt = Date.now();
   const lastBox = new Map<string, { rows: number; cols: number }>();
   const closed = new Map<string, SessionSpec>();
@@ -336,7 +343,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const draw = (seat: Live, socket: WebSocket, attach = false): void => {
     const own = seat.boxes.get(socket);
     if (!own) return;
-    const box = { rows: Math.min(own.rows, seat.capRows ?? own.rows), cols: Math.max(own.cols, seat.wideCols ?? 0) };
+    const box = seat.held ?? { rows: Math.min(own.rows, seat.capRows ?? own.rows), cols: Math.max(own.cols, seat.wideCols ?? 0) };
     send(socket, { type: "size", session: seat.spec.name, rows: box.rows, cols: box.cols });
     const text = attach && seat.scene.history ? seat.scene.history(box.cols, box.rows) : paint(seat.scene.render(box.cols, box.rows));
     const data = encode(text);
@@ -582,6 +589,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
         case "detach":
           seat?.boxes.delete(socket);
           return;
+        case "focus":
+          if (frame.session) focused.push(frame.session);
+          return;
         case "resize":
           if (seat && typeof frame.rows === "number" && typeof frame.cols === "number") {
             seat.boxes.set(socket, { rows: frame.rows, cols: frame.cols });
@@ -789,6 +799,12 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       seat.wideCols = cols;
       redraw(seat);
     },
+    holdBox(session, box) {
+      const seat = live.get(session);
+      if (!seat) throw new Error(`no seat named ${session}`);
+      seat.held = box ?? undefined;
+      redraw(seat);
+    },
     capRows(session, rows) {
       const seat = live.get(session);
       if (!seat) throw new Error(`no seat named ${session}`);
@@ -882,6 +898,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     },
     dialCount: () => dials,
     heard,
+    focused,
     resumes: mock.resumes,
     enrollCodes: mock.enrollCodes,
     uploads: mock.uploads,

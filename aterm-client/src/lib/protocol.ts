@@ -463,6 +463,8 @@ export interface HostConnection {
   resize(sessionId: string, rows: number, cols: number): void;
   /** The daemon sizes the PTY itself and sends `size`, so the terminal follows it. */
   readonly ptySize?: boolean;
+  /** A person is looking at a seat, so a `latest` daemon sizes the PTY to this box. */
+  focus?(sessionId: string): void;
   launch(role: string, seat: string): void;
   answer(askId: string, picks: number[], text?: string): void;
   cancelAsk(askId: string): void;

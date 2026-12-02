@@ -121,6 +121,13 @@
   let rowCount = $state<number | null>(null);
   const emptyFocus = $derived(auto && !view.raw && rowCount === 0);
   const showRaw = $derived(!transcripts || view.raw || fallback !== null || emptyFocus);
+  // The raw view coming up in front of someone is a look at the seat (COI-4197). Seeing it from the start is not.
+  let rawWas: boolean | undefined;
+  $effect(() => {
+    const now = showRaw;
+    if (now && rawWas === false) untrack(() => seatTerminal?.looked());
+    rawWas = now;
+  });
   // A match picked in the every-seat search shows in the transcript, whatever view was kept.
   $effect(() => {
     if (transcripts && searchJump.next?.session === session.id && view.raw) untrack(() => (view = { level: view.level, raw: false }));
@@ -166,7 +173,7 @@
   let viewing = $state(false);
   // The item a transcript step opened the viewer on. The chip opens on the newest.
   let viewFrom = $state<string | undefined>();
-  let seatTerminal = $state<{ openFind: () => void; wrap: (next: boolean) => void }>();
+  let seatTerminal = $state<{ openFind: () => void; wrap: (next: boolean) => void; looked: () => void }>();
   let seatTranscript = $state<{ openSearch: () => void }>();
   // While the transcript shows, Find searches all of it (COI-3797). The screen's find covers the raw views.
   const find = () => (seatTranscript && !showRaw && transcripts?.search ? seatTranscript.openSearch() : seatTerminal?.openFind());

@@ -988,6 +988,31 @@ describe("pty-size", () => {
     host.close();
   });
 
+  it("says focus only to a daemon that sizes the PTY, and never queues it (COI-4197)", () => {
+    const { host, socket } = connect();
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toEqual([]);
+    socket.receive(WELCOME);
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toEqual([]);
+    socket.receive(SIZED);
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toEqual([expect.objectContaining({ session: "seat" })]);
+    host.close();
+  });
+
+  it("stops saying focus, with no notice, once the daemon answers it with an error", () => {
+    const { host, socket, events } = connect();
+    socket.receive(SIZED);
+    host.focus("seat");
+    const sent = frames(socket).find((frame) => frame.type === "focus")!;
+    socket.receive({ type: "error", id: sent.id, error: 'unknown frame type "focus"' });
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toHaveLength(1);
+    expect(events.filter((event) => event.type === "notice")).toEqual([]);
+    host.close();
+  });
+
   it("never claims a box for a seat that is only watched", () => {
     const { host, socket } = connect();
     socket.receive(SIZED);
