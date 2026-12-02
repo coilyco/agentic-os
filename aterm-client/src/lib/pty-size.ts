@@ -33,3 +33,26 @@ export function nextTall(tall: number, view: TallView): number {
   if (!view.dialog && view.idleMs >= TALL_RELEASE_MS) return 0;
   return tall;
 }
+
+export interface Drawn {
+  /** The PTY as xterm paints it, padding included, and one cell. */
+  width: number;
+  height: number;
+  cellWidth: number;
+  cellHeight: number;
+}
+
+// A fit leaves under a cell over, so two cells is a gap.
+const GAP_CELLS = 2;
+
+/** Whether the PTY is smaller than its box, so the leftover shows (COI-4197). */
+export function letterboxed(drawn: Drawn, boxWidth: number, boxHeight: number): boolean {
+  if (drawn.width <= 0 || drawn.height <= 0) return false;
+  return boxWidth - drawn.width > drawn.cellWidth * GAP_CELLS || boxHeight - drawn.height > drawn.cellHeight * GAP_CELLS;
+}
+
+// A window coming back fires focus and visibilitychange together.
+export const FOCUS_GAP_MS = 600;
+
+/** Whether a look may be said again, or the last say was just now. */
+export const focusDue = (now: number, lastAt: number): boolean => now - lastAt >= FOCUS_GAP_MS;
