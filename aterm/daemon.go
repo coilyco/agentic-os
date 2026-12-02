@@ -1343,7 +1343,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	caller := d.byToken(message.Token)
 	switch {
 	case caller != nil && !clearRoles[caller.role]:
-		return withExit(exitUsage, fmt.Errorf("the %s role may not clear a session, only Kai and the director do", caller.role))
+		return withExit(exitUsage, fmt.Errorf("the %s role may not clear a session, only the operator and the director do", caller.role))
 	case caller == nil && d.clientDescendsFrom(cl, d.sessionRoots()):
 		return withExit(exitUsage, errors.New("a process inside a session must present its session token to clear another"))
 	case caller == s:
@@ -1368,7 +1368,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	case !message.Force && view.State != stateIdle:
 		return withExit(exitUsage, fmt.Errorf("%s is %s, so it stays unless forced", s.name, view.State))
 	}
-	by := "Kai's client"
+	by := "the operator's client"
 	if caller != nil {
 		by = caller.name
 	}

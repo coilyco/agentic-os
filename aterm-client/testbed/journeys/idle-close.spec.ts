@@ -29,7 +29,7 @@ const SESSIONS = ([
   (({ background: _b, ...rest }) => rest)(seat("silent01", "Silent-Ox")),
   seat("queued01", "Queued-Ox", { pending: 1 }),
   seat("asks0001", "Asks-Ox"),
-  seat("draft001", "Draft-Ox", { refuse_close: "Draft-Ox holds Kai's unsent draft. Close it with --force." }),
+  seat("draft001", "Draft-Ox", { refuse_close: "Draft-Ox holds the operator's unsent draft. Close it with --force." }),
   seat("push0001", "Push-Ox", { unpushed: true }),
 ] as unknown) as SessionSpec[];
 
@@ -79,7 +79,7 @@ test.describe("close a fully idle seat", () => {
     await openSeats(bed.page, kindOf(info) === "phone");
     await bed.page.getByRole("button", { name: "Close Draft-Ox" }).click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
-    await expect(bed.page.getByRole("status").filter({ hasText: /Not closed\. Draft-Ox holds Kai's unsent draft/ })).toBeVisible();
+    await expect(bed.page.getByRole("status").filter({ hasText: /Not closed\. Draft-Ox holds the operator's unsent draft/ })).toBeVisible();
     await expect(bed.page.getByRole("tab", { name: /Draft-Ox/ }).first()).toBeVisible();
     await bed.step("refused", { compare: false });
   });
@@ -163,7 +163,7 @@ test.describe("close a fully idle seat", () => {
     await openOwn(bed, "Draft-Ox");
     const sheet = await fromMenu(bed, "Draft-Ox");
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(sheet.getByRole("alert")).toContainText("Draft-Ox holds Kai's unsent draft");
+    await expect(sheet.getByRole("alert")).toContainText("Draft-Ox holds the operator's unsent draft");
     await bed.step("close-refused", { compare: false });
     await sheet.getByRole("button", { name: "Dismiss" }).click();
     await expect(sheet).toHaveCount(0);
