@@ -1,5 +1,5 @@
 // COI-4153: the seat sidebar's action buttons share the row in equal columns, with
-// their outer edges on Send feedback's, with three buttons and with four.
+// their outer edges on Send feedback's, with four buttons and with five (COI-3742).
 import type { Page } from "@playwright/test";
 import { expect, kindOf, SEATS, test, openSidebar } from "../harness.ts";
 
@@ -34,34 +34,34 @@ function expectEvenGrid(grid: { feedback: { left: number; right: number }; cells
     const widths = sorted.map((cell) => cell.right - cell.left);
     expect(Math.max(...widths) - Math.min(...widths), "equal columns in a row").toBeLessThanOrEqual(1);
   }
-  expect(rows.size === 1 || rows.size === 2, "one row, or an even grid of two").toBe(true);
+  expect(rows.size, "an even grid, the odd last button spanning").toBeLessThanOrEqual(3);
   expect(grid.cells.some((cell) => cell.clipped), "no label is cut").toBe(false);
 }
 
-test("the action buttons share the row and line up with Send feedback, with three and with four", async ({ bed }, info) => {
+test("the action buttons share the row and line up with Send feedback, with four and with five", async ({ bed }, info) => {
   await bed.openSeat(SEATS.imp);
   await openSidebar(bed.page);
-  expectEvenGrid(await actions(bed.page), 3);
-  await bed.step("three-buttons", { compare: false });
-  bed.mock.patchSession(SEATS.imp.id, { tui: "idle", ref: "imp00001" });
-  await expect(bed.page.locator("aside.panel .settings").getByRole("button", { name: `Reload connectors for ${SEATS.imp.name}` })).toBeVisible();
   expectEvenGrid(await actions(bed.page), 4);
   await bed.step("four-buttons", { compare: false });
+  bed.mock.patchSession(SEATS.imp.id, { tui: "idle", ref: "imp00001" });
+  await expect(bed.page.locator("aside.panel .settings").getByRole("button", { name: `Reload connectors for ${SEATS.imp.name}` })).toBeVisible();
+  expectEvenGrid(await actions(bed.page), 5);
+  await bed.step("five-buttons", { compare: false });
   // The reload question is a sentence and two buttons, and it takes the row whole.
   const settings = bed.page.locator("aside.panel .settings");
   await settings.getByRole("button", { name: `Reload connectors for ${SEATS.imp.name}` }).click();
   const ask = await settings.getByRole("group", { name: `Reload ${SEATS.imp.name}?` }).evaluate((node) => ({ left: Math.round(node.getBoundingClientRect().left), right: Math.round(node.getBoundingClientRect().right) }));
   const grid = await actions(bed.page);
   expect(ask, "the question spans the row").toEqual(grid.feedback);
-  expectEvenGrid(grid, 3);
+  expectEvenGrid(grid, 4);
   await bed.step("reload-asked", { compare: false });
   await settings.getByRole("button", { name: "Keep" }).click();
-  // A panel dragged wide has room for a label each: one row of four equal columns.
+  // A panel dragged wide has room for a label each: one row of five equal columns.
   if (kindOf(info) === "desktop") {
     await bed.page.getByRole("separator", { name: "Resize the side panel" }).focus();
     await bed.page.keyboard.press("Home");
     const wide = await actions(bed.page);
-    expectEvenGrid(wide, 4);
+    expectEvenGrid(wide, 5);
     expect(new Set(wide.cells.map((cell) => cell.top)).size, "one row").toBe(1);
     await bed.step("four-in-a-row", { compare: false });
   }

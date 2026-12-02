@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import CloseSeat from "./CloseSeat.svelte";
+  import DuplicateSeat from "./DuplicateSeat.svelte";
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import PinSeat from "./PinSeat.svelte";
   import ReloadSeat from "./ReloadSeat.svelte";
@@ -24,6 +25,7 @@
     Find
   </button>
   <PinSeat {session} labelled />
+  <DuplicateSeat {session} labelled />
   <ReloadSeat {session} />
   </div>
   {#if phone}

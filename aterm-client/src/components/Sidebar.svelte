@@ -3,6 +3,7 @@
   import { canopy } from "../lib/theme.svelte";
   import coil from "../assets/by-coilyco.svg?url";
   import CloseSeat from "./CloseSeat.svelte";
+  import DuplicateSeat from "./DuplicateSeat.svelte";
   import Origin from "./Origin.svelte";
   import PinSeat from "./PinSeat.svelte";
   import Creature from "./Creature.svelte";
@@ -263,7 +264,10 @@
     </span>
     {#if session.starting}<span class="row-vine"><Vine seed={4109} shape="rule" sides="end" growing counted={false} /></span>{/if}
   </button>
-  <PinSeat {session} />
+  <span class="row-actions" class:stack={!narrow}>
+    <DuplicateSeat {session} />
+    <PinSeat {session} />
+  </span>
   </div>
   <CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />
   </div>
@@ -480,6 +484,9 @@
   .seat-row { display: flex; align-items: center; gap: 6px; }
   .seat-top { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; }
   .seat-top .tab { flex: 1; min-width: 0; width: auto; }
+  /* Two 44px targets would take a second column off the name (COI-3562), so a wide row stacks them. */
+  .row-actions { flex: none; display: flex; gap: 2px; }
+  .row-actions.stack { flex-direction: column; justify-content: center; }
   /* Beside a 320px row the button leaves no room for the name, so it goes under. */
   .seat-row.stacked { flex: none; flex-direction: column; align-items: stretch; gap: 4px; }
   .seat-row.stacked .seat-top { flex: none; }
