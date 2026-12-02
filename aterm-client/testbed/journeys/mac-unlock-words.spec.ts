@@ -18,32 +18,43 @@ const test = base.extend<{ mock: Mock }>({
 });
 test.use({ userAgent: MAC_APP });
 
-for (const biometric of ["unsupported", "ready"] as const) {
+// What each answer of the Mac's key plugin reads as. The key is software (COI-4187).
+const CASES = {
+  unsupported: { says: "This Mac cannot ask for Touch ID or a login password, so it can watch but not type. The Treehouse app on an Android device can type.", enrolled: false, offered: false },
+  none_enrolled: { says: "This Mac has no login password, so it cannot ask for one. Set a login password in System Settings, then come back.", enrolled: false, offered: false },
+  invalidated: { says: "This Mac's key is gone from its keychain, so it stopped working. Set it up again with a new code.", enrolled: true, offered: true },
+  ready: { says: "Your Mac asks for Touch ID or its login password.", enrolled: true, offered: true },
+} as const;
+
+for (const [biometric, want] of Object.entries(CASES)) {
   test(`a Mac whose key plugin answers ${biometric} never says phone`, async ({ page }, info) => {
-    await page.addInitScript((answer) => {
+    await page.addInitScript(([answer, enrolled]) => {
       (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
         core: {
           invoke: async (command: string) => {
             if (!command.startsWith("plugin:devicekey|")) return null;
-            if (command.endsWith("status")) return { enrolled: answer === "ready", key_id: answer === "ready" ? "k1" : null, biometric: answer };
+            if (command.endsWith("status")) return { enrolled, key_id: enrolled ? "k1" : null, biometric: answer };
             throw { code: answer, message: "stub" };
           },
         },
       };
-    }, biometric);
+    }, [biometric, want.enrolled] as const);
 
     await page.goto("/");
     await page.getByRole("tab", { name: /this Mac/ }).click();
     await seatEntry(page, SEATS.imp.name).click();
     await expect(page.getByText("This device is locked. It can watch, and types after you unlock it with Touch ID or your login password.").first()).toBeVisible();
+    await expect(page.getByText(want.says).first()).toBeVisible();
     if (biometric === "ready") {
       await expect(page.getByRole("button", { name: "Unlock with Touch ID" }).first()).toBeVisible();
-      await expect(page.getByText("Your Mac asks for Touch ID or its login password.").first()).toBeVisible();
+    } else if (want.offered) {
+      await expect(page.getByRole("button", { name: "Set up key" }).first(), "a key that stopped working is set up again").toBeVisible();
     } else {
-      await expect(page.getByText("Treehouse for the Mac cannot hold a Touch ID key yet, so this Mac can watch but not type. The Treehouse app on an Android device can type for now.").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Set up key" }), "a Mac that cannot ask is never offered a code it would spend").toHaveCount(0);
     }
     await page.screenshot({ path: info.outputPath(`mac-${biometric}.png`) });
-    expect(await page.locator("body").innerText(), "no screen on the Mac says phone").not.toMatch(/\bphone\b/i);
+    const body = await page.locator("body").innerText();
+    expect(body, "no screen on the Mac says phone").not.toMatch(/\bphone\b/i);
+    expect(body, "no screen on the Mac says fingerprint").not.toMatch(/fingerprint/i);
   });
 }
