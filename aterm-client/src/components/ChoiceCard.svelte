@@ -254,7 +254,7 @@
   @media (hover: hover) { .option:hover { border-color: var(--brand); background: var(--selected); } }
   /* Plain :focus too, since focus set by script may not count as visible. */
   .option:focus { outline: 2px solid var(--brand); outline-offset: 2px; border-color: var(--brand); background: var(--selected); }
-  .number { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 12px var(--font-mono); color: var(--brand); border: 1px solid var(--chip-line); }
+  .number { flex: none; width: 30px; height: 30px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 12px var(--font-mono); color: var(--brand); border: 1px solid var(--chip-line); }
   [aria-pressed="true"] .number { background: var(--brand); color: var(--brand-ink); }
   .text { display: flex; flex-direction: column; gap: 2px; }
   .label { font-weight: 600; }
