@@ -1,7 +1,9 @@
 # The context meter
 
-Every seat shows a context-token count in the same place, the right side of the
-session header, whatever its harness. Kai named it as an exception to the web
+Every seat shows a context-token count in the Info block of its sidebar, under
+the settings, whatever its harness. The header carries no token count and no
+state chip (COI-4150). The seat list keeps its own state words and the limited
+state of COI-4036. Kai named it as an exception to the web
 client freeze on 2026-10-04 (agentic-os PR 1818), so the freeze holds for
 everything else.
 
@@ -9,7 +11,7 @@ everything else.
 
 `<count> tokens`, and `// <n>% of <window>` only where the source knows the
 model's window. A small count in a large window reads `<1%`, never `0%`. No
-reading yet means no pill, since a bare `0` would claim an empty context.
+reading yet reads "Not read yet", since a bare `0` would claim an empty context.
 
 ## Where the daemon reads it
 
