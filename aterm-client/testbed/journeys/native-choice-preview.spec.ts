@@ -1,6 +1,6 @@
 // Journey: a question with previews shows its box and takes a note (COI-4045).
 // The dialog is the bed's emulation of Claude Code 2.1.334, so it reflows for a phone.
-import { card, expect, kindOf, SEATS, test } from "../harness.ts";
+import { card, expect, SEATS, test } from "../harness.ts";
 import { ClaudePreviewAsk } from "../scenes.ts";
 
 const open = async (bed: Parameters<Parameters<typeof test>[2]>[0]["bed"]) => {
@@ -20,7 +20,7 @@ test("the box of the highlighted option shows with it, in monospace", async ({ b
   await bed.step("preview-shown");
 });
 
-test("Preview moves the seat's highlight and the box follows, without answering or remaking the card", async ({ bed }, info) => {
+test("Preview moves the seat's highlight and the box follows, without answering or remaking the card", async ({ bed }) => {
   const dialog = await open(bed);
   await card(bed.page).evaluate((el) => el.setAttribute("data-same-card", "yes"));
   await card(bed.page).getByRole("button", { name: "Preview Disable Send briefly" }).click();
@@ -28,8 +28,7 @@ test("Preview moves the seat's highlight and the box follows, without answering 
   await expect(card(bed.page).getByLabel(/^Preview of Hold/)).toHaveCount(0);
   await expect.poll(() => bed.mock.typed(SEATS.imp.id).join("")).toBe("\x1b[B\x1b[B");
   expect(dialog.phase, "a Preview press answered").toBe("asking");
-  // A phone's terminal is shorter than this dialog, so the box's height moves its top.
-  if (kindOf(info) === "desktop") await expect(card(bed.page), "the arrow remade the card").toHaveAttribute("data-same-card", "yes");
+  await expect(card(bed.page), "the arrow remade the card").toHaveAttribute("data-same-card", "yes");
   await bed.step("preview-moved");
 });
 

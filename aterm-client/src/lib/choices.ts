@@ -242,6 +242,32 @@ export function choiceKey(choice: Choice): string {
   return JSON.stringify([choice.header, counted(choice.question), rows]);
 }
 
+const rowsOf = (choice: Choice): string => JSON.stringify(choice.options.map((option) => [counted(option.label), counted(option.description), option.freeText, option.checked ?? null]));
+
+// `part` is `whole` with its start cut off by the screen's top edge.
+const clippedOf = (whole: string, part: string): boolean => part.length < whole.length && counted(whole).endsWith(counted(part));
+
+// One card though `choiceKey` differs: a tall dialog's top rows come and go (COI-4190).
+export function sameCard(shown: Choice, found: Choice): boolean {
+  if (rowsOf(shown) !== rowsOf(found) || shown.hidden || found.hidden) return false;
+  if (shown.header === found.header) return counted(shown.question) === counted(found.question);
+  // Only a header that came or went means a clipped top. Two headers are two questions.
+  if (shown.header !== "" && found.header !== "") return false;
+  return counted(shown.question) === counted(found.question) || clippedOf(shown.question, found.question) || clippedOf(found.question, shown.question);
+}
+
+/** Take a new reading of the same card in place, keeping the text the screen lost. */
+export function followReading(shown: Choice, found: Choice): void {
+  if (shown.cursor !== found.cursor) shown.cursor = found.cursor;
+  // The box follows the highlight and the key leaves it out (COI-4045).
+  found.options.forEach((option, at) => {
+    if (shown.options[at] && shown.options[at]!.preview !== option.preview) shown.options[at]!.preview = option.preview;
+  });
+  if (found.header !== "" && shown.header !== found.header) shown.header = found.header;
+  // A counter in the question ticks in place, without making a new card.
+  if (shown.question !== found.question && !clippedOf(shown.question, found.question)) shown.question = found.question;
+}
+
 const ADVANCE = /^(next|submit( answers)?|done)$/i;
 
 /** The row that moves a multi-step menu on, or -1. The card pins it. */
