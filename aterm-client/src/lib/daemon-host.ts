@@ -999,7 +999,7 @@ export class DaemonHost implements HostConnection {
       const begun = await this.exchange({ type: "device_enroll_begin", enroll_code: code });
       try {
         const key = await enrollKey(invoke, String(begun.challenge), label);
-        await this.exchange({ type: "device_enroll_finish", public_key: key.publicKey, attestation: key.attestation });
+        await this.exchange({ type: "device_enroll_finish", public_key: key.publicKey, attestation: key.attestation, ...(key.attestationKind ? { attestation_kind: key.attestationKind, signature: key.signature } : {}) });
       } catch (error) {
         throw new DeviceKeyError(`${error instanceof Error ? error.message : String(error)} ${KEY_CODE_SPENT}`);
       }
