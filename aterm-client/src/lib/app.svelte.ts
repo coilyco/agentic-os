@@ -978,6 +978,26 @@ export function closable(session: Session, needsKai: boolean): boolean {
   return fullyIdle(session, { needsKai, unseen: !!app.unseen[session.id] });
 }
 
+/** Whether a seat offers Duplicate at all: a running seat on a host that can launch. */
+export function duplicable(session: Session): boolean {
+  return !!app.connection?.canLaunch && session.state !== "failed";
+}
+
+/** Why Duplicate is held, in the words the button carries. Null when it can start one.
+ * The same rules as a launch: one in flight, typing not allowed, a redial under way. */
+export function duplicateHeld(session: Session): string | null {
+  if (app.launches[session.role]?.state === "starting" || app.placement?.state === "placing") return "Another seat is starting.";
+  if (!app.typing.allowed) return "Read only.";
+  if (reconnecting()) return "Reconnecting.";
+  return null;
+}
+
+/** Starts a fresh seat of the same role and harness on the attached host. */
+export function duplicateSeatNow(session: Session): void {
+  if (!duplicable(session) || duplicateHeld(session)) return;
+  app.connection?.launch(session.role, session.seat);
+}
+
 /** Closes the seat the person confirmed, by its ref and never its name. */
 export function closeSeatNow(session: Session): void {
   app.closing = null;
