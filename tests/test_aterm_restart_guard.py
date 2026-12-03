@@ -1,4 +1,4 @@
-"""The restart guard blocks on a prompt or a draft, names the seat, ignores pending."""
+"""The restart guard blocks on a prompt, a draft or mail a restart drops, naming the seat."""
 from __future__ import annotations
 
 import importlib.util
@@ -18,25 +18,55 @@ def seat(name: str, state: str = "idle", pending: int = 0, age: int = 5, draftin
     return {"name": name, "state": state, "pending": pending, "state_seconds": age, "kai_drafting": drafting}
 
 
+def roster(*seats: dict, durable: bool = False) -> dict:
+    return {"sessions": list(seats), **({"mail_durable": True} if durable else {})}
+
+
 def test_a_prompt_blocks_and_names_the_seat_with_its_age() -> None:
     guard = _load()
 
-    got = guard.blockers([seat("a"), seat("prod-director", "prompt", pending=14, age=8000)])
+    got = guard.blockers(roster(seat("a"), seat("prod-director", "prompt", age=8000)))
 
-    assert got == ["prod-director state=prompt for 8000s pending=14"]
+    assert got == ["prod-director state=prompt for 8000s pending=0"]
 
 
-def test_a_draft_blocks_and_pending_alone_does_not() -> None:
+def test_queued_messages_block_and_name_the_seat_and_count() -> None:
     guard = _load()
 
-    got = guard.blockers([seat("busy", "busy", pending=12), seat("typing", "idle", drafting=True, age=3)])
+    got = guard.blockers(roster(seat("busy", "busy", pending=12), seat("quiet", pending=1), seat("clean")))
+
+    assert got == [
+        "busy state=busy for 5s pending=12 would lose 12 queued message(s)",
+        "quiet state=idle for 5s pending=1 would lose 1 queued message(s)",
+    ]
+
+
+def test_a_daemon_that_keeps_mail_is_not_blocked_by_it_and_a_draft_still_is() -> None:
+    guard = _load()
+
+    got = guard.blockers(roster(seat("busy", "busy", pending=12), seat("typing", drafting=True, age=3), durable=True))
 
     assert got == ["typing state=idle for 3s pending=0 kai_drafting"]
 
 
+def test_the_clear_report_names_carried_mail_and_says_merges_are_unseen() -> None:
+    guard = _load()
+    said: list[str] = []
+
+    code = guard.wait_until_clear(
+        lambda: roster(seat("busy", "busy", pending=2), durable=True), reads=1, interval=0, timeout=999, say=said.append, sleep=lambda _s: None
+    )
+
+    assert code == 0
+    assert said[0] == "queued, kept over the restart: busy pending=2"
+    assert "merges in progress are not visible" in said[1]
+
+
 def test_it_returns_zero_after_the_required_clear_reads_in_a_row() -> None:
     guard = _load()
-    reads = iter([[seat("a", "prompt")], [seat("a")], [seat("a", "prompt")], [seat("a")], [seat("a")], [seat("a")]])
+    reads = iter(
+        roster(found) for found in [seat("a", "prompt"), seat("a"), seat("a", pending=1), seat("a"), seat("a"), seat("a")]
+    )
     said: list[str] = []
 
     code = guard.wait_until_clear(lambda: next(reads), reads=3, interval=0, timeout=999, say=said.append, sleep=lambda _s: None)
@@ -52,7 +82,7 @@ def test_it_gives_up_at_the_timeout_and_names_the_last_blocker() -> None:
     said: list[str] = []
 
     code = guard.wait_until_clear(
-        lambda: [seat("prod-director", "prompt", age=60)],
+        lambda: roster(seat("prod-director", pending=3, age=60)),
         reads=3,
         interval=0,
         timeout=25,
@@ -62,4 +92,4 @@ def test_it_gives_up_at_the_timeout_and_names_the_last_blocker() -> None:
     )
 
     assert code == 1
-    assert said[-1] == "timeout, still blocking: prod-director state=prompt for 60s pending=0"
+    assert said[-1] == "timeout, still blocking: prod-director state=idle for 60s pending=3 would lose 3 queued message(s)"

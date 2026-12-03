@@ -60,6 +60,8 @@ type daemon struct {
 	coordinators coordinatorCache
 	tokens       map[string]*ptySession
 	orphans      []*pendingSend
+	// orphanMu orders writes of the launching messages' file. See mail.go.
+	orphanMu sync.Mutex
 	// seen is what each seat last listed, name to ref, and retired when each ended name
 	// left the pool. See daemon_names.go.
 	seen       map[string]map[string]string
@@ -490,6 +492,7 @@ func (d *daemon) adoptHolders() {
 		d.restoreGateways(s)
 		d.logf("adopted %s as pid %d", s.name, s.pid)
 	}
+	d.restoreMail()
 	d.pushSessions()
 }
 
@@ -591,7 +594,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -1049,6 +1052,9 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 		d.noteSeenOne(orphan.sender, s)
 		s.enqueue(orphan)
 	}
+	if len(adopted) > 0 {
+		d.saveOrphans()
+	}
 	if s.role == feedbackRole {
 		go func() {
 			defer d.guard("feedback hand-off")
@@ -1234,6 +1240,7 @@ func (d *daemon) send(c *conn, message frame) error {
 		d.mu.Lock()
 		d.orphans = append(d.orphans, pending)
 		d.mu.Unlock()
+		d.saveOrphans()
 		go d.reportSent(c, message.ID, pending, message.Wait)
 		return nil
 	}
@@ -1257,6 +1264,7 @@ func (d *daemon) send(c *conn, message frame) error {
 		d.mu.Lock()
 		d.orphans = append(d.orphans, pending)
 		d.mu.Unlock()
+		d.saveOrphans()
 	default:
 		return withExit(exitOffRoster, fmt.Errorf("no live session answers to %q. Live: %s",
 			message.Target, d.liveNames()))
@@ -1471,6 +1479,9 @@ func (d *daemon) expireOrphans(now time.Time) {
 	}
 	d.orphans = kept
 	d.mu.Unlock()
+	if len(expired) > 0 {
+		d.saveOrphans()
+	}
 	for _, orphan := range expired {
 		orphan.setState("failed", fmt.Sprintf("no %s session opened within %s", orphan.target, launchWait))
 	}

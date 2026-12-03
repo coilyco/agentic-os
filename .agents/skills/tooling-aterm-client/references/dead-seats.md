@@ -36,3 +36,13 @@ A host restart takes every seat's shadow under `/tmp` with it. Commits survive i
 * **When.** A launch resuming a conversation whose last run ended unasked: a lost holder, a record never closed, or an end from 5 minutes before the host's boot on.
 * **What.** One daemon line, queued before the seat is reachable, so it is the seat's first input. It names the restart, says background jobs and wakeups are dead, and carries `aos _native-shadow --recovery <old> --successor <new>`: whether the old shadow survives, each checkout with uncommitted or unpushed work, and the commands that restore it. Nothing is restored unasked.
 * **Jobs.** For claude, the lost session's background commands, monitors and agents with no ending, by the description given at launch and never the command. A host going down records running jobs as `killed` before the boot, so from that window on (a minute before a lost holder was found) only a completion ends one. Other harnesses get no list.
+
+## A daemon restart keeps messages
+
+Seats outlive a daemon restart in their holders, and their queues and inboxes did not (COI-4266).
+
+* **On disk.** `<holder socket>.mail` beside each `.sock`, mode 0600 since it holds message bodies. It is rewritten before a sender hears `queued`, on every delivery step and on every inbox read, and removed when the session ends. `launching.mail` keeps messages waiting for a seat still opening. Feedback hand-offs are left out, since the report on disk re-sends itself.
+* **Restore.** After adoption each seat gets its inbox and queue back, and each restored message owes its sender a receipt, since the sender's connection died with the old daemon. A parked message is watched again.
+* **Cut mid-typing.** A message the daemon was writing as it stopped is never typed again. Its sender's receipt says `failed` and to read the seat's screen before resending.
+* **Not kept.** A host restart ends the holders, so their mail is dropped and the daemon log counts what was undelivered. Open `ask_choice` cards are not kept either.
+* **The guard.** `just aterm-restart-guard` holds on a prompt or a Kai draft. On a daemon without the `durable-mail` feature it also holds on any seat with queued messages, naming the seat and count. It cannot see a seat mid-merge. The first restart onto a build with this feature is still the old daemon's, so what its memory holds is still lost there.
