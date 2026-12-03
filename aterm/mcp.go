@@ -293,7 +293,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"stamped by the daemon), `text` (the stamped line, typed into your session too unless it is a receipt), " +
 			"and when it was received. Returns the unread ones, oldest first, and " +
 			"marks them read, so a second call returns only what arrived since. `all` also returns the ones " +
-			"already read. It holds the last 200 and empties when the daemon restarts.",
+			"already read. It holds the last 200, kept over a daemon restart.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input readMessagesInput) (*mcp.CallToolResult, any, error) {
 		messages, err := backend.inbox(input.All)
 		if err != nil {
