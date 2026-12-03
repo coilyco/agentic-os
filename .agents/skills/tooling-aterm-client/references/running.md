@@ -40,4 +40,5 @@ MIT.
 * [features.md](features.md) - what ships today.
 
 `just aterm-test` runs the Go side, and fails if a test reaches into a real home folder
-([go-test-homes.md](go-test-homes.md)).
+([go-test-homes.md](go-test-homes.md)). A slow test is read against
+[go-test-waits.md](go-test-waits.md).

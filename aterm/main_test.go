@@ -71,6 +71,9 @@ func runIsolated(m *testing.M) int {
 	_ = os.Setenv(stateDirEnv, filepath.Join(root, "state"))
 	_ = os.Setenv(daemonSocketEnv, filepath.Join(root, "no-daemon.sock"))
 	_ = os.Setenv(keepAwakeEnv, "off")
+	// bubbletea's init waits 5s for a terminal to name its colours, and a fake seat is
+	// this binary on a pty that never answers. A dumb terminal is not asked.
+	_ = os.Setenv("TERM", "dumb")
 	// The host's own headless preference must not change what a launch test sees.
 	_ = os.Unsetenv(headlessEnv)
 	headlessConfig = func() (string, bool) { return "", false }
