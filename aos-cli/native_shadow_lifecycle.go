@@ -418,6 +418,13 @@ func nativeShadowLifecycleVerb(cmd *cli.Command) (func(nativeRuntime) error, boo
 		return func(runtime nativeRuntime) error {
 			return finishNativeShadows(runtime, func(lease nativeLease) bool { return lease.PID == pid }, false)
 		}, true
+	case cmd.Bool("snapshot"):
+		return func(runtime nativeRuntime) error { return snapshotNativeShadows(runtime, os.Stdout) }, true
+	case cmd.String("recovery") != "":
+		old, successor, harness := cmd.String("recovery"), cmd.String("successor"), cmd.String("harness")
+		return func(runtime nativeRuntime) error {
+			return writeNativeRecovery(runtime, old, successor, harness, os.Stdout)
+		}, true
 	case cmd.Bool("reap"):
 		dryRun, releaseDead := cmd.Bool("dry-run"), cmd.Bool("release-dead")
 		return func(runtime nativeRuntime) error {
