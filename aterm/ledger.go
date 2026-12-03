@@ -36,13 +36,11 @@ type ledgerEntry struct {
 	// A shadow moves it, and the harness keeps its transcript there.
 	Home string `json:"home,omitempty"`
 	// Dirs are the path variables a harness reads its own files from, if the seat set
-	// them. They, Home and Shadow are the only environment that reaches a record.
-	Dirs map[string]string `json:"dirs,omitempty"`
-	// Shadow is the aos session the seat ran in, which a restart brief asks aos about.
-	Shadow  string     `json:"shadow,omitempty"`
-	Started time.Time  `json:"started"`
-	Ended   *time.Time `json:"ended,omitempty"`
-	Code    *int       `json:"code,omitempty"`
+	// them. They and Home are the only environment that reaches a record.
+	Dirs    map[string]string `json:"dirs,omitempty"`
+	Started time.Time         `json:"started"`
+	Ended   *time.Time        `json:"ended,omitempty"`
+	Code    *int              `json:"code,omitempty"`
 	// Lost is an end with no exit from the holder, a dead seat Treehouse offers to reopen.
 	Lost bool `json:"lost,omitempty"`
 	// Reopened is when a reopen resumed this record, which takes it off the dead list.

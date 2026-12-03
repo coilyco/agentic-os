@@ -113,14 +113,15 @@ func TestRecoveryStepsRestoreCommitAndEditAfterTheShadowIsDeleted(t *testing.T) 
 	successor := runtime
 	successor.PID, successor.ProcessStart = 0, ""
 	successor.Now = runtime.Now.Add(time.Hour)
-	launch, err := prepareNativeLaunch(successor, "claude")
-	if err != nil {
+	successor.RequestedID = "ab84"
+
+	// The daemon asks before the new shadow exists, so the report is written first.
+	var report bytes.Buffer
+	if err := writeNativeRecovery(successor, lease.ID, successor.RequestedID, "claude", &report); err != nil {
 		t.Fatal(err)
 	}
-	next := filepath.Base(filepath.Dir(launch))
-
-	var report bytes.Buffer
-	if err := writeNativeRecovery(successor, lease.ID, next, "claude", &report); err != nil {
+	launch, err := prepareNativeLaunch(successor, "claude")
+	if err != nil {
 		t.Fatal(err)
 	}
 

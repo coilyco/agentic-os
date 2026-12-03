@@ -43,19 +43,18 @@ func TestLostPredecessorIsTheLastRunThatEndedUnasked(t *testing.T) {
 	}
 }
 
-func TestRecordedShadowFallsBackToTheLaunch(t *testing.T) {
+func TestLaunchShadowIsTheCodeAosWasGiven(t *testing.T) {
 	for _, testCase := range []struct {
-		name  string
-		entry ledgerEntry
-		want  string
+		name string
+		argv []string
+		want string
 	}{
-		{"the field", ledgerEntry{Shadow: "ab12", Argv: []string{"aos", "_native-shadow", "--session-id", "zz99", "--"}}, "ab12"},
-		{"the launch", ledgerEntry{Argv: []string{"aos", "_native-shadow", "--session-id", "zx44", "--", "claude"}}, "zx44"},
-		{"a harness id is not a shadow", ledgerEntry{Argv: []string{"aos", "_native-shadow", "--", "claude", "--session-id", restartConversation}}, ""},
-		{"no shadow", ledgerEntry{Argv: []string{"claude", "--session-id", restartConversation}}, ""},
+		{"the launch", []string{"aos", "_native-shadow", "--harness", "claude", "--session-id", "zx44", "--", "claude"}, "zx44"},
+		{"a harness id is not a shadow", []string{"aos", "_native-shadow", "--", "claude", "--session-id", restartConversation}, ""},
+		{"no shadow", []string{"claude", "--session-id", restartConversation}, ""},
 	} {
-		if got := recordedShadow(testCase.entry); got != testCase.want {
-			t.Errorf("%s: recordedShadow = %q, want %q", testCase.name, got, testCase.want)
+		if got := launchShadow(testCase.argv); got != testCase.want {
+			t.Errorf("%s: launchShadow = %q, want %q", testCase.name, got, testCase.want)
 		}
 	}
 }
@@ -130,7 +129,8 @@ func TestClaudeOpenJobsListsOnlyWhatNothingEnded(t *testing.T) {
 func TestAResumedSeatsFirstInputNamesTheLoss(t *testing.T) {
 	d := newDaemon(func(string, ...any) {})
 	d.holdDir = testHoldDir(t)
-	d.ledgerDir = t.TempDir()
+	// A closing seat still writes its record, so cleanup must not insist on an empty dir.
+	d.ledgerDir = testHoldDir(t)
 	home := t.TempDir()
 	started := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	restartTranscript(t, home, started,
@@ -139,7 +139,8 @@ func TestAResumedSeatsFirstInputNamesTheLoss(t *testing.T) {
 	)
 	if err := writeLedger(d.ledgerDir, ledgerEntry{
 		Format: ledgerFormat, Name: "frontend-eng-sprite", Role: "frontend-eng", Identity: "Sprite", Seat: "claude",
-		Conversation: restartConversation, Home: home, Shadow: "ab12", Started: started, Lost: true,
+		Conversation: restartConversation, Home: home, Started: started, Lost: true,
+		Argv: []string{"aos", "_native-shadow", "--session-id", "ab12", "--", "claude"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -151,8 +152,8 @@ func TestAResumedSeatsFirstInputNamesTheLoss(t *testing.T) {
 	script := `printf 'Try "\r\033[2K'; printf 'UP\033[?2004h\n'; cat`
 	s, err := d.spawn(frame{
 		Session: "frontend-eng-sprite", Role: "frontend-eng", Identity: "Sprite", Seat: "claude",
-		Argv: []string{"/bin/sh", "-c", script, "sh", "--resume", restartConversation},
-		Env:  append(os.Environ(), "HOME="+home, shadowIDEnv+"=cd34", "CLAUDE_CONFIG_DIR="+filepath.Join(home, ".claude")),
+		Argv: []string{"/bin/sh", "-c", script, "_native-shadow", "--session-id", "cd34", "--", "--resume", restartConversation},
+		Env:  append(os.Environ(), "HOME="+home, "AOS_NATIVE_SESSION=caller", "CLAUDE_CONFIG_DIR="+filepath.Join(home, ".claude")),
 		Cwd:  "/", Rows: 40, Cols: 200,
 	})
 	if err != nil {

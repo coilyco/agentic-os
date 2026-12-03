@@ -10,8 +10,8 @@ import (
 // restart. Design: references/dead-seats.md in tooling-aterm-client.
 
 const (
-	// shadowIDEnv is what aos marks a seat's shadow with.
-	shadowIDEnv = "AOS_NATIVE_SESSION"
+	// lossSlack is how long before a lost holder was found a killed job counts as its loss.
+	lossSlack = time.Minute
 	// restartSlack is how long before a boot an end still reads as the boot's doing.
 	restartSlack     = 5 * time.Minute
 	restartJobsNamed = 12
@@ -41,24 +41,32 @@ func restartedSince(entry ledgerEntry, boot time.Time) bool {
 	return !boot.IsZero() && entry.Started.Before(boot)
 }
 
-// recordedShadow is the aos session a record's seat ran in. A record written before
-// the field names it only in its launch.
-func recordedShadow(entry ledgerEntry) string {
-	if entry.Shadow != "" {
-		return entry.Shadow
-	}
+// launchShadow is the aos session code a launch names. aos marks the environment
+// only inside the shadow, so the launch is the one place a daemon can read it.
+func launchShadow(argv []string) string {
 	inside := false
-	for index, arg := range entry.Argv {
+	for index, arg := range argv {
 		switch {
 		case arg == "_native-shadow":
 			inside = true
 		case inside && arg == "--":
 			return ""
-		case inside && arg == "--session-id" && index+1 < len(entry.Argv):
-			return entry.Argv[index+1]
+		case inside && arg == "--session-id" && index+1 < len(argv):
+			return argv[index+1]
 		}
 	}
 	return ""
+}
+
+// lossShutdown is from when only a completion ends a job of the lost session.
+func lossShutdown(prior ledgerEntry, boot time.Time) time.Time {
+	switch {
+	case restartedSince(prior, boot):
+		return boot.Add(-restartSlack)
+	case prior.Ended != nil:
+		return prior.Ended.Add(-lossSlack)
+	}
+	return time.Time{}
 }
 
 // restartBrief is what the seat about to be spawned is told first, or "". It runs
@@ -85,21 +93,17 @@ func (d *daemon) restartBrief(message frame, now time.Time) string {
 			boot.UTC().Format(time.RFC3339))
 	}
 	lines = append(lines, "Every background job, watcher and scheduled wakeup of that session is dead.")
-	lines = append(lines, d.shadowBrief(prior, envValue(message.Env, shadowIDEnv))...)
+	lines = append(lines, d.shadowBrief(prior, launchShadow(message.Argv))...)
 	successor := ledgerEntry{
 		Name: prior.Name, Seat: message.Seat, Conversation: prior.Conversation,
 		Home: homeOf(message.Env), Dirs: harnessDirsOf(message.Env),
 	}
-	var shutdown time.Time
-	if restartedSince(prior, boot) {
-		shutdown = boot.Add(-restartSlack)
-	}
-	lines = append(lines, jobsBrief(successor, prior, now, shutdown)...)
+	lines = append(lines, jobsBrief(successor, prior, now, lossShutdown(prior, boot))...)
 	return strings.Join(append(lines, "Check a path, a branch or a job before relying on anything from before."), "\n")
 }
 
 func (d *daemon) shadowBrief(prior ledgerEntry, successor string) []string {
-	old := recordedShadow(prior)
+	old := launchShadow(prior.Argv)
 	if old == "" {
 		return []string{"That session recorded no aos shadow, so check your working directory before using an earlier path."}
 	}

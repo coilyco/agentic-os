@@ -434,7 +434,7 @@ func writeNativeRecovery(runtime nativeRuntime, old, successor, harness string, 
 			quiet++
 			continue
 		}
-		fmt.Fprintln(out, "* "+describeNativeTree(*record, tree, newProjects, present))
+		fmt.Fprintln(out, "* "+describeNativeTree(runtime.ProjectsRoot, *record, tree, newProjects, present))
 	}
 	if quiet > 0 {
 		fmt.Fprintf(out, "%d other checkout(s) held no uncommitted or unpushed work.\n", quiet)
@@ -445,7 +445,7 @@ func writeNativeRecovery(runtime nativeRuntime, old, successor, harness string, 
 	return nil
 }
 
-func describeNativeTree(record nativeRecovery, tree nativeRecoveryTree, newProjects string, present bool) string {
+func describeNativeTree(projects string, record nativeRecovery, tree nativeRecoveryTree, newProjects string, present bool) string {
 	branch := "branch " + tree.Branch
 	if tree.Branch == "" {
 		branch = "detached"
@@ -461,7 +461,8 @@ func describeNativeTree(record nativeRecovery, tree nativeRecoveryTree, newProje
 		return text + " It was a clone inside the old shadow, so its commits and edits are gone."
 	}
 	target := filepath.Join(newProjects, tree.Relative)
-	if _, err := os.Stat(target); err != nil || newProjects == "" {
+	// The new shadow may not exist yet, and will link a resident checkout where it was.
+	if newProjects == "" || !pathInside(filepath.Join(projects, tree.Relative), tree.Repository) {
 		target = "<a new worktree of " + tree.Repository + ">"
 	}
 	steps := []string{"git -C " + tree.Repository + " worktree prune"}
