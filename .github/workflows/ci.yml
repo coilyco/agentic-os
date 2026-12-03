@@ -63,7 +63,7 @@ jobs:
           go-version-file: aos-cli/go.mod
       - uses: ./actions/setup-ci
         with:
-          tools: just uv pre-commit trufflehog golangci-lint kdlfmt umbra
+          tools: just uv pre-commit golangci-lint kdlfmt umbra
       - name: Cache uv downloads
         uses: actions/cache@v6
         with:

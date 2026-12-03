@@ -18,7 +18,7 @@ from the same-commit Rust payload, grafts the other four, and installs the
 shared agent and operator surface once. Only the full image carries the
 entrypoint, common verification, release-pinned `aos`, `aosguard`,
 agent-compose, harnesses, operator CLIs, and full-only gate tools such as
-`golangci-lint`, `trufflehog`, and `kdlfmt`.
+`golangci-lint` and `kdlfmt`.
 
 The full image includes `kubectl`, but image builds own no host mounts,
 kubeconfig, or cluster transport: the standalone launcher may add an

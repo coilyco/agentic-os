@@ -145,7 +145,6 @@ RUN --mount=type=bind,source=fleet-precommit-hooks.yaml,target=/tmp/fleet-precom
     test -d "${PRE_COMMIT_HOME}"
 
 ARG GOLANGCI_LINT_VERSION=2.12.2
-ARG TRUFFLEHOG_VERSION=3.96.0
 ARG KDLFMT_VERSION=0.1.7
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
@@ -155,13 +154,6 @@ RUN set -eux; . /opt/agentic-os/arch.env; \
       "golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${GOLANGCI_ARCH}/golangci-lint"; \
     chmod 0755 /usr/local/bin/golangci-lint; \
     rm /tmp/golangci-lint.tar.gz; golangci-lint --version
-RUN set -eux; . /opt/agentic-os/arch.env; \
-    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
-      "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_${TRUFFLEHOG_ARCH}.tar.gz" \
-      -o /tmp/trufflehog.tar.gz; \
-    tar -xzf /tmp/trufflehog.tar.gz -C /usr/local/bin trufflehog; \
-    chmod 0755 /usr/local/bin/trufflehog; \
-    rm /tmp/trufflehog.tar.gz; trufflehog --version
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "https://github.com/hougesen/kdlfmt/releases/download/v${KDLFMT_VERSION}/kdlfmt-${KDL_ARCH}-unknown-linux-gnu.tar.xz" \
