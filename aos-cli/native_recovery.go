@@ -54,10 +54,14 @@ type nativeRecoveryTree struct {
 	Unpushed   int    `json:"unpushed,omitempty"`
 	Dirty      int    `json:"dirty,omitempty"`
 	Ref        string `json:"ref,omitempty"`
-	// Clone keeps its objects inside the shadow, so no snapshot of it can outlive that.
-	Clone   bool     `json:"clone,omitempty"`
-	Skipped []string `json:"skipped,omitempty"`
-	Failed  string   `json:"failed,omitempty"`
+	// Clone keeps its objects inside the shadow, so its Ref lives in Bundle, not Repository.
+	Clone    bool     `json:"clone,omitempty"`
+	Origin   string   `json:"origin,omitempty"`
+	Bundle   string   `json:"bundle,omitempty"`
+	Branches []string `json:"branches,omitempty"`
+	Stashes  []string `json:"stashes,omitempty"`
+	Skipped  []string `json:"skipped,omitempty"`
+	Failed   string   `json:"failed,omitempty"`
 }
 
 func nativeRecoveryPath(runtime nativeRuntime, key string) string {
@@ -170,7 +174,11 @@ func snapshotNativeLease(runtime nativeRuntime, lease nativeLease, key string) (
 		record.Trees = append(record.Trees, snapshotNativeTree(ctx, runtime, lease, key, path))
 		cancel()
 	}
-	return record, writeNativeJSON(nativeRecoveryPath(runtime, key), record)
+	if err := writeNativeJSON(nativeRecoveryPath(runtime, key), record); err != nil {
+		return record, err
+	}
+	pruneNativeBundles(runtime, record)
+	return record, nil
 }
 
 // nativeGitOut is git's stdout alone, since a warning on stderr would corrupt a hash.
@@ -197,13 +205,13 @@ func snapshotNativeTree(ctx context.Context, runtime nativeRuntime, lease native
 	}
 	git := func(args ...string) (string, error) { return nativeGitOut(ctx, path, nil, nil, args...) }
 	fail := func(err error) nativeRecoveryTree {
-		tree.Failed = err.Error()
-		return tree
+		return failNativeTree(runtime, key, path, tree, err)
 	}
 	common, err := git("rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return fail(err)
 	}
+	tree.Clone = pathInside(lease.SessionRoot, common)
 	if tree.Head, err = git("rev-parse", "--verify", "HEAD"); err != nil {
 		return fail(err)
 	}
@@ -224,8 +232,10 @@ func snapshotNativeTree(ctx context.Context, runtime nativeRuntime, lease native
 	files := append(nulList(changed), nulList(untracked)...)
 	slices.Sort(files)
 	tree.Dirty = len(slices.Compact(files))
-	if pathInside(lease.SessionRoot, common) {
-		tree.Clone = true
+	if tree.Clone {
+		if err := bundleNativeClone(ctx, runtime, lease, key, path, &tree, nulList(untracked)); err != nil {
+			return fail(err)
+		}
 		return tree
 	}
 	tree.Repository = common
@@ -360,6 +370,7 @@ func expireNativeRecoveries(runtime nativeRuntime, live map[string]bool) {
 				_, _ = nativeGit(tree.Repository, "update-ref", "-d", tree.Ref)
 			}
 		}
+		removeNativeBundles(runtime, record.Key)
 		_ = os.Remove(nativeRecoveryPath(runtime, record.Key))
 	}
 }
@@ -430,7 +441,7 @@ func writeNativeRecovery(runtime nativeRuntime, old, successor, harness string, 
 	}
 	quiet := 0
 	for _, tree := range record.Trees {
-		if tree.Dirty == 0 && tree.Unpushed == 0 && tree.Failed == "" {
+		if tree.Dirty == 0 && tree.Unpushed == 0 && tree.Failed == "" && tree.Bundle == "" {
 			quiet++
 			continue
 		}
@@ -454,11 +465,20 @@ func describeNativeTree(projects string, record nativeRecovery, tree nativeRecov
 		tree.Relative, branch, shortHead(tree.Head), tree.Unpushed, tree.Dirty)
 	switch {
 	case tree.Failed != "":
-		return fmt.Sprintf("%s: could not be snapshotted: %s", tree.Relative, tree.Failed)
+		failed := fmt.Sprintf("%s: could not be snapshotted: %s", tree.Relative, tree.Failed)
+		switch {
+		case tree.Clone && tree.Bundle != "":
+			failed += " It is a clone inside the shadow, and only an earlier bundle holds any of it: " + tree.Bundle
+		case tree.Clone:
+			failed += " UNPROTECTED: it is a clone inside the shadow and nothing of it is saved."
+		}
+		return failed
 	case present:
 		return text + " It is all still at " + filepath.Join(record.SessionRoot, "projects", tree.Relative) + "."
+	case tree.Clone && tree.Bundle == "":
+		return text + " UNPROTECTED: it was a clone inside the old shadow with no saved copy, so its commits and edits are gone."
 	case tree.Clone:
-		return text + " It was a clone inside the old shadow, so its commits and edits are gone."
+		return describeNativeClone(text, tree, newProjects) + skippedNote(tree)
 	}
 	target := filepath.Join(newProjects, tree.Relative)
 	// The new shadow may not exist yet, and will link a resident checkout where it was.
@@ -476,12 +496,7 @@ func describeNativeTree(projects string, record nativeRecovery, tree nativeRecov
 	if tree.Dirty > 0 {
 		steps = append(steps, "git -C "+target+" cherry-pick --no-commit "+tree.Ref)
 	}
-	text += " Restore: " + strings.Join(steps, " && ")
-	if len(tree.Skipped) > 0 {
-		named := tree.Skipped[:min(len(tree.Skipped), nativeRecoveryNamed)]
-		text += fmt.Sprintf(" (%d untracked file(s) too large to save: %s)", len(tree.Skipped), strings.Join(named, ", "))
-	}
-	return text
+	return text + " Restore: " + strings.Join(steps, " && ") + skippedNote(tree)
 }
 
 func shortHead(head string) string { return head[:min(len(head), 9)] }
