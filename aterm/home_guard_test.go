@@ -99,6 +99,8 @@ func (g homeGuard) isolateHome(home string) error {
 			_ = os.Unsetenv(name)
 		}
 	}
+	// A seat's temp directory sits inside a session shadow, which shadow rules drop.
+	_ = os.Setenv("TMPDIR", "/tmp")
 	_ = os.Setenv("HOME", home)
 	_ = os.Setenv(testHomeEnv, home)
 	useTestHome(home)

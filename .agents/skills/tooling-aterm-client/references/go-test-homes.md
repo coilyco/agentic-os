@@ -11,6 +11,7 @@ minutes and timed the whole suite out. COI-4269.
 * `$HOME` and the password database lookup answer with a throwaway directory.
 * `PATH` loses its entries inside a home folder.
 * A variable naming a path inside a home folder is unset, and so is every `AOS_NATIVE_*`.
+* `TMPDIR` is `/tmp`, since a native seat's own temp directory sits inside a session shadow.
 * Chromium gets `--use-mock-keychain`, since the real keychain lives in a home folder.
 * Daemons and holders a test starts inherit all of it.
 
