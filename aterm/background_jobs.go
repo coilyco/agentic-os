@@ -40,9 +40,9 @@ var taskIDTag = regexp.MustCompile(`<task-id>([^<\s]+)</task-id>`)
 
 const taskNotificationOpen = "<task-notification>"
 
-// claudeOpenJobs reads the jobs launched between from and until that no notification
-// or stop ended by until.
-func claudeOpenJobs(path string, from, until time.Time) ([]backgroundJob, error) {
+// claudeOpenJobs reads jobs launched from from that nothing ended by until. From
+// shutdown on only a completion ends one, as a host going down records them killed.
+func claudeOpenJobs(path string, from, until, shutdown time.Time) ([]backgroundJob, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -61,8 +61,9 @@ func claudeOpenJobs(path string, from, until time.Time) ([]backgroundJob, error)
 			}
 			if json.Unmarshal(raw, &line) == nil && json.Unmarshal(raw, &queued) == nil {
 				if at, parsed := time.Parse(time.RFC3339, line.Timestamp); parsed == nil && !at.Before(from) && !at.After(until) {
+					dying := !shutdown.IsZero() && !at.Before(shutdown)
 					for _, text := range []json.RawMessage{queued.Content, line.Message.Content, line.Attachment.Prompt} {
-						noteEnded(ended, text)
+						noteEnded(ended, text, dying)
 					}
 					launched = append(launched, jobsOn(line, at, calls, ended)...)
 				}
@@ -86,13 +87,13 @@ func claudeOpenJobs(path string, from, until time.Time) ([]backgroundJob, error)
 
 // noteEnded marks the tasks a notification reports a status for. A monitor's event
 // carries none, so it ends nothing.
-func noteEnded(ended map[string]bool, content json.RawMessage) {
+func noteEnded(ended map[string]bool, content json.RawMessage, dying bool) {
 	var text string
 	if json.Unmarshal(content, &text) != nil || !strings.HasPrefix(strings.TrimSpace(text), taskNotificationOpen) {
 		return
 	}
 	for _, block := range strings.Split(text, "</task-notification>") {
-		if !strings.Contains(block, "<status>") {
+		if !strings.Contains(block, "<status>") || (dying && !strings.Contains(block, "<status>completed</status>")) {
 			continue
 		}
 		for _, match := range taskIDTag.FindAllStringSubmatch(block, -1) {

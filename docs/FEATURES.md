@@ -20,11 +20,11 @@ Major shipped capabilities, not files.
   [settings guardrails](native-claude-credentials.md).
 - [Native agent workspaces](native-agent-workspaces.md) - role-scoped worktrees,
   leases, cleanup, the `aos` temp namespace, and standalone launches.
-  [Shadow lifecycle](native-shadow.md) verbs list, release, and reap them.
+  [Shadow lifecycle](native-shadow.md) verbs reap and [recover](../.agents/skills/tooling-aterm-client/references/dead-seats.md) them.
 - [Fail-closed launch provenance](native-session-start.md) - native startup
   fetches each policy source, verifies the digest Agent Compose sealed into the
   repository plan, regenerates once on a mismatch, and stops before any worktree
-  exists when that cannot converge.
+  exists otherwise.
 - [Toolchain update gate](native-session-start.md) - startup blocks daily on a
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
@@ -44,7 +44,7 @@ Major shipped capabilities, not files.
 - [Guarded helm releases](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned upgrade, install, and rollback with release destruction unexposed.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
-- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, then the rest, and fails on anything left behind.
+- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, kept as a record, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
 - [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
@@ -69,7 +69,7 @@ Major shipped capabilities, not files.
 - [Catalog caps reference](catalog-caps-reference.md) - generated numeric caps for validators.
 - [TLS trust-store fallback](../.agents/skills/tooling-aosguard/references/tls-trust-store.md) -
   operator verbs and repo modules load a system CA bundle when the interpreter
-  ships without one, instead of failing every HTTPS call closed.
+  ships without one.
   Verification is never weakened.
 - [Narrative guides shelf](documentation-bands.md) - `guides/*.md` as a second
   structural documentation type beside `docs/*.md`, with its own roomier size

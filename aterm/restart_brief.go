@@ -90,7 +90,11 @@ func (d *daemon) restartBrief(message frame, now time.Time) string {
 		Name: prior.Name, Seat: message.Seat, Conversation: prior.Conversation,
 		Home: homeOf(message.Env), Dirs: harnessDirsOf(message.Env),
 	}
-	lines = append(lines, jobsBrief(successor, prior.Started, now)...)
+	var shutdown time.Time
+	if restartedSince(prior, boot) {
+		shutdown = boot.Add(-restartSlack)
+	}
+	lines = append(lines, jobsBrief(successor, prior, now, shutdown)...)
 	return strings.Join(append(lines, "Check a path, a branch or a job before relying on anything from before."), "\n")
 }
 
@@ -112,15 +116,19 @@ func (d *daemon) shadowBrief(prior ledgerEntry, successor string) []string {
 	return []string{strings.TrimSpace(report)}
 }
 
-// jobsBrief names the background jobs the lost session left running.
-func jobsBrief(entry ledgerEntry, from, until time.Time) []string {
-	if entry.Seat != "claude" {
-		return []string{fmt.Sprintf("Treehouse cannot list the background jobs of a %s seat.", entry.Seat)}
+// jobsBrief names the background jobs the lost session left running. A resume asked
+// from another environment may not see the transcript, so the old record's is next.
+func jobsBrief(successor, prior ledgerEntry, until, shutdown time.Time) []string {
+	if successor.Seat != "claude" {
+		return []string{fmt.Sprintf("Treehouse cannot list the background jobs of a %s seat.", successor.Seat)}
 	}
-	path, err := transcriptPath(entry)
+	path, err := transcriptPath(successor)
+	if err != nil {
+		path, err = transcriptPath(prior)
+	}
 	var jobs []backgroundJob
 	if err == nil {
-		jobs, err = claudeOpenJobs(path, from, until)
+		jobs, err = claudeOpenJobs(path, prior.Started, until, shutdown)
 	}
 	switch {
 	case err != nil:

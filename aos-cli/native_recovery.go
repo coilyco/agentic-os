@@ -1,7 +1,7 @@
 package main
 
 // Snapshots of uncommitted work in live shadows, and what a lost one left behind.
-// Design: docs/native-shadow.md.
+// Design: references/dead-seats.md in tooling-aterm-client.
 
 import (
 	"bytes"
