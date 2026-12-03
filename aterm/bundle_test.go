@@ -626,10 +626,22 @@ func TestRenderBundlePlanKeepsEveryLabelInOneColumn(t *testing.T) {
 	}
 }
 
+// outsideAShadow is a temp directory a shadow rule keeps, since a seat's own temp
+// directory, and so t.TempDir, is inside a shadow.
+func outsideAShadow(t *testing.T) string {
+	t.Helper()
+	root, err := os.MkdirTemp("/tmp", "aterm-baked-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	return root
+}
+
 // A session shadow is reaped, so baking one of its directories into a launcher
 // that outlives the session leaves a dead entry. agentic-os#7083
 func TestBakedPathDropsASessionShadowEntry(t *testing.T) {
-	root := t.TempDir()
+	root := outsideAShadow(t)
 	shadow := filepath.Join(root, "aos", "native", "zz99", "home", ".local", "bin")
 	durable := filepath.Join(root, "durable", "bin")
 	for _, dir := range []string{shadow, durable} {
@@ -647,7 +659,7 @@ func TestBakedPathDropsASessionShadowEntry(t *testing.T) {
 // The shadow of the seat running the generator is named in its own environment,
 // and the marker alone would miss a root that does not carry it.
 func TestBakedPathDropsTheDeclaredSessionRoot(t *testing.T) {
-	root := t.TempDir()
+	root := outsideAShadow(t)
 	shadow := filepath.Join(root, "session-root", "bin")
 	durable := filepath.Join(root, "durable", "bin")
 	for _, dir := range []string{shadow, durable} {

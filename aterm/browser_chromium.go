@@ -123,6 +123,9 @@ func browserEnviron() []string {
 	return kept
 }
 
+// chromiumExtraArgs is nil in the shipped binary. The tests set it.
+var chromiumExtraArgs []string
+
 // launchChromium starts headless Chromium with CDP on a pipe pair, not a port.
 // A role profile is released on exit or failure and never deleted.
 func launchChromium(dir, session string, role browserProfile) (link *browserLink, err error) {
@@ -189,6 +192,7 @@ func launchChromium(dir, session string, role browserProfile) (link *browserLink
 	if os.Geteuid() == 0 {
 		args = append(args, "--no-sandbox")
 	}
+	args = append(args, chromiumExtraArgs...)
 	command := exec.Command(binary, append(args, "about:blank")...)
 	command.Env = browserEnviron()
 	command.ExtraFiles = []*os.File{toBrowserR, fromBrowserW}
