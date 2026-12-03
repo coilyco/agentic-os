@@ -28,7 +28,10 @@ A host restart takes every seat's shadow under `/tmp` with it. Commits survive i
 
 * **Snapshots.** While any seat runs, the daemon has `aos _native-shadow --snapshot` run every 5 minutes (`ATERM_SNAPSHOT_EVERY`, `0` off). A dirty checkout in a live shadow becomes a commit under `refs/aos/wip/<session>-<pid>/<owner>/<repo>` in the canonical repository. The worktree, index and branch are left alone. A clean checkout drops its ref, and a dead session's snapshot lasts 30 days.
 * **The record.** What each checkout held is `recovery/<session>-<pid>.json` in the native state root, which a restart keeps.
-* **Not captured.** Anything after the last pass, files git ignores, untracked files over 20 MiB, the scratchpad, anything outside a checkout, and a clone whose objects live inside the shadow. The loss is bounded, not zero.
+* **A clone inside the shadow** keeps its objects there, so a ref alone would die with it. The pass writes `recovery/<session>-<pid>/<owner>/<repo>/<hash>.bundle` in the state root: local branches with commits origin lacks, every stash, a detached head, and the snapshot of uncommitted work (COI-4267). It is rewritten when its contents change, removed once the clone holds nothing of its own, and expires with its record.
+* **What a clone's bundle leans on.** It leaves out history origin's tracking refs hold, so a restore clones origin first, with any password or token stripped from the URL. With no origin outside the shadow the bundle is the clone's whole history. A commit that was only on a remote branch since deleted from origin has to be fetched by hash.
+* **Unprotected clones are named.** A pass that cannot save one, such as a clone with no commit yet or a shallow one with no outside origin, makes the resume report say `UNPROTECTED`, or name the earlier bundle that still holds some of it.
+* **Not captured.** Anything after the last pass, files git ignores, untracked files over 20 MiB, LFS objects held only in a clone, the scratchpad, and anything outside a checkout. The loss is bounded, not zero.
 * **Why snapshots, not shadows off `/tmp`.** Session paths stay short, which the codex socket needs, and nothing that reads a shadow path moves.
 
 ## A resumed seat is told first
