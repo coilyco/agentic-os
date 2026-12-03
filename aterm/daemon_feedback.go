@@ -13,6 +13,9 @@ import (
 	"unicode/utf8"
 )
 
+// feedbackFrom stamps a feedback hand-off, which the report on disk re-sends itself.
+const feedbackFrom = "treehouse feedback"
+
 // feedbackFeature is how a client knows the daemon answers `feedback_image` and
 // `feedback`. See references/feedback.md.
 const feedbackFeature = "feedback"
@@ -360,7 +363,7 @@ func (d *daemon) handFeedback(report *feedbackReport, launch bool) {
 	pending := &pendingSend{
 		msg: peerMessage{
 			ID:       randomID(6),
-			From:     "treehouse feedback",
+			From:     feedbackFrom,
 			Target:   feedbackRole,
 			Accepted: time.Now().UTC(),
 		},

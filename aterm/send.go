@@ -452,13 +452,15 @@ func newAgentsCommand() *cli.Command {
 		Usage: "list the live sessions the daemon holds, the targets `treehouse send` takes",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, as " + agentsFormat}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			views, err := listAgents()
+			views, features, err := listLive()
 			if err != nil {
 				return err
 			}
 			writer := cmd.Root().Writer
 			if cmd.Bool("json") {
-				encoded, _ := json.MarshalIndent(agentsDocument(views), "", "  ")
+				doc := agentsDocument(views)
+				doc.MailDurable = slices.Contains(features, durableMailFeature)
+				encoded, _ := json.MarshalIndent(doc, "", "  ")
 				_, err := fmt.Fprintf(writer, "%s\n", encoded)
 				return err
 			}
@@ -480,9 +482,11 @@ func newAgentsCommand() *cli.Command {
 }
 
 type agentsDoc struct {
-	Format   string        `json:"format"`
-	Self     string        `json:"self,omitempty"`
-	Sessions []sessionView `json:"sessions"`
+	Format string `json:"format"`
+	Self   string `json:"self,omitempty"`
+	// MailDurable says the running daemon keeps queued messages over a restart.
+	MailDurable bool          `json:"mail_durable,omitempty"`
+	Sessions    []sessionView `json:"sessions"`
 }
 
 func agentsDocument(views []sessionView) agentsDoc {
@@ -541,17 +545,23 @@ func limitWords(limit *limitView, zone *time.Location) string {
 }
 
 func listAgents() ([]sessionView, error) {
+	views, _, err := listLive()
+	return views, err
+}
+
+// listLive is the live sessions and the features of the daemon that holds them.
+func listLive() ([]sessionView, []string, error) {
 	c, err := dialDaemon(false)
 	if err != nil {
 		// No daemon means no session it holds, which is an answer, not a fault.
-		return nil, nil
+		return nil, nil, nil
 	}
 	defer c.Close()
 	reply, err := c.request(frame{Type: "list", Token: strings.TrimSpace(os.Getenv(sessionTokenEnv))})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return reply.Sessions, nil
+	return reply.Sessions, c.features, nil
 }
 
 // askChoice puts a question to whoever is at a client and waits for the pick.

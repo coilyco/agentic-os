@@ -67,6 +67,7 @@ func (s *ptySession) park(p *pendingSend, before int) {
 	}
 	s.parked = &parkedSend{p: p, text: p.text, before: before, since: now, lastEnter: now}
 	s.mu.Unlock()
+	s.saveMail()
 	p.setState("held", s.name+" is mid-turn and has not taken the message, it submits when the turn ends")
 	s.d.logf("message to %s parked: its box holds the text and the seat is working", s.name)
 }
@@ -106,6 +107,7 @@ func (s *ptySession) settleParked(now time.Time) {
 }
 
 func (s *ptySession) endParked(pk *parkedSend, err error, now time.Time) {
+	defer s.saveMail()
 	s.mu.Lock()
 	if s.parked == pk {
 		s.parked = nil

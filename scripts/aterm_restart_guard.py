@@ -2,10 +2,11 @@
 """Wait until no seat would lose anything to an aterm daemon restart (COI-3615). Stdlib only.
 
 A restart keeps every seat alive, so what it can cost is a question a seat is waiting
-on (the daemon holds the ask) and a draft Kai is typing. `pending` is not a block: on a
-busy or idle seat it is messages in flight, and it stayed above 0 for minutes on a live
-fleet. Each blocker prints with its state and age so whoever owns the seat is told, and
-the guard exits 0 after several clear reads in a row. Usage: docs/aterm-daemon.md.
+on (the daemon holds the ask), a draft Kai is typing, and queued messages on a daemon
+that keeps them only in memory (COI-4266). A daemon that reports `mail_durable` carries
+them over, so they print and do not block. Each blocker prints with its state, age and
+queued count, and the guard exits 0 after several clear reads in a row. It cannot see a
+seat mid-merge. Usage: docs/aterm-daemon.md.
 """
 
 from __future__ import annotations
@@ -19,30 +20,42 @@ from collections.abc import Callable
 from typing import Any
 
 PROMPT = "prompt"
+UNSEEN = "merges in progress are not visible to this guard"
 
 
-def blockers(sessions: list[dict[str, Any]]) -> list[str]:
+def blockers(roster: dict[str, Any]) -> list[str]:
     """One line per seat a restart would hurt: its name, state, how long, and what is waiting."""
+    durable = bool(roster.get("mail_durable"))
     lines = []
-    for seat in sessions:
+    for seat in roster.get("sessions", []):
         drafting = bool(seat.get("kai_drafting"))
-        if seat.get("state") != PROMPT and not drafting:
+        queued = int(seat.get("pending") or 0)
+        lost = queued > 0 and not durable
+        if seat.get("state") != PROMPT and not drafting and not lost:
             continue
         age = int(seat.get("state_seconds") or 0)
         note = " kai_drafting" if drafting else ""
-        lines.append(f"{seat.get('name', '?')} state={seat.get('state', '?')} for {age}s pending={seat.get('pending', 0)}{note}")
+        note += f" would lose {queued} queued message(s)" if lost else ""
+        lines.append(f"{seat.get('name', '?')} state={seat.get('state', '?')} for {age}s pending={queued}{note}")
     return lines
 
 
-def read_sessions(aterm: str = "aterm") -> list[dict[str, Any]]:
+def carried(roster: dict[str, Any]) -> list[str]:
+    """Each seat whose queued messages a durable daemon takes over the restart."""
+    if not roster.get("mail_durable"):
+        return []
+    return [f"{seat.get('name', '?')} pending={seat['pending']}" for seat in roster.get("sessions", []) if seat.get("pending")]
+
+
+def read_roster(aterm: str = "aterm") -> dict[str, Any]:
     out = subprocess.run([aterm, "agents", "--json"], capture_output=True, text=True, check=False)
     if out.returncode != 0:
         raise RuntimeError(f"{aterm} agents failed with exit {out.returncode}: {out.stderr.strip()[:200]}")
-    return json.loads(out.stdout).get("sessions", [])
+    return json.loads(out.stdout)
 
 
 def wait_until_clear(
-    read: Callable[[], list[dict[str, Any]]],
+    read: Callable[[], dict[str, Any]],
     reads: int,
     interval: float,
     timeout: float,
@@ -55,7 +68,8 @@ def wait_until_clear(
     clear = 0
     last: list[str] = []
     while True:
-        found = blockers(read())
+        roster = read()
+        found = blockers(roster)
         if found:
             clear = 0
             last = found
@@ -63,7 +77,9 @@ def wait_until_clear(
         else:
             clear += 1
             if clear >= reads:
-                say(f"clear: {reads} reads in a row with no seat at a prompt or a draft")
+                if kept := carried(roster):
+                    say("queued, kept over the restart: " + "; ".join(kept))
+                say(f"clear: {reads} reads in a row with no seat at a prompt, a draft or a message it would lose. {UNSEEN}")
                 return 0
         if now() >= deadline:
             say("timeout, still blocking: " + ("; ".join(last) or "none seen"))
@@ -79,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--aterm", default="aterm", help="the aterm binary")
     args = parser.parse_args(argv)
     try:
-        return wait_until_clear(lambda: read_sessions(args.aterm), args.reads, args.interval, args.timeout)
+        return wait_until_clear(lambda: read_roster(args.aterm), args.reads, args.interval, args.timeout)
     except (RuntimeError, ValueError) as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
