@@ -71,8 +71,21 @@ step() {
     echo "$(stamp) step=$name $status reclaimed=${reclaimed} KiB"
 }
 
+# Never `go clean -cache`, which empties the cache under a running build. Go bumps an
+# entry's mtime when a build uses it, once it is an hour old, so two idle hours is unused.
+trim_go_cache() {
+    cache=$("$go" env GOCACHE) || return 1
+    case $cache in /*) [ -d "$cache" ] || return 0 ;; *) return 0 ;; esac
+    find "$cache" -mindepth 2 -maxdepth 2 -path "$cache/[0-9a-f][0-9a-f]/*" \
+        \( -name '*-a' -o -name '*-d' \) -mmin +120 -exec rm -rf {} +
+}
+
 step docker-build-cache "$docker" builder prune -f
-step go-build-cache "$go" clean -cache
+if command -v "$go" >/dev/null 2>&1; then
+    step go-build-cache trim_go_cache
+else
+    echo "$(stamp) step=go-build-cache skipped, no $go"
+fi
 # Never --force, which prunes beside seats reading the cache.
 step uv-cache "$uv" cache prune
 step pip-cache "$pip" cache purge
