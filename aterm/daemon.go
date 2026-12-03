@@ -152,6 +152,8 @@ type daemon struct {
 	browserProbe browserProbePace
 	logf         func(string, ...any)
 	refused      refusalLog
+	// recoverShadow asks aos what a lost seat's shadow left behind. Nil in tests.
+	recoverShadow func(old, successor, harness string) (string, error)
 	// finishShadow collects an ended session's native shadow. Nil in tests.
 	finishShadow func(pid int)
 
@@ -310,6 +312,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.ledgerDir = ledgerDir()
 	if ledgerGuard == nil {
 		d.finishShadow = shadowReleaser(logf)
+		d.recoverShadow = shadowRecovery
 	}
 	d.loadRetired(time.Now())
 	pruneLedger(d.ledgerDir, time.Now())
@@ -344,6 +347,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.sweepDead()
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
+	if d.finishShadow != nil {
+		go d.watchShadows(contextDone, snapshotEvery(logf), shadowSnapshot)
+	}
 	d.sweepImages()
 	d.restoreMedia(time.Now())
 	go d.watchEndedMedia(contextDone, endedMediaSweep)
@@ -1008,9 +1014,15 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 		return nil, withExit(exitUsage, fmt.Errorf(
 			"session %s is already running as pid %d, so this launch would take its name", name, earlier.pid))
 	}
+	// Read before the spawn, whose record may replace the predecessor's.
+	brief := d.restartBrief(message, time.Now())
 	s, err := startPTYSession(d, name, message)
 	if err != nil {
 		return nil, err
+	}
+	// Queued before the name is reachable, so it is the seat's first input.
+	if brief != "" {
+		tellSender(s, brief)
 	}
 	d.mu.Lock()
 	d.sessions[name] = s

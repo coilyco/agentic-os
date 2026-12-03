@@ -16,14 +16,15 @@ Session worktrees are linked from the canonical repository, so they share its Gi
 
 The working tree has no such protection. It lives under the platform temporary root, which the operating system purges on its own schedule. macOS empties `DARWIN_USER_TEMP_DIR` through `com.apple.bsd.dirhelper`, deleting files by access time and leaving the directory skeleton behind.
 
-Committed work survives a purged shadow, uncommitted work has no second copy. That asymmetry is the mechanism behind the remote-checkpoint rule.
+Committed work survives a purged shadow. Uncommitted work survives only as of its last [snapshot](../.agents/skills/tooling-aterm-client/references/dead-seats.md#a-restart-keeps-uncommitted-work), behind the remote-checkpoint rule.
 
 ## Lifecycle verbs
 
 `aos _native-shadow` reads and reclaims as well as launching.
 
-* `--list [--json]` - every lease, whether its process is live, whether the worktree is still on disk, how many commits sit on no remote, and one line saying what holds a session that cannot be released. `aterm.roster.v1`'s sibling contract is `agentic-os.native-shadows.v1`.
+* `--list [--json]` - every lease, whether its process is live, whether the worktree is still on disk, how many commits sit on no remote, and one line saying what holds a session that cannot be released. Contract `agentic-os.native-shadows.v1`.
 * `--release [<id>]` - a session declaring itself finished. It marks the lease, never tears down a running process, and the worktree goes on the next sweep. Defaults to `$AOS_NATIVE_SESSION`.
+* `--snapshot`, `--recovery <id>` - save live shadows' edits, report a lost one's.
 * `--session-id <code>` - the code a launcher named the shadow with, from `aos _session-id`, used unless taken. The treehouse session name no longer carries it.
 * `--finished <pid>` - the treehouse daemon's call when a session ends: release and collect that lease now. `--reap --release-dead` does every dead lease. Dirty or unpushed worktrees stay. A live session's shadow is never swept (COI-3427).
 * `--reap [--dry-run]` - runs the sweep an operator would otherwise have to trigger by launching another session. The dry run reports the verdict the sweep enforces, grace included.
@@ -62,7 +63,7 @@ Staging changes where new writes land. An entry that already exists still resolv
 
 The session already owns writable worktrees under `<session>/projects`, one per resident checkout, each on its own `aos/<harness>/<id>` branch. Linking the host projects root into the shadow home would give the canonical checkouts a second name inside the session. That name resolves past the worktrees to the shared trees on `main`.
 
-An agent that reaches for `~/projects/<owner>/<repo>` out of habit lands in the shared checkout, edits it, and commits there. Two sessions doing that at once collide over one index, and each can absorb the other's in-flight files into its commit. Both stay entirely inside their own isolation the whole time.
+An agent that reaches for `~/projects/<owner>/<repo>` out of habit lands in the shared checkout, edits it, and commits there. Two sessions doing that at once collide over one index, and each can absorb the other's in-flight files into its commit.
 
 Leaving the entry absent turns that into an immediate "no such file or directory" instead of a silent wrong answer.
 
@@ -70,7 +71,7 @@ Leaving the entry absent turns that into an immediate "no such file or directory
 
 Use the launch directory and relative paths. `pwd` at startup is the session tree, and `git rev-parse --git-dir` resolves to a `worktrees/` entry under the canonical repository, which is how a session checkout is recognized.
 
-Reaching the canonical tree on purpose is still possible through its absolute `/Users/<user>/projects` path. The guard removes the accident, not the capability.
+The canonical tree stays reachable by its absolute path.
 
 ## Scope
 
