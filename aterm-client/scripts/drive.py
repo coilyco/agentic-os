@@ -184,9 +184,9 @@ def seat_sidebar(page, tag: str, expect) -> None:
     expect(f"{tag} seat sidebar: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
     # The view choice works from inside it.
     panel.get_by_role("button", name=re.compile("^View: ")).click()
-    picker = page.get_by_role("dialog", name="View")
+    picker = page.get_by_role("menu", name="View")
     expect(f"{tag} seat sidebar: View opens the picker", picker.is_visible(), None)
-    picker.get_by_role("radio", name=re.compile("^Raw wrapped")).click()
+    picker.get_by_role("menuitemradio", name=re.compile("^Raw wrapped")).click()
     page.wait_for_timeout(300)
     if width <= 1000:
         # A pick puts the sheet away to show the view, and focus goes to the button.
@@ -255,6 +255,37 @@ def feedback(page, tag: str, expect) -> None:
     expect(f"{tag} feedback: a send names its record", "fb-mock-" in done, done)
 
 
+def side_terminal(page, tag: str, expect) -> None:
+    """COI-4148 and COI-4152: the shell's first row clears the pane header before and after a resize, and every section has the one full-width rule."""
+    dismiss_toast(page)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    page.locator("#side-switch").click()
+    names =[n.strip() for n in page.locator("#side-menu [role=menuitemradio] > span:first-child").all_inner_texts()]
+    page.keyboard.press("Escape")
+    rule = """() => { const head = document.querySelector('aside.panel .head'); const panel = document.querySelector('aside.panel');
+      const h = head.getBoundingClientRect(), p = panel.getBoundingClientRect(); return { left: Math.round(h.left - p.left), right: Math.round(p.right - h.right), shadow: getComputedStyle(head).boxShadow }; }"""
+    for name in names:
+        page.locator("#side-switch").click()
+        page.get_by_role("menuitemradio", name=re.compile("^" + re.escape(name))).click()
+        page.wait_for_timeout(300)
+        got = page.evaluate(rule)
+        expect(f"{tag} side rule: {name} has the full-width rule", got["left"] <= 1 and got["right"] <= 1 and "rgb" in got["shadow"], got)
+    page.locator("#side-switch").click()
+    page.get_by_role("menuitemradio", name=re.compile("^Terminal")).click()
+    page.wait_for_timeout(1500)
+    row = """() => { const bar = document.querySelector('aside.panel .pane .bar').getBoundingClientRect(); const host = document.querySelector('aside.panel .term-host');
+      const first = host.querySelector('.xterm-rows').firstElementChild.getBoundingClientRect(); return { gap: Math.round(first.top - bar.bottom), scrollTop: host.scrollTop }; }"""
+    for when in ["before a resize", "after a resize"]:
+        got = page.evaluate(row)
+        expect(f"{tag} side terminal: the first row is clear of the header {when}", 8 <= got["gap"] <= 16 and got["scrollTop"] == 0, got)
+        size = page.viewport_size
+        page.set_viewport_size({"width": size["width"], "height": size["height"] - 120})
+        page.wait_for_timeout(800)
+    page.screenshot(path=str(CLIENT / f"drive-{page.viewport_size['width']}-side-terminal.png"))
+    page.set_viewport_size({"width": page.viewport_size["width"], "height": page.viewport_size["height"] + 120})
+
+
 def focus_seat(browser, url: str, size: tuple[int, int], seat: str):
     """A seat on a Mock host that sends transcripts, with no view picked for it yet."""
     page = browser.new_page(viewport={"width": size[0], "height": size[1]})
@@ -267,12 +298,12 @@ def focus_seat(browser, url: str, size: tuple[int, int], seat: str):
     return page
 
 
-def pick_focus(page) -> None:
-    """Focus, picked by the person from the seat sidebar."""
+def pick_focus(page, level: str = "Focus") -> None:
+    """A view (Focus by default), picked by the person from the seat sidebar."""
     dismiss_toast(page)
     page.locator("#side-toggle").click()
     page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).click()
-    page.get_by_role("dialog", name="View").get_by_role("radio", name=re.compile("^Focus")).click()
+    page.get_by_role("menu", name="View").get_by_role("menuitemradio", name=re.compile("^" + level)).click()
     page.wait_for_timeout(600)
     if page.locator("#side-toggle").get_attribute("aria-expanded") == "true":
         page.locator("#side-toggle").click()
@@ -297,6 +328,57 @@ def focus_peers(browser, url: str, size: tuple[int, int], tag: str, expect) -> N
     expect(f"{tag} focus peers: the other seat's message has its own ground", ground not in ("rgba(0, 0, 0, 0)", "transparent"), ground)
     expect(f"{tag} focus peers: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
     page.screenshot(path=str(CLIENT / f"drive-{size[0]}-focus-peers.png"))
+    page.close()
+
+
+def view_menu(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4151: View is a dropdown hung from its button, within the screen, closed by Escape or a tap elsewhere."""
+    page = focus_seat(browser, url, size, "Beetle-Ox, Platform Engineer on codex")
+    dismiss_toast(page)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    button = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: "))
+    before = button.get_attribute("aria-label")
+    button.click()
+    menu = page.get_by_role("menu", name="View")
+    expect(f"{tag} view menu: it opens as a menu, not a dialog", menu.is_visible() and page.get_by_role("dialog", name="View").count() == 0, None)
+    expect(f"{tag} view menu: all five are there, with their descriptions", menu.get_by_role("menuitemradio").count() == 5 and "Each prompt" in menu.inner_text(), menu.inner_text())
+    box, anchor = menu.bounding_box(), button.bounding_box()
+    wide, high = page.evaluate("[innerWidth, innerHeight]")
+    expect(f"{tag} view menu: it stays inside the screen", box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= wide and box["y"] + box["height"] <= high, (box, wide, high))
+    hung = box["y"] >= anchor["y"] + anchor["height"] - 1 or box["y"] + box["height"] <= anchor["y"] + 1
+    expect(f"{tag} view menu: it hangs from the button, not over it", hung and box["x"] <= anchor["x"] + anchor["width"] and box["x"] + box["width"] >= anchor["x"], (box, anchor))
+    expect(f"{tag} view menu: it is not the whole screen", box["height"] < high * 0.9, box)
+    expect(f"{tag} view menu: the view on screen is marked", menu.get_by_role("menuitemradio", checked=True).count() == 1, None)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-view-menu.png"))
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Escape")
+    expect(f"{tag} view menu: Escape closes it with the view unchanged", menu.count() == 0 and button.get_attribute("aria-label") == before, button.get_attribute("aria-label"))
+    button.click()
+    page.mouse.click(wide - 4, high - 4)
+    expect(f"{tag} view menu: a tap elsewhere closes it with the view unchanged", menu.count() == 0 and button.get_attribute("aria-label") == before, None)
+    button.click()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    if page.locator("#side-toggle").get_attribute("aria-expanded") != "true":
+        page.locator("#side-toggle").click()
+    after = page.locator("aside.panel").get_by_role("button", name=re.compile("^View: ")).get_attribute("aria-label")
+    expect(f"{tag} view menu: arrows and Enter pick one and close it", menu.count() == 0 and after != before, (before, after))
+    page.close()
+
+
+def shell_line(browser, url: str, size: tuple[int, int], tag: str, expect) -> None:
+    """COI-4149: a line Kai ran with ! reads as her shell command and its output, with no tags on screen."""
+    page = focus_seat(browser, url, size, "Beetle-Ox, Platform Engineer on codex")
+    if size[0] > 720:
+        pick_focus(page, "Verbose")
+    row = page.locator(".transcript .turn.shell")
+    expect(f"{tag} shell line: it shows as one entry", row.count() == 1 and row.is_visible(), row.count())
+    words = row.inner_text() if row.count() else ""
+    expect(f"{tag} shell line: it names the command and not the tags", "gcloud projects list" in words and "bash-" not in words and "<" not in words, words)
+    expect(f"{tag} shell line: it has no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), None)
+    page.screenshot(path=str(CLIENT / f"drive-{size[0]}-shell-line.png"))
     page.close()
 
 
@@ -582,6 +664,8 @@ def main() -> int:
             for size in WIDTHS:
                 focus_peers(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
                 focus_empty(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+                shell_line(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
+                view_menu(browser, f"http://localhost:{port}/", size, f"{size[0]}px", expect)
             account_port = free_port()
             accounted = serve(account_port, {"VITE_TREEHOUSE_ACCOUNTS_URL": ACCOUNTS, "VITE_TREEHOUSE_BROKER_URL": BROKER})
             try:
@@ -610,6 +694,7 @@ def main() -> int:
                     side_sheet(page, tag, expect)
                     keyboard_up(page, tag, expect)
                 seat_sidebar(page, tag, expect)
+                side_terminal(page, tag, expect)
                 feedback(page, tag, expect)
                 page.close()
                 page = open_seat(browser, f"http://localhost:{port}/", size, "Beetle-Ox, Platform Engineer on claude")

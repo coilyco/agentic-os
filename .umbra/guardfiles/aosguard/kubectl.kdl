@@ -48,6 +48,25 @@ wrap aosguard ops kubectl {
     can run diff {
         describe "preview an apply: server-side dry-run diff of a manifest vs live state; -f <file> or -k <kustomize dir>"
     }
+    // COI-4257: mint only the bounded seat reader on the GKE cluster.
+    // Long flags let the guard check every occurrence; -n is not exposed.
+    can run "create token" {
+        when arg0 matches seat-readonly
+        deny-when arg1 matches "*"
+        when namespace matches seat-access
+        when duration matches "2160h"
+        when output matches json
+        when context matches "gke_coilyco_us-west1-a_coilyco"
+        allow-flag --namespace
+        allow-flag --duration
+        allow-flag --output
+        allow-flag --context
+        value-flag --namespace
+        value-flag --duration
+        value-flag --output
+        value-flag --context
+        describe "mint a 90-day TokenRequest only for seat-access/seat-readonly on GKE; JSON output contains the live credential"
+    }
     // deploy surface - the friendly write verbs, all audit-logged
     can run apply {
         describe "apply manifests; -f <file> or -k <kustomize dir>"

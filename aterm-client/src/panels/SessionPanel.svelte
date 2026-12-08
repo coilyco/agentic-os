@@ -8,6 +8,7 @@
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
   import Origin from "../components/Origin.svelte";
+  import SeatInfo from "../components/SeatInfo.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import SidebarToggle from "../components/SidebarToggle.svelte";
   import Composer from "../components/Composer.svelte";
@@ -26,8 +27,7 @@
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
   import { menuFooterShowing } from "../lib/menu-footer";
-  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, keysForPicks, type Choice } from "../lib/choices";
-  import { contextPercent, contextText } from "../lib/context";
+  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, type Choice } from "../lib/choices";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
@@ -122,6 +122,13 @@
   let rowCount = $state<number | null>(null);
   const emptyFocus = $derived(auto && !view.raw && rowCount === 0);
   const showRaw = $derived(!transcripts || view.raw || fallback !== null || emptyFocus);
+  // The raw view coming up in front of someone is a look at the seat (COI-4197). Seeing it from the start is not.
+  let rawWas: boolean | undefined;
+  $effect(() => {
+    const now = showRaw;
+    if (now && rawWas === false) untrack(() => seatTerminal?.looked());
+    rawWas = now;
+  });
   // A match picked in the every-seat search shows in the transcript, whatever view was kept.
   $effect(() => {
     if (transcripts && searchJump.next?.session === session.id && view.raw) untrack(() => (view = { level: view.level, raw: false }));
@@ -167,7 +174,7 @@
   let viewing = $state(false);
   // The item a transcript step opened the viewer on. The chip opens on the newest.
   let viewFrom = $state<string | undefined>();
-  let seatTerminal = $state<{ openFind: () => void; wrap: (next: boolean) => void }>();
+  let seatTerminal = $state<{ openFind: () => void; wrap: (next: boolean) => void; looked: () => void }>();
   let seatTranscript = $state<{ openSearch: () => void }>();
   // While the transcript shows, Find searches all of it (COI-3797). The screen's find covers the raw views.
   const find = () => (seatTranscript && !showRaw && transcripts?.search ? seatTranscript.openSearch() : seatTerminal?.openFind());
@@ -427,14 +434,11 @@
     }
     // Our own keys redraw the same question while they land: a checkbox ticks, a typed row fills. That is not a new menu.
     if (performance.now() < holdUntil && found.question === heldQuestion) return;
-    if (key !== shownKey) {
+    if (choice && key !== shownKey && sameCard(choice, found)) followReading(choice, found);
+    else if (key !== shownKey) {
       shownKey = key;
       choice = found;
-    } else if (choice) {
-      if (choice.cursor !== found.cursor) choice.cursor = found.cursor;
-      // A counter in the question ticks in place, without making a new card.
-      if (choice.question !== found.question) choice.question = found.question;
-    }
+    } else if (choice) followReading(choice, found);
   }
 
   // The daemon's reading can change after the last output, so the cards follow it too.
@@ -554,6 +558,7 @@
 
 {#snippet seatSettings()}
   <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
+  <SeatInfo {session} />
 {/snippet}
 
 {#snippet sideQuestion()}
@@ -582,14 +587,6 @@
     {#if !phone}<Origin origin={session.origin} />{/if}
     {#if !phone}
       <span class="role">{role.displayName} // {session.seat}{sessionCode(session) ? ` // ${sessionCode(session)}` : ""}</span>
-      {#if session.context}
-        {@const percent = contextPercent(session.context)}
-        <span class="context mono" data-source={session.context.source} title={`context read from ${session.context.source}`}>
-          {contextText(session.context)}
-          {#if percent !== null}<span class="bar" aria-hidden="true" style:--fill={`${Math.min(percent, 100)}%`}></span>{/if}
-        </span>
-      {/if}
-      <span class="state mono">{session.state}</span>
     {/if}
     <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
     {#if !phone}<SidebarToggle />{/if}
@@ -680,7 +677,7 @@
               {@const current = choice}
               {#key shownKey}
                 <div class="overlay" data-card="screen">
-                  <ChoiceCard choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} memo={cardMemo(memoKey(screenScope(session.id), current.options), tickedRows(current.options))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text))} oncancel={() => answer(CANCEL)} />
+                  <ChoiceCard choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current.options), tickedRows(current.options))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
             {/if}
@@ -754,14 +751,10 @@
   .activity .line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .activity .age { flex: none; color: var(--muted); }
   .activity[data-stale="true"] .line { color: var(--muted); }
-  .role { font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
+  /* The role is the last thing in the row, so it pushes the sidebar button to the right edge. */
+  .role { margin-right: auto; font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
-  .state { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--control-line); }
-  .context { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
-  .context + .state { margin-left: 0; }
-  .bar { display: inline-block; position: relative; width: 48px; height: 6px; margin-left: 8px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--line); }
-  .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: var(--muted); }
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .screen { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .stage { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }

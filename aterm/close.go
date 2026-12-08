@@ -18,7 +18,7 @@ func newCloseCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session|self> | --self",
 		Description: "Targets resolve as `treehouse send`'s do, and one that matches several sessions\n" +
 			"refuses. An idle claude gets its own /exit first, then SIGTERM, then SIGKILL after\n" +
-			"a grace period. A session holding Kai's unsent draft, her typing in the last 30s, or\n" +
+			"a grace period. A session holding the operator's unsent draft, their typing in the last 30s, or\n" +
 			"undelivered messages stays open, --force or not. --force overrides unpushed work only.\n" +
 			"A seat closes a name only after listing it, since names are reused.\n" +
 			"Use `name@ref`, the ref from `treehouse agents`, to name one session exactly.\n" +
@@ -26,7 +26,7 @@ func newCloseCommand() *cli.Command {
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
 			"`self` is reserved, so `self@ref` is how a session actually named self is closed.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding Kai's draft"},
+			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding the operator's draft"},
 			&cli.BoolFlag{Name: "self", Usage: "end the caller's own session, the same as the `self` target"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {

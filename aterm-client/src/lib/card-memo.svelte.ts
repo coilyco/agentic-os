@@ -10,6 +10,10 @@ export interface CardMemo {
   focused: boolean;
   /** A person folded the card to a bar to read the output behind it. Phones only. */
   collapsed: boolean;
+  /** A note to send with the pick, on a question that takes one (COI-4045). */
+  note: string;
+  /** The note's text box is open. */
+  noting: boolean;
 }
 
 const memos = new Map<string, CardMemo>();
@@ -26,7 +30,7 @@ export function memoKey(scope: string, options: readonly ChoiceOption[]): string
 export function cardMemo(key: string, picked: number[]): CardMemo {
   const found = memos.get(key);
   if (found) return found;
-  const fresh = $state<CardMemo>({ writing: -1, text: "", picked, focused: false, collapsed: false });
+  const fresh = $state<CardMemo>({ writing: -1, text: "", picked, focused: false, collapsed: false, note: "", noting: false });
   memos.set(key, fresh);
   return fresh;
 }

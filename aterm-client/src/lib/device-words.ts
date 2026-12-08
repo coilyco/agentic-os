@@ -37,10 +37,10 @@ export const MAC: DeviceWords = {
   asks: "Your Mac asks for Touch ID or its login password.",
   unlockWith: "Touch ID or your login password",
   lockout: "Too many tries. Wait a moment, or unlock the Mac with its login password, then try again.",
-  noneEnrolled: "Set up Touch ID in System Settings, then come back.",
-  // The Mac app's key is not built yet, so this is what every Mac reads today.
-  unsupported: "Treehouse for the Mac cannot hold a Touch ID key yet, so this Mac can watch but not type.",
-  invalidated: "A fingerprint was added to Touch ID, so the key stopped working. Set it up again with a new code.",
+  // The Mac's key is software, so none of these is a fingerprint (COI-4187).
+  noneEnrolled: "This Mac has no login password, so it cannot ask for one. Set a login password in System Settings, then come back.",
+  unsupported: "This Mac cannot ask for Touch ID or a login password, so it can watch but not type. The Treehouse app on an Android device can type.",
+  invalidated: "This Mac's key is gone from its keychain, so it stopped working. Set it up again with a new code.",
 };
 
 /** The Mac's words in the Mac app's WebKit view, the phone's everywhere else. */

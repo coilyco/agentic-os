@@ -988,6 +988,31 @@ describe("pty-size", () => {
     host.close();
   });
 
+  it("says focus only to a daemon that sizes the PTY, and never queues it (COI-4197)", () => {
+    const { host, socket } = connect();
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toEqual([]);
+    socket.receive(WELCOME);
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toEqual([]);
+    socket.receive(SIZED);
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toEqual([expect.objectContaining({ session: "seat" })]);
+    host.close();
+  });
+
+  it("stops saying focus, with no notice, once the daemon answers it with an error", () => {
+    const { host, socket, events } = connect();
+    socket.receive(SIZED);
+    host.focus("seat");
+    const sent = frames(socket).find((frame) => frame.type === "focus")!;
+    socket.receive({ type: "error", id: sent.id, error: 'unknown frame type "focus"' });
+    host.focus("seat");
+    expect(frames(socket).filter((frame) => frame.type === "focus")).toHaveLength(1);
+    expect(events.filter((event) => event.type === "notice")).toEqual([]);
+    host.close();
+  });
+
   it("never claims a box for a seat that is only watched", () => {
     const { host, socket } = connect();
     socket.receive(SIZED);
@@ -1100,6 +1125,31 @@ describe("the device key", () => {
     socket.receive({ type: "device_asserted", id: lastSent(socket).id });
     await expect(done).resolves.toBeUndefined();
     host.close();
+  });
+
+  it("sends a Mac key's kind and signature with an empty chain, and an Android key's neither", async () => {
+    for (const mac of [true, false]) {
+      let enrolledNow = false;
+      const invoke = plugin();
+      invoke.mockImplementation(async (command: string) => {
+        if (command.endsWith("status")) return enrolledNow ? { enrolled: true, key_id: "k1", biometric: "ready" } : { enrolled: false, key_id: null, biometric: "ready" };
+        if (command.endsWith("enroll")) {
+          enrolledNow = true;
+          return mac ? { key_id: "k1", public_key: "PUB", attestation: [], attestation_kind: "macos-software", signature: "PROOF" } : { key_id: "k1", public_key: "PUB", attestation: ["LEAF"] };
+        }
+        return { key_id: "k1", signature: "SIG" };
+      });
+      const { host, socket } = connect();
+      socket.receive(FEATURES);
+      void host.deviceKey!.enroll("ABCD-1234").catch(() => undefined);
+      await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_enroll_begin"));
+      socket.receive({ type: "device_enroll_challenge", id: lastSent(socket).id, challenge: "CHAL" });
+      await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_enroll_finish"));
+      const sent = lastSent(socket);
+      if (mac) expect(sent).toMatchObject({ public_key: "PUB", attestation: [], attestation_kind: "macos-software", signature: "PROOF" });
+      else expect(Object.keys(sent)).not.toContain("attestation_kind");
+      host.close();
+    }
   });
 
   it("keeps the key and says so when the prompt after enrolling is closed", async () => {

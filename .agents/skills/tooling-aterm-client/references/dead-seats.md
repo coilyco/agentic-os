@@ -21,3 +21,31 @@ A seat ended by `treehouse close` left its kitty window open, and a seat whose h
 * **Dismissing.** `dismiss` with `target` as `name` or `name@ref` stamps the record `dismissed` and answers `dismissed {session}`, behind the `dismiss` feature and a typing connection like `reopen` (COI-4018). The seat stays off the list across a daemon restart. Its record stays, so `treehouse resume` still resumes it and `--list` still shows it. A seat not on the list is an error.
 * **The client.** The seat overview, on every width, and the desktop sidebar show a Dead group under the other seats, each row with the role, how long ago it was found dead, and Reopen. Reopen sends `reopen` with `name@ref`, which resumes the same conversation headless (`treehouse resume`'s path), and the seat comes back under its recorded identity where COI-2819 allows. A dead seat whose pool name a new seat now holds still reopens, by its ref. Reopen shows only with the daemon's `reopen` feature, a typing connection and a live socket. Close beside it sends `dismiss` with `target: name@ref`, as Reopen does, and shows only with the daemon's `dismiss` feature (COI-4008, daemon half COI-4018). The roster push drops the row, and focus moves to the next dead row or the heading.
 * **Trying it with no daemon.** `?dead=1` on the dev page gives the Mock host one dead seat. `just aterm-client-drive` checks it at 1280px and 320px, by keyboard.
+
+## A restart keeps uncommitted work
+
+A host restart takes every seat's shadow under `/tmp` with it. Commits survive in the canonical object store, and edits used to have no second copy (COI-4261).
+
+* **Snapshots.** While any seat runs, the daemon has `aos _native-shadow --snapshot` run every 5 minutes (`ATERM_SNAPSHOT_EVERY`, `0` off). A dirty checkout in a live shadow becomes a commit under `refs/aos/wip/<session>-<pid>/<owner>/<repo>` in the canonical repository. The worktree, index and branch are left alone. A clean checkout drops its ref, and a dead session's snapshot lasts 30 days.
+* **The record.** What each checkout held is `recovery/<session>-<pid>.json` in the native state root, which a restart keeps.
+* **A clone inside the shadow** keeps its objects there, so a ref alone would die with it. The pass writes `recovery/<session>-<pid>/<owner>/<repo>/<hash>.bundle` in the state root: local branches with commits origin lacks, every stash, a detached head, and the snapshot of uncommitted work (COI-4267). It is rewritten when its contents change, removed once the clone holds nothing of its own, and expires with its record.
+* **What a clone's bundle leans on.** It leaves out history origin's tracking refs hold, so a restore clones origin first, with any password or token stripped from the URL. With no origin outside the shadow the bundle is the clone's whole history. A commit that was only on a remote branch since deleted from origin has to be fetched by hash.
+* **Unprotected clones are named.** A pass that cannot save one, such as a clone with no commit yet or a shallow one with no outside origin, makes the resume report say `UNPROTECTED`, or name the earlier bundle that still holds some of it.
+* **Not captured.** Anything after the last pass, files git ignores, untracked files over 20 MiB, LFS objects held only in a clone, the scratchpad, and anything outside a checkout. The loss is bounded, not zero.
+* **Why snapshots, not shadows off `/tmp`.** Session paths stay short, which the codex socket needs, and nothing that reads a shadow path moves.
+
+## A resumed seat is told first
+
+* **When.** A launch resuming a conversation whose last run ended unasked: a lost holder, a record never closed, or an end from 5 minutes before the host's boot on.
+* **What.** One daemon line, queued before the seat is reachable, so it is the seat's first input. It names the restart, says background jobs and wakeups are dead, and carries `aos _native-shadow --recovery <old> --successor <new>`: whether the old shadow survives, each checkout with uncommitted or unpushed work, and the commands that restore it. Nothing is restored unasked.
+* **Jobs.** For claude, the lost session's background commands, monitors and agents with no ending, by the description given at launch and never the command. A host going down records running jobs as `killed` before the boot, so from that window on (a minute before a lost holder was found) only a completion ends one. Other harnesses get no list.
+
+## A daemon restart keeps messages
+
+Seats outlive a daemon restart in their holders, and their queues and inboxes did not (COI-4266).
+
+* **On disk.** `<holder socket>.mail` beside each `.sock`, mode 0600 since it holds message bodies. It is rewritten before a sender hears `queued`, on every delivery step and on every inbox read, and removed when the session ends. `launching.mail` keeps messages waiting for a seat still opening. Feedback hand-offs are left out, since the report on disk re-sends itself.
+* **Restore.** After adoption each seat gets its inbox and queue back, and each restored message owes its sender a receipt, since the sender's connection died with the old daemon. A parked message is watched again.
+* **Cut mid-typing.** A message the daemon was writing as it stopped is never typed again. Its sender's receipt says `failed` and to read the seat's screen before resending.
+* **Not kept.** A host restart ends the holders, so their mail is dropped and the daemon log counts what was undelivered. Open `ask_choice` cards are not kept either.
+* **The guard.** `just aterm-restart-guard` holds on a prompt or a Kai draft. On a daemon without the `durable-mail` feature it also holds on any seat with queued messages, naming the seat and count. It cannot see a seat mid-merge. The first restart onto a build with this feature is still the old daemon's, so what its memory holds is still lost there.

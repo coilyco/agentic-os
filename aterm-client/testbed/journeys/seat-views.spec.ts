@@ -45,8 +45,9 @@ test.describe("on a phone", () => {
       await expect(button, "names the section and the view on screen").toHaveText(/^\s*View\s*Raw unwrapped$/);
       await bed.step("bar");
       await button.click();
-      const picker = bed.page.getByRole("dialog", { name: "View" });
-      const radios = picker.getByRole("radio");
+      // COI-4151: a dropdown from the button, no longer a screen of its own.
+      const picker = bed.page.getByRole("menu", { name: "View" });
+      const radios = picker.getByRole("menuitemradio");
       await expect(radios).toHaveCount(5);
       const width = bed.page.viewportSize()!.width;
       for (const [i, name] of ["Focus", "Default", "Verbose", "Raw wrapped", "Raw unwrapped"].entries()) {
@@ -60,6 +61,10 @@ test.describe("on a phone", () => {
       await expect(radios.nth(4), "the view on screen has the focus").toBeFocused();
       await bed.page.keyboard.press("ArrowDown");
       await expect(radios.nth(3), "arrows skip the levels it cannot show").toBeFocused();
+      const menu = (await picker.boundingBox())!;
+      const height = bed.page.viewportSize()!.height;
+      expect(menu.y >= own.y + own.height - 1 || menu.y + menu.height <= own.y + 1, "it hangs from the button, not over it").toBe(true);
+      expect(menu.x >= 0 && menu.x + menu.width <= width && menu.y >= 0 && menu.y + menu.height <= height, "and stays inside the screen").toBe(true);
       await bed.step("picker", { compare: false });
       await bed.page.keyboard.press("Escape");
       await expect(picker).toHaveCount(0);
@@ -90,7 +95,9 @@ test.describe("on a phone", () => {
     const peer = view(bed).locator(".from-seat");
     await expect(peer, "another seat's message shows").toContainText("Is the frame fixed?");
     await expect(peer.locator(".by"), "with its sender").toContainText("Beetle-Ox");
-    await expect(peer.locator("img.creature"), "and the sender's creature").toHaveCount(1);
+    // COI-4168: the header reads sender to this seat, a creature at each end.
+    await expect(peer.locator(".by"), "addressed to this seat").toContainText("Beetle-Ox to Imp-Dragonfly");
+    await expect(peer.locator("img.creature"), "the sender's creature and this seat's").toHaveCount(2);
     await expect(view(bed).locator(".turn:not(.from-seat):not(.me) img.creature").first(), "a reply carries the seat's creature").toBeVisible();
     await expect(view(bed), "the stamp is not in the words").not.toContainText("[from eng-platform");
     await expect(view(bed), "the reply that answers it").toContainText("Yes, the frame is fixed.");

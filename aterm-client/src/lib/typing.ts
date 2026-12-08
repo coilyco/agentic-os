@@ -54,6 +54,8 @@ export function keepStanding(next: Typing, previous: Typing | undefined): Typing
 
 /** What the passkey section offers. */
 export interface PasskeyOffer {
+  /** A sentence in place of every control, when no passkey can be held here. */
+  blocked: string | null;
   /** Assertion with a passkey that already exists. Left out when none does. */
   unlock: boolean;
   /** The enrollment code field, which stays reachable even when nothing is locked. */
@@ -63,11 +65,13 @@ export interface PasskeyOffer {
 }
 
 /** `always` is the host page. An unknown standing shows both paths, never none. */
-export function passkeyOffer(typing: Typing, opts: { hosted: boolean; channel: boolean; always?: boolean }): PasskeyOffer | null {
+export function passkeyOffer(typing: Typing, opts: { hosted: boolean; channel: boolean; always?: boolean; unsupported?: string | null }): PasskeyOffer | null {
   if (!opts.hosted || !opts.channel) return null;
   const locked = needsPasskey(typing);
   if (!locked && !opts.always) return null;
-  return { unlock: locked && typing.passkey !== "unenrolled", enroll: true, enrollOpen: typing.passkey !== "enrolled" };
+  // No passkey here and no key plugin: only another device can unlock.
+  if (opts.unsupported) return { blocked: `${opts.unsupported} Use Treehouse on a phone to type into this host.`, unlock: false, enroll: false, enrollOpen: false };
+  return { blocked: null, unlock: locked && typing.passkey !== "unenrolled", enroll: true, enrollOpen: typing.passkey !== "enrolled" };
 }
 
 /** True while a passkey can lift the lock. A refused `cancel_ask` stays disabled then. */

@@ -95,6 +95,9 @@ const PEER_TURN: TranscriptItem[] = [
   { id: "p1", kind: "peer", text: "[from frontend-eng Imp-Dragonfly] Can you rebuild the dev-base image?", from: { role: "frontend-eng", identity: "Imp-Dragonfly" } },
   { id: "p2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", ok: true }, for: "p1" },
   { id: "p3", kind: "reply", text: "Rebuilt and pushed. The new tag is on the registry.", complete: true, for: "p1" },
+  // A line Kai ran with "!", as Claude Code records it (COI-4149).
+  { id: "b1", kind: "prompt", text: "<bash-input> gcloud projects list</bash-input>" },
+  { id: "b2", kind: "prompt", text: "<bash-stdout>PROJECT_ID  NAME      PROJECT_NUMBER\ncoilyco     coilyco   746076889816\ndefault-1   Default   499196345540\nthird       Third     1\nfourth      Fourth    2</bash-stdout><bash-stderr>Listed 4 items.</bash-stderr>" },
 ];
 
 export class MockHost implements HostConnection {

@@ -578,6 +578,9 @@ export class DaemonHost implements HostConnection {
   private nextId = 0;
   // Input has no reply on success, so an error naming one of these is its only failure.
   private inputIds = new Set<string>();
+  // A daemon without `focus` answers it with an error and is not asked again.
+  private focusIds = new Set<string>();
+  private focusRefused = false;
   // Input no reply has yet followed, so not known to have arrived (COI-3987).
   private unconfirmed = new Map<number, { session: string; at: number }>();
   private confirmTimer?: ReturnType<typeof setTimeout>;
@@ -999,7 +1002,7 @@ export class DaemonHost implements HostConnection {
       const begun = await this.exchange({ type: "device_enroll_begin", enroll_code: code });
       try {
         const key = await enrollKey(invoke, String(begun.challenge), label);
-        await this.exchange({ type: "device_enroll_finish", public_key: key.publicKey, attestation: key.attestation });
+        await this.exchange({ type: "device_enroll_finish", public_key: key.publicKey, attestation: key.attestation, ...(key.attestationKind ? { attestation_kind: key.attestationKind, signature: key.signature } : {}) });
       } catch (error) {
         throw new DeviceKeyError(`${error instanceof Error ? error.message : String(error)} ${KEY_CODE_SPENT}`);
       }
@@ -1221,6 +1224,12 @@ export class DaemonHost implements HostConnection {
     this.request({ type: "resize", session: sessionId, rows, cols });
   }
 
+  /** A person is looking at this seat. A `latest` daemon sizes the PTY to this box. */
+  focus(sessionId: string): void {
+    if (!this.open || !this.ptySize || this.focusRefused) return;
+    this.focusIds.add(this.request({ type: "focus", session: sessionId }));
+  }
+
   answer(askId: string, picks: number[], text?: string): void {
     this.request({ type: "answer", ask_id: askId, picks, ...(text ? { text } : {}) });
   }
@@ -1419,6 +1428,7 @@ export class DaemonHost implements HostConnection {
         this.browser = frame.features?.includes(BROWSER_FEATURE) ? this.browserChannel(frame.features) : undefined;
         this.setTyping(parseTyping(frame.typing));
         this.features = new Set(frame.features ?? []);
+        this.focusRefused = false;
         if (this.features.has(CONN_LOG_FEATURE)) this.postConnLog();
         this.resumeUnlock(parseTyping(frame.typing));
         this.last.passkey = { type: "passkey", available: this.features.has("passkey") };
@@ -1681,6 +1691,10 @@ export class DaemonHost implements HostConnection {
       }
       case "error": {
         // Code 2: the answer does not fit the ask. Code 3: the ask is gone or settled.
+        if (frame.id && this.focusIds.delete(frame.id)) {
+          this.focusRefused = true;
+          return;
+        }
         const role = frame.id ? this.launches.get(frame.id) : undefined;
         const refused = refusalOf(frame);
         if (frame.reason === "unlock_refused" && this.channel) this.channel.refusals += 1;

@@ -184,15 +184,11 @@ func (u *localUsers) openDeviceCeremony(cl *client, message frame, kind, keyID, 
 	return cl.c.write(frame{Type: reply, ID: message.ID, Challenge: rawURL.EncodeToString(challenge)})
 }
 
-// finishDeviceEnroll verifies the attestation and stores the key.
-func (u *localUsers) finishDeviceEnroll(store *passkeyStore, ceremony *deviceCeremony, message frame) (string, error) {
-	spki, err := rawURL.DecodeString(message.PublicKey)
-	if err != nil {
-		return "", errors.New("public_key is not base64url")
-	}
-	pub, err := parsePublicKey(spki)
-	if err != nil {
-		return "", err
+// admitDeviceKey returns the level a key is admitted at: a chain is verified against
+// Google's roots, and a Mac's software key proves possession only (COI-4187).
+func (u *localUsers) admitDeviceKey(store *passkeyStore, ceremony *deviceCeremony, message frame, pub *ecdsa.PublicKey) (string, error) {
+	if message.AttestationKind != "" {
+		return verifySoftwareProof(message.AttestationKind, pub, ceremony.challenge, message.Signature)
 	}
 	chain, err := parseAttestation(message.Attestation)
 	if err != nil {
@@ -204,7 +200,21 @@ func (u *localUsers) finishDeviceEnroll(store *passkeyStore, ceremony *deviceCer
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), revocationFetchTTL)
 	defer cancel()
-	if err := checkRevocation(ctx, store.revocations, chain, store.now()); err != nil {
+	return level, checkRevocation(ctx, store.revocations, chain, store.now())
+}
+
+// finishDeviceEnroll verifies the attestation and stores the key.
+func (u *localUsers) finishDeviceEnroll(store *passkeyStore, ceremony *deviceCeremony, message frame) (string, error) {
+	spki, err := rawURL.DecodeString(message.PublicKey)
+	if err != nil {
+		return "", errors.New("public_key is not base64url")
+	}
+	pub, err := parsePublicKey(spki)
+	if err != nil {
+		return "", err
+	}
+	level, err := u.admitDeviceKey(store, ceremony, message, pub)
+	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(spki)
