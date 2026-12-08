@@ -1,5 +1,6 @@
 // COI-3320 items 1 and 8: on a phone the card leaves the output readable and can fold.
 import { card, expect, kindOf, quirk, SEATS, test } from "../harness.ts";
+import { ClaudeAsk, MULTI } from "../scenes.ts";
 
 const long = "A description long enough to wrap to a second line on a phone, as Claude Code's often do.";
 const ask = {
@@ -67,4 +68,45 @@ test("a desktop card has no fold button", async ({ bed }) => {
   bed.mock.push(ask);
   await expect(card(bed.page)).toBeVisible();
   await expect(card(bed.page).getByRole("button", { name: /Hide question/ })).toHaveCount(0);
+});
+
+// COI-3772: held upright, a phone gives the card its whole width, inside the side insets.
+test.describe("edge to edge on a phone held upright", () => {
+  test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "phone card"));
+
+  const SIDES = { left: 7, right: 11 };
+  // Distance from the card to each inset edge of the window.
+  const margins = (page: import("@playwright/test").Page) =>
+    card(page).evaluate((el, sides) => {
+      const box = el.getBoundingClientRect();
+      return { left: Math.round(box.left - sides.left), right: Math.round(innerWidth - sides.right - box.right) };
+    }, SIDES);
+  const insets = (page: import("@playwright/test").Page) =>
+    page.evaluate(({ left, right }) => {
+      document.documentElement.style.setProperty("--safe-left", `${left}px`);
+      document.documentElement.style.setProperty("--safe-right", `${right}px`);
+    }, SIDES);
+
+  test("a choice card runs from one edge to the other", async ({ bed }) => {
+    await bed.openSeat(SEATS.imp);
+    bed.mock.push(ask);
+    await expect(card(bed.page)).toBeVisible();
+    await bed.step("edge-to-edge", { compare: false });
+    expect(await margins(bed.page), "with no side inset set").toEqual({ left: -SIDES.left, right: -SIDES.right });
+    await insets(bed.page);
+    await expect.poll(() => margins(bed.page), "inside the side insets").toEqual({ left: 0, right: 0 });
+  });
+
+  test("a multi-question card does too, on every question", async ({ bed }) => {
+    await bed.openSeat(SEATS.imp);
+    await insets(bed.page);
+    bed.mock.setScene(SEATS.imp.id, new ClaudeAsk(MULTI));
+    await expect(card(bed.page)).toBeVisible();
+    await expect.poll(() => margins(bed.page), "question one").toEqual({ left: 0, right: 0 });
+    await bed.step("multi-1", { compare: false });
+    await card(bed.page).getByRole("button", { name: /Teal/ }).click();
+    await expect(card(bed.page).getByRole("heading", { name: /routes/ })).toBeVisible();
+    await expect.poll(() => margins(bed.page), "the multi-select").toEqual({ left: 0, right: 0 });
+    await bed.step("multi-2", { compare: false });
+  });
 });

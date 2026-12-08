@@ -74,6 +74,51 @@ test.describe("on a phone", () => {
     await bed.step("off-again", { compare: false });
   });
 
+  // COI-4127: a box just holding its rows lost one on the switch's re-measure.
+  test("the switch keeps the PTY's rows on a box that sits on a row boundary", async ({ bed }) => {
+    await bed.openSeat(SEATS.imp);
+    bed.mock.holdWide(SEATS.imp.id, WIDE);
+    bed.mock.setScene(SEATS.imp.id, wideScene);
+    await expect(bed.screen()).toContainText(TAIL);
+    const rows = () => bed.mock.boxOf(SEATS.imp.id)?.rows;
+    const settled = async () => {
+      await bed.page.waitForTimeout(250);
+      await expect.poll(() => bed.mock.idleMs()).toBeGreaterThan(500);
+      return rows();
+    };
+    await settled();
+    // One device row of text, and the box's own height with its padding.
+    const metrics = await bed.page.evaluate(() => {
+      const screen = document.querySelector<HTMLElement>(".xterm-screen")!;
+      const drawn = document.querySelectorAll(".xterm-rows > div").length;
+      const pad = getComputedStyle(document.querySelector(".xterm")!);
+      return {
+        device: Math.round((screen.clientHeight * devicePixelRatio) / drawn),
+        dpr: devicePixelRatio,
+        pad: parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom),
+        host: document.querySelector<HTMLElement>(".term-host")!.clientHeight,
+      };
+    });
+    const size = bed.page.viewportSize()!;
+    const wrap = bed.page.getByRole("button", { name: "Wrap long lines" });
+    const moved: string[] = [];
+    // Each box is the shortest that holds its rows. 27 lost one at 320px and Pixel.
+    // WebKit's iPhone cell is a whole number of pixels, so there it only guards.
+    for (let count = 29; count >= 24; count--) {
+      const box = Math.ceil((count * metrics.device) / metrics.dpr) + metrics.pad;
+      await bed.page.setViewportSize({ width: size.width, height: size.height + (box - metrics.host) });
+      const before = await settled();
+      await wrap.click();
+      await expect(wrap).toHaveAttribute("aria-pressed", "true");
+      const on = await settled();
+      await wrap.click();
+      await expect(wrap).toHaveAttribute("aria-pressed", "false");
+      const off = await settled();
+      if (on !== before || off !== before) moved.push(`${box}px box: ${before} rows, ${on} wrapped, ${off} after`);
+    }
+    expect(moved, "the PTY's row count is the same across a Wrap toggle").toEqual([]);
+  });
+
   test("the switch is remembered for that seat on this device, and works by keyboard", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     bed.mock.holdWide(SEATS.imp.id, WIDE);

@@ -4,6 +4,7 @@
   import { app } from "../lib/app.svelte";
   import { kindWords, timeLeft } from "../lib/approvals";
   import { answerApproval, approvals, currentApproval, putOff, refreshApprovals } from "../lib/approvals.svelte";
+  import { deviceWords } from "../lib/device-words";
 
   // A seat asked for a guarded action, and only Kai's key answers it (COI-3960). It comes up
   // full screen and focused, over everything, until it is answered, put off, or expires.
@@ -81,7 +82,7 @@
       <p id="approval-what" class="what">{shown.what}</p>
       <p class="who">Asked by <strong>{shown.asker}</strong>. <span class="left">{timeLeft(shown.expires, now)}</span></p>
       {#if approvals.error}<p class="error" role="alert">{approvals.error}</p>{/if}
-      {#if busy}<p class="status" role="status">Waiting for your fingerprint or passkey.</p>{/if}
+      {#if busy}<p class="status" role="status">{deviceWords().approving}</p>{/if}
       <div class="actions">
         <button type="button" class="button deny" disabled={busy} onclick={() => answerApproval(shown.id, false)}>Deny</button>
         <button type="button" class="button primary" disabled={busy} onclick={() => answerApproval(shown.id, true)}>Approve</button>
