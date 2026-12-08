@@ -252,7 +252,7 @@ const STATES: State[] = [
     await bed.openSeat(SEATS.imp);
     await openSidebar(page);
     await viewButton(page).click();
-    await expect(page.getByRole("dialog", { name: "View" })).toBeVisible();
+    await expect(page.getByRole("menu", { name: "View" })).toBeVisible();
   } },
   { id: "transcript-empty", group: G.seat, name: "A transcript with nothing in it", how: "A seat whose transcript holds no items, in Default.", options: { transcript: true }, reach: async ({ bed, page }) => {
     bed.mock.setTranscript(SEATS.imp.id, []);

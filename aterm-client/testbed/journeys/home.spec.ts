@@ -145,7 +145,7 @@ test.describe("a phone's home screen", () => {
     // The logo screen has no header, so the list under it keeps both.
     await overview.getByRole("button", { name: /^Treehouse by coilyco/ }).click();
     for (const name of ["Roles", "Settings"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(1);
-    await expect(page.getByRole("tab", { name: /this Mac/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /this Mac/ }), "nor a lone chip there").toHaveCount(0);
   });
 
   test("with two hosts, the chips share a line and one tap switches", async ({ page }) => {
@@ -158,7 +158,10 @@ test.describe("a phone's home screen", () => {
     const server = page.getByRole("tab", { name: /^server/ });
     await mac.click();
     await expect(page.getByRole("region", { name: "Seats", exact: true })).toContainText("this Mac //");
-    expect((await mac.boundingBox())!.y, "one line").toBe((await server.boundingBox())!.y);
+    // Read in one pass: the list above is still filling, which moves both chips.
+    const tops = await page.locator('#sidebar-menu [id^="tab-host-"]').evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().top));
+    expect(tops, "two chips").toHaveLength(2);
+    expect(tops[1], "one line").toBe(tops[0]);
     await server.click();
     await expect(page.getByRole("region", { name: "Seats", exact: true })).toContainText("server //");
     await other.stop();

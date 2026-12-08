@@ -53,7 +53,9 @@
   // Over a seat, a phone's menu is a sheet: seats, then roles to start, then alerts and hosts folded.
   const sheet = $derived((narrow || reading) && onScreen);
 
-  // The overview names the host and holds Roles and Settings, so a phone does not repeat them under it (COI-4133).
+  // A phone does not repeat under the overview what its header says: the host, Roles and Settings (COI-4133).
+  // The logo screen has no header, so it keeps the last two. A lone chip there only led back to the seats.
+  const hostSaid = $derived(overviewShown() && app.hosts.length === 1);
   const underOverview = $derived(overviewShown() && !app.logoHome);
 
   // On a phone the seat gets the screen, and hosts, roles and alerts sit behind this button.
@@ -428,7 +430,7 @@
           {@render hostsGroup()}
         {:else}
           {#if app.attachedHostId && !overviewShown()}{@render deadGroup()}{/if}
-          {#if !underOverview || app.hosts.length > 1}{@render hostsGroup()}{/if}
+          {#if !hostSaid}{@render hostsGroup()}{/if}
           {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
         {/if}
         <!-- Over a seat, Send feedback and Close are in that seat's sidebar (COI-4088). -->
