@@ -164,11 +164,20 @@
     }
   }
 
+  // Scrolls the feed alone. scrollIntoView also moves every box around it (COI-4361).
+  function bring(selector: string, block: "start" | "center"): void {
+    const row = list?.querySelector(selector);
+    if (!list || !row) return;
+    const at = row.getBoundingClientRect();
+    const room = block === "center" ? (list.clientHeight - at.height) / 2 : 0;
+    list.scrollTop += at.top - list.getBoundingClientRect().top - room;
+  }
+
   // Puts the first new line at the top, since the end of a long catch-up is not where the person left.
   async function showMarker(): Promise<void> {
     pinned = false;
     await tick();
-    list?.querySelector("[data-since]")?.scrollIntoView({ block: "start" });
+    bring("[data-since]", "start");
     // A page that fits does not scroll, so no scroll event says whether the end is in view.
     pinned = atEnd();
   }
@@ -344,7 +353,7 @@
     }
     pinned = false;
     await tick();
-    list?.querySelector(`[data-row="${CSS.escape(match.id)}"]`)?.scrollIntoView({ block: "center" });
+    bring(`[data-row="${CSS.escape(match.id)}"]`, "center");
   }
 
   $effect(() => {
@@ -473,7 +482,9 @@
   .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); --search-room: 0px; --stale-room: 0px; --stale-lift: 44px; }
   .transcript.silent { --stale-room: 88px; }
   .reading { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .feed { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px) + var(--search-room) + var(--stale-room)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+  /* Positioned, so the hidden words in a message header stay inside this scroll box. Without
+     it they make the whole seat as tall as the transcript, and movable (COI-4361). */
+  .feed { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px) + var(--search-room) + var(--stale-room)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }

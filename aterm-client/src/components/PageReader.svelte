@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { app, closePage, showHost, unlockAgain } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
@@ -104,7 +105,7 @@
 
 {#if app.pageOpen !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="reader" role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
+  <div class="reader" use:backCloses={closePage} role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
       <button type="button" class="back" bind:this={back} onclick={closePage}>Back</button>
       <div class="who">

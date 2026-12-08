@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount } from "svelte";
   import type { TranscriptChannel } from "../lib/protocol";
   import type { TranscriptMatch } from "../lib/transcript";
@@ -85,7 +86,7 @@
   }
 </script>
 
-<div class="search" role="search">
+<div class="search" role="search" use:backCloses={onclose}>
   <input bind:this={input} bind:value={query} type="search" aria-label="Search this seat's transcript" placeholder="Search transcript" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={keys} />
   <span class="count" role="status" aria-live="polite">{status}</span>
   <button type="button" aria-label="Older match" title="Older match (Enter)" disabled={!matches.length} onclick={() => step(true)}>↑</button>

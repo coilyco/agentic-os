@@ -9,6 +9,7 @@ Seats drive the real treehouse client in a browser against a mock daemon, at des
 * `just aterm-client-testbed --project=iphone` - one project. Pass `--grep @quirk` for the reported quirks only, or `--grep-invert @quirk` for the journeys that hold today.
 * `just aterm-client-testbed-update` - accept what the bed shows as the new baselines. Read `git diff --stat aterm-client/testbed/baselines` first.
 * `just aterm-client-testbed-report` - open the last run's report with each failing step's baseline, new screenshot and diff.
+* `SOAK_MINUTES=10 just aterm-client-testbed layout-soak` - the layout soak (COI-4361) in real time, with a screenshot and the boxes of the header, composer and transcript each minute. Without the variable it runs two quick rounds, as in CI.
 * `just aterm-client-testbed-serve` - serve the mock on a port, to look at a screen by hand.
 
 Every step also saves its screenshot, pass or fail, under `aterm-client/testbed/out/results/`.

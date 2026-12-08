@@ -11,7 +11,8 @@
   import PageReader from "./components/PageReader.svelte";
   import HostedPageReader from "./components/HostedPageReader.svelte";
   import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
-  import { app, sessionById, startRoles, waitingSeats, selectedHost } from "./lib/app.svelte";
+  import { app, sessionById, startRoles, viewUp, waitingSeats, selectedHost } from "./lib/app.svelte";
+  import { androidBack, closeNewest, overlayUp } from "./lib/back.svelte";
   import { approvals, currentApproval } from "./lib/approvals.svelte";
   import { roleFor } from "./lib/sessions";
   import HostPanel from "./panels/HostPanel.svelte";
@@ -32,6 +33,11 @@
     if (waiting.length) void badge.setAppBadge?.(waiting.length).catch(() => {});
     else void badge.clearAppBadge?.().catch(() => {});
   });
+
+  const holdBack = androidBack(() => {
+    if (!closeNewest()) viewUp()?.();
+  });
+  $effect(() => void holdBack?.(overlayUp() || viewUp() !== null));
 
   const labelledBy = $derived(
     session ? `tab-session-${session.id}` : role ? `tab-role-${role.slug}` : app.selectedHostId ? `tab-host-${app.selectedHostId}` : undefined,

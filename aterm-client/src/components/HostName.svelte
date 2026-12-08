@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   // A machine's name at accounts, the same on every device (COI-3970, references/host-name.md).
   import { tick } from "svelte";
   import { app, renameHost } from "../lib/app.svelte";
@@ -56,7 +57,7 @@
 </script>
 
 {#if editing}
-  <form class="rename" onsubmit={save}>
+  <form class="rename" use:backCloses={() => !saving && void close()} onsubmit={save}>
     <label for="host-name">Name for this machine</label>
     <div class="row">
       <input

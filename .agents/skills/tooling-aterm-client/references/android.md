@@ -10,6 +10,8 @@ The [treehouse web client](../../../../aterm-client/README.md) wrapped as an And
 
 **The app registers four plugins, the [device key](android-devicekey.md), [dictation](android-dictation.md), the [share target](android-sharetarget.md) the official [opener](android-opener.md) the [system browser](system-browser.md) for sign-in and [push](android-push.md), and no IPC commands of its own. `csp` is null like the web build.** `withGlobalTauri` exposes the plugins to the page, and the one capability grants the `main` window `devicekey:default`, `dictation:default`, `sharetarget:default` and `opener:allow-open-url` for web addresses, and nothing else, so the page otherwise talks to the daemon over its own websocket. Tauri is pinned at 2.12.1. GHSA-7gmj-67g7-phm9 (CVE-2026-42184, origin confusion that lets a remote page invoke local-only IPC on Android) is fixed from 2.11.1.
 
+**Android's Back goes up one level, and a new overlay must register for it ([android-back.md](android-back.md)).**
+
 ## Build
 
 * **`just aterm-android-toolchain`** installs JDK 17, the Android command-line tools (pinned by SHA-256), platform 37.0, build-tools 36.0.0, NDK 28.2.13676358, which links at 16 KiB pages by default and the `aarch64-linux-android` Rust target. It runs as root, as the CI container does.
