@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { app, closeAnyway, closeSeatNow, dismissCloseNote } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
@@ -29,7 +30,7 @@
 
 {#if open}
   <div class="scrim" role="presentation" onclick={hide}></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="close-sheet-title" tabindex="-1" onkeydown={(event) => event.key === "Escape" && hide()}>
+  <div class="sheet" use:backCloses={hide} role="dialog" aria-modal="true" aria-labelledby="close-sheet-title" tabindex="-1" onkeydown={(event) => event.key === "Escape" && hide()}>
     <h2 id="close-sheet-title">Close {session.identity}?</h2>
     {#if sent && app.closeNote}
       <p class="note" role="alert">{app.closeNote}</p>

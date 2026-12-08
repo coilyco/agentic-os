@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { restoreRefused } from "../lib/drafts";
   import { replyAge } from "../lib/last-reply";
@@ -711,7 +712,7 @@
     </button>
   {/if}
   {#if historyOpen && sends.length > 0}
-    <ul class="mentions history" id="composer-history" aria-label="Recent sends">
+    <ul class="mentions history" id="composer-history" use:backCloses={() => (historyOpen = false)} aria-label="Recent sends">
       {#if walk.at >= 0}
         <li><button type="button" class="pick back" onmousedown={keepFocus} onclick={() => void backToDraft()}>Back to your draft</button></li>
       {/if}
