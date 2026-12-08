@@ -66,7 +66,7 @@
         {:else}
           <p><strong>{quiet.label} is not answering.</strong> Pick it to run the connection check, which shows how far the connection got.</p>
         {/if}
-        <button class="button" onclick={() => retry(quiet)}>Retry {quiet.label}</button>
+        <button class="button primary" onclick={() => retry(quiet)}>Retry {quiet.label}</button>
       </div>
     {/each}
     {#if EXTERNAL && !hasDaemonHost}
@@ -92,7 +92,7 @@
     <MachineKindPicker {host} />
     <div class="alert" role="alert">
       <p>{host.status.reason} It stays in your list, and it opens once it connects. This list checks again every half minute.</p>
-      <button class="button" onclick={() => refreshMachines()}>Check again</button>
+      <button class="button primary" onclick={() => refreshMachines()}>Check again</button>
     </div>
   {:else if host.status.kind === "unreachable"}
     <h1>{host.label} {host.answered ? "stopped answering" : "is not answering"}</h1>
@@ -104,7 +104,7 @@
       {:else}
         <p>Nothing answered. The connection check below shows how far the connection got, and one button sends the report to prod-director. This page keeps asking for an hour, and asks again when you come back to it.</p>
       {/if}
-      <button class="button" onclick={() => retry(host)}>Retry</button>
+      <button class="button primary" onclick={() => retry(host)}>Retry</button>
     </div>
     {#if host.id.startsWith("saved:")}
       <button class="button remove" onclick={() => removeHost(host.id)}>Remove {host.label} from this device</button>

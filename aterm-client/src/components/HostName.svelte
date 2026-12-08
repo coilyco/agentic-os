@@ -79,7 +79,7 @@
     </p>
   </form>
 {:else}
-  <button class="button rename-open" type="button" bind:this={opener} onclick={() => open()} aria-label={`Rename ${host.label}`}>Rename</button>
+  <button class="button primary rename-open" type="button" bind:this={opener} onclick={() => open()} aria-label={`Rename ${host.label}`}>Rename</button>
 {/if}
 
 <style>

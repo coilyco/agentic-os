@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { canopy } from "../lib/theme.svelte";
-  import coil from "../assets/by-coilyco.svg?url";
+  import { canopy, coil } from "../lib/theme.svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import DuplicateSeat from "./DuplicateSeat.svelte";
   import Origin from "./Origin.svelte";
@@ -53,6 +52,9 @@
 
   // Over a seat, a phone's menu is a sheet: seats, then roles to start, then alerts and hosts folded.
   const sheet = $derived((narrow || reading) && onScreen);
+
+  // The overview names the host and holds Roles and Settings, so a phone does not repeat them under it (COI-4133).
+  const underOverview = $derived(overviewShown() && !app.logoHome);
 
   // On a phone the seat gets the screen, and hosts, roles and alerts sit behind this button.
   // With no seat on screen those lists are the page, so there is nothing to open.
@@ -426,18 +428,20 @@
           {@render hostsGroup()}
         {:else}
           {#if app.attachedHostId && !overviewShown()}{@render deadGroup()}{/if}
-          {@render hostsGroup()}
+          {#if !underOverview || app.hosts.length > 1}{@render hostsGroup()}{/if}
           {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
         {/if}
         <!-- Over a seat, Send feedback and Close are in that seat's sidebar (COI-4088). -->
         {#if !onScreen}<div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>{/if}
-        <ConfigurationLink onopen={closeMenu} />
-        <SettingsLink onopen={closeMenu} />
+        {#if !underOverview}
+          <ConfigurationLink onopen={closeMenu} />
+          <SettingsLink onopen={closeMenu} />
+        {/if}
         {#if onScreen || !overviewShown()}<ByCoilyco />{/if}
       </div>
     {/if}
   {:else}
-    <span class="mark" role="img" aria-label="Treehouse by coilyco"><img src={coil} alt="" width="32" height="32" /><img src={canopy()} alt="" width="32" height="32" /></span>
+    <span class="mark" role="img" aria-label="Treehouse by coilyco"><img src={coil()} alt="" width="32" height="32" /><img src={canopy()} alt="" width="32" height="32" /></span>
     {@render hostsGroup()}
     {#if app.attachedHostId}
       {@render runningGroup()}
@@ -461,8 +465,7 @@
   .feedback { margin-top: 14px; padding: 0 2px; }
   /* The footer sits at the bottom, where the Alerts block used to push it. */
   .foot { margin-top: auto; padding-top: 14px; }
-  .mark { align-self: flex-start; display: flex; gap: 6px; margin: 2px 10px 4px; }
-  .mark img:first-child { border-radius: 8px; }
+  .mark { align-self: flex-start; display: flex; gap: 6px; margin: 2px 10px 4px 3px; }
   h2 { margin: 14px 10px 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
   /* The folded row keeps the heading's look, with a 44px target and a chevron that turns when open. */

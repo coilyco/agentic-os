@@ -1,7 +1,7 @@
 // COI-3518: a host with no seat open rests on the overview. The logo is its own screen.
 import type { Locator } from "@playwright/test";
-import { card, expect, loadFonts, SEATS, test } from "../harness.ts";
-import type { SessionSpec } from "../mock-daemon.ts";
+import { card, expect, kindOf, loadFonts, SEATS, test } from "../harness.ts";
+import { startMock, type SessionSpec } from "../mock-daemon.ts";
 
 test("a host with no seat open shows the seats by what they want of you, and a seat opens from there", async ({ page }, info) => {
   await page.goto("/");
@@ -125,5 +125,42 @@ test.describe("seats in all three states", () => {
     // A tap on the row opens the seat with its question on the screen.
     await rows.nth(0).getByRole("button").first().click();
     await expect(card(page)).toBeVisible();
+  });
+});
+
+// COI-4133: the overview names the host and holds Roles and Settings, so a phone with
+// one host repeats neither under it.
+test.describe("a phone's home screen", () => {
+  test.beforeEach(({}, info) => test.skip(kindOf(info) !== "phone", "the list under the overview is a phone's"));
+
+  test("with one host, no host chip and one Roles and one Settings", async ({ page }) => {
+    await page.goto("/");
+    await loadFonts(page);
+    await page.getByRole("tab", { name: /this Mac/ }).click();
+    const overview = page.getByRole("region", { name: "Seats", exact: true });
+    await expect(overview).toContainText("this Mac //");
+    await expect(page.getByRole("tab", { name: /this Mac/ })).toHaveCount(0);
+    await expect(page.getByRole("tabpanel", { name: "this Mac" }), "the panel keeps its name").toBeVisible();
+    for (const name of ["Roles", "Settings"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(1);
+    // The logo screen has no header, so the list under it keeps both.
+    await overview.getByRole("button", { name: /^Treehouse by coilyco/ }).click();
+    for (const name of ["Roles", "Settings"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("tab", { name: /this Mac/ })).toBeVisible();
+  });
+
+  test("with two hosts, the chips share a line and one tap switches", async ({ page }) => {
+    const other = await startMock({ sessions: [] });
+    const address = `${other.url.replace(/^http/, "ws")}/`;
+    await page.addInitScript((saved) => localStorage.setItem("aterm.hosts.v1", saved), JSON.stringify([{ label: "server", address }]));
+    await page.goto("/");
+    await loadFonts(page);
+    const mac = page.getByRole("tab", { name: /this Mac/ });
+    const server = page.getByRole("tab", { name: /^server/ });
+    await mac.click();
+    await expect(page.getByRole("region", { name: "Seats", exact: true })).toContainText("this Mac //");
+    expect((await mac.boundingBox())!.y, "one line").toBe((await server.boundingBox())!.y);
+    await server.click();
+    await expect(page.getByRole("region", { name: "Seats", exact: true })).toContainText("server //");
+    await other.stop();
   });
 });
