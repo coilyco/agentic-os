@@ -39,6 +39,7 @@
   let length = $state(0);
   let still = $state(false);
   let cycle = $state(0);
+  let grown = $state(false);
   const loading = $derived(growing !== undefined);
   const across = $derived(shape !== "edge");
   const room = $derived(REACH[shape]);
@@ -59,8 +60,11 @@
       // Across rounds down, since a vine past the right edge would scroll the page sideways.
       length = across ? Math.floor(box.width / 24) * 24 : Math.ceil(box.height / 48) * 48;
     };
-    read();
-    const observer = new ResizeObserver(read);
+    // In a task of its own: hundreds of leaves built inside a seat switch lengthen it. A
+    // message, not a timer, so a paused clock still draws. The observer fires once on observe.
+    const later = new MessageChannel();
+    later.port1.onmessage = read;
+    const observer = new ResizeObserver(() => later.port2.postMessage(null));
     observer.observe(host);
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const settle = () => (still = motion.matches);
@@ -68,8 +72,18 @@
     motion.addEventListener("change", settle);
     return () => {
       observer.disconnect();
+      later.port1.close();
       motion.removeEventListener("change", settle);
     };
+  });
+
+  // A finished `forwards` animation is re-applied on every restyle, about 1000 of them
+  // across the vines, so an edge vine drops its grow-in once it has played.
+  const drawn = $derived(vine !== null);
+  $effect(() => {
+    if (loading || !drawn) return;
+    const timer = setTimeout(() => (grown = true), total + 600);
+    return () => clearTimeout(timer);
   });
 
   $effect(() => {
@@ -86,7 +100,7 @@
   });
 </script>
 
-<span class="vine" class:across class:sprig={shape === "sprig"} class:loading class:growing={growing && !still} style:width={shape === "sprig" ? `${width}px` : undefined} style:--cycle={`${CYCLE_MS}ms`} bind:this={host} aria-hidden="true">
+<span class="vine" class:across class:sprig={shape === "sprig"} class:loading class:grown class:growing={growing && !still} style:width={shape === "sprig" ? `${width}px` : undefined} style:--cycle={`${CYCLE_MS}ms`} bind:this={host} aria-hidden="true">
   {#if vine}
     {#key cycle}
       <svg
@@ -141,8 +155,8 @@
   .rib { fill: none; stroke: var(--vine-rib); stroke-width: 0.5; stroke-linecap: round; }
   .bud { fill: var(--vine-bud); }
   @media (prefers-reduced-motion: no-preference) {
-    .vine:not(.loading) .stem, .growing .stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: grow var(--span) linear var(--delay) forwards; }
-    .vine:not(.loading) :is(.leaf, .stalk, .tendril, .bud), .growing :is(.leaf, .stalk, .tendril, .bud) { opacity: 0; animation: bud 420ms ease-out var(--delay, 900ms) forwards; }
+    .vine:not(.loading):not(.grown) .stem, .growing .stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: grow var(--span) linear var(--delay) forwards; }
+    .vine:not(.loading):not(.grown) :is(.leaf, .stalk, .tendril, .bud), .growing :is(.leaf, .stalk, .tendril, .bud) { opacity: 0; animation: bud 420ms ease-out var(--delay, 900ms) forwards; }
     /* The end of each cycle fades the grown vine, so the next one starts from bare ground rather than a cut. */
     .growing svg { animation: cycle var(--cycle) linear forwards; }
   }
