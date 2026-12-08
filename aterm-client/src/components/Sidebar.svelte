@@ -495,7 +495,7 @@
   .seat-row.stacked .seat-top { flex: none; }
   .tab:has(.row-vine) { position: relative; }
   .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
-  .bar-edge { position: absolute; left: 0; right: 0; bottom: 0; }
+  .bar-edge { position: absolute; left: 0; right: 0; bottom: -1px; }
   .roster { display: grid; gap: 6px; }
   .tab { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .tab:hover { background: var(--hover); }
@@ -568,7 +568,7 @@
 
   /* A phone: one row of seats and a Menu button, so the terminal gets the screen. Hosts, roles and alerts open over it. */
   @media (max-width: 720px) {
-    .sidebar { width: auto; flex: none; position: relative; z-index: 7; padding: 0; gap: 0; overflow: visible; border-right: none; }
+    .sidebar { width: auto; flex: none; position: relative; z-index: 7; padding: 0; gap: 0; overflow: visible; border-right: none; border-bottom: 1px solid transparent; }
     .bar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 8px 4px 12px; background: var(--ground); }
     .bar.on-seat { min-height: 48px; padding: 2px 8px; }
     .switcher { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font-weight: 600; text-align: left; }
