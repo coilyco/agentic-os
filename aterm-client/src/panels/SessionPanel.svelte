@@ -798,6 +798,10 @@
     /* Keyboard up, the terminal is a few hundred pixels: options matter more than the output behind them (COI-3482). */
     @media (max-height: 560px) { .overlay { max-height: 100%; } }
   }
+  /* A phone held upright gives a card its whole width, inside the side insets the shell keeps (COI-3772). */
+  @media (max-width: 480px) {
+    .overlay > :global(.card) { margin-inline: 0; border-inline-width: 0; border-radius: 0; }
+  }
   @media (max-width: 1000px) {
     /* The sheet floats over this row, so the strip's height stays clear of the composer and the terminal never resizes as it rises. */
     .body, .body.wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(320px, 1fr); padding-bottom: var(--strip); min-height: calc(320px + var(--strip)); }

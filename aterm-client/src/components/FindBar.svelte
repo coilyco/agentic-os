@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
   import { onMount } from "svelte";
   import { findColours, resolveColour } from "../lib/brand";
@@ -50,7 +51,7 @@
   }
 </script>
 
-<div class="find" role="search">
+<div class="find" role="search" use:backCloses={onclose}>
   <input bind:this={input} bind:value={query} type="text" aria-label="Find in output" placeholder="Find in output" autocomplete="off" spellcheck="false" oninput={change} onkeydown={keys} />
   <span class="count" role="status">{findCountText(query, results)}</span>
   <button type="button" aria-label="Previous match" onclick={() => step(true)}>↑</button>
