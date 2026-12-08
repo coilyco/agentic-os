@@ -145,6 +145,9 @@
 <style>
   .vine { display: block; position: relative; width: 0; flex: none; align-self: stretch; pointer-events: none; z-index: 2; }
   svg { position: absolute; overflow: visible; }
+  /* A side vine is drawn up to a step past its box. Clipped, or it makes the page and the seat
+     movable by that much (COI-4361). Across rounds down instead, so its leaves are not cut. */
+  .vine:not(.across) { overflow-y: clip; }
   .vine.across { width: 100%; height: 0; align-self: auto; }
   .vine.sprig { height: 24px; max-width: 100%; }
   .stem { fill: none; stroke: var(--vine-stem); stroke-linecap: round; stroke-linejoin: round; }
