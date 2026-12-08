@@ -405,6 +405,15 @@ export function backToSeats(): void {
   else showHost();
 }
 
+/** What takes the view on screen up one level, or null at the top (COI-3736). */
+export function viewUp(): (() => void) | null {
+  if (app.logoHome) return hideLogo;
+  if (app.settingsOpen) return closeSettings;
+  if (app.configurationOpen) return closeConfiguration;
+  if (app.selectedSession || app.selectedRole) return backToSeats;
+  return app.attachedHostId && app.selectedHostId !== app.attachedHostId ? showHost : null;
+}
+
 /** Asks the connection to dial now. A host that does not redial has nothing to hurry. */
 export function retryNow(): void {
   app.connection?.retry?.();

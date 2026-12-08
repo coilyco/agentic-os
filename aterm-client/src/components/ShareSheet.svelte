@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, untrack } from "svelte";
   import { app, reconnecting, selectSession } from "../lib/app.svelte";
   import { canSend, prepareScreenshots, sendingLine } from "../lib/feedback";
@@ -128,6 +129,7 @@
 <dialog
   bind:this={dialog}
   class="sheet"
+  use:backCloses={share.open && (() => dialog?.close())}
   aria-labelledby="share-title"
   onclose={() => share.open && discard()}
 >

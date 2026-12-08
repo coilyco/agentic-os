@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { pinnedLine, replyAge, replyKey } from "../lib/last-reply";
   import { parseLine } from "../lib/markdown";
@@ -70,7 +71,7 @@
 {/if}
 
 {#if open}
-  <div class="sheet" role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
+  <div class="sheet" use:backCloses={() => void hide()} role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
     <header>
       <h2>Last reply{#if age}<span class="age">{age}</span>{/if}</h2>
       <button type="button" class="close" bind:this={close} onclick={() => void hide()}>Close</button>

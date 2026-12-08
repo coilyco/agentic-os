@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount } from "svelte";
   import { describe, stepped, turned, type MediaItem } from "../lib/media";
   import type { MediaChannel } from "../lib/protocol";
@@ -181,7 +182,7 @@
 {#if current}
   <!-- Docked, the arrows step while the viewer holds focus. Over the seat it is a dialog. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="viewer" data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
+  <div class="viewer" use:backCloses={!docked && onclose} data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
     <header>
       <div class="who">
         <strong>{current.name}</strong>

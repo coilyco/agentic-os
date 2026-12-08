@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { app } from "../lib/app.svelte";
   import { kindWords, timeLeft } from "../lib/approvals";
@@ -73,7 +74,7 @@
 {#if shown}
   {@const busy = approvals.busy === shown.id}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="approval" role="alertdialog" aria-modal="true" aria-labelledby="approval-title" aria-describedby="approval-what" tabindex="-1" bind:this={root} onkeydown={key}>
+  <div class="approval" use:backCloses={() => !approvals.busy && putOff(shown.id)} role="alertdialog" aria-modal="true" aria-labelledby="approval-title" aria-describedby="approval-what" tabindex="-1" bind:this={root} onkeydown={key}>
     <div class="card">
       <p class="eyebrow">{shown.host}{waiting > 1 ? ` // 1 of ${waiting} waiting` : ""}</p>
       <h1 id="approval-title" tabindex="-1" bind:this={heading}>Approve {kindWords(shown.kind)}?</h1>
