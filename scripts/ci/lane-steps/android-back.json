@@ -29,7 +29,7 @@
     {"op": "keyboard", "action": "close"},
     {"op": "tap", "selector": "button.switcher"},
     {"op": "sleep", "seconds": 2},
-    {"op": "tap-text", "text": "Settings", "within": "#sidebar-menu"},
+    {"op": "tap-text", "text": "Settings", "within": "#sidebar-menu button"},
     {"op": "sleep", "seconds": 2},
     {"op": "assert", "js": "[...document.querySelectorAll('h1')].some(h=>h.textContent.trim()==='Settings')", "message": "Settings did not open"},
     {"op": "shot", "name": "buttons-1-settings"},
