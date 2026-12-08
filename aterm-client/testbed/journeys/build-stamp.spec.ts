@@ -1,7 +1,7 @@
 // COI-4028: every screen names its build in the top left until v1, as "client // daemon".
 // The test bed pins the client's to `testbed`, and the mock daemon says `testbed`.
 import type { Page } from "@playwright/test";
-import { expect, SEATS, test } from "../harness.ts";
+import { expect, SEATS, seatEntry, test } from "../harness.ts";
 
 test.use({ buildStamp: true });
 
@@ -23,7 +23,8 @@ test("Seats and an open seat both show the build stamp, and it takes nothing fro
   await stamped(page);
   await bed.step("seats");
 
-  await bed.openSeat(SEATS.imp);
+  await seatEntry(page, SEATS.imp.name).click();
+  await expect(page.locator(".xterm-rows")).toBeVisible();
   await stamped(page);
   await bed.step("seat", { mask: [bed.screen()] });
 });

@@ -189,6 +189,11 @@ const STATES: State[] = [
     await page.emulateMedia({ colorScheme: "light" });
     await overview(page);
   } },
+  { id: "logo", group: G.home, name: "The logo screen", how: "The overview's byline pressed.", reach: async ({ page }) => {
+    await overview(page);
+    await page.getByRole("button", { name: /^Treehouse by coilyco\. Logo screen/ }).click();
+    await expect(page.getByRole("region", { name: "Treehouse" })).toBeVisible();
+  } },
   { id: "phone-menu", group: G.home, name: "The seat switcher sheet over a seat", how: "A seat open, then the Seats button in the phone bar.", only: "phone", reach: async ({ bed, page }) => {
     await bed.openSeat(SEATS.imp);
     await page.getByRole("button", { name: SEATS_BUTTON }).click();
