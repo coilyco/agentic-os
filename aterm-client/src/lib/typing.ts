@@ -70,7 +70,7 @@ export function passkeyOffer(typing: Typing, opts: { hosted: boolean; channel: b
   const locked = needsPasskey(typing);
   if (!locked && !opts.always) return null;
   // No passkey here and no key plugin: only another device can unlock.
-  if (opts.unsupported) return { blocked: `${opts.unsupported} Use Treehouse on a phone to type into this host.`, unlock: false, enroll: false, enrollOpen: false };
+  if (opts.unsupported) return { blocked: `${opts.unsupported} Use the Treehouse app on your phone or Mac to type into this host.`, unlock: false, enroll: false, enrollOpen: false };
   return { blocked: null, unlock: locked && typing.passkey !== "unenrolled", enroll: true, enrollOpen: typing.passkey !== "enrolled" };
 }
 

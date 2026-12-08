@@ -88,7 +88,7 @@ describe("passkeyOffer", () => {
 
   it("says what to do in place of every control when the browser can hold no passkey", () => {
     const offer = passkeyOffer(locked("unenrolled"), { hosted: true, channel: true, unsupported: "This browser cannot make or use passkeys." });
-    expect(offer).toEqual({ blocked: "This browser cannot make or use passkeys. Use Treehouse on a phone to type into this host.", unlock: false, enroll: false, enrollOpen: false });
+    expect(offer).toEqual({ blocked: "This browser cannot make or use passkeys. Use the Treehouse app on your phone or Mac to type into this host.", unlock: false, enroll: false, enrollOpen: false });
     expect(passkeyOffer(locked("unenrolled"), { hosted: true, channel: true, unsupported: null })?.enroll, "a browser that can is still offered the code").toBe(true);
   });
 
