@@ -1,5 +1,5 @@
 // The words for the device the app runs on, so the Mac app never says "phone" (COI-4111).
-// Only the apps reach these, since only they have a key plugin.
+// A Mac browser reads `approving` and `verifies` too (COI-4192).
 
 export interface DeviceWords {
   device: "phone" | "Mac";
@@ -7,6 +7,10 @@ export interface DeviceWords {
   biometric: string;
   /** "Waiting for ..." while the prompt is up. */
   waiting: string;
+  /** The line on an approval while its prompt is up. */
+  approving: string;
+  /** What a passkey ceremony accepts as proof, mid-sentence. */
+  verifies: string;
   /** The sentence under the Unlock button. */
   asks: string;
   /** How the app types once unlocked, in the locked notice. */
@@ -22,6 +26,8 @@ export const PHONE: DeviceWords = {
   device: "phone",
   biometric: "fingerprint",
   waiting: "your fingerprint",
+  approving: "Waiting for your fingerprint or passkey.",
+  verifies: "a fingerprint, a face, or a PIN",
   asks: "Your phone asks for a fingerprint or its screen lock.",
   unlockWith: "your fingerprint or screen lock",
   lockout: "Too many tries. Wait a moment, or unlock the phone with its screen lock, then try again.",
@@ -34,6 +40,8 @@ export const MAC: DeviceWords = {
   device: "Mac",
   biometric: "Touch ID",
   waiting: "Touch ID",
+  approving: "Waiting for Touch ID.",
+  verifies: "Touch ID or your login password",
   asks: "Your Mac asks for Touch ID or its login password.",
   unlockWith: "Touch ID or your login password",
   lockout: "Too many tries. Wait a moment, or unlock the Mac with its login password, then try again.",
