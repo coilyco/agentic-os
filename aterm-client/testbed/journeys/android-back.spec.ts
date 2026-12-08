@@ -36,9 +36,12 @@ async function androidApp(page: Page): Promise<void> {
             return null;
           },
           addPluginListener: async (plugin: string, event: string, callback: () => void) => {
-            if (plugin !== "app" || event !== "back-button") return { unregister: async () => {} };
+            const drop = async (): Promise<void> => {
+              listener = null;
+            };
+            if (plugin !== "app" || event !== "back-button") return { unregister: async (): Promise<void> => {} };
             listener = callback;
-            return { channelId: (next += 7), unregister: async () => void (listener = null) };
+            return { channelId: (next += 7), unregister: drop };
           },
         },
       },
