@@ -119,6 +119,24 @@ describe("pending sends", () => {
     expect(settlePending("claude-bent", [prompt("p2", `[Image #2][Attached image: ${path}] what is this`)], true)).toBe(1);
   });
 
+  // COI-4149: Claude Code records a "!" line as its command inside shell-mode tags.
+  it("settles a ! line on the command claude records inside its shell-mode tags", () => {
+    notePending("bang", "! gcloud projects list", Date.now());
+    expect(settlePending("bang", [prompt("p0", "gcloud projects list")], true)).toBe(0);
+    expect(settlePending("bang", [prompt("p1", "<bash-input> gcloud   projects list</bash-input>")], true)).toBe(1);
+    expect(pendingFor("bang")).toHaveLength(0);
+  });
+
+  it("leaves a ! line waiting on another command, on the output, and on its own words", () => {
+    notePending("bang-other", "!ls -la", Date.now());
+    expect(settlePending("bang-other", [prompt("p1", "<bash-input>ls</bash-input>")], true)).toBe(0);
+    expect(settlePending("bang-other", [prompt("p2", "<bash-stdout>ls -la</bash-stdout><bash-stderr></bash-stderr>")], true)).toBe(0);
+    expect(settlePending("bang-other", [prompt("p3", "<bash-input> ls -la</bash-input>")], true)).toBe(1);
+    // Words that are not a ! line never settle on a shell line.
+    notePending("bang-words", "ls -la", Date.now());
+    expect(settlePending("bang-words", [prompt("p4", "<bash-input> ls -la</bash-input>")], true)).toBe(0);
+  });
+
   it("lets a send with words and a picture settle on the words, whatever marker leads them", () => {
     notePending("j", "what is this", Date.now(), 1);
     expect(settlePending("j", [prompt("p1", "[Image #1] what is this")], true)).toBe(1);

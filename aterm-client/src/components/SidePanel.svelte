@@ -217,9 +217,10 @@
 
 <style>
   .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
-  .head { position: relative; display: flex; align-items: flex-end; }
+  /* The rule is the row's, edge to edge under the picker and the close button, for every section the picker opens (COI-4152). */
+  .head { position: relative; display: flex; align-items: flex-end; box-shadow: inset 0 -2px 0 var(--brand); }
   .switch { position: relative; flex: 1; min-width: 0; display: flex; padding: 8px 8px 0; }
-  .switch-button { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid var(--brand); background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .switch-button { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .switch-button:focus-visible, .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .menu { position: absolute; z-index: 8; top: calc(100% + 4px); left: 8px; min-width: 200px; max-width: calc(100% - 16px); padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
   .menu button { min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--text-soft); font: 600 15px var(--font-display); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }

@@ -37,6 +37,7 @@ Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar
 * **The button** - one 44px square at the seat view's top right (`SidebarToggle`, `#side-toggle`): the desktop header's right end, the phone bar's right end, the landscape rail. It carries the message count, and its name says open or close. `seat-sidebar.svelte.ts` holds the open seat's state, so the button can live in the bar while the panel lives in the seat.
 * **Inside, above the tabs** (`SeatSettings`) - View (the five choices), Find, Pin, Reload connectors while it is offered, Close while the seat is fully idle (a phone asks in its sheet), and Send feedback. Find and Send feedback put a phone's sheet away first, since it covers what they open.
 * **Outside, nothing of it** - the header keeps the creature, name, activity, role, context and state. The phone bar keeps the seat switcher. Below 1000px there is no strip: the sheet is out of sight until the button raises it, up to the seat bar. Over a seat, Send feedback leaves the left sidebar and the phone menu, which keep it on the host pages.
+* **The action row is a grid** (COI-4153) - View, Find, Pin and Reload connectors share the sidebar's width in equal columns, two across at the panel's own width with an odd last button spanning, and one row once the panel is dragged to about 520px. Close and Send feedback take the whole row, so every outer edge lines up. The open View menu, a note and the reload question are left out of the count. Checked by the `settings-row` journey.
 * **Keyboard** - Enter on the button opens it and moves focus to View. Escape from the settings or the reading tabs closes it, and focus returns to the button.
 * **Checked by** `just aterm-client-drive`, the `seat_sidebar` case at 1280px and 320px.
 
@@ -44,6 +45,7 @@ Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar
 
 * **A badge sits on its tab's corner** at every width, a count as a small bubble and "live" as a dot still in the accessible name, so the four usual tabs fit the panel's own 360px and a 320px phone.
 * **One menu button picks the tab** at every width, never a row of tabs (COI-4144, which finished COI-4088). The button names the tab showing with its badge, and its menu lists every tab with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open.
+* **One green rule per section** - the 2px rule is the picker row's own, edge to edge under the menu button and the close button, for every tab (COI-4152). The shell's vertical padding sits on xterm's own element, the one FitAddon subtracts, so the first row clears the pane header by 12px at every size (COI-4148).
 
 ## Closing the panel and its page (COI-3820)
 

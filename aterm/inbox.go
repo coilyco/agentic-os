@@ -26,14 +26,35 @@ type inboxMessage struct {
 	Read     bool      `json:"read"`
 }
 
-// inbox is a session's received messages. It lives in the daemon's memory, so a
-// daemon restart empties it while the session itself is adopted again.
+// inbox is a session's received messages. changed, when set, keeps them over a
+// daemon restart, and runs with the lock released.
 type inbox struct {
 	mu       sync.Mutex
 	messages []inboxMessage
+	changed  func()
+}
+
+func (b *inbox) notify() {
+	if b.changed != nil {
+		b.changed()
+	}
+}
+
+func (b *inbox) all() []inboxMessage {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.messages)
+}
+
+// load puts a restart's kept messages ahead of any that arrived since.
+func (b *inbox) load(kept []inboxMessage) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.messages = append(slices.Clone(kept), b.messages...)
 }
 
 func (b *inbox) add(message inboxMessage) {
+	defer b.notify()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.messages = append(b.messages, message)
@@ -47,6 +68,7 @@ func (b *inbox) add(message inboxMessage) {
 // take returns the unread messages, oldest first, and marks them read. With all
 // set it also returns the ones already read.
 func (b *inbox) take(all bool) []inboxMessage {
+	defer b.notify()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	taken := []inboxMessage{}

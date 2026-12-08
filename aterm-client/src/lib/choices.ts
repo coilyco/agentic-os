@@ -242,6 +242,32 @@ export function choiceKey(choice: Choice): string {
   return JSON.stringify([choice.header, counted(choice.question), rows]);
 }
 
+const rowsOf = (choice: Choice): string => JSON.stringify(choice.options.map((option) => [counted(option.label), counted(option.description), option.freeText, option.checked ?? null]));
+
+// `part` is `whole` with its start cut off by the screen's top edge.
+const clippedOf = (whole: string, part: string): boolean => part.length < whole.length && counted(whole).endsWith(counted(part));
+
+// One card though `choiceKey` differs: a tall dialog's top rows come and go (COI-4190).
+export function sameCard(shown: Choice, found: Choice): boolean {
+  if (rowsOf(shown) !== rowsOf(found) || shown.hidden || found.hidden) return false;
+  if (shown.header === found.header) return counted(shown.question) === counted(found.question);
+  // Only a header that came or went means a clipped top. Two headers are two questions.
+  if (shown.header !== "" && found.header !== "") return false;
+  return counted(shown.question) === counted(found.question) || clippedOf(shown.question, found.question) || clippedOf(found.question, shown.question);
+}
+
+/** Take a new reading of the same card in place, keeping the text the screen lost. */
+export function followReading(shown: Choice, found: Choice): void {
+  if (shown.cursor !== found.cursor) shown.cursor = found.cursor;
+  // The box follows the highlight and the key leaves it out (COI-4045).
+  found.options.forEach((option, at) => {
+    if (shown.options[at] && shown.options[at]!.preview !== option.preview) shown.options[at]!.preview = option.preview;
+  });
+  if (found.header !== "" && shown.header !== found.header) shown.header = found.header;
+  // A counter in the question ticks in place, without making a new card.
+  if (shown.question !== found.question && !clippedOf(shown.question, found.question)) shown.question = found.question;
+}
+
 const ADVANCE = /^(next|submit( answers)?|done)$/i;
 
 /** The row that moves a multi-step menu on, or -1. The card pins it. */
@@ -292,17 +318,38 @@ export function keysForPicks(choice: Choice, picks: number[], text = ""): string
   return chunks;
 }
 
+// A note goes with a previewed option, never with the "Chat about this" row.
+const CHAT_ROW = /^chat about this$/i;
+
+/** The row under the rule that leaves for a chat. It has no preview and no note. */
+export const isChatRow = (option: ChoiceOption | undefined): boolean => CHAT_ROW.test(option?.label ?? "");
+
+/** Whether the card may send a note with this option. */
+export const takesNote = (choice: Choice, index: number): boolean => choice.notes === true && choice.cursor !== -1 && !choice.options[index]?.freeText && !isChatRow(choice.options[index]);
+
 /** Key chunks to reach `target`, type `text`, and confirm. See the choices reference. */
-export function keysFor(choice: Choice, target: number, text = ""): string[] {
+export function keysFor(choice: Choice, target: number, text = "", note = ""): string[] {
   // 2.1.318 answers a single-select on a typed number wherever the highlight is.
   if (choice.cursor === -1) {
     const printed = choice.options[target]?.number;
     return printed === undefined || choice.options[target]?.freeText ? [] : [String(printed)];
   }
   const steps = target - choice.cursor;
-  const arrow = steps > 0 ? "\x1b[B" : "\x1b[A";
+  const arrow = steps > 0 ? DOWN : UP;
+  // A highlight that never moved answers "notes only", so nudge it off and back first.
+  // Observed on 2.1.334 (COI-4045), see the choices reference.
+  if (note && takesNote(choice, target)) {
+    const touch = steps !== 0 ? arrow.repeat(Math.abs(steps)) : target < choice.options.length - 1 ? DOWN + UP : UP + DOWN;
+    return [touch, "n", note, "\r"];
+  }
   const chunks = [arrow.repeat(Math.abs(steps)), text, "\r"];
   return chunks.filter((chunk) => chunk !== "");
+}
+
+/** Arrows that move the highlight onto `target` and answer nothing. */
+export function keysToPreview(choice: Choice, target: number): string[] {
+  const steps = target - choice.cursor;
+  return choice.cursor === -1 || steps === 0 ? [] : [(steps > 0 ? DOWN : UP).repeat(Math.abs(steps))];
 }
 
 export const CANCEL = ["\x1b"];

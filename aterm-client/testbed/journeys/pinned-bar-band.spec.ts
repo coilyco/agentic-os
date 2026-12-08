@@ -21,5 +21,8 @@ test("pinned seats keep the bar one row tall, and the host page sits above the m
   expect(heights.hostTop, "the host page sits above the menu").toBeLessThan(heights.menuTop);
   // The dead seats are a list on the page, not hidden off the side of the bar.
   await expect(page.getByRole("heading", { name: /^Dead/ })).toBeVisible();
+  // The install card shows once the page has waited 2s for an install prompt, so a shot
+  // taken near that mark came out with it or without it.
+  await page.waitForTimeout(2500);
   await bed.step("locked-host");
 });

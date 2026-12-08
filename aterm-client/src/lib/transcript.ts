@@ -1,5 +1,6 @@
 // A seat's transcript, read by the daemon from its harness's files (COI-3532).
 // The client only reads it. See the transcript reference in the aterm-client skill.
+import { isSend, sendTarget } from "./direction";
 import { parseShown, type Shown } from "./media";
 
 export type Level = "focus" | "default" | "verbose";
@@ -103,6 +104,28 @@ export function unwrapPasted(text: string): string {
   return text.includes("pasted_content") ? text.replace(PASTED_TAG, "").replace(/\n{3,}/g, "\n\n").trim() : text;
 }
 
+// A "!" line is recorded as user entries holding these tags, not as its words (COI-4149).
+// The daemon passes them through as prompts.
+const BASH_TAG = /<bash-(input|stdout|stderr)>([\s\S]*?)<\/bash-\1>/g;
+
+/** What a shell-mode prompt holds: the command, or its output, or both in one entry. */
+export interface Bash {
+  command?: string;
+  stdout?: string;
+  stderr?: string;
+}
+
+/** The shell-mode shape of a prompt's text, or undefined for words a person typed. */
+export function parseBash(text: string): Bash | undefined {
+  const out: Bash = {};
+  const rest = text.replace(BASH_TAG, (_all, tag: string, body: string) => {
+    if (tag === "input") out.command = body.trim();
+    else out[tag === "stdout" ? "stdout" : "stderr"] = body.replace(/\n+$/, "");
+    return "";
+  });
+  return rest.trim() === "" && (out.command !== undefined || out.stdout !== undefined || out.stderr !== undefined) ? out : undefined;
+}
+
 /** One item off the wire. Anything that is not an item is dropped. */
 export function decodeItem(raw: unknown): TranscriptItem | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -199,10 +222,24 @@ export function withoutThinking(text: string): string {
 export type Row =
   | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
   | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean }
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown };
+  | { key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean }
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; send?: { to?: string } };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
+
+/** A prompt opens a turn unless it is only a shell line's output. */
+const opensTurn = (item: TranscriptItem): boolean => {
+  const bash = item.text ? parseBash(item.text) : undefined;
+  return !bash || bash.command !== undefined;
+};
+
+/** A shell line's output as the level shows it. Focus keeps only the command. */
+function shellLines(text: string | undefined, level: Level): { shown: string[]; hidden: number } {
+  const all = level === "focus" || !text ? [] : text.split("\n");
+  const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
+  return { shown, hidden: all.length - shown.length };
+}
 
 // Focus and Default leave out a reply's `<think>` text. Verbose keeps it.
 const replyText = (item: TranscriptItem, level: Level): string => (level === "verbose" ? (item.text ?? "") : withoutThinking(item.text ?? ""));
@@ -212,11 +249,13 @@ const replyText = (item: TranscriptItem, level: Level): string => (level === "ve
 export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: ReadonlySet<string>): Row[] {
   const rows: Row[] = [];
   const lastReply = new Map<number, string>();
+  // Shell lines whose output has arrived, so a second output starts its own entry.
+  const answered = new Set<string>();
   let turn = 0;
   const base = level;
   // Another seat's message opens a turn as Kai's prompt does (COI-4091).
   items.forEach((item) => {
-    if (item.kind === "prompt" || item.kind === "peer") turn += 1;
+    if (item.kind === "peer" || (item.kind === "prompt" && opensTurn(item))) turn += 1;
     else if (item.kind === "reply" && replyText(item, base)) lastReply.set(turn, item.id);
   });
   turn = 0;
@@ -226,6 +265,30 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
       turn += 1;
       const message = peerMessage(item);
       if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}) });
+    } else if (item.kind === "prompt" && item.text && parseBash(item.text)) {
+      const bash = parseBash(item.text) as Bash;
+      const last = rows.at(-1);
+      // The output is its own entry right after the command, and reads as that command's.
+      const into = bash.command === undefined && last?.kind === "shell" && !answered.has(last.key) ? last : undefined;
+      if (bash.command !== undefined) turn += 1;
+      const shown = into && whole?.has(into.key) ? "verbose" : level;
+      const lines = shellLines(bash.stdout, shown);
+      const errors = shellLines(bash.stderr, shown);
+      const command = into?.command ?? bash.command;
+      const at = into?.at ?? item.at;
+      const row: Row = {
+        key: into?.key ?? item.id,
+        kind: "shell",
+        ...(command !== undefined ? { command } : {}),
+        lines: lines.shown,
+        errors: errors.shown,
+        hidden: lines.hidden + errors.hidden,
+        cut: item.truncated === true || into?.cut === true,
+        ...(at ? { at } : {}),
+      };
+      if (bash.stdout !== undefined || bash.stderr !== undefined) answered.add(row.key);
+      if (into) rows[rows.length - 1] = row;
+      else rows.push(row);
     } else if (item.kind === "prompt") {
       turn += 1;
       if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}) });
@@ -250,6 +313,8 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         cut: item.tool.truncated === true,
         ...(item.at ? { at: item.at } : {}),
         ...(shared ? { shown: shared } : {}),
+        // A send to another seat says where it went, once its receipt is in (COI-4168).
+        ...(isSend(item.tool) ? { send: { ...(sendTarget(item.tool) ? { to: sendTarget(item.tool) } : {}) } } : {}),
       });
     } else if (item.kind === "note" && level !== "focus" && item.text) {
       rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true });

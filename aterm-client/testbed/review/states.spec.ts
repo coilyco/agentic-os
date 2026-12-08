@@ -179,8 +179,8 @@ const STATES: State[] = [
     await expect(page.getByRole("button", { name: /^Desk, from / }).first()).toBeVisible();
   } },
   { id: "seat-search", group: G.home, name: "Search every seat", how: "The overview's search field, with two seats matching.", options: { transcript: true, transcriptSearch: true, transcriptSearchAll: true }, reach: async ({ bed, page }) => {
-    bed.mock.setTranscript(SEATS.beetle.id, [{ id: "b1", kind: "prompt", text: "Move the lighthouse backups first." }]);
-    bed.mock.setTranscript(SEATS.imp.id, [{ id: "i1", kind: "reply", text: "The lighthouse page is done.", complete: true }]);
+    bed.mock.setTranscript(SEATS.beetle.id, [{ id: "b1", kind: "prompt", text: "Move the lighthouse backups first.", at: new Date(Date.now() - 2 * 24 * 3600_000).toISOString() }]);
+    bed.mock.setTranscript(SEATS.imp.id, [{ id: "i1", kind: "reply", text: "The lighthouse page is done.", complete: true, at: new Date(Date.now() - 5 * 60_000).toISOString() }]);
     await overview(page);
     await page.getByRole("searchbox", { name: "Search every seat's transcript" }).fill("lighthouse");
     await expect(page.locator(".seat-search [role=status]")).toContainText("match");
@@ -196,12 +196,14 @@ const STATES: State[] = [
   { id: "launch-panel", group: G.home, name: "Start a seat for a role", how: "A role picked in the seat list, with its harness buttons.", reach: async ({ bed, page, phone }) => {
     await bed.openSeat(SEATS.beetle);
     if (phone) await page.getByRole("button", { name: SEATS_BUTTON }).click();
+    await page.getByRole("button", { name: "Start a seat" }).click();
     await page.locator("#tab-role-frontend-eng").click();
     await expect(page.getByRole("group", { name: "Launch on a harness" })).toBeVisible();
   } },
   { id: "launch-starting", group: G.home, name: "A seat starting", how: "Launch pressed, with the daemon slow to list the new seat.", options: { launchDelayMs: 8000 }, reach: async ({ bed, page, phone }) => {
     await bed.openSeat(SEATS.beetle);
     if (phone) await page.getByRole("button", { name: SEATS_BUTTON }).click();
+    await page.getByRole("button", { name: "Start a seat" }).click();
     await page.locator("#tab-role-frontend-eng").click();
     await page.getByRole("button", { name: "Launch on claude" }).click();
     await page.waitForTimeout(800);

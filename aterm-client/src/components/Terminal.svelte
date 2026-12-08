@@ -13,7 +13,7 @@
   import { ansiTheme, resolveColour } from "../lib/brand";
   import { theme } from "../lib/theme.svelte";
   import { openLink } from "../lib/link-notice.svelte";
-  import { boxToReport, nextTall } from "../lib/pty-size";
+  import { boxToReport, focusDue, letterboxed, nextTall } from "../lib/pty-size";
   import { detectChoice } from "../lib/choices";
   import { linkTarget, opensLink, wantsFind } from "../lib/terminal-extras";
   import { coastRows, swipeGoesTo, takeRows } from "../lib/touch-scroll";
@@ -224,9 +224,14 @@
   const contentPx = () => {
     // A timer can outlive the terminal, and an unmounted host is null.
     if (!host) return 0;
-    const style = getComputedStyle(host);
     const screen = host.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0;
-    return parseFloat(style.paddingTop) + screen + parseFloat(style.paddingBottom);
+    return padOf("paddingTop") + screen + padOf("paddingBottom");
+  };
+  // The vertical padding sits on xterm's own element, the one FitAddon subtracts. On the host
+  // it was counted into the row count, and the first row scrolled under the header.
+  const padOf = (side: "paddingTop" | "paddingBottom") => {
+    const element = host?.querySelector<HTMLElement>(".xterm");
+    return element ? parseFloat(getComputedStyle(element)[side]) || 0 : 0;
   };
   const lastTop = () => (host ? Math.max(0, contentPx() - host.clientHeight - hiddenPx()) : 0);
   const atBottom = () => !host || lastTop() - host.scrollTop < 2;
@@ -241,6 +246,8 @@
 
   // Whether text lies past either side, for the cue a phone's hidden scroll bar cannot give.
   let past = $state({ left: false, right: false });
+  // The PTY is smaller than this box, as when another client's box holds it (COI-4197).
+  let boxed = $state(false);
   // Where the visible part sits along the full width, in percent, for the thin position bar.
   let thumb = $state({ x: 0, w: 100 });
   let measuring = 0;
@@ -251,6 +258,9 @@
       measuring = 0;
       if (!host) return;
       overflows = host.scrollWidth > host.clientWidth + 2;
+      const screen = host.querySelector<HTMLElement>(".xterm-screen");
+      const next = !!term && !wrapping && !!screen && letterboxed({ width: parseFloat(getComputedStyle(host).paddingLeft) + screen.offsetWidth, height: contentPx(), cellWidth: screen.offsetWidth / Math.max(term.cols, 1), cellHeight: screen.offsetHeight / Math.max(term.rows, 1) }, host.clientWidth, host.clientHeight);
+      if (next !== boxed) boxed = next;
       const left = host.scrollLeft > 2;
       const right = host.scrollLeft + host.clientWidth < host.scrollWidth - 2;
       if (left !== past.left || right !== past.right) past = { left, right };
@@ -283,6 +293,12 @@
 
   let noteDrawn = () => {};
   let afterSize = (_follow: boolean) => {};
+  // Says the daemon a person is looking at this seat, which under `latest` makes this box the PTY's.
+  let sayLooked = () => {};
+  /** The seat's raw view came up in front of someone. An attach or a resize is not this. */
+  export function looked(): void {
+    sayLooked();
+  }
 
   function remark(): void {
     decorations.forEach((decoration) => decoration.dispose());
@@ -464,7 +480,7 @@
       wrapping
         ? [...host.querySelectorAll<HTMLElement>(".xterm-rows > div")].slice(-rows).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
         : rows * cell();
-    hiddenPx = () => (host && extra() > 0 ? tailPx(extra()) + parseFloat(getComputedStyle(host).paddingBottom) : 0);
+    hiddenPx = () => (host && extra() > 0 ? tailPx(extra()) + padOf("paddingBottom") : 0);
     // This client's capacity is what its box can hold, which is not what xterm currently is.
     const own = () => ({ rows: terminal.rows, cols: terminal.cols });
     let reported: { rows: number; cols: number } | undefined;
@@ -635,8 +651,22 @@
         watch();
       }
     };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("focus", wake);
+    // Not on attach: only a pane someone can see, a gap apart, and never from a locked client.
+    let lookedAt = -Infinity;
+    sayLooked = () => {
+      if (!alive || locked || !host || host.offsetParent === null || host.closest("[inert]")) return;
+      const now = performance.now();
+      if (!focusDue(now, lookedAt)) return;
+      lookedAt = now;
+      connection.focus?.(sessionId);
+    };
+    const comeBack = () => {
+      wake();
+      if (document.visibilityState === "visible") sayLooked();
+    };
+    document.addEventListener("visibilitychange", comeBack);
+    window.addEventListener("focus", comeBack);
+    terminal.textarea?.addEventListener("focus", sayLooked);
     const input = terminal.onData((data) => {
       if (locked) return;
       connection.input(sessionId, data);
@@ -687,8 +717,10 @@
     watch();
     return () => {
       alive = false;
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", comeBack);
+      window.removeEventListener("focus", comeBack);
+      terminal.textarea?.removeEventListener("focus", sayLooked);
+      sayLooked = () => {};
       clearTimeout(watching);
       phone.removeEventListener("change", shapeForPhone);
       handheldQuery.removeEventListener("change", onHandheld);
@@ -784,10 +816,11 @@
 </script>
 
 <div class="term-frame">
-  <div class="term-host" class:panning class:wrapping role="region" aria-label={`Terminal for ${label}`} bind:this={host}>
+  <div class="term-host" class:panning class:wrapping class:boxed role="region" aria-label={`Terminal for ${label}`} bind:this={host}>
     <p class="waiting" role="status">{waiting}</p>
     {#if waiting}<span class="waiting-vine"><Vine seed={4123} shape="sprig" growing={reasking} /></span>{/if}
   </div>
+  {#if boxed}<p class="boxnote" role="note">Sized for another screen. Typing here takes it back.</p>{/if}
   <span class="edge left" class:on={past.left} aria-hidden="true">‹</span>
   <span class="edge right" class:on={past.right} aria-hidden="true">›</span>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -823,12 +856,19 @@
 
 <style>
   .term-frame { position: relative; flex: 1 1 auto; min-height: 240px; min-width: 0; display: flex; flex-direction: column; }
-  .term-host { position: relative; flex: 1 1 auto; min-height: 0; padding: 12px 0 12px 16px; background: var(--terminal); overflow: hidden; }
+  .term-host { position: relative; flex: 1 1 auto; min-height: 0; padding: 0 0 0 16px; background: var(--terminal); overflow: hidden; }
+  .term-host :global(.xterm) { padding: 12px 0; }
+  /* xterm's own #000 viewport spans the padding too, so it takes the terminal's ground. */
+  .term-host :global(.xterm-viewport) { background-color: var(--terminal); }
   .waiting { position: absolute; z-index: 1; top: 12px; left: 16px; right: 16px; margin: 0; color: var(--muted); font-size: 13px; pointer-events: none; }
   .waiting-vine { position: absolute; z-index: 1; top: 34px; left: 16px; }
   /* The client scrolls a vertical drag itself, so the browser keeps only the sideways pan and pinch. */
   .term-host { touch-action: pan-x pinch-zoom; }
   .term-host.panning { overflow: auto; }
+  /* The PTY is smaller than this box: it stays solid at its own size and the rest is hatched, so it reads as empty. */
+  .boxnote { position: absolute; z-index: 2; right: 12px; bottom: 8px; margin: 0; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--chip-line); background: var(--surface); color: var(--text-soft); font: 12px var(--font-body); pointer-events: none; }
+  .term-host.boxed { background: repeating-linear-gradient(135deg, var(--track) 0 1px, var(--terminal) 1px 9px); }
+  .term-host.boxed :global(.xterm) { background: var(--terminal); box-shadow: -16px 0 0 var(--terminal), 1px 0 0 var(--chip-line), 0 1px 0 var(--chip-line); }
   .term-host.panning :global(.xterm) { width: max-content; }
   /* Rows fold at the box's width. Inline styles carry xterm's fixed sizes, so these override them. */
   .term-host.wrapping { overflow-x: hidden; }

@@ -14,8 +14,12 @@ export interface KeyStatus {
 export interface EnrolledKey {
   keyId: string;
   publicKey: string;
-  /** The certificate chain, leaf first, as the plugin returned it. */
+  /** The certificate chain, leaf first. Empty for a Mac key. */
   attestation: string[];
+  /** Set only by a Mac key: `macos-software` (COI-4187). */
+  attestationKind?: string;
+  /** A Mac key's proof of possession. Present exactly when the kind is. */
+  signature?: string;
 }
 
 export interface Signed {
@@ -50,13 +54,23 @@ export function parseStatus(raw: unknown): KeyStatus {
   return { enrolled: enrolled === true, keyId: str(key_id), biometric: known };
 }
 
+const MAC_KIND = "macos-software";
+
 export function parseEnrolled(raw: unknown): EnrolledKey {
-  const { key_id, public_key, attestation } = (raw ?? {}) as Record<string, unknown>;
+  const { key_id, public_key, attestation, attestation_kind, signature } = (raw ?? {}) as Record<string, unknown>;
   const keyId = str(key_id);
   const publicKey = str(public_key);
-  const chain = Array.isArray(attestation) && attestation.length > 0 && attestation.every((cert) => str(cert) !== null) ? (attestation as string[]) : null;
-  if (!keyId || !publicKey || !chain) throw new DeviceKeyError(`The ${deviceWords().device} made a key the app could not read.`);
-  return { keyId, publicKey, attestation: chain };
+  const listed = Array.isArray(attestation) && attestation.every((cert) => str(cert) !== null) ? (attestation as string[]) : null;
+  const unreadable = new DeviceKeyError(`The ${deviceWords().device} made a key the app could not read.`);
+  if (!keyId || !publicKey || !listed) throw unreadable;
+  // A Mac key has no chain and signs instead. Android keeps its chain.
+  if (attestation_kind === undefined) {
+    if (listed.length === 0) throw unreadable;
+    return { keyId, publicKey, attestation: listed };
+  }
+  const proof = str(signature);
+  if (attestation_kind !== MAC_KIND || !proof) throw unreadable;
+  return { keyId, publicKey, attestation: listed, attestationKind: MAC_KIND, signature: proof };
 }
 
 export function parseSigned(raw: unknown): Signed {

@@ -140,6 +140,10 @@ type ptySession struct {
 	parked *parkedSend
 	// inbox keeps what enqueue accepted, for a seat that reads over MCP.
 	inbox inbox
+	// mailMu orders writes of the mail file. See mail.go.
+	mailMu              sync.Mutex
+	mailFile            string
+	mailReady, mailShut bool
 	// sending is the message submit is writing. finish leaves it to submit,
 	// since a session that exited mid-write has already taken the bytes.
 	sending *pendingSend
@@ -304,6 +308,8 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 		forgotten:    make(chan struct{}),
 	}
 	s.paste, s.pasteSeen, s.degraded = info.Paste, info.PasteSeen, append([]string(nil), info.Degraded...)
+	s.mailFile = mailBeside(socket)
+	s.inbox.changed, s.mailReady = s.saveMail, !adopted
 	if adopted {
 		s.lastInput = now
 	}
@@ -516,6 +522,7 @@ func (s *ptySession) finish(code int) {
 		s.mu.Unlock()
 		s.activity, s.activityAt = "", time.Time{}
 		close(s.done)
+		s.dropMail()
 		_ = s.holder.write(frame{Type: "release"})
 		_ = s.holder.Close()
 		s.sendTo(clients, frame{Type: "exit", Session: s.name, Code: code, EndedBy: by})
@@ -533,6 +540,8 @@ func (s *ptySession) letGo() {
 	s.mu.Lock()
 	s.released = true
 	s.mu.Unlock()
+	// After released, so no delivery can start between this write and the close.
+	s.shutMail()
 	_ = s.holder.Close()
 }
 
@@ -900,6 +909,7 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	s.pending = append(s.pending, p)
 	s.mu.Unlock()
 	queued := p.snapshot()
+	// Kept before the sender hears queued. The inbox's own save carries the queue.
 	s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC()})
 	p.setState("queued", "")
 	s.nudge()
@@ -1080,6 +1090,11 @@ func (s *ptySession) holdFollowers(reason string) {
 
 func (s *ptySession) deliverNext(now time.Time) {
 	s.mu.Lock()
+	if s.released {
+		// The next daemon holds the mail now, and a write here could only fail.
+		s.mu.Unlock()
+		return
+	}
 	if s.parked != nil {
 		s.mu.Unlock()
 		s.settleParked(now)
@@ -1115,6 +1130,11 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	s.writeMu.Lock()
 	s.mu.Lock()
+	if s.released {
+		s.mu.Unlock()
+		s.writeMu.Unlock()
+		return
+	}
 	// Kai may have started typing, or a card come up, while this waited for the lock.
 	hold = s.holdReason(time.Now())
 	if hold == "" {
@@ -1130,10 +1150,18 @@ func (s *ptySession) deliverNext(now time.Time) {
 	s.sending = next
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
+	s.saveMail()
+	defer s.saveMail()
 	typed := time.Now()
 	err := s.submit(next.text, paste)
 	s.d.logf("delivery to %s: %s, took %s, result %v", s.name, trace, time.Since(typed).Round(time.Millisecond), err)
 	s.mu.Lock()
+	if s.released {
+		// A stop cut the write. The kept mail marks it, so the next daemon reports it.
+		s.mu.Unlock()
+		s.writeMu.Unlock()
+		return
+	}
 	s.sending = nil
 	if len(s.pending) > 0 && s.pending[0] == next {
 		s.pending = s.pending[1:]

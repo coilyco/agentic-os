@@ -387,7 +387,7 @@ class Journeys:
         try:
             if not self.phone:
                 self.page.get_by_role("button", name=re.compile("^View: ")).click(timeout=self.budget * 1000)
-                self.page.get_by_role("dialog", name="View").get_by_role("radio", name=re.compile(r"^Focus\b")).click(timeout=self.budget * 1000)
+                self.page.get_by_role("menu", name="View").get_by_role("menuitemradio", name=re.compile(r"^Focus\b")).click(timeout=self.budget * 1000)
             took = self.wait(lambda: "Seeded reply from Alpha." in self.page.locator(".transcript").inner_text(timeout=1000), self.budget)
         except Exception as err:  # noqa: BLE001
             self.record("read-transcript", False, None, mark, b0, why=str(err).splitlines()[0])

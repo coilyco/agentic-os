@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -54,6 +55,34 @@ type browserLink struct {
 	stop   func()
 	// note is the reason a live browser_state carries, empty for the default.
 	note string
+	// stderr is the tail of what the browser wrote to its stderr, nil for a stand-in.
+	stderr func() string
+}
+
+// stderrTailBytes bounds what a browser's stderr keeps. A hang is diagnosed from
+// the last lines, and a long-lived browser must not grow the daemon.
+const stderrTailBytes = 8 << 10
+
+// tailBuffer keeps the last stderrTailBytes written to it.
+type tailBuffer struct {
+	mu   sync.Mutex
+	data []byte
+}
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.data = append(t.data, p...)
+	if over := len(t.data) - stderrTailBytes; over > 0 {
+		t.data = append(t.data[:0], t.data[over:]...)
+	}
+	return len(p), nil
+}
+
+func (t *tailBuffer) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return string(t.data)
 }
 
 // browserLauncher starts a browser for one session.
@@ -93,6 +122,9 @@ func browserEnviron() []string {
 	}
 	return kept
 }
+
+// chromiumExtraArgs is nil in the shipped binary. The tests set it.
+var chromiumExtraArgs []string
 
 // launchChromium starts headless Chromium with CDP on a pipe pair, not a port.
 // A role profile is released on exit or failure and never deleted.
@@ -138,6 +170,18 @@ func launchChromium(dir, session string, role browserProfile) (link *browserLink
 		dropProfile()
 		return nil, err
 	}
+	// A pipe file, not a Writer: Wait would block until every renderer holding stderr
+	// exited, and a stuck helper would keep the profile claim.
+	stderrR, stderrW, err := os.Pipe()
+	if err != nil {
+		_ = toBrowserR.Close()
+		_ = toBrowserW.Close()
+		_ = fromBrowserR.Close()
+		_ = fromBrowserW.Close()
+		dropProfile()
+		return nil, err
+	}
+	tail := &tailBuffer{}
 	width, height := browserViewport()
 	args := []string{
 		"--headless=new", "--remote-debugging-pipe", "--user-data-dir=" + profile,
@@ -148,11 +192,15 @@ func launchChromium(dir, session string, role browserProfile) (link *browserLink
 	if os.Geteuid() == 0 {
 		args = append(args, "--no-sandbox")
 	}
+	args = append(args, chromiumExtraArgs...)
 	command := exec.Command(binary, append(args, "about:blank")...)
 	command.Env = browserEnviron()
 	command.ExtraFiles = []*os.File{toBrowserR, fromBrowserW}
+	command.Stderr = stderrW
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := command.Start(); err != nil {
+		_ = stderrR.Close()
+		_ = stderrW.Close()
 		_ = toBrowserR.Close()
 		_ = toBrowserW.Close()
 		_ = fromBrowserR.Close()
@@ -162,6 +210,11 @@ func launchChromium(dir, session string, role browserProfile) (link *browserLink
 	}
 	_ = toBrowserR.Close()
 	_ = fromBrowserW.Close()
+	_ = stderrW.Close()
+	go func() {
+		_, _ = io.Copy(tail, stderrR)
+		_ = stderrR.Close()
+	}()
 	pid := command.Process.Pid
 	// Written before anything else can fail, so a daemon killed outright leaves a trail.
 	if err := writeBrowserRecord(dir, browserRecord{PID: pid, Session: session, Profile: profile}); err != nil {
@@ -204,7 +257,7 @@ func launchChromium(dir, session string, role browserProfile) (link *browserLink
 			<-exited
 		}
 	}
-	return &browserLink{r: fromBrowserR, w: toBrowserW, exited: exited, stop: stop, note: role.note}, nil
+	return &browserLink{r: fromBrowserR, w: toBrowserW, exited: exited, stop: stop, note: role.note, stderr: tail.String}, nil
 }
 
 // browserProfileDir is where a session's throwaway profile lives, beside the

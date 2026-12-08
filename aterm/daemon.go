@@ -41,9 +41,11 @@ type daemon struct {
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatMu    sync.Mutex
-	pins      pinStore
-	github    *githubBroker
-	sessions  map[string]*ptySession
+	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
+	sizePolicy sizePolicy
+	pins       pinStore
+	github     *githubBroker
+	sessions   map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
 	searching searchRunner
 	// terminals are plain login shells. They sit in their own map so every walk
@@ -58,6 +60,8 @@ type daemon struct {
 	coordinators coordinatorCache
 	tokens       map[string]*ptySession
 	orphans      []*pendingSend
+	// orphanMu orders writes of the launching messages' file. See mail.go.
+	orphanMu sync.Mutex
 	// seen is what each seat last listed, name to ref, and retired when each ended name
 	// left the pool. See daemon_names.go.
 	seen       map[string]map[string]string
@@ -150,6 +154,8 @@ type daemon struct {
 	browserProbe browserProbePace
 	logf         func(string, ...any)
 	refused      refusalLog
+	// recoverShadow asks aos what a lost seat's shadow left behind. Nil in tests.
+	recoverShadow func(old, successor, harness string) (string, error)
 	// finishShadow collects an ended session's native shadow. Nil in tests.
 	finishShadow func(pid int)
 
@@ -248,6 +254,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
+	// PtySize is whose box a session's PTY takes, empty for latest.
+	PtySize sizePolicy
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -306,6 +314,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.ledgerDir = ledgerDir()
 	if ledgerGuard == nil {
 		d.finishShadow = shadowReleaser(logf)
+		d.recoverShadow = shadowRecovery
 	}
 	d.loadRetired(time.Now())
 	pruneLedger(d.ledgerDir, time.Now())
@@ -340,6 +349,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.sweepDead()
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
+	if d.finishShadow != nil {
+		go d.watchShadows(contextDone, snapshotEvery(logf), shadowSnapshot)
+	}
 	d.sweepImages()
 	d.restoreMedia(time.Now())
 	go d.watchEndedMedia(contextDone, endedMediaSweep)
@@ -369,6 +381,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.clientDir = options.ClientDir
 	d.placement = options.Placement
 	d.seatLimit = options.SeatLimit
+	d.sizePolicy = options.PtySize
 	d.discovery.port = func() string { return options.TailnetPort }
 	d.discovery.peerPorts = options.PeerPorts
 	treehouseCtx, stopTreehouse := context.WithCancel(context.Background())
@@ -479,6 +492,7 @@ func (d *daemon) adoptHolders() {
 		d.restoreGateways(s)
 		d.logf("adopted %s as pid %d", s.name, s.pid)
 	}
+	d.restoreMail()
 	d.pushSessions()
 }
 
@@ -580,7 +594,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -741,7 +755,14 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		s.touch(cl.c)
 		return s.typeInput(message.Data)
+	case "focus":
+		// A client says a person is looking at this seat, so under latest its box counts.
+		if s := cl.attached[message.Session]; s != nil && d.mayResize(cl) {
+			s.touch(cl.c)
+		}
+		return nil
 	case "image_upload":
 		return d.uploadImage(cl, message)
 	case "image_thumb":
@@ -827,7 +848,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit})
 	case "launch":
 		if cl.web {
-			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as Kai, use `treehouse send --launch`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as the operator, use `treehouse send --launch`"); err != nil {
 				return err
 			}
 		}
@@ -996,9 +1017,15 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 		return nil, withExit(exitUsage, fmt.Errorf(
 			"session %s is already running as pid %d, so this launch would take its name", name, earlier.pid))
 	}
+	// Read before the spawn, whose record may replace the predecessor's.
+	brief := d.restartBrief(message, time.Now())
 	s, err := startPTYSession(d, name, message)
 	if err != nil {
 		return nil, err
+	}
+	// Queued before the name is reachable, so it is the seat's first input.
+	if brief != "" {
+		tellSender(s, brief)
 	}
 	d.mu.Lock()
 	d.sessions[name] = s
@@ -1024,6 +1051,9 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 	for _, orphan := range adopted {
 		d.noteSeenOne(orphan.sender, s)
 		s.enqueue(orphan)
+	}
+	if len(adopted) > 0 {
+		d.saveOrphans()
 	}
 	if s.role == feedbackRole {
 		go func() {
@@ -1210,6 +1240,7 @@ func (d *daemon) send(c *conn, message frame) error {
 		d.mu.Lock()
 		d.orphans = append(d.orphans, pending)
 		d.mu.Unlock()
+		d.saveOrphans()
 		go d.reportSent(c, message.ID, pending, message.Wait)
 		return nil
 	}
@@ -1233,6 +1264,7 @@ func (d *daemon) send(c *conn, message frame) error {
 		d.mu.Lock()
 		d.orphans = append(d.orphans, pending)
 		d.mu.Unlock()
+		d.saveOrphans()
 	default:
 		return withExit(exitOffRoster, fmt.Errorf("no live session answers to %q. Live: %s",
 			message.Target, d.liveNames()))
@@ -1343,7 +1375,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	caller := d.byToken(message.Token)
 	switch {
 	case caller != nil && !clearRoles[caller.role]:
-		return withExit(exitUsage, fmt.Errorf("the %s role may not clear a session, only Kai and the director do", caller.role))
+		return withExit(exitUsage, fmt.Errorf("the %s role may not clear a session, only the operator and the director do", caller.role))
 	case caller == nil && d.clientDescendsFrom(cl, d.sessionRoots()):
 		return withExit(exitUsage, errors.New("a process inside a session must present its session token to clear another"))
 	case caller == s:
@@ -1368,7 +1400,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	case !message.Force && view.State != stateIdle:
 		return withExit(exitUsage, fmt.Errorf("%s is %s, so it stays unless forced", s.name, view.State))
 	}
-	by := "Kai's client"
+	by := "the operator's client"
 	if caller != nil {
 		by = caller.name
 	}
@@ -1447,6 +1479,9 @@ func (d *daemon) expireOrphans(now time.Time) {
 	}
 	d.orphans = kept
 	d.mu.Unlock()
+	if len(expired) > 0 {
+		d.saveOrphans()
+	}
 	for _, orphan := range expired {
 		orphan.setState("failed", fmt.Sprintf("no %s session opened within %s", orphan.target, launchWait))
 	}

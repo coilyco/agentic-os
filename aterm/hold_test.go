@@ -112,14 +112,23 @@ func (r *holdRig) startDaemon() {
 		r.t.Fatalf("start daemon: %v", err)
 	}
 	r.daemon = command
+	r.awaitDaemon("unix", r.socket)
+	// The daemon opens its websocket after its unix socket, so each is waited on.
+	if r.websocket != "" {
+		r.awaitDaemon("tcp", r.websocket)
+	}
+}
+
+func (r *holdRig) awaitDaemon(network, address string) {
+	r.t.Helper()
 	for waited := 0; waited < 200; waited++ {
-		if raw, err := net.Dial("unix", r.socket); err == nil {
+		if raw, err := net.Dial(network, address); err == nil {
 			_ = raw.Close()
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	r.t.Fatalf("daemon never answered:\n%s", r.log.String())
+	r.t.Fatalf("daemon never answered on %s:\n%s", address, r.log.String())
 }
 
 func (r *holdRig) killDaemon(signal syscall.Signal) {
