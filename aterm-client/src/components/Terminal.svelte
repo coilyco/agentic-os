@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { FitAddon } from "@xterm/addon-fit";
   import { SearchAddon } from "@xterm/addon-search";
   import { WebLinksAddon } from "@xterm/addon-web-links";
   import { Terminal, type IDisposable } from "@xterm/xterm";
@@ -10,6 +9,7 @@
   import { envelopeRows } from "../lib/messages";
   import { harnessBox } from "../lib/harness";
   import { NO_BOX, steadyBox } from "../lib/box-rows";
+  import { SteadyFit } from "../lib/steady-fit";
   import { ansiTheme, resolveColour } from "../lib/brand";
   import { theme } from "../lib/theme.svelte";
   import { openLink } from "../lib/link-notice.svelte";
@@ -332,7 +332,7 @@
     terminal.parser.registerCsiHandler({ final: "c" }, swallow);
     terminal.parser.registerCsiHandler({ prefix: ">", final: "c" }, swallow);
     for (const color of [10, 11, 12]) terminal.parser.registerOscHandler(color, (data) => data.includes("?"));
-    const fit = new FitAddon();
+    const fit = new SteadyFit();
     terminal.loadAddon(fit);
     const searching = new SearchAddon();
     terminal.loadAddon(searching);

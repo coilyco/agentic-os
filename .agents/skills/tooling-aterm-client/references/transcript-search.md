@@ -37,7 +37,7 @@
 
 ## The client
 
-* **Opening it** - on a desktop, Cmd+F, Ctrl+F, Ctrl+Shift+F, or the Find button in the seat's header, while a transcript view shows. A phone has a search button at the bottom right of the transcript, clear of the screen's Wrap and Aa corner. In a raw view, Find stays the terminal's own find.
+* **Opening it** - on a desktop, Cmd+F, Ctrl+F, Ctrl+Shift+F, or the Find button in the seat's header, while a transcript view shows. A phone has a search button at the bottom right of the transcript, clear of the screen's Wrap and Aa corner. The transcript ends in room for it, and for the host-silent hourglass, so the newest entry is never under either (COI-3967). In a raw view, Find stays the terminal's own find.
 * **The bar** - a field, a count such as `3 of 12`, Older and Newer buttons, and Close. It searches 300ms after typing stops. Enter steps to an older match, Shift+Enter to a newer one, and both wrap. Escape closes it and clears the marks.
 * **Where it starts** - the newest match, since the view sits at the newest line, so the count reads from there.
 * **A jump** - a match not held reads its page by `before`, which stops following the newest line, as reading far back does, until Jump to latest. The match is scrolled to the middle of the view and draws whole, as Verbose would, so a reply Focus leaves out or a line deep in a tool's output still shows.
