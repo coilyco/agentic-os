@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deviceWords } from "../lib/device-words";
   import { app, cancelSignIn, refreshMachines, signIn, signInThroughBrowser, signOut, signUp } from "../lib/app.svelte";
   import { passkeySupport } from "../lib/passkey";
 
@@ -37,9 +38,9 @@
     {:else}
       <h2 id="account-title">Sign in to see your machines</h2>
       {#if hop}
-        <p>Machines register to your account, so signing in lists them here. This opens the accounts page in your browser, where you verify with a fingerprint, a face, or a PIN. Come back here when it finishes.</p>
+        <p>Machines register to your account, so signing in lists them here. This opens the accounts page in your browser, where you verify with {deviceWords().verifies}. Come back here when it finishes.</p>
       {:else}
-        <p>Machines register to your account, so signing in lists them here. This device asks you to verify with a fingerprint, a face, or a PIN.</p>
+        <p>Machines register to your account, so signing in lists them here. This device asks you to verify with {deviceWords().verifies}.</p>
       {/if}
       {#if unsupported}
         <p class="alert" role="status">{unsupported}</p>
