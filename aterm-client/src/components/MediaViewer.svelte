@@ -254,8 +254,8 @@
   .card { max-width: 32rem; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: grid; gap: 8px; }
   .card p, .status { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); overflow-wrap: anywhere; }
   footer { flex: none; display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
-  footer button { flex: 1 1 0; min-width: 0; }
   button { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
+  footer button { flex: 1 1 0; min-width: max-content; padding: 0 6px; }
   button:disabled { opacity: 0.4; }
   button:focus-visible, video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .viewer[data-docked="true"] { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; background: transparent; padding: 0; }
