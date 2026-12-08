@@ -1,5 +1,6 @@
 // The browser half of the passkey ceremony: the daemon's WebAuthn JSON in, the
 // browser's credential back out as JSON. The relying party is the daemon's to name.
+import { deviceWords } from "./device-words";
 
 /** The daemon spends an enrollment code when it begins, so a later failure loses it. */
 export const CODE_SPENT = "That code is used up. Run `aterm passkey enroll` again for a new one.";
@@ -91,7 +92,7 @@ export function passkeyFailure(error: unknown, rpId?: string): string {
   const name = error instanceof DOMException || error instanceof Error ? error.name : "";
   switch (name) {
     case "NotAllowedError":
-      return "The passkey prompt was closed or timed out, or this device has nothing that can verify you, such as a fingerprint, a face or a PIN.";
+      return `The passkey prompt was closed or timed out, or this device has nothing that can verify you, such as ${deviceWords().verifies}.`;
     case "AbortError":
       return "The passkey prompt was cancelled.";
     case "InvalidStateError":

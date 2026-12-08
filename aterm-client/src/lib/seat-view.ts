@@ -56,6 +56,11 @@ function read(): [string, SeatView][] {
   }
 }
 
+/** The seat has a view picked for it on this device, rather than the default. */
+export function viewPicked(session: string): boolean {
+  return read().some(([name]) => name === session);
+}
+
 export function loadView(session: string, phone: boolean): SeatView {
   return read().find(([name]) => name === session)?.[1] ?? defaultView(phone);
 }

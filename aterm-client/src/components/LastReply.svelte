@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { pinnedLine, replyAge, replyKey } from "../lib/last-reply";
   import { parseLine } from "../lib/markdown";
@@ -6,6 +7,7 @@
   import type { HostConnection, Session } from "../lib/protocol";
   import InlineText from "./InlineText.svelte";
   import Markdown from "./Markdown.svelte";
+  import Vine from "./Vine.svelte";
 
   let { session, connection, hidden = false }: { session: Session; connection: HostConnection; hidden?: boolean } = $props();
 
@@ -69,7 +71,7 @@
 {/if}
 
 {#if open}
-  <div class="sheet" role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
+  <div class="sheet" use:backCloses={() => void hide()} role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
     <header>
       <h2>Last reply{#if age}<span class="age">{age}</span>{/if}</h2>
       <button type="button" class="close" bind:this={close} onclick={() => void hide()}>Close</button>
@@ -83,6 +85,7 @@
       {:else}
         <p class="text first"><InlineText nodes={parseLine(line)} /></p>
         <p class="note" role="status">{failed ? "The host would not send the whole reply, so only its first line shows." : connection.lastReplies ? "Loading the whole reply." : "This host sends only the first line of a reply."}</p>
+        {#if !failed && connection.lastReplies}<Vine seed={4121} shape="sprig" growing />{/if}
       {/if}
       {#if linkNote}<p class="note" role="status">{linkNote}</p>{/if}
     </div>

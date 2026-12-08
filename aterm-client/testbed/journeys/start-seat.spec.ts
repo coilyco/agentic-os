@@ -7,6 +7,8 @@ const SEATS_BUTTON = /Seats, starting a seat, hosts and settings/;
 async function toStartPanel(bed: Parameters<Parameters<typeof test>[2]>[0]["bed"], phone: boolean) {
   await bed.openSeat(SEATS.beetle);
   if (phone) await bed.page.getByRole("button", { name: SEATS_BUTTON }).click();
+  // With a seat open the roles fold to one row (COI-4154).
+  await bed.page.getByRole("button", { name: "Start a seat" }).click();
   await bed.page.locator("#tab-role-frontend-eng").click();
   await expect(bed.page.getByRole("group", { name: "Launch on a harness" })).toBeVisible();
 }
@@ -24,6 +26,16 @@ test("start a seat", async ({ bed }, info) => {
   await expect(bed.page.locator(".xterm-rows")).toBeVisible();
   // Not compared: the Linux baseline needs the CI workflow run with update on.
   await bed.step("opened", { compare: false });
+});
+
+// COI-4101: no host picked. The bed's one daemon is the host placement picks.
+test("start a seat on any host, and the seat names the host it landed on", async ({ bed }, info) => {
+  await toStartPanel(bed, kindOf(info) === "phone");
+  await bed.page.getByRole("button", { name: "Start on claude, any host" }).click();
+  await expect.poll(() => bed.mock.launches).toEqual([{ role: "frontend-eng", seat: "claude" }]);
+  await expect(newSeatHeading(bed)).toBeAttached();
+  await expect(bed.page.getByRole("status").filter({ hasText: /^Started frontend-eng on .+\.$/ })).toBeVisible();
+  await bed.step("placed", { compare: false });
 });
 
 test.describe("a slow roster", () => {

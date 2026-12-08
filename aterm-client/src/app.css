@@ -78,6 +78,12 @@
   color-scheme: dark;
 }
 
+/* A held screen upright gets a floor above its first row, since a tab or a phone with no
+   cutout reports no inset (COI-4138). A phone on its side keeps its rows (COI-3371). */
+@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 720px) {
+  :root { --top-clear: max(calc(var(--safe-top) + var(--stamp-row)), 16px); }
+}
+
 /* The same roles on paper (COI-3554). lib/theme.ts sets it on <html>. The plate is the
    icon's tile, so it keeps the brown. */
 :root[data-theme="light"] {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { app, reloadable, reloadSeatNow } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
 
@@ -11,7 +12,7 @@
 
 {#if asking && offered}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <span class="ask" role="group" aria-label={`Reload ${session.identity}?`} onkeydown={(event) => event.key === "Escape" && (asking = false)}>
+  <span class="ask" role="group" use:backCloses={() => (asking = false)} aria-label={`Reload ${session.identity}?`} onkeydown={(event) => event.key === "Escape" && (asking = false)}>
     <span class="words">Restart {session.identity} on this conversation, so it reads its connectors again?</span>
     <button type="button" class="yes" onclick={() => ((asking = false), reloadSeatNow(session))}>Reload</button>
     <button type="button" onclick={() => (asking = false)}>Keep</button>

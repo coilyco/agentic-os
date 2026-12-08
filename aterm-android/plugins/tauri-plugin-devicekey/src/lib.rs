@@ -7,9 +7,13 @@ use tauri::{
 };
 
 mod commands;
+#[cfg(target_os = "macos")]
+mod core;
 #[cfg(desktop)]
 mod desktop;
 mod error;
+#[cfg(target_os = "macos")]
+mod mac;
 #[cfg(mobile)]
 mod mobile;
 mod models;

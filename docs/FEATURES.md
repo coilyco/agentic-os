@@ -5,14 +5,14 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse`, once `aterm`, opens a seat in kitty, with a macOS `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside a seat. A [host daemon](aterm-daemon.md) keeps seats across restarts, routes `treehouse send`. A [web client and Android app](../aterm-android/README.md) attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM to a closed client. Mac and Linux.
-- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` drives the real Treehouse app on one locked emulator, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
-- [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a composer mic, and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, with a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside a seat. A [host daemon](aterm-daemon.md) keeps seats over restarts, routes `treehouse send`. A [web client and Android app](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM to a closed client. Mac and Linux.
+- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` drives the real app on one locked emulator, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
+- [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a mic and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - one stable certificate, so privacy grants survive upgrades.
-- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - a Tauri app around the treehouse client, via `just treehouse-mac-*`.
-- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands a client a file, `treehouse page` publishes a page, or [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md) on a durable host.
-- [treehouse client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys against a mock daemon.
-- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for a frontend-eng seat.
+- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - the client in Tauri, via `just treehouse-mac-*`.
+- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, or [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md) on a durable host.
+- [treehouse client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys on a mock daemon.
+- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for frontend-eng.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
 - [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition
@@ -20,11 +20,11 @@ Major shipped capabilities, not files.
   [settings guardrails](native-claude-credentials.md).
 - [Native agent workspaces](native-agent-workspaces.md) - role-scoped worktrees,
   leases, cleanup, the `aos` temp namespace, and standalone launches.
-  [Shadow lifecycle](native-shadow.md) verbs list, release, and reap them.
+  [Shadow lifecycle](native-shadow.md) verbs reap and [recover](../.agents/skills/tooling-aterm-client/references/dead-seats.md) them.
 - [Fail-closed launch provenance](native-session-start.md) - native startup
   fetches each policy source, verifies the digest Agent Compose sealed into the
   repository plan, regenerates once on a mismatch, and stops before any worktree
-  exists when that cannot converge.
+  exists otherwise.
 - [Toolchain update gate](native-session-start.md) - startup blocks daily on a
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
@@ -44,7 +44,7 @@ Major shipped capabilities, not files.
 - [Guarded helm releases](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned upgrade, install, and rollback with release destruction unexposed.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
-- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, then the rest, and fails on anything left behind.
+- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, kept as a record, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
 - [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
@@ -69,7 +69,7 @@ Major shipped capabilities, not files.
 - [Catalog caps reference](catalog-caps-reference.md) - generated numeric caps for validators.
 - [TLS trust-store fallback](../.agents/skills/tooling-aosguard/references/tls-trust-store.md) -
   operator verbs and repo modules load a system CA bundle when the interpreter
-  ships without one, instead of failing every HTTPS call closed.
+  ships without one.
   Verification is never weakened.
 - [Narrative guides shelf](documentation-bands.md) - `guides/*.md` as a second
   structural documentation type beside `docs/*.md`, with its own roomier size

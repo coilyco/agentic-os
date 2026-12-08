@@ -1,0 +1,39 @@
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /path/to/project · /rc
+
+
+❯ Use the AskUserQuestion tool exactly once with one question. Header: Send in blip. Question: How should Send behave
+  while a blip is in flight? Three options, single select, each with a preview field holding a 4-line monospace sketch
+  of the button states: Hold, then send (Recommended); Keep refusing, quieter; Disable Send briefly. Then stop.
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Send in blip
+
+How should Send behave while a blip is in flight?
+
+❯ 1. Hold, then send              ┌─────────────────────────────────────────────┐
+    (Recommended)                 │ [ Send ]  idle                              │
+  2. Keep refusing, quieter       │ [ Send ]  blip in flight -> held            │
+  3. Disable Send briefly         │ [ Sending... ]  after blip completes        │
+                                  │ [ Send ]  done, ready again                 │
+                                  └─────────────────────────────────────────────┘
+
+                                  Notes: Add notes on this design…
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Chat about this
+
+ctrl+g to edit in VS Code · Esc to cancel

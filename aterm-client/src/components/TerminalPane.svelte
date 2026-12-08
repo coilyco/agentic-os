@@ -6,6 +6,7 @@
   import { clearsLine } from "../lib/staged";
   import type { Session } from "../lib/protocol";
   import { exitText, paneState, paneText, shouldOpen, terminalFor } from "../lib/terminals";
+  import Vine from "./Vine.svelte";
 
   let { session, accent }: { session: Session; accent: string } = $props();
 
@@ -129,6 +130,7 @@
     <div class="empty" role={view.kind === "refused" ? "alert" : "status"} aria-busy={view.kind === "opening" || view.kind === "waiting"}>
       <h2>{text.title}</h2>
       <p>{text.body}</p>
+      {#if view.kind === "opening" || view.kind === "waiting"}<Vine seed={4113} shape="sprig" growing />{/if}
       {#if view.kind === "ready" || view.kind === "closed"}
         <button type="button" bind:this={primary} onclick={reopen}>Open terminal</button>
       {:else if view.kind === "refused"}

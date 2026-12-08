@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { app } from "../lib/app.svelte";
   import { kindWords, timeLeft } from "../lib/approvals";
   import { answerApproval, approvals, currentApproval, putOff, refreshApprovals } from "../lib/approvals.svelte";
+  import { deviceWords } from "../lib/device-words";
 
   // A seat asked for a guarded action, and only Kai's key answers it (COI-3960). It comes up
   // full screen and focused, over everything, until it is answered, put off, or expires.
@@ -73,14 +75,14 @@
 {#if shown}
   {@const busy = approvals.busy === shown.id}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="approval" role="alertdialog" aria-modal="true" aria-labelledby="approval-title" aria-describedby="approval-what" tabindex="-1" bind:this={root} onkeydown={key}>
+  <div class="approval" use:backCloses={() => !approvals.busy && putOff(shown.id)} role="alertdialog" aria-modal="true" aria-labelledby="approval-title" aria-describedby="approval-what" tabindex="-1" bind:this={root} onkeydown={key}>
     <div class="card">
       <p class="eyebrow">{shown.host}{waiting > 1 ? ` // 1 of ${waiting} waiting` : ""}</p>
       <h1 id="approval-title" tabindex="-1" bind:this={heading}>Approve {kindWords(shown.kind)}?</h1>
       <p id="approval-what" class="what">{shown.what}</p>
       <p class="who">Asked by <strong>{shown.asker}</strong>. <span class="left">{timeLeft(shown.expires, now)}</span></p>
       {#if approvals.error}<p class="error" role="alert">{approvals.error}</p>{/if}
-      {#if busy}<p class="status" role="status">Waiting for your fingerprint or passkey.</p>{/if}
+      {#if busy}<p class="status" role="status">{deviceWords().approving}</p>{/if}
       <div class="actions">
         <button type="button" class="button deny" disabled={busy} onclick={() => answerApproval(shown.id, false)}>Deny</button>
         <button type="button" class="button primary" disabled={busy} onclick={() => answerApproval(shown.id, true)}>Approve</button>

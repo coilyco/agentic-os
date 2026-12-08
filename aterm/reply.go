@@ -107,8 +107,9 @@ func homeOf(env []string) string {
 	return home
 }
 
-// realHome is the user's home from the password database, not $HOME.
-func realHome() string {
+// realHome is the user's home from the password database, not $HOME. A variable so
+// the tests can answer with a throwaway one.
+var realHome = func() string {
 	if current, err := user.Current(); err == nil && current.HomeDir != "" {
 		return current.HomeDir
 	}

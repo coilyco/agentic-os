@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -238,11 +239,15 @@ type testClient struct {
 
 func dialTest(t *testing.T) *testClient {
 	t.Helper()
-	c, err := dialDaemon(false)
+	raw, err := net.Dial("unix", daemonSocket())
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
+	c := newConn(drainedConn(raw))
 	t.Cleanup(func() { _ = c.Close() })
+	if err := c.greet(); err != nil {
+		t.Fatalf("greet: %v", err)
+	}
 	return &testClient{t: t, c: c}
 }
 

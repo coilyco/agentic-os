@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -31,6 +32,7 @@ type mcpBackend struct {
 	status     func(target string, lines int) (sessionStatus, error)
 	clear      func(target string, force bool) (string, string, error)
 	close      func(target string, force bool) (string, int, error)
+	closeSelf  func(force bool) (string, error)
 	stage      func(command, note string) (stageResult, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
@@ -54,6 +56,7 @@ var liveBackend = mcpBackend{
 	status:      sessionStatusOf,
 	clear:       clearTarget,
 	close:       closeSession,
+	closeSelf:   closeSelf,
 	stage:       stageCommand,
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
@@ -108,12 +111,13 @@ type sessionStatusInput struct {
 
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
-	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. Kai's draft and her typing still hold it"`
+	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
 }
 
 type closeSessionInput struct {
-	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
-	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. Kai's draft, her typing and undelivered messages still hold it"`
+	To    string `json:"to,omitempty" jsonschema:"session name from list_agents, or role, identity, or harness. Omit it with self"`
+	Self  bool   `json:"self,omitempty" jsonschema:"end your own session, found from your session token and never from a name"`
+	Force bool   `json:"force,omitempty" jsonschema:"close even while it holds unpushed work. The operator's draft, their typing and undelivered messages still hold it"`
 }
 
 type addArtifactInput struct {
@@ -289,7 +293,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"stamped by the daemon), `text` (the stamped line, typed into your session too unless it is a receipt), " +
 			"and when it was received. Returns the unread ones, oldest first, and " +
 			"marks them read, so a second call returns only what arrived since. `all` also returns the ones " +
-			"already read. It holds the last 200 and empties when the daemon restarts.",
+			"already read. It holds the last 200, kept over a daemon restart.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input readMessagesInput) (*mcp.CallToolResult, any, error) {
 		messages, err := backend.inbox(input.All)
 		if err != nil {
@@ -302,7 +306,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "session_status",
 		Description: "Read another live agent session without typing into it: its state (starting, prompt, " +
 			"busy, idle), whether it sits on a permission or choice prompt and the prompt text, seconds since " +
-			"it last wrote and since anyone typed, whether Kai has a draft, and the last rows of its screen. " +
+			"it last wrote and since anyone typed, whether the operator has a draft, and the last rows of its screen. " +
 			"`to` resolves as in send_message. Use it to tell a seat waiting on Kai from one still working.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sessionStatusInput) (*mcp.CallToolResult, any, error) {
 		status, err := backend.status(input.To, input.Lines)
@@ -317,7 +321,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Start another live agent session over by typing its harness's clear command, which " +
 			"discards its context. Only the director role may call it. `to` resolves as in send_message. " +
 			"It refuses your own session, a session on a permission or choice prompt, and unless force is " +
-			"set one that is busy, holds Kai's unsent draft, or has undelivered messages. Like close_session it " +
+			"set one that is busy, holds the operator's unsent draft, or has undelivered messages. Like close_session it " +
 			"refuses a name you did not list or that was reassigned, and takes `name@ref`.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input clearSessionInput) (*mcp.CallToolResult, any, error) {
 		name, command, err := backend.clear(input.To, input.Force)
@@ -329,12 +333,26 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "close_session",
-		Description: "End another live agent session and drop it from the daemon, which closing its window does not. " +
-			"`to` resolves as in send_message, and a target matching several sessions refuses. It will not " +
-			"close your own session or one you run inside, and one holding Kai's unsent draft or undelivered " +
-			"messages stays open unless force is set. Names are reused, so list_agents first: a name you did not " +
-			"list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
+		Description: "End a live agent session and drop it from the daemon, which closing its window does not. " +
+			"`to` resolves as in send_message, and a target matching several sessions refuses. Set self, with no " +
+			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
+			"named `to` never reaches your own session. The operator's unsent draft, their typing and undelivered messages " +
+			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
+			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input closeSessionInput) (*mcp.CallToolResult, any, error) {
+		if input.Self {
+			if input.To != "" {
+				return nil, nil, errors.New("give either self or to, not both")
+			}
+			name, err := backend.closeSelf(input.Force)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(fmt.Sprintf("closing %s", name), false)
+		}
+		if input.To == "" {
+			return nil, nil, errors.New("close_session needs to, or self to end your own session")
+		}
 		name, code, err := backend.close(input.To, input.Force)
 		if err != nil {
 			return nil, nil, err

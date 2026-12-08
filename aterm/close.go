@@ -15,24 +15,29 @@ func newCloseCommand() *cli.Command {
 		Name:          "close",
 		ShellComplete: completeSessionName,
 		Usage:         "end a live session and drop it, which closing its window does not",
-		ArgsUsage:     "<role|identity|seat|session|self>",
+		ArgsUsage:     "<role|identity|seat|session|self> | --self",
 		Description: "Targets resolve as `treehouse send`'s do, and one that matches several sessions\n" +
 			"refuses. An idle claude gets its own /exit first, then SIGTERM, then SIGKILL after\n" +
-			"a grace period. A session holding Kai's unsent draft, her typing in the last 30s, or\n" +
+			"a grace period. A session holding the operator's unsent draft, their typing in the last 30s, or\n" +
 			"undelivered messages stays open, --force or not. --force overrides unpushed work only.\n" +
 			"A seat closes a name only after listing it, since names are reused.\n" +
 			"Use `name@ref`, the ref from `treehouse agents`, to name one session exactly.\n" +
-			"`self` ends the caller's own session, found from its session token and never from a\n" +
+			"`self`, or --self with no target, ends the caller's own session, found from its session token and never from a\n" +
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
 			"`self` is reserved, so `self@ref` is how a session actually named self is closed.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding Kai's draft"},
+			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding the operator's draft"},
+			&cli.BoolFlag{Name: "self", Usage: "end the caller's own session, the same as the `self` target"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse close needs one target. `treehouse agents` lists them"))
+			self := cmd.Bool("self")
+			if self && cmd.Args().Len() > 0 {
+				return withExit(exitUsage, fmt.Errorf("treehouse close takes --self or a target, not both"))
 			}
-			if cmd.Args().First() == closeSelfTarget {
+			if !self && cmd.Args().Len() != 1 {
+				return withExit(exitUsage, fmt.Errorf("treehouse close needs one target, or --self to end this seat. `treehouse agents` lists them"))
+			}
+			if self || cmd.Args().First() == closeSelfTarget {
 				name, err := closeSelf(cmd.Bool("force"))
 				if err != nil {
 					return err
@@ -56,8 +61,8 @@ func closeSession(target string, force bool) (string, int, error) {
 	return closeRequest(closeFeature, frame{Target: target, Force: force})
 }
 
-// closeSelfTarget is the CLI word for the caller's own session. The MCP tool never
-// sends it, so close_session still refuses the caller's own session.
+// closeSelfTarget is the CLI word for the caller's own session. close_session takes
+// self instead, so a name typed as `to` never reaches the caller's own session.
 const closeSelfTarget = "self"
 
 // closeSelf ends the caller's own session. The daemon resolves it from the token

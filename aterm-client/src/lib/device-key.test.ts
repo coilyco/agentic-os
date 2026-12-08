@@ -42,6 +42,24 @@ describe("the attestation", () => {
   });
 });
 
+describe("a Mac key's enrollment", () => {
+  const mac = { key_id: "k", public_key: "p", attestation: [], attestation_kind: "macos-software", signature: "SIG" };
+
+  it("has an empty chain and a signature, and forwards the kind", () => {
+    expect(parseEnrolled(mac)).toEqual({ keyId: "k", publicKey: "p", attestation: [], attestationKind: "macos-software", signature: "SIG" });
+  });
+
+  it("is refused without its signature, or under a kind the app does not know", () => {
+    expect(() => parseEnrolled({ ...mac, signature: "" })).toThrow(DeviceKeyError);
+    expect(() => parseEnrolled({ ...mac, signature: undefined })).toThrow(DeviceKeyError);
+    expect(() => parseEnrolled({ ...mac, attestation_kind: "other" })).toThrow(DeviceKeyError);
+  });
+
+  it("never lets an empty chain through without the kind", () => {
+    expect(() => parseEnrolled({ ...mac, attestation_kind: undefined })).toThrow(DeviceKeyError);
+  });
+});
+
 describe("the plugin calls", () => {
   it("name the command, and pass the challenge and the prompt the plugin signs", async () => {
     const invoke = vi.fn().mockResolvedValueOnce({ enrolled: false, key_id: null, biometric: "ready" }).mockResolvedValueOnce({ key_id: "k", public_key: "p", attestation: ["a"] }).mockResolvedValueOnce({ key_id: "k", signature: "s" });
@@ -62,7 +80,7 @@ describe("the plugin calls", () => {
 
 describe("the words for a phone that cannot ask", () => {
   it("name each state differently, and say nothing when the phone is ready", () => {
-    const words = (["none_enrolled", "unsupported", "invalidated"] as const).map(biometricNotice);
+    const words = (["none_enrolled", "unsupported", "invalidated"] as const).map((biometric) => biometricNotice(biometric));
     expect(new Set(words).size).toBe(3);
     expect(biometricNotice("ready")).toBeNull();
     expect(deviceKeyFailure({ code: "invalidated" })).toBe(biometricNotice("invalidated"));

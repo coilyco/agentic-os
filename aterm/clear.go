@@ -14,13 +14,13 @@ func newClearCommand() *cli.Command {
 	return &cli.Command{
 		Name:          "clear",
 		ShellComplete: completeSessionName,
-		Usage:         "start a live session over by typing its harness's clear command, for Kai and the director",
+		Usage:         "start a live session over by typing its harness's clear command, for the operator and the director",
 		ArgsUsage:     "<role|identity|seat|session>",
 		Description: "Targets resolve as `treehouse close`'s do. The command is typed unstamped, so it lands as\n" +
 			"input rather than text. It refuses an idle session's opposite: one on a prompt always,\n" +
-			"one holding Kai's draft or recent typing always, and one busy or with undelivered\n" +
+			"one holding the operator's draft or their recent typing always, and one busy or with undelivered\n" +
 			"messages unless --force. It never\n" +
-			"clears the caller's own session, and only the director role or Kai's client may ask.",
+			"clears the caller's own session, and only the director role or the operator's client may ask.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "force", Usage: "clear even a busy session, or one holding undelivered messages"},
 		},

@@ -13,6 +13,7 @@
   import ConnectionCheck from "../components/ConnectionCheck.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
   import HostName from "../components/HostName.svelte";
+  import Vine from "../components/Vine.svelte";
 
   const host = $derived(selectedHost());
   // A machine the broker lists as offline is not a fault, and has its own words when picked.
@@ -84,6 +85,7 @@
   {:else if host.status.kind === "checking"}
     <h1>Checking {host.label}</h1>
     <p class="lede" role="status">Asking the daemon at <code>{host.address}</code> whether it is up.</p>
+    <Vine seed={4105} shape="sprig" growing width={160} />
   {:else if host.brokered && host.status.kind === "unreachable"}
     <h1>{host.label} is offline</h1>
     {#key host.id}<HostName {host} />{/key}

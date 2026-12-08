@@ -3,6 +3,7 @@
   import { app, openPage, viewsFor } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import type { Session } from "../lib/protocol";
+  import Vine from "./Vine.svelte";
 
   let { session, focus = null }: { session: Session; focus?: { id: string; n: number } | null } = $props();
   const views = $derived(viewsFor(session.id));
@@ -54,6 +55,7 @@
   {:else}
     {#await appView}
       <p class="empty" role="status">Opening the view.</p>
+      <Vine seed={4114} shape="sprig" growing />
     {:then { default: AppView }}
       {#each views as view (view.id)}
         <AppView {view} />

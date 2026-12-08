@@ -3,8 +3,10 @@
   import { enrollCodeComplete, formatEnrollCode } from "../lib/enroll-code";
   import { app } from "../lib/app.svelte";
   import { CAN_PASSKEY } from "../lib/build";
+  import { passkeySupport } from "../lib/passkey";
   import { resumeNotice } from "../lib/resume";
   import { passkeyOffer } from "../lib/typing";
+  import { deviceWords } from "../lib/device-words";
 
   // `always` is the host page, where enrollment stays reachable when nothing is locked.
   let { always = false }: { always?: boolean } = $props();
@@ -13,7 +15,7 @@
   const channel = $derived(app.passkeyAvailable ? app.connection?.passkey : undefined);
   const standing = $derived(app.typing.passkey);
   // Only the hosted page can run the ceremony. Sending a code from any other page would spend it for nothing.
-  const offer = $derived(passkeyOffer(app.typing, { hosted: CAN_PASSKEY, channel: channel !== undefined, always }));
+  const offer = $derived(passkeyOffer(app.typing, { hosted: CAN_PASSKEY, channel: channel !== undefined, always, unsupported: passkeySupport() }));
   const hostName = $derived(app.hosts.find((host) => host.id === app.attachedHostId)?.label ?? "the host");
 
   let code = $state("");
@@ -56,19 +58,22 @@
     {#if app.resume}
       <p class="steps" role="status">{resumeNotice(app.resume)}</p>
     {/if}
+    {#if offer.blocked}<p class="steps">{offer.blocked}</p>{/if}
     {#if offer.unlock && app.resume !== "resuming"}
       <button class="button primary" type="button" disabled={busy} onclick={() => run(() => channel!.assert())}>
         {busy ? "Waiting for your device" : "Unlock with passkey"}
       </button>
-      <p class="hint">Your device asks you to verify, with a fingerprint, a face, or a PIN.</p>
+      <p class="hint">Your device asks you to verify, with {deviceWords().verifies}.</p>
     {/if}
-    {#if standing === "unenrolled"}
-      <p class="steps"><strong>No passkey is set up for this device yet.</strong></p>
+    {#if offer.enroll}
+      {#if standing === "unenrolled"}
+        <p class="steps"><strong>No passkey is set up for this device yet.</strong></p>
+      {/if}
+      <details open={offer.enrollOpen}>
+        <summary>{standing === "unenrolled" ? "Set up a passkey with a code" : offer.unlock ? "No passkey yet? Set one up with a code" : "Set up a passkey with a code"}</summary>
+        {@render steps()}
+      </details>
     {/if}
-    <details open={offer.enrollOpen}>
-      <summary>{standing === "unenrolled" ? "Set up a passkey with a code" : offer.unlock ? "No passkey yet? Set one up with a code" : "Set up a passkey with a code"}</summary>
-      {@render steps()}
-    </details>
     {#if failure}
       <p class="failure" role="alert">{failure}</p>
     {/if}

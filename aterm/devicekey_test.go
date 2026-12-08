@@ -447,3 +447,119 @@ func TestTheAppOriginMayOpenASocketBesideTheConfiguredPages(t *testing.T) {
 		}
 	}
 }
+
+// A key and signatures Security.framework made on a Mac, Go none of them, each over a
+// prefix, a zero byte and the challenge bytes 0 to 31.
+const (
+	macSPKI    = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8aVMLigTVHBcqLvOODorNtNBuSvEYlWJXTcJ5JvgDzM-tPCj_yDvAYk5FrSdhS9SBOTIwncippmPsWtaidDHig"
+	macEnroll  = "MEYCIQDg7UGYpS4Ccp7joM3wFru3Zzs_rFSwGYyTuB4UbJvCXgIhALnDyh1_6Avx3bcjAHrqdzGqkSRArpLbOYKSfc-_tpul"
+	macAssert  = "MEYCIQDIDl3C_1OxYZQvRbfkdaP1W0tlspXHZt6aF9mybX9zzgIhAI_jbbAKCm4wa0D5Ex3_vNTjN1XO_o8y9g66sJyKRNsG"
+	macApprove = "MEYCIQDEo0aTLoVm5nqHXApEkrcfO6HUoqLt7IKowmx5HfEF6AIhAMfXvrDo9dFr_lG5cLz3xsmumx5KHRObyfYLbAnGc5XJ"
+)
+
+func macChallenge() []byte {
+	challenge := make([]byte, 32)
+	for i := range challenge {
+		challenge[i] = byte(i)
+	}
+	return challenge
+}
+
+func TestAMacMadeSignatureVerifiesUnderItsOwnPrefixOnly(t *testing.T) {
+	spki, err := rawURL.DecodeString(macSPKI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := parsePublicKey(spki)
+	if err != nil {
+		t.Fatalf("the Mac's SPKI did not parse: %v", err)
+	}
+	if level, err := verifySoftwareProof(attestationMacSoftware, pub, macChallenge(), macEnroll); err != nil || level != levelSoftware {
+		t.Fatalf("a Mac enrollment proof read as %q, %v", level, err)
+	}
+	// Each signature serves its own prefix, so none replays as another.
+	if _, err := verifySoftwareProof(attestationMacSoftware, pub, macChallenge(), macAssert); err == nil {
+		t.Fatal("an assertion signature passed as an enrollment proof")
+	}
+	if _, err := verifySoftwareProof(attestationMacSoftware, pub, macChallenge(), macApprove); err == nil {
+		t.Fatal("an approval signature passed as an enrollment proof")
+	}
+	other := append([]byte{1}, macChallenge()[1:]...)
+	if _, err := verifySoftwareProof(attestationMacSoftware, pub, other, macEnroll); err == nil {
+		t.Fatal("a proof for one challenge passed for another")
+	}
+	asserted := sha256.Sum256(append(append([]byte(assertPrefix), 0), macChallenge()...))
+	assertion, _ := rawURL.DecodeString(macAssert)
+	if !ecdsa.VerifyASN1(pub, asserted[:], assertion) {
+		t.Fatal("a Mac assertion signature does not verify the way the daemon checks one")
+	}
+}
+
+func TestASoftwareKeyEnrollsOnlyByNamedKindWithAProof(t *testing.T) {
+	d, _ := deviceDaemon(t, newPhone(t, attest{}))
+	device := pipeClient(t, d, peerStanding{web: true, remote: true})
+	nextFrame(t, device, "welcome")
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spki, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	proof := func(challenge []byte) string {
+		digest := sha256.Sum256(append(append([]byte(enrollPrefix), 0), challenge...))
+		signature, _ := ecdsa.SignASN1(rand.Reader, key, digest[:])
+		return rawURL.EncodeToString(signature)
+	}
+	try := func(finish func(challenge []byte) frame) (frame, error) {
+		begin, err := device.request(frame{Type: "device_enroll_begin", EnrollCode: mintCode(t, d)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		challenge, _ := rawURL.DecodeString(begin.Challenge)
+		message := finish(challenge)
+		message.Type, message.PublicKey = "device_enroll_finish", rawURL.EncodeToString(spki)
+		return device.request(message)
+	}
+	refused := map[string]func([]byte) frame{
+		"no proof": func([]byte) frame {
+			return frame{AttestationKind: attestationMacSoftware, Attestation: jsonOf([]string{})}
+		},
+		"wrong proof": func([]byte) frame {
+			return frame{AttestationKind: attestationMacSoftware, Signature: proof([]byte("another"))}
+		},
+		"unknown kind":   func(c []byte) frame { return frame{AttestationKind: "tpm", Signature: proof(c)} },
+		"empty chain":    func([]byte) frame { return frame{Attestation: jsonOf([]string{})} },
+		"proof, no kind": func(c []byte) frame { return frame{Signature: proof(c)} },
+	}
+	for name, finish := range refused {
+		if _, err := try(finish); err == nil {
+			t.Fatalf("%s enrolled a key", name)
+		}
+		if d.local().passkeys.deviceKeyEnrolled() {
+			t.Fatalf("%s stored a key", name)
+		}
+	}
+	done, err := try(func(c []byte) frame {
+		return frame{AttestationKind: attestationMacSoftware, Attestation: jsonOf([]string{}), Signature: proof(c)}
+	})
+	if err != nil || done.Type != "device_enrolled" {
+		t.Fatalf("a software key with its proof read as %+v, %v", done, err)
+	}
+	held, ok := d.local().passkeys.findDeviceKey(done.KeyID)
+	if !ok || held.Level != levelSoftware {
+		t.Fatalf("the stored key is %+v, %v, want level %s", held, ok, levelSoftware)
+	}
+	nextFrame(t, device, "typing")
+	begin, err := device.request(frame{Type: "device_assert_begin", KeyID: done.KeyID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	challenge, _ := rawURL.DecodeString(begin.Challenge)
+	digest := sha256.Sum256(append(append([]byte(assertPrefix), 0), challenge...))
+	signature, _ := ecdsa.SignASN1(rand.Reader, key, digest[:])
+	if _, err = device.request(frame{Type: "device_assert_finish", KeyID: done.KeyID, Signature: rawURL.EncodeToString(signature)}); err != nil {
+		t.Fatalf("assert: %v", err)
+	}
+	if standing := nextFrame(t, device, "typing").Typing; !standing.Allowed {
+		t.Fatalf("a software key's assertion must unlock typing: %+v", standing)
+	}
+}

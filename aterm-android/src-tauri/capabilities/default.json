@@ -1,10 +1,12 @@
 {
   "identifier": "default",
-  "description": "The aterm window may call the device key, dictation, speech, share target, save file, system browser, push, opener and notification plugins and nothing else. The opener opens web addresses only. The notification plugin may ask, show, list what shows and listen for a tap, not schedule or cancel.",
+  "description": "The aterm window may call the device key, dictation, speech, share target, save file, system browser, push, opener and notification plugins and nothing else. The page may listen for Android's Back button. The opener opens web addresses only. The notification plugin may ask, show, list what shows and listen for a tap, not schedule or cancel.",
   "windows": [
     "main"
   ],
   "permissions": [
+    "core:app:allow-register-listener",
+    "core:app:allow-remove-listener",
     "devicekey:default",
     "dictation:default",
     "speak:default",

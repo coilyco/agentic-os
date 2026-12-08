@@ -1,7 +1,6 @@
 // COI-3544: a switch wraps a seat's long lines to a phone's width. Panning stays default.
 // The client alone draws it, so a desktop view of the seat is not asked to change.
-import { expect, kindOf, quirk, SEATS, test, seatEntry } from "../harness.ts";
-import type { Bed } from "../harness.ts";
+import { expect, kindOf, SEATS, test, seatEntry } from "../harness.ts";
 import type { Scene } from "../scenes.ts";
 
 const TAIL = "END-OF-THE-LONG-LINE";
@@ -36,55 +35,88 @@ const reading = (page: import("@playwright/test").Page) =>
 // These journeys press the switch themselves, so the default starts off (COI-3612).
 const noDefault = (page: import("@playwright/test").Page) => page.addInitScript(() => localStorage.setItem("aterm.terminal-wrap-default.v1", "off"));
 
-// The wrap and the undo, shared by the gated case and phone-320's quirk (COI-4127).
-async function wrapsAndUndoes(bed: Bed): Promise<void> {
-  await bed.openSeat(SEATS.imp);
-  bed.mock.holdWide(SEATS.imp.id, WIDE);
-  bed.mock.setScene(SEATS.imp.id, wideScene);
-  await expect(bed.screen()).toContainText(TAIL);
-  const wrap = bed.page.getByRole("button", { name: "Wrap long lines" });
-  await expect(wrap, "off until a person turns it on").toHaveAttribute("aria-pressed", "false");
-  const box = (await wrap.boundingBox())!;
-  expect(box.width, "a 44px target").toBeGreaterThanOrEqual(44);
-  expect(box.height, "a 44px target").toBeGreaterThanOrEqual(44);
-  const cut = await reading(bed.page);
-  expect(cut.overflow, "sideways panning stays the default").toBeGreaterThan(100);
-  await bed.step("off", { compare: false });
-
-  const heard = bed.mock.heard.length;
-  await wrap.click();
-  await expect(wrap).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(async () => (await reading(bed.page)).overflow, "no text lies past the edge").toBeLessThanOrEqual(1);
-  const wrapped = await reading(bed.page);
-  expect(wrapped.rowRight, "the last character ends inside the box").toBeLessThanOrEqual(wrapped.hostRight + 1);
-  expect(wrapped.lines, "the line folded onto more than one row").toBeGreaterThan(1);
-  await expect(bed.page.locator(".edge.right"), "no sideways cue while lines fold").not.toHaveClass(/\bon\b/);
-  await bed.step("wrapped", { compare: false });
-  await expect.poll(() => bed.mock.idleMs()).toBeGreaterThan(500);
-  expect(bed.mock.heard.slice(heard), "the switch sends the daemon nothing, so no other view moves").toEqual([]);
-
-  await wrap.click();
-  await expect(wrap).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(async () => (await reading(bed.page)).overflow, "panning is back").toBeGreaterThan(100);
-  expect((await reading(bed.page)).lines, "the line is one row again").toBe(1);
-  await bed.step("off-again", { compare: false });
-}
-
 test.describe("on a phone", () => {
   test.beforeEach(async ({ page }, info) => {
     test.skip(kindOf(info) !== "phone", "a phone's narrow box");
     await noDefault(page);
   });
 
-  test("the switch wraps the long line to the screen and one tap undoes it", async ({ bed }, info) => {
-    test.skip(info.project.name === "phone-320", "phone-320 runs the quirk below (COI-4127)");
-    await wrapsAndUndoes(bed);
+  test("the switch wraps the long line to the screen and one tap undoes it", async ({ bed }) => {
+    await bed.openSeat(SEATS.imp);
+    bed.mock.holdWide(SEATS.imp.id, WIDE);
+    bed.mock.setScene(SEATS.imp.id, wideScene);
+    await expect(bed.screen()).toContainText(TAIL);
+    const wrap = bed.page.getByRole("button", { name: "Wrap long lines" });
+    await expect(wrap, "off until a person turns it on").toHaveAttribute("aria-pressed", "false");
+    const box = (await wrap.boundingBox())!;
+    expect(box.width, "a 44px target").toBeGreaterThanOrEqual(44);
+    expect(box.height, "a 44px target").toBeGreaterThanOrEqual(44);
+    const cut = await reading(bed.page);
+    expect(cut.overflow, "sideways panning stays the default").toBeGreaterThan(100);
+    await bed.step("off", { compare: false });
+
+    const heard = bed.mock.heard.length;
+    await wrap.click();
+    await expect(wrap).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await reading(bed.page)).overflow, "no text lies past the edge").toBeLessThanOrEqual(1);
+    const wrapped = await reading(bed.page);
+    expect(wrapped.rowRight, "the last character ends inside the box").toBeLessThanOrEqual(wrapped.hostRight + 1);
+    expect(wrapped.lines, "the line folded onto more than one row").toBeGreaterThan(1);
+    await expect(bed.page.locator(".edge.right"), "no sideways cue while lines fold").not.toHaveClass(/\bon\b/);
+    await bed.step("wrapped", { compare: false });
+    await expect.poll(() => bed.mock.idleMs()).toBeGreaterThan(500);
+    expect(bed.mock.heard.slice(heard), "the switch sends the daemon nothing, so no other view moves").toEqual([]);
+
+    await wrap.click();
+    await expect(wrap).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(async () => (await reading(bed.page)).overflow, "panning is back").toBeGreaterThan(100);
+    expect((await reading(bed.page)).lines, "the line is one row again").toBe(1);
+    await bed.step("off-again", { compare: false });
   });
 
-  // At 320x640 the box sits on a row boundary, and Wrap resizes the PTY by one row.
-  test("at 320 wide the switch still sends the daemon nothing", quirk("COI-4127"), async ({ bed }, info) => {
-    test.skip(info.project.name !== "phone-320", "the row boundary is phone-320's");
-    await wrapsAndUndoes(bed);
+  // COI-4127: a box just holding its rows lost one on the switch's re-measure.
+  test("the switch keeps the PTY's rows on a box that sits on a row boundary", async ({ bed }) => {
+    await bed.openSeat(SEATS.imp);
+    bed.mock.holdWide(SEATS.imp.id, WIDE);
+    bed.mock.setScene(SEATS.imp.id, wideScene);
+    await expect(bed.screen()).toContainText(TAIL);
+    const rows = () => bed.mock.boxOf(SEATS.imp.id)?.rows;
+    const settled = async () => {
+      await bed.page.waitForTimeout(250);
+      await expect.poll(() => bed.mock.idleMs()).toBeGreaterThan(500);
+      return rows();
+    };
+    await settled();
+    // One device row of text, and the box's own height with its padding.
+    const metrics = await bed.page.evaluate(() => {
+      const screen = document.querySelector<HTMLElement>(".xterm-screen")!;
+      const drawn = document.querySelectorAll(".xterm-rows > div").length;
+      const pad = getComputedStyle(document.querySelector(".xterm")!);
+      return {
+        device: Math.round((screen.clientHeight * devicePixelRatio) / drawn),
+        dpr: devicePixelRatio,
+        pad: parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom),
+        host: document.querySelector<HTMLElement>(".term-host")!.clientHeight,
+      };
+    });
+    const size = bed.page.viewportSize()!;
+    const wrap = bed.page.getByRole("button", { name: "Wrap long lines" });
+    const moved: string[] = [];
+    // Each box is the shortest that holds its rows. 27 lost one at 320px and Pixel.
+    // WebKit's iPhone cell is a whole number of pixels, so there it only guards.
+    for (let count = 29; count >= 24; count--) {
+      const box = Math.ceil((count * metrics.device) / metrics.dpr) + metrics.pad;
+      await bed.page.setViewportSize({ width: size.width, height: size.height + (box - metrics.host) });
+      const before = await settled();
+      await wrap.click();
+      await expect(wrap).toHaveAttribute("aria-pressed", "true");
+      const on = await settled();
+      await wrap.click();
+      await expect(wrap).toHaveAttribute("aria-pressed", "false");
+      const off = await settled();
+      if (on !== before || off !== before) moved.push(`${box}px box: ${before} rows, ${on} wrapped, ${off} after`);
+    }
+    expect(moved, "the PTY's row count is the same across a Wrap toggle").toEqual([]);
   });
 
   test("the switch is remembered for that seat on this device, and works by keyboard", async ({ bed }) => {

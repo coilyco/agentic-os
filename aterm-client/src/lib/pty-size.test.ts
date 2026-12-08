@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxToReport, nextTall, TALL_MAX, TALL_RELEASE_MS, TALL_STEP } from "./pty-size";
+import { boxToReport, focusDue, FOCUS_GAP_MS, letterboxed, nextTall, TALL_MAX, TALL_RELEASE_MS, TALL_STEP } from "./pty-size";
 
 const own = { rows: 50, cols: 200 };
 
@@ -45,5 +45,33 @@ describe("nextTall", () => {
     expect(nextTall(TALL_STEP, { ...gone, idleMs: TALL_RELEASE_MS - 1 })).toBe(TALL_STEP);
     expect(nextTall(TALL_STEP, { ...gone, idleMs: TALL_RELEASE_MS })).toBe(0);
     expect(nextTall(0, { ...gone, idleMs: TALL_RELEASE_MS })).toBe(0);
+  });
+});
+
+describe("letterboxed (COI-4197)", () => {
+  const cell = { cellWidth: 8, cellHeight: 18 };
+  const drawn = (width: number, height: number) => ({ width, height, ...cell });
+
+  it("is not letterboxed when a fit leaves under a cell, or a scroll bar's worth", () => {
+    expect(letterboxed(drawn(1000, 700), 1004, 702)).toBe(false);
+    expect(letterboxed(drawn(1000, 700), 1015, 720)).toBe(false);
+  });
+
+  it("is letterboxed when the PTY is narrower or shorter than its box", () => {
+    expect(letterboxed(drawn(600, 700), 1000, 700)).toBe(true);
+    expect(letterboxed(drawn(1000, 300), 1000, 700)).toBe(true);
+  });
+
+  it("is not letterboxed when the PTY is bigger than the box, which pans, or not drawn yet", () => {
+    expect(letterboxed(drawn(1600, 900), 1000, 700)).toBe(false);
+    expect(letterboxed(drawn(0, 0), 1000, 700)).toBe(false);
+  });
+});
+
+describe("focusDue", () => {
+  it("lets the first look through, then waits a gap so a focus and a visibility change say it once", () => {
+    expect(focusDue(5, -Infinity)).toBe(true);
+    expect(focusDue(1000, 1000 - FOCUS_GAP_MS + 1)).toBe(false);
+    expect(focusDue(1000, 1000 - FOCUS_GAP_MS)).toBe(true);
   });
 });

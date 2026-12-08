@@ -17,6 +17,7 @@ test("the seat list is a rail, and its lists open beside it", async ({ bed }) =>
   const row = await bed.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stamp-row")) || 0);
   expect(menu?.y, "the lists start at the top of the screen, under the stamp's row").toBe(row);
   expect((menu?.y ?? 0) + (menu?.height ?? 0), "and run to the bottom, past the tab strip").toBe(height);
+  await bed.page.getByRole("button", { name: "Start a seat" }).click();
   await bed.page.locator("#tab-role-frontend-eng").scrollIntoViewIfNeeded();
   await expect(bed.page.locator("#tab-role-frontend-eng"), "Start a seat is reachable").toBeInViewport();
   await bed.step("seat-list");

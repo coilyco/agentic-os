@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onDestroy, onMount } from "svelte";
   import { app } from "../lib/app.svelte";
   import { openLink } from "../lib/link-notice.svelte";
@@ -86,7 +87,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<article class="view" class:fullscreen class:bordered={view.prefersBorder !== false} aria-label={`${view.tool} view`}>
+<article class="view" use:backCloses={fullscreen && (() => setMode("inline"))} class:fullscreen class:bordered={view.prefersBorder !== false} aria-label={`${view.tool} view`}>
   <header>
     <span class="tool mono">{view.tool}</span>
     <span class="server">{view.server}</span>

@@ -7,11 +7,15 @@
   import type { Session } from "../lib/protocol";
   import type { SharedBrowser } from "../lib/screencast";
   import { driverLabel, isDriving, keyParams, mouseParams, paneSize, tabLabel, toPagePoint, wheelParams } from "../lib/screencast";
+  import Vine from "./Vine.svelte";
 
   let { session }: { session: Session } = $props();
 
   const channel = $derived(app.connection?.browser);
-  const browser = $derived(app.browsers[session.id]);
+  // The id, not the session: every roster push hands this pane a new session object, and
+  // the watch below must not restart on it, since a holder that unwatches hands control back (COI-4097).
+  const seatId = $derived(session.id);
+  const browser = $derived(app.browsers[seatId]);
   const driving = $derived(isDriving(browser));
   const heldElsewhere = $derived(browser?.state === "live" && browser.driver === "person" && !browser.heldHere);
   /** Mouse moves with no button held are sent at most this often. */
@@ -27,6 +31,7 @@
   let bar: HTMLDivElement | undefined = $state();
   let stage: HTMLDivElement | undefined = $state();
   let handBack: HTMLButtonElement | undefined = $state();
+  let takeOver: HTMLButtonElement | undefined = $state();
   let address = $state("");
   let lastMove = 0;
   let restarting = $state(false);
@@ -90,15 +95,16 @@
 
   function watchNow(): void {
     sentSize = sizeNow();
-    channel?.watch(session.id, sentSize);
+    channel?.watch(seatId, sentSize);
   }
 
   // Waits for `root`, which binds after the first run, so the watch carries a size.
   $effect(() => {
     const live = channel;
-    const id = session.id;
+    const id = seatId;
     if (!live || !root) return;
-    watchNow();
+    // Untracked: watchNow reads state of its own, and any of it changing would unwatch, which hands control back.
+    untrack(watchNow);
     return () => live.unwatch(id);
   });
 
@@ -217,6 +223,15 @@
     return toPagePoint(event.clientX, event.clientY, stage.getBoundingClientRect(), browser.frame.metadata);
   }
 
+  // A click on a page the seat is driving takes control, so it is never dropped in silence.
+  // The click itself is not sent on: the person sees the bar change, then clicks again.
+  function pressStage(event: PointerEvent): void {
+    if (driving) return mouse("mousePressed", event);
+    if (browser?.state !== "live" || !channel) return;
+    if (heldElsewhere) takeOver?.focus();
+    else channel.control(session.id, true);
+  }
+
   function mouse(type: "mousePressed" | "mouseReleased" | "mouseMoved", event: PointerEvent): void {
     if (!driving) return;
     if (type === "mouseMoved" && !event.buttons && event.timeStamp - lastMove < MOVE_EVERY_MS) return;
@@ -249,12 +264,14 @@
 <div class="browser" bind:this={root}>
   {#if toShow}
     <p class="opening" role="status">Opening {pageLabel(toShow.url)} here. This takes control of {session.identity}'s browser until you hand it back.</p>
+    <Vine seed={4122} shape="sprig" growing />
   {/if}
   {#if !channel}
     <p class="empty">This host doesn't stream a browser yet. Once its daemon does, you'll see the page {session.identity} is working in here, and you can take control of it.</p>
   {:else if restartBar}
     <div class="bar" bind:this={bar} data-driver="closed">
       <p class="who" role="status">{restarting ? `Starting a new browser for ${session.identity}.` : browser ? driverLabel(browser, session.identity) : ""}</p>
+      {#if restarting}<Vine seed={4120} shape="sprig" growing />{/if}
       <button type="button" class="button primary" aria-disabled={restarting} onclick={restart}>{restarting ? "Restarting" : "Restart browser"}</button>
     </div>
   {:else if !browser || browser.state === "none"}
@@ -266,7 +283,7 @@
       {#if driving}
         <button bind:this={handBack} type="button" class="button" onclick={() => channel?.control(session.id, false)}>Hand back to {session.identity}</button>
       {:else if heldElsewhere}
-        <button type="button" class="button" onclick={() => channel?.control(session.id, true, true)}>Take over on this screen</button>
+        <button bind:this={takeOver} type="button" class="button" onclick={() => channel?.control(session.id, true, true)}>Take over on this screen</button>
       {:else}
         <button type="button" class="button primary" onclick={() => channel?.control(session.id, true)}>Take control</button>
       {/if}
@@ -319,9 +336,9 @@
       class:driving
       role="application"
       aria-roledescription="remote page"
-      aria-label={driving ? `${browser.title || "Page"}. Keys go to the page. Escape leaves it.` : `${browser.title || "Page"}, ${heldElsewhere ? "controlled from another screen" : `driven by ${session.identity}`}`}
+      aria-label={driving ? `${browser.title || "Page"}. Keys go to the page. Escape leaves it.` : `${browser.title || "Page"}, ${heldElsewhere ? "controlled from another screen" : `driven by ${session.identity}. Click to take control.`}`}
       tabindex={driving ? 0 : -1}
-      onpointerdown={(event) => mouse("mousePressed", event)}
+      onpointerdown={pressStage}
       onpointerup={(event) => mouse("mouseReleased", event)}
       onpointermove={(event) => mouse("mouseMoved", event)}
       oncontextmenu={(event) => driving && event.preventDefault()}
@@ -364,6 +381,7 @@
   .address input[readonly] { color: var(--muted); }
   .stage { position: relative; flex: 1; min-height: 240px; border-radius: 10px; border: 1px solid var(--line); background: var(--terminal); display: grid; place-items: center; overflow: hidden; touch-action: none; }
   .stage.driving { border-color: var(--brand); cursor: default; }
+  .stage:not(.driving) { cursor: pointer; }
   .stage img { width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
   .stage .empty { padding: 16px; }
 </style>

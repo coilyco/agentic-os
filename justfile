@@ -186,6 +186,10 @@ aterm-client-check *ARGS:
 aterm-client-test *ARGS:
     @cd aterm-client && {{pnpm}} run test "$@"
 
+# Re-vendor the composer's emoji shortcodes from the pinned gemoji commit, checked by sha256. Only for a deliberate bump; the client never fetches them at runtime.
+aterm-client-vendor-emoji:
+    @uv run aterm-client/scripts/vendor_emoji.py
+
 # Drive the real aterm client against the dev-only Mock host in a headless browser at 1280px and 320px, and assert what is on screen. Screenshots land in aterm-client/drive-*.png.
 aterm-client-drive:
     @uv run aterm-client/scripts/drive.py
@@ -238,6 +242,18 @@ aterm-client-build-testbed-treehouse:
 aterm-client-testbed-deps:
     @cd aterm-client && {{pnpm}} exec playwright install --with-deps chromium webkit
 
+# Re-run only the journeys the last test bed run failed, accepting what they show as the new baselines. Needs a built client and the last run's results (COI-4175), so CI uses it right after a red compare.
+aterm-client-testbed-rerun *ARGS:
+    @cd aterm-client && {{pnpm}} run testbed --last-failed --update-snapshots "$@"
+
+# CI half of the baseline proposal (COI-4175): copy the Linux baselines that differ from the checkout into aterm-client/testbed/out/proposed and list them in the job summary.
+aterm-client-baselines-collect:
+    @uv run aterm-client/scripts/baselines.py collect
+
+# Lay the Linux baselines a pull request run proposed over this branch, ready to commit (COI-4175). Needs gh. Pass `--run <id>` for a dispatched update run, `--any-head` for an older commit's run.
+aterm-client-baselines-pull *ARGS:
+    @uv run aterm-client/scripts/baselines.py pull "$@"
+
 # Accept what the aterm client test bed shows now as the new baselines. Review `git diff --stat aterm-client/testbed/baselines` first.
 aterm-client-testbed-update *ARGS:
     @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build
@@ -247,6 +263,14 @@ aterm-client-testbed-update *ARGS:
 # Open the last test bed run's report, with each failing step's baseline, new screenshot and diff.
 aterm-client-testbed-report:
     @cd aterm-client && {{pnpm}} exec playwright show-report testbed/out/report
+
+# The visual review pass (COI-4128): build the client at REF (a release tag, default the newest aos-v*), shoot every state at 390, 820 and 1440 wide on the mock daemon, and build the gallery page in aterm-client/testbed/review/out/gallery/. Not the gate. See the aterm-client skill's review-pass reference.
+aterm-client-review REF="" *ARGS:
+    @just aterm-client-install
+    @cd aterm-client && {{pnpm}} exec playwright install chromium
+    @uv run aterm-client/scripts/review_build.py "{{REF}}"
+    @cd aterm-client && rm -rf testbed/review/out/gallery && ATERM_TESTBED_DIST="$PWD/testbed/review/out/dist" {{pnpm}} exec playwright test -c testbed/review/playwright.config.ts {{ARGS}} || true
+    @uv run aterm-client/scripts/review_gallery.py --version "$(cat aterm-client/testbed/review/out/dist/REVIEW_REF)" --commit "$(cat aterm-client/testbed/review/out/dist/REVIEW_COMMIT)"
 
 # Measure the aterm client at growing seat counts, e.g. `just aterm-client-scale 25,100,200`. SCALE_RUNS repeats each, SCALE_LIVE=<daemon page> reads a real daemon. Not the gate.
 aterm-client-scale COUNTS="25,100":

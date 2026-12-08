@@ -2,7 +2,8 @@
 // on a phone until a phone sample is approved. They are hidden and take no pointer.
 import { expect, kindOf, SEATS, test, openSidebar } from "../harness.ts";
 
-const vines = (bed: { page: import("@playwright/test").Page }) => bed.page.locator(".vine");
+// The edge decoration only. A loading vine (COI-4104) has its own journey.
+const vines = (bed: { page: import("@playwright/test").Page }) => bed.page.locator(".vine:not(.loading)");
 
 test.describe("on a desktop", () => {
   test.beforeEach(({}, info) => test.skip(kindOf(info) !== "desktop", "the vines are desktop only for now"));
@@ -37,8 +38,8 @@ test.describe("on a desktop", () => {
   test("a leaf never reaches past the transcript's own padding", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     const reach = await bed.page.evaluate(() => {
-      const leaves = [...document.querySelectorAll(".vine path.leaf")].map((leaf) => leaf.getBoundingClientRect());
-      const vine = document.querySelector(".vine")!.getBoundingClientRect();
+      const leaves = [...document.querySelectorAll(".vine:not(.loading) path.leaf")].map((leaf) => leaf.getBoundingClientRect());
+      const vine = document.querySelector(".vine:not(.loading)")!.getBoundingClientRect();
       return Math.max(...leaves.filter((leaf) => leaf.left < vine.left + 40).map((leaf) => leaf.right - vine.left));
     });
     expect(reach, "inside the 16px the transcript keeps clear").toBeLessThan(14);

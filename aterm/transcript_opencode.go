@@ -140,9 +140,10 @@ ORDER BY p.time_created %s, p.id %s LIMIT %d`, opencodePartColumns, session, whe
 		items, keys = items[dropped:], keys[dropped:]
 		more = true
 	}
-	reply.Items, reply.More = boundItems(items), more
-	if more && len(keys) > 0 {
-		reply.Older = keys[0]
+	bounded := boundItems(items)
+	reply.Items, reply.More = bounded, more || len(bounded) < len(items)
+	if kept := keys[len(items)-len(bounded):]; reply.More && len(kept) > 0 {
+		reply.Older = kept[0]
 	}
 	reply.Cursor = opencodeHeldCursor(keys, openKey)
 	if len(rows) > 0 {

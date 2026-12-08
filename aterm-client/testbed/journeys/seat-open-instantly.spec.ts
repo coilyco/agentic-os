@@ -85,8 +85,11 @@ test("a seat that moved on past the kept page drops it and marks everything show
   bed.mock.appendTranscript(imp, Array.from({ length: 60 }, (_, at) => said(100 + at)));
   await reopenSeat(bed.page, SEATS.imp);
   await expect(feed(bed)).toContainText("Reply number 159.");
-  await expect(feed(bed)).not.toContainText("Why is the stripe wrong?");
   await expect(feed(bed).getByRole("separator")).toHaveText("New since you were last here");
+  // An earlier turn may show above, but only as a read back from the host (COI-4142).
+  if ((await feed(bed).textContent())?.includes("Why is the stripe wrong?")) {
+    expect(bed.mock.transcriptCalls.some((call) => call.before !== undefined), "read from the host").toBe(true);
+  }
 });
 
 test("a seat that refuses the read still falls back to its screen with a page kept", async ({ bed }) => {

@@ -83,6 +83,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "VAPID private key that turns on Web Push to a closed browser, empty for none",
 				Sources: cli.EnvVars(vapidKeyEnv),
 			},
+			&cli.StringFlag{
+				Name:    "placement",
+				Usage:   "weight from 0 to 100 for a seat started with no host, 0 for never. Empty gives 0 on an ephemeral host and 1 elsewhere",
+				Sources: cli.EnvVars(daemonPlacementEnv),
+			},
 			&cli.BoolFlag{
 				Name:    "approve-enrollments",
 				Usage:   "on a personal host holding a key, an enrolled device approves a new one instead of Touch ID",
@@ -140,6 +145,17 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device's unlock survives a dropped connection, so a phone lock costs no new fingerprint. app lasts until the client app closes, 0 keeps an unlock on one connection, or give a duration",
 				Sources: cli.EnvVars(resumeWindowEnv),
 			},
+			&cli.IntFlag{
+				Name:    "seat-limit",
+				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
+				Sources: cli.EnvVars(seatLimitEnv),
+			},
+			&cli.StringFlag{
+				Name:    "pty-size",
+				Value:   string(sizeLatest),
+				Usage:   "whose box a session's PTY takes when clients of different sizes attach. latest is the client a person last typed or focused in, largest the biggest box, smallest the smallest",
+				Sources: cli.EnvVars(ptySizeEnv),
+			},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			peerPorts, err := parsePeerPorts(cmd.StringSlice("peer-port"))
@@ -150,7 +166,19 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			if cmd.Int("seat-limit") < 0 {
+				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
+			}
+			ptySize, err := parseSizePolicy(cmd.String("pty-size"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
+			placement, err := parsePlacement(cmd.String("placement"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			return runDaemon(daemonOptions{
+				Placement:          placement,
 				PeerPorts:          peerPorts,
 				Socket:             cmd.String("socket"),
 				Websocket:          cmd.String("websocket"),
@@ -168,6 +196,8 @@ func newDaemonCommand() *cli.Command {
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
+				SeatLimit:          int(cmd.Int("seat-limit")),
+				PtySize:            ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
 					Accounts:    cmd.String("treehouse-accounts"),
@@ -194,7 +224,7 @@ func newSendCommand() *cli.Command {
 		Description: "The daemon stamps `[from <role> <identity>]` from this session's token,\n" +
 			"so the sender cannot choose that line. A message of `-` reads stdin.\n" +
 			"A message over 256 KiB is refused, so send a file's path instead.\n" +
-			"It waits while Kai is typing in the target and lands after her draft.",
+			"It waits while the operator is typing in the target and lands after their draft.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
@@ -422,13 +452,15 @@ func newAgentsCommand() *cli.Command {
 		Usage: "list the live sessions the daemon holds, the targets `treehouse send` takes",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, as " + agentsFormat}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			views, err := listAgents()
+			views, features, err := listLive()
 			if err != nil {
 				return err
 			}
 			writer := cmd.Root().Writer
 			if cmd.Bool("json") {
-				encoded, _ := json.MarshalIndent(agentsDocument(views), "", "  ")
+				doc := agentsDocument(views)
+				doc.MailDurable = slices.Contains(features, durableMailFeature)
+				encoded, _ := json.MarshalIndent(doc, "", "  ")
 				_, err := fmt.Fprintf(writer, "%s\n", encoded)
 				return err
 			}
@@ -450,9 +482,11 @@ func newAgentsCommand() *cli.Command {
 }
 
 type agentsDoc struct {
-	Format   string        `json:"format"`
-	Self     string        `json:"self,omitempty"`
-	Sessions []sessionView `json:"sessions"`
+	Format string `json:"format"`
+	Self   string `json:"self,omitempty"`
+	// MailDurable says the running daemon keeps queued messages over a restart.
+	MailDurable bool          `json:"mail_durable,omitempty"`
+	Sessions    []sessionView `json:"sessions"`
 }
 
 func agentsDocument(views []sessionView) agentsDoc {
@@ -473,7 +507,7 @@ func agentState(view sessionView) string {
 		parts = append(parts, "degraded: "+strings.Join(view.Degraded, " "))
 	}
 	if view.Drafted {
-		parts = append(parts, "Kai drafting")
+		parts = append(parts, "operator drafting")
 	}
 	if view.Pending > 0 {
 		parts = append(parts, fmt.Sprintf("%d pending", view.Pending))
@@ -511,17 +545,23 @@ func limitWords(limit *limitView, zone *time.Location) string {
 }
 
 func listAgents() ([]sessionView, error) {
+	views, _, err := listLive()
+	return views, err
+}
+
+// listLive is the live sessions and the features of the daemon that holds them.
+func listLive() ([]sessionView, []string, error) {
 	c, err := dialDaemon(false)
 	if err != nil {
 		// No daemon means no session it holds, which is an answer, not a fault.
-		return nil, nil
+		return nil, nil, nil
 	}
 	defer c.Close()
 	reply, err := c.request(frame{Type: "list", Token: strings.TrimSpace(os.Getenv(sessionTokenEnv))})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return reply.Sessions, nil
+	return reply.Sessions, c.features, nil
 }
 
 // askChoice puts a question to whoever is at a client and waits for the pick.
@@ -557,7 +597,7 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 func newAskCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "ask",
-		Usage:     "put a multiple-choice question to Kai's client and print the pick",
+		Usage:     "put a multiple-choice question to the operator's client and print the pick",
 		ArgsUsage: "<question> <option[::description]>...",
 		Description: "The daemon stamps the asking seat from this session's token and shows the\n" +
 			"question on every attached client. It exits 1 when the ask is cancelled or times out.",

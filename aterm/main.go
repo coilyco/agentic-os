@@ -298,6 +298,9 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		if err := refuseNestedLaunch(); err != nil {
 			return err
 		}
+		if err := seatRoomOnDaemon(); err != nil {
+			return err
+		}
 	}
 	cwd, err := launchWorkingDirectory(cmd.IsSet("working-directory"), cmd.String("working-directory"))
 	if err != nil {

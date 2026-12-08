@@ -284,6 +284,80 @@ export class ClaudeAsk implements Scene {
   }
 }
 
+/** The options of a 2.1.334 question with previews (COI-4044), each with its box. */
+export const BLIP = {
+  header: "Send in blip",
+  question: "How should Send behave while a blip is in flight?",
+  options: [
+    { label: "Hold, then send (Recommended)", preview: ["[ Send ]  idle", "[ Sending… ]  blip in flight", "[ Send ]  queued, fires on finish", "[ Sent ✓ ]  delivered"] },
+    { label: "Keep refusing, quieter", preview: ["[ Send ]  idle", "[ Send ]  blip in flight, dimmed", "[ Send ]  click ignored, no message", "[ Send ]  idle again after blip"] },
+    { label: "Disable Send briefly", preview: ["[ Send ]  (disabled)", "[blip: in flight ]", "  ...waiting...", "[ re-enables on finish ]"] },
+  ],
+};
+
+// AskUserQuestion with previews as 2.1.334 draws it (COI-4045). Narrow is authored.
+// Enter in a note answers "notes only" until the highlight moves, as the real one did.
+export class ClaudePreviewAsk implements Scene {
+  phase: "asking" | "done" | "cancelled" = "asking";
+  cursor = 0;
+  /** The list's own highlight, which stays put while the focus is on Chat about this. */
+  private shown = 0;
+  private touched = false;
+  private noting = false;
+  private draft = "";
+  answer = "";
+  note = "";
+
+  render(cols: number, rows: number): string[] {
+    if (this.phase !== "asking") {
+      const said = this.phase === "done" ? [`⏺ User answered: ${BLIP.question} → ${this.answer}${this.note ? ` (note: ${this.note})` : ""}`] : ["⏺ The question was dismissed."];
+      return claudeSession({ working: true, transcript: [PROMPT, "", ...said] }).render(cols, rows);
+    }
+    const listWidth = Math.min(34, Math.floor(cols * 0.45));
+    const boxWidth = cols - listWidth - 3;
+    const inner = Math.max(4, boxWidth - 4);
+    const list = BLIP.options.flatMap((option, index) => wrap(`${index === this.shown ? "❯" : " "} ${index + 1}. ${option.label}`, listWidth, 5));
+    const box = BLIP.options[this.shown]!.preview.flatMap((line) => wrap(line, inner, 2)).map((line) => `│ ${line.padEnd(inner)} │`);
+    const body = [`┌${"─".repeat(boxWidth - 2)}┐`, ...box, `└${"─".repeat(boxWidth - 2)}┘`];
+    const rowsOut = Array.from({ length: Math.max(list.length, body.length) }, (_, at) => `${(list[at] ?? "").padEnd(listWidth + 2)}${body[at] ?? ""}`.trimEnd());
+    const pad = " ".repeat(listWidth + 2);
+    // The harness wraps the notes line inside the box's column (44 column capture).
+    const notes = wrap(this.noting ? `Notes: ${this.draft || "Add notes on this design…"}` : "Notes: press n to add notes", Math.max(8, cols - listWidth - 3), 8).map((line) => pad + line);
+    const footer = this.noting ? "ctrl+g to edit in VS Code · Esc to cancel" : "Enter to select · ↑/↓ to navigate · n to add notes · Esc to cancel";
+    const chat = `${this.cursor === 3 ? "❯" : " "} Chat about this`;
+    return anchored(["", ...wrap(PROMPT, cols, 2), rule(cols), ` ☐ ${BLIP.header}`, "", ...wrap(BLIP.question, cols), "", ...rowsOut, "", ...notes, "", rule(cols), chat, "", ...wrap(footer, cols)], rows);
+  }
+
+  input(data: string): boolean {
+    let changed = false;
+    for (const key of data.match(/\x1b\[[ABCD]|\x1b|\r|\n|\x7f|\t|[^]/gu) ?? []) changed = this.key(key) || changed;
+    return changed;
+  }
+
+  private key(key: string): boolean {
+    if (this.phase !== "asking") return false;
+    if (key === "\x1b") this.phase = "cancelled";
+    else if (this.noting) {
+      if (key === "\r") {
+        this.answer = this.touched ? BLIP.options[this.shown]!.label : "(notes only)";
+        this.note = this.draft;
+        this.phase = "done";
+      } else if (key === "\x7f") this.draft = this.draft.slice(0, -1);
+      else if (key >= " " && key.length === 1) this.draft += key;
+      else return false;
+    } else if (key === "\x1b[A" || key === "\x1b[B") {
+      this.touched = true;
+      this.cursor = (this.cursor + (key === "\x1b[B" ? 1 : 3)) % 4;
+      if (this.cursor < 3) this.shown = this.cursor;
+    } else if (key === "n" && this.cursor < 3) this.noting = true;
+    else if (key === "\r") {
+      this.answer = this.cursor < 3 ? BLIP.options[this.cursor]!.label : "Chat about this";
+      this.phase = "done";
+    } else return false;
+    return true;
+  }
+}
+
 /** The single question of the 72-20 capture: four presets, Type something, Chat. */
 export const ACCENT: Question = {
   header: "Accent",

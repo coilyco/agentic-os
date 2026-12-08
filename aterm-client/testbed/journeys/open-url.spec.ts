@@ -24,7 +24,7 @@ test("Show here switches to that seat, shows its browser, takes control and load
   await card(bed).getByRole("button", { name: /Show here/ }).click();
   await expect(card(bed)).toBeHidden();
   await expect(bed.page.getByRole("heading", { name: SEATS.beetle.name, level: 1 })).toBeAttached();
-  await expect(bed.page.getByRole("tab", { name: "Browser" }), "the seat's browser tab is the one showing").toHaveAttribute("aria-selected", "true");
+  await expect(bed.page.locator("#side-panel"), "the seat's browser tab is the one showing").toHaveAttribute("data-tab", "browser");
   await expect.poll(() => driven(bed), "control is taken, then the page is loaded").toEqual([
     { type: "browser_control", session: SEATS.beetle.id, take: true },
     { type: "browser_navigate", session: SEATS.beetle.id, url: URL },

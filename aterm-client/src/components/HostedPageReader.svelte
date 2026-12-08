@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { app, closeHostedPage, openHostedPage } from "../lib/app.svelte";
   import { PAGE_SANDBOX } from "../lib/treehouse-pages";
@@ -53,7 +54,7 @@
 
 {#if open}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="reader" role="dialog" aria-modal="true" aria-labelledby="hosted-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
+  <div class="reader" use:backCloses={closeHostedPage} role="dialog" aria-modal="true" aria-labelledby="hosted-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
       <button type="button" class="button" bind:this={back} onclick={closeHostedPage}>Back</button>
       <h2 id="hosted-title">{open.title}</h2>
@@ -71,7 +72,7 @@
 <style>
   .reader {
     position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
-    padding: calc(var(--top-clear) + 8px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
+    padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
   }
   header { display: flex; align-items: center; gap: 10px; }
   h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

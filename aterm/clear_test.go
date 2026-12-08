@@ -74,7 +74,7 @@ func (r *clearRig) clear(token, target string, force bool) (frame, error) {
 
 func TestClearTypesAnUnstampedCommandForKaiAndForTheDirector(t *testing.T) {
 	rig := newClearRig(t)
-	for _, caller := range []struct{ who, token string }{{"Kai's client", ""}, {"the director", rig.director}} {
+	for _, caller := range []struct{ who, token string }{{"the operator's client", ""}, {"the director", rig.director}} {
 		target := rig.target("clear-target", "claude", rawEcho)
 		rig.settle("clear-target")
 		reply, err := rig.clear(caller.token, "clear-target", false)

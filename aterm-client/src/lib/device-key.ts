@@ -1,5 +1,6 @@
 // The app's unlock: a key held by the phone's Keystore behind the fingerprint prompt.
 // The plugin is the app's. This reads what it returns and says what went wrong.
+import { deviceWords, type DeviceWords } from "./device-words";
 
 /** Whether the phone can ask for a fingerprint or screen lock, per the plugin. */
 export type Biometric = "ready" | "none_enrolled" | "unsupported" | "invalidated";
@@ -13,8 +14,12 @@ export interface KeyStatus {
 export interface EnrolledKey {
   keyId: string;
   publicKey: string;
-  /** The certificate chain, leaf first, as the plugin returned it. */
+  /** The certificate chain, leaf first. Empty for a Mac key. */
   attestation: string[];
+  /** Set only by a Mac key: `macos-software` (COI-4187). */
+  attestationKind?: string;
+  /** A Mac key's proof of possession. Present exactly when the kind is. */
+  signature?: string;
 }
 
 export interface Signed {
@@ -49,51 +54,61 @@ export function parseStatus(raw: unknown): KeyStatus {
   return { enrolled: enrolled === true, keyId: str(key_id), biometric: known };
 }
 
+const MAC_KIND = "macos-software";
+
 export function parseEnrolled(raw: unknown): EnrolledKey {
-  const { key_id, public_key, attestation } = (raw ?? {}) as Record<string, unknown>;
+  const { key_id, public_key, attestation, attestation_kind, signature } = (raw ?? {}) as Record<string, unknown>;
   const keyId = str(key_id);
   const publicKey = str(public_key);
-  const chain = Array.isArray(attestation) && attestation.length > 0 && attestation.every((cert) => str(cert) !== null) ? (attestation as string[]) : null;
-  if (!keyId || !publicKey || !chain) throw new DeviceKeyError("The phone made a key the app could not read.");
-  return { keyId, publicKey, attestation: chain };
+  const listed = Array.isArray(attestation) && attestation.every((cert) => str(cert) !== null) ? (attestation as string[]) : null;
+  const unreadable = new DeviceKeyError(`The ${deviceWords().device} made a key the app could not read.`);
+  if (!keyId || !publicKey || !listed) throw unreadable;
+  // A Mac key has no chain and signs instead. Android keeps its chain.
+  if (attestation_kind === undefined) {
+    if (listed.length === 0) throw unreadable;
+    return { keyId, publicKey, attestation: listed };
+  }
+  const proof = str(signature);
+  if (attestation_kind !== MAC_KIND || !proof) throw unreadable;
+  return { keyId, publicKey, attestation: listed, attestationKind: MAC_KIND, signature: proof };
 }
 
 export function parseSigned(raw: unknown): Signed {
   const { key_id, signature } = (raw ?? {}) as Record<string, unknown>;
   const keyId = str(key_id);
   const proof = str(signature);
-  if (!keyId || !proof) throw new DeviceKeyError("The phone answered the prompt in a way the app could not read.");
+  if (!keyId || !proof) throw new DeviceKeyError(`The ${deviceWords().device} answered the prompt in a way the app could not read.`);
   return { keyId, signature: proof };
 }
 
-/** What a person reads when the phone cannot ask, or null when it can. */
-export function biometricNotice(biometric: Biometric): string | null {
+/** What a person reads when the device cannot ask, or null when it can. */
+export function biometricNotice(biometric: Biometric, words: DeviceWords = deviceWords()): string | null {
   switch (biometric) {
     case "none_enrolled":
-      return "Set up a fingerprint or screen lock in Android settings, then come back.";
+      return words.noneEnrolled;
     case "unsupported":
-      return "This phone has no fingerprint or screen lock the app can use.";
+      return words.unsupported;
     case "invalidated":
-      return "A fingerprint was added, so the key stopped working. Set it up again with a new code.";
+      return words.invalidated;
     default:
       return null;
   }
 }
 
 /** The plugin rejects with a code and a message. Anything else is a plain stop. */
-export function deviceKeyFailure(error: unknown): string {
+export function deviceKeyFailure(error: unknown, words: DeviceWords = deviceWords()): string {
   const code = (error as { code?: unknown } | null)?.code;
   switch (code) {
     case "cancelled":
       return "You closed the prompt, so nothing was unlocked.";
     case "lockout":
-      return "Too many tries. Wait a moment, or unlock the phone with its screen lock, then try again.";
+      return words.lockout;
     case "none_enrolled":
     case "unsupported":
     case "invalidated":
-      return biometricNotice(code) ?? "";
+      return biometricNotice(code, words) ?? "";
     default:
-      return "The phone stopped the fingerprint prompt.";
+      return `The ${words.device} stopped the ${words.biometric} prompt.`;
   }
 }
 

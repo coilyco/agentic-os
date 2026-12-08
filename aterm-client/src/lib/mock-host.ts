@@ -7,7 +7,8 @@ import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
-import type { Ask, ContextReading, DeadSeat, HostConnection, FeedbackChannel, HostEvent, ImageChannel, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, HostConnection, FeedbackChannel, HostEvent, ImageChannel, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
@@ -79,6 +80,26 @@ function mockMediaAskOn(): boolean {
   }
 }
 
+// Off unless asked for, so the screen-only journeys keep the screen (COI-4091).
+function mockTranscriptOn(): boolean {
+  try {
+    return localStorage.getItem("aterm.mock-transcript") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// A seat another seat started, and its answer. The rest have nothing for Focus.
+const STARTED_BY_PEER = "eng-platform-beetle-ox-gd85";
+const PEER_TURN: TranscriptItem[] = [
+  { id: "p1", kind: "peer", text: "[from frontend-eng Imp-Dragonfly] Can you rebuild the dev-base image?", from: { role: "frontend-eng", identity: "Imp-Dragonfly" } },
+  { id: "p2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", ok: true }, for: "p1" },
+  { id: "p3", kind: "reply", text: "Rebuilt and pushed. The new tag is on the registry.", complete: true, for: "p1" },
+  // A line Kai ran with "!", as Claude Code records it (COI-4149).
+  { id: "b1", kind: "prompt", text: "<bash-input> gcloud projects list</bash-input>" },
+  { id: "b2", kind: "prompt", text: "<bash-stdout>PROJECT_ID  NAME      PROJECT_NUMBER\ncoilyco     coilyco   746076889816\ndefault-1   Default   499196345540\nthird       Third     1\nfourth      Fourth    2</bash-stdout><bash-stderr>Listed 4 items.</bash-stderr>" },
+];
+
 export class MockHost implements HostConnection {
   readonly canLaunch = true;
   readonly canReopen: boolean;
@@ -107,6 +128,15 @@ export class MockHost implements HostConnection {
       }
     : undefined;
   readonly terminals?: TerminalChannel;
+  readonly transcripts?: TranscriptChannel = mockTranscriptOn()
+    ? {
+        read: async (sessionId, options) => {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          const items = options?.since ? [] : sessionId === STARTED_BY_PEER ? PEER_TURN : [];
+          return { session: sessionId, reader: "claude", items, cursor: "mock-end", more: false, updatedAt: Date.now() };
+        },
+      }
+    : undefined;
   // The daemon's rules (references/image-upload.md): bytes set the type, 3 MB, 16 a seat.
   readonly images: ImageChannel = {
     maxBytes: IMAGE_UPLOAD_MAX_BYTES,

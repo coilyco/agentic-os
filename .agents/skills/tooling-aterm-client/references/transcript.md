@@ -30,7 +30,9 @@
 
 ## Peer messages
 
-Anything another seat sent is `kind: "peer"` with `from: {role, identity}`, and never belongs in a seat's main view. **Unstamped input is Kai's** and stays a `prompt`.
+Anything another seat sent is `kind: "peer"` with `from: {role, identity}`. **Unstamped input is Kai's** and stays a `prompt`.
+
+**Peer messages belong in a seat's main view** - Kai, 2026-11-30 (COI-4091), reversing the earlier rule that they never did. A seat another seat started showed only "No messages yet" in Focus, because the message and the whole turn answering it were left out. The client now shows the message with its sender's creature, and the answer as an ordinary reply. The daemon's `for` and `shared` are unchanged, and the client no longer filters on them.
 
 * **What marks one** - the stamp `[from <role> <identity>]` that the daemon builds in `envelope()` for every line it types into a seat (treehouse send, MCP `send_message`, daemon notices and relays, feedback), and that a body cannot forge. Claude's own cross-session message carries a structured `origin.kind: "peer"`, resolved to a role through the ledger, with the bare name as `identity` when the ledger does not know it. A message queued while a Claude turn ran is a `queued_command` attachment and is read the same way.
 * **`for`** - on a reply, tool or note that answers a peer message: that peer item's id. Absent means the item answers nobody.

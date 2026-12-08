@@ -1,5 +1,6 @@
 // Whether this connection may type, as the daemon's typing guard reports it.
 // A websocket the guard refuses can still watch. Frames: docs/aterm-daemon.md.
+import { deviceWords } from "./device-words";
 
 /** A remote device's passkey, as the daemon last said: one exists, or none yet. */
 export type PasskeyStanding = "enrolled" | "unenrolled";
@@ -53,6 +54,8 @@ export function keepStanding(next: Typing, previous: Typing | undefined): Typing
 
 /** What the passkey section offers. */
 export interface PasskeyOffer {
+  /** A sentence in place of every control, when no passkey can be held here. */
+  blocked: string | null;
   /** Assertion with a passkey that already exists. Left out when none does. */
   unlock: boolean;
   /** The enrollment code field, which stays reachable even when nothing is locked. */
@@ -62,11 +65,13 @@ export interface PasskeyOffer {
 }
 
 /** `always` is the host page. An unknown standing shows both paths, never none. */
-export function passkeyOffer(typing: Typing, opts: { hosted: boolean; channel: boolean; always?: boolean }): PasskeyOffer | null {
+export function passkeyOffer(typing: Typing, opts: { hosted: boolean; channel: boolean; always?: boolean; unsupported?: string | null }): PasskeyOffer | null {
   if (!opts.hosted || !opts.channel) return null;
   const locked = needsPasskey(typing);
   if (!locked && !opts.always) return null;
-  return { unlock: locked && typing.passkey !== "unenrolled", enroll: true, enrollOpen: typing.passkey !== "enrolled" };
+  // No passkey here and no key plugin: only another device can unlock.
+  if (opts.unsupported) return { blocked: `${opts.unsupported} Use the Treehouse app on your phone or Mac to type into this host.`, unlock: false, enroll: false, enrollOpen: false };
+  return { blocked: null, unlock: locked && typing.passkey !== "unenrolled", enroll: true, enrollOpen: typing.passkey !== "enrolled" };
 }
 
 /** True while a passkey can lift the lock. A refused `cancel_ask` stays disabled then. */
@@ -88,7 +93,7 @@ export function typingNotice(typing: Typing, place: Place = PLACE): string {
       return "Accounts could not unlock this connection, so it can watch but not type. Unlock again to retry.";
     case "passkey_required":
       if (place === "account") return "This connection is locked. It can watch, and types once your account unlocks it.";
-      if (place === "app-key") return "This device is locked. It can watch, and types after you unlock it with your fingerprint or screen lock.";
+      if (place === "app-key") return `This device is locked. It can watch, and types after you unlock it with ${deviceWords().unlockWith}.`;
       if (place === "app") return "This device is locked, and the app cannot unlock it yet. It can watch but not type.";
       return place === "hosted"
         ? "This device is locked. It can watch, and types after you unlock it with a passkey."

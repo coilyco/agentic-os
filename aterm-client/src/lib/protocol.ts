@@ -40,6 +40,10 @@ export interface Host {
   machineKind?: MachineKind;
   /** The daemon's own listener, when it answered before Serve (COI-4031). Not stored. */
   dial?: string;
+  /** The daemon's weight for a seat started with no host, from its welcome. */
+  placement?: number;
+  /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */
+  seatLimit?: number;
 }
 
 /** The attached host's link: live, lost and being redialed, or just back. */
@@ -459,6 +463,8 @@ export interface HostConnection {
   resize(sessionId: string, rows: number, cols: number): void;
   /** The daemon sizes the PTY itself and sends `size`, so the terminal follows it. */
   readonly ptySize?: boolean;
+  /** A person is looking at a seat, so a `latest` daemon sizes the PTY to this box. */
+  focus?(sessionId: string): void;
   launch(role: string, seat: string): void;
   answer(askId: string, picks: number[], text?: string): void;
   cancelAsk(askId: string): void;

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { canopy } from "../lib/theme.svelte";
   import coil from "../assets/by-coilyco.svg?url";
   import CloseSeat from "./CloseSeat.svelte";
+  import DuplicateSeat from "./DuplicateSeat.svelte";
   import Origin from "./Origin.svelte";
   import PinSeat from "./PinSeat.svelte";
   import Creature from "./Creature.svelte";
@@ -12,7 +14,8 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
   import SeatPreview from "./SeatPreview.svelte";
-  import { app, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import Vine from "./Vine.svelte";
+  import { app, startRoles, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
@@ -21,7 +24,7 @@
   import { deadDetail } from "../lib/dead-seats";
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { splitHidden } from "../lib/hidden-roles";
-  import { hostRunning, orderSessions, roleFor, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
+  import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
@@ -32,7 +35,7 @@
   const glowing = $derived(new Set(app.alerts.visual ? glowSeats().map((seat) => seat.sessionId) : []));
   // On a phone the one seat on screen is named here and nowhere else, and the rest waits behind it.
   const current = $derived(sessionById(app.selectedSession));
-  const currentRole = $derived(current ? roleFor(current, app.roles) : app.roles.find((role) => role.slug === app.selectedRole));
+  const currentRole = $derived(current ? roleFor(current, app.roles) : startRoles().find((role) => role.slug === app.selectedRole));
   const waitingElsewhere = $derived(waitingSeats().filter((seat) => seat.sessionId !== app.selectedSession).length);
   // A phone on its side reads one seat edge to edge. The list and bar fold into a rail, and the lists open beside it.
   const reading = $derived(layout.reading && onScreen);
@@ -135,6 +138,15 @@
       : null,
   );
 
+  // With a seat open the roles to start fold to one row, and a person unfolds them in place.
+  // A different seat folds them again, so what was opened for one seat does not follow to the next.
+  let startOpen = $state(false);
+  const startFolded = $derived(Boolean(app.selectedSession) && !startOpen);
+  $effect(() => {
+    void app.selectedSession;
+    startOpen = false;
+  });
+
   function openRole(slug: string): void {
     selectRole(slug);
     closeMenu();
@@ -152,8 +164,8 @@
   function hostStatus(host: Host): string {
     if (kindOf(host) === "reconnecting") return app.link.state === "resting" ? "not answering" : "reconnecting";
     const running = hostRunning(host, app.attachedHostId, app.sessions);
-    if (host.brokered) return host.status.kind === "online" ? (running === null ? "online" : `${running} running`) : "offline";
-    if (running !== null) return host.found ? `${running} running, found on tailnet` : `${running} running`;
+    if (host.brokered) return host.status.kind === "online" ? (running === null ? "online" : `${seatsText(running, host.seatLimit)} running`) : "offline";
+    if (running !== null) return host.found ? `${seatsText(running, host.seatLimit)} running, found on tailnet` : `${seatsText(running, host.seatLimit)} running`;
     if (host.status.kind === "unreachable") return host.status.layer && host.status.layer !== "network" ? "refused" : "no answer";
     return "checking";
   }
@@ -251,8 +263,12 @@
         <span class="degraded">started without {session.degraded.join(", ")}</span>
       {/if}
     </span>
+    {#if session.starting}<span class="row-vine"><Vine seed={4109} shape="rule" sides="end" growing counted={false} /></span>{/if}
   </button>
-  <PinSeat {session} />
+  <span class="row-actions" class:stack={!narrow}>
+    <DuplicateSeat {session} />
+    <PinSeat {session} />
+  </span>
   </div>
   <CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />
   </div>
@@ -275,6 +291,7 @@
       >
         <span class="dot" aria-hidden="true"></span>
         <span class="text"><span class="name">{host.label}</span><span class="detail">{hostDetail(host)}</span></span>
+        {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
       </button>
     {/each}
   </div>
@@ -330,27 +347,40 @@
 {/snippet}
 
 {#snippet startGroup()}
-  <h2 id="start-label">Start a seat</h2>
-  {#if app.roles.length === 0}
-    <p class="waiting">Waiting for the roster.</p>
+  {#if app.selectedSession}
+    <h2 id="start-label" class="fold">
+      <button type="button" class="fold-toggle" aria-expanded={startOpen} aria-controls="start-roles" onclick={() => (startOpen = !startOpen)}>
+        <span>Start a seat</span>
+        <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </h2>
   {:else}
-    <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
-      {#each app.roles as role (role.slug)}
-        {@const selected = app.selectedRole === role.slug}
-        <button
-          role="tab"
-          id={`tab-role-${role.slug}`}
-          aria-selected={selected}
-          aria-controls="main-panel"
-          tabindex={selected || (!app.selectedRole && role === app.roles[0]) ? 0 : -1}
-          class="tab start"
-          style:--accent={role.color}
-          onclick={() => openRole(role.slug)}
-        >
-          <span class="avatar"><Creature role={role.slug} color={role.color} size={24} /></span>
-          <span class="text"><span class="name">{role.displayName}</span><span class="detail">{harnesses(role.seats)}</span></span>
-        </button>
-      {/each}
+    <h2 id="start-label">Start a seat</h2>
+  {/if}
+  {#if !startFolded}
+    <div id="start-roles">
+      {#if startRoles().length === 0}
+        <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={4107} shape="sprig" growing /></div>
+      {:else}
+        <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
+          {#each startRoles() as role (role.slug)}
+            {@const selected = app.selectedRole === role.slug}
+            <button
+              role="tab"
+              id={`tab-role-${role.slug}`}
+              aria-selected={selected}
+              aria-controls="main-panel"
+              tabindex={selected || (!app.selectedRole && role === startRoles()[0]) ? 0 : -1}
+              class="tab start"
+              style:--accent={role.color}
+              onclick={() => openRole(role.slug)}
+            >
+              <span class="avatar"><Creature role={role.slug} color={role.color} size={24} /></span>
+              <span class="text"><span class="name">{role.displayName}</span><span class="detail">{harnesses(role.seats)}</span></span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -376,7 +406,6 @@
             {#if currentRole}<Creature role={currentRole.slug} color={currentRole.color} size={28} />{/if}
             <span class="who">{current?.identity ?? `Start ${currentRole?.displayName ?? "a seat"}`}</span>
             {#if current}<Origin origin={current.origin} />{/if}
-            {#if current}<span class="state mono" data-state={current.state}>{current.state}</span>{/if}
             {#if waitingElsewhere}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
             <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
@@ -390,15 +419,16 @@
     {/if}
     <!-- Settings is the page on a phone, so the host menu is not stacked above it. -->
     {#if (!onScreen && !app.settingsOpen && !app.configurationOpen) || menuOpen}
-      <div id="sidebar-menu" class="menu" data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
+      <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
-          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{@render startGroup()}{/if}
+          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{/if}
+          {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
           {@render hostsGroup()}
         {:else}
           {#if app.attachedHostId && !overviewShown()}{@render deadGroup()}{/if}
           {@render hostsGroup()}
-          {#if app.attachedHostId}{@render startGroup()}{/if}
+          {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
         {/if}
         <!-- Over a seat, Send feedback and Close are in that seat's sidebar (COI-4088). -->
         {#if !onScreen}<div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>{/if}
@@ -414,8 +444,8 @@
       {@render runningGroup()}
       {@render failedGroup()}
       {@render deadGroup()}
-      {@render startGroup()}
     {/if}
+    {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
     {#if onScreen}<span class="foot"></span>{:else}<div class="feedback foot"><FeedbackEntry /></div>{/if}
     <ConfigurationLink />
     <SettingsLink />
@@ -436,6 +466,13 @@
   .mark img:first-child { border-radius: 8px; }
   h2 { margin: 14px 10px 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
+  /* The folded row keeps the heading's look, with a 44px target and a chevron that turns when open. */
+  h2.fold { margin: 14px 0 0; }
+  .fold-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; }
+  .fold-toggle:hover { background: var(--hover); }
+  .fold-toggle .chevron { flex: none; color: var(--muted); transition: transform 0.15s; }
+  .fold-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { .fold-toggle .chevron { transition: none; } }
   .note-actions { display: flex; gap: 8px; margin: 4px 10px 8px; }
   .note-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   .note-actions .danger { border-color: var(--danger); color: var(--danger-text); }
@@ -448,9 +485,15 @@
   .seat-row { display: flex; align-items: center; gap: 6px; }
   .seat-top { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; }
   .seat-top .tab { flex: 1; min-width: 0; width: auto; }
+  /* Two 44px targets would take a second column off the name (COI-3562), so a wide row stacks them. */
+  .row-actions { flex: none; display: flex; gap: 2px; }
+  .row-actions.stack { flex-direction: column; justify-content: center; }
   /* Beside a 320px row the button leaves no room for the name, so it goes under. */
   .seat-row.stacked { flex: none; flex-direction: column; align-items: stretch; gap: 4px; }
   .seat-row.stacked .seat-top { flex: none; }
+  .tab:has(.row-vine) { position: relative; }
+  .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
+  .roster { display: grid; gap: 6px; }
   .tab { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .tab:hover { background: var(--hover); }
   .tab[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--chip-line); }
@@ -528,7 +571,6 @@
     .switcher { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font-weight: 600; text-align: left; }
     .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
     .switcher .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 16px; }
-    .switcher .state { flex: none; font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--accent, var(--line)); color: var(--text-soft); font-weight: 400; }
     .elsewhere { flex: none; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--warn); color: var(--ground); }
     .chevron { flex: none; color: var(--muted); }
     .seats { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -580,7 +622,7 @@
   .sidebar[data-mode="reading"] .bar { flex-direction: column; align-items: center; min-height: 0; height: 100%; padding: 4px; }
   .sidebar[data-mode="reading"] .switcher { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; position: relative; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; }
   .sidebar[data-mode="reading"] .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
-  .sidebar[data-mode="reading"] :is(.who, .state, .chevron, .elsewhere .word) { display: none; }
+  .sidebar[data-mode="reading"] :is(.who, .chevron, .elsewhere .word) { display: none; }
   .sidebar[data-mode="reading"] .elsewhere { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; text-align: center; border-radius: 9px; background: var(--warn); color: var(--ground); }
   .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: var(--top-clear); bottom: 0; left: calc(var(--safe-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
 </style>

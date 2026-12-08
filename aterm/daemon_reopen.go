@@ -9,7 +9,7 @@ import (
 // `name@ref`. The seat claims a fresh name, so the reply names role and seat only.
 func (d *daemon) reopenSession(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reopen a seat as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reopen a seat as the operator"); err != nil {
 			return err
 		}
 	}
@@ -30,6 +30,9 @@ func (d *daemon) reopenSession(cl *client, message frame) error {
 	// with none there is refused here, not after a launch that cannot resume it.
 	if _, err := resumeHarnessArgs(entry, d.entries()); err != nil {
 		return withExit(exitUsage, err)
+	}
+	if err := d.seatRoom(); err != nil {
+		return err
 	}
 	if err := d.reopen(entry); err != nil {
 		return withExit(exitSpawn, err)

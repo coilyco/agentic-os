@@ -136,11 +136,12 @@ func clearShadowEnv(t *testing.T) {
 
 func shadowEnv(t *testing.T) canonicalLaunch {
 	t.Helper()
+	home := t.TempDir()
 	launch := canonicalLaunch{
 		Session:  "ds74",
 		Root:     "/tmp/aos/native/ds74",
-		Home:     "/Users/kai",
-		Projects: "/Users/kai/projects",
+		Home:     home,
+		Projects: filepath.Join(home, "projects"),
 	}
 	t.Setenv(nativeSessionEnv, launch.Session)
 	t.Setenv(nativeSessionRootEnv, launch.Root)
@@ -173,8 +174,8 @@ func TestCanonicalEnvironReplacesTheShadowWithWhatItReplaced(t *testing.T) {
 		nativeSessionEnv + "=ds74",
 		nativeSessionRootEnv + "=/tmp/aos/native/ds74",
 		nativeSessionProjectsEnv + "=/tmp/aos/native/ds74/projects",
-		canonicalHomeEnv + "=/Users/kai",
-		canonicalProjectsEnv + "=/Users/kai/projects",
+		canonicalHomeEnv + "=" + launch.Home,
+		canonicalProjectsEnv + "=" + launch.Projects,
 		"PATH=/tmp/aos/native/ds74/home/.local/bin:/opt/homebrew/bin:/usr/bin",
 		"EDITOR=vim",
 		"NOTE=/tmp/aos/native/ds74 is where the shadow lives",

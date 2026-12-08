@@ -1,24 +1,34 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
+  import Direction from "./Direction.svelte";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
   import { takeJump } from "../lib/search-jump.svelte";
   import SentImages from "./SentImages.svelte";
   import TranscriptMedia from "./TranscriptMedia.svelte";
+  import Vine from "./Vine.svelte";
   import { replyAge } from "../lib/last-reply";
   import { openLink } from "../lib/link-notice.svelte";
+  import { HUMAN, resolveSeat, seatParty, type Party } from "../lib/direction";
   import type { TranscriptChannel } from "../lib/protocol";
   import { linkTarget } from "../lib/terminal-extras";
-  import { mergeItems, rowsFor, TranscriptRefused, type Level, type PeerRef, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
+  import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
   import { cancelPending, pendingFor, putBack, readPast, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
   import { app, layout } from "../lib/app.svelte";
   import { parseSent } from "../lib/sent-images";
 
   // `restore` is false for a device that has not unlocked, which never shows a kept page.
-  let { channel, sessionId, hostId, restore, level, marker, onread, onrefused, onpeer, onmedia }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; onread: () => void; onrefused: (reason: string) => void; onpeer: (peer: PeerRef) => void; onmedia: (id: string) => void } = $props();
+  // `seat` draws the seat's own creature on its replies, and `colorOf` another seat's on its messages (COI-4091).
+  // `onrows` says how many rows there are, so a seat with nothing to show can open on its screen.
+  let { channel, sessionId, hostId, restore, level, marker, seat, colorOf, onread, onrefused, onmedia, onrows }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; seat: { role: string; identity: string; color: string }; colorOf: (role: string) => string; onread: () => void; onrefused: (reason: string) => void; onmedia: (id: string) => void; onrows?: (count: number) => void } = $props();
+
+  // Every header reads `from -> to`. This seat is one end of most, and a seat that cannot be named is still a seat (COI-4168).
+  const self = $derived<Party>(seatParty(seat));
+  const unnamed = (name: string): Party => ({ kind: "seat", role: "", name, known: false });
+  const sentTo = (target: string | undefined): Party => (target ? resolveSeat(target, app.sessions) : unnamed("a seat"));
 
   const PAGE = 50;
   // The most items held at once, so a seat watched for hours costs what a fresh one does (COI-3648).
@@ -63,6 +73,9 @@
   // A jump waits for the first read, which would otherwise land after it and replace its page.
   const readOnce = new Promise<void>((done) => (loaded = done));
   const rows = $derived(rowsFor(items, level, whole));
+  $effect(() => {
+    if (phase === "ready") onrows?.(rows.length);
+  });
   const sending = $derived(pendingFor(key));
   const markerKey = $derived(markerRow(items, rows.map((row) => row.key), newFrom));
   const age = $derived(replyAge(updatedAt, now));
@@ -83,6 +96,17 @@
 
   const atEnd = () => !list || list.scrollHeight - list.scrollTop - list.clientHeight < 4;
   const follow = () => tick().then(() => pinned && list && (list.scrollTop = list.scrollHeight));
+  // A wheel, finger or key that nears the top reads the page before, a screen ahead of the reader (COI-4142).
+  const nearTop = () => !!list && list.scrollTop < list.clientHeight;
+  function scrolled(): void {
+    pinned = atEnd();
+    if (!pinned && nearTop()) void earlier();
+  }
+  // A page that does not fill the box has no scroll to start a read with, so it reads back until it does.
+  async function fill(): Promise<void> {
+    await tick();
+    if (list && older && list.scrollHeight <= list.clientHeight) void earlier();
+  }
 
   function refused(error: unknown): boolean {
     if (!(error instanceof TranscriptRefused)) return false;
@@ -112,6 +136,7 @@
     loaded();
     if (newFrom) void showMarker();
     else void follow();
+    void fill();
     keep();
   }
 
@@ -139,11 +164,20 @@
     }
   }
 
+  // Scrolls the feed alone. scrollIntoView also moves every box around it (COI-4361).
+  function bring(selector: string, block: "start" | "center"): void {
+    const row = list?.querySelector(selector);
+    if (!list || !row) return;
+    const at = row.getBoundingClientRect();
+    const room = block === "center" ? (list.clientHeight - at.height) / 2 : 0;
+    list.scrollTop += at.top - list.getBoundingClientRect().top - room;
+  }
+
   // Puts the first new line at the top, since the end of a long catch-up is not where the person left.
   async function showMarker(): Promise<void> {
     pinned = false;
     await tick();
-    list?.querySelector("[data-since]")?.scrollIntoView({ block: "start" });
+    bring("[data-since]", "start");
     // A page that fits does not scroll, so no scroll event says whether the end is in view.
     pinned = atEnd();
   }
@@ -248,7 +282,10 @@
         detached = true;
       }
       await tick();
-      if (list && anchor?.isConnected) list.scrollTop += anchor.getBoundingClientRect().top - was;
+      // Chromium anchors the row itself, and a zero move would still stop a trackpad's glide.
+      const moved = anchor?.isConnected ? anchor.getBoundingClientRect().top - was : 0;
+      if (list && Math.abs(moved) >= 1) list.scrollTop += moved;
+      void fill();
     } catch (error) {
       // A pointer from an earlier visit may have gone stale. That ends the way back, not the view.
       if (error instanceof TranscriptRefused && error.reason === "bad_cursor") older = undefined;
@@ -316,7 +353,7 @@
     }
     pinned = false;
     await tick();
-    list?.querySelector(`[data-row="${CSS.escape(match.id)}"]`)?.scrollIntoView({ block: "center" });
+    bring(`[data-row="${CSS.escape(match.id)}"]`, "center");
   }
 
   $effect(() => {
@@ -333,45 +370,65 @@
   });
   onMount(() => clearMatches);
 
+  // The room kept for the round buttons and the file chip changes under a reader on the newest line.
+  onMount(() => {
+    if (typeof ResizeObserver !== "function" || !list) return;
+    const watch = new ResizeObserver(() => pinned && list && (list.scrollTop = list.scrollHeight));
+    watch.observe(list);
+    return () => watch.disconnect();
+  });
+
   function open(href: string): void {
     const target = linkTarget(href);
     if (target) void openLink(target);
   }
 </script>
 
-<!-- A shared item may be the person's own work or an answer to a peer, so it stays and points at the message. -->
-{#snippet maybe(peer: PeerRef)}
-  <p class="maybe">May answer {peer.from ? `a message from ${peer.from.identity}` : "another seat's message"}. <button type="button" class="peer" onclick={() => onpeer(peer)}>Show the message</button></p>
-{/snippet}
-
-<section class="transcript" aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
+<section class="transcript" class:searchable={!searching && !!channel.search} class:silent={stale} aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
   {/if}
-  <div class="feed" bind:this={list} onscroll={() => (pinned = atEnd())} tabindex="-1">
+  <!-- The round buttons hang off this box, so the line under it is never beneath them. -->
+  <div class="reading">
+  <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1">
     {#if older}
       <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
     {/if}
     {#if phase === "loading"}
       <p class="status" role="status">Reading this seat's transcript.</p>
+      <Vine seed={4112} shape="sprig" growing />
     {:else if rows.length === 0 && sending.length === 0}
-      <p class="status" role="status">No messages yet. View shows the seat's own screen as Raw.</p>
+      <p class="status" role="status">No messages yet. View, in the seat's sidebar, shows its own screen as Raw.</p>
     {/if}
     {#each rows as row (row.key)}
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><span class="who">You</span>{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
+      {:else if row.kind === "shell"}
+        <div class="turn me shell" data-row={row.key}>
+          <span class="who">You, in the shell</span>
+          {#if row.command !== undefined}<p class="cmd"><span class="bang" aria-hidden="true">!</span><code>{row.command}</code></p>{/if}
+          {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
+          {#if row.errors.length}<span class="who">stderr</span><pre>{row.errors.join("\n")}</pre>{/if}
+          {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
+          {#if row.cut}<p class="more">The host cut this output.</p>{/if}
+        </div>
+      {:else if row.kind === "peer"}
+        <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
+          <Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />
+          <Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
+        </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}><Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}{#if row.peer}{@render maybe(row.peer)}{/if}</div>
+        <div class="turn" data-row={row.key}><Direction from={self} to={HUMAN} {colorOf} /><Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
+          {#if row.send}<Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{/if}
           <p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>
           {#if row.shown}<TranscriptMedia shown={row.shown} at={row.at} {sessionId} onopen={onmedia} />{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
           {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
           {#if row.cut}<p class="more">The host cut this output.</p>{/if}
-          {#if row.peer}{@render maybe(row.peer)}{/if}
         </div>
       {:else}
         <p class="note" data-row={row.key}>{row.text}</p>
@@ -379,13 +436,12 @@
     {/each}
     {#each sending as send (send.id)}
       <div class="turn me sending" data-row={`sending-${send.id}`} data-state={shownState(send.state)}>
-        <span class="who">You</span>{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
+        <Direction from={HUMAN} to={self} {colorOf} />{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
         {:else if send.state === "dropped"}
           <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here.</p>
-          <!-- Its own row at the start, clear of the search button over the newest entry's end. -->
           <p class="maybe warn actions">{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "unsent"}
           <p class="maybe warn" role="alert">Not in the transcript yet. The seat may not have taken it, for example while a dialog is open. <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
@@ -414,6 +470,7 @@
   {#if !pinned || detached}
     <button type="button" class="jump" class:beside={!searching && !!channel.search} onclick={() => void jump()}><span aria-hidden="true">↓</span> Jump to latest</button>
   {/if}
+  </div>
   <!-- The line speaks only while catching up. A current transcript says nothing, since the room
        under it is the reading's (COI-3896), and a silent host shows on the search button (COI-3914). -->
   {#if catching}
@@ -422,13 +479,25 @@
 </section>
 
 <style>
-  .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); }
-  .feed { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+  .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); --search-room: 0px; --stale-room: 0px; --stale-lift: 44px; }
+  .transcript.silent { --stale-room: 88px; }
+  .reading { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  /* Positioned, so the hidden words in a message header stay inside this scroll box. Without
+     it they make the whole seat as tall as the transcript, and movable (COI-4361). */
+  .feed { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px) + var(--search-room) + var(--stale-room)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
+  /* Another seat's message: its own colour down the side and a faint ground, apart from Kai's brand line (COI-4091). */
+  .turn.from-seat { border-left: 3px solid var(--sender); padding: 6px 10px; border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--sender) 10%, transparent); color: var(--text); }
   .who { display: block; font: 600 11px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .plain { margin: 2px 0 0; white-space: pre-wrap; }
+  /* Kai's own shell line: her words in mono, and the output under it as a step's is (COI-4149). */
+  .cmd { margin: 2px 0 0; font: 400 14px/1.45 var(--font-mono); overflow-wrap: anywhere; color: var(--text); }
+  .cmd code { font: inherit; }
+  .cmd .bang { margin-right: 0.6ch; color: var(--muted); }
+  .turn.shell pre { margin: 6px 0 0; font: 400 13px/1.45 var(--font-mono); color: var(--muted); }
+  .turn.shell .who + pre { margin-top: 2px; }
   /* Dashed until the harness has it, amber if it has not taken it: the colour rule's "take care". */
   .turn.sending { border-left-style: dashed; color: var(--text-soft); }
   .turn.sending[data-state="unsent"] { border-left-color: var(--warn); }
@@ -449,20 +518,22 @@
   .earlier { flex: none; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   .earlier:disabled { opacity: 0.6; }
   .earlier:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .jump { position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
+  .jump { position: absolute; right: 12px; bottom: calc(8px + var(--chip-room, 0px)); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
   .jump:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* A phone has no Find in its bar, so search sits bottom right, clear of the screen's Wrap and Aa corner. */
-  .open-search { display: none; position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .open-search { display: none; position: absolute; right: 12px; bottom: calc(8px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .open-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* One slot above the search button, on a desktop too, so it never sits by the composer. */
-  .stale { position: absolute; right: 12px; bottom: 100px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
+  .stale { position: absolute; right: 12px; bottom: calc(var(--stale-lift) + var(--chip-room, 0px)); width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
   .stale:focus-visible, .retry:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .stale-note { position: absolute; right: 64px; bottom: 100px; z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .stale-note { position: absolute; right: 64px; bottom: calc(var(--stale-lift) + var(--chip-room, 0px)); z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .stale-note p { margin: 0; font: 600 14px var(--font-body); }
   .stale-note .when { margin-top: 4px; font-weight: 400; font-size: 13px; color: var(--muted); }
   .retry { margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+    .transcript.searchable { --search-room: 52px; --stale-lift: 60px; }
+    .transcript.searchable.silent { --stale-room: 52px; }
     .open-search { display: inline-flex; }
     .jump.beside { right: 64px; }
   }

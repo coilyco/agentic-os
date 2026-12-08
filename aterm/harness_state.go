@@ -339,7 +339,7 @@ func (s *ptySession) setFileSettings(next fileSettings) bool {
 // dismissNotice closes a seat's notice for Kai. An empty text closes every one.
 func (d *daemon) dismissNotice(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot dismiss a notice as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot dismiss a notice as the operator"); err != nil {
 			return err
 		}
 	}

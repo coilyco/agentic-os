@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { untrack } from "svelte";
   import { app } from "../lib/app.svelte";
   import { FEEDBACK_TEXT_MAX, canSend, contextLine, feedbackMissing, feedbackRefusal, prepareScreenshots, sendingLine } from "../lib/feedback";
@@ -102,6 +103,7 @@
 <dialog
   bind:this={dialog}
   class="sheet"
+  use:backCloses={sheet.open && (() => (sheet.open = false))}
   aria-labelledby="feedback-title"
   onclose={dismissed}
   ondragover={(event) => event.preventDefault()}

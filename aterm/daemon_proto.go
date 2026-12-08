@@ -232,6 +232,8 @@ type frame struct {
 	KeyID       string          `json:"key_id,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
 	Attestation json.RawMessage `json:"attestation,omitempty"`
+	// AttestationKind names a key the Mac holds in software. Absent is the Android chain.
+	AttestationKind string `json:"attestation_kind,omitempty"`
 	// Reason is the stable name of a typing refusal on an error, and of a
 	// refusal standing on a welcome. See docs/aterm-daemon.md.
 	Reason string `json:"reason,omitempty"`
@@ -284,6 +286,11 @@ type frame struct {
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.
 	HostKind string `json:"host_kind,omitempty"`
+	// Placement is this host's weight for a seat started with no host, on a welcome.
+	// A pointer, since 0 means never and absent means a daemon that predates it.
+	Placement *int `json:"placement,omitempty"`
+	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
+	SeatLimit int `json:"seat_limit,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
 	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.

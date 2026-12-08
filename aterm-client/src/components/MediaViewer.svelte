@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount } from "svelte";
   import { describe, stepped, turned, type MediaItem } from "../lib/media";
   import type { MediaChannel } from "../lib/protocol";
@@ -6,6 +7,7 @@
   import { inApp } from "../lib/open-external";
   import { bridge } from "../lib/device-key";
   import { saveAvailable, saveInApp } from "../lib/save-file";
+  import Vine from "./Vine.svelte";
 
   let {
     channel,
@@ -180,7 +182,7 @@
 {#if current}
   <!-- Docked, the arrows step while the viewer holds focus. Over the seat it is a dialog. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="viewer" data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
+  <div class="viewer" use:backCloses={!docked && onclose} data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
     <header>
       <div class="who">
         <strong>{current.name}</strong>
@@ -205,6 +207,7 @@
           <img src={load.url} alt={current.name} style:--turn={`${turn}deg`} />
         {:else}
           <p class="status" role="status">Loading {current.name}{load?.bytes ? `, ${formatSize(load.bytes)} so far` : ""}.</p>
+          <Vine seed={4115} shape="sprig" growing />
         {/if}
       {:else if current.kind === "video"}
         {#if load?.url}
@@ -212,6 +215,7 @@
           <video src={load.url} controls playsinline preload="metadata"></video>
         {:else}
           <p class="status" role="status">Loading {current.name}{load?.bytes ? `, ${formatSize(load.bytes)} so far` : ""}.</p>
+          <Vine seed={4115} shape="sprig" growing />
         {/if}
       {:else}
         <div class="card">
@@ -251,8 +255,8 @@
   .card { max-width: 32rem; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: grid; gap: 8px; }
   .card p, .status { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); overflow-wrap: anywhere; }
   footer { flex: none; display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
-  footer button { flex: 1 1 0; min-width: 0; }
   button { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
+  footer button { flex: 1 1 0; min-width: max-content; padding: 0 6px; }
   button:disabled { opacity: 0.4; }
   button:focus-visible, video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .viewer[data-docked="true"] { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; background: transparent; padding: 0; }
