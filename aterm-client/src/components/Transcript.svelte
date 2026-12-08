@@ -370,16 +370,26 @@
   });
   onMount(() => clearMatches);
 
+  // The room kept for the round buttons and the file chip changes under a reader on the newest line.
+  onMount(() => {
+    if (typeof ResizeObserver !== "function" || !list) return;
+    const watch = new ResizeObserver(() => pinned && list && (list.scrollTop = list.scrollHeight));
+    watch.observe(list);
+    return () => watch.disconnect();
+  });
+
   function open(href: string): void {
     const target = linkTarget(href);
     if (target) void openLink(target);
   }
 </script>
 
-<section class="transcript" aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
+<section class="transcript" class:searchable={!searching && !!channel.search} class:silent={stale} aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
   {/if}
+  <!-- The round buttons hang off this box, so the line under it is never beneath them. -->
+  <div class="reading">
   <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1">
     {#if older}
       <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
@@ -432,7 +442,6 @@
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
         {:else if send.state === "dropped"}
           <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here.</p>
-          <!-- Its own row at the start, clear of the search button over the newest entry's end. -->
           <p class="maybe warn actions">{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "unsent"}
           <p class="maybe warn" role="alert">Not in the transcript yet. The seat may not have taken it, for example while a dialog is open. <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
@@ -461,6 +470,7 @@
   {#if !pinned || detached}
     <button type="button" class="jump" class:beside={!searching && !!channel.search} onclick={() => void jump()}><span aria-hidden="true">↓</span> Jump to latest</button>
   {/if}
+  </div>
   <!-- The line speaks only while catching up. A current transcript says nothing, since the room
        under it is the reading's (COI-3896), and a silent host shows on the search button (COI-3914). -->
   {#if catching}
@@ -469,10 +479,12 @@
 </section>
 
 <style>
-  .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); }
+  .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); --search-room: 0px; --stale-room: 0px; --stale-lift: 44px; }
+  .transcript.silent { --stale-room: 88px; }
+  .reading { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   /* Positioned, so the hidden words in a message header stay inside this scroll box. Without
      it they make the whole seat as tall as the transcript, and movable (COI-4361). */
-  .feed { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+  .feed { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px) + var(--search-room) + var(--stale-room)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
@@ -506,20 +518,22 @@
   .earlier { flex: none; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   .earlier:disabled { opacity: 0.6; }
   .earlier:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .jump { position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
+  .jump { position: absolute; right: 12px; bottom: calc(8px + var(--chip-room, 0px)); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
   .jump:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* A phone has no Find in its bar, so search sits bottom right, clear of the screen's Wrap and Aa corner. */
-  .open-search { display: none; position: absolute; right: 12px; bottom: calc(44px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .open-search { display: none; position: absolute; right: 12px; bottom: calc(8px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .open-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* One slot above the search button, on a desktop too, so it never sits by the composer. */
-  .stale { position: absolute; right: 12px; bottom: 100px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
+  .stale { position: absolute; right: 12px; bottom: calc(var(--stale-lift) + var(--chip-room, 0px)); width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
   .stale:focus-visible, .retry:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .stale-note { position: absolute; right: 64px; bottom: 100px; z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .stale-note { position: absolute; right: 64px; bottom: calc(var(--stale-lift) + var(--chip-room, 0px)); z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .stale-note p { margin: 0; font: 600 14px var(--font-body); }
   .stale-note .when { margin-top: 4px; font-weight: 400; font-size: 13px; color: var(--muted); }
   .retry { margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+    .transcript.searchable { --search-room: 52px; --stale-lift: 60px; }
+    .transcript.searchable.silent { --stale-room: 52px; }
     .open-search { display: inline-flex; }
     .jump.beside { right: 64px; }
   }
