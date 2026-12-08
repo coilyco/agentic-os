@@ -6,6 +6,7 @@
   import { passkeySupport } from "../lib/passkey";
   import { resumeNotice } from "../lib/resume";
   import { passkeyOffer } from "../lib/typing";
+  import { deviceWords } from "../lib/device-words";
 
   // `always` is the host page, where enrollment stays reachable when nothing is locked.
   let { always = false }: { always?: boolean } = $props();
@@ -62,7 +63,7 @@
       <button class="button primary" type="button" disabled={busy} onclick={() => run(() => channel!.assert())}>
         {busy ? "Waiting for your device" : "Unlock with passkey"}
       </button>
-      <p class="hint">Your device asks you to verify, with a fingerprint, a face, or a PIN.</p>
+      <p class="hint">Your device asks you to verify, with {deviceWords().verifies}.</p>
     {/if}
     {#if offer.enroll}
       {#if standing === "unenrolled"}
