@@ -275,6 +275,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     host: () => until(() => screen.queryByRole("tab", { name: /this Mac/ }), "the host"),
     entry: (seat) => seatEntry(seat.name),
     async stop() {
+      // A mirror write still queued would open the next test's fresh database.
+      await (await import("../lib/draft-words")).mirrorIdle();
       await leave?.();
       leave = undefined;
       await Promise.all([mock, ...others.splice(0)].map((each) => each.stop()));
