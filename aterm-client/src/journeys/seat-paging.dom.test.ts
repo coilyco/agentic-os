@@ -1,7 +1,7 @@
 // COI-3946: Ctrl+Tab and Ctrl+Shift+Tab (Cmd+Shift+] and [ on a Mac) page through seats
 // in the Seats view's order, wrapping. Shift+Tab stays the terminal's, and drafts stay.
 import { afterEach, expect, it } from "vitest";
-import { composer, fireEvent, screen, SEATS, sentTo, startBed, typeAndKeep, until, type Bed } from "./bed.ts";
+import { composer, fireEvent, pause, screen, SEATS, sentTo, startBed, typeAndKeep, until, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -20,6 +20,14 @@ async function order(): Promise<string[]> {
   const home = await until(seats, "the overview");
   const rows = () => [...home.querySelectorAll(".row .name")].map((name) => name.textContent ?? "");
   await until(() => rows().length >= 3, "enough seats to wrap");
+  // The host's list settles a moment after it connects, and the order moves with it.
+  let seen = rows().join("|");
+  for (let again = 0; again < 20; again++) {
+    await pause(150);
+    const now = rows().join("|");
+    if (now === seen && again > 3) break;
+    seen = now;
+  }
   return rows();
 }
 const on = (name: string) => until(() => heading(name), `${name}'s seat`);
