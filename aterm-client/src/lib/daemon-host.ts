@@ -581,7 +581,7 @@ export class DaemonHost implements HostConnection {
   private watching = new Map<string, { width: number; height: number } | undefined>();
   private nextId = 0;
   // Input has no reply on success, so an error naming one of these is its only failure.
-  private inputIds = new Set<string>();
+  private inputIds = new Map<string, string>();
   // A daemon without `focus` answers it with an error and is not asked again.
   private focusIds = new Set<string>();
   private focusRefused = false;
@@ -1195,8 +1195,8 @@ export class DaemonHost implements HostConnection {
       this.emit({ type: "input_refused", text: NOT_SENT_CLOSED });
       return;
     }
-    this.inputIds.add(this.request({ type: "input", session: sessionId, data: encode(data) }));
-    if (this.inputIds.size > INPUT_IDS_KEPT) this.inputIds.delete(this.inputIds.values().next().value as string);
+    this.inputIds.set(this.request({ type: "input", session: sessionId, data: encode(data) }), sessionId);
+    if (this.inputIds.size > INPUT_IDS_KEPT) this.inputIds.delete(this.inputIds.keys().next().value as string);
     this.unconfirmed.set(this.nextId, { session: sessionId, at: Date.now() });
     clearTimeout(this.confirmTimer);
     this.confirmTimer = setTimeout(() => {
@@ -1249,6 +1249,10 @@ export class DaemonHost implements HostConnection {
 
   reopenSeat(session: string, ref: string): void {
     this.reopens.set(this.request({ type: "reopen", target: `${session}@${ref}` }), session);
+  }
+
+  get canType(): boolean {
+    return this.open && this.last.typing?.allowed === true;
   }
 
   get canReopen(): boolean {
@@ -1738,9 +1742,15 @@ export class DaemonHost implements HostConnection {
           return;
         }
         // The lock shows the refusals it knows. Say any other in the daemon's words.
-        if (frame.id && this.inputIds.delete(frame.id) && !refused) {
-          this.emit({ type: "input_refused", text: `Not sent. ${frame.error ?? "The daemon did not take that input."}` });
-          return;
+        const typedInto = frame.id ? this.inputIds.get(frame.id) : undefined;
+        if (frame.id && typedInto !== undefined) {
+          this.inputIds.delete(frame.id);
+          // Only this answer proves a refusal. The lock a redial brings does not.
+          if (refused) this.emit({ type: "input_locked", session: typedInto });
+          else {
+            this.emit({ type: "input_refused", text: `Not sent. ${frame.error ?? "The daemon did not take that input."}` });
+            return;
+          }
         }
         const call = frame.id ? this.calls.get(frame.id) : undefined;
         if (call && frame.id) {

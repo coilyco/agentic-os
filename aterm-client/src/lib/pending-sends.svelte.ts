@@ -63,9 +63,8 @@ export function shownText(send: Pick<PendingSend, "text" | "images">): string {
   return send.images === 1 ? "An image sent" : `${send.images} images sent`;
 }
 
-export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = []): number {
-  const id = nextId++;
-  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending" }];
+function arm(key: string, id: number): void {
+  clearTimeout(timers.get(id));
   timers.set(
     id,
     setTimeout(() => {
@@ -74,7 +73,26 @@ export function notePending(key: string, text: string, at = Date.now(), images =
       if (entry) entry.state = "unsent";
     }, UNSENT_AFTER_MS),
   );
+}
+
+export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = []): number {
+  const id = nextId++;
+  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending" }];
+  arm(key, id);
   return id;
+}
+
+/** A dropped send tried again: the same entry, waiting once more. */
+export function retrySend(id: number): PendingSend | undefined {
+  for (const key of Object.keys(held)) {
+    const send = held[key]?.find((one) => one.id === id);
+    if (!send) continue;
+    send.state = "pending";
+    send.at = Date.now();
+    arm(key, id);
+    return { ...send };
+  }
+  return undefined;
 }
 
 function drop(key: string, ids: ReadonlySet<number>): void {

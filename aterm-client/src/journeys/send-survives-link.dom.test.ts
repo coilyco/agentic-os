@@ -1,0 +1,170 @@
+// COI-4409: a phone's link drops seconds after Send, over and over (the daemon log shows
+// a redial after most sends). A send is delivered or visibly failed with a Retry, and is
+// never put quietly back in the box. Backgrounding right after Send cannot strand it.
+import { afterEach, expect, it, vi } from "vitest";
+import { composer, fireEvent, pause, pressSend, screen, SEATS, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.stop();
+  vi.useRealTimers();
+  delete (window as unknown as { __TAURI__?: object }).__TAURI__;
+});
+
+/** The Android app's key, which unlocks on a tap. */
+function plugin(): void {
+  (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
+    core: {
+      invoke: async (command: string) => {
+        if (!command.startsWith("plugin:devicekey|")) return null;
+        if (command.endsWith("status")) return { enrolled: true, key_id: "k1", biometric: "ready" };
+        return { key_id: "k1", signature: "SIG" };
+      },
+    },
+  };
+}
+
+/** Freezes the page's timers: a backgrounded WebView runs none until it returns. */
+const freeze = () => vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ["setTimeout", "clearTimeout"] });
+/** Lets frozen timers run a beat at a time, real-time replies landing between. */
+async function thaw(ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= 250) {
+    await vi.advanceTimersByTimeAsync(250);
+    await pause(10);
+  }
+}
+/** Thaws the frozen timers at the pace of the real clock until `done`. The link's
+ * 8 s watch and the outbox's 30 s memory count real seconds, so fake time must too. */
+async function thawUntil(done: () => unknown, what: string, ms = 40_000): Promise<void> {
+  const start = performance.now();
+  for (let last = start; performance.now() - start < ms; ) {
+    await pause(25);
+    const now = performance.now();
+    await vi.advanceTimersByTimeAsync(Math.max(1, Math.round(now - last)));
+    last = now;
+    if (done()) return;
+  }
+  throw new Error(`still waiting for ${what}`);
+}
+const slow = <T>(find: () => T | null | undefined | false, what: string) =>
+  until(find, what, 25_000).catch((error) => {
+    throw new Error(`${error.message} :: frames ${JSON.stringify(bed.mock.typed(imp).map((f) => f.replace(/\x1b\[20[01]~/g, "~")))} heard ${JSON.stringify(bed.mock.heard.slice(-12))} row ${sendingRow()?.dataset.state}`);
+  });
+
+function visibility(state: "hidden" | "visible"): void {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+const readOnly = () => screen.queryAllByText(/Read only\./)[0];
+const unlock = () => screen.queryByRole("button", { name: "Unlock with fingerprint" });
+const imp = SEATS.imp.id;
+const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sending-"]');
+/** What reached the seat, in order, with the bracketed-paste marks left out. */
+const typed = () => sentTo(bed).replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "");
+const submits = () => bed.mock.typed(imp).filter((one) => one.endsWith("\r")).length;
+
+async function toSeat(): Promise<void> {
+  bed = await startBed({ device: "phone", lock: true, transcript: true });
+  bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
+  plugin();
+  await bed.load();
+  fireEvent.click(await bed.host());
+  fireEvent.click(await until(() => bed.entry(SEATS.imp), "the seat"));
+  await until(readOnly, "the seat's own lock");
+  fireEvent.click(await until(unlock, "the Unlock button"));
+  await until(() => !readOnly(), "the lock to lift");
+}
+
+async function send(words: string): Promise<void> {
+  typeInto(composer(), words);
+  await pressSend();
+  await until(() => typed().includes(words), "the words to reach the seat");
+}
+
+it("keeps a send sent when the link redials right after it", async () => {
+  await toSeat();
+  await send("ship the stripe fix");
+  // The phone's link drops and redials. The welcome is locked until the resume lands.
+  bed.mock.dropClients();
+  await slow(() => bed.mock.resumes.length === 1, "the resume");
+  await slow(() => !readOnly(), "the lock to lift again");
+  await pause(500);
+  expect(composer().value, "the words bounced back into the box").toBe("");
+  await slow(() => submits() === 1, "the seat to be told to submit");
+  expect(typed().match(/ship the stripe fix/g), "the words reached the seat once").toHaveLength(1);
+});
+
+it("a send whose Enter fell due while the app was in the background still submits", async () => {
+  await toSeat();
+  freeze();
+  await send("do the thing");
+  expect(submits(), "the Enter waits a beat after the paste").toBe(0);
+  // The app goes away before that beat passes. Its timers stop and the OS stalls the
+  // link, so the socket still reads open when the app returns and Enter runs into it.
+  visibility("hidden");
+  bed.mock.silenceClients();
+  await pause(200);
+  visibility("visible");
+  await thaw(1000);
+  expect(submits(), "nothing can have arrived on a stalled link yet").toBe(0);
+  // Eight seconds of nothing, then the redial and the resume.
+  await thawUntil(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  await thawUntil(() => submits() === 1, "the seat to be told to submit");
+  expect(submits(), "the message sat in the seat's box, never submitted").toBe(1);
+  expect(typed().match(/do the thing/g), "the words reached the seat once").toHaveLength(1);
+}, 40_000);
+
+it("a send the link lost says so, with a Retry that sends it once", async () => {
+  await toSeat();
+  bed.mock.silenceClients();
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => sendingRow(), "the entry");
+  // Nothing comes back for 8 s, so the link is declared lost and redials.
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the dropped state");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  expect(composer().value, "the words bounced back into the box").toBe("");
+  const retry = await until(() => within(sendingRow()!).queryByRole("button", { name: "Retry" }), "a Retry button");
+  fireEvent.click(retry);
+  const tail = () => bed.mock.typed(imp).slice(-2);
+  await slow(() => tail()[0]?.includes("are you there") && tail()[1] === "\r", "the retry's words, then Enter");
+  expect(typed().match(/are you there/g), "the words reached the seat once").toHaveLength(1);
+  expect(sendingRow()?.dataset.state, "the entry waits for the transcript again").toBe("pending");
+}, 40_000);
+
+/** Whether the seat got `words` once, and an Enter after them before the next message. */
+function landed(words: string): boolean {
+  const frames = bed.mock.typed(imp);
+  const at = frames.findIndex((frame) => frame.includes(words));
+  if (at < 0 || frames.filter((frame) => frame.includes(words)).length !== 1) return false;
+  const next = frames.findIndex((frame, index) => index > at && frame !== "\r");
+  return frames.slice(at + 1, next < 0 ? undefined : next).includes("\r");
+}
+
+it("lands 10 sends in a row, 3 of them with the app backgrounded right after Send", async () => {
+  await toSeat();
+  const backgrounded = new Set([3, 6, 9]);
+  const redialed = new Set([2, 5, 8]);
+  for (let n = 1; n <= 10; n++) {
+    const words = `send number ${String(n).padStart(2, "0")}`;
+    if (backgrounded.has(n)) freeze();
+    await send(words);
+    if (backgrounded.has(n)) {
+      // The app leaves before the beat after the paste, and the link stalls under it.
+      visibility("hidden");
+      bed.mock.silenceClients();
+      await pause(100);
+      visibility("visible");
+      await thawUntil(() => bed.mock.resumes.length > 0 && !readOnly() && landed(words), `send ${n} to land`);
+      vi.useRealTimers();
+    } else {
+      if (redialed.has(n)) bed.mock.dropClients();
+      await slow(() => landed(words), `send ${n} to land`);
+      await slow(() => !readOnly(), "the lock to be lifted");
+    }
+    expect(composer().value, `send ${n} came back into the box`).toBe("");
+    bed.mock.resumes.length = 0;
+  }
+  for (let n = 1; n <= 10; n++) expect(landed(`send number ${String(n).padStart(2, "0")}`), `send ${n}`).toBe(true);
+}, 120_000);

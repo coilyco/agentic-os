@@ -20,8 +20,10 @@
   import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
   import { recordShown } from "../lib/conn-log";
-  import { cancelPending, pendingFor, putBack, readPast, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
-  import { app, layout } from "../lib/app.svelte";
+  import { cancelPending, pendingFor, putBack, readPast, retrySend, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
+  import { app, layout, reconnecting } from "../lib/app.svelte";
+  import { later } from "../lib/send-outbox";
+  import { deliver } from "../lib/share-send";
   import { parseSent } from "../lib/sent-images";
 
   // `restore` is false for a device that has not unlocked, which never shows a kept page.
@@ -108,6 +110,21 @@
     return () => clearTimeout(timer);
   });
   const shownState = (state: "pending" | "unsent" | "dropped") => (state === "unsent" && !quiet ? "queued" : state);
+
+  // A dropped send goes again once the link can type, the way the composer sent it (COI-4409).
+  function again(id: number): void {
+    const sent = retrySend(id);
+    const to = app.sessions.find((one) => one.id === sessionId);
+    const connection = app.connection;
+    if (!sent || !to || !connection) return;
+    deliver(
+      { input: (target, data) => connection.input(target, data), later: (run, ms, final) => later(key, run, ms, () => connection.canType !== false, final) },
+      to,
+      sent.text,
+      sent.paths,
+    );
+  }
+  const canRetry = $derived(app.typing.allowed && !reconnecting());
 
   // What the person sees, from its start to its end, for the daemon log (COI-3996).
   const hostAddress = () => app.hosts.find((one) => one.id === app.attachedHostId)?.address;
@@ -465,7 +482,7 @@
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
         {:else if send.state === "dropped"}
           <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here.</p>
-          <p class="maybe warn actions">{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
+          <p class="maybe warn actions"><button type="button" class="peer" disabled={!canRetry} onclick={() => again(send.id)}>Retry</button>{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "unsent"}
           <p class="maybe warn" role="alert">Not in the transcript yet. The seat may not have taken it, for example while a dialog is open. <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else}
