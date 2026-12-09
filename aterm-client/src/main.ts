@@ -5,6 +5,7 @@ import { initCrashReporting } from "./lib/crash";
 import TapTraceBar from "./components/TapTraceBar.svelte";
 import { registerShellWorker } from "./lib/shell-worker";
 import { startNativeInsets } from "./lib/insets";
+import { reserveStampRow } from "./lib/build-stamp";
 import { startTheme } from "./lib/theme.svelte";
 import { startTrace } from "./lib/tap-trace";
 
@@ -13,6 +14,7 @@ initCrashReporting(import.meta.env.VITE_SENTRY_DSN);
 
 startTheme();
 startNativeInsets();
+reserveStampRow(document.documentElement);
 registerShellWorker();
 
 const target = document.getElementById("app");

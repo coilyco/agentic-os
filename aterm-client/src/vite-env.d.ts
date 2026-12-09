@@ -17,3 +17,5 @@ interface ImportMetaEnv {
 }
 
 declare const __ATERM_BUILD__: string;
+/** The client commit's time as the stamp shows it, or "" when unread. */
+declare const __ATERM_BUILD_TIME__: string;

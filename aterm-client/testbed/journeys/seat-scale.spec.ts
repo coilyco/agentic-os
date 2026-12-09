@@ -9,5 +9,12 @@ test("100 seats open, switching seats and typing stay under a 100 ms long task",
   test.setTimeout(120_000);
   const seen = await longTasksWhileUsed(100, browser);
   expect(seen.rows).toBe(100);
-  expect(seen.over100, `longest task ${seen.longestMs} ms`).toBe(0);
+  expect(seen.over100, `longest task ${seen.longestMs} ms of CPU`).toBe(0);
+});
+
+// The check on the check. 300 ms, so a paused spin on a busy runner is still over 100.
+test("a planted long task fails the same measurement", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const seen = await longTasksWhileUsed(100, browser, 300);
+  expect(seen.over100, `longest task ${seen.longestMs} ms of CPU`).toBeGreaterThan(0);
 });
