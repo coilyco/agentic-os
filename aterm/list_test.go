@@ -50,7 +50,7 @@ func TestListRosterProjectsOnlyLaunchableSeats(t *testing.T) {
 func TestWriteRosterJSONParsesAndStaysBesideTheHumanForm(t *testing.T) {
 	document := rosterFixture(t)
 	machine := &bytes.Buffer{}
-	if err := writeRosterJSON(machine, document); err != nil {
+	if err := writeRosterJSON(machine, listRoster(document)); err != nil {
 		t.Fatalf("write JSON roster: %v", err)
 	}
 	var decoded listedRoster

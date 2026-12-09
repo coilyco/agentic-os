@@ -209,7 +209,7 @@ func launchableRoster(ctx context.Context) (listedRoster, error) {
 	if err != nil {
 		return listedRoster{}, err
 	}
-	return listRoster(document), nil
+	return listRosterWithProfiles(ctx, deps, envOr("AOS_BIN", defaultAOSBin), document, os.Stderr), nil
 }
 
 func envOr(name, fallback string) string {

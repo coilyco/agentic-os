@@ -45,6 +45,10 @@ type rosterSeat struct {
 	Name     string `json:"name"`
 	Pronouns string `json:"pronouns"`
 	Tier     string `json:"tier"`
+	// Model and Effort come from aos's launch profiles, never the catalogue. No
+	// omitempty: "" is the harness default, a missing key an older daemon.
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
 }
 
 type rosterIdentity struct {
