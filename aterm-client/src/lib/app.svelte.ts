@@ -562,7 +562,9 @@ async function refreshFound(): Promise<void> {
   try {
     do {
       refreshFoundAgain = false;
-      const asked = app.hosts.filter((host) => host.kind === "daemon" && !host.found && !host.brokered && host.status.kind === "online");
+      // The silent attached host reads online, and asking it never rests (COI-3842).
+      const silent = reconnecting() ? app.attachedHostId : undefined;
+      const asked = app.hosts.filter((host) => host.kind === "daemon" && !host.found && !host.brokered && host.status.kind === "online" && host.id !== silent);
       const replies = await Promise.allSettled(asked.map((host) => discover(host.address)));
       const found = replies.flatMap((reply) => (reply.status === "fulfilled" ? reply.value : []));
       if (replies.some((reply) => reply.status === "fulfilled")) {
