@@ -73,6 +73,10 @@ function stubBrowser(device: Device): void {
     },
   );
   HTMLCanvasElement.prototype.getContext = () => null;
+  // No layout: a 0-wide box would read every line as wrapped, so wrapping is not tested.
+  Object.defineProperty(HTMLTextAreaElement.prototype, "clientWidth", { get: () => 400, configurable: true });
+  URL.createObjectURL ??= () => "blob:test";
+  URL.revokeObjectURL ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
   Element.prototype.scrollTo ??= () => {};
 }
@@ -101,9 +105,39 @@ export interface Bed {
   closeSidebar(): Promise<void>;
   /** Take one of the five views from the sidebar's View picker, by its name's start. */
   pickView(name: string): Promise<void>;
+  /** Reload, then open the seat again: a launch rests on the overview, not on a seat. */
+  reopenSeat(seat: Seat): Promise<void>;
   /** Unmount and mount again, keeping what the device stored. */
   reload(): Promise<void>;
   stop(): Promise<void>;
+}
+
+/** The message box, as a person types: its value, then the input event that follows. */
+export const composer = () => document.querySelector<HTMLTextAreaElement>("#composer-input")!;
+export function typeInto(field: HTMLTextAreaElement, value: string): void {
+  field.value = value;
+  fireEvent.input(field);
+}
+/** Everything the mock heard typed into the seat. */
+export const sentTo = (bed: Bed, seat: Seat = SEATS.imp) => bed.mock.typed(seat.id).join("");
+
+/** Typing, then waiting for the device to hold the words, as a person's pause would. */
+export async function typeAndKeep(field: HTMLTextAreaElement, value: string): Promise<void> {
+  typeInto(field, value);
+  await until(() => (localStorage.getItem("aterm.drafts.v1") ?? "").includes(value) === Boolean(value) || (!value && !(localStorage.getItem("aterm.drafts.v1") ?? "").includes('"text"')), "the device to keep the words");
+}
+
+/** One picture, 1x1, enough for the picker to make a chip from. */
+export const PIXEL = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+/** Puts files in the composer's picker, as a person's choice would. */
+export async function attachImage(name: string, bytes: Uint8Array = PIXEL): Promise<void> {
+  const input = await until(() => document.querySelector<HTMLInputElement>('form.composer input[type="file"]'), "the file input");
+  Object.defineProperty(input, "files", { value: [new File([bytes as BlobPart], name, { type: "image/png" })], configurable: true });
+  fireEvent.change(input);
+}
+/** The Send button, once it takes a tap, pressed. */
+export async function pressSend(): Promise<void> {
+  fireEvent.click(await until(() => document.querySelector<HTMLButtonElement>("form.composer button.primary:enabled"), "Send"));
 }
 
 /** The dialog card a native choice or an ask puts over the terminal. */
@@ -176,7 +210,9 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await until(() => document.querySelector(".xterm"), "the seat's terminal");
     },
     async openList() {
-      if (device === "phone") click(await screen.findByRole("button", { name: SEATS_BUTTON }));
+      if (device !== "phone") return;
+      const button = await screen.findByRole("button", { name: SEATS_BUTTON });
+      if (button.getAttribute("aria-expanded") !== "true") click(button);
     },
     async switchSeat(seat) {
       await bed.openList();
@@ -199,6 +235,11 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       const menu = await until(() => screen.queryByRole("menu", { name: "View" }), "the view menu");
       click(within(menu).getByRole("menuitemradio", { name: new RegExp(`^${name}\\b`) }));
       await bed.closeSidebar();
+    },
+    async reopenSeat(seat) {
+      await load();
+      click(await until(() => seatEntry(seat.name), `${seat.name} in the list`));
+      await until(() => document.querySelector("#composer-input"), "the composer");
     },
     load,
     reload: load,
