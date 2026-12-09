@@ -33,12 +33,15 @@ async function thaw(ms: number): Promise<void> {
     await pause(10);
   }
 }
-/** Thaws a beat at a time until `done`, as the app's timers run once it is back.
- * The clock stays real, so the link's own 8 s watch counts real seconds. */
+/** Thaws the frozen timers at the pace of the real clock until `done`. The link's
+ * 8 s watch and the outbox's 30 s memory count real seconds, so fake time must too. */
 async function thawUntil(done: () => unknown, what: string, ms = 40_000): Promise<void> {
-  for (const start = performance.now(); performance.now() - start < ms; ) {
-    await vi.advanceTimersByTimeAsync(250);
+  const start = performance.now();
+  for (let last = start; performance.now() - start < ms; ) {
     await pause(25);
+    const now = performance.now();
+    await vi.advanceTimersByTimeAsync(Math.max(1, Math.round(now - last)));
+    last = now;
     if (done()) return;
   }
   throw new Error(`still waiting for ${what}`);
