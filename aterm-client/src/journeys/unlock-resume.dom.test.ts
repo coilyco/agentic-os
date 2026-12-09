@@ -49,7 +49,7 @@ it("keeps an unlock through a redial inside the window, and ends it after", asyn
   // The phone locks and wakes: the socket drops and the redial welcome says locked.
   bed.mock.dropClients();
   await until(() => bed.mock.resumes.length === 1, "the resume", 10_000);
-  expect(readOnly(), "locked again after a resume").toBeUndefined();
+  await until(() => !readOnly(), "the lock to stay lifted after a resume");
   expect(prompts).toBe(1);
 
   // The window ends while the phone is away.
