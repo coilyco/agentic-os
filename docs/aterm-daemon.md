@@ -44,9 +44,10 @@
 
 * `spawn`, `attach`, `detach`, `input` and `output` (base64 `data`), `resize`, `exit` with `code`.
 * `send` answers `sent` with the message state, waiting 3 seconds, or `wait` up to 120, for delivery unless `launching`. One not yet final earns the sender an inbox receipt with no body. `notify_idle` types one notice when the target next idles, is held or ends.
+* `compose` is one composer send, answered `composed`: [compose](../.agents/skills/tooling-aterm-client/references/compose.md).
 * `status` (with `lines`), `clear`, `close` and `reload` (optional `force`), each with a `target`, answer `status`, `cleared`, `closed` (exit `code`) and `reloaded`. `claim` with a `session` base answers `claimed`, a free pool name held two minutes. `peek` holds none.
 * Seat frames: `image_upload` [saves an image](../.agents/skills/tooling-aterm-client/references/image-upload.md), `open_url` [opens a page](../.agents/skills/tooling-aterm-client/references/open-url.md), `artifact_add`/`artifact_focus` [pages](../.agents/skills/tooling-aterm-client/references/artifacts.md), `media_show`/`media_focus` [show a file](../.agents/skills/tooling-aterm-client/references/media-daemon.md), `feedback` [keeps a report](../.agents/skills/tooling-aterm-client/references/feedback.md).
-* `inbox` (feature `inbox`) returns the caller's messages by `token` and marks them read, `all` adding read ones. Capped at 200, [kept over restarts](../.agents/skills/tooling-aterm-client/references/dead-seats.md).
+* `inbox` returns the caller's messages by `token` and marks them read, `all` adding read ones. Capped at 200, [kept over restarts](../.agents/skills/tooling-aterm-client/references/dead-seats.md).
 * `list` answers `sessions`, each with `state`, `quiet_seconds`, `last_reply` and `context` ([the meter](../.agents/skills/tooling-aterm-client/references/context-meter.md)). `subscribe` to `sessions` pushes the roster on every change, and `message` events carry each state change and, to a typing client, [the body](../.agents/skills/tooling-aterm-client/references/message-text.md). A stalled subscriber drops after 5s.
 * `welcome` to a websocket adds `typing-guard`, `passkey` and `typing` `{allowed, reason, passkey}`, `passkey` `enrolled` or `unenrolled`. A refusal's `error` carries `reason`: `session_descendant`, `peer_unread` or `passkey_required`.
 * `passkey_*` frames: [the ceremonies](../.agents/skills/tooling-aterm-client/references/passkey.md#frames).
@@ -58,7 +59,5 @@
 * `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker and pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard as Kai's input.
 
 **Browsers get the embedded client at `/`, and a websocket there.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, same port. `tailscale whois` admits a peer, never the request. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
-
-**Views** come from the [MCP Apps gateway](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md).
 
 **Before a restart**, run `just aterm-restart-guard`.

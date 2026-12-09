@@ -128,6 +128,11 @@ type frame struct {
 	Launch bool   `json:"launch,omitempty"`
 	// New opens a fresh instance of the role even when one is live.
 	New bool `json:"new,omitempty"`
+	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
+	// uploaded images, Duplicate says the send was already held. See references/compose.md.
+	SendID    string   `json:"send_id,omitempty"`
+	Paths     []string `json:"paths,omitempty"`
+	Duplicate bool     `json:"duplicate,omitempty"`
 	// Wait is seconds a send holds its reply for the final state, 3 when absent.
 	Wait int `json:"wait,omitempty"`
 	// NotifyIdle asks for one notice typed into the sender when the target next goes idle.

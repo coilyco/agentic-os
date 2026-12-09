@@ -62,6 +62,11 @@ type daemon struct {
 	orphans      []*pendingSend
 	// orphanMu orders writes of the launching messages' file. See mail.go.
 	orphanMu sync.Mutex
+	// composed remembers each composer send by its client's id, so a retry is not typed
+	// twice. composeMu guards it and the order it is trimmed in. See daemon_compose.go.
+	composeMu     sync.Mutex
+	composed      map[string]*composedSend
+	composedOrder []string
 	// seen is what each seat last listed, name to ref, and retired when each ended name
 	// left the pool. See daemon_names.go.
 	seen       map[string]map[string]string
@@ -173,6 +178,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		sessions:    map[string]*ptySession{},
 		terminals:   map[string]*ptySession{},
 		tokens:      map[string]*ptySession{},
+		composed:    map[string]*composedSend{},
 		asks:        map[string]*pendingAsk{},
 		seen:        map[string]map[string]string{},
 		retired:     map[string]time.Time{},
@@ -594,7 +600,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, clearFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature)
 	}
@@ -798,6 +804,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return nil
 	case "send":
 		return d.send(cl.c, message)
+	case "compose":
+		return d.compose(cl, message)
 	case "close":
 		return d.closeSession(cl, message)
 	case "stage":
@@ -1677,6 +1685,10 @@ type pendingSend struct {
 	receiptSent bool
 	// notifyIdle asks for one line in the sender when the target goes idle.
 	notifyIdle bool
+	// human is a composer send: unstamped, not held behind Kai's typing, no `message`
+	// event or inbox entry. paths go ahead of text. See references/compose.md.
+	human bool
+	paths []string
 }
 
 func (p *pendingSend) setState(state, reason string) {
@@ -1688,7 +1700,7 @@ func (p *pendingSend) setState(state, reason string) {
 	if finalState(state) {
 		p.once.Do(func() { close(p.done) })
 	}
-	if changed && p.d != nil {
+	if changed && p.d != nil && !p.human {
 		p.d.broadcastMessage(snapshot, p.shown, p.cut)
 	}
 	if finalState(state) {
