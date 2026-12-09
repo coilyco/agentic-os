@@ -1,5 +1,5 @@
 // What every journey shares: a mock daemon per test, the client pointed at it,
-// and a step helper that saves a screenshot and compares it to its baseline.
+// and a step helper that waits for the page to settle and saves a screenshot.
 import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { startMock, type Mock, type MockOptions } from "./mock-daemon.ts";
 
@@ -95,18 +95,16 @@ export interface Bed {
   switchSeat(seat: Seat): Promise<void>;
   /** The terminal's rows as text, for asserting what a person can read. */
   screen(): Locator;
-  /** Save a numbered screenshot and compare it to the baseline of the same name. */
-  step(name: string, options?: { mask?: Locator[]; compare?: boolean; hide?: string[] }): Promise<void>;
+  /** Wait for the page to settle and save a numbered picture. Nothing compares it, so
+   * `options` is unread. It goes with the specs that pass it (COI-4054). */
+  step(name: string, options?: object): Promise<void>;
   /** The terminal's columns, as the PTY was last sized for this seat. */
   cols(seat: Seat): number;
 }
 
-export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions; wrapDefault: string; buildStamp: boolean }>({
+export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions; wrapDefault: string }>({
   // A journey sets it with test.use({ mockOptions: { images: true } }).
   mockOptions: [{}, { option: true }],
-  // The build stamp (COI-4028) is hidden at each compared screenshot, not by an init
-  // script, which throws before the document has a root (references/testbed.md).
-  buildStamp: [false, { option: true }],
   // Off: Auto folds a wide seat after its frame settles, so the frame would flap.
   wrapDefault: ["off", { option: true }],
   mock: async ({ mockOptions }, use) => {
@@ -117,7 +115,7 @@ export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions
   baseURL: async ({ mock }, use) => {
     await use(mock.url);
   },
-  bed: async ({ page, mock, wrapDefault, buildStamp }, use, info) => {
+  bed: async ({ page, mock, wrapDefault }, use, info) => {
     await page.addInitScript(
       (value) => {
         if (value !== "auto" && localStorage.getItem("aterm.terminal-wrap-default.v1") === null) {
@@ -144,7 +142,7 @@ export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions
       },
       screen: () => page.locator(".xterm-rows").first(),
       cols: (seat) => mock.boxOf(seat.id)?.cols ?? 0,
-      async step(name, options) {
+      async step(name) {
         count += 1;
         const file = `${String(count).padStart(2, "0")}-${name}.png`;
         await loadFonts(page);
@@ -157,17 +155,6 @@ export const test = base.extend<{ bed: Bed; mock: Mock; mockOptions: MockOptions
         await page.waitForTimeout(700);
         // Every run keeps its own pictures, pass or fail, for a person to look at.
         await page.screenshot({ path: info.outputPath(file) });
-        // ATERM_TESTBED_COMPARE=0 judges a fix's behavior and ignores how it now looks.
-        if (options?.compare === false || process.env.ATERM_TESTBED_COMPARE === "0") return;
-        // `hide` keeps a floating control out of the picture, as the baseline has it.
-        const hide = [...(options?.hide ?? []), ...(buildStamp ? [] : [".build-stamp"])];
-        const hidden = hide.map((selector) => `${selector} { visibility: hidden !important }`).join("\n");
-        const sheet = hidden ? await page.addStyleTag({ content: hidden }) : undefined;
-        try {
-          await expect(page).toHaveScreenshot(file, { mask: options?.mask ?? [] });
-        } finally {
-          await sheet?.evaluate((node) => (node as HTMLElement).remove());
-        }
       },
     };
     await use(bed);

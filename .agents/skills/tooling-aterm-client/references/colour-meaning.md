@@ -25,7 +25,7 @@ Every ANSI foreground except black reads at 4.5:1 or better on `--terminal`, and
 
 ## The before and after
 
-The `colour-rule` journey builds one busy seat: a diff, test results, a link, and both 8-colour ramps. `ATERM_TESTBED_COMPARE=0 just aterm-client-testbed colour-rule --project desktop-1440` writes `01-busy-seat.png`. It compares no baseline, so a retune never churns one.
+The `colour-rule` journey builds one busy seat: a diff, test results, a link, and both 8-colour ramps. `just aterm-client-testbed colour-rule --project desktop-1440` writes `01-busy-seat.png` to look at.
 
 ## The light theme (COI-3554)
 
