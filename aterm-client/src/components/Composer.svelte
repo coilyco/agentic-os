@@ -21,7 +21,8 @@
   import type { Place } from "../lib/build";
   import { typingNotice, type Typing } from "../lib/typing";
   import { anchorAt, dictationAvailable, placeSpeech, startDictation, type Anchor, type Session as Dictation } from "../lib/dictation";
-  import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pasteSteps, pickerAccept, screenImages, withImagePaths } from "../lib/images";
+  import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
+  import { deliver } from "../lib/share-send";
   import { inAndroidApp } from "../lib/open-external";
   import { rememberSent } from "../lib/sent-images";
   import { takeBack } from "../lib/pending-sends.svelte";
@@ -229,9 +230,6 @@
   }
 
   const HELD_NOTE = $derived(enterOnly ? "Not sent. The seat is waiting on Enter, and your message stays here until you press Continue." : "Not sent. A question is waiting for your answer, and your message stays here until you answer it.");
-  const PASTE_OPEN = "\x1b[200~";
-  const PASTE_CLOSE = "\x1b[201~";
-  const STEP_MS = 200;
 
   const mention = $derived(findMention(text, caret));
   const matches = $derived(mention ? mentionMatches(sessions, mention.query) : []);
@@ -425,19 +423,13 @@
     if (!typed && paths.length === 0) return;
     // Before the first byte leaves, so it shows in the transcript on the next frame.
     lastPending = typed || paths.length > 0 ? pending?.note(target.id, typed, paths.length, paths) : undefined;
-    if (target.paste) {
-      // Each path is its own paste, which is what a harness reads as an attachment (references/image-upload.md).
-      const steps = pasteSteps(paths, typed, PASTE_OPEN, PASTE_CLOSE);
-      for (const [index, step] of steps.entries()) {
-        if (index === 0) connection.input(target.id, step);
-        else setTimeout(() => connection.input(target.id, step), index * STEP_MS);
-      }
-      // A menu that opened since would take this Enter as a pick (COI-3689).
-      setTimeout(() => !dialogOpen && connection.input(target.id, "\r"), (steps.length - 1) * STEP_MS + 300);
-    } else {
-      // No bracketed paste, so a path is only text. The harness may still open the file.
-      connection.input(target.id, `${withImagePaths(typed, paths).replace(/\r?\n/g, " ")}\r`);
-    }
+    deliver(
+      { input: (id, data) => connection.input(id, data), later: (run, ms) => void setTimeout(run, ms) },
+      target,
+      typed,
+      paths,
+      () => !dialogOpen,
+    );
     lastSent = { body: typed, at: Date.now() };
     lastImages = sending.map((chip) => chip.file);
     for (const chip of sending) URL.revokeObjectURL(chip.url);
