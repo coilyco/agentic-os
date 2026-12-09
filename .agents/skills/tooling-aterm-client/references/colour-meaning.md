@@ -17,15 +17,11 @@ Every colour in the client says one thing, so a reader learns the screen once. T
 
 ## How many hues the chrome shows
 
-Two, and a third on failure: green for on, amber for waiting, red for failed. The creature art and the harness's own palette sit outside that count. Before COI-3621 the same busy seat showed four, green plus one per role in view (pink, red, teal and olive for the four seats), and every role in the roster added another. The `colour-rule` journey's picture is the check.
+Two, and a third on failure: green for on, amber for waiting, red for failed. The creature art and the harness's own palette sit outside that count. Before COI-3621 the same busy seat showed four, green plus one per role in view (pink, red, teal and olive for the four seats), and every role in the roster added another. Look at a busy seat on the dev Mock host (`just aterm-client-dev`) to check it.
 
 ## The terminal palette
 
 Every ANSI foreground except black reads at 4.5:1 or better on `--terminal`, and `ansi-palette.test.ts` holds it. Black is the `--terminal` colour itself, so a harness that paints a black background draws no rectangle. Red is `#ee7769` at 6.03:1, the lowest. The xterm defaults it replaced read 2.57 to 2.88:1 for red, blue and magenta.
-
-## The before and after
-
-The `colour-rule` journey builds one busy seat: a diff, test results, a link, and both 8-colour ramps. `just aterm-client-testbed colour-rule --project desktop-1440` writes `01-busy-seat.png` to look at.
 
 ## The light theme (COI-3554)
 
