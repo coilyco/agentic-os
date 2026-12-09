@@ -13,6 +13,7 @@ case "$1" in
     ;;
   measure)
     cd aterm-client
+    pnpm() { corepack pnpm "$@"; }
     diag=(pnpm exec playwright test seat-scale-diag --project=desktop-1440 --workers=1
       --reporter=line --output=testbed/out/diag)
     PHASE=quiet "${diag[@]}"
