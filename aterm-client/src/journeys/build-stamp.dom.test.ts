@@ -21,7 +21,7 @@ it("Seats and an open seat both show the build stamp", async () => {
   bed = await startBed();
   await bed.reload();
   fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
-  await screen.findByRole("region", { name: "Seats", exact: true });
+  await screen.findByRole("region", { name: "Seats" });
   await named();
 
   await bed.openSeat(SEATS.imp);

@@ -51,7 +51,7 @@ it("a phone's overview row carries the line", async () => {
   bed.mock.addSession(seat("eng-platform-fresh-ox", "Fresh-Ox", { activity: LONG, activity_age_seconds: 40 }));
   await bed.reload();
   fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
-  const seats = await screen.findByRole("region", { name: "Seats", exact: true });
+  const seats = await screen.findByRole("region", { name: "Seats" });
   const row = await until(() => [...seats.querySelectorAll<HTMLElement>("button")].find((each) => each.textContent?.includes("Fresh-Ox")), "Fresh-Ox on the overview");
   expect(row.querySelector(".said")?.textContent).toBe(LONG);
 });
