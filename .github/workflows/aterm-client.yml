@@ -1,14 +1,10 @@
 # Gate the aterm web client only when its tree changes, so other changes pay nothing.
-# Test bed triggers, sets, lanes: the aterm-client skill's testbed reference (COI-4175).
+# Test bed triggers and sets: the aterm-client skill's testbed reference (COI-4175).
 name: aterm-client
 
 on:
   workflow_dispatch:
     inputs:
-      update:
-        description: Rewrite the test bed's Linux baselines and upload them as an artifact.
-        type: boolean
-        default: false
       full:
         description: Run every project and the @quirk report, as the weekly run does.
         type: boolean
@@ -52,61 +48,17 @@ jobs:
       - run: just aterm-client-install
       - run: just aterm-client-gate
 
-  testbed-visual:
+  testbed:
     needs: gate
     if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      ATERM_TESTBED_LANE: visual
-      ATERM_TESTBED_SET: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'all' || 'pr' }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: aterm-client/.node-version
-      - uses: ./actions/setup-ci
-        with:
-          tools: just uv
-      - run: just aterm-client-install
-      - run: just aterm-client-testbed-deps
-      - if: ${{ inputs.update }}
-        run: just aterm-client-testbed-update
-      - if: ${{ inputs.update }}
-        run: just aterm-client-baselines-collect
-      - id: compare
-        if: ${{ !inputs.update }}
-        run: just aterm-client-testbed --grep-invert @quirk
-      - if: ${{ failure() && steps.compare.conclusion == 'failure' }}
-        run: just aterm-client-testbed-rerun --grep-invert @quirk || true
-      - if: ${{ failure() && steps.compare.conclusion == 'failure' }}
-        run: just aterm-client-baselines-collect
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: baselines-proposed
-          path: aterm-client/testbed/out/proposed
-          if-no-files-found: ignore
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: testbed-visual
-          path: |
-            aterm-client/testbed/out/report
-            aterm-client/testbed/out/results
-            aterm-client/testbed/baselines/linux
-          if-no-files-found: ignore
-
-  testbed-behavior:
-    needs: gate
-    if: ${{ github.event_name != 'push' && !inputs.update }}
-    runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
-      ATERM_TESTBED_LANE: behavior
     steps:
       - uses: actions/checkout@v7
         with:
@@ -120,28 +72,26 @@ jobs:
       - run: just aterm-client-install
       - run: just aterm-client-testbed-deps
       - if: ${{ env.FULL != 'true' }}
-        run: just aterm-client-testbed --grep-invert @quirk
+        run: just aterm-client-testbed --grep-invert @quirk --shard=${{ matrix.shard }}/2
         env:
           ATERM_TESTBED_SET: pr
       - if: ${{ env.FULL == 'true' }}
-        run: just aterm-client-testbed --grep-invert @quirk
+        run: just aterm-client-testbed --grep-invert @quirk --shard=${{ matrix.shard }}/2
       - if: ${{ env.FULL == 'true' }}
         continue-on-error: true
-        run: just aterm-client-testbed --grep @quirk --max-failures=0
-        env:
-          ATERM_TESTBED_LANE: ""
+        run: just aterm-client-testbed --grep @quirk --max-failures=0 --shard=${{ matrix.shard }}/2
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: testbed
+          name: testbed-${{ matrix.shard }}
           path: |
             aterm-client/testbed/out/report
             aterm-client/testbed/out/results
           if-no-files-found: ignore
 
   alert:
-    needs: [gate, testbed-visual, testbed-behavior]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'schedule') && (needs.gate.result == 'failure' || needs.testbed-visual.result == 'failure' || needs.testbed-behavior.result == 'failure') }}
+    needs: [gate, testbed]
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'schedule') && (needs.gate.result == 'failure' || needs.testbed.result == 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

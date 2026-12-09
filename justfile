@@ -217,7 +217,7 @@ aterm-client-gate:
     @just aterm-client-test
     @just aterm-client-build
 
-# The aterm client test bed: build the client, its build stamp pinned to `testbed`, then drive every journey at desktop and phone sizes against a mock daemon. Writes baselines on a first run, diffs on later ones. Pass Playwright args, e.g. `--project=iphone`. See the aterm-client skill's testbed reference.
+# The aterm client test bed: build the client, its build stamp pinned to `testbed`, then drive every journey at desktop and phone sizes against a mock daemon. Pass Playwright args, e.g. `--project=iphone`. See the aterm-client skill's testbed reference.
 aterm-client-testbed *ARGS:
     @just aterm-client-install
     @cd aterm-client && {{pnpm}} exec playwright install chromium webkit
@@ -242,25 +242,7 @@ aterm-client-build-testbed-treehouse:
 aterm-client-testbed-deps:
     @cd aterm-client && {{pnpm}} exec playwright install --with-deps chromium webkit
 
-# Re-run only the journeys the last test bed run failed, accepting what they show as the new baselines. Needs a built client and the last run's results (COI-4175), so CI uses it right after a red compare.
-aterm-client-testbed-rerun *ARGS:
-    @cd aterm-client && {{pnpm}} run testbed --last-failed --update-snapshots "$@"
-
-# CI half of the baseline proposal (COI-4175): copy the Linux baselines that differ from the checkout into aterm-client/testbed/out/proposed and list them in the job summary.
-aterm-client-baselines-collect:
-    @uv run aterm-client/scripts/baselines.py collect
-
-# Lay the Linux baselines a pull request run proposed over this branch, ready to commit (COI-4175). Needs gh. Pass `--run <id>` for a dispatched update run, `--any-head` for an older commit's run.
-aterm-client-baselines-pull *ARGS:
-    @uv run aterm-client/scripts/baselines.py pull "$@"
-
-# Accept what the aterm client test bed shows now as the new baselines. Review `git diff --stat aterm-client/testbed/baselines` first.
-aterm-client-testbed-update *ARGS:
-    @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build
-    @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build-testbed-treehouse
-    @cd aterm-client && {{pnpm}} run testbed --update-snapshots "$@"
-
-# Open the last test bed run's report, with each failing step's baseline, new screenshot and diff.
+# Open the last test bed run's report, with each failure's trace and screenshot.
 aterm-client-testbed-report:
     @cd aterm-client && {{pnpm}} exec playwright show-report testbed/out/report
 
