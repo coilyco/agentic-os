@@ -2,7 +2,7 @@
 // seat shows there once, whatever its state, and its card still says what it wants.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
-import type { SessionSpec } from "../../testbed/mock-daemon.ts";
+import type { SessionSpec } from "../testing/mock-daemon.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());

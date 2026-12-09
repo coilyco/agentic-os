@@ -11,7 +11,7 @@ The same `!` does two things in Treehouse (COI-3802). In a seat's composer, most
 
 ## Which harness does what
 
-Observed 2026-11-27 by pasting `! echo` into each harness in a pty with `testbed/record-harness.py`, as the composer sends it (one bracketed paste, then Enter).
+Observed 2026-11-27 by pasting `! echo` into each harness in a pty with the retired `record-harness.py`, as the composer sends it (one bracketed paste, then Enter).
 
 * **claude** (Claude Code 2.1.332) - enters its shell mode, runs the command, and the output sits in the seat's conversation.
 * **codex** - enters `Shell mode`, runs it, and records `You ran` with the output in the conversation.

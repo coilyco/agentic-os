@@ -1,7 +1,7 @@
 // A menu stays on screen after its card was answered, then a message is sent (COI-3689).
 // The capture ignores keys, so the menu stays.
 import { expect, it } from "vitest";
-import { captured } from "../../testbed/scenes.ts";
+import { captured } from "../testing/scenes.ts";
 import { card, composer, fireEvent, pause, SEATS, sentTo, startBed, typeInto, until, within } from "./bed.ts";
 
 it("never types a message into a menu the card was answered for", async () => {

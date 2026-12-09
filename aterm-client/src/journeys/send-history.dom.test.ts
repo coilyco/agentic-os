@@ -1,7 +1,7 @@
 // COI-3691: up arrow on the first line recalls past sends, down walks back to the draft,
 // a phone's History control does the same, and a send is kept the moment Send is pressed.
 import { afterEach, expect, it } from "vitest";
-import { ACCENT, ClaudeAsk } from "../../testbed/scenes.ts";
+import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 import { card, composer, fireEvent, pressSend, screen, SEATS, startBed, typeInto, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;

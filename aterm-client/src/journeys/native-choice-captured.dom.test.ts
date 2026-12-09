@@ -2,7 +2,7 @@
 // A capture is fixed width and does not reflow. The 134 and 120 column ones need a
 // terminal that reports its width, which no layout means is not here.
 import { afterEach, expect, it } from "vitest";
-import { captured } from "../../testbed/scenes.ts";
+import { captured } from "../testing/scenes.ts";
 import { card, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;

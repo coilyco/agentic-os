@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
-import { captured, type Scene } from "../../testbed/scenes.ts";
+import { captured, type Scene } from "../testing/scenes.ts";
 
 let bed: Bed;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -80,7 +80,7 @@ it("a screen-read card's text box keeps focus while the seat redraws", async () 
 
 // The dialog itself ticks, as an away-timer would: its question line changes every beat.
 const ticking = (n: number): Scene => {
-  const text = readFileSync(`${import.meta.dirname}/../../testbed/fixtures/captures/claude-2.1.318-72-01-q1.txt`, "utf8");
+  const text = readFileSync(`${import.meta.dirname}/../testing/fixtures/captures/claude-2.1.318-72-01-q1.txt`, "utf8");
   const lines = text.replace(/\n+$/, "").split("\n").map((line) => (line.includes("Which accent color") ? `${line.trimEnd()} (continuing in ${n}s)` : line));
   return { render: (_cols, rows) => lines.slice(-rows) };
 };

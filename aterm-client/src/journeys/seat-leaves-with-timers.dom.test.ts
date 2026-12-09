@@ -1,7 +1,7 @@
 // COI-3524: a seat that leaves while its card timers are pending raises no page error.
 import { afterEach, expect, it, vi } from "vitest";
-import { ACCENT, ClaudeAsk } from "../../testbed/scenes.ts";
-import { loadSessions } from "../../testbed/mock-daemon.ts";
+import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
+import { loadSessions } from "../testing/mock-daemon.ts";
 import { card, SEATS, startBed, until, type Bed } from "./bed.ts";
 
 let bed: Bed;

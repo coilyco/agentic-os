@@ -6,7 +6,7 @@ The client ships two ways, from the same source. The deployment, not this direct
 
 The treehouse binary embeds the client it was released with (`just aterm-client-embed` stages `dist/` into `aterm/clientdist/` before the Go build, and the release build runs it first), so `brew upgrade aos` plus a daemon restart serves that release's page, over loopback and over tailnet HTTPS. The page dials the daemon that served it. A client-only change re-releases, since `aterm-client/**` is a trigger path of `aos-cli-release`. `just aterm-client-install-dir` syncs a build into `ATERM_CLIENT_DIR` instead, which wins over the embedded client for a dev loop and is read by nothing otherwise.
 
-**A browser that accepts gzip gets the build's `.gz` twin** of a file (COI-4034): the daemon serves `<path>.gz` with `Content-Encoding: gzip` and the original's type, and a file with a twin always varies on `Accept-Encoding`. Any other request gets the plain file. The embedded client and a `--client-dir` behave the same. On the bad-network harness's clean desktop run this took the cold load from 2.97 MB to 1.19 MB.
+**A browser that accepts gzip gets the build's `.gz` twin** of a file (COI-4034): the daemon serves `<path>.gz` with `Content-Encoding: gzip` and the original's type, and a file with a twin always varies on `Accept-Encoding`. Any other request gets the plain file. The embedded client and a `--client-dir` behave the same. On the retired bad-network harness's clean desktop run this took the cold load from 2.97 MB to 1.19 MB.
 
 ## Hosted
 

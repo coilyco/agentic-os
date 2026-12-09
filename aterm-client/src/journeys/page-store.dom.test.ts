@@ -9,7 +9,7 @@ import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./b
 let bed: Bed;
 afterEach(() => bed.stop());
 
-const HOSTED = readFileSync(`${import.meta.dirname}/../../testbed/fixtures/hosted-page.html`, "utf8");
+const HOSTED = readFileSync(`${import.meta.dirname}/../testing/fixtures/hosted-page.html`, "utf8");
 const ID = "pg_abcdefghijklmnopqrst";
 const hosted = (extra: Record<string, unknown> = {}) => ({ id: ID, origin: "treehouse", title: "Launch date", html: HOSTED, standing: true, waiting: true, store_rev: 0, ...extra });
 

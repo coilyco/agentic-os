@@ -1,7 +1,7 @@
 {
   "name": "code copy: a code block in a reply carries a Copy button in the app, and a tap copies or selects it (COI-3952)",
   "start": "seat",
-  "reply": "Run this from the repo root:\n\n```sh\njust aterm-client-gate && just aterm-client-testbed --project=phone-320\n  echo done\n```\n\nThen push.",
+  "reply": "Run this from the repo root:\n\n```sh\njust aterm-client-gate\n  echo done\n```\n\nThen push.",
   "steps": [
     {
       "op": "eval",
