@@ -35,7 +35,7 @@ Every command is a root `just` verb: `aterm-client-install`, `-dev`, `-check`,
 ## Validation
 
 **No new Playwright tests** (COI-4054). `testbed/` is being retired, so fix or delete a
-journey there, never add one. A new check is a vitest test.
+journey there, never add one. A new check is a vitest test ([app-tests.md](references/app-tests.md)).
 
 Run `just aterm-client-gate` and `pre-commit run --all-files` before committing. A
 layout change is not done until it has been rendered at 320px wide and walked by
@@ -56,7 +56,7 @@ than editing it by hand.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
 * [features.md](references/features.md) - what ships today.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
-* [testbed.md](references/testbed.md) - the test bed: journeys against a mock daemon at desktop and phone sizes, and reported quirks. Being retired.
+* [testbed.md](references/testbed.md) - the test bed: journeys against a mock daemon at desktop and phone sizes, and reported quirks.
 * [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, the lock, the debug APK, and where it runs.
 * [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the whole emulator rig, and the one-tap check for a choice card in the real app.
 * [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, one Copy button, no seat content.

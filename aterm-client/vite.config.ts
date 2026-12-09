@@ -35,5 +35,11 @@ export default defineConfig({
   base: env.ATERM_CLIENT_BASE ?? "/",
   plugins: [svelte(), osChrome(), appShell(), gzipTwins()],
   server: { port: 5173, strictPort: true },
-  test: { include: ["src/**/*.test.ts"] },
+  test: {
+    projects: [
+      { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/**/*.dom.test.ts"] } },
+      // The whole app in jsdom (COI-4054). Svelte mounts only from its browser build.
+      { extends: true, resolve: { conditions: ["browser"] }, test: { name: "app", include: ["src/**/*.dom.test.ts"], environment: "jsdom", testTimeout: 20_000 } },
+    ],
+  },
 });
