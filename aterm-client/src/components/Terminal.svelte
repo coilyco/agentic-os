@@ -533,9 +533,12 @@
     };
     void document.fonts?.load(`${terminal.options.fontSize}px "JetBrains Mono"`).then(remeasure, () => {});
     // xterm draws a new height a frame later, so the anchor runs again once it has.
-    const reanchor = (follow: boolean) => requestAnimationFrame(() => anchor(follow));
+    // A frame can land after the terminal is gone, when its pane closes.
+    let gone = false;
+    const reanchor = (follow: boolean) => requestAnimationFrame(() => (gone ? undefined : anchor(follow)));
     afterSize = reanchor;
     refit = () => requestAnimationFrame(() => {
+      if (gone) return;
       layout();
       anchor(true);
       reanchor(true);
@@ -751,6 +754,7 @@
       host.removeEventListener("touchcancel", stopCoast);
       stopCoast();
       observer.disconnect();
+      gone = true;
       terminal.dispose();
     };
   });
