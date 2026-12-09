@@ -44,22 +44,39 @@ test("a busy seat shows its whole palette", async ({ bed }) => {
 
 // COI-4132: a button on the brown page is green. The one beside a green one, and the
 // one that removes a host, stay plain.
+const brand = (page: import("@playwright/test").Page) => page.evaluate(() => {
+  const probe = document.body.appendChild(document.createElement("i"));
+  probe.style.background = "var(--brand)";
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+});
+
 test.describe("a silent host's page", () => {
   test("its buttons on the brown ground are green", async ({ page, mock }) => {
     mock.dials("refuse");
     await page.goto("/");
     await page.getByRole("tab", { name: /this Mac/ }).click();
-    const green = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.background = "var(--brand)";
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    });
+    const green = await brand(page);
     const main = page.locator("#main-panel");
     for (const name of ["Retry", "Check again", "Copy report for prod-director"]) {
       await expect(main.getByRole("button", { name, exact: true }), name).toHaveCSS("background-color", green);
     }
     await expect(main.getByRole("link", { name: /in a tab$/ }), "the second of the pair").not.toHaveCSS("background-color", green);
   });
+});
+
+// COI-4362: the same on the overview and on the pages it opens.
+test("the overview's entries and each page's Back are green", async ({ page, mock: _mock }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: /this Mac/ }).click();
+  const green = await brand(page);
+  const home = page.getByRole("region", { name: "Seats", exact: true });
+  for (const name of ["Roles", "Settings"]) {
+    await expect(home.getByRole("button", { name, exact: true }), name).toHaveCSS("background-color", green);
+    await home.getByRole("button", { name, exact: true }).click();
+    const back = page.getByRole("region", { name, exact: true }).getByRole("button", { name: "Back" });
+    await expect(back, `Back on ${name}`).toHaveCSS("background-color", green);
+    await back.click();
+  }
 });
