@@ -32,7 +32,8 @@ export interface Choice {
 }
 
 const CURSOR = "❯";
-const FOOTER = /\b(Enter|Esc) to\b/;
+// Claude Code 2.1.341 prints these in lowercase.
+const FOOTER = /\b(Enter|Esc) to\b/i;
 const RULE = /^[\s│|]*[─━╭╰┌└]{3,}/;
 const CHIP = /^[☐☒✔✓■□]\s+/;
 // A multi-question dialog opens with a tab bar that does not say which tab is current.
@@ -184,19 +185,19 @@ export function detectChoice(screen: readonly string[]): Choice | null {
   const windowed = lines.slice(Math.max(0, top - 2), top).some((line) => SCROLL_MARK.test(line.trim()));
   const hidden = windowed ? 0 : Math.max(0, firstNumber - 1);
   // Rows above a clipped dialog's first option are the tail of an option nobody can see.
-  if (hidden > 0) return { header: "", question: "", options, cursor, cancellable: /Esc to/.test(footerText), multi: options.some((option) => option.checked !== undefined), hidden };
+  if (hidden > 0) return { header: "", question: "", options, cursor, cancellable: /Esc to/i.test(footerText), multi: options.some((option) => option.checked !== undefined), hidden };
   const [first, ...rest] = questionAbove(lines, top).split("\n\n");
   const tabbed = first !== undefined && TAB_BAR.test(first);
   const chipped = first !== undefined && CHIP.test(first);
   const header = chipped ? first.replace(CHIP, "") : "";
   const question = (chipped || tabbed ? rest : [first ?? "", ...rest]).join("\n\n").trim();
   const multi = options.some((option) => option.checked !== undefined);
-  return { header, question, options, cursor, cancellable: /Esc to/.test(footerText), multi, ...(pane?.notes ? { notes: true } : {}) };
+  return { header, question, options, cursor, cancellable: /Esc to/i.test(footerText), multi, ...(pane?.notes ? { notes: true } : {}) };
 }
 
 // With no highlight row, the last numbered row above the footer anchors the options.
 function optionsWithoutCursor(lines: readonly string[]): { row: number; column: number } | null {
-  const footer = lines.findLastIndex((line) => /\bEnter to select\b/.test(line));
+  const footer = lines.findLastIndex((line) => /\bEnter to select\b/i.test(line));
   if (footer === -1 || !/to navigate/.test(lines.slice(footer, footer + 4).join(" "))) return null;
   const row = lines.findLastIndex((line, at) => at < footer && NUMBERED.test(line));
   if (row === -1) return null;

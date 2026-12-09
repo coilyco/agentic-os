@@ -1,0 +1,15 @@
+────────────────────────────────────────────────────────────────────────────────
+  Ask · Store
+
+  Which store?
+  ❯ 1. Artifact store
+       Save the data to the published artifact's own store, so it travels with
+       the page.
+    2. Local file store
+       Keep the data in a local file in the project directory.
+    3. Remote database
+       Write the data to an external database service that other tools can
+       read.
+    4. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

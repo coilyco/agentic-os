@@ -48,3 +48,14 @@ it("makes a card of a question with previews, focus on Chat about this", async (
   await heading(/blip is in flight/);
   await button(/^Hold, then send \(Recommended\)$/, "the recommended option");
 });
+
+// COI-4419: 2.1.341 prints its footer in lowercase, and it has to stay a card.
+it.each([
+  ["80-single", "2.1.340", /Which store/],
+  ["80-single", "2.1.341", /Which store/],
+  ["44-multi-select", "2.1.341", /Which fruit/],
+])("makes a card with Cancel of %s from %s", async (file, version, question) => {
+  await show(file, version);
+  await heading(question);
+  await button(/^Cancel$/, "Cancel on the card");
+});

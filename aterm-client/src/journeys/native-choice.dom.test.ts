@@ -1,7 +1,7 @@
 // Claude Code draws its own AskUserQuestion menu and the client makes a card.
 import { afterEach, expect, it } from "vitest";
 import { ACCENT, ClaudeAsk, MULTI } from "../testing/scenes.ts";
-import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, composer, fireEvent, pause, screen, SEATS, sentTo, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -93,4 +93,40 @@ it("marks an answered question on its tab", async () => {
   await text("Question 2 of 3");
   await until(() => within(card()!).queryByRole("button", { name: "Accent, answered" }), "the Accent tab, answered");
   expect(within(card()!).getByRole("button", { name: "Routes" })).toBeTruthy();
+});
+
+// COI-4419: the card prints "Esc to cancel", and one press from the pane has to keep it.
+const escape = (on: Element) => fireEvent.keyDown(on, { key: "Escape" });
+
+it("cancels with one Escape from the composer, and keeps the draft", async () => {
+  await ask([ACCENT]);
+  composer().focus();
+  fireEvent.input(composer(), { target: { value: "after this" } });
+  escape(composer());
+  await until(() => sentTo(bed) === "\x1b", "one Escape to reach the seat");
+  await until(() => !card(), "the card to go");
+  expect(composer().value).toBe("after this");
+});
+
+it("cancels with one Escape when focus is on the page, and stays on the seat", async () => {
+  await ask([ACCENT]);
+  escape(document.body);
+  await until(() => sentTo(bed) === "\x1b", "one Escape to reach the seat");
+  expect(composer()).toBeTruthy();
+});
+
+it("cancels with one tap on Cancel", async () => {
+  await ask([ACCENT]);
+  await press(/^Cancel$/);
+  await until(() => sentTo(bed) === "\x1b", "one Escape to reach the seat");
+});
+
+it("leaves the dialog alone when Escape closes something nearer", async () => {
+  await ask([ACCENT]);
+  const nearer = document.body.appendChild(document.createElement("div"));
+  nearer.addEventListener("keydown", (event) => event.preventDefault());
+  escape(nearer);
+  await pause(100);
+  expect(sentTo(bed)).toBe("");
+  nearer.remove();
 });
