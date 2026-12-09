@@ -1,5 +1,5 @@
-// Sending shared images to a seat: upload each, then paste the paths and the words.
-// It copies Composer.svelte `send`, which another change held. They should become one.
+// Sending images to a seat: upload each, then paste the paths and the words. The composer
+// and the share sheet both end in `deliver`, so a change to the paste lands in both.
 import { attachNote, pasteSteps, withImagePaths } from "./images";
 import type { ImageChannel } from "./protocol";
 
@@ -19,6 +19,21 @@ export interface SendIo {
   later(run: () => void, ms: number): void;
 }
 
+/** Pastes each path as its own attachment, then the words. `enterOk` guards the Enter. */
+export function deliver(io: SendIo, target: Target, typed: string, paths: readonly string[], enterOk: () => boolean = () => true): void {
+  if (target.paste) {
+    const steps = pasteSteps(paths, typed, PASTE_OPEN, PASTE_CLOSE);
+    for (const [index, step] of steps.entries()) {
+      if (index === 0) io.input(target.id, step);
+      else io.later(() => io.input(target.id, step), index * STEP_MS);
+    }
+    io.later(() => enterOk() && io.input(target.id, "\r"), (steps.length - 1) * STEP_MS + 300);
+  } else {
+    // No bracketed paste, so a path is only text. The harness may still open the file.
+    io.input(target.id, `${withImagePaths(typed, paths).replace(/\r?\n/g, " ")}\r`);
+  }
+}
+
 /** Uploads all files before the seat gets anything. Rejects in words. */
 export async function sendToSeat(
   channel: Pick<ImageChannel, "upload">,
@@ -33,16 +48,6 @@ export async function sendToSeat(
     progress(index, files.length);
     paths.push(await channel.upload(target.id, file));
   }
-  const typed = words.trim();
-  if (target.paste) {
-    const steps = pasteSteps(paths, typed, PASTE_OPEN, PASTE_CLOSE);
-    for (const [index, step] of steps.entries()) {
-      if (index === 0) io.input(target.id, step);
-      else io.later(() => io.input(target.id, step), index * STEP_MS);
-    }
-    io.later(() => io.input(target.id, "\r"), (steps.length - 1) * STEP_MS + 300);
-  } else {
-    io.input(target.id, `${withImagePaths(typed, paths).replace(/\r?\n/g, " ")}\r`);
-  }
+  deliver(io, target, words.trim(), paths);
   return (paths.length && attachNote(target.seat)) || null;
 }
