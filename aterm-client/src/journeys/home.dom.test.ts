@@ -78,7 +78,8 @@ const MIXED = [
 
 it("moves a seat that asks to needs you, with Answer, above the one working and the one done", async () => {
   const home = await toOverview({ sessions: MIXED });
-  const titles = () => within(home).getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+  const titles = () => within(home).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+  await until(() => titles().length === 2, "the two groups");
   expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Working", "Done"]);
   bed.mock.push({
     type: "ask",

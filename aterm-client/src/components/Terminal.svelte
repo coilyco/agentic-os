@@ -477,6 +477,8 @@
     // Blank rows under a floating box hide with it, but only its height is asked of the PTY.
     let boxRows = 0;
     // Rows asked beyond the box while a dialog is taller than the screen (COI-3447).
+    // A frame can land after the terminal is gone, when its pane closes.
+    let gone = false;
     let tall = 0;
     let lastDialog = 0;
     let tallTimer: ReturnType<typeof setTimeout> | undefined;
@@ -514,6 +516,7 @@
       remark();
       // Cut at a row, whatever the box height, so no sliver of the hidden box shows.
       requestAnimationFrame(() => {
+        if (gone) return;
         if (terminal.element) terminal.element.style.clipPath = more > 0 ? `inset(0 0 ${tailPx(more)}px 0)` : "";
         if (more > 0) anchor(true);
       });
@@ -533,9 +536,10 @@
     };
     void document.fonts?.load(`${terminal.options.fontSize}px "JetBrains Mono"`).then(remeasure, () => {});
     // xterm draws a new height a frame later, so the anchor runs again once it has.
-    const reanchor = (follow: boolean) => requestAnimationFrame(() => anchor(follow));
+    const reanchor = (follow: boolean) => requestAnimationFrame(() => (gone ? undefined : anchor(follow)));
     afterSize = reanchor;
     refit = () => requestAnimationFrame(() => {
+      if (gone) return;
       layout();
       anchor(true);
       reanchor(true);
@@ -751,6 +755,7 @@
       host.removeEventListener("touchcancel", stopCoast);
       stopCoast();
       observer.disconnect();
+      gone = true;
       terminal.dispose();
     };
   });
