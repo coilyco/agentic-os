@@ -50,6 +50,6 @@
 ## Tests
 
 * `go test -run 'TranscriptSearch|Snippet' ./aterm` - every item of each harness's fixture is paged in by its own cursor, peers never match, and a phrase at the start of a 1,401-line file is found and paged in.
-* Journey `transcript-search` at every size - no match, one match from item 3 of 1,200, and twelve with Older, Newer and wrapping.
+* jsdom journey `aterm-client/src/journeys/transcript-search.dom.test.ts` at both sizes - no match, one match from item 3 of 1,200, and twelve with Older, Newer and wrapping.
 * Journey `seat-search` at every size - two seats' matches grouped, a seat without one left out, and a tap that opens Beetle at item 5 of 606.
 * `go test -run TranscriptSearchCoversEveryLiveSeat ./aterm` - three claude seats and a goose seat in name order, the goose one naming `no_transcript`.

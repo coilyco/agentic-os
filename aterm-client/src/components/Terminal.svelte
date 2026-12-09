@@ -484,12 +484,13 @@
     let tallTimer: ReturnType<typeof setTimeout> | undefined;
     const extra = () => (cropping() ? hidden : 0);
     const asking = () => (cropping() ? boxRows : 0);
-    const cell = () => (host.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0) / Math.max(terminal.rows, 1);
+    // A frame can land after the pane has gone, when `host` is already cleared.
+    const cell = () => (host?.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0) / Math.max(terminal.rows, 1);
     // The window ends at the last shown row, not at the padding below it, which would show a sliver of the box.
     // A wrapped row is taller than a cell, so the cropped rows are measured.
     const tailPx = (rows: number) =>
       wrapping
-        ? [...host.querySelectorAll<HTMLElement>(".xterm-rows > div")].slice(-rows).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
+        ? [...(host?.querySelectorAll<HTMLElement>(".xterm-rows > div") ?? [])].slice(-rows).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
         : rows * cell();
     hiddenPx = () => (host && extra() > 0 ? tailPx(extra()) + padOf("paddingBottom") : 0);
     // This client's capacity is what its box can hold, which is not what xterm currently is.
