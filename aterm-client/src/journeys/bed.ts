@@ -87,6 +87,16 @@ function stubBrowser(device: Device): void {
   Element.prototype.animate ??= function () {
     return { cancel() {}, finish() {}, set onfinish(done: (() => void) | null) { queueMicrotask(() => done?.()); } } as unknown as Animation;
   };
+  // With no layout everything is in view, so what waits to scroll in comes at once.
+  globalThis.IntersectionObserver ??= class {
+    constructor(private seen: IntersectionObserverCallback) {}
+    observe(target: Element) {
+      queueMicrotask(() => this.seen([{ isIntersecting: true, target } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords() { return []; }
+  } as unknown as typeof IntersectionObserver;
   URL.createObjectURL ??= () => "blob:test";
   URL.revokeObjectURL ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
@@ -158,6 +168,8 @@ export async function pressSend(): Promise<void> {
 }
 
 /** The dialog card a native choice or an ask puts over the terminal. */
+/** What the seat's terminal shows, as text. */
+export const screenText = () => document.querySelector(".xterm-rows")?.textContent ?? "";
 export const card = () => document.querySelector<HTMLElement>("section.card");
 
 // The runtime's own timer, taken before a test can fake the clock.
