@@ -75,6 +75,8 @@ it("in the seat's terminal Escape goes to the seat and does not leave it", async
 it("with a draft the first Escape lets go of the composer, the second goes to Seats, and the draft is kept", async () => {
   await open("desktop");
   fireEvent.input(composer(), { target: { value: "half a thought" } });
+  // The device keeps the words a moment after they are typed, as a person's pause would.
+  await until(() => localStorage.getItem("aterm.drafts.v1")?.includes("half a thought"), "the draft to be kept");
   composer().focus();
   escape(composer());
   await until(() => document.activeElement !== composer(), "focus to leave the composer");
