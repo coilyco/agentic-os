@@ -83,6 +83,10 @@ function stubBrowser(device: Device): void {
     this.removeAttribute("open");
     this.dispatchEvent(new Event("close"));
   };
+  // jsdom has no Web Animations: a transition ends as soon as it starts.
+  Element.prototype.animate ??= function () {
+    return { cancel() {}, finish() {}, set onfinish(done: (() => void) | null) { queueMicrotask(() => done?.()); } } as unknown as Animation;
+  };
   URL.createObjectURL ??= () => "blob:test";
   URL.revokeObjectURL ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
@@ -143,6 +147,16 @@ export async function attachImage(name: string, bytes: Uint8Array = PIXEL): Prom
   Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });
   fireEvent.change(input);
 }
+/** Opens the sidebar on one of its tabs, by the start of its name, folded or not. */
+export async function openSideTab(bed: Bed, name: string): Promise<void> {
+  const panel = await bed.sidebar();
+  const start = new RegExp(`^${name}`);
+  const tab = within(panel).queryAllByRole("tab", { name: start })[0];
+  if (tab) return void click(tab);
+  click(panel.querySelector<HTMLElement>("#side-switch")!);
+  click(await until(() => within(panel).queryAllByRole("menuitemradio", { name: start })[0], `the ${name} item`));
+}
+
 /** Puts a file in any file input, as a person's choice would. */
 export async function attachFile(input: HTMLInputElement, name: string, bytes: Uint8Array = PIXEL): Promise<void> {
   Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });

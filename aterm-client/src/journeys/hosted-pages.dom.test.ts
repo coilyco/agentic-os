@@ -1,0 +1,24 @@
+// COI-3773: a hosted page is framed from its signed URL, scripts only, no referrer.
+// The sign-in, the broker and the sandbox the browser enforces on what runs inside are
+// not here: the build that names them, and a real engine, are what they need.
+import { afterEach, expect, it } from "vitest";
+import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
+
+let bed: Bed;
+afterEach(() => bed.stop());
+
+// The bed loads a fresh app each time, so the state is read after it has.
+const state = async () => (await import("../lib/app.svelte")).app.hostedPages;
+
+it("frames a page with scripts only and no referrer, and Back closes it", async () => {
+  bed = await startBed();
+  await bed.load();
+  Object.assign(await state(), { open: { page: "pg_1", title: "Launch checklist", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
+  const reader = await screen.findByRole("dialog", { name: "Launch checklist" });
+  const frame = reader.querySelector("iframe")!;
+  expect(frame.getAttribute("sandbox"), "scripts only, never the app's own origin").toBe("allow-scripts");
+  expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+  expect(frame.getAttribute("title")).toBe("Launch checklist");
+  fireEvent.click(within(reader).getByRole("button", { name: "Back" }));
+  await until(() => !screen.queryByRole("dialog", { name: "Launch checklist" }), "the reader to close");
+});
