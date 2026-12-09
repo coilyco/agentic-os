@@ -45,7 +45,7 @@ The transcript shows a message only once the harness writes it, and the client p
 * **Pictures** (COI-3705, COI-3964) - a send with no words shows `An image sent`, or `2 images sent`. Any send with a picture settles first on a prompt naming one of its upload paths, which is unique to that send. A real Claude seat writes `[Image #6][Attached image: <path>]`, and the earlier marker-only match missed it and warned on a message the seat had answered. Without a path, a words send settles on its words and a pictures-only send on a prompt that is only image markers. Journey: `image-send-settles`, both shapes.
 * **A `!` line** (COI-4149) - Claude Code records one as a prompt holding `<bash-input> cmd</bash-input>`, then the output as `<bash-stdout>..</bash-stdout><bash-stderr>..</bash-stderr>`, never as the words typed. A send of `! cmd` settles on a prompt whose command matches, and the transcript draws the pair as one entry, `You, in the shell`, with its output cut by view as a tool's is. The client reads the tags (`parseBash`), the daemon passes them through. Drive case: `shell line`.
 * **Not covered** - a restart: entries live in memory (send history is COI-3691).
-* **Journey** - `pending-send`, with the page clock moved 31 seconds for the unsent state.
+* **Test** - `src/journeys/pending-send.dom.test.ts`, with the clock moved 31 seconds for the unsent state.
 
 ## Search (COI-3797)
 
