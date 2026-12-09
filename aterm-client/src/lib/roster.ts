@@ -3,6 +3,9 @@ export interface Seat {
   harness: string;
   name: string;
   tier: string;
+  /** What this seat launches with. "" is the harness default, absent is not known. */
+  model?: string;
+  effort?: string;
 }
 
 export interface Role {
@@ -72,6 +75,8 @@ export function parseRoster(input: unknown): Role[] {
           harness: text(seat.harness, `${slug}.seats[${seatIndex}].harness`),
           name: text(seat.name, `${slug}.seats[${seatIndex}].name`),
           tier: typeof seat.tier === "string" ? seat.tier : "",
+          ...(typeof seat.model === "string" ? { model: seat.model } : {}),
+          ...(typeof seat.effort === "string" ? { effort: seat.effort } : {}),
         };
       }),
     };

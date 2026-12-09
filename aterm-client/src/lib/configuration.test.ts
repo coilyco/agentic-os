@@ -44,8 +44,25 @@ describe("rowOf", () => {
       seat: "Beetle-Ox",
       pool: ["Stag-Ox", "Weevil-Ox"],
       color: "#709b62",
-      clients: ["claude", "codex"],
+      runs: ["claude, codex"],
     });
+  });
+
+  const seat = (harness: string, model?: string, effort?: string) => ({ key: harness, harness, name: "Beetle-Ox", tier: "", ...(model === undefined ? {} : { model, effort }) });
+
+  it("names each harness with its model and effort, and says what is left to the default", () => {
+    const seats = [seat("claude", "claude-opus-5-5", "high"), seat("codex", "gpt-6-sol", ""), seat("goose", "", "")];
+    expect(rowOf(role({ seats })).runs).toEqual([
+      "claude // claude-opus-5-5 // high effort",
+      "codex // gpt-6-sol // default effort",
+      "goose // default",
+    ]);
+  });
+
+  it("never calls it default when the host does not say", () => {
+    const state = rolesState(true, true, [role({ seats: [seat("claude"), seat("codex")] })]);
+    expect(state).toMatchObject({ unreported: true, rows: [{ runs: ["claude, codex"] }] });
+    expect(rolesState(true, true, [role({ seats: [seat("claude", "", "")] })])).toMatchObject({ unreported: false });
   });
 
   it("has an empty pool when the host lists none", () => {

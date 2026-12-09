@@ -27,7 +27,8 @@ test("it opens from home, lists each role with its seat and pool, and Back retur
   const platform = section.getByRole("listitem").filter({ hasText: "Platform Engineer" });
   await expect(platform).toContainText("Beetle-Ox");
   await expect(platform).toContainText("Later seats: Stag-Ox, Weevil-Ox, Cricket-Ox");
-  await expect(platform).toContainText("Runs on: claude, codex");
+  await expect(platform).toContainText("Runs on: claude // claude-sonnet-5-5 // high effort");
+  await expect(platform).toContainText("Runs on: codex // default");
   await expect(section.getByRole("listitem").filter({ hasText: "Frontend Engineer" })).toContainText("Imp-Dragonfly");
   await bed.step("roles");
 
