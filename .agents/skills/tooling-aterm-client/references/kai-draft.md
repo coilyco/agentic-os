@@ -12,4 +12,13 @@ The flag holds peer messages back so they do not land on top of her line, and it
 
 **Two Escape presses in a row clear a seat's draft**, because Claude Code clears its input line on Esc Esc. A terminal session keeps its count, since a shell completes on Esc Esc and keeps the line. A legacy Escape is one ESC byte, which is also how every escape sequence starts, so a chunk ending on a lone ESC counts as one press. A key's bytes arrive in one chunk from a client, so an arrow split across chunks is rare, and any other key between two Escapes resets the run.
 
+## Keys during a delivery
+
+**The PTY is locked for one write at a time, never across a wait** (COI-4422), so a key is behind at most that write.
+
+* **A key that can change the box ends the daemon's Enters**, since an Enter would send the person's text with the message. It is `delivered` if their own Enter sends it, else `failed` with the text left in the box. Typed before the first byte, it only holds the message.
+* **Some input changes nothing**: Escape, anything typed while a card is on screen, and the terminal's focus, mouse and query reports.
+* **A typed `/clear` or `/exit` is refused during a delivery**, so no client waits on it.
+* **Only Escape and Ctrl+C at a card are logged**, as `<key> received at a card in <session> from <device>` under the log's UTC stamp. It is logged on arrival, even if the typing guard then refuses it. No other key is logged, since keystroke timing would time a password.
+
 **What it still cannot see.** A harness that clears its line some other way, a slash command that empties the box, or a click in a client's own composer leaves the count where it was. Before COI-3841 the kitty forms and Esc Esc were in that list, which is how `game-dev-keen-whale` showed "Kai drafting" over an empty line and refused a close.

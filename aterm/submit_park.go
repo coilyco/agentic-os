@@ -15,8 +15,6 @@ var (
 	parkEnterGap = 10 * time.Second
 )
 
-var errTypedOver = errors.New("someone typed into its prompt while the message waited there, so it sits there unsent")
-
 // parkedError is what confirmClaude returns for a message the seat is still working
 // around. before is how often the text showed above the box when it was typed.
 type parkedError struct{ before int }
@@ -26,9 +24,11 @@ func (*parkedError) Error() string { return errNotSubmitted.Error() }
 // parkedSend is a message whose text sits in a busy seat's box. Only deliverNext's
 // goroutine touches since, lastEnter and clean.
 type parkedSend struct {
-	p                *pendingSend
-	text             string
-	before           int
+	p      *pendingSend
+	text   string
+	before int
+	// base is the delivery's, so a key typed before the park still counts.
+	base             uint64
 	since, lastEnter time.Time
 	clean            int
 }
@@ -55,7 +55,7 @@ func (s *ptySession) busyNow() bool {
 }
 
 // park keeps a message that submit gave up on, and tells the sender it is held.
-func (s *ptySession) park(p *pendingSend, before int) {
+func (s *ptySession) park(p *pendingSend, before int, base uint64) {
 	now := time.Now()
 	s.mu.Lock()
 	select {
@@ -65,7 +65,7 @@ func (s *ptySession) park(p *pendingSend, before int) {
 		return
 	default:
 	}
-	s.parked = &parkedSend{p: p, text: p.text, before: before, since: now, lastEnter: now}
+	s.parked = &parkedSend{p: p, text: p.text, before: before, base: base, since: now, lastEnter: now}
 	s.mu.Unlock()
 	s.saveMail()
 	p.setState("held", s.name+" is mid-turn and has not taken the message, it submits when the turn ends")
@@ -77,7 +77,7 @@ func (s *ptySession) park(p *pendingSend, before int) {
 func (s *ptySession) settleParked(now time.Time) {
 	s.mu.Lock()
 	pk := s.parked
-	typed := pk != nil && s.lastInput.After(pk.since)
+	typed := pk != nil && (s.lastInput.After(pk.since) || s.edits != pk.base)
 	s.mu.Unlock()
 	if pk == nil {
 		return
@@ -96,9 +96,7 @@ func (s *ptySession) settleParked(now time.Time) {
 	case now.Sub(pk.since) > parkWindow:
 		s.endParked(pk, errNotSubmitted, now)
 	case readable && holds && now.Sub(pk.lastEnter) >= parkEnterGap && !s.holdsCard():
-		s.writeMu.Lock()
-		err := s.writePTY([]byte("\r"))
-		s.writeMu.Unlock()
+		err := (&delivery{s: s, base: pk.base}).enter()
 		pk.lastEnter = now
 		if err != nil {
 			s.endParked(pk, err, now)
