@@ -24,6 +24,7 @@
   import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
   import { enterSends } from "../lib/enter-sends.svelte";
   import { deliver, uploadAll } from "../lib/share-send";
+  import { flushHeld, later } from "../lib/send-outbox";
   import { inAndroidApp } from "../lib/open-external";
   import { rememberSent } from "../lib/sent-images";
   import { takeBack } from "../lib/pending-sends.svelte";
@@ -36,11 +37,13 @@
   // `reading` is a phone on its side, where height is scarce: the composer is one row (COI-3371).
   // `saveddraft` reads a newer copy of the words once, for a draft local storage lost (COI-3619).
   // `savedimages` reads the images kept for this draft once, and `onimages` hands over the chips each time they change (COI-3582).
-  let { connection, session, sessions = [], typing = { allowed: true }, offline = false, dialogOpen = false, enterOnly = false, reading = false, draft = "", ondraft, saveddraft, savedimages, onimages, onsent, onfocuschange, place, working = false, busy = false, pending, hostId = "" }: {
+  let { connection, session, sessions = [], refusedAt = 0, typing = { allowed: true }, offline = false, dialogOpen = false, enterOnly = false, reading = false, draft = "", ondraft, saveddraft, savedimages, onimages, onsent, onfocuschange, place, working = false, busy = false, pending, hostId = "" }: {
     connection: HostConnection;
     session: Session;
     sessions?: readonly Session[];
     typing?: Typing;
+    /** When the daemon last answered this seat's input with its lock. The send comes back (COI-4409). */
+    refusedAt?: number;
     offline?: boolean;
     dialogOpen?: boolean;
     /** The open dialog asks nothing and waits on Enter, so the note says Continue, not an answer (COI-3680). */
@@ -140,21 +143,33 @@
   // The lock lifting is news to say aloud, and the unlock button that held focus is gone.
   let unlocked = $state("");
   let wasLocked = false;
+  // A lock that arrives with a redial is not a refusal: the words only come back when the
+  // daemon answered that input with its lock, so a send the link outlived stays sent.
+  let seenRefusal = untrack(() => refusedAt);
+  $effect(() => {
+    if (refusedAt === seenRefusal) return;
+    seenRefusal = refusedAt;
+    untrack(() => {
+      const back = restoreRefused(text, lastSent, Date.now());
+      if (!back.restored) return;
+      text = back.draft;
+      kept = true;
+      // Its words are back in the field, so no entry should wait for it.
+      if (lastPending !== undefined) pending?.cancel(lastPending);
+      if (lastImages.length) take(lastImages);
+      lastImages = [];
+      lastSent = null;
+      lastPending = undefined;
+    });
+  });
+  // The link is back and may type: whatever fell due while it was away goes now.
+  $effect(() => {
+    if (typing.allowed && !offline) flushHeld();
+  });
   $effect(() => {
     if (!typing.allowed) {
       wasLocked = true;
       unlocked = "";
-      const back = restoreRefused(untrack(() => text), lastSent, Date.now());
-      if (back.restored) {
-        text = back.draft;
-        kept = true;
-        // Its words are back in the field, so no entry should wait for it.
-        if (lastPending !== undefined) pending?.cancel(lastPending);
-        if (lastImages.length) untrack(() => take(lastImages));
-      }
-      lastImages = [];
-      lastSent = null;
-      lastPending = undefined;
     } else if (wasLocked) {
       kept = false;
       wasLocked = false;
@@ -420,8 +435,12 @@
     if (!typed && paths.length === 0) return;
     // Before the first byte leaves, so it shows in the transcript on the next frame.
     lastPending = typed || paths.length > 0 ? pending?.note(target.id, typed, paths.length, paths) : undefined;
+    const outboxKey = cacheKey(hostId, target.id);
     deliver(
-      { input: (id, data) => connection.input(id, data), later: (run, ms) => void setTimeout(run, ms) },
+      {
+        input: (id, data) => connection.input(id, data),
+        later: (run, ms, final) => later(outboxKey, run, ms, () => connection.canType !== false, final),
+      },
       target,
       typed,
       paths,

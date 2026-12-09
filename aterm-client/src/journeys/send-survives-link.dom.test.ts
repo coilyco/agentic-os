@@ -120,7 +120,44 @@ it("a send the link lost says so, with a Retry that sends it once", async () => 
   expect(composer().value, "the words bounced back into the box").toBe("");
   const retry = await until(() => within(sendingRow()!).queryByRole("button", { name: "Retry" }), "a Retry button");
   fireEvent.click(retry);
-  await slow(() => typed().includes("are you there"), "the retry to reach the seat");
-  await slow(() => submits() === 1, "the retry to submit");
-  expect(typed().match(/are you there/g)).toHaveLength(1);
+  const tail = () => bed.mock.typed(imp).slice(-2);
+  await slow(() => tail()[0]?.includes("are you there") && tail()[1] === "\r", "the retry's words, then Enter");
+  expect(typed().match(/are you there/g), "the words reached the seat once").toHaveLength(1);
+  expect(sendingRow()?.dataset.state, "the entry waits for the transcript again").toBe("pending");
 }, 40_000);
+
+/** Whether the seat got `words` once, and an Enter after them before the next message. */
+function landed(words: string): boolean {
+  const frames = bed.mock.typed(imp);
+  const at = frames.findIndex((frame) => frame.includes(words));
+  if (at < 0 || frames.filter((frame) => frame.includes(words)).length !== 1) return false;
+  const next = frames.findIndex((frame, index) => index > at && frame !== "\r");
+  return frames.slice(at + 1, next < 0 ? undefined : next).includes("\r");
+}
+
+it("lands 10 sends in a row, 3 of them with the app backgrounded right after Send", async () => {
+  await toSeat();
+  const backgrounded = new Set([3, 6, 9]);
+  const redialed = new Set([2, 5, 8]);
+  for (let n = 1; n <= 10; n++) {
+    const words = `send number ${String(n).padStart(2, "0")}`;
+    if (backgrounded.has(n)) freeze();
+    await send(words);
+    if (backgrounded.has(n)) {
+      // The app leaves before the beat after the paste, and the link stalls under it.
+      visibility("hidden");
+      bed.mock.silenceClients();
+      await pause(100);
+      visibility("visible");
+      await thawUntil(() => bed.mock.resumes.length > 0 && !readOnly() && landed(words), `send ${n} to land`);
+      vi.useRealTimers();
+    } else {
+      if (redialed.has(n)) bed.mock.dropClients();
+      await slow(() => landed(words), `send ${n} to land`);
+      await slow(() => !readOnly(), "the lock to be lifted");
+    }
+    expect(composer().value, `send ${n} came back into the box`).toBe("");
+    bed.mock.resumes.length = 0;
+  }
+  for (let n = 1; n <= 10; n++) expect(landed(`send number ${String(n).padStart(2, "0")}`), `send ${n}`).toBe(true);
+}, 120_000);

@@ -705,6 +705,7 @@
             {session}
             sessions={app.sessions}
             typing={app.typing}
+            refusedAt={app.inputLockedAt[session.id] ?? 0}
             offline={reconnecting()}
             dialogOpen={dialogOpen || menuUp}
             enterOnly={!ask && !!choice?.waiting}

@@ -5,7 +5,9 @@
   import { canSend, prepareScreenshots, sendingLine } from "../lib/feedback";
   import { chipLabel } from "../lib/images";
   import { checkShares, discard, share } from "../lib/share.svelte";
+  import { later } from "../lib/send-outbox";
   import { sendToSeat } from "../lib/share-send";
+  import { cacheKey } from "../lib/transcript-cache";
   import { typingNotice } from "../lib/typing";
 
   // What Android's Share menu handed the app: a picture, and which seat gets it.
@@ -105,7 +107,10 @@
       if (prepared.info) info = prepared.info;
       const line = await sendToSeat(
         channel,
-        { input: (id, data) => connection.input(id, data), later: (run, ms) => void setTimeout(run, ms) },
+        {
+          input: (id, data) => connection.input(id, data),
+          later: (run, ms, final) => later(cacheKey(app.selectedHostId ?? "", target.id), run, ms, () => connection.canType !== false, final),
+        },
         { id: target.id, seat: target.seat, paste: target.paste },
         text,
         prepared.ready,

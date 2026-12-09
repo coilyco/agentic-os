@@ -216,6 +216,8 @@ export type HostEvent =
   | { type: "notify"; notify: Notify }
   // Typed input not taken for a reason the lock does not show, or lost to a dead socket.
   | { type: "input_refused"; text: string }
+  // The daemon answered this seat's input with its lock, so it did not land (COI-4409).
+  | { type: "input_locked"; session: string }
   // The link dropped before the host confirmed a seat's input from `since` on (COI-3987).
   | { type: "input_unconfirmed"; session: string; since: number }
   | { type: "ask"; ask: Ask }
@@ -450,6 +452,8 @@ export interface HostConnection {
   reopenSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss`, COI-4018. */
   readonly canDismiss?: boolean;
+  /** The link is open and may type. Unset on a host with no link to lose. */
+  readonly canType?: boolean;
   /** Takes a dead seat off the Dead list. `aterm resume` can still resume it. */
   dismissSeat?(session: string, ref: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */
