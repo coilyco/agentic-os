@@ -59,7 +59,7 @@
 
 <section class="settings" aria-labelledby="settings-title">
   <header>
-    <button type="button" class="icon-button outlined back" aria-label="Back" use:tip={"Back"} onclick={closeSettings}><Icon name="back" /></button>
+    <button type="button" class="button primary square back" aria-label="Back" use:tip={"Back"} onclick={closeSettings}><Icon name="back" /></button>
     <h1 id="settings-title">Settings</h1>
   </header>
   <p class="lede">These apply to this device only. Each takes effect as soon as you change it.</p>

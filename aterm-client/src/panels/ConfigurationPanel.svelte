@@ -13,7 +13,7 @@
 
 <section class="configuration" aria-labelledby="configuration-title">
   <header>
-    <button type="button" class="icon-button outlined back" aria-label="Back" use:tip={"Back"} onclick={closeConfiguration}><Icon name="back" /></button>
+    <button type="button" class="button primary square back" aria-label="Back" use:tip={"Back"} onclick={closeConfiguration}><Icon name="back" /></button>
     <h1 id="configuration-title">Roles</h1>
   </header>
   <p class="lede">What each role is called on this host, and what it runs on. You can read it here. Editing arrives once this host can store configuration.</p>
