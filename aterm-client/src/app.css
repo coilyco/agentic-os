@@ -28,10 +28,15 @@
   /* Treehouse green, the app's one accent. Retune its hue here and the accent follows. */
   --treehouse: #66dd8a;
   --brand: var(--treehouse);
-  /* The vines on the transcript's edges (COI-3898): a brown stem from the grounds' own
-     browns, and leaves in the accent. Each theme's values carry through. */
-  --vine-stem: color-mix(in srgb, var(--muted) 45%, var(--line));
-  --vine-leaf: var(--treehouse);
+  /* The vine (COI-4140): greens from a pothos and a star jasmine, apart from the accent,
+     so a leaf never reads as a control. Lime is new growth, cream the pothos marbling. */
+  --vine-stem: #8fa65a;
+  --vine-leaf: #5fcf7c;
+  --vine-leaf-deep: #2f8f4c;
+  --vine-leaf-new: #bfe95f;
+  --vine-marble: #efe6a2;
+  --vine-rib: #e3f8d4;
+  --vine-bud: #e4f0b0;
   --brand-ink: #0b1a10;
   --ok: var(--brand);
   --warn: #ffb454;
@@ -103,6 +108,13 @@
   --text-soft: #4d3d2c;
   --muted: #625139;
   --treehouse: #16682f;
+  --vine-stem: #5f7d34;
+  --vine-leaf: #2e8a44;
+  --vine-leaf-deep: #175f2c;
+  --vine-leaf-new: #78ad2c;
+  --vine-marble: #e9df8a;
+  --vine-rib: #d3ebbd;
+  --vine-bud: #a9c95a;
   --brand-ink: #fbf7f1;
   --warn: #b45f06;
   --warn-text: #8a4a00;
