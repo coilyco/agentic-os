@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { tick } from "svelte";
   import Creature from "./Creature.svelte";
   import { gist, stateLabel } from "../lib/messages";
@@ -60,7 +62,7 @@
       {/each}
     </ol>
   {/if}
-  <p class="footnote">The daemon stamps other seats' messages. Anything you type in the terminal is yours and carries no stamp.</p>
+  <p class="footnote"><SeamVine seed={spotSeed(12)} edge="top" sides="start" reach={12} />The daemon stamps other seats' messages. Anything you type in the terminal is yours and carries no stamp.</p>
 </div>
 
 <style>
