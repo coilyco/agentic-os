@@ -177,3 +177,13 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   };
   return bed;
 }
+
+/** Opens a sidebar tab by the start of its name, through the switch where tabs fold. */
+export async function openSideTab(bed: Bed, name: string): Promise<void> {
+  const panel = await bed.sidebar();
+  const start = new RegExp(`^${name}`);
+  const tab = within(panel).queryAllByRole("tab", { name: start })[0];
+  if (tab) return void click(tab);
+  click(panel.querySelector("#side-switch")!);
+  click(await until(() => screen.queryByRole("menuitemradio", { name: start }), `${name} in the side panel's views`));
+}
