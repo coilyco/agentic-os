@@ -1,0 +1,126 @@
+// COI-4409: a phone's link drops seconds after Send, over and over (the daemon log shows
+// a redial after most sends). A send is delivered or visibly failed with a Retry, and is
+// never put quietly back in the box. Backgrounding right after Send cannot strand it.
+import { afterEach, expect, it, vi } from "vitest";
+import { composer, fireEvent, pause, pressSend, screen, SEATS, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.stop();
+  vi.useRealTimers();
+  delete (window as unknown as { __TAURI__?: object }).__TAURI__;
+});
+
+/** The Android app's key, which unlocks on a tap. */
+function plugin(): void {
+  (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
+    core: {
+      invoke: async (command: string) => {
+        if (!command.startsWith("plugin:devicekey|")) return null;
+        if (command.endsWith("status")) return { enrolled: true, key_id: "k1", biometric: "ready" };
+        return { key_id: "k1", signature: "SIG" };
+      },
+    },
+  };
+}
+
+/** Freezes the page's timers: a backgrounded WebView runs none until it returns. */
+const freeze = () => vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ["setTimeout", "clearTimeout", "Date"] });
+/** Lets frozen timers run a beat at a time, real-time replies landing between. */
+async function thaw(ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= 250) {
+    await vi.advanceTimersByTimeAsync(250);
+    await pause(10);
+  }
+}
+/** Thaws a beat at a time until `done`, as the app's timers run once it is back. */
+async function thawUntil(done: () => unknown, what: string, ms = 60_000): Promise<void> {
+  for (let left = ms; left > 0; left -= 250) {
+    await vi.advanceTimersByTimeAsync(250);
+    await pause(10);
+    if (done()) return;
+  }
+  throw new Error(`still waiting for ${what}`);
+}
+const slow = <T>(find: () => T | null | undefined | false, what: string) => until(find, what, 25_000);
+
+function visibility(state: "hidden" | "visible"): void {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+const readOnly = () => screen.queryAllByText(/Read only\./)[0];
+const unlock = () => screen.queryByRole("button", { name: "Unlock with fingerprint" });
+const imp = SEATS.imp.id;
+const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sending-"]');
+/** What reached the seat, in order, with the bracketed-paste marks left out. */
+const typed = () => sentTo(bed).replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "");
+const submits = () => bed.mock.typed(imp).filter((one) => one.endsWith("\r")).length;
+
+async function toSeat(): Promise<void> {
+  bed = await startBed({ device: "phone", lock: true, transcript: true });
+  bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
+  plugin();
+  await bed.load();
+  fireEvent.click(await bed.host());
+  fireEvent.click(await until(() => bed.entry(SEATS.imp), "the seat"));
+  await until(readOnly, "the seat's own lock");
+  fireEvent.click(await until(unlock, "the Unlock button"));
+  await until(() => !readOnly(), "the lock to lift");
+}
+
+async function send(words: string): Promise<void> {
+  typeInto(composer(), words);
+  await pressSend();
+  await until(() => typed().includes(words), "the words to reach the seat");
+}
+
+it("keeps a send sent when the link redials right after it", async () => {
+  await toSeat();
+  await send("ship the stripe fix");
+  // The phone's link drops and redials. The welcome is locked until the resume lands.
+  bed.mock.dropClients();
+  await slow(() => bed.mock.resumes.length === 1, "the resume");
+  await slow(() => !readOnly(), "the lock to lift again");
+  await pause(500);
+  expect(composer().value, "the words bounced back into the box").toBe("");
+  await slow(() => submits() === 1, "the seat to be told to submit");
+  expect(typed().match(/ship the stripe fix/g), "the words reached the seat once").toHaveLength(1);
+});
+
+it("a send whose Enter fell due while the app was in the background still submits", async () => {
+  await toSeat();
+  freeze();
+  await send("do the thing");
+  expect(submits(), "the Enter waits a beat after the paste").toBe(0);
+  // The app goes away before that beat passes. Its timers stop and the OS stalls the
+  // link, so the socket still reads open when the app returns and Enter runs into it.
+  visibility("hidden");
+  bed.mock.silenceClients();
+  await pause(200);
+  visibility("visible");
+  await thaw(1000);
+  expect(submits(), "nothing can have arrived on a stalled link yet").toBe(0);
+  // Eight seconds of nothing, then the redial and the resume.
+  await thawUntil(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  await thawUntil(() => submits() === 1, "the seat to be told to submit", 10_000).catch(() => {});
+  expect(submits(), "the message sat in the seat's box, never submitted").toBe(1);
+  expect(typed().match(/do the thing/g), "the words reached the seat once").toHaveLength(1);
+}, 40_000);
+
+it("a send the link lost says so, with a Retry that sends it once", async () => {
+  await toSeat();
+  bed.mock.silenceClients();
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => sendingRow(), "the entry");
+  // Nothing comes back for 8 s, so the link is declared lost and redials.
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the dropped state");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  expect(composer().value, "the words bounced back into the box").toBe("");
+  const retry = await until(() => within(sendingRow()!).queryByRole("button", { name: "Retry" }), "a Retry button");
+  fireEvent.click(retry);
+  await slow(() => typed().includes("are you there"), "the retry to reach the seat");
+  await slow(() => submits() === 1, "the retry to submit");
+  expect(typed().match(/are you there/g)).toHaveLength(1);
+}, 40_000);
