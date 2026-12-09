@@ -15,9 +15,9 @@ it("makes the resume picker a card that moves, resumes and closes with its own k
   const menu = await until(() => card() && within(card()!).queryByRole("heading", { name: "Resume a conversation" }) && card(), "the card");
   // The bed's terminal is not 100 columns wide, so Resume stays off.
   const keys = [["Highlight the row below", "\x1b[B"], ["Highlight the row above", "\x1b[A"], ["Close", "\x1b"]] as const;
-  expect(within(menu).getByRole("button", { name: "Resume", exact: true })).toBeTruthy();
+  expect(within(menu).getByRole("button", { name: "Resume" })).toBeTruthy();
   for (const [button, key] of keys) {
-    fireEvent.click(within(card()!).getByRole("button", { name: button, exact: true }));
+    fireEvent.click(within(card()!).getByRole("button", { name: button }));
     await until(() => sentTo(bed).endsWith(key), `${button} to send its key`);
   }
 });

@@ -6,8 +6,8 @@ import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } fro
 let bed: Bed;
 afterEach(() => bed.stop());
 
-const press = async (name: RegExp | string, exact = false) =>
-  fireEvent.click(await until(() => card() && within(card()!).queryByRole("button", { name, exact }), `the ${name} button`));
+const press = async (name: RegExp | string) =>
+  fireEvent.click(await until(() => card() && within(card()!).queryByRole("button", { name }), `the ${name} button`));
 const heading = (name: RegExp) => until(() => card() && within(card()!).queryByRole("heading", { name }), `the ${name} heading`);
 const text = (words: string | RegExp) => until(() => card() && within(card()!).queryByText(words), `"${words}"`);
 
@@ -92,5 +92,5 @@ it("marks an answered question on its tab", async () => {
   await press(/Teal/);
   await text("Question 2 of 3");
   await until(() => within(card()!).queryByRole("button", { name: "Accent, answered" }), "the Accent tab, answered");
-  expect(within(card()!).getByRole("button", { name: "Routes", exact: true })).toBeTruthy();
+  expect(within(card()!).getByRole("button", { name: "Routes" })).toBeTruthy();
 });

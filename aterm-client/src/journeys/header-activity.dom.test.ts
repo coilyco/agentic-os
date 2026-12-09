@@ -2,7 +2,7 @@
 // wide enough for it. A phone's bar keeps its one row, so the terminal keeps every row.
 // One line tall and under the name are layout, so only what the line says is checked.
 import { afterEach, expect, it } from "vitest";
-import { screen, startBed, until, type Bed } from "./bed.ts";
+import { screen, startBed, until, type Bed, type Seat } from "./bed.ts";
 import type { SessionSpec } from "../../testbed/mock-daemon.ts";
 
 let bed: Bed;
@@ -19,7 +19,7 @@ const MOVED = seat("eng-platform-moved-ox", "Moved-Ox", { activity: "Running the
 const SESSIONS = [FRESH, STALE, NONE, MOVED];
 
 const line = () => document.querySelector<HTMLElement>("header .name-block .activity");
-const open = (identity: string, name: string) => bed.openSeat({ id: name, name: identity });
+const open = (identity: string, name: string) => bed.openSeat({ id: name, name: identity } as unknown as Seat);
 
 it("shows a fresh line under the name, whole in its title, and follows the seat", async () => {
   bed = await startBed({ sessions: SESSIONS });
@@ -48,11 +48,11 @@ it("says how old an old line is, and leaves no box for a seat with none", async 
   expect(stale.querySelector(".age")?.textContent).toBe("3h ago");
   expect(stale.getAttribute("title")).toMatch(/\(set 3h ago\)/);
 
-  await bed.switchSeat({ id: "eng-platform-moved-ox", name: "Moved-Ox" });
+  await bed.switchSeat({ id: "eng-platform-moved-ox", name: "Moved-Ox" } as unknown as Seat);
   await until(() => line()?.querySelector(".age")?.textContent === "2m ago", "the moved seat's line");
   expect(line()?.getAttribute("data-stale"), "a line from before the present state is current").toBe("true");
 
-  await bed.switchSeat({ id: "eng-platform-none-ox", name: "None-Ox" });
+  await bed.switchSeat({ id: "eng-platform-none-ox", name: "None-Ox" } as unknown as Seat);
   await until(() => screen.queryByRole("heading", { name: "None-Ox", level: 1 }), "the seat's name");
   expect(line(), "a box with no line").toBeNull();
 });

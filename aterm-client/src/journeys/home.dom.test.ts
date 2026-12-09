@@ -1,0 +1,127 @@
+// COI-3518: a host with no seat open rests on the overview. The logo is its own screen.
+// COI-3740: the coil, then the canopy, then the words. COI-4133: a phone with one host
+// repeats neither the host chip nor Roles and Settings. Font size, where a mark sits and
+// whether it decoded are the engine's, so not here.
+import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.stop();
+  vi.unstubAllEnvs();
+});
+
+const overview = () => screen.queryByRole("region", { name: "Seats" });
+const seatRow = () => within(overview()!).queryAllByRole("button", { name: new RegExp(SEATS.imp.name) })[0];
+const byline = (root: Element) => ({
+  marks: [...root.querySelectorAll(".by img")].map((img) => img.classList[0] ?? ""),
+  words: root.querySelector(".by .words")?.textContent,
+});
+
+async function toOverview(options: Parameters<typeof startBed>[0] = {}): Promise<HTMLElement> {
+  bed = await startBed(options);
+  await bed.load();
+  fireEvent.click(await bed.host());
+  return until(overview, "the overview");
+}
+
+it("shows the seats by what they want of you, and a seat opens from there", async () => {
+  const home = await toOrder();
+  expect(home).toBeTruthy();
+  const row = await until(seatRow, "a seat row");
+  expect(screen.queryByText("Pick a seat from the list to open its terminal."), "the old host page").toBeNull();
+  fireEvent.click(row);
+  await until(() => document.querySelector(".xterm"), "the seat's terminal");
+  await until(() => !overview(), "the overview to give way to the seat");
+});
+
+async function toOrder(): Promise<HTMLElement> {
+  const home = await toOverview();
+  const order = ["Needs you", "Working", "Done"];
+  await until(() => within(home).queryAllByRole("heading", { level: 2 }).length > 0, "the groups");
+  const headings = within(home).getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+  const seen = headings.map((text) => order.findIndex((title) => text.startsWith(title)));
+  expect(seen.every((index) => index >= 0), `headings ${headings.join(" | ")}`).toBe(true);
+  expect(seen, "in the order needs you, working, done").toEqual([...seen].sort((a, b) => a - b));
+  return home;
+}
+
+it("puts Treehouse by coilyco on the overview, coil then canopy", async () => {
+  const home = await toOverview();
+  const brand = within(home).getByRole("button", { name: /^Treehouse by coilyco/ });
+  const read = byline(home);
+  expect(read.marks, "the coilyco coil, then the Treehouse canopy").toEqual(["coil", "canopy"]);
+  expect(read.words).toContain("Treehouse");
+  expect(brand.querySelectorAll("img")).toHaveLength(2);
+});
+
+it("makes the logo screen the pair and the words, and one tap or Escape returns to the seats", async () => {
+  const home = await toOverview();
+  fireEvent.click(within(home).getByRole("button", { name: /^Treehouse by coilyco\. Logo screen/ }));
+  const logo = await screen.findByRole("region", { name: "Treehouse" });
+  expect(logo.textContent?.replace(/\s+/g, " ").trim(), "the words and nothing else").toBe("Treehouse by coilyco");
+  expect(byline(logo).marks, "coil, then canopy").toEqual(["coil", "canopy"]);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  await screen.findByRole("heading", { name: "Seats", level: 1 });
+});
+
+const seat = (n: string, identity: string, extra: Record<string, unknown> = {}) => ({
+  name: `eng-platform-${n}`, role: "eng-platform", identity, seat: "claude", ready: true, bracketed_paste: true, kai_drafting: false,
+  pending: 0, scene: "claude-idle", state: "idle", ref: n.padEnd(8, "0").slice(0, 8), background: 0, ...extra,
+});
+const MIXED = [
+  seat("asks0001", "Asks-Ox", { activity: "Waiting on a merge call", activity_age_seconds: 30 }),
+  // Not ready is how the client reads a seat as working: ready and silent is idle.
+  seat("busy0001", "Busy-Ox", { ready: false, activity: "Rebuilding the gate", activity_age_seconds: 30, state_seconds: 360 }),
+  seat("calm0001", "Calm-Ox", { activity: "Pushed the branch", activity_age_seconds: 30, state_seconds: 600 }),
+] as never;
+
+it("moves a seat that asks to needs you, with Answer, above the one working and the one done", async () => {
+  const home = await toOverview({ sessions: MIXED });
+  const titles = () => within(home).getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+  expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Working", "Done"]);
+  bed.mock.push({
+    type: "ask",
+    ask: { id: "ask-1", session: "eng-platform-asks0001", header: "Merge", question: "Merge the fix?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false },
+  });
+  await until(() => titles().length === 3, "three groups");
+  expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Needs", "Working", "Done"]);
+  const rows = within(home).getAllByRole("listitem");
+  expect(rows[0]!.textContent).toContain("Asks-Ox");
+  expect(rows[0]!.textContent).toContain("Answer");
+  expect(rows[1]!.textContent).toContain("Busy-Ox");
+  expect(rows[2]!.textContent).toContain("Calm-Ox");
+  fireEvent.click(within(rows[0]!).getAllByRole("button")[0]!);
+  await until(() => document.querySelector(".card"), "the question on the screen");
+});
+
+it("with one host on a phone, has no host chip and one Roles and one Settings", async () => {
+  // A dev build adds a Mock host row, which a person's build does not have.
+  vi.stubEnv("DEV", false);
+  const home = await toOverview({ device: "phone" });
+  expect(home.textContent).toContain("this Mac //");
+  expect(screen.queryByRole("tab", { name: /this Mac/ }), "a chip for the only host").toBeNull();
+  expect(screen.getByRole("tabpanel", { name: "this Mac" }), "the panel keeps its name").toBeTruthy();
+  const once = () => {
+    for (const name of ["Roles", "Settings"]) expect(screen.getAllByRole("button", { name })).toHaveLength(1);
+  };
+  once();
+  // The logo screen has no header, so the list under it keeps both.
+  fireEvent.click(within(home).getByRole("button", { name: /^Treehouse by coilyco/ }));
+  await screen.findByRole("region", { name: "Treehouse" });
+  once();
+  expect(screen.queryByRole("tab", { name: /this Mac/ }), "a lone chip there").toBeNull();
+});
+
+it("with two hosts on a phone, shows a chip for each and one tap switches", async () => {
+  bed = await startBed({ device: "phone" });
+  const server = await bed.another({ sessions: [] });
+  localStorage.setItem("aterm.hosts.v1", JSON.stringify([{ label: "server", address: server.address }]));
+  await bed.load();
+  fireEvent.click(await bed.host());
+  await until(overview, "the overview");
+  expect(overview()!.textContent).toContain("this Mac //");
+  const chip = await until(() => screen.queryByRole("tab", { name: /^server/ }), "the server chip");
+  fireEvent.click(chip);
+  await until(() => overview()?.textContent?.includes("server //"), "the server's overview");
+});

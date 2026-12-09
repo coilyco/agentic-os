@@ -12,7 +12,7 @@ async function entry(): Promise<HTMLElement> {
   return within(panel).getByRole("button", { name: /Send feedback/ });
 }
 const dialog = () => document.querySelector<HTMLElement>("dialog")!;
-const send = () => within(dialog()).getByRole("button", { name: "Send", exact: true });
+const send = () => within(dialog()).getByRole("button", { name: "Send" });
 
 async function start(device: Device, options: Parameters<typeof startBed>[0] = {}): Promise<void> {
   bed = await startBed({ device, ...options });
