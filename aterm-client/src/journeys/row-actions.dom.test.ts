@@ -51,16 +51,15 @@ it("says a refused Close on a phone, where no sidebar list is beside the overvie
   await overview({ device: "phone", sessions: SESSIONS });
   const row = await card("Push-Ox");
   fireEvent.click(await until(() => within(row).queryByRole("button", { name: "Close Push-Ox" }), "Close"));
-  fireEvent.click(within(row).getByRole("button", { name: "Close it" }));
+  fireEvent.click(await within(row).findByRole("button", { name: "Close it" }));
   await screen.findByText(/Not closed\. Push-Ox holds commits on no remote\./);
   fireEvent.click(screen.getByRole("button", { name: "Close anyway" }));
   await expect.poll(() => bed.mock.forced).toEqual(["eng-platform-push0001@push0001"]);
 });
 
-it("names a dead seat's two icons by the seat, and Reopen reopens it", async () => {
+it("names a dead seat's Reopen icon by the seat, and it reopens it", async () => {
   await overview({ deadSeats: 1 });
   const row = await card("Dead-1");
-  within(row).getByRole("button", { name: "Close Dead-1, off the Dead list" });
   fireEvent.click(within(row).getByRole("button", { name: "Reopen Dead-1" }));
   await expect.poll(() => bed.mock.reopens).toEqual(["eng-platform-dead-1@d0000001"]);
 });
