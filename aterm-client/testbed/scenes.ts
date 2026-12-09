@@ -397,14 +397,14 @@ export const MULTI: Question[] = [
 
 /** A real capture, replayed as it was taken at its own width. It does not reflow. */
 export function captured(name: string): Scene {
-  const text = readFileSync(new URL(`./fixtures/captures/${name}.txt`, import.meta.url), "utf8");
+  const text = readFileSync(`${import.meta.dirname}/fixtures/captures/${name}.txt`, "utf8");
   const lines = text.replace(/\n+$/, "").split("\n");
   return { render: (_cols, rows) => bottom(lines, rows) };
 }
 
 /** A capture's text word-wrapped to the width asked for. The logo rows stay as drawn. */
 export function reflowed(name: string): Scene {
-  const text = readFileSync(new URL(`./fixtures/captures/${name}.txt`, import.meta.url), "utf8");
+  const text = readFileSync(`${import.meta.dirname}/fixtures/captures/${name}.txt`, "utf8");
   const lines = text.replace(/\n+$/, "").split("\n");
   const drawn = (line: string): boolean => /[█▓░▄]|^\.{5,}/.test(line);
   return { render: (cols, rows) => bottom(lines.flatMap((line) => (drawn(line) || line === "" ? [line.slice(0, cols)] : wrap(line, cols, line.length - line.trimStart().length + 3))), rows) };
@@ -482,7 +482,7 @@ export function longSeat(bytes: number, label = "long-seat", style: "text" | "re
 
 /** A screen the daemon detector is tested on, from aterm/testdata/claude-screens. */
 export function recorded(name: string): Scene {
-  const text = readFileSync(new URL(`../../aterm/testdata/claude-screens/${name}.txt`, import.meta.url), "utf8");
+  const text = readFileSync(`${import.meta.dirname}/../../aterm/testdata/claude-screens/${name}.txt`, "utf8");
   const lines = text.replace(/\n+$/, "").split("\n");
   return { render: (_cols, rows) => bottom(lines, rows) };
 }
