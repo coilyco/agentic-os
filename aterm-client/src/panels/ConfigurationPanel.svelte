@@ -30,7 +30,7 @@
       </div>
     {:else}
       {#if view.stale}<p class="stale" role="status">This host is not answering. These roles are from the last time it did.</p>{/if}
-      {#if view.unreported}<p class="hint">This host runs an older Treehouse, so it does not say which model each role uses.</p>{/if}
+      {#if view.unreported}<p class="hint">This host did not report which model each role uses.</p>{/if}
       <ul>
         {#each view.rows as row (row.slug)}
           <li>

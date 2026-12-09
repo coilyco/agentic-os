@@ -59,7 +59,7 @@ describe("rowOf", () => {
     ]);
   });
 
-  it("never calls it default when the host is too old to say", () => {
+  it("never calls it default when the host does not say", () => {
     const state = rolesState(true, true, [role({ seats: [seat("claude"), seat("codex")] })]);
     expect(state).toMatchObject({ unreported: true, rows: [{ runs: ["claude, codex"] }] });
     expect(rolesState(true, true, [role({ seats: [seat("claude", "", "")] })])).toMatchObject({ unreported: false });

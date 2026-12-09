@@ -10,14 +10,14 @@ export interface RoleRow {
   /** The names later seats take, in the order the host lists them. */
   pool: string[];
   color: string;
-  /** One line a harness, each with its model and effort. An older host gets one line. */
+  /** One line a harness, with its model and effort. One bare line when unreported. */
   runs: string[];
 }
 
 export type RolesState =
   | { kind: "no-host" }
   | { kind: "no-roles" }
-  /** `unreported`: the host is too old to say which model any role launches on. */
+  /** `unreported`: the host did not say which model any role launches on. */
   | { kind: "roles"; rows: RoleRow[]; stale: boolean; unreported: boolean };
 
 /** `online` is a host answering. One that stopped keeps its last roles, marked stale. */

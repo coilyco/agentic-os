@@ -3,7 +3,7 @@ export interface Seat {
   harness: string;
   name: string;
   tier: string;
-  /** What this seat launches with. "" is the harness default, absent an older host. */
+  /** What this seat launches with. "" is the harness default, absent is not known. */
   model?: string;
   effort?: string;
 }
