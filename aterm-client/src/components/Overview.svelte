@@ -3,6 +3,7 @@
   import ByCoilyco from "./ByCoilyco.svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import Creature from "./Creature.svelte";
+  import Icon from "./Icon.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, dismissDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
@@ -12,6 +13,7 @@
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
+  import { tip } from "../lib/tip";
   import { activityFlag } from "../lib/seat-activity";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
 
@@ -120,7 +122,7 @@
               </span>
               <span class="act" data-act={key === "needs"} data-limited={key !== "needs" && session.state !== "failed" && !!session.limit}>{trailing(session, key)}</span>
             </button>
-            {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />{/if}
+            {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" />{/if}
           </li>
         {/each}
       </ul>
@@ -139,8 +141,8 @@
                 <span class="line"><span class="said">{deadDetail(role?.displayName ?? seat.role, seat.endedAt, now)}</span></span>
               </span>
             </span>
-            {#if canReopen}<button type="button" class="show" aria-label={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}>Reopen</button>{/if}
-            {#if canDismiss}<button type="button" class="show" aria-label={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "overview-title")}>Close</button>{/if}
+            {#if canReopen}<button type="button" class="icon-button" aria-label={`Reopen ${seat.identity}`} use:tip={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}><Icon name="reopen" /></button>{/if}
+            {#if canDismiss}<button type="button" class="icon-button" aria-label={`Close ${seat.identity}, off the Dead list`} use:tip={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "overview-title")}><Icon name="close" /></button>{/if}
           </li>
         {/each}
       </ul>
@@ -163,20 +165,20 @@
   .logo:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 0; color: var(--text-soft); font-size: 14px; }
   .hidden-note { margin: 0; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .show { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  .show:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .empty { margin: 8px 0; color: var(--muted); font-size: 16px; }
   .group { display: flex; flex-direction: column; gap: 6px; }
   h2 { margin: 0 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   .group[data-group="needs"] h2 { color: var(--warn-text); }
   .n { margin-left: 4px; font-weight: 400; }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .open { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--terminal); color: var(--text); text-align: left; font: inherit; }
-  .open:hover { border-color: var(--brand); }
-  .gone { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--text); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--terminal); }
+  .row:has(.open:hover) { border-color: var(--brand); }
+  .row > :global(.icon-button) { margin-right: 4px; }
+  .open { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
+  .dead .row { border-style: dashed; background: transparent; }
+  .gone { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; padding: 8px 12px; color: var(--text); }
   /* The same faint tint and thin outline a waiting seat gets in the list, so the two read as one thing. */
-  .row[data-group="needs"] .open { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
+  .row[data-group="needs"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .name { font-weight: 600; font-size: 15px; white-space: nowrap; }
@@ -188,13 +190,11 @@
   .act { flex: none; max-width: 40%; font-size: 13px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
   .act[data-act="true"] { color: var(--warn-text); font-weight: 700; }
   .act[data-limited="true"] { color: var(--warn-text); white-space: nowrap; }
-  /* At 320px the Close control goes under the row, as it does in the list. */
   /* On a phone the host and role rows follow straight on, so the list does not end in a hole. */
   @media (max-width: 720px) {
     .overview { padding-bottom: 12px; }
   }
   @media (max-width: 420px) {
-    .row:has(:global(.close), :global(.ask)) { flex-direction: column; align-items: stretch; }
     .act { max-width: 34%; }
   }
 </style>

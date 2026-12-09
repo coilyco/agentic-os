@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { onDestroy } from "svelte";
 
   let { text }: { text: string } = $props();
@@ -28,7 +30,10 @@
 </script>
 
 <div class="code">
-  <button type="button" class="copy" onclick={() => void copy()}>{shown === "done" ? "Copied" : shown === "selected" ? "Selected" : "Copy"}</button>
+  <!-- "Selected" stays a word: the clipboard refused, and a picture cannot ask for the copy by hand. -->
+  <button type="button" class="copy" aria-label={shown === "done" ? "Copied" : shown === "selected" ? "Selected" : "Copy"} use:tip={shown === "done" ? "Copied" : "Copy"} onclick={() => void copy()}>
+    {#if shown === "selected"}Selected{:else}<Icon name={shown === "done" ? "check" : "copy"} size={14} />{/if}
+  </button>
   <p class="visually-hidden" role="status">{shown === "done" ? "Copied the code block." : shown === "selected" ? "This page cannot write the clipboard. The code is selected, so copy it by hand." : ""}</p>
   <pre><code bind:this={code}>{text}</code></pre>
 </div>
@@ -39,7 +44,7 @@
   pre { margin: 0; padding: 36px 12px 10px; overflow-x: auto; font: 13px/1.45 var(--font-mono); }
   code { padding: 0; border: 0; background: none; font: inherit; overflow-wrap: normal; }
   .copy {
-    position: absolute; top: 4px; right: 4px; min-width: 64px; height: 28px; padding: 0 10px;
+    position: absolute; top: 4px; right: 4px; min-width: 36px; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid var(--control-line); border-radius: 6px; background: var(--raised); color: var(--muted);
     font: 500 12px var(--font-body); cursor: pointer;
   }

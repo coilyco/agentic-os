@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
   import { onMount } from "svelte";
@@ -54,9 +56,9 @@
 <div class="find" role="search" use:backCloses={onclose}>
   <input bind:this={input} bind:value={query} type="text" aria-label="Find in output" placeholder="Find in output" autocomplete="off" spellcheck="false" oninput={change} onkeydown={keys} />
   <span class="count" role="status">{findCountText(query, results)}</span>
-  <button type="button" aria-label="Previous match" onclick={() => step(true)}>↑</button>
-  <button type="button" aria-label="Next match" onclick={() => step(false)}>↓</button>
-  <button type="button" aria-label="Close find" onclick={onclose}>✕</button>
+  <button type="button" aria-label="Previous match" use:tip={"Previous match"} onclick={() => step(true)}><Icon name="up" /></button>
+  <button type="button" aria-label="Next match" use:tip={"Next match"} onclick={() => step(false)}><Icon name="down" /></button>
+  <button type="button" aria-label="Close find" use:tip={"Close find"} onclick={onclose}><Icon name="close" /></button>
 </div>
 
 <style>
@@ -64,7 +66,7 @@
   input { width: 200px; min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 14px var(--font-body); }
   input:focus-visible, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
   .count { min-width: 56px; font-size: 13px; color: var(--muted); text-align: center; white-space: nowrap; }
-  button { min-width: 36px; min-height: 36px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text); font-size: 16px; }
+  button { min-width: 36px; min-height: 36px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
   button:hover { border-color: var(--control-line); background: var(--selected); }
   @media (pointer: coarse) {
     input, button { min-height: 44px; }

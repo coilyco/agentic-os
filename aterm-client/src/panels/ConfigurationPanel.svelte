@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "../components/Icon.svelte";
+  import { tip } from "../lib/tip";
   import Creature from "../components/Creature.svelte";
   import { app, closeConfiguration, reconnecting, selectedHost, showHost } from "../lib/app.svelte";
   import { rolesState } from "../lib/configuration";
@@ -11,7 +13,7 @@
 
 <section class="configuration" aria-labelledby="configuration-title">
   <header>
-    <button type="button" class="button primary back" onclick={closeConfiguration}>Back</button>
+    <button type="button" class="icon-button outlined back" aria-label="Back" use:tip={"Back"} onclick={closeConfiguration}><Icon name="back" /></button>
     <h1 id="configuration-title">Roles</h1>
   </header>
   <p class="lede">What each role is called on this host, and what it runs on. You can read it here. Editing arrives once this host can store configuration.</p>
@@ -53,7 +55,6 @@
   header { display: flex; align-items: center; gap: 14px; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(26px, 6vw, 36px); line-height: 1.1; }
   .lede { margin: 0; color: var(--muted); font-size: 15px; }
-  .back { min-width: 44px; font-size: 14px; }
   .action { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
   .action:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .group { display: flex; flex-direction: column; gap: 8px; }

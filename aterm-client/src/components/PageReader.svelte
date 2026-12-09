@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { app, closePage, showHost, unlockAgain } from "../lib/app.svelte";
@@ -107,7 +109,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="reader" use:backCloses={closePage} role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
-      <button type="button" class="button primary leave" bind:this={back} onclick={closePage}>Back</button>
+      <button type="button" class="icon-button outlined" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closePage}><Icon name="back" /></button>
       <div class="who">
         <h2 id="reader-title">{row?.title ?? "This page is gone"}</h2>
         {#if row}<p class="from">{fromText(row)}</p>{/if}
