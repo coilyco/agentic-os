@@ -22,7 +22,7 @@
   import { typingNotice, type Typing } from "../lib/typing";
   import { anchorAt, dictationAvailable, placeSpeech, startDictation, type Anchor, type Session as Dictation } from "../lib/dictation";
   import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
-  import { deliver } from "../lib/share-send";
+  import { deliver, uploadAll } from "../lib/share-send";
   import { inAndroidApp } from "../lib/open-external";
   import { rememberSent } from "../lib/sent-images";
   import { takeBack } from "../lib/pending-sends.svelte";
@@ -398,12 +398,7 @@
       try {
         uploading = { done: 0, total: sending.length };
         await kept;
-        for (const [index, chip] of sending.entries()) {
-          uploading = { done: index, total: sending.length };
-          const path = await channel.upload(target.id, chip.file);
-          paths.push(path);
-          rememberSent(path, chip.file);
-        }
+        paths.push(...(await uploadAll(channel, target.id, sending.map((chip) => chip.file), (done, total) => (uploading = { done, total }), rememberSent)));
       } catch (error) {
         imageNote = `Not sent. ${error instanceof Error && error.message ? error.message : "The upload failed."} Your message and images stay here.`;
         return;
