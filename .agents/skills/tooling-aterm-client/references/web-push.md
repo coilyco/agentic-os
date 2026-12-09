@@ -46,7 +46,7 @@ Encryption is RFC 8291 and the token RFC 8292 on `crypto/ecdh`, `crypto/hkdf` an
 ## Verified and not
 
 * **Against a private daemon** with a test key and its own state directory, in Chromium: the frames, the switch off to on to off with the daemon's store and the browser's subscription agreeing, a blocked site at 320px, the worker's notification with none open (audible), a click opening the seat, and a cold launch at `?seat=` attaching the host and opening it.
-* **Test bed** - `testbed/journeys/web-push.spec.ts` shows the switch absent without the feature, off with it, a blocked site, a locked device, and an iPhone tab holding it back, at every size. Its mock daemon answers the `push_*` frames. The bed blocks service workers, so the worker is covered in `push-worker.test.ts` against fakes.
+* **Tests** - `src/journeys/web-push.dom.test.ts` shows the switch absent without the feature, off with it, a blocked site and a locked device. Its mock daemon answers the `push_*` frames. The iPhone tab that holds the switch back is not checked, since jsdom is no Safari. The worker is covered in `push-worker.test.ts` against fakes.
 * **Not verified: a delivered push.** The daemon's own `ask` push, sent through the push service to that browser, did not arrive within 30 seconds. The worker was driven with the same payload through the DevTools protocol instead. Whether the daemon's send or the push service to an automation browser fell short is not settled.
 * **Not verified: a real device**, a real tap on an OS notification, and a tailnet-only phone. The open question from COI-2529 stands.
 * **Not built:** a host hint in the payload, so a browser subscribed through two daemons cannot tell which a tap belongs to, and a worker `pushsubscriptionchange` handler.
