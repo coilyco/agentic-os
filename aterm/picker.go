@@ -133,8 +133,8 @@ func seatLabel(seat rosterSeat) string {
 
 // writeRosterJSON is the machine twin of writeRoster, for a launcher, a
 // dashboard, or anything scripting aterm.
-func writeRosterJSON(writer io.Writer, document rosterDocument) error {
-	encoded, err := json.MarshalIndent(listRoster(document), "", "  ")
+func writeRosterJSON(writer io.Writer, listed listedRoster) error {
+	encoded, err := json.MarshalIndent(listed, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal the roster: %w", err)
 	}

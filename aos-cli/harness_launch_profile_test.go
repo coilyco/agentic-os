@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -171,5 +173,56 @@ func TestLaunchAgentVerbRefusesAnUnusableRole(t *testing.T) {
 		if out.String() != "" {
 			t.Fatalf("a refusal must print no agent: %q", out.String())
 		}
+	}
+}
+
+// The caller's directory must not answer, since a seat launches from its shadow.
+func TestLaunchProfilesListsTheConfiguredSourceOnly(t *testing.T) {
+	root := t.TempDir()
+	own := filepath.Join(root, "own.yaml")
+	if err := os.WriteFile(own, []byte(`roles:
+  eng-platform:
+    agent: claude
+    harnesses:
+      claude: {model: claude-opus-5-5, effort: low}
+      codex: {model: gpt-6-sol}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	decoy := filepath.Join(root, harnessLaunchProfilesRelativePath)
+	if err := os.MkdirAll(filepath.Dir(decoy), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(decoy, []byte("roles:\n  decoy:\n    agent: claude\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list := func() listedLaunchProfiles {
+		t.Chdir(root)
+		command := newCommand()
+		out := &bytes.Buffer{}
+		command.Writer = out
+		if err := command.Run(context.Background(), []string{"aos", "_launch-profiles"}); err != nil {
+			t.Fatalf("_launch-profiles: %v", err)
+		}
+		var listed listedLaunchProfiles
+		if err := json.Unmarshal(out.Bytes(), &listed); err != nil {
+			t.Fatalf("decode: %v\n%s", err, out)
+		}
+		return listed
+	}
+
+	t.Setenv("AOS_HARNESS_LAUNCH_PROFILES", own)
+	got := list()
+	want := map[string]map[string]listedLaunchSetting{"eng-platform": {
+		"claude": {Model: "claude-opus-5-5", Effort: "low"},
+		"codex":  {Model: "gpt-6-sol"},
+	}}
+	if got.Format != launchProfilesFormat || !reflect.DeepEqual(got.Roles, want) {
+		t.Fatalf("listing = %+v, want %+v", got, want)
+	}
+
+	t.Setenv("AOS_HARNESS_LAUNCH_PROFILES", "")
+	if got := list(); len(got.Roles) != 0 {
+		t.Fatalf("listing = %+v, want the caller's directory ignored", got)
 	}
 }

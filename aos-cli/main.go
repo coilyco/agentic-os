@@ -126,7 +126,8 @@ func rootFlagTakesValue(name string) bool {
 func isRootSubcommand(value string) bool {
 	switch value {
 	case "repositories", "version", "converge", "models", "claude-ui", "acompose", "acompose-checkin",
-		"_native-shadow", "_session-id", "_launch-agent", "_container-acompose",
+		"_native-shadow", "_session-id", "_launch-agent", "_launch-profiles",
+		"_container-acompose",
 		"_container-socks-forward":
 		return true
 	default:
@@ -306,6 +307,11 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 				Hidden:    true,
 				ArgsUsage: "<role>",
 				Action:    runLaunchAgent,
+			},
+			{
+				Name:   "_launch-profiles",
+				Hidden: true,
+				Action: runLaunchProfiles,
 			},
 			{
 				Name:   "_native-shadow",
