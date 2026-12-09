@@ -20,25 +20,25 @@ async function overview(page: Page, insets = INSETS): Promise<void> {
 
 const left = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().left);
 
-test("on a phone the feedback, Roles and Settings blocks line up with the cards and clear both bars", async ({ page }, info) => {
+test("on a phone the roles row and feedback line up with the cards and clear both bars", async ({ page }, info) => {
   test.skip(kindOf(info) !== "phone", "the blocks sit under the list only on a phone");
   await overview(page);
   const card = await left(page, ".overview .open");
-  for (const [name, selector] of [["Send feedback", "#sidebar-menu .feedback .entry"], ["Roles", "#sidebar-menu > .link >> nth=0"], ["Settings", "#sidebar-menu > .link >> nth=-1"], ["host chip", "#sidebar-menu [role=tablist] .tab"]] as const) {
-    expect(Math.abs((await page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().left)) - card), `${name} is off the cards' gutter`).toBeLessThanOrEqual(1);
+  for (const [name, selector] of [["Send feedback", "#sidebar-menu .feedback .entry"], ["first role", "#sidebar-menu [role=tablist] .tab"]] as const) {
+    expect(Math.abs((await left(page, selector)) - card), `${name} is off the cards' gutter`).toBeLessThanOrEqual(1);
   }
   const width = page.viewportSize()!.width;
-  const right = await page.locator("#sidebar-menu > .link").last().evaluate((el) => el.getBoundingClientRect().right);
-  expect(right, "Settings runs past the right gutter").toBeLessThanOrEqual(width - card + 1);
+  const feedback = page.locator("#sidebar-menu .feedback .entry");
+  const right = await feedback.evaluate((el) => el.getBoundingClientRect().right);
+  expect(right, "Send feedback runs past the right gutter").toBeLessThanOrEqual(width - card + 1);
   // The status bar does not draw over the top of the list.
   const top = await page.locator("section.overview").evaluate((el) => el.getBoundingClientRect().top);
   expect(top, "the list starts under the status bar").toBeGreaterThanOrEqual(INSETS.top);
-  // Scrolled to the end, Settings sits above the gesture bar with room to spare.
-  const settings = page.getByRole("button", { name: "Settings", exact: true }).last();
-  await settings.evaluate((el) => {
+  // Scrolled to the end, the last block sits above the gesture bar with room to spare.
+  await feedback.evaluate((el) => {
     for (let node: Element | null = el; node; node = node.parentElement) node.scrollTop = node.scrollHeight;
   });
-  const gap = await settings.evaluate((el) => {
+  const gap = await feedback.evaluate((el) => {
     let end = innerHeight;
     for (let node = el.parentElement; node; node = node.parentElement) {
       const style = getComputedStyle(node);
@@ -46,7 +46,7 @@ test("on a phone the feedback, Roles and Settings blocks line up with the cards 
     }
     return end - el.getBoundingClientRect().bottom;
   });
-  expect(gap, "Settings touches the bottom edge").toBeGreaterThanOrEqual(INSETS.bottom + 16);
+  expect(gap, "Send feedback touches the bottom edge").toBeGreaterThanOrEqual(INSETS.bottom + 16);
   await page.screenshot({ path: info.outputPath("seats-foot.png") });
 });
 

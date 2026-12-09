@@ -2,7 +2,7 @@
 // row of its own, as "client // daemon // time", covering nothing. The test bed pins
 // the client's to `testbed` and its time to 2026-01-01. The mock daemon says `testbed`.
 import type { Locator, Page } from "@playwright/test";
-import { expect, SEATS, test } from "../harness.ts";
+import { expect, SEATS, seatEntry, test } from "../harness.ts";
 
 test.use({ buildStamp: true });
 
@@ -34,7 +34,8 @@ test("Seats and an open seat both show the build stamp in its own row, over noth
   await stamped(page, seats);
   await bed.step("seats");
 
-  await bed.openSeat(SEATS.imp);
+  await seatEntry(page, SEATS.imp.name).click();
+  await expect(page.locator(".xterm-rows")).toBeVisible();
   await stamped(page, page.locator("#main-panel"));
   await bed.step("seat", { mask: [bed.screen()] });
 });

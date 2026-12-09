@@ -1,7 +1,7 @@
 // COI-3554: light, dark or the device's, chosen in Settings and kept on this device.
 // Its pictures are saved for a person to look at and compared to none, so another seat's
 // change to the seat list never moves a baseline here.
-import { expect, loadFonts, SEATS, test } from "../harness.ts";
+import { expect, loadFonts, SEATS, test, seatEntry } from "../harness.ts";
 
 const esc = (code: string, text: string) => `\x1b[${code}m${text}\x1b[0m`;
 const ramp = (from: number) => [0, 1, 2, 3, 4, 5, 6, 7].map((n) => esc(`${from + n}`, "███")).join(" ");
@@ -50,7 +50,6 @@ test("Settings picks the theme, System follows the device, and the pick survives
 
   await page.reload();
   expect(await theme(page), "set before the app mounts").toBe("light");
-  await page.getByRole("tab", { name: /this Mac/ }).click();
   await seatsHome(page).getByRole("button", { name: "Settings", exact: true }).click();
   await expect(settings.getByRole("radio", { name: "Light" })).toBeChecked();
 
@@ -70,7 +69,8 @@ test("the seats and a seat read in light, and an open terminal follows the devic
   await expect(seatsHome(page)).toBeVisible();
   await bed.step("seats-light", { compare: false });
 
-  await bed.openSeat(SEATS.imp);
+  await seatEntry(page, SEATS.imp.name).click();
+  await expect(page.locator(".xterm-rows")).toBeVisible();
   bed.mock.setScene(SEATS.imp.id, { render: () => screen });
   await expect(bed.screen()).toContainText("bright");
   const paint = () => page.evaluate(() => getComputedStyle(document.querySelector(".xterm-scrollable-element")!).backgroundColor);
