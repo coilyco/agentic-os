@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { sendToSeat, type SendIo } from "./share-send";
+import { deliver, sendToSeat, uploadAll, type SendIo } from "./share-send";
 
 function rig() {
   const typed: [string, string][] = [];
@@ -47,5 +47,43 @@ describe("sendToSeat", () => {
     const progress = vi.fn();
     await sendToSeat({ upload: async () => "/p" }, io, { id: "s1", seat: "claude", paste: true }, "", [file("a.png"), file("b.png")], progress);
     expect(progress.mock.calls).toEqual([[0, 2], [1, 2]]);
+  });
+});
+
+describe("uploadAll", () => {
+  it("uploads in order, saying progress before each and the path after it", async () => {
+    const calls: string[] = [];
+    const upload = vi.fn(async (_id: string, image: Blob) => {
+      calls.push(`upload ${(image as File).name}`);
+      return `/images/${(image as File).name}`;
+    });
+    const paths = await uploadAll(
+      { upload },
+      "s1",
+      [file("a.png"), file("b.png")],
+      (done, total) => calls.push(`progress ${done}/${total}`),
+      (path) => calls.push(`uploaded ${path}`),
+    );
+    expect(paths).toEqual(["/images/a.png", "/images/b.png"]);
+    expect(calls).toEqual(["progress 0/2", "upload a.png", "uploaded /images/a.png", "progress 1/2", "upload b.png", "uploaded /images/b.png"]);
+  });
+
+  it("stops at the first refusal and names no path after it", async () => {
+    const upload = vi.fn().mockResolvedValueOnce("/images/a.png").mockRejectedValueOnce(new Error("over 3 MB"));
+    const uploaded = vi.fn();
+    await expect(uploadAll({ upload }, "s1", [file("a.png"), file("b.png"), file("c.png")], undefined, uploaded)).rejects.toThrow("over 3 MB");
+    expect(uploaded.mock.calls.map(([path]) => path)).toEqual(["/images/a.png"]);
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("deliver", () => {
+  it("holds the Enter when the guard says a menu opened since", () => {
+    const { io, typed, queue } = rig();
+    deliver(io, { id: "s1", seat: "claude", paste: true }, "hi", ["/images/a.png"], () => false);
+    queue.forEach((step) => step.run());
+    const sent = typed.map(([, data]) => data);
+    expect(sent).toHaveLength(2);
+    expect(sent).not.toContain("\r");
   });
 });

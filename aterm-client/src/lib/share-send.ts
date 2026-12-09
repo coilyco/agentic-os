@@ -34,6 +34,24 @@ export function deliver(io: SendIo, target: Target, typed: string, paths: readon
   }
 }
 
+/** Uploads each file in turn, with `progress` before one and `uploaded` after. */
+export async function uploadAll(
+  channel: Pick<ImageChannel, "upload">,
+  id: string,
+  files: readonly File[],
+  progress: (done: number, total: number) => void = () => {},
+  uploaded: (path: string, file: File) => void = () => {},
+): Promise<string[]> {
+  const paths: string[] = [];
+  for (const [index, file] of files.entries()) {
+    progress(index, files.length);
+    const path = await channel.upload(id, file);
+    uploaded(path, file);
+    paths.push(path);
+  }
+  return paths;
+}
+
 /** Uploads all files before the seat gets anything. Rejects in words. */
 export async function sendToSeat(
   channel: Pick<ImageChannel, "upload">,
@@ -43,11 +61,7 @@ export async function sendToSeat(
   files: readonly File[],
   progress: (done: number, total: number) => void = () => {},
 ): Promise<string | null> {
-  const paths: string[] = [];
-  for (const [index, file] of files.entries()) {
-    progress(index, files.length);
-    paths.push(await channel.upload(target.id, file));
-  }
+  const paths = await uploadAll(channel, target.id, files, progress);
   deliver(io, target, words.trim(), paths);
   return (paths.length && attachNote(target.seat)) || null;
 }
