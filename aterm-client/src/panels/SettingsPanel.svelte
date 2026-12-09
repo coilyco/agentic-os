@@ -57,7 +57,7 @@
 
 <section class="settings" aria-labelledby="settings-title">
   <header>
-    <button type="button" class="back" onclick={closeSettings}>Back</button>
+    <button type="button" class="button primary back" onclick={closeSettings}>Back</button>
     <h1 id="settings-title">Settings</h1>
   </header>
   <p class="lede">These apply to this device only. Each takes effect as soon as you change it.</p>
@@ -145,8 +145,9 @@
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(26px, 6vw, 36px); line-height: 1.1; }
   h2 { margin: 0 0 6px; font: 600 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .lede { margin: 0; color: var(--muted); font-size: 15px; }
-  .back, .row button, li button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .back:focus-visible, .row button:focus-visible, li button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .back { min-width: 44px; font-size: 14px; }
+  .row button, li button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
+  .row button:focus-visible, li button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.5; cursor: default; }
   .group { display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
