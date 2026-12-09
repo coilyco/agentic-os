@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelPending, markDropped, notePending, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
+import { cancelPending, markDropped, markLost, noteReceipt, notePending, retrySend, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
 import { decodeItem, type TranscriptItem, unwrapPasted } from "./transcript";
 
 const prompt = (id: string, text: string, at?: number): TranscriptItem => ({ id, kind: "prompt", text, ...(at === undefined ? {} : { at }) });
@@ -189,5 +189,47 @@ describe("a multi-line send the harness took as a paste", () => {
     const reply = { id: "r1", kind: "reply", text: 'A paste reads `<pasted_content id="x">`.' };
     expect(decodeItem(reply)?.text).toBe(reply.text);
     expect(unwrapPasted("no tags here\n\n\nat all")).toBe("no tags here\n\n\nat all");
+  });
+});
+
+describe("compose sends (COI-4414)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("is not confirmed only until the host's receipt, and a receipt ends it", () => {
+    notePending("c1", "words", Date.now(), 0, [], "send-id-0001");
+    markLost("c1", "send-id-0001");
+    expect(pendingFor("c1")[0]?.state).toBe("dropped");
+    noteReceipt("c1", "send-id-0001", { state: "queued" });
+    expect(pendingFor("c1")[0]?.state).toBe("pending");
+    // A link lost after the receipt says nothing: the host holds it.
+    markLost("c1", "send-id-0001");
+    expect(pendingFor("c1")[0]?.state).toBe("pending");
+  });
+
+  it("is judged by its receipt, not by the time input went out", () => {
+    notePending("c2", "words", Date.now(), 0, [], "send-id-0002");
+    markDropped("c2", Date.now() + 1000);
+    expect(pendingFor("c2")[0]?.state).toBe("pending");
+  });
+
+  it("holds behind a card without calling it unsent, and a retry repeats its id", () => {
+    notePending("c3", "words", Date.now(), 0, [], "send-id-0003");
+    noteReceipt("c3", "send-id-0003", { state: "held" });
+    vi.advanceTimersByTime(UNSENT_AFTER_MS * 2);
+    expect(pendingFor("c3")[0]?.state).toBe("pending");
+    markLost("c3", "send-id-0003");
+    const id = pendingFor("c3")[0]!.id;
+    expect(retrySend(id)?.sendId).toBe("send-id-0003");
+  });
+
+  it("fails on the host's word, and its retry is a new send", () => {
+    notePending("c4", "words", Date.now(), 0, [], "send-id-0004");
+    noteReceipt("c4", "send-id-0004", { state: "failed", reason: "no seat" });
+    expect(pendingFor("c4")[0]).toMatchObject({ state: "failed", receipt: { reason: "no seat" } });
+    const retried = retrySend(pendingFor("c4")[0]!.id);
+    expect(retried?.sendId).not.toBe("send-id-0004");
+    expect(retried?.sendId).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(pendingFor("c4")[0]?.state).toBe("pending");
   });
 });

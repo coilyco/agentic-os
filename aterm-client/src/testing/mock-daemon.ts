@@ -155,6 +155,14 @@ export interface Mock {
   focused: string[];
   /** Every proof the client presented in a `resume` frame, in order. */
   resumes: string[];
+  /** Each `compose` frame new to the daemon, in order. A repeated send id is no entry. */
+  composes: { session: string; body: string; sendId: string; paths: string[] }[];
+  /** Every `compose` frame heard, repeats included, by send id. */
+  composeFrames: string[];
+  /** The daemon types a `compose` but sends no receipt, as when the link dies after. */
+  withholdReceipts(on: boolean): void;
+  /** The state the next receipts carry. `held` and `failed` type nothing. */
+  receiptState(state: "queued" | "held" | "failed"): void;
   /** Every `enroll_code` a `device_enroll_begin` carried. The live code is `abcd2345`. */
   enrollCodes: string[];
   /** Each `image_upload` taken: the seat, and the bytes sent. */
@@ -215,7 +223,7 @@ export function loadSessions(): SessionSpec[] {
 
 /** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
  * Notify when closed. */
-export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean };
+export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -238,6 +246,12 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   let dials = 0;
   let refusals = 0;
   const heard: string[] = [];
+  // Sends by id, so a repeat is told from a new one the way the daemon does (COI-4411).
+  const composed = new Map<string, { body: string; state: string }>();
+  const composes: Mock["composes"] = [];
+  const composeFrames: string[] = [];
+  let withholding = false;
+  let receipt: "queued" | "held" | "failed" = "queued";
   const focused: string[] = [];
   let lastFrameAt = Date.now();
   const lastBox = new Map<string, { rows: number; cols: number }>();
@@ -360,9 +374,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       switch (frame.type) {
         case "hello":
           if (options.lock) {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.compose ? ["compose"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
             unlocked.add(socket);
           }
           return;
@@ -631,6 +645,23 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           else send(socket, { type: "image_thumb", id: frame.id, session, path, data: held.get(path)!.toString("base64") });
           return;
         }
+        case "compose": {
+          const sendId = String(frame.send_id ?? "");
+          composeFrames.push(sendId);
+          if (!seat) return void send(socket, { type: "error", id: frame.id, error: `no seat is named ${frame.session}` });
+          const body = String(frame.body ?? "").trim();
+          const known = composed.get(sendId);
+          if (known && known.body !== body) return void send(socket, { type: "error", id: frame.id, error: "send_id already names another message" });
+          if (!known) {
+            composed.set(sendId, { body, state: receipt });
+            composes.push({ session: seat.spec.name, body, sendId, paths: (frame.paths as string[] | undefined) ?? [] });
+            if (receipt === "queued") typedBy.set(seat.spec.name, [...(typedBy.get(seat.spec.name) ?? []), body, "\r"]);
+          }
+          // The link dies right after the daemon read it, so no receipt arrives.
+          if (withholding) silent.add(socket);
+          else send(socket, { type: "composed", id: frame.id, session: seat.spec.name, send_id: sendId, duplicate: Boolean(known), message: { id: sendId, from: "composer", target: seat.spec.name, state: composed.get(sendId)!.state } });
+          return;
+        }
         case "input": {
           if (!seat) return;
           const text = Buffer.from(String(frame.data ?? ""), "base64").toString("utf8");
@@ -877,6 +908,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     },
     dials(mode) {
       dialMode = mode;
+    },
+    composes,
+    composeFrames,
+    withholdReceipts(on) {
+      withholding = on;
+    },
+    receiptState(state) {
+      receipt = state;
     },
     refuseNext(count) {
       refusals = count;

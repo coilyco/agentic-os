@@ -44,7 +44,7 @@ import { isClaudeSignIn } from "./sign-in-pages";
 import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
 import { loadKnownRoles, placementFailure, planPlacement, storeKnownRoles, type Passed } from "./placement";
-import { markDropped } from "./pending-sends.svelte";
+import { markDropped, markLost, noteReceipt } from "./pending-sends.svelte";
 import { resend } from "./send-outbox";
 import { cacheKey } from "./transcript-cache";
 
@@ -803,6 +803,8 @@ function attach(host: Host, connection: HostConnection): void {
       markDropped(cacheKey(host.id, event.session), event.since);
       resend(cacheKey(host.id, event.session), event.since);
     }
+    else if (event.type === "composed") noteReceipt(cacheKey(host.id, event.session), event.sendId, { state: event.state, ...(event.reason ? { reason: event.reason } : {}) });
+    else if (event.type === "compose_lost") markLost(cacheKey(host.id, event.session), event.sendId);
     else if (event.type === "pins") takePins(host.id, connection, event.pins);
     else if (event.type === "pins_merge_refused") merging = false;
     else if (event.type === "pin_refused") {

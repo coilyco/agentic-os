@@ -24,7 +24,8 @@
   import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
   import { enterSends } from "../lib/enter-sends.svelte";
   import { deliver, uploadAll } from "../lib/share-send";
-  import { flushHeld, later } from "../lib/send-outbox";
+  import { newSendId } from "../lib/compose";
+import { flushHeld, later } from "../lib/send-outbox";
   import { inAndroidApp } from "../lib/open-external";
   import { rememberSent } from "../lib/sent-images";
   import { takeBack } from "../lib/pending-sends.svelte";
@@ -64,7 +65,7 @@
     /** The seat's `state` is working, the value the sidebar's spinner reads. The field stays open to typing. */
     busy?: boolean;
     /** Where a send shows in the transcript before the harness writes it (COI-3690). */
-    pending?: { note(session: string, text: string, images: number, paths: string[]): number; cancel(id: number): void };
+    pending?: { note(session: string, text: string, images: number, paths: string[], sendId?: string): number; cancel(id: number): void };
     /** Keys this device's send history with the seat's, as drafts are (COI-3691). */
     hostId?: string;
   } = $props();
@@ -434,18 +435,23 @@
     }
     if (!typed && paths.length === 0) return;
     // Before the first byte leaves, so it shows in the transcript on the next frame.
-    lastPending = typed || paths.length > 0 ? pending?.note(target.id, typed, paths.length, paths) : undefined;
+    // A host with `compose` types it itself, so one frame is the whole send (COI-4414).
+    const sendId = connection.canCompose && connection.compose ? newSendId() : undefined;
+    lastPending = typed || paths.length > 0 ? pending?.note(target.id, typed, paths.length, paths, sendId) : undefined;
     const outboxKey = cacheKey(hostId, target.id);
-    deliver(
-      {
-        input: (id, data) => connection.input(id, data),
-        later: (run, ms, final) => later(outboxKey, run, ms, () => connection.canType !== false, final),
-      },
-      target,
-      typed,
-      paths,
-      () => !dialogOpen,
-    );
+    if (sendId) connection.compose?.(target.id, typed, paths, sendId);
+    else {
+      deliver(
+        {
+          input: (id, data) => connection.input(id, data),
+          later: (run, ms, final) => later(outboxKey, run, ms, () => connection.canType !== false, final),
+        },
+        target,
+        typed,
+        paths,
+        () => !dialogOpen,
+      );
+    }
     lastSent = { body: typed, at: Date.now() };
     lastImages = sending.map((chip) => chip.file);
     for (const chip of sending) URL.revokeObjectURL(chip.url);

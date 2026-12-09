@@ -10,4 +10,4 @@ A `compose` frame is one composer send, taken in one step (COI-4411). It replace
 * **Guard** - the same as `input`: a process inside a session is refused, a remote device needs its unlock. It needs no `attach`, so a retry may arrive before the redial reattaches.
 * **Restart** - an unsent compose rides the mail file like any queued message. The ids of settled ones are kept in it for an hour, so a retry after a restart is still recognised.
 * **Seam** - `compose` and the id index are in `aterm/daemon_compose.go`, delivery in `typeSend`, and `deliverNext` skips the hold for `pendingSend.human`.
-* **Not covered** - the web client still sends `input`. Adopting `compose` when the welcome lists it is COI-4414.
+* **Client** - the composer sends one `compose` when the welcome lists it (COI-4414). No `composed` receipt before the link died is Not confirmed, and Retry repeats the `send_id`. The share sheet and an older host keep `input`.

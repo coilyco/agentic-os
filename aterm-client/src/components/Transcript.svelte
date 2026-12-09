@@ -109,7 +109,7 @@
     const timer = setTimeout(() => (quiet = true), QUIET_MS);
     return () => clearTimeout(timer);
   });
-  const shownState = (state: "pending" | "unsent" | "dropped") => (state === "unsent" && !quiet ? "queued" : state);
+  const shownState = (state: "pending" | "unsent" | "dropped" | "failed") => (state === "unsent" && !quiet ? "queued" : state);
 
   // A dropped send goes again once the link can type, the way the composer sent it (COI-4409).
   function again(id: number): void {
@@ -117,6 +117,8 @@
     const to = app.sessions.find((one) => one.id === sessionId);
     const connection = app.connection;
     if (!sent || !to || !connection) return;
+    // The same send id goes again, so a host that already holds it types nothing twice.
+    if (sent.sendId && connection.canCompose && connection.compose) return connection.compose(to.id, sent.text, sent.paths, sent.sendId);
     deliver(
       { input: (target, data) => connection.input(target, data), later: (run, ms, final) => later(key, run, ms, () => connection.canType !== false, final) },
       to,
@@ -480,8 +482,13 @@
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
+        {:else if send.receipt?.state === "held" && send.state === "pending"}
+          <p class="maybe" role="status">Held. A card is waiting on a person, and the host types this after it is answered.</p>
+        {:else if send.state === "failed"}
+          <p class="maybe warn" role="alert">Not delivered. The host could not type this into the seat{send.receipt?.reason ? `: ${send.receipt.reason}` : ""}.</p>
+          <p class="maybe warn actions"><button type="button" class="peer" disabled={!canRetry} onclick={() => again(send.id)}>Retry</button>{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "dropped"}
-          <p class="maybe warn" role="alert">Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here.</p>
+          <p class="maybe warn" role="alert">{send.sendId ? "Not confirmed. The connection dropped before the host said it has this. Retry sends it once, even if it did arrive." : "Not confirmed. The connection dropped just after you sent this, so the seat may not have it. If it arrives, it shows here."}</p>
           <p class="maybe warn actions"><button type="button" class="peer" disabled={!canRetry} onclick={() => again(send.id)}>Retry</button>{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
         {:else if send.state === "unsent"}
           <p class="maybe warn" role="alert">Not in the transcript yet. The seat may not have taken it, for example while a dialog is open. <button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>
