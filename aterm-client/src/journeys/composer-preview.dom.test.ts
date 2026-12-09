@@ -24,7 +24,7 @@ it("opens a pending image larger, closes it three ways, and keeps the draft", as
 
   fireEvent.click(open);
   const dialog = await until(viewer, "the preview");
-  await until(() => document.activeElement === within(dialog).getByRole("button", { name: "Close", exact: true }), "focus on Close");
+  await until(() => document.activeElement === within(dialog).getByRole("button", { name: "Close" }), "focus on Close");
   fireEvent.keyDown(dialog, { key: "Escape" });
   await kept("Escape");
 
@@ -36,7 +36,7 @@ it("opens a pending image larger, closes it three ways, and keeps the draft", as
   // By keyboard, since Safari gives a clicked button no focus to come back to.
   thumb()!.focus();
   fireEvent.click(thumb()!);
-  fireEvent.click(within(await until(viewer, "the preview a third time")).getByRole("button", { name: "Close", exact: true }));
+  fireEvent.click(within(await until(viewer, "the preview a third time")).getByRole("button", { name: "Close" }));
   await kept("Close");
   await until(() => document.activeElement === thumb(), "focus to come back to the thumbnail");
 
