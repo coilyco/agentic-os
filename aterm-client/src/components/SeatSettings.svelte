@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { tick } from "svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import DuplicateSeat from "./DuplicateSeat.svelte";
@@ -18,6 +20,7 @@
 </script>
 
 <section class="settings" aria-label={`${session.identity} settings`}>
+  <SeamVine seed={spotSeed(11)} edge="bottom" sides="end" reach={8} />
   <div class="actions">
   <ViewChoice labelled onpicked={sheet ? () => { onleave(); void tick().then(focusSidebarButton); } : undefined} />
   <button type="button" class="row" aria-label="Find in output" title={`Find in output (${findChord})`} onclick={() => { onleave(); onfind(); }}>

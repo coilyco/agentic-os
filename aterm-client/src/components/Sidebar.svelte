@@ -633,5 +633,5 @@
   .sidebar[data-mode="reading"] .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
   .sidebar[data-mode="reading"] :is(.who, .chevron, .elsewhere .word) { display: none; }
   .sidebar[data-mode="reading"] .elsewhere { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; text-align: center; border-radius: 9px; background: var(--warn); color: var(--ground); }
-  .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: 0; bottom: 0; left: calc(var(--safe-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
+  .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: var(--top-clear); bottom: 0; left: calc(var(--safe-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
 </style>

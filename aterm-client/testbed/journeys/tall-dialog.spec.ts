@@ -54,5 +54,6 @@ test("a single-select whose highlight is above the screen answers by the number 
   await card(bed.page).getByRole("button", { name: /Black/ }).click();
   // Black is printed as 3. Claude Code answers on the digit wherever the highlight is.
   await expect.poll(() => bed.mock.typed(SEATS.imp.id)).toEqual(["3"]);
+  await expect(card(bed.page), "the shot waits for the answered card to close").toBeHidden();
   await bed.step("single-highlight-off-screen");
 });

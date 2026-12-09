@@ -9,7 +9,9 @@ const measure = (page: import("@playwright/test").Page) =>
       const box = row.getBoundingClientRect();
       return box.height > 0 && box.top >= host.top - 1 && box.bottom <= host.bottom + 1 && (row.textContent ?? "").trim() !== "";
     });
-    return { rows: rows.length, share: Math.round((host.height / innerHeight) * 100), height: innerHeight };
+    // The stamp's row (COI-4087) is not the app's to fill, so measure below it.
+    const owned = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stamp-row")) || 0);
+    return { rows: rows.length, share: Math.round((host.height / owned) * 100), height: owned, chrome: Math.round(owned - host.height) };
   });
 
 test("the seat's terminal fills the screen", async ({ bed }, info) => {
@@ -20,7 +22,9 @@ test("the seat's terminal fills the screen", async ({ bed }, info) => {
   info.annotations.push({ type: "visible-rows", description: `${seen.rows} rows, terminal is ${seen.share}% of ${seen.height}px` });
   console.log(`${info.project.name}: ${seen.rows} rows of output visible, terminal is ${seen.share}% of the screen height`);
   await bed.step("seat-output");
-  expect(seen.share, "percent of the screen height the terminal takes").toBeGreaterThanOrEqual(85);
+  // A pixel budget: 55px of composer and bars on both phones. A floor of 85 percent
+  // held at 360px only by rounding 84.7 up, and the stamp's row tipped it (COI-4087).
+  expect(seen.chrome, "pixels of the app's own height that are not terminal").toBeLessThanOrEqual(55);
 });
 
 // COI-3371, Kai's Pixel: the field stops at three line heights and then scrolls, so it

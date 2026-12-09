@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import PagesList from "./PagesList.svelte";
   import { app, openPage, viewsFor } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
@@ -30,6 +32,7 @@
 <div class="views">
   {#if dockedId}
     <section class="docked" aria-labelledby="docked-title">
+      <SeamVine seed={spotSeed(23)} edge="bottom" sides="end" reach={8} />
       <header>
         <div class="who">
           <h3 id="docked-title">{dockedRow?.title ?? "This page is gone"}</h3>

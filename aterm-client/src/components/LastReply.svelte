@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { pinnedLine, replyAge, replyKey } from "../lib/last-reply";
@@ -73,6 +75,7 @@
 {#if open}
   <div class="sheet" use:backCloses={() => void hide()} role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
     <header>
+      <SeamVine seed={spotSeed(19)} edge="bottom" sides="end" reach={8} />
       <h2>Last reply{#if age}<span class="age">{age}</span>{/if}</h2>
       <button type="button" class="close" bind:this={close} onclick={() => void hide()}>Close</button>
     </header>

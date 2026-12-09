@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { onMount, tick } from "svelte";
   import { checkHops, type HopReport, type HopStatus, LIMITS, reportText, TITLES } from "../lib/hops";
   import { openLink } from "../lib/link-notice.svelte";
@@ -58,6 +60,7 @@
 </script>
 
 <section class="check" aria-labelledby="check-title">
+  <SeamVine seed={spotSeed(22)} edge="top" sides="end" reach={8} />
   <h2 id="check-title">Connection check</h2>
   <p class="lede">Tests each hop between this page and {host.label}, in order, and says which broke.</p>
   <div class="actions">

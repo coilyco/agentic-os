@@ -39,7 +39,7 @@
 </aside>
 
 <style>
-  .bar { position: fixed; z-index: 2000; top: max(2px, var(--safe-top)); right: 2px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: calc(100vw - 4px); }
+  .bar { position: fixed; z-index: 2000; top: max(2px, var(--top-clear)); right: 2px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: calc(100vw - 4px); }
   button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--brand); background: var(--raised); color: var(--text); font: 600 13px var(--font-body); }
   button:not(:disabled) { background: var(--brand); color: var(--brand-ink); }
   button:disabled { opacity: 0.5; }

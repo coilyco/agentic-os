@@ -126,7 +126,7 @@
 <style>
   .view { display: flex; flex-direction: column; border-radius: 10px; background: var(--surface); overflow: hidden; }
   .view.bordered { border: 1px solid var(--line); }
-  .view.fullscreen { position: fixed; inset: 0; z-index: 20; border-radius: 0; }
+  .view.fullscreen { position: fixed; inset: 0; z-index: 20; border-radius: 0; padding-top: var(--top-clear); }
   header { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); }
   .tool { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
   .server { font-size: 12px; color: var(--muted); }
