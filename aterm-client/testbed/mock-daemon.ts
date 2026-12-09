@@ -3,13 +3,16 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
-import { WebSocketServer, type WebSocket } from "ws";
+import { createRequire } from "node:module";
+import type { WebSocket } from "ws";
 import type { Scene } from "./scenes.ts";
 import { sceneFor } from "./scenes.ts";
 
 export const FORMAT = "aterm.daemon.v1";
-const HERE = fileURLToPath(new URL(".", import.meta.url));
+// Paths come from the directory, not a URL, so vitest's jsdom lane reads them too.
+const HERE = import.meta.dirname;
+// `require` takes the Node build of `ws` even where a test resolves for a browser.
+const { WebSocketServer } = createRequire(`${HERE}/mock`)("ws") as typeof import("ws");
 // ATERM_TESTBED_DIST points the bed at another build of the client.
 const DIST = process.env.ATERM_TESTBED_DIST ?? join(HERE, "..", "dist");
 const ROSTER = join(HERE, "..", "src", "lib", "fixtures", "roster.json");
@@ -221,15 +224,15 @@ export function paint(lines: string[]): string {
 }
 
 export function loadSessions(): SessionSpec[] {
-  return JSON.parse(readFileSync(new URL("./fixtures/sessions.json", import.meta.url), "utf8")) as SessionSpec[];
+  return JSON.parse(readFileSync(`${HERE}/fixtures/sessions.json`, "utf8")) as SessionSpec[];
 }
 
-/** `lock`: a device kept read only until a key unlocks it (COI-3305).
- * `images`: Add image. `webPush`: Notify when closed. `dist`: another build to serve. */
-export type MockOptions = { dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean };
+/** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
+ * Notify when closed. `dist`: another build. `page: false`: no build to serve. */
+export type MockOptions = { page?: boolean; dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const dist = options.dist ? join(HERE, "..", options.dist) : DIST;
-  if (!existsSync(join(dist, "index.html"))) {
+  if (options.page !== false && !existsSync(join(dist, "index.html"))) {
     throw new Error(`The mock daemon serves ${dist}, which is not built. Run \`just aterm-client-testbed\`, which builds it first.`);
   }
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
