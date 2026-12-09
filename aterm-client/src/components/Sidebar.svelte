@@ -13,7 +13,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksShownOn, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -134,13 +134,7 @@
     const seat = sessionById(id);
     return needs ?? (seat && app.unseen[id] ? { sessionId: id, role: seat.role, identity: seat.identity, kind: "done" as const } : undefined);
   });
-  // A relayed question names the worker who asked, not the director whose pane shows it.
-  const previewAsk = $derived(previewing ? asksShownOn(previewing.sessionId)[0] : undefined);
-  const preview = $derived(
-    previewing
-      ? previewFor({ ...previewing, identity: (previewAsk && sessionById(previewAsk.session)?.identity) || previewing.identity }, previewAsk, sessionById(previewing.sessionId)?.lastReply)
-      : null,
-  );
+  const preview = $derived(previewing ? previewFor(previewing, asksOf(previewing.sessionId)[0], sessionById(previewing.sessionId)?.lastReply) : null);
 
   // With a seat open the roles to start fold to one row, and a person unfolds them in place.
   // A different seat folds them again, so what was opened for one seat does not follow to the next.

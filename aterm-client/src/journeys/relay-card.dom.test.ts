@@ -1,6 +1,7 @@
-// COI-3241: a worker's question relayed to the director's pane. Both rows stay marked.
+// COI-3241: a worker's question relayed through the director. COI-4420: it is answered on
+// the worker's own seat, and the director's pane has the button that goes there.
 import { afterEach, expect, it } from "vitest";
-import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, composer, fireEvent, pressSend, screen, SEATS, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -25,53 +26,91 @@ const relayed = (over: Record<string, unknown> = {}) => ({
   },
 });
 const note = (text: RegExp) => until(() => screen.queryAllByRole("status").find((each) => text.test(each.textContent ?? "")), `a status reading ${text}`);
+const notes = (text: RegExp) => screen.queryAllByRole("status").filter((each) => text.test(each.textContent ?? ""));
+const goButton = (name: string) => screen.queryByRole("button", { name: `Go to ${name}` });
+// By id: a row that names another seat in its state also matches that seat's name.
+const rowOf = (seat: { id: string }) => document.querySelector<HTMLElement>(`#tab-session-${seat.id}`);
 
 async function open(seat: (typeof SEATS)[keyof typeof SEATS], device: "desktop" | "phone" = "desktop") {
   bed = await startBed({ device });
   await bed.openSeat(seat);
 }
 
-it.each(["desktop", "phone"] as const)("a worker's question shows on the director's pane, naming the worker, on a %s", async (device) => {
+it.each(["desktop", "phone"] as const)("on a %s, the director's pane goes to the asking seat in one tap, and the answer is given there", async (device) => {
   await open(SEATS.griffin, device);
   bed.mock.push(relayed());
-  const shown = await until(card, "the card");
+  await note(/Beetle-Ox asks you.*Ship the migration/);
+  expect(card(), "the director does not re-ask the question").toBeNull();
+  fireEvent.click(goButton("Beetle-Ox")!);
+  const shown = await until(card, "the card on the asking seat");
   expect(shown.textContent).toContain("Beetle-Ox is asking");
+  expect(goButton("Beetle-Ox"), "the asking seat has no button to itself").toBeNull();
+  await expect.poll(() => shown.contains(document.activeElement), { message: "the card takes the keyboard" }).toBe(true);
   fireEvent.click(within(shown).getByRole("button", { name: /Wait/ }));
   await expect.poll(() => bed.mock.answers).toEqual([{ ask_id: "relay-1", picks: [1] }]);
   await until(() => !card(), "the card to go");
 });
 
-it("the worker's own pane says where its question is, and goes there", async () => {
-  await open(SEATS.beetle);
+it("the director's composer still sends while a worker's question waits", async () => {
+  await open(SEATS.griffin);
   bed.mock.push(relayed());
-  await note(/question is on Griffin-Goose/);
-  expect(card(), "the card shows on the director's pane, not the worker's").toBeNull();
-  fireEvent.click(await screen.findByRole("button", { name: /Open Griffin-Goose/ }));
-  const shown = await until(card, "the card on the director's pane");
-  expect(shown.textContent).toContain("Beetle-Ox is asking");
+  await note(/Beetle-Ox asks you/);
+  typeInto(composer(), "carry on");
+  await pressSend();
+  await expect.poll(() => sentTo(bed, SEATS.griffin)).toContain("carry on");
 });
 
-it("with no director up the card shows on the worker, as an ask_choice does", async () => {
+it("the button goes once the question is settled", async () => {
+  await open(SEATS.griffin);
+  bed.mock.push(relayed());
+  await note(/Beetle-Ox asks you/);
+  bed.mock.push({ type: "asked", ask_id: "relay-1", state: "answered" });
+  await until(() => !goButton("Beetle-Ox"), "the button to go");
+});
+
+it("two workers waiting get a button each, beside the director's own question", async () => {
+  await open(SEATS.griffin);
+  bed.mock.push(relayed());
+  bed.mock.push(relayed({ id: "relay-2", session: SEATS.turtle.id, from: "sysadmin Turtle-Ox", question: "Restart now?" }));
+  bed.mock.push(relayed({ id: "own-1", session: SEATS.griffin.id, from: "prod-director Griffin-Goose", question: "Open a platform seat?", relay: false, card_seat: "" }));
+  await note(/Turtle-Ox asks you/);
+  expect(goButton("Beetle-Ox")).not.toBeNull();
+  expect(goButton("Turtle-Ox")).not.toBeNull();
+  expect((await until(card, "the director's own card")).textContent).toContain("Open a platform seat?");
+});
+
+it("on a phone, a card folded earlier opens unfolded from the button", async () => {
+  await open(SEATS.beetle, "phone");
+  bed.mock.push(relayed());
+  fireEvent.click(within(await until(card, "the card")).getByRole("button", { name: "Hide question" }));
+  await bed.switchSeat(SEATS.griffin);
+  fireEvent.click(await screen.findByRole("button", { name: "Go to Beetle-Ox" }));
+  const shown = await until(card, "the card");
+  expect(within(shown).queryByRole("button", { name: /Wait/ })).not.toBeNull();
+});
+
+it("with no director up the card shows on the worker alone, as an ask_choice does", async () => {
   await open(SEATS.beetle);
   bed.mock.push(relayed({ card_seat: "" }));
   await until(card, "the card");
-  expect(screen.queryAllByRole("status").filter((each) => /question is on/.test(each.textContent ?? ""))).toHaveLength(0);
+  expect(notes(/asks you/)).toHaveLength(0);
 });
 
-it("a repeated ask with a known id moves the card", async () => {
-  await open(SEATS.beetle);
+it("a repeated ask with a new director moves the button and keeps the card on the worker", async () => {
+  await open(SEATS.griffin);
   bed.mock.push(relayed({ card_seat: "" }));
-  await until(card, "the card");
   bed.mock.push(relayed());
-  await until(() => !card(), "the daemon to move it to the director");
-  await note(/question is on Griffin-Goose/);
+  await note(/Beetle-Ox asks you/);
+  bed.mock.push(relayed({ card_seat: SEATS.imp.id }));
+  await until(() => !goButton("Beetle-Ox"), "the button to leave the first director");
+  await bed.switchSeat(SEATS.imp);
+  await note(/Beetle-Ox asks you/);
 });
 
-it("both rows are marked, the worker's saying where", async () => {
+it("both rows are marked, and only the asking seat is counted as needing the person", async () => {
   await open(SEATS.turtle);
   bed.mock.push(relayed());
-  // By id: a row that names another seat in its state also matches that seat's name.
-  const rowOf = (seat: { id: string }) => document.querySelector<HTMLElement>(`#tab-session-${seat.id}`);
-  await until(() => rowOf(SEATS.beetle)?.textContent?.includes("asking you, on Griffin-Goose"), "the worker's row");
+  await until(() => rowOf(SEATS.beetle)?.textContent?.includes("asking you"), "the worker's row");
   await until(() => rowOf(SEATS.griffin)?.textContent?.includes("Beetle-Ox asks you"), "the director's row");
+  await until(() => document.title.startsWith("(1)"), "one seat in the title count");
 });

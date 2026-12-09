@@ -579,7 +579,7 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 	defer c.Close()
 	if ask.Relay && !slices.Contains(c.features, askRelayFeature) {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
-			"this treehouse daemon predates send_user_question, so the card would not reach the director. Use ask_choice, or restart the daemon on a newer treehouse"))
+			"this treehouse daemon predates send_user_question, so the director would get no button to your question. Use ask_choice, or restart the daemon on a newer treehouse"))
 	}
 	reply, err := c.request(frame{Type: "ask", Token: token, Ask: &ask})
 	if err != nil {

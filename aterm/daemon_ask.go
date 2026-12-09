@@ -31,8 +31,8 @@ type choiceAsk struct {
 	AllowOther bool           `json:"allow_other,omitempty"`
 	Multi      bool           `json:"multi,omitempty"`
 	Asked      time.Time      `json:"asked"`
-	// Relay is set by send_user_question. CardSeat, the session whose pane shows the card,
-	// is stamped by the daemon and never taken from a caller. Session stays the asker.
+	// Relay is set by send_user_question. CardSeat, the director whose pane points at the
+	// question, is the daemon's stamp, never a caller's. Session stays the asker.
 	Relay    bool   `json:"relay,omitempty"`
 	CardSeat string `json:"card_seat,omitempty"`
 }
@@ -46,7 +46,7 @@ type choiceAnswer struct {
 	Reason string   `json:"reason,omitempty"`
 	// GrantID is the record an approved grant ask minted. See grant.go.
 	GrantID string `json:"grant_id,omitempty"`
-	// CardSeat is where a relayed ask's card was shown, empty when it was not relayed.
+	// CardSeat is the director that pointed at a relayed ask, empty when none did.
 	CardSeat string `json:"card_seat,omitempty"`
 }
 

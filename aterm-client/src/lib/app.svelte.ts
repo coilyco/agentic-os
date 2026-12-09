@@ -17,7 +17,9 @@ import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts }
 import type { MachineKind } from "./machine-kind";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
-import { askerLine, cardSeatOf } from "./relay";
+import { askerLine, pointerSeatOf } from "./relay";
+import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
+import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, terminalModeFrom } from "./mock-host";
 import { diagnose } from "./reach";
 import { type PageEntry, PagesClient, PagesError } from "./treehouse-pages";
@@ -1224,31 +1226,35 @@ function liveIds(): Set<string> {
   return liveCache.ids;
 }
 
-/** Asks whose card shows on this seat's pane: its own, and a worker's relayed to it. */
-export function asksShownOn(sessionId: string): Ask[] {
-  const live = liveIds();
-  return Object.values(app.asks).filter((ask) => cardSeatOf(ask, live) === sessionId);
+/** Asks this seat's pane answers: its own, a relayed one included (COI-4420). */
+export function asksOf(sessionId: string): Ask[] {
+  return Object.values(app.asks).filter((ask) => ask.session === sessionId);
 }
 
-/** The seat showing the card for a question this seat asked, if another seat. */
-export function relayedTo(sessionId: string): Session | undefined {
+/** Workers' asks this director's pane points to, each with the seat that asked. */
+export function pointersOn(sessionId: string): { ask: Ask; seat: Session }[] {
   const live = liveIds();
-  for (const ask of Object.values(app.asks)) {
-    if (ask.session !== sessionId) continue;
-    const seat = cardSeatOf(ask, live);
-    if (seat !== sessionId) return app.sessions.find((session) => session.id === seat);
-  }
-  return undefined;
+  return Object.values(app.asks)
+    .filter((ask) => pointerSeatOf(ask, live) === sessionId)
+    .flatMap((ask) => {
+      const seat = app.sessions.find((session) => session.id === ask.session);
+      return seat ? [{ ask, seat }] : [];
+    });
+}
+
+/** The director's "Go to" tap: the asking seat, its card unfolded and focused. */
+export function goToAsk(ask: Ask): void {
+  cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []).collapsed = false;
+  openByPerson(ask.session);
 }
 
 /** What a row says about an ask that concerns its seat, or null when none does. */
 export function askLineFor(sessionId: string): string | null {
   // Almost always no ask is open, so a row costs nothing and reads no seat.
-  if (Object.keys(app.asks).length === 0) return null;
-  const live = liveIds();
+  const asks = Object.values(app.asks);
+  if (asks.length === 0) return null;
   const nameOf = (id: string) => app.sessions.find((session) => session.id === id)?.identity ?? id;
-  const ask = Object.values(app.asks).find((each) => each.session === sessionId || cardSeatOf(each, live) === sessionId);
-  return ask ? askerLine(ask, sessionId, live, nameOf) : null;
+  return askerLine(asks, sessionId, liveIds(), nameOf);
 }
 
 export type Waiting = NeedsKai;
@@ -1316,7 +1322,7 @@ export function showPage(id: number): void {
 // A pending ask takes the keyboard, as it does for anyone who opens its seat.
 export function openByPerson(id: string): void {
   selectSession(id);
-  if (asksShownOn(id).length) {
+  if (asksOf(id).length) {
     app.focusAsk = id;
     app.focusCard++;
   }
