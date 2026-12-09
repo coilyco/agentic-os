@@ -1169,6 +1169,12 @@ func (s *ptySession) deliverNext(now time.Time) {
 		s.deliverMu.Unlock()
 		return
 	}
+	// A drop may have taken it while this waited for the lock.
+	if !slices.Contains(s.pending, next) {
+		s.mu.Unlock()
+		s.deliverMu.Unlock()
+		return
+	}
 	// Kai may have started typing, or a card come up, while this waited for the lock.
 	hold = ""
 	if !next.human {

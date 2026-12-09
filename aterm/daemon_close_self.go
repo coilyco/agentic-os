@@ -29,16 +29,17 @@ func (s *ptySession) kaiHold(now time.Time) string {
 // closeHeld refuses a close or reload while Kai's draft, her recent typing or undelivered
 // messages hold the session. No --force lifts it, as a seat passes that flag (COI-3856).
 func closeHeld(s *ptySession) error {
-	held := s.kaiHold(time.Now())
+	held, way := s.kaiHold(time.Now()), ""
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)
+			way = fmt.Sprintf(". The operator or the director can discard them with `treehouse drop %s`", s.name)
 		}
 	}
 	if held == "" {
 		return nil
 	}
-	return withExit(exitUsage, fmt.Errorf("%s holds %s, so it stays open, and --force does not override that", s.name, held))
+	return withExit(exitUsage, fmt.Errorf("%s holds %s, so it stays open, and --force does not override that%s", s.name, held, way))
 }
 
 // endUnlessHeld ends s for by unless a hold arrived after the request was judged.

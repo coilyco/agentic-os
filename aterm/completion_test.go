@@ -248,7 +248,7 @@ func TestEverySessionCommandCompletesTheLiveSessions(t *testing.T) {
 		}
 	}
 	want := "eng-platform-beetle-ox-dj89:eng-platform // Beetle-Ox\nscientist-evie-cd12:scientist // Evie\n"
-	for _, sub := range []string{"attach", "send", "status", "close", "clear"} {
+	for _, sub := range []string{"attach", "send", "status", "close", "clear", "drop"} {
 		got, err := completeThrough(t, sub)
 		if err != nil {
 			t.Fatalf("%s completion must not fail the shell: %v", sub, err)
@@ -271,7 +271,7 @@ func TestSessionCompletionIsSilentPastTheSessionArgument(t *testing.T) {
 
 func TestSessionCompletionStaysSilentWithoutADaemon(t *testing.T) {
 	t.Setenv(daemonSocketEnv, filepath.Join(t.TempDir(), "d.sock"))
-	for _, sub := range []string{"attach", "send", "status", "close", "clear"} {
+	for _, sub := range []string{"attach", "send", "status", "close", "clear", "drop"} {
 		got, err := completeThrough(t, sub)
 		if err != nil || got != "" {
 			t.Fatalf("%s with no daemon completed %q, %v", sub, got, err)
