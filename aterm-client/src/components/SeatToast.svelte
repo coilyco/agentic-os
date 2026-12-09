@@ -150,7 +150,7 @@
   /* Anchored to the top edge, inside the safe area, the width of the screen (COI-3906). It covers the
      seat bar only while it is up, and a swipe, Open or Dismiss clears it. */
   .region { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-  .toast { pointer-events: auto; touch-action: none; user-select: none; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: max(var(--top-clear), calc(var(--safe-top) + 6px)) calc(var(--safe-right) + 6px) 6px calc(var(--safe-left) + 8px); border-bottom: 2px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); transition: transform 180ms ease, opacity 180ms ease; }
+  .toast { pointer-events: auto; touch-action: none; user-select: none; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 6px)) calc(var(--safe-right) + 6px) 6px calc(var(--safe-left) + 8px); border-bottom: 2px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); transition: transform 180ms ease, opacity 180ms ease; }
   .toast.dragging { transition: none; }
   .open { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); flex: none; }
   .text { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }

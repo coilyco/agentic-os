@@ -97,7 +97,7 @@
 {/if}
 
 <style>
-  .approval { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right)) calc(var(--bottom-clear) + 16px) max(16px, var(--safe-left)); background: var(--ground); color: var(--text); overflow-y: auto; }
+  .approval { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: calc(var(--top-clear) + 16px) max(16px, var(--safe-right)) calc(var(--bottom-clear) + 16px) max(16px, var(--safe-left)); background: var(--ground); color: var(--text); overflow-y: auto; }
   .approval:focus { outline: none; }
   .card { width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; }
   .eyebrow { margin: 0; font: 600 13px var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
