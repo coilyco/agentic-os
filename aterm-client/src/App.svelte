@@ -12,7 +12,7 @@
   import PageReader from "./components/PageReader.svelte";
   import HostedPageReader from "./components/HostedPageReader.svelte";
   import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
-  import { app, sessionById, startRoles, viewUp, waitingSeats } from "./lib/app.svelte";
+  import { app, sessionById, startRoles, viewUp, waitingSeats, selectedHost } from "./lib/app.svelte";
   import { androidBack, closeNewest, overlayUp } from "./lib/back.svelte";
   import { approvals, currentApproval } from "./lib/approvals.svelte";
   import { roleFor } from "./lib/sessions";
@@ -64,7 +64,7 @@
   <Vine seed={spotSeed(1)} />
   <main>
     <LinkBanner />
-    <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy}>
+    <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}
       <SettingsPanel />
     {:else if app.configurationOpen}

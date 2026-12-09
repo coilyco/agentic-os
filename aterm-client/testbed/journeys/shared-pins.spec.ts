@@ -58,7 +58,6 @@ test("a device's own pins move to the daemon once, and the daemon's choice wins"
   await there.locator(".seat-row").filter({ hasText: SEATS.beetle.name }).getByRole("button", { name: "Pin to the top" }).click();
   await expect(pinnedRows(here)).toHaveCount(0);
   await here.reload();
-  await here.getByRole("tab", { name: /this Mac/ }).click();
   await expect(overview(here)).toBeVisible();
   await expect.poll(() => mock.pinsNow().pinned).toEqual([]);
   await expect(pinnedRows(here)).toHaveCount(0);
