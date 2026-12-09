@@ -1,7 +1,9 @@
 // The browser-free bed: the real app in jsdom against the mock daemon (COI-4054).
 // What it can and cannot check: the aterm-client skill's app-tests reference.
 import { createRequire } from "node:module";
-import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
+import { fireEvent, screen, within } from "@testing-library/dom";
+import { IDBFactory } from "fake-indexeddb";
+import "fake-indexeddb/auto";
 import { vi } from "vitest";
 import { startMock, type Mock, type MockOptions } from "../../testbed/mock-daemon.ts";
 
@@ -78,6 +80,14 @@ function stubBrowser(device: Device): void {
 export interface Bed {
   mock: Mock;
   device: Device;
+  /** A second daemon this page may reach, and the address to save for it. */
+  another(options?: MockOptions): Promise<{ mock: Mock; address: string }>;
+  /** Load the page, and nothing more. */
+  load(): Promise<void>;
+  /** The host's row, waited for. */
+  host(): Promise<HTMLElement>;
+  /** A seat as listed, if it is: its tab, or its overview row. */
+  entry(seat: Seat): HTMLElement | undefined;
   /** Pick "this Mac" and open a seat, from a freshly loaded page. */
   openSeat(seat: Seat): Promise<void>;
   /** Move to another seat: the sidebar's list, behind a button on a phone. */
@@ -89,6 +99,8 @@ export interface Bed {
   /** The seat sidebar, opened. */
   sidebar(): Promise<HTMLElement>;
   closeSidebar(): Promise<void>;
+  /** Take one of the five views from the sidebar's View picker, by its name's start. */
+  pickView(name: string): Promise<void>;
   /** Unmount and mount again, keeping what the device stored. */
   reload(): Promise<void>;
   stop(): Promise<void>;
@@ -97,16 +109,19 @@ export interface Bed {
 /** The dialog card a native choice or an ask puts over the terminal. */
 export const card = () => document.querySelector<HTMLElement>("section.card");
 
+// The runtime's own timer, taken before a test can fake the clock.
+const realTimeout = globalThis.setTimeout.bind(globalThis);
+/** Waits real time, so the socket can speak, whatever the clock is doing. */
+export const pause = (ms: number) => new Promise<void>((resolve) => realTimeout(resolve, ms));
+
 /** Waits until `find` returns something, and returns it. */
 export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = 5000): Promise<T> {
-  return waitFor(
-    () => {
-      const found = find();
-      if (!found) throw new Error(`still waiting for ${what}`);
-      return found;
-    },
-    { timeout },
-  );
+  for (let spent = 0; ; spent += 20) {
+    const found = find();
+    if (found) return found;
+    if (spent >= timeout) throw new Error(`still waiting for ${what}`);
+    await pause(20);
+  }
 }
 
 const click = (element: Element) => fireEvent.click(element);
@@ -119,9 +134,12 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   jsdom.reconfigure({ url: `${mock.url}/` });
   vi.stubEnv("VITE_ATERM_DAEMON_WS", `ws://${host}/`);
   stubBrowser(device);
+  // A device of its own: drafts and sent pictures live here, and outlast a reload.
+  vi.stubGlobal("indexedDB", new IDBFactory());
   localStorage.clear();
   sessionStorage.clear();
   let leave: (() => Promise<void>) | undefined;
+  const others: Mock[] = [];
 
   async function load(): Promise<void> {
     await leave?.();
@@ -144,9 +162,16 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   const bed: Bed = {
     mock,
     device,
+    async another(more) {
+      const second = await startMock({ ...more, page: false });
+      others.push(second);
+      const { host: there } = new URL(second.url);
+      allowed.add(there);
+      return { mock: second, address: `ws://${there}/` };
+    },
     async openSeat(seat) {
       await load();
-      click(await screen.findByRole("tab", { name: /this Mac/ }));
+      click(await bed.host());
       click(await until(() => seatEntry(seat.name), `${seat.name} in the list`));
       await until(() => document.querySelector(".xterm"), "the seat's terminal");
     },
@@ -168,11 +193,21 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     async closeSidebar() {
       if (device === "phone" && toggle().getAttribute("aria-expanded") === "true") click(toggle());
     },
+    async pickView(name) {
+      const panel = await bed.sidebar();
+      click(await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button"));
+      const menu = await until(() => screen.queryByRole("menu", { name: "View" }), "the view menu");
+      click(within(menu).getByRole("menuitemradio", { name: new RegExp(`^${name}\\b`) }));
+      await bed.closeSidebar();
+    },
+    load,
     reload: load,
+    host: () => until(() => screen.queryByRole("tab", { name: /this Mac/ }), "the host"),
+    entry: (seat) => seatEntry(seat.name),
     async stop() {
       await leave?.();
       leave = undefined;
-      await mock.stop();
+      await Promise.all([mock, ...others.splice(0)].map((each) => each.stop()));
     },
   };
   return bed;

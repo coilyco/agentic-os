@@ -967,6 +967,12 @@ function serve(request: IncomingMessage, response: ServerResponse, dist: string)
   const path = normalize(decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
   let file = join(dist, path);
   if (!file.startsWith(dist) || !existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html");
+  // With no build (`page: false`) a probe of the address still gets an answer.
+  if (!existsSync(file)) {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end("<!doctype html><title>mock</title>");
+    return;
+  }
   response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
   response.end(readFileSync(file));
 }
