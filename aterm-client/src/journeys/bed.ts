@@ -144,12 +144,12 @@ export const PIXEL = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAA
 /** Puts files in the composer's picker, as a person's choice would. */
 export async function attachImage(name: string, bytes: Uint8Array = PIXEL): Promise<void> {
   const input = await until(() => document.querySelector<HTMLInputElement>('form.composer input[type="file"]'), "the file input");
-  Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });
+  Object.defineProperty(input, "files", { value: [new File([bytes as BlobPart], name, { type: "image/png" })], configurable: true });
   fireEvent.change(input);
 }
 /** Puts a file in any file input, as a person's choice would. */
 export async function attachFile(input: HTMLInputElement, name: string, bytes: Uint8Array = PIXEL): Promise<void> {
-  Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });
+  Object.defineProperty(input, "files", { value: [new File([bytes as BlobPart], name, { type: "image/png" })], configurable: true });
   fireEvent.change(input);
 }
 /** The Send button, once it takes a tap, pressed. */
