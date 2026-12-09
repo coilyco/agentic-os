@@ -32,6 +32,8 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills, trufflehog) - run `pre-commit run --all-files` before committing. Per-repo opt-outs (excludes, cap overrides) live under `[tool.agentic-os.*]` in `pyproject.toml`.
 
+**No new Playwright tests** (COI-4053). A new check runs without a browser, as a pure-function or jsdom test.
+
 **Tests never encode or reinterpret configuration.** A tunable lives in one owning source, so no test restates a guardfile, KDL file, manifest, or other config - the owning loader tests its behavior against fixtures, and real config validates through its own schema/lint/render/doctor surface. Consumer repos invoke that surface rather than building a second parser or contract test, and CI derives inventories from the owning loader or a wildcard, not a duplicate list.
 
 ## Safety
