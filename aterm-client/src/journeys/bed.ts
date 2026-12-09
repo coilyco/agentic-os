@@ -101,10 +101,21 @@ export interface Bed {
   closeSidebar(): Promise<void>;
   /** Take one of the five views from the sidebar's View picker, by its name's start. */
   pickView(name: string): Promise<void>;
+  /** Reload, then open the seat again: a launch rests on the overview, not on a seat. */
+  reopenSeat(seat: Seat): Promise<void>;
   /** Unmount and mount again, keeping what the device stored. */
   reload(): Promise<void>;
   stop(): Promise<void>;
 }
+
+/** The message box, as a person types: its value, then the input event that follows. */
+export const composer = () => document.querySelector<HTMLTextAreaElement>("#composer-input")!;
+export function typeInto(field: HTMLTextAreaElement, value: string): void {
+  field.value = value;
+  fireEvent.input(field);
+}
+/** Everything the mock heard typed into the seat. */
+export const sentTo = (bed: Bed, seat: Seat = SEATS.imp) => bed.mock.typed(seat.id).join("");
 
 /** The dialog card a native choice or an ask puts over the terminal. */
 export const card = () => document.querySelector<HTMLElement>("section.card");
@@ -176,7 +187,9 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await until(() => document.querySelector(".xterm"), "the seat's terminal");
     },
     async openList() {
-      if (device === "phone") click(await screen.findByRole("button", { name: SEATS_BUTTON }));
+      if (device !== "phone") return;
+      const button = await screen.findByRole("button", { name: SEATS_BUTTON });
+      if (button.getAttribute("aria-expanded") !== "true") click(button);
     },
     async switchSeat(seat) {
       await bed.openList();
@@ -199,6 +212,11 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       const menu = await until(() => screen.queryByRole("menu", { name: "View" }), "the view menu");
       click(within(menu).getByRole("menuitemradio", { name: new RegExp(`^${name}\\b`) }));
       await bed.closeSidebar();
+    },
+    async reopenSeat(seat) {
+      await load();
+      click(await until(() => seatEntry(seat.name), `${seat.name} in the list`));
+      await until(() => document.querySelector("#composer-input"), "the composer");
     },
     load,
     reload: load,
