@@ -6,7 +6,7 @@ import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } fro
 let bed: Bed;
 afterEach(() => bed.stop());
 
-const seats = () => screen.queryByRole("region", { name: "Seats", exact: true });
+const seats = () => screen.queryByRole("region", { name: "Seats" });
 const composer = () => screen.getByRole("textbox", { name: /^Message / });
 const onSeat = () => until(() => document.querySelector(".xterm-rows, .xterm"), "the seat's terminal");
 const toSeats = () => until(seats, "Seats");
