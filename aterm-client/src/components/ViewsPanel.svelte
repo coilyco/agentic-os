@@ -5,12 +5,15 @@
   import { spotSeed } from "../lib/vine";
   import PagesList from "./PagesList.svelte";
   import { app, openPage, viewsFor } from "../lib/app.svelte";
+  import { isInline } from "../lib/inline-views.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import type { Session } from "../lib/protocol";
   import Vine from "./Vine.svelte";
 
   let { session, focus = null }: { session: Session; focus?: { id: string; n: number } | null } = $props();
-  const views = $derived(viewsFor(session.id));
+  // A view the transcript shows under its step is not shown here as well (COI-3854).
+  const views = $derived(viewsFor(session.id).filter((view) => !isInline(session.id, view.id)));
+  const inTranscript = $derived(viewsFor(session.id).length - views.length);
   // Every seat's pages, not just this one's: they are for Kai, wherever she is.
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
 
@@ -55,6 +58,8 @@
   {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="views-pages" />{/if}
   {#if !app.connection?.views}
     <p class="empty">This host doesn't forward MCP App views yet. Once its daemon does, a tool that returns a view opens it here, next to the terminal.</p>
+  {:else if !appView && inTranscript > 0}
+    <p class="empty">{inTranscript === 1 ? "A view is" : `${inTranscript} views are`} open in the transcript, under the step that opened {inTranscript === 1 ? "it" : "them"}.</p>
   {:else if !appView}
     <p class="empty">No tool has returned a view in this session yet. When one does, it opens here, and you can use it the way {session.identity} does.</p>
   {:else}

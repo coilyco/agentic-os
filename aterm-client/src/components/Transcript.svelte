@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
   import Markdown from "./Markdown.svelte";
@@ -8,6 +8,9 @@
   import { takeJump } from "../lib/search-jump.svelte";
   import SentImages from "./SentImages.svelte";
   import TranscriptMedia from "./TranscriptMedia.svelte";
+  import InlineView from "./InlineView.svelte";
+  import { pairViews } from "../lib/inline-views";
+  import { showInline } from "../lib/inline-views.svelte";
   import Vine from "./Vine.svelte";
   import { replyAge } from "../lib/last-reply";
   import { openLink } from "../lib/link-notice.svelte";
@@ -77,6 +80,14 @@
   // A jump waits for the first read, which would otherwise land after it and replace its page.
   const readOnce = new Promise<void>((done) => (loaded = done));
   const rows = $derived(rowsFor(items, level, whole));
+  // A tool step whose result carried an MCP App shows the app under it (COI-3854). Views in
+  // creation order, which is how app.views keeps them.
+  const appsHere = $derived(pairViews(rows, Object.values(app.views).filter((view) => view.session === sessionId)));
+  $effect(() => {
+    const shown = [...appsHere.values()].map((view) => view.id);
+    untrack(() => showInline(sessionId, shown));
+  });
+  onDestroy(() => showInline(sessionId, []));
   $effect(() => {
     if (phase === "ready") onrows?.(rows.length);
   });
@@ -440,6 +451,7 @@
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
           {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
           {#if row.cut}<p class="more">The host cut this output.</p>{/if}
+          {#if appsHere.get(row.key)}<InlineView view={appsHere.get(row.key)!} />{/if}
         </div>
       {:else}
         <p class="note" data-row={row.key}>{row.text}</p>
