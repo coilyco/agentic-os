@@ -5,6 +5,8 @@
 
 /** How long a held step waits for the link before it is let go. */
 export const HOLD_MS = 10 * 60_000;
+/** How often a due step that finds no link looks again. */
+const RECHECK_MS = 500;
 /** How long a sent Enter stays re-armable before its fate is taken as settled. */
 const SETTLE_MS = 30_000;
 
@@ -17,16 +19,30 @@ interface Step {
   expires: number;
   /** When it last went out, so a link lost with it unconfirmed can send it again. */
   sentAt?: number;
+  /** A look is already booked, so a wake does not stack another. */
+  looking?: boolean;
 }
 
 const steps = new Set<Step>();
 let listening = false;
 
+function look(step: Step, ms: number): void {
+  if (step.looking) return;
+  step.looking = true;
+  setTimeout(() => {
+    step.looking = false;
+    attempt(step);
+  }, ms);
+}
+
 function attempt(step: Step): void {
   const now = Date.now();
   if (!steps.has(step) || step.sentAt !== undefined) return;
   if (now > step.expires) return void steps.delete(step);
-  if (now < step.due || !step.ready()) return;
+  // A timer can fire a millisecond ahead of the clock, so an early look books the rest.
+  if (now < step.due) return look(step, step.due - now);
+  // Nothing says when the link is back, so a due step keeps looking.
+  if (!step.ready()) return look(step, RECHECK_MS);
   step.sentAt = now;
   step.run();
   // A step that went out stays only while its loss can still be told.

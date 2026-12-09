@@ -49,3 +49,25 @@ it("lets a step go after ten minutes with no link", () => {
   flushHeld();
   expect(run).not.toHaveBeenCalled();
 });
+
+it("keeps looking for the link once due, with nothing to wake it", () => {
+  let linked = false;
+  const run = vi.fn();
+  later("e", run, 300, () => linked);
+  vi.advanceTimersByTime(2000);
+  expect(run).not.toHaveBeenCalled();
+  linked = true;
+  vi.advanceTimersByTime(600);
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("runs a step whose timer fired ahead of the clock", () => {
+  const run = vi.fn();
+  later("f", run, 300, () => true);
+  // The clock reads 1 ms short of due when the timer's callback arrives.
+  vi.setSystemTime(Date.now() - 1);
+  vi.advanceTimersByTime(300);
+  expect(run).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(5);
+  expect(run).toHaveBeenCalledTimes(1);
+});

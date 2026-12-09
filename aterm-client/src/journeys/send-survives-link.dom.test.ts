@@ -25,7 +25,7 @@ function plugin(): void {
 }
 
 /** Freezes the page's timers: a backgrounded WebView runs none until it returns. */
-const freeze = () => vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ["setTimeout", "clearTimeout", "Date"] });
+const freeze = () => vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ["setTimeout", "clearTimeout"] });
 /** Lets frozen timers run a beat at a time, real-time replies landing between. */
 async function thaw(ms: number): Promise<void> {
   for (let left = ms; left > 0; left -= 250) {
@@ -33,16 +33,20 @@ async function thaw(ms: number): Promise<void> {
     await pause(10);
   }
 }
-/** Thaws a beat at a time until `done`, as the app's timers run once it is back. */
-async function thawUntil(done: () => unknown, what: string, ms = 60_000): Promise<void> {
-  for (let left = ms; left > 0; left -= 250) {
+/** Thaws a beat at a time until `done`, as the app's timers run once it is back.
+ * The clock stays real, so the link's own 8 s watch counts real seconds. */
+async function thawUntil(done: () => unknown, what: string, ms = 40_000): Promise<void> {
+  for (const start = performance.now(); performance.now() - start < ms; ) {
     await vi.advanceTimersByTimeAsync(250);
-    await pause(10);
+    await pause(25);
     if (done()) return;
   }
   throw new Error(`still waiting for ${what}`);
 }
-const slow = <T>(find: () => T | null | undefined | false, what: string) => until(find, what, 25_000);
+const slow = <T>(find: () => T | null | undefined | false, what: string) =>
+  until(find, what, 25_000).catch((error) => {
+    throw new Error(`${error.message} :: frames ${JSON.stringify(bed.mock.typed(imp).map((f) => f.replace(/\x1b\[20[01]~/g, "~")))} heard ${JSON.stringify(bed.mock.heard.slice(-12))} row ${sendingRow()?.dataset.state}`);
+  });
 
 function visibility(state: "hidden" | "visible"): void {
   Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
@@ -103,7 +107,7 @@ it("a send whose Enter fell due while the app was in the background still submit
   expect(submits(), "nothing can have arrived on a stalled link yet").toBe(0);
   // Eight seconds of nothing, then the redial and the resume.
   await thawUntil(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
-  await thawUntil(() => submits() === 1, "the seat to be told to submit", 10_000).catch(() => {});
+  await thawUntil(() => submits() === 1, "the seat to be told to submit");
   expect(submits(), "the message sat in the seat's box, never submitted").toBe(1);
   expect(typed().match(/do the thing/g), "the words reached the seat once").toHaveLength(1);
 }, 40_000);
