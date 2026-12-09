@@ -196,5 +196,8 @@
   }
   @media (max-width: 420px) {
     .act { max-width: 34%; }
+    /* The Close icon is inside the card, so the role takes its own line to stay readable. */
+    .top { flex-wrap: wrap; row-gap: 0; }
+    .role { max-width: 100%; }
   }
 </style>
