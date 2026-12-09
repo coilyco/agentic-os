@@ -81,9 +81,11 @@ it("with a draft the first Escape lets go of the composer, the second goes to Se
   await until(() => document.activeElement !== composer(), "focus to leave the composer");
   await onSeat();
   expect(composer().value).toBe("half a thought");
+  // The app writes a draft a moment after typing, so wait for the write before leaving.
+  await until(() => localStorage.getItem("aterm.drafts.v1")?.includes("half a thought"), "the draft to be stored");
   escape();
   await toSeats();
-  fireEvent.click(within(seats()!).getAllByRole("button", { name: new RegExp(SEATS.imp.name) })[0]!);
+  fireEvent.click(within(seats()!).getAllByRole("button", { name: new RegExp(`^${SEATS.imp.name}`) })[0]!);
   await until(() => (document.querySelector("#composer-input") as HTMLTextAreaElement | null)?.value === "half a thought", "the draft to come back with the seat");
 });
 
