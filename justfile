@@ -246,14 +246,6 @@ aterm-client-testbed-deps:
 aterm-client-testbed-report:
     @cd aterm-client && {{pnpm}} exec playwright show-report testbed/out/report
 
-# The visual review pass (COI-4128): build the client at REF (a release tag, default the newest aos-v*), shoot every state at 390, 820 and 1440 wide on the mock daemon, and build the gallery page in aterm-client/testbed/review/out/gallery/. Not the gate. See the aterm-client skill's review-pass reference.
-aterm-client-review REF="" *ARGS:
-    @just aterm-client-install
-    @cd aterm-client && {{pnpm}} exec playwright install chromium
-    @uv run aterm-client/scripts/review_build.py "{{REF}}"
-    @cd aterm-client && rm -rf testbed/review/out/gallery && ATERM_TESTBED_DIST="$PWD/testbed/review/out/dist" {{pnpm}} exec playwright test -c testbed/review/playwright.config.ts {{ARGS}} || true
-    @uv run aterm-client/scripts/review_gallery.py --version "$(cat aterm-client/testbed/review/out/dist/REVIEW_REF)" --commit "$(cat aterm-client/testbed/review/out/dist/REVIEW_COMMIT)"
-
 # Measure the aterm client at growing seat counts, e.g. `just aterm-client-scale 25,100,200`. SCALE_RUNS repeats each, SCALE_LIVE=<daemon page> reads a real daemon. Not the gate.
 aterm-client-scale COUNTS="25,100":
     @just aterm-client-build

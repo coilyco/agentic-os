@@ -59,7 +59,7 @@ A red `gate` on a `main` push, or a red weekly run, files or comments on a Linea
 
 ## Beside the drive
 
-`just aterm-client-drive` drives the dev Mock host at 1280px and 320px with a few assertions. The bed is the wider tool: a mock daemon, five viewports. They do not share code. `just aterm-client-review` reuses the bed's mock to shoot every state of a release at three widths, as a gallery for Kai ([review-pass.md](review-pass.md)).
+`just aterm-client-drive` drives the dev Mock host at 1280px and 320px with a few assertions. The bed is the wider tool: a mock daemon, five viewports. They do not share code.
 
 ## How many seats it holds
 
