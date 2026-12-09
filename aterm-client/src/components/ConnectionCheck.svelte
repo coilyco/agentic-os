@@ -64,7 +64,7 @@
   <h2 id="check-title">Connection check</h2>
   <p class="lede">Tests each hop between this page and {host.label}, in order, and says which broke.</p>
   <div class="actions">
-    <button class="button" type="button" onclick={check} disabled={running}>{running ? "Checking" : report ? "Check again" : "Check connection"}</button>
+    <button class="button primary" type="button" onclick={check} disabled={running}>{running ? "Checking" : report ? "Check again" : "Check connection"}</button>
   </div>
   <!-- The status is on the page before it has words, since a status inserted with its text is not announced. -->
   <p class="verdict" role="status" class:bad={broken}>{running ? "Checking each hop. This takes up to 8 seconds." : (report?.verdict ?? "")}</p>

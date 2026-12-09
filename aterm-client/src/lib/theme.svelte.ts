@@ -1,5 +1,7 @@
 import dark from "../assets/treehouse-canopy.svg?url";
 import light from "../assets/treehouse-canopy-light.svg?url";
+import coilDark from "../assets/by-coilyco.svg?url";
+import coilLight from "../assets/by-coilyco-light.svg?url";
 import { loadThemeChoice, resolveTheme, storeThemeChoice, deviceQuery, type Theme, type ThemeChoice } from "./theme";
 
 const query = typeof matchMedia === "function" ? matchMedia(deviceQuery) : null;
@@ -44,3 +46,5 @@ export function startTheme(): () => void {
 
 /** The mark in the colours its website exports give for this ground (COI-3554). */
 export const canopy = (): string => (theme.resolved === "light" ? light : dark);
+/** The coilyco coil on no tile, from the same exports (COI-4136). */
+export const coil = (): string => (theme.resolved === "light" ? coilLight : coilDark);

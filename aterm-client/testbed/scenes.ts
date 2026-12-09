@@ -431,6 +431,8 @@ export function sceneFor(name: string, _spec: SessionSpec): Scene {
       return new ClaudeAsk([ACCENT]);
     case "claude-ask-multi":
       return new ClaudeAsk(MULTI);
+    case "blank":
+      return { render: () => [] };
     default:
       throw new Error(`no scene named ${name}`);
   }

@@ -5,6 +5,7 @@ Every colour in the client says one thing, so a reader learns the screen once. T
 ## The rule
 
 * **Green** (`--brand`, which `--ok` aliases) - on, and go. A button to press, a switch that is on, a focus ring, a link, a toggled tab, the line under the seat you are on, a host that is up. A seat that is waiting or has something new is not green.
+* **A button on the brown page** (COI-4132) - one standing on the page's own wide brown ground, a host page's fault alert counted, is green from the start: `.button.primary`. One inside a card, sheet, banner strip or row stays plain. Where two sit side by side, one is green and the other plain, and a button that removes or saves a host on this device stays plain.
 * **Seat mark** (`--seat-mark`) - one neutral cream every seat shares, on its name's role label, and the terminal's cursor and selection. Which seat it is comes from the creature and the name. The roster's `favorite_color` is read and not drawn, and a roster colour change touches nothing here (COI-3621).
 * **Amber** (`--warn`, `--warn-text`, `--warn-fill`, `--warn-line`) - take care, or a seat is waiting on a person: the thin outline and tint on its row, the "?" on its avatar, "asking you", and the "N waiting" pill.
 * **Red** (`--danger`, `--danger-text`, `--danger-fill`, `--danger-line`) - failed, or cannot be undone. It shows only when something has.
