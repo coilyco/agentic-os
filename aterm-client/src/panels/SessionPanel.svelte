@@ -368,6 +368,9 @@
   let shownKey = $state("");
   // A seat that is still starting has printed nothing, so the pane says so instead of sitting empty.
   let blank = $state(true);
+  const startingUp = $derived(!!session.starting && blank);
+  // The pane has stopped asking for the screen, so its "has not arrived" takes over from "Starting".
+  let overdue = $state(false);
   // Hidden once answered, until the screen shows a different menu.
   let answered = "";
   // A redraw arrives in pieces, so one frame without the menu is not it closing.
@@ -586,7 +589,7 @@
     </div>
     {#if !phone}<Origin origin={session.origin} />{/if}
     {#if !phone}
-      <span class="role">{role.displayName} // {session.seat}{sessionCode(session) ? ` // ${sessionCode(session)}` : ""}</span>
+      <span class="role">{[role.displayName, session.seat, sessionCode(session)].filter(Boolean).join(" // ")}</span>
     {/if}
     <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
     {#if !phone}<SidebarToggle />{/if}
@@ -607,7 +610,7 @@
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
               <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
-                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
+                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
@@ -616,8 +619,8 @@
                 </div>
               {/if}
             </div>
-            {#if session.starting && blank}
-              <div class="starting" role="status"><p>Starting {session.identity} on {session.seat}. Its first screen shows here as soon as {session.seat} has opened.</p><Vine seed={4110} shape="sprig" growing /></div>
+            {#if startingUp && !overdue}
+              <div class="starting" role="status"><p>Starting {session.identity}{session.seat ? ` on ${session.seat}` : ""}. Its first screen shows here as soon as {session.seat || "it"} has opened.</p><Vine seed={4110} shape="sprig" growing /></div>
             {/if}
             {#if ask && !askInPanel}
               {#key ask.id}

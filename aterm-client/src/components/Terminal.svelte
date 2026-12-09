@@ -39,6 +39,8 @@
     covered = false,
     ontype,
     onwrap,
+    hushed = false,
+    onoverdue,
   }: {
     connection: HostConnection;
     sessionId: string;
@@ -58,6 +60,10 @@
     ontype?: (data: string) => void;
     /** Whether long lines fold now, for the seat's View button (COI-3757). */
     onwrap?: (wrapping: boolean) => void;
+    /** The panel is already saying why the pane is empty, so the "asking again" line stays quiet. */
+    hushed?: boolean;
+    /** True once the asks are spent and the screen never arrived. */
+    onoverdue?: (overdue: boolean) => void;
   } = $props();
 
   let host: HTMLDivElement;
@@ -76,6 +82,8 @@
   // Said in the pane while it has drawn nothing and the host is being asked again. Empty otherwise.
   let waiting = $state("");
   let reasking = $state(false);
+  const said = $derived(hushed && reasking ? "" : waiting);
+  $effect(() => onoverdue?.(waiting !== "" && !reasking));
   const HIDE_SETTLE_MS = 350;
   // How long a screen that does not read as the harness box is given before the box counts as gone.
   const BOX_GRACE_MS = 3000;
@@ -818,8 +826,8 @@
 
 <div class="term-frame">
   <div class="term-host" class:panning class:wrapping class:boxed role="region" aria-label={`Terminal for ${label}`} bind:this={host}>
-    <p class="waiting" role="status">{waiting}</p>
-    {#if waiting}<span class="waiting-vine"><Vine seed={4123} shape="sprig" growing={reasking} /></span>{/if}
+    <p class="waiting" role="status">{said}</p>
+    {#if said}<span class="waiting-vine"><Vine seed={4123} shape="sprig" growing={reasking} /></span>{/if}
   </div>
   {#if boxed}<p class="boxnote" role="note">Sized for another screen. Typing here takes it back.</p>{/if}
   <span class="edge left" class:on={past.left} aria-hidden="true">‹</span>
