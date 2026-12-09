@@ -5,6 +5,7 @@
   import AttentionSwitches from "../components/AttentionSwitches.svelte";
   import InstallCard from "../components/InstallCard.svelte";
   import RoleSwitches from "../components/RoleSwitches.svelte";
+  import EnterKeySwitch from "../components/EnterKeySwitch.svelte";
   import TapTraceSwitch from "../components/TapTraceSwitch.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
   import { app, closeSettings, removeHost } from "../lib/app.svelte";
@@ -138,6 +139,8 @@
   <AccountSettings />
 
   <InstallCard />
+
+  <EnterKeySwitch />
 
   <TapTraceSwitch />
 </section>
