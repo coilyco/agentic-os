@@ -18,6 +18,10 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 
 The loopback daemon accepts the webview's `tauri://localhost` origin, since its origin check reads the host and not the scheme. **A tailnet or Serve-fronted daemon accepts it by exact match**, because that check demands https for every other origin, and a pod behind Serve refused it until COI-3645. **A second target is a saved host**, typed in the host panel and kept on the device, so a cloud target needs no rebuild (COI-3469). Discovery, the broker and a `wss` host work as in any app build.
 
+## The menu bar icon (COI-3965)
+
+`src-tauri/src/tray.rs` puts the canopy in the menu bar as a template image, so macOS tints it for a light or dark bar. `scripts/aterm-android-icons.sh` writes `icons/tray-template.png`, flat black with alpha, from the client's canopy. A click opens a menu of **Open Treehouse** and **Quit**. The window's close button hides it and the app keeps running, and a Dock click or Open Treehouse brings it back. What the icon is for beyond that is Kai's call, so there is no count, badge or send box.
+
 ## Commands
 
 **A seat does not run the install or the login swap.** The umbra fs guard refuses a write under `~/Applications`, and a login item is Kai's. The infrastructure `treehouse-mac` role does both, and `just mac-converge apply` in infrastructure runs it outside the session with the real `HOME` (COI-3234). It rebuilds when a path in its `treehouse_mac_trees` setting changed on main, which includes `scripts/treehouse-mac.sh`, or when a newer `aterm-android` release tag exists, and prints `login: changed` or `login: unchanged`.
