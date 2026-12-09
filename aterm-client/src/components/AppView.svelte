@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { onDestroy, onMount } from "svelte";
   import { app } from "../lib/app.svelte";
@@ -94,7 +96,7 @@
     <div class="actions">
       <button type="button" class="small" aria-pressed={showText} onclick={() => (showText = !showText)}>Text</button>
       <button type="button" class="small" onclick={() => setMode(fullscreen ? "inline" : "fullscreen")}>{fullscreen ? "Exit full screen" : "Full screen"}</button>
-      <button type="button" class="small" aria-label={`Close the ${view.tool} view`} onclick={close}>Close</button>
+      <button type="button" class="icon-button outlined" aria-label={`Close the ${view.tool} view`} use:tip={`Close the ${view.tool} view`} onclick={close}><Icon name="close" /></button>
     </div>
   </header>
 

@@ -38,28 +38,30 @@ const ask = {
   ask: { id: "ask-1", session: "eng-platform-asks0001", header: "Scope", question: "Merge it?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false },
 };
 
-const openSeats = async (page: Page, phone: boolean) => {
-  if (phone) await page.getByRole("button", { name: /Seats, starting a seat, hosts and settings/ }).click();
+// A Done card on the overview carries Close as an icon. A sidebar row has none.
+const overview = async (bed: import("../harness.ts").Bed) => {
+  await bed.page.goto("/");
+  await bed.page.getByRole("tab", { name: /this Mac/ }).click();
+  await expect(bed.page.getByRole("heading", { name: "Seats", level: 1 })).toBeVisible();
 };
+const card = (page: Page, name: string) => page.locator("li.row").filter({ hasText: name });
 const closeButtons = (page: Page) => page.getByRole("button", { name: /^Close [A-Z][a-z]+-Ox$/ });
 
 test.describe("close a fully idle seat", () => {
   test.use({ mockOptions: { sessions: SESSIONS } });
 
   test("Close shows on the seats that are fully idle and no others", async ({ bed }, info) => {
-    await bed.openSeat(SEATS.imp);
+    await overview(bed);
     bed.mock.push(ask);
-    await openSeats(bed.page, kindOf(info) === "phone");
-    await expect(bed.page.getByRole("tab", { name: /Asks-Ox/ }).first()).toBeVisible();
-    await expect(closeButtons(bed.page).filter({ hasText: "Close" })).toHaveCount(3);
+    await expect(card(bed.page, "Asks-Ox")).toBeVisible();
+    await expect(closeButtons(bed.page)).toHaveCount(3);
     for (const name of ["Calm-Ox", "Draft-Ox", "Push-Ox"]) await expect(bed.page.getByRole("button", { name: `Close ${name}` })).toBeVisible();
     for (const name of ["Busy-Ox", "Ci-Ox", "Silent-Ox", "Queued-Ox", "Asks-Ox"]) await expect(bed.page.getByRole("button", { name: `Close ${name}` }), `${name} is not fully idle`).toHaveCount(0);
     await bed.step("rows", { compare: false });
   });
 
   test("a tap asks first, Keep leaves the seat, Close it ends it by name and ref and says how to bring it back", async ({ bed }, info) => {
-    await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
+    await overview(bed);
     await bed.page.getByRole("button", { name: "Close Calm-Ox" }).click();
     await expect(bed.page.getByRole("group", { name: "Close Calm-Ox?" })).toBeVisible();
     expect(bed.mock.closes, "one tap closes nothing").toEqual([]);
@@ -69,38 +71,35 @@ test.describe("close a fully idle seat", () => {
     await bed.page.getByRole("button", { name: "Close Calm-Ox" }).click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
-    await expect(bed.page.getByRole("tab", { name: /Calm-Ox/ })).toHaveCount(0);
+    await expect(card(bed.page, "Calm-Ox")).toHaveCount(0);
     await expect(bed.page.getByRole("status").filter({ hasText: /Closed Calm-Ox\. Reopen it to pick its conversation up again, or start Platform Engineer fresh from Start\./ })).toBeVisible();
     await bed.step("closed", { compare: false });
   });
 
   test("the daemon's refusal is said and the seat stays", async ({ bed }, info) => {
-    await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
+    await overview(bed);
     await bed.page.getByRole("button", { name: "Close Draft-Ox" }).click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect(bed.page.getByRole("status").filter({ hasText: /Not closed\. Draft-Ox holds the operator's unsent draft/ })).toBeVisible();
-    await expect(bed.page.getByRole("tab", { name: /Draft-Ox/ }).first()).toBeVisible();
+    await expect(card(bed.page, "Draft-Ox")).toBeVisible();
     await bed.step("refused", { compare: false });
   });
 
   test("commits on no remote are said first, and Close anyway is the person's second decision", async ({ bed }, info) => {
-    await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
+    await overview(bed);
     await bed.page.getByRole("button", { name: "Close Push-Ox" }).click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await expect(bed.page.getByRole("status").filter({ hasText: /Not closed\. Push-Ox holds commits on no remote\./ })).toBeVisible();
     expect(bed.mock.forced, "the first close was not forced").toEqual([]);
-    await expect(bed.page.getByRole("tab", { name: /Push-Ox/ }).first()).toBeVisible();
+    await expect(card(bed.page, "Push-Ox")).toBeVisible();
     await bed.step("unpushed", { compare: false });
     await bed.page.getByRole("button", { name: "Close anyway" }).click();
     await expect.poll(() => bed.mock.forced).toEqual(["eng-platform-push0001@push0001"]);
-    await expect(bed.page.getByRole("tab", { name: /Push-Ox/ })).toHaveCount(0);
+    await expect(card(bed.page, "Push-Ox")).toHaveCount(0);
   });
 
   test("Reopen brings the closed seat back under a fresh name and opens it", async ({ bed }, info) => {
-    await bed.openSeat(SEATS.imp);
-    await openSeats(bed.page, kindOf(info) === "phone");
+    await overview(bed);
     await bed.page.getByRole("button", { name: "Close Calm-Ox" }).click();
     await bed.page.getByRole("button", { name: "Close it" }).click();
     await bed.page.getByRole("button", { name: "Reopen" }).click();

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "../components/Icon.svelte";
+  import { tip } from "../lib/tip";
   import { onMount, tick, untrack } from "svelte";
   import Creature from "../components/Creature.svelte";
   import Vine, { vineWaits } from "../components/Vine.svelte";
@@ -697,7 +699,7 @@
           {#if app.inputNotice}
             <p class="input-notice" role="alert">
               <span>{app.inputNotice}</span>
-              <button type="button" onclick={() => (app.inputNotice = "")}>Dismiss</button>
+              <button type="button" aria-label="Dismiss" use:tip={"Dismiss"} onclick={() => (app.inputNotice = "")}><Icon name="close" /></button>
             </p>
           {/if}
           <Composer
@@ -768,7 +770,7 @@
   .fallback { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--warn-line); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .screen[data-link="reconnecting"] :global(.xterm) { filter: grayscale(1); opacity: 0.7; }
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
-  .input-notice button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
+  .input-notice button { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
   .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */

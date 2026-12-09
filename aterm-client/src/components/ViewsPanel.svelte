@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
   import PagesList from "./PagesList.svelte";
@@ -39,7 +41,7 @@
           {#if dockedRow}<p class="from">{fromText(dockedRow)}</p>{/if}
         </div>
         {#if docked}<button type="button" onclick={() => openPage(docked.id)} aria-label={`Open ${dockedRow?.title ?? "the page"} full size`}>Open full</button>{/if}
-        <button type="button" onclick={() => (dockedId = null)} aria-label="Put the page away">Close</button>
+        <button type="button" class="icon-button outlined" onclick={() => (dockedId = null)} aria-label="Put the page away" use:tip={"Put the page away"}><Icon name="close" /></button>
       </header>
       {#if !docked}
         <p class="empty" role="status">The seat closed this page, so there is nothing left to show.</p>
@@ -77,7 +79,7 @@
   .docked .who { flex: 1; min-width: 0; }
   .docked h3 { margin: 0; font: 600 15px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .docked .from { margin: 0; font-size: 12px; color: var(--muted); }
-  .docked button { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
+  .docked button:not(.icon-button) { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   .docked button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .empty { margin: 0; color: var(--muted); font-size: 13px; }

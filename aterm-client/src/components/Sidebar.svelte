@@ -2,12 +2,12 @@
   import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { canopy, coil } from "../lib/theme.svelte";
-  import CloseSeat from "./CloseSeat.svelte";
   import DuplicateSeat from "./DuplicateSeat.svelte";
   import Origin from "./Origin.svelte";
-  import PinSeat from "./PinSeat.svelte";
+  import Icon from "./Icon.svelte";
   import Creature from "./Creature.svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
+  import CloseNote from "./CloseNote.svelte";
   import ConfigurationLink from "./ConfigurationLink.svelte";
   import SettingsLink from "./SettingsLink.svelte";
   import FeedbackEntry from "./FeedbackEntry.svelte";
@@ -15,8 +15,9 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, duplicable, startRoles, askLineFor, asksShownOn, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
+  import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
   import { stateWithAge } from "../lib/age";
@@ -222,14 +223,15 @@
   {@const code = sessionCode(session)}
   {@const asking = askLineFor(session.id)}
   {@const stop = group.some((each) => each.id === app.selectedSession) ? selected : session === group[0]}
-  <div class="seat-row" class:stacked={narrow} role="presentation">
-  <div class="seat-top" role="presentation">
+  {@const pinned = pinnedNow(session)}
+  <!-- Pin and Close live inside the seat, so a row is the way in, plus Duplicate (COI-4050). -->
+  <div class="seat-row" class:acts={duplicable(session)} role="presentation">
   <button
     role="tab"
     id={`tab-session-${session.id}`}
     aria-selected={selected}
     aria-controls="main-panel"
-    aria-label={sessionLabel(session, role, [stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
+    aria-label={sessionLabel(session, role, [pinned ? "pinned" : "", stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
     tabindex={stop ? 0 : -1}
     class="tab seat"
     data-state={session.state}
@@ -247,6 +249,7 @@
     <span class="avatar">
       <Creature role={role.slug} color={role.color} size={36} />
       {#if session.degraded.length}<span class="warn-badge" aria-hidden="true">!</span>{/if}
+      {#if pinned}<span class="pin-badge" aria-hidden="true"><Icon name="pin" filled size={12} /></span>{/if}
     </span>
     <span class="text">
       <span class="name-row">
@@ -270,12 +273,7 @@
     </span>
     {#if session.starting}<span class="row-vine"><Vine seed={spotSeed(5)} shape="rule" sides="end" reach={8} growing counted={false} /></span>{/if}
   </button>
-  <span class="row-actions" class:stack={!narrow}>
-    <DuplicateSeat {session} />
-    <PinSeat {session} />
-  </span>
-  </div>
-  <CloseSeat {session} needsKai={needs.has(session.id)} where="row" compact={narrow} />
+  <DuplicateSeat {session} />
   </div>
 {/snippet}
 
@@ -304,14 +302,7 @@
 
 {#snippet runningGroup()}
   <h2 id="sessions-label" title={pageHint}>Running <span class="count">{live.running.length}</span></h2>
-  {#if app.closeNote}
-    <p class="waiting" role="status">{app.closeNote}</p>
-    <div class="note-actions">
-      {#if app.closeAction?.kind === "force"}<button type="button" class="danger" onclick={closeAnyway}>Close anyway</button>{/if}
-      {#if app.closeAction?.kind === "reopen"}<button type="button" onclick={reopenClosed}>Reopen</button>{/if}
-      <button type="button" onclick={dismissCloseNote}>{app.closeAction?.kind === "force" ? "Keep" : "Dismiss"}</button>
-    </div>
-  {/if}
+  <CloseNote />
   {#if hiddenCount}
     <p class="waiting" role="status">{hiddenCount} {hiddenCount === 1 ? "seat is" : "seats are"} hidden.</p>
     <div class="note-actions"><button type="button" onclick={showAllRoles}>Show them</button></div>
@@ -343,8 +334,8 @@
       {#each app.deadSeats as seat (`${seat.name}@${seat.ref}`)}
         <li>
           <span class="text"><span class="name">{seat.identity}</span><span class="detail">{deadDetail(app.roles.find((role) => role.slug === seat.role)?.displayName ?? seat.role, seat.endedAt, now)}</span></span>
-          {#if canReopen}<button type="button" aria-label={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}>Reopen</button>{/if}
-          {#if canDismiss}<button type="button" aria-label={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "sessions-label")}>Close</button>{/if}
+          {#if canReopen}<button type="button" class="icon-button" aria-label={`Reopen ${seat.identity}`} use:tip={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}><Icon name="reopen" /></button>{/if}
+          {#if canDismiss}<button type="button" class="icon-button" aria-label={`Close ${seat.identity}, off the Dead list`} use:tip={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "sessions-label")}><Icon name="close" /></button>{/if}
         </li>
       {/each}
     </ul>
@@ -483,22 +474,16 @@
   @media (prefers-reduced-motion: reduce) { .fold-toggle .chevron { transition: none; } }
   .note-actions { display: flex; gap: 8px; margin: 4px 10px 8px; }
   .note-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  .note-actions .danger { border-color: var(--danger); color: var(--danger-text); }
   .dead { list-style: none; margin: 0 0 8px; padding: 0; }
-  .dead li { display: flex; align-items: center; gap: 8px; margin: 0 10px; min-height: 44px; }
+  .dead li { display: flex; align-items: center; margin: 0 0 6px; min-height: 52px; padding: 0 4px 0 10px; border: 1px dashed var(--line); border-radius: 8px; }
   .dead .text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .dead .name { color: var(--text); font: 600 14px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dead .detail { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dead button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); flex: none; }
-  .seat-row { display: flex; align-items: center; gap: 6px; }
-  .seat-top { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; }
-  .seat-top .tab { flex: 1; min-width: 0; width: auto; }
-  /* Two 44px targets would take a second column off the name (COI-3562), so a wide row stacks them. */
-  .row-actions { flex: none; display: flex; gap: 2px; }
-  .row-actions.stack { flex-direction: column; justify-content: center; }
-  /* Beside a 320px row the button leaves no room for the name, so it goes under. */
-  .seat-row.stacked { flex: none; flex-direction: column; align-items: stretch; gap: 4px; }
-  .seat-row.stacked .seat-top { flex: none; }
+  /* The action is a sibling of the tab, since a button cannot hold a button, and sits inside the row's own box. */
+  .seat-row { position: relative; display: flex; align-items: stretch; }
+  .seat-row .tab { flex: 1; min-width: 0; width: auto; }
+  .seat-row.acts .tab { padding-right: 52px; }
+  .seat-row > :global(.duplicate) { position: absolute; right: 4px; top: calc(50% - 22px); }
   .tab:has(.row-vine) { position: relative; }
   .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
   .bar-edge { position: absolute; left: 0; right: 0; bottom: -1px; }
@@ -559,6 +544,10 @@
   .activity[data-stale="true"] .line { color: var(--muted); }
   .degraded { font-size: 12px; color: var(--warn-text); }
   .degraded::before { content: "! "; font-weight: 700; color: var(--warn); }
+  .pin-badge {
+    position: absolute; top: -5px; left: -5px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 9px; background: var(--ground); color: var(--brand); box-shadow: 0 0 0 1px var(--control-line);
+  }
   .warn-badge {
     position: absolute; bottom: -4px; right: -4px; z-index: 2; width: 16px; height: 16px;
     border-radius: 8px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);

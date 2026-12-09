@@ -1,7 +1,7 @@
 // COI-3917: the daemon holds the pins, so a pin set on one client shows on another,
 // an unpin clears both, and a device's own pins move to the daemon once.
 import type { Browser, Page } from "@playwright/test";
-import { expect, kindOf, listedSeats, loadFonts, SEATS, test } from "../harness.ts";
+import { expect, kindOf, listedSeats, loadFonts, openSidebar, SEATS, seatEntry, test } from "../harness.ts";
 
 test.use({ mockOptions: { pins: true } });
 test.beforeEach(({}, info) => test.skip(kindOf(info) === "landscape", "landscape is its own journey"));
@@ -17,6 +17,13 @@ async function client(page: Page): Promise<Page> {
   return page;
 }
 
+// A pin is set from inside a seat: open it, and its sidebar holds the toggle (COI-4050).
+async function pinOf(page: Page, who: string) {
+  await seatEntry(page, new RegExp(who)).first().click();
+  await openSidebar(page);
+  return page.locator("aside.panel").getByRole("button", { name: "Pin to the top" });
+}
+
 // A second device: its own storage, a desktop's size, so its side list carries Pin.
 async function desktop(browser: Browser, url: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL: url });
@@ -26,7 +33,7 @@ async function desktop(browser: Browser, url: string): Promise<Page> {
 test("a pin set on one client shows in the other's Pinned section, and an unpin clears both", async ({ page, mock, browser }) => {
   const here = await client(page);
   const there = await desktop(browser, mock.url);
-  const pin = there.locator(".seat-row").filter({ hasText: SEATS.griffin.name }).getByRole("button", { name: "Pin to the top" });
+  const pin = await pinOf(there, SEATS.griffin.name);
   await pin.click();
   await expect.poll(() => mock.pinsNow().pinned).toEqual([SEATS.griffin.id]);
   await expect(pinnedRows(here), "the other client's Pinned section").toHaveCount(1);
@@ -42,8 +49,9 @@ test("a pin set on one client shows in the other's Pinned section, and an unpin 
 test("a device's own pins move to the daemon once, and the daemon's choice wins", async ({ page, mock, browser }) => {
   const there = await desktop(browser, mock.url);
   // The daemon already holds an unpin for Griffin-Goose, set on another device.
-  await there.locator(".seat-row").filter({ hasText: SEATS.griffin.name }).getByRole("button", { name: "Pin to the top" }).click();
-  await there.locator(".seat-row").filter({ hasText: SEATS.griffin.name }).getByRole("button", { name: "Pin to the top" }).click();
+  const griffin = await pinOf(there, SEATS.griffin.name);
+  await griffin.click();
+  await griffin.click();
   await expect.poll(() => mock.pinsNow().unpinned).toEqual([SEATS.griffin.id]);
   await page.addInitScript(([beetle, griffin]) => {
     if (localStorage.getItem("aterm.pins-merged.v1") === null) localStorage.setItem("aterm.pins.v1", JSON.stringify({ pinned: [beetle, griffin], unpinned: [] }));
@@ -52,10 +60,10 @@ test("a device's own pins move to the daemon once, and the daemon's choice wins"
   await expect.poll(() => mock.pinsNow()).toEqual({ pinned: [SEATS.beetle.id], unpinned: [SEATS.griffin.id] });
   await expect(pinnedRows(here)).toHaveCount(1);
   await expect(pinnedRows(here)).toContainText(SEATS.beetle.name);
-  await expect(pinnedRows(there)).toContainText(SEATS.beetle.name);
+  await expect.poll(() => listedSeats(there).then((ids) => ids[0]), "the other client's list leads with it").toBe(SEATS.beetle.id);
   await expect.poll(() => here.evaluate(() => JSON.parse(localStorage.getItem("aterm.pins-merged.v1") ?? "[]").length), "the merge is remembered").toBe(1);
   // Unpinned elsewhere, it stays so after a reload: the local copy is not read again.
-  await there.locator(".seat-row").filter({ hasText: SEATS.beetle.name }).getByRole("button", { name: "Pin to the top" }).click();
+  await (await pinOf(there, SEATS.beetle.name)).click();
   await expect(pinnedRows(here)).toHaveCount(0);
   await here.reload();
   await expect(overview(here)).toBeVisible();
@@ -66,8 +74,8 @@ test("a device's own pins move to the daemon once, and the daemon's choice wins"
 
 test("a locked device cannot pin, says why, and the pin goes back", async ({ mock, browser }) => {
   const there = await desktop(browser, mock.url);
+  const pin = await pinOf(there, SEATS.griffin.name);
   mock.lockAll();
-  const pin = there.locator(".seat-row").filter({ hasText: SEATS.griffin.name }).getByRole("button", { name: "Pin to the top" });
   await pin.click();
   // Once in the read-only banner, and once more as the pin's own refusal.
   await expect(there.getByText(/This device is locked/), "the refusal is said").toHaveCount(2);

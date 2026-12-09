@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { app, dismissPage, sessionById, showPage } from "../lib/app.svelte";
   import { clearLinkNotice, linkNotice, openLink } from "../lib/link-notice.svelte";
   import { inApp, isArtifactUrl } from "../lib/open-external";
@@ -26,7 +28,7 @@
   {#if linkNotice.text}
     <section class="card failed" aria-label="A link did not open">
       <p class="who" role="alert">{linkNotice.text}</p>
-      <div class="actions"><button type="button" class="button" onclick={clearLinkNotice}>Close</button></div>
+      <div class="actions end"><button type="button" class="button square" aria-label="Close" use:tip={"Close"} onclick={clearLinkNotice}><Icon name="close" /></button></div>
     </section>
   {/if}
   {#if page}
@@ -54,6 +56,8 @@
   .url { margin: 0; font: 13px/1.4 var(--font-mono); color: var(--text-soft); overflow-wrap: anywhere; }
   .actions { display: flex; gap: 8px; margin-top: 4px; }
   .actions :global(.button) { min-height: 44px; flex: 1; justify-content: center; }
+  .actions.end { justify-content: flex-end; }
+  .actions.end :global(.button) { flex: none; }
   @media (max-width: 720px) {
     .region { top: calc(var(--top-clear) + 64px); left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); width: auto; align-items: center; }
   }

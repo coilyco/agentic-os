@@ -1,17 +1,19 @@
 // COI-3346: anyone can pin a seat. Pinned seats lead the list, the pin outlives a reload,
 // and a role the roster marks pinned by default starts that way until a person unpins it.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, screen, SEATS, startBed, until, within, type Bed, type Seat } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
 
 const first = () => bed.listed()[0];
-const pinOf = (identity: string) =>
-  until(() => {
-    const row = [...document.querySelectorAll<HTMLElement>(".seat-row")].find((each) => each.textContent?.includes(identity));
-    return row && within(row).queryByRole("button", { name: "Pin to the top" });
-  }, `the pin on ${identity}'s row`);
+// A row is only the way into a seat, so a pin is set from inside it (COI-4050).
+const pinIn = async (seat: Seat) => {
+  await bed.switchSeat(seat);
+  const panel = await bed.sidebar();
+  return until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), `the pin in ${seat.name}'s sidebar`);
+};
+const rowOf = (identity: string) => [...document.querySelectorAll<HTMLElement>(".seat-row")].find((each) => each.textContent?.includes(identity));
 // A reload rests on the seat overview, so the list is already on screen.
 const reload = async () => {
   await bed.reload();
@@ -25,33 +27,40 @@ async function start(options: Parameters<typeof startBed>[0] = {}) {
 
 it.each(["desktop", "phone"] as const)("leads the list with a pinned seat, after a reload too, on a %s", async (device) => {
   await start({ device });
-  await bed.openList();
-  await expect.poll(first, { message: "roster order before any pin" }).toBe(SEATS.beetle.id);
-  const pin = await pinOf("Griffin-Goose");
+  const pin = await pinIn(SEATS.griffin);
   expect(pin.getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(pin);
-  await expect.poll(first).toBe(SEATS.griffin.id);
-  expect((await pinOf("Griffin-Goose")).getAttribute("aria-pressed")).toBe("true");
+  await expect.poll(() => pin.getAttribute("aria-pressed")).toBe("true");
+  await bed.openList();
+  await expect.poll(first, { message: "a pinned seat leads, ahead of the roster order" }).toBe(SEATS.griffin.id);
   await reload();
   await expect.poll(first).toBe(SEATS.griffin.id);
 });
 
-it("pins and unpins the open seat from its sidebar", async () => {
+it("pins and unpins the open seat from its sidebar, and its row says pinned", async () => {
   await start();
   const panel = await bed.sidebar();
   const own = () => within(panel).getByRole("button", { name: "Pin to the top" });
   fireEvent.click(own());
   await expect.poll(() => own().getAttribute("aria-pressed")).toBe("true");
+  await expect.poll(first).toBe(SEATS.imp.id);
+  await until(() => /pinned/.test(within(rowOf("Imp-Dragonfly")!).getByRole("tab").getAttribute("aria-label") ?? ""), "the row saying pinned");
   fireEvent.click(own());
   await expect.poll(() => own().getAttribute("aria-pressed")).toBe("false");
-  fireEvent.click(await pinOf("Imp-Dragonfly"));
-  await expect.poll(first).toBe(SEATS.imp.id);
+});
+
+it.each(["desktop", "phone"] as const)("keeps pin and Close off a sidebar row, on a %s", async (device) => {
+  await start({ device });
+  await bed.openList();
+  const row = await until(() => rowOf("Griffin-Goose"), "Griffin-Goose's row");
+  expect(within(row).queryByRole("button", { name: "Pin to the top" })).toBeNull();
+  expect(within(row).queryByRole("button", { name: /^Close / })).toBeNull();
 });
 
 it("starts a role pinned by default, and unpinning it sticks", async () => {
   await start({ pinnedRoles: ["prod-director"] });
   await expect.poll(first, { message: "the coordinator is pinned with no tap" }).toBe(SEATS.griffin.id);
-  const pin = await pinOf("Griffin-Goose");
+  const pin = await pinIn(SEATS.griffin);
   expect(pin.getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(pin);
   await expect.poll(first).toBe(SEATS.beetle.id);

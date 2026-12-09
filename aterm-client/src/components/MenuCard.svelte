@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { MENU_KEYS, type ScreenMenu } from "../lib/screen-menu";
 
   let { menu, identity, onkey, locked = false, lockedLabel = "Read only" }: {
@@ -27,10 +29,10 @@
     {/if}
   </div>
   <div class="actions">
-    <button class="button" type="button" disabled={locked} aria-label="Highlight the row above" onclick={() => onkey(MENU_KEYS.up)}>Up</button>
-    <button class="button" type="button" disabled={locked} aria-label="Highlight the row below" onclick={() => onkey(MENU_KEYS.down)}>Down</button>
+    <button class="button square" type="button" disabled={locked} aria-label="Highlight the row above" use:tip={"Highlight the row above"} onclick={() => onkey(MENU_KEYS.up)}><Icon name="up" /></button>
+    <button class="button square" type="button" disabled={locked} aria-label="Highlight the row below" use:tip={"Highlight the row below"} onclick={() => onkey(MENU_KEYS.down)}><Icon name="down" /></button>
     <button class="button primary" type="button" disabled={locked || !menu.selected} onclick={() => onkey(MENU_KEYS.open)}>{resume ? "Resume" : "Open"}</button>
-    <button class="button" type="button" disabled={locked} onclick={() => onkey(MENU_KEYS.close)}>Close</button>
+    <button class="button square" type="button" disabled={locked} aria-label="Close" use:tip={"Close"} onclick={() => onkey(MENU_KEYS.close)}><Icon name="close" /></button>
   </div>
 </section>
 
@@ -43,7 +45,8 @@
   .selected { margin: 0; font: 14px var(--font-mono); overflow-wrap: anywhere; }
   .label { font: 12px var(--font-body); color: var(--text-soft); margin-right: 6px; }
   .detail { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-  .actions { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 16px 14px; }
+  .actions { flex: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; padding: 0 16px 14px; }
+  .button.primary { justify-content: center; }
   .button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.5; cursor: default; }
   @media (max-width: 480px) {
