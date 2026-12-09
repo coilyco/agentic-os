@@ -503,6 +503,11 @@
     dismissedAt = null;
   }
 
+  // Escape and Android's Back both put the list away until the next keystroke.
+  function closeList(): void {
+    if (token) dismissedAt = token.start;
+  }
+
   async function pick(chosen: Session): Promise<void> {
     if (!mention) return;
     const next = insertMention(text, mention, chosen.id);
@@ -623,7 +628,7 @@
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        dismissedAt = token.start;
+        closeList();
         return;
       }
     }
@@ -735,7 +740,7 @@
   <div class="field" data-working={ringing}>
     <BangHint id="composer-bang" text={bang} />
     {#if open && !mention}
-      <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Emoji">
+      <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Emoji" use:backCloses={closeList}>
         {#each emojis as match, index (match.emoji)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li
@@ -752,7 +757,7 @@
         {/each}
       </ul>
     {:else if open}
-      <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Live sessions">
+      <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Live sessions" use:backCloses={closeList}>
         {#each matches as match, index (match.id)}
           <!-- The textarea keeps focus and the keyboard drives the list, so the options take no key events. -->
           <!-- svelte-ignore a11y_click_events_have_key_events -->

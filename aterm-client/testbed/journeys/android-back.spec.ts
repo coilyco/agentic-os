@@ -98,6 +98,22 @@ test("Back closes the seat menu, then Settings returns to the seat under it", as
   await atTheTop(bed);
 });
 
+test("Back closes the composer's suggestion list, mention or emoji, and keeps the draft", async ({ bed }) => {
+  await androidApp(bed.page);
+  await bed.openSeat(SEATS.imp);
+  const field = bed.page.locator("#composer-input");
+  for (const [draft, name] of [["ask @", "Live sessions"], ["done :spark", "Emoji"]] as const) {
+    await field.fill(draft);
+    await expect(bed.page.getByRole("listbox", { name })).toBeVisible();
+    await back(bed.page);
+    await expect(bed.page.getByRole("listbox", { name })).toHaveCount(0);
+    await expect(field).toHaveValue(draft);
+    await expect(bed.page.locator(".xterm-rows").first()).toBeVisible();
+  }
+  await back(bed.page);
+  await atTheTop(bed);
+});
+
 test("an approval over a seat is put off by Back, and nothing is answered", async ({ bed, mock }) => {
   await androidApp(bed.page);
   await bed.openSeat(SEATS.imp);
