@@ -4,7 +4,7 @@ Android's Back, by gesture or button, goes up exactly one level, and only the to
 
 ## What one level is
 
-1. The newest overlay: a menu, sheet, dialog, reader, find bar or inline confirm. An approval reads Back as **Not now**.
+1. The newest overlay: a menu, sheet, dialog, reader, find bar, suggestion list or inline confirm. An approval reads Back as **Not now**.
 2. With none up, the view: the logo screen, Settings and Configuration close, then a seat or a start panel goes to Seats.
 3. At Seats the app holds nothing, and Android leaves the app as it does for any other.
 
