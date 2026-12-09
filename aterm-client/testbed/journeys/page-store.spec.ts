@@ -31,7 +31,7 @@ test.describe("on a durable host", () => {
     const doc = (await frame.getAttribute("srcdoc")) ?? "";
     expect(doc.indexOf("Content-Security-Policy"), "the policy is pinned first").toBeLessThan(doc.indexOf("window.treehouse"));
     await expect(live(bed).getByText(`page ${ID}`), "window.treehouse names its own page").toBeVisible();
-    await expect(reader(bed).getByRole("button").first()).toHaveText("Back");
+    await expect(reader(bed).getByRole("button").first()).toHaveAccessibleName("Back");
     await expect(reader(bed).getByText("Open on claude.ai")).toHaveCount(0);
     await expect(reader(bed)).toContainText("Answers on this page are kept on its machine");
     await bed.step("hosted-reader", { compare: false });

@@ -797,7 +797,9 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "pins") takePins(host.id, connection, event.pins);
     else if (event.type === "pins_merge_refused") merging = false;
     else if (event.type === "pin_refused") {
-      app.notice = event.text;
+      // A seat pins from inside itself, so the refusal is said there when one is open.
+      if (app.selectedSession) app.inputNotice = event.text;
+      else app.notice = event.text;
       if (daemonPins) app.pins = daemonPins;
     }
     else if (event.type === "ask") app.asks[event.ask.id] = event.ask;

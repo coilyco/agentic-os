@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { onMount } from "svelte";
   import { app, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
   import { detectCue, SETTLE_MS } from "../lib/attention";
@@ -139,9 +141,7 @@
     >
       <button type="button" class="open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
       <span class="text">{toast.text}</span>
-      <button type="button" class="dismiss" aria-label="Dismiss" onclick={hide}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-      </button>
+      <button type="button" class="dismiss" aria-label="Dismiss" use:tip={"Dismiss"} onclick={hide}><Icon name="close" /></button>
     </div>
   {/if}
 </div>
@@ -155,7 +155,6 @@
   .open { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); flex: none; }
   .text { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
   .dismiss { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 8px; background: none; color: var(--muted); }
-  .dismiss svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
   .open:focus-visible, .dismiss:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>

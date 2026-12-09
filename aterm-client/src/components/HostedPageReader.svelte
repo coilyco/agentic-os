@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { app, closeHostedPage, openHostedPage } from "../lib/app.svelte";
@@ -56,7 +58,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="reader" use:backCloses={closeHostedPage} role="dialog" aria-modal="true" aria-labelledby="hosted-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
-      <button type="button" class="button primary" bind:this={back} onclick={closeHostedPage}>Back</button>
+      <button type="button" class="button primary square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closeHostedPage}><Icon name="back" /></button>
       <h2 id="hosted-title">{open.title}</h2>
       <button type="button" class="button primary" onclick={() => openHostedPage(open.page, { fresh: true })} disabled={reloading}>{reloading ? "Reloading" : "Reload"}</button>
     </header>

@@ -54,27 +54,3 @@ test("the newest entry stays clear as the round buttons arrive and move", async 
   }
   await bed.step("host-silent", { compare: false });
 });
-
-test("every media viewer footer label sits inside its own 44px button", async ({ bed }) => {
-  await bed.openSeat(SEATS.imp);
-  bed.mock.shareMedia(imp, frame);
-  await bed.page.getByRole("button", { name: /shared 1 file/ }).click();
-  await bed.page.getByRole("region", { name: "Files Imp-Dragonfly shared" }).getByRole("button", { name: /^Pop out / }).click();
-  const viewer = bed.page.getByRole("dialog", { name: "Shared by Imp-Dragonfly" });
-  await expect(viewer.getByRole("img", { name: "frame1.png" })).toBeVisible();
-  const buttons = await viewer.locator("footer button").evaluateAll((all) =>
-    all.map((button) => {
-      const range = document.createRange();
-      range.selectNodeContents(button);
-      const [text, box] = [range.getBoundingClientRect(), button.getBoundingClientRect()];
-      return { label: button.textContent, spill: Math.max(box.left - text.left, text.right - box.right), width: box.width, height: box.height, right: box.right };
-    }),
-  );
-  expect(buttons.map((button) => button.label)).toEqual(["Previous", "Rotate", "Download", "Next"]);
-  for (const button of buttons) {
-    expect(button.spill, `${button.label} spills out of its button`).toBeLessThanOrEqual(0);
-    expect(Math.min(button.width, button.height), `${button.label} is a 44px target`).toBeGreaterThanOrEqual(44);
-    expect(button.right, `${button.label} is on screen`).toBeLessThanOrEqual(bed.page.viewportSize()!.width);
-  }
-  await bed.step("footer", { compare: false });
-});

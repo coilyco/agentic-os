@@ -160,6 +160,18 @@ button { cursor: pointer; }
   display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
 }
 .button.primary { border: none; background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+.button.square { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; }
+.icon-button {
+  flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-soft);
+}
+.icon-button.outlined { border-color: var(--control-line); }
+.icon-button:hover:not(:disabled), .icon-button:focus-visible { border-color: var(--control-line); color: var(--text); }
+.icon-button:disabled { opacity: 0.45; cursor: default; }
+.tip {
+  position: fixed; z-index: 3000; width: max-content; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 6px;
+  background: var(--text); color: var(--ground); font: 600 12px/1.4 var(--font-body); pointer-events: none;
+}
 .mono { font-family: var(--font-mono); }
 
 @media (prefers-reduced-motion: reduce) {
