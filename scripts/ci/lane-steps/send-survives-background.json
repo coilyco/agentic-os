@@ -1,0 +1,330 @@
+{
+ "name": "10 sends land, 3 with the app sent to the background right after Send (COI-4409)",
+ "start": "seat",
+ "steps": [
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 01"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 01') === true",
+     "message": "the seat's screen shows 'lane send 01'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 01' did not come back into the composer"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 02"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 02') === true",
+     "message": "the seat's screen shows 'lane send 02'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 02' did not come back into the composer"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 03"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "adb",
+   "args": [
+    "shell",
+    "input",
+    "keyevent",
+    "KEYCODE_HOME"
+   ]
+  },
+  {
+   "op": "sleep",
+   "seconds": 4
+  },
+  {
+   "op": "launch"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 03') === true",
+     "message": "the seat's screen shows 'lane send 03'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 03' did not come back into the composer"
+  },
+  {
+   "op": "shot",
+   "name": "after-background-03"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 04"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 04') === true",
+     "message": "the seat's screen shows 'lane send 04'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 04' did not come back into the composer"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 05"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 05') === true",
+     "message": "the seat's screen shows 'lane send 05'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 05' did not come back into the composer"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 06"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "adb",
+   "args": [
+    "shell",
+    "input",
+    "keyevent",
+    "KEYCODE_HOME"
+   ]
+  },
+  {
+   "op": "sleep",
+   "seconds": 4
+  },
+  {
+   "op": "launch"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 06') === true",
+     "message": "the seat's screen shows 'lane send 06'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 06' did not come back into the composer"
+  },
+  {
+   "op": "shot",
+   "name": "after-background-06"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 07"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 07') === true",
+     "message": "the seat's screen shows 'lane send 07'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 07' did not come back into the composer"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 08"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 08') === true",
+     "message": "the seat's screen shows 'lane send 08'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 08' did not come back into the composer"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 09"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "adb",
+   "args": [
+    "shell",
+    "input",
+    "keyevent",
+    "KEYCODE_HOME"
+   ]
+  },
+  {
+   "op": "sleep",
+   "seconds": 4
+  },
+  {
+   "op": "launch"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 09') === true",
+     "message": "the seat's screen shows 'lane send 09'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 09' did not come back into the composer"
+  },
+  {
+   "op": "shot",
+   "name": "after-background-09"
+  },
+  {
+   "op": "fill",
+   "selector": "#composer-input",
+   "text": "lane send 10"
+  },
+  {
+   "op": "tap",
+   "selector": "form.composer button.primary"
+  },
+  {
+   "op": "retry",
+   "times": 20,
+   "every": 1,
+   "steps": [
+    {
+     "op": "assert",
+     "js": "document.querySelector('.xterm-rows')?.textContent.includes('lane send 10') === true",
+     "message": "the seat's screen shows 'lane send 10'"
+    }
+   ]
+  },
+  {
+   "op": "assert",
+   "js": "document.querySelector('#composer-input').value === ''",
+   "message": "'lane send 10' did not come back into the composer"
+  },
+  {
+   "op": "shot",
+   "name": "all-ten-landed"
+  }
+ ]
+}
