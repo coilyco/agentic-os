@@ -14,7 +14,7 @@
     <button type="button" class="button primary back" onclick={closeConfiguration}>Back</button>
     <h1 id="configuration-title">Roles</h1>
   </header>
-  <p class="lede">What each role is called on this host. You can read it here. Editing arrives once this host can store configuration.</p>
+  <p class="lede">What each role is called on this host, and what it runs on. You can read it here. Editing arrives once this host can store configuration.</p>
 
   <section class="group">
     {#if view.kind === "no-host"}
@@ -30,6 +30,7 @@
       </div>
     {:else}
       {#if view.stale}<p class="stale" role="status">This host is not answering. These roles are from the last time it did.</p>{/if}
+      {#if view.unreported}<p class="hint">This host runs an older Treehouse, so it does not say which model each role uses.</p>{/if}
       <ul>
         {#each view.rows as row (row.slug)}
           <li>
@@ -38,7 +39,7 @@
               <b>{row.name}</b>
               <span>{row.seat}</span>
               {#if row.pool.length}<small>Later seats: {row.pool.join(", ")}</small>{/if}
-              {#if row.clients.length}<small>Runs on: {row.clients.join(", ")}</small>{/if}
+              {#each row.runs as run (run)}<small>Runs on: {run}</small>{/each}
             </div>
           </li>
         {/each}

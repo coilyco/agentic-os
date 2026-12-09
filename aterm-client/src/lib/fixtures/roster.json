@@ -22,14 +22,18 @@
           "harness": "claude",
           "name": "Beetle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Beetle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -49,21 +53,27 @@
           "harness": "claude",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-opus-5-5",
+          "effort": "high"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         },
         {
           "key": "goose",
           "harness": "goose",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": ""
+          "tier": "",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -83,14 +93,18 @@
           "harness": "claude",
           "name": "Frog-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-opus-5-5",
+          "effort": "medium"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Frog-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -115,14 +129,18 @@
           "harness": "claude",
           "name": "Imp-Dragonfly",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Imp-Dragonfly",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -142,14 +160,18 @@
           "harness": "claude",
           "name": "Whale-Dragonfly",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-opus-5-5",
+          "effort": "medium"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Whale-Dragonfly",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -174,14 +196,18 @@
           "harness": "claude",
           "name": "Griffin-Goose",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-opus-5-5",
+          "effort": "high"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Griffin-Goose",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -201,14 +227,18 @@
           "harness": "claude",
           "name": "Panda-Goose",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-opus-5-5",
+          "effort": "medium"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Panda-Goose",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -228,21 +258,27 @@
           "harness": "claude",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         },
         {
           "key": "goose",
           "harness": "goose",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": ""
+          "tier": "",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -262,21 +298,27 @@
           "harness": "claude",
           "name": "Griffin-Goose",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         },
         {
           "key": "codex",
           "harness": "codex",
           "name": "Griffin-Goose",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "",
+          "effort": ""
         },
         {
           "key": "goose",
           "harness": "goose",
           "name": "Griffin-Goose",
           "pronouns": "",
-          "tier": ""
+          "tier": "",
+          "model": "chat/default",
+          "effort": ""
         }
       ]
     },
@@ -296,14 +338,18 @@
           "harness": "codex",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": "frontier"
+          "tier": "frontier",
+          "model": "gpt-6-sol",
+          "effort": ""
         },
         {
           "key": "goose",
           "harness": "goose",
           "name": "Turtle-Ox",
           "pronouns": "",
-          "tier": ""
+          "tier": "",
+          "model": "",
+          "effort": ""
         }
       ]
     },
@@ -323,7 +369,9 @@
           "harness": "opencode",
           "name": "Beetle-Ox",
           "pronouns": "",
-          "tier": ""
+          "tier": "",
+          "model": "agent-proxy/chat/default",
+          "effort": ""
         }
       ]
     }
