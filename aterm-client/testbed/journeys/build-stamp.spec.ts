@@ -4,8 +4,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, SEATS, seatEntry, test } from "../harness.ts";
 
-test.use({ buildStamp: true });
-
 async function stamped(page: Page, below: Locator): Promise<void> {
   const stamp = page.locator(".build-stamp");
   await expect(stamp).toHaveText("testbed // testbed // 2026-01-01 00:00Z");
