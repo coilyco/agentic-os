@@ -109,12 +109,14 @@
 
 {#if open && current}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div id={`${id}-menu`} class="menu" role="menu" aria-label="View" use:backCloses={() => hide()} bind:this={menu} onkeydown={key} style:left={`${place.left}px`} style:width={`${place.width}px`} style:top={place.top === undefined ? undefined : `${place.top}px`} style:bottom={place.bottom === undefined ? undefined : `${place.bottom}px`} style:max-height={`${place.room}px`}>
+  <div id={`${id}-menu`} class="menu" role="menu" aria-label="View" aria-describedby={viewChoice.levels ? undefined : `${id}-why`} use:backCloses={() => hide()} bind:this={menu} onkeydown={key} style:left={`${place.left}px`} style:width={`${place.width}px`} style:top={place.top === undefined ? undefined : `${place.top}px`} style:bottom={place.bottom === undefined ? undefined : `${place.bottom}px`} style:max-height={`${place.room}px`}>
+    <!-- Said once above the five, not under each level it rules out (COI-4039). -->
+    {#if !viewChoice.levels}<p class="why" id={`${id}-why`}>This host sends no transcript, so only its screen shows.</p>{/if}
     {#each CHOICES as each (each.choice)}
       {@const off = !viewChoice.levels && !each.choice.startsWith("raw")}
       <button type="button" role="menuitemradio" aria-checked={current === each.choice} disabled={off} tabindex={current === each.choice ? 0 : -1} onclick={() => choose(each.choice)}>
         <span class="name">{each.label}</span>
-        <span class="detail">{off ? "This host sends no transcript, so only its screen shows." : each.detail}</span>
+        <span class="detail">{each.detail}</span>
       </button>
     {/each}
   </div>
@@ -136,5 +138,6 @@
   [role="menuitemradio"][aria-checked="true"] { background: color-mix(in srgb, var(--brand) 22%, var(--surface)); box-shadow: inset 3px 0 0 var(--brand); }
   .name { font: 600 15px var(--font-body); }
   .detail { font-size: 13px; line-height: 1.35; color: var(--muted); }
+  .why { margin: 4px 8px 6px; font-size: 14px; color: var(--text-soft); }
   [role="menuitemradio"]:disabled { opacity: 0.55; cursor: not-allowed; }
 </style>

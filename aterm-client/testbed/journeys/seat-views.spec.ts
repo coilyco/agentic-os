@@ -56,7 +56,8 @@ test.describe("on a phone", () => {
         expect(box.height, `${name} is a 44px target`).toBeGreaterThanOrEqual(44);
         expect(box.x + box.width, `${name} stays inside the ${info.project.name} screen`).toBeLessThanOrEqual(width);
       }
-      // This host sends no transcript: the levels say why, and the raw views remain.
+      // No transcript here: one line says why, and the raw views remain (COI-4039).
+      await expect(picker.getByText("This host sends no transcript, so only its screen shows.")).toHaveCount(1);
       for (const i of [0, 1, 2]) await expect(radios.nth(i)).toBeDisabled();
       await expect(radios.nth(4), "the view on screen has the focus").toBeFocused();
       await bed.page.keyboard.press("ArrowDown");

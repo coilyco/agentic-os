@@ -9,7 +9,6 @@
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
-  import Origin from "../components/Origin.svelte";
   import SeatInfo from "../components/SeatInfo.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import SidebarToggle from "../components/SidebarToggle.svelte";
@@ -589,7 +588,6 @@
         </p>
       {/if}
     </div>
-    {#if !phone}<Origin origin={session.origin} />{/if}
     {#if !phone}
       <span class="role">{[role.displayName, session.seat, sessionCode(session)].filter(Boolean).join(" // ")}</span>
     {/if}
