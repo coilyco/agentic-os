@@ -19,4 +19,4 @@ History entries were not used: Chrome may skip one pushed without a tap, and ove
 
 ## Proof
 
-`testbed/journeys/android-back.spec.ts` fakes the shell. The emulator lane runs the real app with `scripts/ci/lane-steps/android-back.json`, with gesture and 3-button navigation. Neither is Kai's phone.
+`src/journeys/android-back.dom.test.ts` fakes the shell. The emulator lane runs the real app with `scripts/ci/lane-steps/android-back.json`, with gesture and 3-button navigation. Neither is Kai's phone.

@@ -7,7 +7,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const seats = () => screen.queryByRole("region", { name: "Seats" });
-const composer = () => screen.getByRole("textbox", { name: /^Message / });
+const composer = () => screen.queryByRole("textbox", { name: /^Message / }) as HTMLTextAreaElement;
 const onSeat = () => until(() => document.querySelector(".xterm-rows, .xterm"), "the seat's terminal");
 const toSeats = () => until(seats, "Seats");
 const noTerminal = () => until(() => !document.querySelector(".xterm"), "the terminal to go");
@@ -74,15 +74,18 @@ it("in the seat's terminal Escape goes to the seat and does not leave it", async
 
 it("with a draft the first Escape lets go of the composer, the second goes to Seats, and the draft is kept", async () => {
   await open("desktop");
+  await until(composer, "the composer");
   fireEvent.input(composer(), { target: { value: "half a thought" } });
   composer().focus();
   escape(composer());
   await until(() => document.activeElement !== composer(), "focus to leave the composer");
   await onSeat();
-  expect((composer() as HTMLTextAreaElement).value).toBe("half a thought");
+  expect(composer().value).toBe("half a thought");
+  // The app writes a draft a moment after typing, so wait for the write before leaving.
+  await until(() => localStorage.getItem("aterm.drafts.v1")?.includes("half a thought"), "the draft to be stored");
   escape();
   await toSeats();
-  fireEvent.click(within(seats()!).getAllByRole("button", { name: new RegExp(SEATS.imp.name) })[0]!);
+  fireEvent.click(within(seats()!).getAllByRole("button", { name: new RegExp(`^${SEATS.imp.name}`) })[0]!);
   await until(() => (document.querySelector("#composer-input") as HTMLTextAreaElement | null)?.value === "half a thought", "the draft to come back with the seat");
 });
 
