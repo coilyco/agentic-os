@@ -40,6 +40,8 @@ test("a seat that ended is not returned to by Forward", async ({ bed }) => {
   await bed.page.goBack();
   await expect(seats(bed.page)).toBeVisible();
   bed.mock.endSession(SEATS.imp.id);
+  // The page hears of the end before Forward is pressed.
+  await expect(seats(bed.page).getByRole("button", { name: new RegExp(SEATS.imp.name) })).toHaveCount(0);
   await bed.page.goForward();
   await expect(seats(bed.page)).toBeVisible();
 });
