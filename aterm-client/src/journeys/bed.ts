@@ -168,6 +168,8 @@ export async function pressSend(): Promise<void> {
 }
 
 /** The dialog card a native choice or an ask puts over the terminal. */
+/** What the seat's terminal shows, as text. */
+export const screenText = () => document.querySelector(".xterm-rows")?.textContent ?? "";
 export const card = () => document.querySelector<HTMLElement>("section.card");
 
 // The runtime's own timer, taken before a test can fake the clock.
