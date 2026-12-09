@@ -22,6 +22,7 @@
   import { typingNotice, type Typing } from "../lib/typing";
   import { anchorAt, dictationAvailable, placeSpeech, startDictation, type Anchor, type Session as Dictation } from "../lib/dictation";
   import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
+  import { enterSends } from "../lib/enter-sends.svelte";
   import { deliver, uploadAll } from "../lib/share-send";
   import { inAndroidApp } from "../lib/open-external";
   import { rememberSent } from "../lib/sent-images";
@@ -165,6 +166,7 @@
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   // Touch is how a phone is told, not width: a narrow desktop window keeps Enter to send (COI-3514).
   let touch = $state(typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+  const returnSends = $derived(!touch || enterSends.on);
   onMount(() => {
     const query = matchMedia("(max-width: 720px)");
     const read = () => (narrow = query.matches);
@@ -628,8 +630,8 @@
       historyOpen = false;
       return;
     }
-    // On touch the return key is for a newline and the Send button sends.
-    if (event.key === "Enter" && !event.shiftKey && !touch) {
+    // On touch the return key is for a newline and the Send button sends, unless the device setting says otherwise.
+    if (event.key === "Enter" && !event.shiftKey && returnSends) {
       event.preventDefault();
       void send();
     }
@@ -780,7 +782,7 @@
         onfocuschange?.(true);
       }}
       onblur={() => onfocuschange?.(false)}
-      enterkeyhint={touch ? "enter" : "send"}
+      enterkeyhint={returnSends ? "send" : "enter"}
       aria-autocomplete="list"
       aria-controls={open ? "composer-mentions" : undefined}
       aria-describedby={[ringing && "composer-working", bang && "composer-bang"].filter(Boolean).join(" ") || undefined}
