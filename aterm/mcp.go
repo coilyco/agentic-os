@@ -221,20 +221,22 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "ask_choice",
-		Description: "Ask Kai a multiple-choice question on her Treehouse client and wait for the pick. " +
-			"The daemon stamps your seat on it. Returns the picked labels and any free text. A cancelled " +
-			"or timed-out ask returns an error saying which. Give one question, or `questions` for up " +
-			"to four, which Kai answers one card at a time and which return an answer each.",
+		Description: "Ask the operator a multiple-choice question on their Treehouse client and wait for the pick. " +
+			"The card shows on your own seat, which is where they answer it. Prefer it to your harness's own " +
+			"question dialog. A worker seat that wants the director's card to point them to it uses " +
+			"send_user_question instead. The daemon stamps your seat on it. Returns the picked labels and any " +
+			"free text. A cancelled or timed-out ask returns an error saying which. Give one question, or " +
+			"`questions` for up to four, which they answer one card at a time and which return an answer each.",
 	}, askHandler(backend.ask))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "send_user_question",
-		Description: "Put a multiple-choice question for Kai on the director seat's card in her Treehouse " +
-			"client, and wait for the pick. Use it as a worker seat that needs Kai, instead of messaging " +
-			"the director. The daemon stamps your seat on it, your own row stays marked as asking, and the " +
-			"director gets a line with her answer. With no director up the card shows on your own seat. " +
-			"Shaped like ask_choice, plus `shown_on`, the director seat the card appeared on, absent " +
-			"when it showed on yours.",
+		Description: "Ask the operator a multiple-choice question from a worker seat and wait for the pick. " +
+			"The card shows on your own seat, which is where they answer it, and the director seat's card " +
+			"gets a button that takes them there. Use it instead of messaging the director, who does not " +
+			"ask your question again. The daemon stamps your seat on it, and the director gets a line with " +
+			"the answer. With no director up it is an ask_choice. Shaped like ask_choice, plus `shown_on`, " +
+			"the director seat that showed the button, absent when none did.",
 	}, askHandler(func(ask choiceAsk) (choiceAnswer, error) {
 		ask.Relay = true
 		return backend.ask(ask)

@@ -1,15 +1,16 @@
-// Where a worker's question is shown when it was relayed to a director's pane (COI-3241).
+// A worker's question relayed to a director (COI-3241). The asking seat answers it, and
+// the director's pane points there (COI-4420).
 import type { Ask } from "./protocol";
 
-/** The session whose pane shows the card: the director it was sent to, else the asker. */
-export function cardSeatOf(ask: Ask, live: ReadonlySet<string>): string {
-  return ask.cardSeat && live.has(ask.cardSeat) ? ask.cardSeat : ask.session;
+/** The director seat whose pane points at this ask, or null when none does. */
+export function pointerSeatOf(ask: Ask, live: ReadonlySet<string>): string | null {
+  const { cardSeat, session } = ask;
+  return cardSeat && cardSeat !== session && live.has(cardSeat) && live.has(session) ? cardSeat : null;
 }
 
-/** What a row says about an ask that concerns it, from the row's own seat. */
-export function askerLine(ask: Ask, seat: string, live: ReadonlySet<string>, nameOf: (id: string) => string): string {
-  const shownOn = cardSeatOf(ask, live);
-  if (shownOn === seat && ask.session !== seat) return `${nameOf(ask.session)} asks you`;
-  if (ask.session === seat && shownOn !== seat) return `asking you, on ${nameOf(shownOn)}`;
-  return "asking you";
+/** What a row says about the asks that concern its seat, or null when none does. */
+export function askerLine(asks: readonly Ask[], seat: string, live: ReadonlySet<string>, nameOf: (id: string) => string): string | null {
+  if (asks.some((ask) => ask.session === seat)) return "asking you";
+  const pointed = asks.find((ask) => pointerSeatOf(ask, live) === seat);
+  return pointed ? `${nameOf(pointed.session)} asks you` : null;
 }

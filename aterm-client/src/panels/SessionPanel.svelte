@@ -23,7 +23,7 @@
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksShownOn, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, relayedTo, unseenMedia } from "../lib/app.svelte";
+  import { app, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -62,7 +62,8 @@
   // Above 1000px the side panel sits beside the seat, and a person opens it. Below, it is a sheet that starts put away.
   let split = $state(typeof matchMedia === "function" && matchMedia("(min-width: 1001px)").matches);
   // Kept per seat, so a panel closed for one seat stays closed for it across reloads (COI-3820).
-  let sideOpen = $state(untrack(() => loadSideOpen(session.id)));
+  // A seat already asking opens with the panel up: a card that moved there later would drop the keyboard (COI-4420).
+  let sideOpen = $state(untrack(() => (split && asksOf(session.id).length > 0) || loadSideOpen(session.id)));
   function toggleSide(): void {
     sideOpen = !sideOpen;
     storeSideOpen(session.id, sideOpen);
@@ -209,10 +210,9 @@
     backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
-  const ask = $derived(asksShownOn(session.id)[0]);
-  // A relayed card is the worker's question, so the card names the worker and not this seat.
-  const asker = $derived((ask && app.sessions.find((each) => each.id === ask.session)?.identity) || session.identity);
-  const relayed = $derived(relayedTo(session.id));
+  const ask = $derived(asksOf(session.id)[0]);
+  // Workers' questions routed through this seat. A pointer is no dialog, so the composer stays free.
+  const pointers = $derived(pointersOn(session.id));
   // Opens on what the role looks at beside its seat, unless Kai picked another tab for it before.
   // The panel is keyed by session, so the role it starts with is the role it keeps.
   // svelte-ignore state_referenced_locally
@@ -541,7 +541,7 @@
   <ChoiceCard
     choice={asked}
     memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
-    identity={asker}
+    identity={session.identity}
     focusToken={app.focusAsk === session.id ? app.focusCard : 0}
     onfocused={() => (app.focusAsk = null)}
     locked={!app.typing.allowed || reconnecting()}
@@ -690,7 +690,7 @@
               </div>
             {/if}
           </div>
-          {#if relayed}<RelayNotice seat={relayed} />{/if}
+          {#if pointers.length}<RelayNotice {pointers} />{/if}
           {#if viewing && app.connection?.media}
             <MediaViewer channel={app.connection.media} items={shared} startId={viewFrom} seat={session.identity} onclose={() => (viewing = false)} onseen={() => markMediaSeen(session.id)} />
           {/if}

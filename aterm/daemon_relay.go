@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// directorRole is the seat a send_user_question card lands on. See docs/aterm-daemon.md.
+// directorRole's pane points at a send_user_question. See docs/aterm-daemon.md.
 const directorRole = "prod-director"
 
 // directorCandidate is one live director seat, as pickDirector weighs it.
@@ -18,7 +18,7 @@ type directorCandidate struct {
 }
 
 // pickDirector prefers a director a client has open, then the one typed into last, then
-// the oldest, so the card lands where Kai already is. It is "" when none is up.
+// the oldest, so the button is where the operator already is. It is "" when none is up.
 func pickDirector(candidates []directorCandidate) string {
 	best := -1
 	for index, candidate := range candidates {
@@ -45,7 +45,7 @@ func betterDirector(a, b directorCandidate) bool {
 }
 
 // directorFor names the live director seat other than the asker. With none up it is "",
-// and the card shows on the asker's own pane, as an ask_choice card does.
+// and nothing points at the card on the asker's own pane, as with an ask_choice.
 func (d *daemon) directorFor(asker *ptySession) string {
 	d.mu.Lock()
 	seats := make([]*ptySession, 0, len(d.sessions))
@@ -69,8 +69,8 @@ func (d *daemon) directorFor(asker *ptySession) string {
 	return pickDirector(candidates)
 }
 
-// rehomeAsks moves the card of every pending relayed ask off a director that ended, onto
-// another director or, with none, back onto the asker. Every client hears the ask again.
+// rehomeAsks moves every pending relayed ask's button off a director that ended, onto
+// another director or, with none, nowhere. Every client hears the ask again.
 func (d *daemon) rehomeAsks(gone string) {
 	d.mu.Lock()
 	var ids []string
@@ -107,8 +107,8 @@ func (d *daemon) rehomeAsks(gone string) {
 	}
 }
 
-// tellDirector queues one daemon-stamped line in the director whose pane showed a relayed
-// card, so it sees what Kai answered. A director that ended meanwhile hears nothing.
+// tellDirector queues one daemon-stamped line in the director that pointed at a relayed
+// card, so it sees what was answered. A director that ended meanwhile hears nothing.
 func (d *daemon) tellDirector(ask choiceAsk, answer choiceAnswer) {
 	if !ask.Relay || ask.CardSeat == "" {
 		return
