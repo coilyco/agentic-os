@@ -86,8 +86,8 @@
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
-      <button type="button" class="settings" onclick={openConfiguration}>Roles</button>
-      <button type="button" class="settings" onclick={openSettings}>Settings</button>
+      <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
+      <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
     </div>
   </header>
 
@@ -147,7 +147,7 @@
     </section>
   {/if}
   {#if split.hidden.length}
-    <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="show" onclick={showAllRoles}>Show them</button></p>
+    <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
 </section>
 
@@ -158,9 +158,9 @@
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }
-  .settings { flex: none; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
+  .entry { flex: none; font-size: 14px; }
   .entries { flex: none; margin-left: auto; display: flex; gap: 8px; }
-  .logo:focus-visible, .settings:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .logo:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 0; color: var(--text-soft); font-size: 14px; }
   .hidden-note { margin: 0; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .show { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
