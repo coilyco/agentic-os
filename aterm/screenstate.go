@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -95,8 +96,51 @@ var idleScreens = map[string]*regexp.Regexp{
 	"goose":    regexp.MustCompile(`(?m)^>\s+Enter to send`),
 }
 
+// A dialog replaces the input box, so a live box means none, whatever the screen quotes
+// (COI-4426). Only the box has ❯ at column 0 with a no-break space.
+var (
+	claudeBoxPrompt = regexp.MustCompile(`^❯\x{a0}`)
+	claudeBoxRule   = regexp.MustCompile(`^[─▔]{8,}`)
+)
+
+// boxFooterRows is the most rows claude draws under its live box. More than that, or
+// another rule, is a dialog drawn under a box a resize left behind.
+const boxFooterRows = 8
+
+// liveInputBox is whether a claude screen ends in the box a person types into.
+func liveInputBox(text string) bool {
+	lines := strings.Split(text, "\n")
+	prompt := -1
+	for index, line := range lines {
+		if claudeBoxPrompt.MatchString(line) {
+			prompt = index
+		}
+	}
+	if prompt < 0 {
+		return false
+	}
+	// The rows of a draft end at the box's closing rule, when the screen has one.
+	below := lines[prompt+1:]
+	if end := slices.IndexFunc(below, claudeBoxRule.MatchString); end >= 0 {
+		below = below[end+1:]
+	}
+	rows := 0
+	for _, line := range below {
+		if claudeBoxRule.MatchString(line) {
+			return false
+		}
+		if strings.TrimSpace(line) != "" {
+			rows++
+		}
+	}
+	return rows <= boxFooterRows
+}
+
 // heldScreen is what holds the seat for a person, or "" when nothing does.
 func heldScreen(seat, text string) string {
+	if seat == "claude" && liveInputBox(text) {
+		return ""
+	}
 	for _, sig := range heldScreens[seat] {
 		matched := true
 		for _, mark := range sig.marks {

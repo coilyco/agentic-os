@@ -19,7 +19,8 @@ func newCloseCommand() *cli.Command {
 		Description: "Targets resolve as `treehouse send`'s do, and one that matches several sessions\n" +
 			"refuses. An idle claude gets its own /exit first, then SIGTERM, then SIGKILL after\n" +
 			"a grace period. A session holding the operator's unsent draft, their typing in the last 30s, or\n" +
-			"undelivered messages stays open, --force or not. --force overrides unpushed work only.\n" +
+			"undelivered messages stays open, --force or not. --force overrides unpushed work only,\n" +
+			"and `treehouse drop` discards the messages.\n" +
 			"A seat closes a name only after listing it, since names are reused.\n" +
 			"Use `name@ref`, the ref from `treehouse agents`, to name one session exactly.\n" +
 			"`self`, or --self with no target, ends the caller's own session, found from its session token and never from a\n" +

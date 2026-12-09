@@ -14,11 +14,11 @@
 
 **A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` (feature `terminal-label`, up to 256 bytes) is opaque and kept by a restart. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 
-**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on.
+**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `treehouse drop`, for `clear`'s callers.
 
 **A holder owns each session's terminal, so a daemon crash leaves sessions running.** See [holders, launch, Sentry](aterm-bundles.md#daemon-internals-launch-holders-and-sentry).
 
-**The socket is `/tmp/aterm-<uid>/daemon.sock`, keyed by uid rather than `HOME`**, which a shadow moves. `ATERM_DAEMON_SOCKET` overrides it, in a directory only the user enters, the sole local auth. `ATERM_DAEMON_EXEC` is a prefix reaching one in a container.
+**The socket is `/tmp/aterm-<uid>/daemon.sock`, keyed by uid rather than `HOME`**. `ATERM_DAEMON_SOCKET` overrides it, in a directory only the user enters, the sole local auth. `ATERM_DAEMON_EXEC` is a prefix reaching one in a container.
 
 ## `treehouse send`
 
@@ -30,7 +30,7 @@
 
 **Keys never wait on delivery** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` for typing, a draft or a card, `delivered` or `failed`.
 
-**A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before it, so **ready means `Try "`, `Ask anything` or claude's drawn box**, else 20s on (for claude, from paste on: a launcher's cooked tty makes Enter a newline). **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen 90s is `failed`, and a mid-turn seat that took no Enter is [parked](../.agents/skills/tooling-aterm-client/references/parked.md).
+**A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before it, so **ready means `Try "`, `Ask anything` or claude's drawn box**, else 20s on (claude: from paste on). **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen 90s is `failed`, and a mid-turn seat that took no Enter is [parked](../.agents/skills/tooling-aterm-client/references/parked.md).
 
 **A process inside a session cannot type into one.** It walks the connecting pid's parents. It may send, stamped, but type only into a session it spawned.
 
