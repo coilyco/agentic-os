@@ -59,7 +59,7 @@ test("Open on claude.ai is a secondary link, and opens the real address outside"
   await onOverview(bed);
   bed.mock.addArtifact(SEATS.beetle.id, page());
   await rowOf(bed, "Desk").click();
-  await expect(reader(bed).getByRole("button"), "Back is the only button").toHaveText(["Back"]);
+  await expect(reader(bed).getByRole("button"), "Back is the only button").toHaveAccessibleName("Back");
   const link = reader(bed).getByRole("link", { name: "Open on claude.ai" });
   await expect(link).toHaveAttribute("href", "https://claude.ai/artifact/desk-1");
   const opened = bed.page.context().waitForEvent("page");

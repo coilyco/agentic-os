@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
   import { backCloses } from "../lib/back.svelte";
@@ -192,9 +194,9 @@
         <span>{describe(current)}{total > 1 ? `, ${at + 1} of ${total}` : ""}</span>
       </div>
       {#if docked}
-        {#if onpopout}<button type="button" class="close" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`}>Pop out</button>{/if}
+        {#if onpopout}<button type="button" class="close" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`} use:tip={`Pop out ${current.name}`}><Icon name="popout" /></button>{/if}
       {:else}
-        <button type="button" class="close" bind:this={closeButton} onclick={onclose}>Close</button>
+        <button type="button" class="close" bind:this={closeButton} onclick={onclose} aria-label="Close" use:tip={"Close"}><Icon name="close" /></button>
       {/if}
     </header>
     <!-- Escape and Close are the keyboard's way out, so the stage's tap has no key of its own. -->
@@ -232,12 +234,12 @@
     {#if !bare}
     <footer>
       <SeamVine seed={spotSeed(16)} edge="top" sides="start" reach={12} />
-      <button type="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file">Previous</button>
+      <button type="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file" use:tip={"Previous file"}><Icon name="prev" /></button>
       {#if current.kind === "image"}
-        <button type="button" onclick={() => (turns[current.id] = turned(turn))}>Rotate</button>
+        <button type="button" onclick={() => (turns[current.id] = turned(turn))} aria-label="Rotate" use:tip={"Rotate"}><Icon name="rotate" /></button>
       {/if}
-      {#if canSave}<button type="button" onclick={() => void save(current)} disabled={saving}>Download</button>{/if}
-      <button type="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file">Next</button>
+      {#if canSave}<button type="button" onclick={() => void save(current)} disabled={saving} aria-label="Download" use:tip={"Download"}><Icon name="download" /></button>{/if}
+      <button type="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file" use:tip={"Next file"}><Icon name="next" /></button>
     </footer>
     <p class="note" role="status">{note}</p>
     {/if}
@@ -247,6 +249,7 @@
 {/if}
 
 <style>
+  header button, footer button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; }
   .viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--backdrop); color: var(--text); padding-top: var(--top-clear); padding-bottom: var(--bottom-clear); }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
   .who { min-width: 0; display: flex; flex-direction: column; }
@@ -260,7 +263,7 @@
   .card p, .status { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); overflow-wrap: anywhere; }
   footer { flex: none; display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
   button { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
-  footer button { flex: 1 1 0; min-width: max-content; padding: 0 6px; }
+  footer button { flex: 1 1 0; min-width: 44px; padding: 0 6px; }
   button:disabled { opacity: 0.4; }
   button:focus-visible, video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .viewer[data-docked="true"] { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; background: transparent; padding: 0; }

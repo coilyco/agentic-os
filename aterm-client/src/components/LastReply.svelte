@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
   import { backCloses } from "../lib/back.svelte";
@@ -77,7 +79,7 @@
     <header>
       <SeamVine seed={spotSeed(19)} edge="bottom" sides="end" reach={8} />
       <h2>Last reply{#if age}<span class="age">{age}</span>{/if}</h2>
-      <button type="button" class="close" bind:this={close} onclick={() => void hide()}>Close</button>
+      <button type="button" class="icon-button outlined" bind:this={close} aria-label="Close" use:tip={"Close"} onclick={() => void hide()}><Icon name="close" /></button>
     </header>
     <div class="body">
       {#if whole}
@@ -106,8 +108,6 @@
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 4px 16px; border-bottom: 1px solid var(--line); }
   h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 600 16px var(--font-display); }
   h2 .age { font: 400 13px var(--font-body); color: var(--muted); }
-  .close { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .close:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px; }
   .text { margin: 0; font: 14px/1.5 var(--font-body); overflow-wrap: anywhere; }
   .text:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

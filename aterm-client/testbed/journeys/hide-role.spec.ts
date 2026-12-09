@@ -1,7 +1,7 @@
 // COI-3346: switch a role off in Settings and its quiet seats leave the list. A seat that
 // asks, is pinned or is open stays, a note counts the hidden, a reload keeps the choice.
 import type { Page } from "@playwright/test";
-import { expect, kindOf, SEATS, test, listedSeats } from "../harness.ts";
+import { expect, kindOf, openSidebar, SEATS, seatEntry, test, listedSeats } from "../harness.ts";
 import type { SessionSpec } from "../mock-daemon.ts";
 
 const seat = (name: string, role: string, identity: string) =>
@@ -79,7 +79,9 @@ test.describe("hide a role", () => {
     const phone = kindOf(info) === "phone";
     await bed.openSeat(SEATS.imp);
     await openList(bed.page, phone);
-    await bed.page.locator(".seat-row").filter({ hasText: "Eng-3" }).getByRole("button", { name: "Pin to the top" }).click();
+    await seatEntry(bed.page, /Eng-3/).click();
+    await openSidebar(bed.page);
+    await bed.page.locator("aside.panel").getByRole("button", { name: "Pin to the top" }).click();
     await openSettings(bed.page, phone);
     await role(bed.page).uncheck();
     await backToList(bed.page, phone);

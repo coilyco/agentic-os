@@ -37,7 +37,7 @@ test.describe("duplicate a seat", () => {
     await bed.openSeat(SEATS.imp);
     await openSidebar(bed.page);
     const own = bed.page.locator("aside.panel").getByRole("button", { name: "Duplicate this seat" });
-    await expect(own).toContainText("Duplicate");
+    await expect(own).toBeVisible();
     await bed.step("sidebar", { compare: false });
     await own.click();
     await expect.poll(() => bed.mock.launches.map((each) => each.role)).toEqual(["frontend-eng"]);

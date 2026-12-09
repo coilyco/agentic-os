@@ -147,16 +147,6 @@ export async function attachImage(name: string, bytes: Uint8Array = PIXEL): Prom
   Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });
   fireEvent.change(input);
 }
-/** Opens the sidebar on one of its tabs, by the start of its name, folded or not. */
-export async function openSideTab(bed: Bed, name: string): Promise<void> {
-  const panel = await bed.sidebar();
-  const start = new RegExp(`^${name}`);
-  const tab = within(panel).queryAllByRole("tab", { name: start })[0];
-  if (tab) return void click(tab);
-  click(panel.querySelector<HTMLElement>("#side-switch")!);
-  click(await until(() => within(panel).queryAllByRole("menuitemradio", { name: start })[0], `the ${name} item`));
-}
-
 /** Puts a file in any file input, as a person's choice would. */
 export async function attachFile(input: HTMLInputElement, name: string, bytes: Uint8Array = PIXEL): Promise<void> {
   Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });
@@ -279,4 +269,14 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     },
   };
   return bed;
+}
+
+/** Opens a sidebar tab by the start of its name, through the switch where tabs fold. */
+export async function openSideTab(bed: Bed, name: string): Promise<void> {
+  const panel = await bed.sidebar();
+  const start = new RegExp(`^${name}`);
+  const tab = within(panel).queryAllByRole("tab", { name: start })[0];
+  if (tab) return void click(tab);
+  click(panel.querySelector("#side-switch")!);
+  click(await until(() => screen.queryByRole("menuitemradio", { name: start }), `${name} in the side panel's views`));
 }

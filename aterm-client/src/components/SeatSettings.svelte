@@ -5,12 +5,14 @@
   import CloseSeat from "./CloseSeat.svelte";
   import DuplicateSeat from "./DuplicateSeat.svelte";
   import FeedbackEntry from "./FeedbackEntry.svelte";
+  import Icon from "./Icon.svelte";
   import PinSeat from "./PinSeat.svelte";
   import ReloadSeat from "./ReloadSeat.svelte";
   import ViewChoice from "./ViewChoice.svelte";
   import { app, closable, needsKaiIds } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
   import { focusSidebarButton } from "../lib/seat-sidebar.svelte";
+  import { tip } from "../lib/tip";
 
   // Everything about one seat, at the top of its sidebar on every width (COI-4088).
   // A phone closes through the bottom sheet, with Keep under the thumb (COI-3913).
@@ -23,12 +25,9 @@
   <SeamVine seed={spotSeed(11)} edge="bottom" sides="end" reach={8} />
   <div class="actions">
   <ViewChoice labelled onpicked={sheet ? () => { onleave(); void tick().then(focusSidebarButton); } : undefined} />
-  <button type="button" class="row" aria-label="Find in output" title={`Find in output (${findChord})`} onclick={() => { onleave(); onfind(); }}>
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-    Find
-  </button>
-  <PinSeat {session} labelled />
-  <DuplicateSeat {session} labelled />
+  <button type="button" class="icon-button outlined" aria-label="Find in output" use:tip={`Find in output (${findChord})`} onclick={() => { onleave(); onfind(); }}><Icon name="find" /></button>
+  <PinSeat {session} />
+  <DuplicateSeat {session} outlined />
   <ReloadSeat {session} />
   </div>
   {#if phone}
@@ -42,19 +41,14 @@
 </section>
 
 <style>
-  /* The action buttons share the row in equal columns, and Close and Send feedback take the row whole, so every outer edge lines up (COI-4153). */
-  .settings { flex: none; display: grid; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); container-type: inline-size; }
-  /* Two across, and an odd last button spans, so a wrapped row is an even grid and never a ragged one. The open menu, a note and the reload question are not one of the buttons, so they are left out of the count. */
-  .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .actions > :global(:nth-child(odd of :not(.menu, .note, .ask)):nth-last-child(1 of :not(.menu, .note, .ask))), .actions > :global(.ask), .actions > :global(.note) { grid-column: 1 / -1; }
+  /* View keeps its words, since it names the current pick, and takes a line. The icons share the next one edge to edge (COI-4153). */
+  .settings { flex: none; display: grid; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions > :global(.view), .actions > :global(.ask), .actions > :global(.note) { flex: 1 0 100%; }
+  .actions > :global(.icon-button) { flex: 1 1 44px; width: auto; }
   /* A long pick wraps under "View" whole, so no label is cut. */
   .actions :global(.view.labelled) { white-space: normal; }
   .actions :global(.pick) { white-space: nowrap; }
-  /* Wide enough for a label each, the buttons are one row of equal columns. */
-  @container (min-width: 520px) {
-    .actions { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
-    .actions > :global(:nth-child(odd of :not(.menu, .note, .ask)):nth-last-child(1 of :not(.menu, .note, .ask))) { grid-column: auto; }
-  }
   .row { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   .row:hover { border-color: var(--brand); }
   .row:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
