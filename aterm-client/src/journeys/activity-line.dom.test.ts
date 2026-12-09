@@ -2,7 +2,7 @@
 // when the seat sent none. Cutting it to the row is layout, which jsdom does not draw.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
-import type { SessionSpec } from "../../testbed/mock-daemon.ts";
+import type { SessionSpec } from "../testing/mock-daemon.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());

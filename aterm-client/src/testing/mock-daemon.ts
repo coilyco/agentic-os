@@ -1,8 +1,8 @@
-// A stand-in aterm daemon: the built client at /, aterm.daemon.v1 on a websocket there.
-// Replays scenes, records input. Walkthrough: the aterm-client skill's testbed reference.
+// A stand-in aterm daemon: aterm.daemon.v1 on a websocket. Replays scenes, records input.
+// The jsdom bed drives the app against it: the aterm-client skill's app-tests reference.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { readFileSync, existsSync, statSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import type { WebSocket } from "ws";
 import type { Scene } from "./scenes.ts";
@@ -13,23 +13,9 @@ export const FORMAT = "aterm.daemon.v1";
 const HERE = import.meta.dirname;
 // `require` takes the Node build of `ws` even where a test resolves for a browser.
 const { WebSocketServer } = createRequire(`${HERE}/mock`)("ws") as typeof import("ws");
-// ATERM_TESTBED_DIST points the bed at another build of the client.
-const DIST = process.env.ATERM_TESTBED_DIST ?? join(HERE, "..", "dist");
-const ROSTER = join(HERE, "..", "src", "lib", "fixtures", "roster.json");
+const ROSTER = join(HERE, "..", "lib", "fixtures", "roster.json");
 /** What the real daemon offers on a loopback page, so the client takes its real paths. */
 const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify"];
-
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-  ".woff": "font/woff",
-  ".webmanifest": "application/manifest+json",
-};
 
 /** A session as the daemon lists it, plus the scene that draws its screen. */
 export interface SessionSpec {
@@ -228,13 +214,9 @@ export function loadSessions(): SessionSpec[] {
 }
 
 /** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
- * Notify when closed. `dist`: another build. `page: false`: no build to serve. */
-export type MockOptions = { page?: boolean; dist?: string; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean };
+ * Notify when closed. */
+export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
-  const dist = options.dist ? join(HERE, "..", options.dist) : DIST;
-  if (options.page !== false && !existsSync(join(dist, "index.html"))) {
-    throw new Error(`The mock daemon serves ${dist}, which is not built. Run \`just aterm-client-testbed\`, which builds it first.`);
-  }
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
   for (const role of roster.roles) if (options.pinnedRoles?.includes(role.slug)) role.pinned_by_default = true;
@@ -763,7 +745,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     });
   });
 
-  const server: Server = createServer((request, response) => serve(request, response, dist));
+  const server: Server = createServer(serve);
   server.on("upgrade", (request, socket, head) => {
     dials += 1;
     // A stopped daemon refuses at once. A dead path takes the SYN and answers nothing.
@@ -963,16 +945,8 @@ function withoutScene(spec: SessionSpec): Record<string, unknown> {
   };
 }
 
-function serve(request: IncomingMessage, response: ServerResponse, dist: string): void {
-  const path = normalize(decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
-  let file = join(dist, path);
-  if (!file.startsWith(dist) || !existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html");
-  // With no build (`page: false`) a probe of the address still gets an answer.
-  if (!existsSync(file)) {
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end("<!doctype html><title>mock</title>");
-    return;
-  }
-  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
-  response.end(readFileSync(file));
+function serve(_request: IncomingMessage, response: ServerResponse): void {
+  // A probe of the address still gets an answer, though no page is served.
+  response.writeHead(200, { "content-type": "text/html" });
+  response.end("<!doctype html><title>mock</title>");
 }

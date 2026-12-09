@@ -14,12 +14,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test": "vitest run",
-    "testbed": "playwright test",
-    "testbed:serve": "node testbed/serve.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@testing-library/dom": "^10.4.2",
     "@tsconfig/svelte": "^5.0.8",

@@ -1,6 +1,6 @@
 // Claude Code draws its own AskUserQuestion menu and the client makes a card.
 import { afterEach, expect, it } from "vitest";
-import { ACCENT, ClaudeAsk, MULTI } from "../../testbed/scenes.ts";
+import { ACCENT, ClaudeAsk, MULTI } from "../testing/scenes.ts";
 import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;

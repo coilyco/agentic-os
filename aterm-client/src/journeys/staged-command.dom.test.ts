@@ -1,7 +1,7 @@
 // COI-3306: a seat stages a command on the shell beside it. The shell comes forward with
 // the note over it, and the line goes when it is run. The daemon types the line itself.
 import { afterEach, expect, it } from "vitest";
-import type { Scene } from "../../testbed/scenes.ts";
+import type { Scene } from "../testing/scenes.ts";
 import { fireEvent, screen, SEATS, startBed, until, openSideTab, type Bed } from "./bed.ts";
 
 let bed: Bed;

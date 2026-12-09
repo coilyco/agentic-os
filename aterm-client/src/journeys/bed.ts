@@ -5,7 +5,7 @@ import { fireEvent, screen, within } from "@testing-library/dom";
 import { IDBFactory } from "fake-indexeddb";
 import "fake-indexeddb/auto";
 import { vi } from "vitest";
-import { startMock, type Mock, type MockOptions } from "../../testbed/mock-daemon.ts";
+import { startMock, type Mock, type MockOptions } from "../testing/mock-daemon.ts";
 
 export { fireEvent, screen, within };
 export type { Mock };
@@ -191,7 +191,7 @@ const click = (element: Element) => fireEvent.click(element);
 
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
-  const mock = await startMock({ ...mockOptions, page: false });
+  const mock = await startMock(mockOptions);
   const { host } = new URL(mock.url);
   allowed.add(host);
   jsdom.reconfigure({ url: `${mock.url}/` });
@@ -226,7 +226,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     mock,
     device,
     async another(more) {
-      const second = await startMock({ ...more, page: false });
+      const second = await startMock({ ...more });
       others.push(second);
       const { host: there } = new URL(second.url);
       allowed.add(there);

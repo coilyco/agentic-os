@@ -396,7 +396,7 @@ describe("choiceKey", () => {
 });
 
 // Real Claude Code 2.1.318 at 34 by 20 (COI-3259): the top of the dialog scrolls away.
-const capture = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-2.1.318-34x20-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+const capture = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.318-34x20-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
 describe("a dialog taller than the screen", () => {
   it("reads the options it can see and counts the ones above when the highlight is off screen", () => {
@@ -491,7 +491,7 @@ describe("a screen that waits on Enter alone (COI-3680)", () => {
 
 // The card shows a Type something row as Something else (COI-3689).
 describe("a captured multi-select with its free-text row and footer", () => {
-  const shot = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-2.1.318-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+  const shot = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.318-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
   it.each(["72-03-after-enter-q2", "72-05-q2-cursor-on-next", "134-01-q2"])("reads %s as a card of checkboxes with one typed row", (name) => {
     const found = detectChoice(shot(name));
@@ -503,7 +503,7 @@ describe("a captured multi-select with its free-text row and footer", () => {
 // Claude Code 2.1.332's AskUserQuestion with previews: a boxed preview of the highlighted
 // option shares the options' rows (COI-4044).
 describe("a question with previews", () => {
-  const shot = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-${name.startsWith("120-notes") ? "2.1.334" : "2.1.332"}-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+  const shot = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-${name.startsWith("120-notes") ? "2.1.334" : "2.1.332"}-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
   it("reads the options off the left of the box, with the wrapped Recommended label kept", () => {
     const found = detectChoice(shot("120-preview-q"));
@@ -648,7 +648,7 @@ describe("sameCard, a dialog taller than the screen (COI-4190)", () => {
   });
 
   it("reads the real 120 column capture, with its top cut off, as the same card", () => {
-    const rows = readFileSync(new URL("../../testbed/fixtures/captures/claude-2.1.332-120-preview-q.txt", import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+    const rows = readFileSync(new URL("../testing/fixtures/captures/claude-2.1.332-120-preview-q.txt", import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
     const found = detectChoice(rows)!;
     const cut = detectChoice(["", ...rows.slice(rows.findIndex((row: string) => /☐/.test(row)) + 1)])!;
     expect(cut.header).toBe("");

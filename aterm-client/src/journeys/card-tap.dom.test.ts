@@ -2,7 +2,7 @@
 // which emulation never reproduced. jsdom has no touch, so this guards what a press does.
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
-import { ACCENT, ClaudeAsk } from "../../testbed/scenes.ts";
+import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());

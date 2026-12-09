@@ -9,7 +9,7 @@ import { fireEvent, openSideTab, screen, SEATS, startBed, until, within, type Be
 let bed: Bed;
 afterEach(() => bed.stop());
 
-const DESK = readFileSync(`${import.meta.dirname}/../../testbed/fixtures/desk-page.html`, "utf8");
+const DESK = readFileSync(`${import.meta.dirname}/../testing/fixtures/desk-page.html`, "utf8");
 const page = (extra: Record<string, unknown> = {}) => ({
   id: "desk-1",
   title: "Desk",

@@ -1,16 +1,9 @@
 # Gate the aterm web client only when its tree changes, so other changes pay nothing.
-# Test bed triggers and sets: the aterm-client skill's testbed reference (COI-4175).
+# The journeys run in jsdom inside the gate (COI-4054), so there is no browser job.
 name: aterm-client
 
 on:
   workflow_dispatch:
-    inputs:
-      full:
-        description: Run every project and the @quirk report, as the weekly run does.
-        type: boolean
-        default: true
-  schedule:
-    - cron: "23 9 * * 1"
   push:
     branches: [main]
     paths:
@@ -48,50 +41,9 @@ jobs:
       - run: just aterm-client-install
       - run: just aterm-client-gate
 
-  testbed:
-    needs: gate
-    if: ${{ github.event_name != 'push' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    env:
-      FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: aterm-client/.node-version
-      - uses: ./actions/setup-ci
-        with:
-          tools: just
-      - run: just aterm-client-install
-      - run: just aterm-client-testbed-deps
-      - if: ${{ env.FULL != 'true' }}
-        run: just aterm-client-testbed --grep-invert @quirk --shard=${{ matrix.shard }}/2
-        env:
-          ATERM_TESTBED_SET: pr
-      - if: ${{ env.FULL == 'true' }}
-        run: just aterm-client-testbed --grep-invert @quirk --shard=${{ matrix.shard }}/2
-      - if: ${{ env.FULL == 'true' }}
-        continue-on-error: true
-        run: just aterm-client-testbed --grep @quirk --max-failures=0 --shard=${{ matrix.shard }}/2
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: testbed-${{ matrix.shard }}
-          path: |
-            aterm-client/testbed/out/report
-            aterm-client/testbed/out/results
-          if-no-files-found: ignore
-
   alert:
-    needs: [gate, testbed]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'schedule') && (needs.gate.result == 'failure' || needs.testbed.result == 'failure') }}
+    needs: gate
+    if: ${{ always() && github.event_name == 'push' && needs.gate.result == 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

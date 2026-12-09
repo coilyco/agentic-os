@@ -22,9 +22,6 @@ From another machine on the tailnet, such as a gaming PC: open `https://<mac tai
 just aterm-client-install
 just aterm-client-dev    # http://localhost:5173
 just aterm-client-gate   # check, test, build
-just aterm-client-drive  # headless browser against the dev Mock host, 1280px and 320px
-just aterm-client-drive-hops  # a mock daemon that breaks each hop, and the connection check
-just aterm-client-badnet  # the built client and a throwaway daemon on a bad link
 just aterm-client-embed  # stage the build for the treehouse binary
 ```
 

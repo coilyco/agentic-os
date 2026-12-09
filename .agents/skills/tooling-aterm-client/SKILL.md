@@ -34,14 +34,13 @@ Every command is a root `just` verb: `aterm-client-install`, `-dev`, `-check`,
 
 ## Validation
 
-**No new Playwright tests** (COI-4054). `testbed/` is being retired, so fix or delete a
-journey there, never add one. A new check is a vitest test ([app-tests.md](references/app-tests.md)).
+**No new Playwright tests** (COI-4053). A new check is a vitest test, pure-function or
+jsdom ([app-tests.md](references/app-tests.md)).
 
 Run `just aterm-client-gate` and `pre-commit run --all-files` before committing. A
 layout change is not done until it has been rendered at 320px wide and walked by
-keyboard. `just aterm-client-drive` does that against the dev Mock host, so never hand
-Kai a click to test. Teach that host the screen a bug needs (`src/lib/mock-harness.ts`).
-`just aterm-client-drive-hops` breaks one hop per scenario in `scripts/hop_daemon.py` and checks the connection check names it. `just aterm-client-badnet` adds a bad link and a real daemon ([bad-network.md](references/bad-network.md)).
+keyboard. Look at the dev Mock host (`just aterm-client-dev`) with a browser tool, so
+never hand Kai a click to test. Teach that host the screen a bug needs (`src/lib/mock-harness.ts`).
 
 **Test a login flow from captured screens, the dev Mock host, or the emulator lane, never with a real login on the host.** A fresh `claude` login opens the host browser and a Keychain prompt Kai cannot approve (COI-3682). [Guard](../tooling-aosguard/references/login-guard.md).
 
@@ -56,7 +55,7 @@ than editing it by hand.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
 * [features.md](references/features.md) - what ships today.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
-* [testbed.md](references/testbed.md) - the test bed: journeys against a mock daemon at desktop and phone sizes, and reported quirks.
+* [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
 * [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, the lock, the debug APK, and where it runs.
 * [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the whole emulator rig, and the one-tap check for a choice card in the real app.
 * [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, one Copy button, no seat content.

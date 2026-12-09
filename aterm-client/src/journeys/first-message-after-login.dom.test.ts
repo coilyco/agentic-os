@@ -1,7 +1,7 @@
 // A first message is typed while the seat waits on Enter (COI-3680).
 // The screen is a 2.1.327 capture from a made-up API key's run, laid out again per width.
 import { afterEach, expect, it } from "vitest";
-import { reflowed } from "../../testbed/scenes.ts";
+import { reflowed } from "../testing/scenes.ts";
 import { card, composer, fireEvent, pause, SEATS, sentTo, startBed, typeInto, until, within, type Bed, type Device } from "./bed.ts";
 
 let bed: Bed;

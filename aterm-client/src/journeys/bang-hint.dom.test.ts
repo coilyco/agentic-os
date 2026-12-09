@@ -3,7 +3,7 @@
 // Where the hint floats, and that the PTY keeps its size, is layout and not checked.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, openSideTab, SEATS, startBed, until, type Bed } from "./bed.ts";
-import type { Scene } from "../../testbed/scenes.ts";
+import type { Scene } from "../testing/scenes.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());

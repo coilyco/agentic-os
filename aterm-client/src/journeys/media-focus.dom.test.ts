@@ -10,7 +10,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const imp = SEATS.imp.id;
-const file = (name: string) => readFileSync(`${import.meta.dirname}/../../testbed/fixtures/media/${name}`);
+const file = (name: string) => readFileSync(`${import.meta.dirname}/../testing/fixtures/media/${name}`);
 const frame = (index: 1 | 2 | 3) => ({ name: index === 1 ? "frame1.png" : `frame${index}.jpg`, mime: index === 1 ? "image/png" : "image/jpeg", kind: "image" as const, bytes: file(index === 1 ? "frame1.png" : `frame${index}.jpg`) });
 const ask = (id: string) => ({
   type: "ask",

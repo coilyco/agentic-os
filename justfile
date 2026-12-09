@@ -190,19 +190,6 @@ aterm-client-test *ARGS:
 aterm-client-vendor-emoji:
     @uv run aterm-client/scripts/vendor_emoji.py
 
-# Drive the real aterm client against the dev-only Mock host in a headless browser at 1280px and 320px, and assert what is on screen. Screenshots land in aterm-client/drive-*.png.
-aterm-client-drive:
-    @uv run aterm-client/scripts/drive.py
-
-# Point the real aterm client at a mock daemon that breaks one hop per scenario, on real sockets, and check the connection check names that hop. Screenshots land in aterm-client/drive-hops/.
-aterm-client-drive-hops:
-    @uv run aterm-client/scripts/hops_drive.py
-
-# Run Kai's Treehouse journeys through the built client and a throwaway real daemon on a bad link: loss, latency, outages and a network switch, at desktop and Android widths. Pass `--conditions clean,loss-5` or `--viewports android` to narrow it. Results land in aterm-client/badnet-out/. See the aterm-client skill's bad-network reference.
-aterm-client-badnet *ARGS:
-    @just aterm-client-build
-    @uv run aterm-client/scripts/badnet_drive.py "$@"
-
 # Read only: wait for a tailnet device (`--peer <its tailnet name>`) to reach this host's aterm daemon, then log its connections every second for 10 minutes, up to 3 times in 24 hours, into ~/Library/Logs/aterm-conn-watch.log. See the aterm-client skill's bad-network reference.
 aterm-conn-watch *ARGS:
     @uv run scripts/aterm_conn_watch.py "$@"
@@ -216,49 +203,6 @@ aterm-client-gate:
     @just aterm-client-check
     @just aterm-client-test
     @just aterm-client-build
-
-# The aterm client test bed: build the client, its build stamp pinned to `testbed`, then drive every journey at desktop and phone sizes against a mock daemon. Pass Playwright args, e.g. `--project=iphone`. See the aterm-client skill's testbed reference.
-aterm-client-testbed *ARGS:
-    @just aterm-client-install
-    @cd aterm-client && {{pnpm}} exec playwright install chromium webkit
-    @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build
-    @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build-testbed-treehouse
-    @cd aterm-client && {{pnpm}} run testbed "$@"
-
-# The iPhone lane (COI-3897): every journey on Playwright WebKit with the iPhone 15 profile, the closest stand-in for Mobile Safari until the Simulator lane lands. Pass Playwright args to narrow it.
-aterm-client-testbed-ios *ARGS:
-    @just aterm-client-install
-    @cd aterm-client && {{pnpm}} exec playwright install webkit
-    @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build
-    @ATERM_BUILD=testbed ATERM_BUILD_TIME=2026-01-01T00:00:00Z just aterm-client-build-testbed-treehouse
-    @echo "iPhone lane: Playwright WebKit, iPhone 15 profile. Not Mobile Safari: see the aterm-client skill's ios-lane reference."
-    @cd aterm-client && {{pnpm}} exec playwright test --project iphone --project iphone-landscape "$@"
-
-# A second test bed build that names Treehouse accounts, a broker and a pages API at addresses that never resolve, so a journey answers them itself (COI-3752, COI-3897). Lands in aterm-client/dist-treehouse/.
-aterm-client-build-testbed-treehouse:
-    @cd aterm-client && VITE_TREEHOUSE_ACCOUNTS_URL=https://accounts.testbed.invalid VITE_TREEHOUSE_BROKER_URL=https://broker.testbed.invalid VITE_TREEHOUSE_PAGES_URL=https://pages.testbed.invalid VITE_TREEHOUSE_SIGNIN=hop {{pnpm}} run build --outDir dist-treehouse --emptyOutDir
-
-# Install the test bed's browsers with the OS libraries they need, on a CI runner. Needs apt, so not for a Mac.
-aterm-client-testbed-deps:
-    @cd aterm-client && {{pnpm}} exec playwright install --with-deps chromium webkit
-
-# Open the last test bed run's report, with each failure's trace and screenshot.
-aterm-client-testbed-report:
-    @cd aterm-client && {{pnpm}} exec playwright show-report testbed/out/report
-
-# Measure the aterm client at growing seat counts, e.g. `just aterm-client-scale 25,100,200`. SCALE_RUNS repeats each, SCALE_LIVE=<daemon page> reads a real daemon. Not the gate.
-aterm-client-scale COUNTS="25,100":
-    @just aterm-client-build
-    @cd aterm-client && SCALE_COUNTS={{COUNTS}} {{pnpm}} exec playwright test -c testbed/scale/playwright.config.ts
-
-# Read only: the real client, built at DIST (an absolute aterm-client/dist path), through the live daemon's seats, with heap and long tasks per seat. Never types. Not the gate.
-aterm-client-scale-live DIST:
-    @cd aterm-client && SCALE_LIVE_DIST="{{DIST}}" {{pnpm}} exec playwright test -c testbed/scale/playwright.config.ts -g "through a client build"
-
-# Serve the built client from the mock daemon on a port, to look at a journey's screen by hand.
-aterm-client-testbed-serve *ARGS:
-    @just aterm-client-build
-    @cd aterm-client && {{pnpm}} run testbed:serve "$@"
 
 # Build the aterm web client and copy it into aterm/clientdist/, where the next `go build` of aterm embeds it. A release does this before the Go build. See docs/aterm-daemon.md.
 aterm-client-embed:
