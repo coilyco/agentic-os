@@ -13,7 +13,7 @@ const pinIn = async (seat: Seat) => {
   const panel = await bed.sidebar();
   return until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), `the pin in ${seat.name}'s sidebar`);
 };
-const rowOf = (identity: string) => [...document.querySelectorAll<HTMLElement>(".seat-row")].find((each) => each.textContent?.includes(identity));
+const rowOf = (identity: string) => [...document.querySelectorAll<HTMLElement>('[id^="tab-session-"]')].find((each) => each.textContent?.includes(identity));
 // A reload rests on the seat overview, so the list is already on screen.
 const reload = async () => {
   await bed.reload();
@@ -44,7 +44,7 @@ it("pins and unpins the open seat from its sidebar, and its row says pinned", as
   fireEvent.click(own());
   await expect.poll(() => own().getAttribute("aria-pressed")).toBe("true");
   await expect.poll(first).toBe(SEATS.imp.id);
-  await until(() => /pinned/.test(within(rowOf("Imp-Dragonfly")!).getByRole("tab").getAttribute("aria-label") ?? ""), "the row saying pinned");
+  await until(() => /pinned/.test(rowOf("Imp-Dragonfly")!.getAttribute("aria-label") ?? ""), "the row saying pinned");
   fireEvent.click(own());
   await expect.poll(() => own().getAttribute("aria-pressed")).toBe("false");
 });
@@ -53,8 +53,7 @@ it.each(["desktop", "phone"] as const)("keeps pin and Close off a sidebar row, o
   await start({ device });
   await bed.openList();
   const row = await until(() => rowOf("Griffin-Goose"), "Griffin-Goose's row");
-  expect(within(row).queryByRole("button", { name: "Pin to the top" })).toBeNull();
-  expect(within(row).queryByRole("button", { name: /^Close / })).toBeNull();
+  expect(within(row.closest<HTMLElement>('[role="tablist"]')!).queryAllByRole("button")).toEqual([]);
 });
 
 it("starts a role pinned by default, and unpinning it sticks", async () => {
