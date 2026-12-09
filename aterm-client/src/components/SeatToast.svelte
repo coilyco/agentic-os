@@ -2,7 +2,7 @@
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount } from "svelte";
-  import { app, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
+  import { app, layout, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
   import { detectCue, SETTLE_MS } from "../lib/attention";
   import { SWIPE_PX, TOAST_MS, toastFor, type Toast } from "../lib/toast";
 
@@ -119,7 +119,7 @@
 </script>
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
-<div class="region" role="status" aria-live="polite">
+<div class="region" role="status" aria-live="polite" data-reading={layout.reading}>
   {#if toast && touch}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- The swipe is a pointer gesture only, and Dismiss is its keyboard and screen reader route. -->
@@ -156,5 +156,9 @@
   .text { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
   .dismiss { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 8px; background: none; color: var(--muted); }
   .open:focus-visible, .dismiss:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* On its side the height is the scarce thing: a pill in the corner beside the rail, one line, not a full-width row. */
+  .region[data-reading="true"] { left: auto; right: max(8px, var(--safe-right)); top: 6px; width: min(480px, calc(100vw - 52px - var(--safe-left) - 16px)); }
+  .region[data-reading="true"] .toast { min-height: 0; padding: 0 0 0 4px; gap: 6px; border: 1px solid var(--brand); border-radius: 12px; }
+  .region[data-reading="true"] .text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
