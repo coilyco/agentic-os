@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
+  import CloseNote from "./CloseNote.svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import Creature from "./Creature.svelte";
   import Icon from "./Icon.svelte";
@@ -102,6 +103,9 @@
   {#if groups.length === 0 && split.hidden.length === 0}
     <p class="empty" role="status">Nothing is running on {host?.label ?? "this host"}. Start a seat from the roles in the list.</p>
   {/if}
+
+  <!-- A phone has no sidebar list beside this, so a Close's answer is said here. -->
+  {#if narrow}<div><CloseNote /></div>{/if}
 
   {#each groups as group (group.key)}
     <section class="group" data-group={group.key} aria-labelledby={`overview-${group.key}`}>

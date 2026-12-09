@@ -7,6 +7,7 @@
   import Icon from "./Icon.svelte";
   import Creature from "./Creature.svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
+  import CloseNote from "./CloseNote.svelte";
   import ConfigurationLink from "./ConfigurationLink.svelte";
   import SettingsLink from "./SettingsLink.svelte";
   import FeedbackEntry from "./FeedbackEntry.svelte";
@@ -14,7 +15,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, duplicable, startRoles, askLineFor, asksShownOn, colorOf, closeAnyway, dismissCloseNote, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenClosed, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, duplicable, startRoles, askLineFor, asksShownOn, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -301,15 +302,7 @@
 
 {#snippet runningGroup()}
   <h2 id="sessions-label" title={pageHint}>Running <span class="count">{live.running.length}</span></h2>
-  {#if app.closeNote}
-    <p class="waiting" role="status">{app.closeNote}</p>
-    <div class="note-actions">
-      {#if app.closeAction?.kind === "force"}<button type="button" class="danger" onclick={closeAnyway}>Close anyway</button>{/if}
-      {#if app.closeAction?.kind === "reopen"}<button type="button" class="icon-button outlined" aria-label="Reopen" use:tip={"Reopen"} onclick={reopenClosed}><Icon name="reopen" /></button>{/if}
-      {#if app.closeAction?.kind === "force"}<button type="button" onclick={dismissCloseNote}>Keep</button>
-      {:else}<button type="button" class="icon-button outlined" aria-label="Dismiss" use:tip={"Dismiss"} onclick={dismissCloseNote}><Icon name="close" /></button>{/if}
-    </div>
-  {/if}
+  <CloseNote />
   {#if hiddenCount}
     <p class="waiting" role="status">{hiddenCount} {hiddenCount === 1 ? "seat is" : "seats are"} hidden.</p>
     <div class="note-actions"><button type="button" onclick={showAllRoles}>Show them</button></div>
@@ -480,8 +473,7 @@
   .fold-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
   @media (prefers-reduced-motion: reduce) { .fold-toggle .chevron { transition: none; } }
   .note-actions { display: flex; gap: 8px; margin: 4px 10px 8px; }
-  .note-actions button:not(.icon-button) { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  .note-actions .danger { border-color: var(--danger); color: var(--danger-text); }
+  .note-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   .dead { list-style: none; margin: 0 0 8px; padding: 0; }
   .dead li { display: flex; align-items: center; margin: 0 0 6px; min-height: 52px; padding: 0 4px 0 10px; border: 1px dashed var(--line); border-radius: 8px; }
   .dead .text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
