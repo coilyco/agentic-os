@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from "svelte";
   import Creature from "../components/Creature.svelte";
   import Vine, { vineWaits } from "../components/Vine.svelte";
+  import { spotSeed } from "../lib/vine";
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
@@ -596,7 +597,7 @@
     {/if}
   </header>
   <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
-  {#if !phone}<Vine seed={4111} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
+  {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
   <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
     <div class="work">
       {#if app.connection}

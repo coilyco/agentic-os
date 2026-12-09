@@ -233,21 +233,39 @@ async function opened(count: number, browser: Browser) {
   return { mock, page, cdp, close: async () => { await context.close(); await mock.stop(); } };
 }
 
-/** Long tasks over 100 ms while moving through seats and typing, at this many seats. */
-export async function longTasksWhileUsed(count: number, browser: Browser): Promise<{ rows: number; over100: number; longestMs: number }> {
+/** CPU time of each main-thread task in a Chrome trace. Wall time also counts the
+ * pauses a busy runner puts in a task, which failed unrelated builds (COI-4365). */
+function taskCpuMs(trace: Buffer): number[] {
+  const { traceEvents } = JSON.parse(trace.toString("utf8")) as { traceEvents: { name: string; ph: string; pid: number; tid: number; tdur?: number; args?: { name?: string } }[] };
+  const mains = new Set(traceEvents.filter((e) => e.ph === "M" && e.name === "thread_name" && e.args?.name === "CrRendererMain").map((e) => `${e.pid}:${e.tid}`));
+  const times = traceEvents.filter((e) => e.ph === "X" && e.name === "RunTask" && mains.has(`${e.pid}:${e.tid}`)).map((e) => (e.tdur ?? Number.NaN) / 1000);
+  // A trace with nothing to read must not pass as a page with no long task.
+  if (!times.some(Number.isFinite)) throw new Error(`the trace holds no timed main-thread task (${times.length} tasks)`);
+  return times.filter(Number.isFinite);
+}
+
+/** Tasks over 100 ms of CPU while moving through seats and typing, at this many seats.
+ * `stallMs` plants that long a spin on the first seat click, to prove one is caught. */
+export async function longTasksWhileUsed(count: number, browser: Browser, stallMs = 0): Promise<{ rows: number; over100: number; longestMs: number }> {
   const { page, close } = await opened(count, browser);
   try {
     const rows = await page.locator("button.seat").count();
-    await page.evaluate(() => ((window as unknown as { __m: { long: unknown[] } }).__m.long.length = 0));
-    await page.locator("button.seat").first().click();
-    await page.locator(".xterm-rows").waitFor();
-    for (let k = 1; k <= 8; k++) {
-      await page.locator("button.seat").nth(Math.floor((k * count) / 9)).click();
-      await page.waitForTimeout(250);
+    if (stallMs) await page.evaluate((ms) => document.addEventListener("click", () => { const from = performance.now(); while (performance.now() - from < ms); }, { capture: true, once: true }), stallMs);
+    await browser.startTracing(page, { categories: ["-*", "disabled-by-default-devtools.timeline", "__metadata"] });
+    let trace: Buffer;
+    try {
+      await page.locator("button.seat").first().click();
+      await page.locator(".xterm-rows").waitFor();
+      for (let k = 1; k <= 8; k++) {
+        await page.locator("button.seat").nth(Math.floor((k * count) / 9)).click();
+        await page.waitForTimeout(250);
+      }
+      await page.locator("#composer-input").pressSequentially("typing across a hundred seats", { delay: 20 });
+    } finally {
+      trace = await browser.stopTracing();
     }
-    await page.locator("#composer-input").pressSequentially("typing across a hundred seats", { delay: 20 });
-    const long = await page.evaluate(() => (window as unknown as { __m: { long: [number, number][] } }).__m.long);
-    return { rows, over100: long.filter((entry) => entry[1] > 100).length, longestMs: Math.round(Math.max(0, ...long.map((entry) => entry[1]))) };
+    const times = taskCpuMs(trace);
+    return { rows, over100: times.filter((ms) => ms > 100).length, longestMs: Math.round(Math.max(...times)) };
   } finally {
     await close();
   }
