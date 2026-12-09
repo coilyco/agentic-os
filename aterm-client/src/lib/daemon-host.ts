@@ -1,6 +1,6 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
-import { CONN_LOG_FEATURE, closeAs, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
+import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
 import { ScreenTails } from "./screen-tail";
@@ -544,6 +544,9 @@ export class DaemonHost implements HostConnection {
   private dismisses = new Map<string, string>();
   private reloads = new Map<string, string>();
   private features = new Set<string>();
+  private stopShown: () => void;
+  private shownTimer?: ReturnType<typeof setTimeout>;
+  private postingConnLog = false;
   private calls = new Map<string, { resolve: (reply: Frame) => void; reject: (error: Error) => void }>();
   private socket?: WebSocket;
   private listeners = new Set<(event: HostEvent) => void>();
@@ -620,6 +623,7 @@ export class DaemonHost implements HostConnection {
     private fallback?: string,
   ) {
     this.saved = fallback ?? url;
+    this.stopShown = onShown(() => this.postConnLogSoon());
     this.connect();
     this.ticker = setInterval(() => this.settle(), 500);
     // The daemon pushes sessions on change, not on a clock, so quiet times are asked for.
@@ -1292,6 +1296,8 @@ export class DaemonHost implements HostConnection {
     clearTimeout(this.redial);
     clearTimeout(this.dialTimer);
     clearTimeout(this.confirmTimer);
+    clearTimeout(this.shownTimer);
+    this.stopShown();
     if (typeof window !== "undefined") {
       window.removeEventListener("online", this.wake);
       window.removeEventListener("focus", this.wake);
@@ -1824,9 +1830,21 @@ export class DaemonHost implements HostConnection {
 
   // What this device saw while away goes to the daemon log, and is dropped once taken.
   private postConnLog(): void {
+    // One post at a time, or the daemon logs the same entries twice.
+    if (this.postingConnLog) return;
     const batch = takeConnLog();
     if (batch.entries.length === 0) return;
-    this.exchange({ type: "conn_log", conn_log: batch.entries }).then(batch.settle, () => {});
+    this.postingConnLog = true;
+    const done = () => (this.postingConnLog = false);
+    this.exchange({ type: "conn_log", conn_log: batch.entries }).then(() => (done(), batch.settle()), done);
+  }
+
+  // A state seen on a live link would otherwise wait for the next reconnect.
+  private postConnLogSoon(): void {
+    clearTimeout(this.shownTimer);
+    this.shownTimer = setTimeout(() => {
+      if (this.open && this.features.has(CONN_LOG_FEATURE)) this.postConnLog();
+    }, 500);
   }
 
   // Runs `then` once typing is allowed, at the latest after RESUME_SETTLE_MS.

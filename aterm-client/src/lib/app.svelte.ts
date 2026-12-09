@@ -4,6 +4,7 @@ import { BrokerClient, type BrokerDaemon } from "./broker";
 import { hostNameProblem } from "./host-name";
 import { BUILT_HOST, EXTERNAL, IN_APP, PLACE, type Place } from "./build";
 import { SEAT_MARK } from "./brand";
+import { recordShown } from "./conn-log";
 import { bridge } from "./device-key";
 import { type AttentionSettings, loadAttention, storeAttention } from "./attention";
 import { chime, unlock, watchBlocked } from "./chime";
@@ -494,6 +495,7 @@ export async function checkHost(host: Host): Promise<void> {
 // Hosts that are not answering are asked again on the backoff and on every return to
 // the page, so they never wait for a tap (COI-3352). Keyed by address: ids change.
 const rechecks = new Map<string, Recheck>();
+const downNotes = new Map<string, () => void>();
 
 function watchHost(host: Host): void {
   if (host.kind !== "daemon") return;
@@ -501,6 +503,9 @@ function watchHost(host: Host): void {
   if (!recheck) {
     recheck = new Recheck(() => recheckHost(host));
     rechecks.set(host.address, recheck);
+    // The row's words, from here until it is no longer watched (COI-3996).
+    const refused = host.status.kind === "unreachable" && host.status.layer && host.status.layer !== "network";
+    downNotes.set(host.address, recordShown(refused ? "host refused" : "host not answering", host.address));
   }
   recheck.start();
 }
@@ -508,6 +513,8 @@ function watchHost(host: Host): void {
 function stopWatching(host: Host): void {
   rechecks.get(host.address)?.stop();
   rechecks.delete(host.address);
+  downNotes.get(host.address)?.();
+  downNotes.delete(host.address);
 }
 
 /** The checkHost probe without its Checking screen, so the page does not flicker.

@@ -16,6 +16,7 @@
   import { linkTarget } from "../lib/terminal-extras";
   import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
+  import { recordShown } from "../lib/conn-log";
   import { cancelPending, pendingFor, putBack, readPast, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
   import { app, layout } from "../lib/app.svelte";
   import { parseSent } from "../lib/sent-images";
@@ -42,6 +43,9 @@
   let loadingOlder = $state(false);
   let phase = $state<"loading" | "ready">("loading");
   let stale = $state(false);
+  $effect(() => {
+    if (stale) return untrack(() => recordShown("stale transcript", hostAddress()));
+  });
   // The newest items were dropped to make room for earlier ones. Reading stops until the person jumps to latest.
   let detached = $state(false);
   let updatedAt = $state<number | undefined>();
@@ -93,6 +97,13 @@
     return () => clearTimeout(timer);
   });
   const shownState = (state: "pending" | "unsent" | "dropped") => (state === "unsent" && !quiet ? "queued" : state);
+
+  // What the person sees, from its start to its end, for the daemon log (COI-3996).
+  const hostAddress = () => app.hosts.find((one) => one.id === app.attachedHostId)?.address;
+  const missing = $derived(sending.some((send) => shownState(send.state) === "unsent"));
+  $effect(() => {
+    if (missing) return untrack(() => recordShown("send not in the transcript yet", hostAddress()));
+  });
 
   const atEnd = () => !list || list.scrollHeight - list.scrollTop - list.clientHeight < 4;
   const follow = () => tick().then(() => pinned && list && (list.scrollTop = list.scrollHeight));
