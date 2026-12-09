@@ -22,7 +22,7 @@ const seat = (name: string, identity: string, extra: Partial<SessionSpec>): Sess
   ...extra,
 });
 
-const rowOf = (identity: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"], .seat-row')].find((each) => each.textContent?.includes(identity));
+const rowOf = (identity: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((each) => each.textContent?.includes(identity));
 
 async function listed(device: "desktop" | "phone") {
   bed = await startBed({ device });

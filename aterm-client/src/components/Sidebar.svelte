@@ -2,7 +2,6 @@
   import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { canopy, coil } from "../lib/theme.svelte";
-  import DuplicateSeat from "./DuplicateSeat.svelte";
   import Icon from "./Icon.svelte";
   import Creature from "./Creature.svelte";
   import ByCoilyco from "./ByCoilyco.svelte";
@@ -14,7 +13,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, duplicable, startRoles, askLineFor, asksShownOn, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksShownOn, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -223,8 +222,7 @@
   {@const asking = askLineFor(session.id)}
   {@const stop = group.some((each) => each.id === app.selectedSession) ? selected : session === group[0]}
   {@const pinned = pinnedNow(session)}
-  <!-- Pin and Close live inside the seat, so a row is the way in, plus Duplicate (COI-4050). -->
-  <div class="seat-row" class:acts={duplicable(session)} role="presentation">
+  <!-- A row is only the way into a seat. What acts on a seat lives inside it (COI-4050, COI-4421). -->
   <button
     role="tab"
     id={`tab-session-${session.id}`}
@@ -271,8 +269,6 @@
     </span>
     {#if session.starting}<span class="row-vine"><Vine seed={spotSeed(5)} shape="rule" sides="end" reach={8} growing counted={false} /></span>{/if}
   </button>
-  <DuplicateSeat {session} />
-  </div>
 {/snippet}
 
 {#snippet hostsGroup()}
@@ -476,11 +472,6 @@
   .dead .text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .dead .name { color: var(--text); font: 600 14px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dead .detail { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The action is a sibling of the tab, since a button cannot hold a button, and sits inside the row's own box. */
-  .seat-row { position: relative; display: flex; align-items: stretch; }
-  .seat-row .tab { flex: 1; min-width: 0; width: auto; }
-  .seat-row.acts .tab { padding-right: 52px; }
-  .seat-row > :global(.duplicate) { position: absolute; right: 4px; top: calc(50% - 22px); }
   .tab:has(.row-vine) { position: relative; }
   .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
   .bar-edge { position: absolute; left: 0; right: 0; bottom: -1px; }

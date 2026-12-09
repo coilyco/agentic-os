@@ -1,5 +1,5 @@
 // COI-4135 and COI-4050: what acts on a row is an icon inside it that keeps its words as
-// its name. A sidebar row has no pin and no Close, and a phone hears a Close's answer.
+// its name. A sidebar row has no button of its own, and a phone hears a Close's answer.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
@@ -64,12 +64,11 @@ it("names a dead seat's Reopen icon by the seat, and it reopens it", async () =>
   await expect.poll(() => bed.mock.reopens).toEqual(["eng-platform-dead-1@d0000001"]);
 });
 
-it.each(["desktop", "phone"] as const)("leaves a sidebar row as the way in, with Duplicate and no pin or Close, on a %s", async (device) => {
+it.each(["desktop", "phone"] as const)("leaves a sidebar row as only the way in, with no button on it, on a %s", async (device) => {
   bed = await startBed({ device, sessions: [...(SESSIONS as unknown[]), { ...seat("imp00001", SEATS.imp.name), name: SEATS.imp.id }] as never });
   await bed.openSeat(SEATS.imp);
   await bed.openList();
-  const row = await until(() => [...document.querySelectorAll<HTMLElement>(".seat-row")].find((each) => each.textContent?.includes("Calm-Ox")), "Calm-Ox's row");
-  expect(within(row).queryByRole("button", { name: "Pin to the top" })).toBeNull();
-  expect(within(row).queryByRole("button", { name: /^Close/ })).toBeNull();
-  within(row).getByRole("button", { name: "Duplicate this seat" });
+  const row = await until(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((each) => each.textContent?.includes("Calm-Ox")), "Calm-Ox's row");
+  // The list a row sits in holds the seats and nothing that acts on one (COI-4421).
+  expect(within(row.closest<HTMLElement>('[role="tablist"]')!).queryAllByRole("button")).toEqual([]);
 });
