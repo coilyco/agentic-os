@@ -30,6 +30,9 @@ type savedMail struct {
 	Started time.Time      `json:"started"`
 	Inbox   []inboxMessage `json:"inbox,omitempty"`
 	Pending []savedSend    `json:"pending,omitempty"`
+	// Composed keeps the ids of settled composer sends, so a retry after a restart is
+	// still recognised (daemon_compose.go).
+	Composed []keptCompose `json:"composed,omitempty"`
 }
 
 // savedSend is a message not yet final. Typing marks one the daemon was writing,
@@ -47,6 +50,8 @@ type savedSend struct {
 	Typing        bool        `json:"typing,omitempty"`
 	Parked        bool        `json:"parked,omitempty"`
 	ParkedBefore  int         `json:"parked_before,omitempty"`
+	Human         bool        `json:"human,omitempty"`
+	Paths         []string    `json:"paths,omitempty"`
 }
 
 // mailBeside is the mail file of the holder at socket, so one run's mail is its own.
@@ -58,6 +63,7 @@ func saveSend(p *pendingSend) savedSend {
 	saved := savedSend{
 		Msg: p.msg, Text: p.text, Shown: p.shown, Cut: p.cut,
 		Target: p.target, Fresh: p.fresh, NotifyIdle: p.notifyIdle,
+		Human: p.human, Paths: p.paths,
 	}
 	if p.sender != nil {
 		saved.Sender, saved.SenderStarted = p.sender.name, p.sender.started
@@ -68,7 +74,7 @@ func saveSend(p *pendingSend) savedSend {
 // writeMail replaces path whole, or removes it when there is nothing to keep. It
 // holds message bodies, so only the owner may read it.
 func writeMail(path string, mail savedMail) error {
-	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 {
+	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -122,7 +128,7 @@ func (s *ptySession) writeMailLocked() {
 		queue = append([]*pendingSend{parked.p}, queue...)
 	}
 	s.mu.Unlock()
-	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all()}
+	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all(), Composed: s.d.composedFor(s.name)}
 	for _, p := range queue {
 		saved := saveSend(p)
 		if finalState(saved.Msg.State) || saved.Msg.From == feedbackFrom {
@@ -184,6 +190,7 @@ func (d *daemon) restoreSend(saved savedSend) *pendingSend {
 	p := &pendingSend{
 		msg: saved.Msg, text: saved.Text, shown: saved.Shown, cut: saved.Cut,
 		target: saved.Target, fresh: saved.Fresh, notifyIdle: saved.NotifyIdle,
+		human: saved.Human, paths: saved.Paths,
 		done: make(chan struct{}), d: d,
 	}
 	if sender := d.session(saved.Sender); sender != nil && sender.started.Equal(saved.SenderStarted) {
@@ -236,9 +243,13 @@ func (d *daemon) restoreSession(s *ptySession) []*pendingSend {
 	var parked *parkedSend
 	if err == nil && mail.Started.Equal(s.started) {
 		s.inbox.load(mail.Inbox)
+		d.restoreComposed(s.name, mail.Composed)
 		now := time.Now()
 		for _, saved := range mail.Pending {
 			p := d.restoreSend(saved)
+			if saved.Human {
+				d.rememberComposed(s.name, p)
+			}
 			switch {
 			case saved.Typing:
 				typed = append(typed, p)

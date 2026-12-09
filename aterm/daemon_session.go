@@ -910,7 +910,9 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	s.mu.Unlock()
 	queued := p.snapshot()
 	// Kept before the sender hears queued. The inbox's own save carries the queue.
-	s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC()})
+	if !p.human {
+		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC()})
+	}
 	p.setState("queued", "")
 	s.nudge()
 	s.d.pushSessions()
@@ -1107,7 +1109,10 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	next := s.pending[0]
 	ready := s.ready(now) && s.pastStartupDialog(now)
-	hold := s.holdReason(now)
+	hold := ""
+	if !next.human {
+		hold = s.holdReason(now)
+	}
 	if hold == "" {
 		hold = s.cardReason()
 	}
@@ -1136,7 +1141,10 @@ func (s *ptySession) deliverNext(now time.Time) {
 		return
 	}
 	// Kai may have started typing, or a card come up, while this waited for the lock.
-	hold = s.holdReason(time.Now())
+	hold = ""
+	if !next.human {
+		hold = s.holdReason(time.Now())
+	}
 	if hold == "" {
 		hold = s.cardReason()
 	}
@@ -1153,7 +1161,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 	s.saveMail()
 	defer s.saveMail()
 	typed := time.Now()
-	err := s.submit(next.text, paste)
+	err := s.typeSend(next, paste)
 	s.d.logf("delivery to %s: %s, took %s, result %v", s.name, trace, time.Since(typed).Round(time.Millisecond), err)
 	s.mu.Lock()
 	if s.released {
