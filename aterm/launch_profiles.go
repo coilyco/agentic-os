@@ -9,13 +9,8 @@ import (
 
 const launchProfilesFormat = "aos.launch-profiles.v1"
 
-type launchSetting struct {
-	Model  string `json:"model"`
-	Effort string `json:"effort"`
-}
-
 // launchProfiles is what aos pins, by role and then harness.
-type launchProfiles map[string]map[string]launchSetting
+type launchProfiles map[string]map[string]LaunchSetting
 
 // loadLaunchProfiles asks aos, which owns the profiles, so this binary carries
 // no second parser of them. See docs/aterm.md.
@@ -45,7 +40,7 @@ func loadLaunchProfiles(ctx context.Context, deps commandDeps, aosBin string) (l
 }
 
 // listRosterWithProfiles is the roster both `--list --json` and the daemon send.
-// An aos that cannot answer still lists, with both keys empty and a warning.
+// An aos that cannot answer still lists, with both keys left out and a warning.
 func listRosterWithProfiles(
 	ctx context.Context,
 	deps commandDeps,
@@ -61,8 +56,11 @@ func listRosterWithProfiles(
 	for _, role := range listed.Roles {
 		for index := range role.Seats {
 			seat := &role.Seats[index]
-			setting := profiles[role.Slug][seat.Harness]
-			seat.Model, seat.Effort = setting.Model, setting.Effort
+			seat.LaunchSetting = nil
+			if err == nil {
+				setting := profiles[role.Slug][seat.Harness]
+				seat.LaunchSetting = &setting
+			}
 		}
 	}
 	return listed

@@ -60,6 +60,30 @@ export function recordConn(entry: ConnLogEntry): void {
   save();
 }
 
+const shownListeners = new Set<() => void>();
+
+/** Told when a visible state starts or ends, so a live link can post it. */
+export function onShown(listener: () => void): () => void {
+  shownListeners.add(listener);
+  return () => void shownListeners.delete(listener);
+}
+
+/** Records a state the person can see, and returns what records its end (COI-3996). */
+export function recordShown(state: string, url?: string): () => void {
+  const host = url ? hostLabel(url) : "";
+  const note = (text: string) => {
+    recordConn({ at: Date.now(), event: "state", state: text, ...(host ? { host } : {}) });
+    for (const tell of shownListeners) tell();
+  };
+  note(state);
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    note(`${state}, ended`);
+  };
+}
+
 /** What to post now, and a settle that drops exactly those once the daemon has them. */
 export function takeConnLog(): { entries: ConnLogEntry[]; settle: () => void } {
   const batch = [...held()];
