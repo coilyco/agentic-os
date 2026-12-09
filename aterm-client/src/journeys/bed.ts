@@ -75,6 +75,18 @@ function stubBrowser(device: Device): void {
   HTMLCanvasElement.prototype.getContext = () => null;
   // No layout: a 0-wide box would read every line as wrapped, so wrapping is not tested.
   Object.defineProperty(HTMLTextAreaElement.prototype, "clientWidth", { get: () => 400, configurable: true });
+  // jsdom has no modal dialogs: open and close are what a person sees of them.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+  // jsdom has no Web Animations: a transition ends as soon as it starts.
+  Element.prototype.animate ??= function () {
+    return { cancel() {}, finish() {}, set onfinish(done: (() => void) | null) { queueMicrotask(() => done?.()); } } as unknown as Animation;
+  };
   URL.createObjectURL ??= () => "blob:test";
   URL.revokeObjectURL ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
@@ -132,6 +144,11 @@ export const PIXEL = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAA
 /** Puts files in the composer's picker, as a person's choice would. */
 export async function attachImage(name: string, bytes: Uint8Array = PIXEL): Promise<void> {
   const input = await until(() => document.querySelector<HTMLInputElement>('form.composer input[type="file"]'), "the file input");
+  Object.defineProperty(input, "files", { value: [new File([bytes as BlobPart], name, { type: "image/png" })], configurable: true });
+  fireEvent.change(input);
+}
+/** Puts a file in any file input, as a person's choice would. */
+export async function attachFile(input: HTMLInputElement, name: string, bytes: Uint8Array = PIXEL): Promise<void> {
   Object.defineProperty(input, "files", { value: [new File([bytes as BlobPart], name, { type: "image/png" })], configurable: true });
   fireEvent.change(input);
 }
