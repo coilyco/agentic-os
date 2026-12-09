@@ -15,7 +15,7 @@
 
 {#if asking}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <span class="ask" role="group" use:backCloses={() => (app.closing = null)} aria-label={`Close ${session.identity}?`} class:row={where === "row"} onkeydown={(event) => event.key === "Escape" && (app.closing = null)}>
+  <span class="ask" role="group" use:backCloses={() => (app.closing = null)} aria-label={`Close ${session.identity}?`} class:row={where === "row"} onkeydown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); app.closing = null; }}>
     <span class="words">Close {session.identity}?</span>
     <button type="button" class="yes" onclick={() => closeSeatNow(session)}>Close it</button>
     <button type="button" class="no" onclick={() => (app.closing = null)}>Keep</button>

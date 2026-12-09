@@ -31,7 +31,7 @@ export type Login = LoginMethod | LoginCode | LoginError;
 const METHOD_HEAD = /Select login method/;
 const PASTE = /Paste code here if prompted/;
 const ERROR_HEAD = /^\s*OAuth error:\s*/;
-const RETRY = /Press Enter to retry/;
+const RETRY = /Press Enter to retry/i;
 const OPTION = /^\s*(❯)?\s*(\d+)\.\s+(.+?)\s*$/;
 // Hosts the card may open. A seat prints whatever it likes.
 const AUTHORIZE_HOSTS = new Set(["claude.com", "claude.ai", "platform.claude.com", "console.anthropic.com"]);

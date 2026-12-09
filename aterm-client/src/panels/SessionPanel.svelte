@@ -199,6 +199,9 @@
     if (target?.closest("section.card, dialog, [role='dialog'], [aria-modal='true']")) return;
     if (app.pageOpen !== null || app.hostedPages.open || document.querySelector("dialog[open], [aria-modal='true']")) return;
     event.preventDefault();
+    // A screen card prints "Esc to cancel", so one press keeps that and a draft stays (COI-4419).
+    const carded = choice && !login && !screenMenu && !(ask && !askInPanel) && !(!split && raised);
+    if (carded && choice?.cancellable && app.typing.allowed && !reconnecting()) return answer(CANCEL);
     // With a draft, the first Escape lets go of the composer and keeps the draft.
     if (target instanceof HTMLTextAreaElement && target.closest(".composer") && target.value.trim()) return target.blur();
     // A raised sheet on a phone closes before the seat is left.
