@@ -6,7 +6,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const SEATS_BUTTON = /Seats, starting a seat, hosts and settings/;
-const entry = () => screen.getByRole("button", { name: "Roles" });
+const entry = () => screen.queryByRole("button", { name: "Roles" });
 const section = () => screen.queryByRole("region", { name: "Roles" });
 const home = () => screen.findByRole("region", { name: "Seats" });
 
