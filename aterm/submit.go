@@ -32,20 +32,21 @@ var (
 )
 
 // submit types a message, then presses Enter again for as long as the text is
-// still in the seat's prompt box. Caller holds writeMu.
-func (s *ptySession) submit(text string, paste bool) error {
+// still in the seat's prompt box.
+func (s *ptySession) submit(t *delivery, text string, paste bool) error {
 	before := 0
 	if s.seat == "claude" {
 		_, _, before = s.readClaude(text)
 	}
-	if err := s.inject(text, paste); err != nil {
+	// A withheld Enter is claude's screen's to judge, since a person may press their own.
+	if err := s.inject(t, text, paste); err != nil && !(s.seat == "claude" && errors.Is(err, errTypedOver)) {
 		return err
 	}
 	if s.submitHeld != nil {
 		s.submitHeld()
 	}
 	if s.seat == "claude" {
-		return s.confirmClaude(text, before)
+		return s.confirmClaude(t, text, before)
 	}
 	for retry := 0; ; retry++ {
 		if s.boxCleared(text) {
@@ -57,7 +58,7 @@ func (s *ptySession) submit(text string, paste bool) error {
 		if err := s.awaitNoCard(); err != nil {
 			return err
 		}
-		if err := s.writePTY([]byte("\r")); err != nil {
+		if err := t.enter(); err != nil {
 			return err
 		}
 	}

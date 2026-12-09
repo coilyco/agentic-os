@@ -210,18 +210,18 @@ func (d *daemon) restoreComposed(session string, kept []keptCompose) {
 
 // typeSend types one queued message. A composer send pastes each image path alone first,
 // since that paste is what attaches it, then the words, then Enter.
-func (s *ptySession) typeSend(p *pendingSend, paste bool) error {
+func (s *ptySession) typeSend(t *delivery, p *pendingSend, paste bool) error {
 	if !p.human {
-		return s.submit(p.text, paste)
+		return s.submit(t, p.text, paste)
 	}
 	lead, text := composedText(p.text, p.paths, paste)
 	for _, step := range lead {
-		if err := s.writePTY([]byte(step)); err != nil {
+		if err := t.put([]byte(step)); err != nil {
 			return err
 		}
 		time.Sleep(composeStep)
 	}
-	err := s.submit(text, paste)
+	err := s.submit(t, text, paste)
 	// It was Kai's typing, so the next peer message waits the beat it always did.
 	s.mu.Lock()
 	s.lastInput = time.Now()

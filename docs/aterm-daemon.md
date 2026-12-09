@@ -28,7 +28,7 @@
 
 **Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens the role and holds the message up to three minutes. `--new` opens another instance.
 
-**Delivery serializes with the keyboard**, one lock over all PTY writes. A message is `queued` till it is ready, `held` for Kai's typing, a draft or a card, then `delivered` or `failed`.
+**Keys never wait on delivery** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` for typing, a draft or a card, `delivered` or `failed`.
 
 **A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before it, so **ready means `Try "`, `Ask anything` or claude's drawn box**, else 20s on (for claude, from paste on: a launcher's cooked tty makes Enter a newline). **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen 90s is `failed`, and a mid-turn seat that took no Enter is [parked](../.agents/skills/tooling-aterm-client/references/parked.md).
 

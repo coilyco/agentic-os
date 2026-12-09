@@ -84,9 +84,10 @@ type ptySession struct {
 	holder     *conn
 	finishOnce sync.Once
 
-	// writeMu serializes every write to the PTY, so a message typed in never
-	// interleaves with a person's keystrokes.
-	writeMu sync.Mutex
+	// writeMu covers one write to the PTY and never a wait, so a person's key is behind
+	// at most that write. deliverMu keeps a typed command out of a delivery.
+	writeMu   sync.Mutex
+	deliverMu sync.Mutex
 
 	// imageMu serializes uploads and the cleanup, and imagesClosed is set once the
 	// directory is gone so a late upload cannot recreate it. See daemon_image.go.
@@ -119,6 +120,9 @@ type ptySession struct {
 	modeTracker
 	lastOutput time.Time
 	lastInput  time.Time
+	// edits counts a person's keys that changed the box, and editedLast is the latest.
+	edits      uint64
+	editedLast time.Time
 	// promptSeen is when the seat's promptMarks text first showed, and promptTail
 	// keeps a mark split across two chunks.
 	promptSeen time.Time
@@ -738,6 +742,10 @@ func (s *ptySession) detach(c *conn) {
 func (s *ptySession) typeInput(data []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// Read before the write, which may be the key that closes the card.
+	s.mu.Lock()
+	atCard := s.cardShown()
+	s.mu.Unlock()
 	err := s.writePTY(data)
 	if s.kind == kindTerminal {
 		// Only the unsent-line count, which a stage reads (daemon_stage.go).
@@ -749,7 +757,10 @@ func (s *ptySession) typeInput(data []byte) error {
 	s.mu.Lock()
 	s.lastInput = time.Now()
 	drafting := s.draft > 0
-	s.trackDraft(data)
+	if s.trackDraft(data) && !atCard {
+		s.edits++
+		s.editedLast = s.lastInput
+	}
 	flipped := drafting != (s.draft > 0)
 	s.mu.Unlock()
 	s.nudge()
@@ -762,6 +773,11 @@ func (s *ptySession) typeInput(data []byte) error {
 // typeCommand types a command and Enter into the session as a person would,
 // without counting it as Kai's typing, so it does not hold the next message.
 func (s *ptySession) typeCommand(command string) error {
+	// Refused, not waited on: a client's frame loop calls this, so its keys would wait.
+	if !s.deliverMu.TryLock() {
+		return withExit(exitUsage, fmt.Errorf("a message is being typed into %s, so %s was not typed, try again", s.name, command))
+	}
+	defer s.deliverMu.Unlock()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err := s.writePTY([]byte(command)); err != nil {
@@ -771,9 +787,9 @@ func (s *ptySession) typeCommand(command string) error {
 	return s.writePTY([]byte("\r"))
 }
 
-// trackDraft counts what Kai has typed and not sent, by the rule in
-// references/kai-draft.md. Caller holds mu.
-func (s *ptySession) trackDraft(data []byte) {
+// trackDraft counts Kai's unsent line by references/kai-draft.md, and returns
+// whether any key could have changed the box. Caller holds mu.
+func (s *ptySession) trackDraft(data []byte) (edited bool) {
 	keys := &s.keys
 	for _, b := range data {
 		switch {
@@ -787,18 +803,18 @@ func (s *ptySession) trackDraft(data []byte) {
 			if b >= 0x40 && b <= 0x7e {
 				switch string(keys.params) {
 				case "200~":
-					keys.inPaste = true
+					keys.inPaste, edited = true, true
 				case "201~":
 					keys.inPaste = false
 				case "M":
 					keys.skip = 3
 				default:
-					s.csiKey(keys.params)
+					edited = s.csiKey(keys.params) || edited
 				}
 				keys.csi, keys.params = false, nil
 			}
 		case keys.ss3:
-			keys.ss3 = false
+			keys.ss3, edited = false, true
 			keys.escs = 0
 		case keys.escape && b == 0x1b:
 			// The ESC before this one was a key of its own.
@@ -812,14 +828,15 @@ func (s *ptySession) trackDraft(data []byte) {
 			keys.ss3 = b == 'O'
 			keys.str = b == ']' || b == 'P' || b == '_' || b == '^' || b == 'X'
 			if !keys.csi && !keys.ss3 && !keys.str {
-				keys.escs = 0
+				keys.escs, edited = 0, true // an Alt chord
 			}
 		case b == 0x1b:
 			keys.escape, keys.escCounted = true, false
 		case keys.inPaste:
 			s.draft++
+			edited = true
 		default:
-			keys.escs = 0
+			keys.escs, edited = 0, true
 			switch {
 			case b == '\r' || b == '\n' || b == 0x03 || b == 0x15:
 				s.draft = 0
@@ -834,6 +851,7 @@ func (s *ptySession) trackDraft(data []byte) {
 		s.escapeKey()
 		keys.escCounted = true
 	}
+	return edited
 }
 
 // escapeKey is one press of Escape. Claude Code clears its input line on two in
@@ -851,40 +869,26 @@ func (s *ptySession) unType() {
 	}
 }
 
-// csiKey reads a finished CSI sequence as a key. Only the kitty protocol's
-// CSI code;mods u edits the line, so Ctrl+C is CSI 99;5u, not 0x03.
-func (s *ptySession) csiKey(params []byte) {
-	fields := strings.Split(string(params[:len(params)-1]), ";")
-	if params[len(params)-1] != 'u' {
+// csiKey reads a finished CSI sequence, returning whether it could change the box.
+// Only kitty's CSI code;mods u edits the draft count, so Ctrl+C is CSI 99;5u.
+func (s *ptySession) csiKey(params []byte) bool {
+	final := params[len(params)-1]
+	if final != 'u' {
 		s.keys.escs = 0
-		return
+		// Focus, device, cursor, mode and SGR mouse reports are the terminal's own.
+		return !strings.ContainsRune("IOcRntyMm", rune(final))
 	}
-	field := func(i int) []string {
-		if i >= len(fields) {
-			return nil
-		}
-		return strings.Split(fields[i], ":")
-	}
-	code, err := strconv.Atoi(field(0)[0])
-	if err != nil {
+	code, mods, event, ok := kittyKey(string(params[:len(params)-1]))
+	if !ok {
 		s.keys.escs = 0
-		return
+		return false // a flags report, CSI ?1u
 	}
-	mods, event := 0, 1
-	if m := field(1); m != nil {
-		if n, err := strconv.Atoi(m[0]); err == nil && n > 0 {
-			mods = (n - 1) &^ (64 | 128) // caps lock and num lock are not chords
-		}
-		if len(m) > 1 {
-			event, _ = strconv.Atoi(m[1])
-		}
-	}
-	if event == 3 {
-		return // a release, after the press already counted
+	if event == kittyRelease {
+		return false // the press already counted
 	}
 	if code == 27 && mods == 0 {
 		s.escapeKey()
-		return
+		return false
 	}
 	s.keys.escs = 0
 	const shift, ctrl = 1, 4
@@ -899,6 +903,31 @@ func (s *ptySession) csiKey(params []byte) {
 	case code == 13 && mods == shift:
 		s.draft++ // a newline in the draft, not a send
 	}
+	// A lock or modifier key alone types nothing.
+	return !(code >= 57358 && code <= 57360 || code >= 57441 && code <= 57454)
+}
+
+const kittyRelease, kittyCtrl = 3, 4
+
+// kittyKey reads the code;mods:event of a kitty CSI u key. Caps lock and num lock
+// are not chords, so they are dropped from mods.
+func kittyKey(params string) (code, mods, event int, ok bool) {
+	fields := strings.Split(params, ";")
+	code, err := strconv.Atoi(strings.Split(fields[0], ":")[0])
+	if err != nil {
+		return 0, 0, 0, false
+	}
+	event = 1
+	if len(fields) > 1 {
+		m := strings.Split(fields[1], ":")
+		if n, err := strconv.Atoi(m[0]); err == nil && n > 0 {
+			mods = (n - 1) &^ (64 | 128)
+		}
+		if len(m) > 1 {
+			event, _ = strconv.Atoi(m[1])
+		}
+	}
+	return code, mods, event, true
 }
 
 func (s *ptySession) enqueue(p *pendingSend) {
@@ -1133,11 +1162,11 @@ func (s *ptySession) deliverNext(now time.Time) {
 		s.holdFollowers(hold)
 		return
 	}
-	s.writeMu.Lock()
+	s.deliverMu.Lock()
 	s.mu.Lock()
 	if s.released {
 		s.mu.Unlock()
-		s.writeMu.Unlock()
+		s.deliverMu.Unlock()
 		return
 	}
 	// Kai may have started typing, or a card come up, while this waited for the lock.
@@ -1150,38 +1179,47 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	if hold != "" {
 		s.mu.Unlock()
-		s.writeMu.Unlock()
+		s.deliverMu.Unlock()
 		next.setState("held", hold)
 		s.holdFollowers(hold)
 		return
 	}
 	s.sending = next
+	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
 	s.saveMail()
 	defer s.saveMail()
 	typed := time.Now()
-	err := s.typeSend(next, paste)
+	err := s.typeSend(typing, next, paste)
 	s.d.logf("delivery to %s: %s, took %s, result %v", s.name, trace, time.Since(typed).Round(time.Millisecond), err)
 	s.mu.Lock()
 	if s.released {
 		// A stop cut the write. The kept mail marks it, so the next daemon reports it.
 		s.mu.Unlock()
-		s.writeMu.Unlock()
+		s.deliverMu.Unlock()
 		return
 	}
 	s.sending = nil
+	if errors.Is(err, errNotTyped) {
+		s.mu.Unlock()
+		s.deliverMu.Unlock()
+		reason := "someone is typing in " + s.name
+		next.setState("held", reason)
+		s.holdFollowers(reason)
+		return
+	}
 	if len(s.pending) > 0 && s.pending[0] == next {
 		s.pending = s.pending[1:]
 	}
 	s.mu.Unlock()
-	s.writeMu.Unlock()
+	s.deliverMu.Unlock()
 	var parkedAt *parkedError
 	if errors.As(err, &parkedAt) {
-		s.park(next, parkedAt.before)
+		s.park(next, parkedAt.before, typing.base)
 		return
 	}
-	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) {
+	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) || errors.Is(err, errTypedOver) {
 		next.setState("failed", s.name+": "+err.Error())
 		return
 	}
@@ -1194,13 +1232,13 @@ func (s *ptySession) deliverNext(now time.Time) {
 }
 
 // inject types a message and submits it. Without bracketed paste a newline
-// would submit early, so the lines join. Caller holds writeMu.
-func (s *ptySession) inject(text string, paste bool) error {
+// would submit early, so the lines join.
+func (s *ptySession) inject(t *delivery, text string, paste bool) error {
 	body := strings.Join(strings.Split(text, "\n"), " ")
 	if paste {
 		body = "\x1b[200~" + text + "\x1b[201~"
 	}
-	if err := s.writePTY([]byte(body)); err != nil {
+	if err := t.put([]byte(body)); err != nil {
 		return err
 	}
 	time.Sleep(submitDelay)
@@ -1208,7 +1246,7 @@ func (s *ptySession) inject(text string, paste bool) error {
 	if err := s.awaitNoCard(); err != nil {
 		return err
 	}
-	return s.writePTY([]byte("\r"))
+	return t.enter()
 }
 
 // status reads the session as it stands, under the lock and without touching it.

@@ -563,6 +563,8 @@ type client struct {
 	resumeHeld bool
 	// connLogged counts the conn_log entries this connection wrote to the log.
 	connLogged int
+	// cancelsLogged counts the Escape and Ctrl-C lines this connection caused.
+	cancelsLogged int
 	// searchCancel stops this connection's transcript search still running (COI-3797).
 	searchMu     sync.Mutex
 	searchCancel context.CancelFunc
@@ -677,6 +679,10 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 }
 
 func (d *daemon) handle(cl *client, message frame) error {
+	// Ahead of the typing guards, so a key they refuse is still seen to have arrived.
+	if message.Type == "input" {
+		d.noteCancelKey(cl, message.Session, message.Data)
+	}
 	if cl.remote && !d.users.Unlocked(cl) && remoteLocked[message.Type] {
 		return d.typingRefusal(cl, "")
 	}
