@@ -126,11 +126,10 @@ it("Back closes the composer's suggestion list, mention or emoji, and keeps the 
 
 it("an approval over a seat is put off by Back, and nothing is answered", async () => {
   await start({ approvals: true });
-  // A broadcast before the client has asked for approvals is dropped on a slow runner.
-  await until(() => bed.mock.heard.includes("approvals"), "the client to ask for approvals");
-  bed.mock.openApproval({ id: "ap1" });
   const prompt = () => screen.queryByRole("alertdialog");
-  await until(prompt, "the approval prompt");
+  // A list pushed before the page is listening is lost on a slow runner, so say it again
+  // (the same id is one approval) until the prompt is up.
+  await until(() => prompt() || (bed.mock.openApproval({ id: "ap1" }), null), "the approval prompt");
   await back();
   await gone(prompt, "the prompt to go");
   await seatShows();

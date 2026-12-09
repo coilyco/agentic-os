@@ -48,6 +48,30 @@ async function viewIs(name: string | RegExp): Promise<void> {
   expect(label).toMatch(want);
 }
 
+it("shows all five views in one dropdown, says why the levels are off with no transcript, and Escape goes back", async () => {
+  bed = await startBed({ device: "phone", feedback: true, version: "aos-v0.578.0" });
+  await bed.openSeat(SEATS.imp);
+  const panel = await bed.sidebar();
+  expect(within(panel).getByRole("button", { name: "Send feedback" }), "Send feedback beside it").toBeTruthy();
+  const button = await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button");
+  expect(button.textContent?.replace(/\s+/g, " ").trim(), "names the section and the view").toBe("View Raw unwrapped");
+  fireEvent.click(button);
+  const picker = await until(() => screen.queryByRole("menu", { name: "View" }), "the picker");
+  const radios = within(picker).getAllByRole("menuitemradio");
+  expect(radios).toHaveLength(5);
+  for (const [i, name] of ["Focus", "Default", "Verbose", "Raw wrapped", "Raw unwrapped"].entries()) expect(radios[i]!.textContent).toContain(name);
+  // No transcript here: one line says why, and the raw views remain (COI-4039).
+  expect(within(picker).getAllByText("This host sends no transcript, so only its screen shows.")).toHaveLength(1);
+  for (const i of [0, 1, 2]) expect((radios[i] as HTMLButtonElement).disabled).toBe(true);
+  expect(document.activeElement, "the view on screen has the focus").toBe(radios[4]);
+  fireEvent.keyDown(picker, { key: "ArrowDown" });
+  expect(document.activeElement, "arrows skip the levels it cannot show").toBe(radios[3]);
+  fireEvent.keyDown(picker, { key: "Escape" });
+  await until(() => !screen.queryByRole("menu", { name: "View" }), "Escape to put the picker away");
+  expect(button.getAttribute("aria-label"), "Escape keeps the view").toBe("View: Raw unwrapped. Change the view");
+  expect(document.activeElement, "and focus goes back to the button").toBe(button);
+});
+
 it("opens a seat whose transcript cannot be read on its screen, and says why in one line", async () => {
   bed = await startBed({ device: "phone", transcript: true });
   bed.mock.refuseTranscript(imp, "unreadable_format");
