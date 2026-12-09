@@ -1,0 +1,120 @@
+// COI-3238 item 2: the side panel opens put away, one control opens and closes it and the
+// choice is kept. COI-3820: a visible close, Escape on a desktop, closed per seat across
+// reloads, and the Browser tab can close its page. Widths and 44px targets are layout.
+import { afterEach, expect, it } from "vitest";
+import { fireEvent, openSideTab, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+
+let bed: Bed;
+afterEach(() => bed.stop());
+
+const imp = SEATS.imp.id;
+const toggle = () => document.querySelector<HTMLElement>("#side-toggle");
+const panel = () => document.querySelector<HTMLElement>("aside.panel");
+const close = () => screen.queryByRole("button", { name: "Close the side panel" });
+const closePage = () => screen.queryByRole("button", { name: "Close page" });
+const calls = () => bed.mock.browserCalls.filter((call) => call.type === "browser_close");
+
+async function open(device: Device = "desktop", options: Parameters<typeof startBed>[0] = {}): Promise<void> {
+  bed = await startBed({ device, ...options });
+  await bed.openSeat(SEATS.imp);
+}
+
+it("opens put away, and one control opens and closes it", async () => {
+  await open();
+  await pause(300);
+  expect(screen.queryByRole("tabpanel", { name: /Messages|Views|Browser|Terminal/ }), "open before anyone asked").toBeNull();
+  expect(toggle()!.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle()!);
+  await until(() => toggle()!.getAttribute("aria-expanded") === "true", "the header button to show it open");
+  await until(close, "a close at the panel's top edge");
+  fireEvent.click(close()!);
+  await until(() => !panel(), "the panel to go");
+  expect(toggle()!.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement, "focus goes back to the button that opens it").toBe(toggle());
+});
+
+it("closes on Escape from the tab strip on a desktop", async () => {
+  await open();
+  await openSideTab(bed, "Messages");
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  await until(() => !panel(), "Escape to close it");
+});
+
+it("leaves Escape in the shell to the shell", async () => {
+  await open();
+  const shell = bed.mock.addTerminal(imp);
+  await openSideTab(bed, "Terminal");
+  const field = await until(() => document.querySelector<HTMLElement>(".pane .xterm-helper-textarea"), "the shell's input");
+  field.focus();
+  fireEvent.keyDown(field, { key: "Escape", code: "Escape", keyCode: 27 });
+  await until(() => bed.mock.typed(shell).join("").includes("\x1b"), "the shell to get Escape");
+  expect(panel(), "the panel closed").toBeTruthy();
+});
+
+it("keeps a panel closed for one seat across a reopen while another seat keeps its own", async () => {
+  await open();
+  fireEvent.click(toggle()!);
+  fireEvent.click(await until(close, "the close"));
+  await until(() => !panel(), "the panel to go");
+  await bed.switchSeat(SEATS.griffin);
+  fireEvent.click(await until(toggle, "the toggle"));
+  await until(panel, "Griffin-Goose's panel");
+  await bed.reopenSeat(SEATS.griffin);
+  await until(panel, "Griffin-Goose's panel to stay open");
+  await bed.reopenSeat(SEATS.imp);
+  await until(toggle, "the toggle");
+  await pause(300);
+  expect(panel(), "Imp-Dragonfly's stays closed").toBeNull();
+});
+
+it("raises a sheet on a phone with a visible close, and keeps it put away after a reopen", async () => {
+  await open("phone");
+  await openSideTab(bed, "Messages");
+  await until(() => panel()?.getAttribute("data-open") === "true", "the sheet to rise");
+  fireEvent.click(await until(close, "the close"));
+  await until(() => panel()?.getAttribute("data-open") === "false", "the sheet to go down");
+  await bed.reopenSeat(SEATS.imp);
+  await until(panel, "the panel");
+  expect(panel()!.getAttribute("data-open"), "a reopen keeps it put away").toBe("false");
+});
+
+it("asks once before closing a page the seat is driving, and Keep it keeps it", async () => {
+  bed = await startBed({ device: "desktop", browserClose: true });
+  bed.mock.loadPage(imp, { url: "https://example.com/cart", title: "Cart" });
+  await bed.openSeat(SEATS.imp);
+  await openSideTab(bed, "Browser");
+  fireEvent.click(await until(closePage, "Close page"));
+  const ask = await until(() => screen.queryByRole("group", { name: "Close this page?" }), "the question");
+  expect(ask.textContent).toContain("Imp-Dragonfly is using this page.");
+  expect(document.activeElement, "focus waits on the safe choice").toBe(within(ask).getByRole("button", { name: "Keep it" }));
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep it" }));
+  await until(() => !screen.queryByRole("group", { name: "Close this page?" }), "the question to go");
+  expect(calls(), "something was closed").toHaveLength(0);
+  fireEvent.click(closePage()!);
+  fireEvent.click(within(await until(() => screen.queryByRole("group", { name: "Close this page?" }), "the question again")).getByRole("button", { name: "Close it anyway" }));
+  await until(() => calls().length === 1, "the close");
+  await until(() => screen.queryByText("You closed the page. Imp-Dragonfly's next page shows up here."), "the note");
+  expect(document.querySelector("#side-panel")!.getAttribute("data-tab"), "the panel stays on its Browser tab").toBe("browser");
+  bed.mock.loadPage(imp, { url: "https://example.com/next", title: "Next" });
+  await until(closePage, "the seat's next page");
+});
+
+it("closes a page the person holds without asking", async () => {
+  bed = await startBed({ device: "desktop", browserClose: true });
+  bed.mock.loadPage(imp, { url: "https://example.com/cart", title: "Cart" });
+  await bed.openSeat(SEATS.imp);
+  await openSideTab(bed, "Browser");
+  fireEvent.click(await until(() => screen.queryByRole("button", { name: "Take control" }), "Take control"));
+  await until(() => screen.queryByRole("button", { name: /Hand back/ }), "Hand back");
+  fireEvent.click(closePage()!);
+  await until(() => calls().length === 1, "the close");
+  expect(screen.queryByRole("group", { name: "Close this page?" })).toBeNull();
+});
+
+it("offers no Close page on a host without browser-close", async () => {
+  await open();
+  bed.mock.loadPage(imp, { url: "https://example.com/cart", title: "Cart" });
+  await openSideTab(bed, "Browser");
+  await until(() => screen.queryByRole("button", { name: "Take control" }), "Take control");
+  expect(closePage()).toBeNull();
+});
