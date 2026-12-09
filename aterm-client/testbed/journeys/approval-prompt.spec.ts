@@ -81,3 +81,35 @@ test("an app that cannot sign an approval says so in words, and nothing is answe
   await expect(prompt.getByRole("button", { name: "Approve" }), "the buttons come back for another try").toBeEnabled();
   expect(mock.approvalAnswers).toEqual([]);
 });
+
+// The prompt stays up until the key answers, so signing never settles here (COI-4192).
+for (const [device, agent, says] of [
+  ["Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)", "Waiting for Touch ID."],
+  ["phone", "Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36", "Waiting for your fingerprint or passkey."],
+] as const) {
+  test.describe(`on a ${device}`, () => {
+    test.use({ userAgent: agent });
+
+    test(`while the key is asked, an approval says "${says}"`, async ({ page, mock }, info) => {
+      mock.openApproval({ id: "ap1" });
+      await page.addInitScript(() => {
+        (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
+          core: {
+            invoke: async (command: string) => {
+              if (!command.startsWith("plugin:devicekey|")) return null;
+              if (command.endsWith("status")) return { enrolled: true, key_id: "k1", biometric: "ready" };
+              return new Promise(() => {});
+            },
+          },
+        };
+      });
+      await page.goto("/");
+      await page.getByRole("tab", { name: /this Mac/ }).click();
+      const prompt = page.getByRole("alertdialog");
+      await prompt.getByRole("button", { name: "Approve" }).click();
+      await expect(prompt.getByRole("status")).toHaveText(says);
+      await page.screenshot({ path: info.outputPath(`waiting-${device}.png`) });
+      if (device === "Mac") expect(await prompt.innerText()).not.toMatch(/fingerprint|\bphone\b/i);
+    });
+  });
+}

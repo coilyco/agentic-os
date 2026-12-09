@@ -35,6 +35,14 @@ test.describe("on a desktop", () => {
     expect(Math.abs((box?.x ?? 0) - ((sidebar?.x ?? 0) + (sidebar?.width ?? 0))), "on the sidebar's edge").toBeLessThanOrEqual(1);
   });
 
+  test("the grow-in lets go once it has played, so a restyle skips the leaves", async ({ bed }) => {
+    await bed.page.emulateMedia({ reducedMotion: "no-preference" });
+    await bed.openSeat(SEATS.imp);
+    const held = () => bed.page.evaluate(() => document.getAnimations().filter((one) => (one.effect as KeyframeEffect).target?.closest(".vine:not(.loading)")).length);
+    await expect.poll(held, { message: "no finished animation still applied", timeout: 8000 }).toBe(0);
+    await expect(vines(bed).first().locator(".leaf").first()).toHaveCSS("opacity", "1");
+  });
+
   test("a leaf never reaches past the transcript's own padding", async ({ bed }) => {
     await bed.openSeat(SEATS.imp);
     const reach = await bed.page.evaluate(() => {

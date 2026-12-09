@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import BrowserPane from "./BrowserPane.svelte";
   import MediaViewer from "./MediaViewer.svelte";
   import MessagesPanel from "./MessagesPanel.svelte";
@@ -158,6 +159,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
   class="panel"
+  use:backCloses={narrow && open && hide}
   data-open={open}
   data-reading={reading}
   aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
@@ -176,7 +178,7 @@
       </button>
       {#if menuOpen}
         <!-- svelte-ignore a11y_interactive_supports_focus -->
-        <div id="side-menu" class="menu" role="menu" aria-label="Side panel views" onkeydown={menuKeys}>
+        <div id="side-menu" class="menu" use:backCloses={() => (menuOpen = false)} role="menu" aria-label="Side panel views" onkeydown={menuKeys}>
           {#each tabs as each (each.id)}
             <button type="button" role="menuitemradio" id={`side-item-${each.id}`} aria-checked={tab === each.id} tabindex="-1" onclick={() => choose(each.id)}>
               <span>{each.label}</span>

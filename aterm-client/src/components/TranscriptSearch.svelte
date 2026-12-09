@@ -1,6 +1,7 @@
 <script lang="ts">
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
+  import { backCloses } from "../lib/back.svelte";
   import { onMount } from "svelte";
   import type { TranscriptChannel } from "../lib/protocol";
   import type { TranscriptMatch } from "../lib/transcript";
@@ -87,7 +88,7 @@
   }
 </script>
 
-<div class="search" role="search">
+<div class="search" role="search" use:backCloses={onclose}>
   <SeamVine seed={spotSeed(21)} edge="bottom" sides="end" reach={8} />
   <input bind:this={input} bind:value={query} type="search" aria-label="Search this seat's transcript" placeholder="Search transcript" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={keys} />
   <span class="count" role="status" aria-live="polite">{status}</span>

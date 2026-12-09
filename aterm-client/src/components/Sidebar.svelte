@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { canopy } from "../lib/theme.svelte";
   import coil from "../assets/by-coilyco.svg?url";
@@ -419,7 +420,7 @@
     {/if}
     <!-- Settings is the page on a phone, so the host menu is not stacked above it. -->
     {#if (!onScreen && !app.settingsOpen && !app.configurationOpen) || menuOpen}
-      <div id="sidebar-menu" class="menu" data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
+      <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
           {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{/if}

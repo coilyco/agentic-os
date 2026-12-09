@@ -64,6 +64,9 @@ test.describe("a host that takes images", () => {
     expect(bed.mock.uploads[0]!.bytes.equals(PIXEL), "the host received the picture's own bytes").toBe(true);
     await expect.poll(() => bed.mock.typed(SEATS.imp.id).join("")).toContain("this broke after the update");
     expect(bed.mock.typed(SEATS.imp.id).join("")).toContain("/tmp/aterm/images/");
+    // The words' own paste names the file, so a late attachment loses nothing (COI-3496).
+    const words = bed.mock.typed(SEATS.imp.id).find((frame) => frame.includes("this broke after the update"));
+    expect(words).toMatch(/\[Attached image: \/tmp\/aterm\/images\/[^\]]+\] this broke after the update/);
   });
 
   test("a refused upload says why, sends nothing, keeps the picture and words, and sends once allowed", async ({ bed }) => {

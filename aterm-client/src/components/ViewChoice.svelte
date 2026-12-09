@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { CHOICES, choiceLabel, choiceShort, type ViewPick } from "../lib/seat-view";
   import { viewChoice } from "../lib/view-choice.svelte";
@@ -108,7 +109,7 @@
 
 {#if open && current}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div id={`${id}-menu`} class="menu" role="menu" aria-label="View" bind:this={menu} onkeydown={key} style:left={`${place.left}px`} style:width={`${place.width}px`} style:top={place.top === undefined ? undefined : `${place.top}px`} style:bottom={place.bottom === undefined ? undefined : `${place.bottom}px`} style:max-height={`${place.room}px`}>
+  <div id={`${id}-menu`} class="menu" role="menu" aria-label="View" use:backCloses={() => hide()} bind:this={menu} onkeydown={key} style:left={`${place.left}px`} style:width={`${place.width}px`} style:top={place.top === undefined ? undefined : `${place.top}px`} style:bottom={place.bottom === undefined ? undefined : `${place.bottom}px`} style:max-height={`${place.room}px`}>
     {#each CHOICES as each (each.choice)}
       {@const off = !viewChoice.levels && !each.choice.startsWith("raw")}
       <button type="button" role="menuitemradio" aria-checked={current === each.choice} disabled={off} tabindex={current === each.choice ? 0 : -1} onclick={() => choose(each.choice)}>
