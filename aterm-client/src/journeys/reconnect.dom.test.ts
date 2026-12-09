@@ -15,11 +15,14 @@ afterEach(async () => {
 
 /** Moves fake time a second at a time until `done`. A second is under every client
  * timeout, and each step lets the page hear replies that arrive in real time. */
-async function advanceUntil(ms: number, done: () => unknown = () => false): Promise<boolean> {
+async function advanceUntil(ms: number, done?: () => unknown): Promise<boolean> {
   for (let left = ms; left > 0; left -= 1000) {
     await vi.advanceTimersByTimeAsync(1000);
-    await pause(15);
-    if (done()) return true;
+    // A reply travels in real time, and a loaded runner can take longer than one beat.
+    for (let beat = 0; beat < (done ? 20 : 1); beat++) {
+      await pause(15);
+      if (done?.()) return true;
+    }
   }
   return false;
 }

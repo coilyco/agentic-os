@@ -40,8 +40,8 @@ it("Show here switches to that seat, shows its browser, takes control and loads 
     { type: "browser_control", session: SEATS.beetle.id, take: true },
     { type: "browser_navigate", session: SEATS.beetle.id, url: URL },
   ]);
-  const address = await until(() => screen.queryByLabelText("Page address") as HTMLInputElement | null, "the address field");
-  expect(address.value).toBe(URL);
+  const address = () => screen.queryByLabelText("Page address") as HTMLInputElement | null;
+  await until(() => address()?.value === URL, "the address field to show the page");
 });
 
 it("Not now clears the card and touches nothing", async () => {
