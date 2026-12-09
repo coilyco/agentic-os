@@ -1,5 +1,6 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
+import { COMPOSE_FEATURE } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
@@ -67,6 +68,8 @@ const PROBE_REPLY_MS = 8000;
 const WAKE_REDIAL_AFTER_MS = 1500;
 /** Input ids kept so an error naming one can be told from any other. */
 const INPUT_IDS_KEPT = 64;
+/** Compose ids kept for the same reason, with the send each one carried. */
+const COMPOSE_IDS_KEPT = 64;
 // A send asks the link right after, so a silent drop shows in seconds.
 const CONFIRM_AFTER_MS = 400;
 const NOT_SENT_CLOSED = "Not sent. The connection to the host closed, and it is reconnecting.";
@@ -239,6 +242,7 @@ interface Frame {
   /** Seats that ended, by name, on a `sessions_delta` (COI-3992). */
   removed?: string[];
   message?: MessageView;
+  send_id?: string;
   roster?: unknown;
   role?: string;
   seat?: string;
@@ -582,11 +586,12 @@ export class DaemonHost implements HostConnection {
   private nextId = 0;
   // Input has no reply on success, so an error naming one of these is its only failure.
   private inputIds = new Map<string, string>();
+  private composeIds = new Map<string, { session: string; sendId: string }>();
   // A daemon without `focus` answers it with an error and is not asked again.
   private focusIds = new Set<string>();
   private focusRefused = false;
   // Input no reply has yet followed, so not known to have arrived (COI-3987).
-  private unconfirmed = new Map<number, { session: string; at: number }>();
+  private unconfirmed = new Map<number, { session: string; at: number; sendId?: string }>();
   private confirmTimer?: ReturnType<typeof setTimeout>;
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
@@ -1205,6 +1210,30 @@ export class DaemonHost implements HostConnection {
     }, CONFIRM_AFTER_MS);
   }
 
+  get canCompose(): boolean {
+    return this.features.has(COMPOSE_FEATURE);
+  }
+
+  /** One composer send. The host holds it once its `composed` receipt says so. */
+  compose(sessionId: string, body: string, paths: readonly string[], sendId: string): void {
+    this.lastPoke.set(sessionId, Date.now());
+    if (!this.open && this.answered) {
+      this.emit({ type: "input_refused", text: NOT_SENT_CLOSED });
+      this.emit({ type: "compose_lost", session: sessionId, sendId });
+      return;
+    }
+    const id = this.request({ type: "compose", session: sessionId, body, send_id: sendId, ...(paths.length ? { paths } : {}) });
+    this.composeIds.set(id, { session: sessionId, sendId });
+    if (this.composeIds.size > COMPOSE_IDS_KEPT) this.composeIds.delete(this.composeIds.keys().next().value as string);
+    // The receipt is the reply, so a send the link swallows shows in seconds like input.
+    this.unconfirmed.set(this.nextId, { session: sessionId, at: Date.now(), sendId });
+    clearTimeout(this.confirmTimer);
+    this.confirmTimer = setTimeout(() => {
+      if (this.open) this.confirmAskedAt ??= Date.now();
+      this.probe();
+    }, CONFIRM_AFTER_MS);
+  }
+
   // The daemon reads a connection's frames in order, so a reply proves earlier input.
   private confirm(id: string): void {
     const upTo = Number(id.slice(1));
@@ -1217,7 +1246,11 @@ export class DaemonHost implements HostConnection {
     clearTimeout(this.confirmTimer);
     this.confirmAskedAt = undefined;
     const since = new Map<string, number>();
-    for (const { session, at } of this.unconfirmed.values()) since.set(session, Math.min(at, since.get(session) ?? at));
+    for (const { session, at, sendId } of this.unconfirmed.values()) {
+      // A compose is named by its id, so only that send is unconfirmed.
+      if (sendId) this.emit({ type: "compose_lost", session, sendId });
+      else since.set(session, Math.min(at, since.get(session) ?? at));
+    }
     this.unconfirmed.clear();
     for (const [session, at] of since) this.emit({ type: "input_unconfirmed", session, since: at });
   }
@@ -1650,6 +1683,11 @@ export class DaemonHost implements HostConnection {
       case "message":
         if (frame.message) this.emit({ type: "message", message: toMessage(frame.message) });
         return;
+      case "composed":
+      case "compose_state":
+        if (frame.id) this.composeIds.delete(frame.id);
+        if (frame.send_id && frame.message) this.emit({ type: "composed", session: frame.session ?? "", sendId: frame.send_id, state: frame.message.state, ...(frame.message.reason ? { reason: frame.message.reason } : {}) });
+        return;
       case "browser_state": {
         if (!frame.session) return;
         const next = toBrowserState(frame, this.browsers.get(frame.session));
@@ -1749,6 +1787,19 @@ export class DaemonHost implements HostConnection {
           if (refused) this.emit({ type: "input_locked", session: typedInto });
           else {
             this.emit({ type: "input_refused", text: `Not sent. ${frame.error ?? "The daemon did not take that input."}` });
+            return;
+          }
+        }
+        const composing = frame.id ? this.composeIds.get(frame.id) : undefined;
+        if (frame.id && composing) {
+          this.composeIds.delete(frame.id);
+          // A lock is the daemon refusing it, so its words come back. Any other refusal
+          // fails the send in the daemon's words, and a retry names a new id.
+          if (refused) this.emit({ type: "input_locked", session: composing.session });
+          else {
+            const why = frame.error ?? "The daemon did not take that message.";
+            this.emit({ type: "input_refused", text: `Not sent. ${why}` });
+            this.emit({ type: "composed", session: composing.session, sendId: composing.sendId, state: "failed", reason: why });
             return;
           }
         }

@@ -220,6 +220,10 @@ export type HostEvent =
   | { type: "input_locked"; session: string }
   // The link dropped before the host confirmed a seat's input from `since` on (COI-3987).
   | { type: "input_unconfirmed"; session: string; since: number }
+  // The host holds a composer send, or says where it stands later (COI-4414).
+  | { type: "composed"; session: string; sendId: string; state: MessageState; reason?: string }
+  // The link died before the host's receipt for this send, so it may not hold it.
+  | { type: "compose_lost"; session: string; sendId: string }
   | { type: "ask"; ask: Ask }
   | { type: "asked"; id: string; outcome: AskOutcome }
   | { type: "artifact"; artifact: SeatArtifact }
@@ -463,6 +467,9 @@ export interface HostConnection {
   replay(sessionId: string): void;
   detach(sessionId: string): void;
   input(sessionId: string, data: string): void;
+  /** The host takes a composer send as one frame (`compose`). It answers `composed`. */
+  readonly canCompose?: boolean;
+  compose?(sessionId: string, body: string, paths: readonly string[], sendId: string): void;
   /** `rows` and `cols` are this client's box. A `ptySize` daemon answers `size`. */
   resize(sessionId: string, rows: number, cols: number): void;
   /** The daemon sizes the PTY itself and sends `size`, so the terminal follows it. */

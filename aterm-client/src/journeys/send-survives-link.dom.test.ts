@@ -64,8 +64,8 @@ const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sendin
 const typed = () => sentTo(bed).replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "");
 const submits = () => bed.mock.typed(imp).filter((one) => one.endsWith("\r")).length;
 
-async function toSeat(): Promise<void> {
-  bed = await startBed({ device: "phone", lock: true, transcript: true });
+async function toSeat(compose = false): Promise<void> {
+  bed = await startBed({ device: "phone", lock: true, transcript: true, compose });
   bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
   plugin();
   await bed.load();
@@ -168,3 +168,76 @@ it("lands 10 sends in a row, 3 of them with the app backgrounded right after Sen
   }
   for (let n = 1; n <= 10; n++) expect(landed(`send number ${String(n).padStart(2, "0")}`), `send ${n}`).toBe(true);
 }, 120_000);
+
+// COI-4414: a host that lists `compose` takes the send as one frame and says it holds it.
+// Not confirmed and Retry follow that receipt. A repeated send id types nothing twice.
+const sendIds = () => bed.mock.composeFrames;
+const lastRow = () => [...document.querySelectorAll<HTMLElement>('[data-row^="sending-"]')].at(-1);
+
+it("sends as one compose frame, never a paste and a timed Enter", async () => {
+  await toSeat(true);
+  typeInto(composer(), "ship the stripe fix");
+  await pressSend();
+  await until(() => bed.mock.composes.length === 1, "the compose frame");
+  expect(bed.mock.heard, "the paste and the Enter went as input").not.toContain("input");
+  expect(bed.mock.composes[0]).toMatchObject({ session: imp, body: "ship the stripe fix" });
+  expect(bed.mock.typed(imp), "the host types it, once, then Enter").toEqual(["ship the stripe fix", "\r"]);
+  expect(composer().value).toBe("");
+});
+
+it("a send whose receipt the link lost is not confirmed, and its Retry types it once", async () => {
+  await toSeat(true);
+  // The daemon reads the frame and types it, then the link dies before the receipt.
+  bed.mock.withholdReceipts(true);
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => bed.mock.composes.length === 1, "the daemon to take it");
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state");
+  expect(sendingRow()?.textContent).toContain("Not confirmed");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  expect(composer().value, "the words bounced back into the box").toBe("");
+  bed.mock.withholdReceipts(false);
+  fireEvent.click(await until(() => within(sendingRow()!).queryByRole("button", { name: "Retry" }), "a Retry button"));
+  await slow(() => sendIds().length === 2 && sendingRow()?.dataset.state === "pending" && !sendingRow()?.textContent?.includes("Not confirmed"), "the receipt for the retry");
+  expect(sendIds()[1], "the retry changed the send id").toBe(sendIds()[0]);
+  expect(bed.mock.composes, "the daemon took it as new twice").toHaveLength(1);
+  expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
+}, 40_000);
+
+it("a send behind a card says it is held, and one the host cannot type is retried as a new send", async () => {
+  await toSeat(true);
+  bed.mock.receiptState("held");
+  typeInto(composer(), "after the card");
+  await pressSend();
+  await slow(() => sendingRow()?.textContent?.includes("Held."), "the held note");
+  expect(bed.mock.typed(imp), "a held send is typed after the card").toEqual([]);
+  bed.mock.receiptState("failed");
+  typeInto(composer(), "this one fails");
+  await pressSend();
+  await slow(() => lastRow()?.dataset.state === "failed", "the failed state");
+  expect(lastRow()?.textContent).toContain("Not delivered");
+  bed.mock.receiptState("queued");
+  fireEvent.click(within(lastRow()!).getByRole("button", { name: "Retry" }));
+  await slow(() => bed.mock.typed(imp).includes("this one fails"), "the retry to land");
+  expect(sendIds()[2], "a failed send is retried under a new id").not.toBe(sendIds()[1]);
+  expect(bed.mock.typed(imp)).toEqual(["this one fails", "\r"]);
+});
+
+it("lands 10 compose sends in a row, 3 with the link dropped right after Send", async () => {
+  await toSeat(true);
+  for (let n = 1; n <= 10; n++) {
+    const words = `send number ${String(n).padStart(2, "0")}`;
+    typeInto(composer(), words);
+    await pressSend();
+    await slow(() => bed.mock.composes.some((one) => one.body === words), `send ${n} to reach the host`);
+    if (n % 3 === 0) {
+      bed.mock.dropClients();
+      await slow(() => bed.mock.resumes.length > 0 && !readOnly(), "the redial to resume");
+      bed.mock.resumes.length = 0;
+    }
+    expect(composer().value, `send ${n} came back into the box`).toBe("");
+  }
+  expect(bed.mock.composes.map((one) => one.body)).toHaveLength(10);
+  expect(new Set(sendIds()).size, "each send had its own id").toBe(10);
+  expect(bed.mock.heard).not.toContain("input");
+}, 60_000);

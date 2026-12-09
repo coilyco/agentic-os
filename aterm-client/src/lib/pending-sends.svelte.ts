@@ -1,5 +1,6 @@
 // A message just sent, shown in the transcript before the harness writes it (COI-3690).
 import { bangCommand } from "./bang";
+import { newSendId, type ComposeReceipt } from "./compose";
 import { parseSent } from "./sent-images";
 import { parseBash, type TranscriptItem } from "./transcript";
 
@@ -17,8 +18,13 @@ export interface PendingSend {
   paths: string[];
   /** When the person pressed send, in ms on this device. */
   at: number;
-  /** `dropped`: the link died before the host confirmed it (COI-3987). */
-  state: "pending" | "unsent" | "dropped";
+  /** `dropped`: the link died before the host confirmed it (COI-3987). `failed`: the host
+   * took it and could not type it, so its retry is a new send (COI-4414). */
+  state: "pending" | "unsent" | "dropped" | "failed";
+  /** Set when the send went as a `compose` frame. A retry repeats it and types once. */
+  sendId?: string;
+  /** What the host last said of a compose send. Unset until its receipt arrives. */
+  receipt?: ComposeReceipt;
 }
 
 const held = $state<Record<string, PendingSend[]>>({});
@@ -75,18 +81,21 @@ function arm(key: string, id: number): void {
   );
 }
 
-export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = []): number {
+export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = [], sendId?: string): number {
   const id = nextId++;
-  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending" }];
+  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending", ...(sendId ? { sendId } : {}) }];
   arm(key, id);
   return id;
 }
 
-/** A dropped send tried again: the same entry, waiting once more. */
+/** A dropped send tried again: the same entry, waiting once more. It keeps its send id,
+ * so a host that holds it types nothing. One the host failed gets a new id. */
 export function retrySend(id: number): PendingSend | undefined {
   for (const key of Object.keys(held)) {
     const send = held[key]?.find((one) => one.id === id);
     if (!send) continue;
+    if (send.sendId && send.state === "failed") send.sendId = newSendId();
+    send.receipt = undefined;
     send.state = "pending";
     send.at = Date.now();
     arm(key, id);
@@ -119,11 +128,41 @@ const PRESS_SLACK_MS = 60_000;
  * at once, and a late arrival still settles them. */
 export function markDropped(key: string, since: number): void {
   for (const send of held[key] ?? []) {
-    if (send.at < since - PRESS_SLACK_MS || send.state === "dropped") continue;
+    // A compose send is judged by its receipt, not by when input went.
+    if (send.sendId || send.at < since - PRESS_SLACK_MS || send.state === "dropped") continue;
     clearTimeout(timers.get(send.id));
     timers.delete(send.id);
     send.state = "dropped";
   }
+}
+
+/** The host's receipt for a compose send, or its word that the send settled. A receipt
+ * ends "not confirmed": the host holds it whatever the link did after. */
+export function noteReceipt(key: string, sendId: string, receipt: ComposeReceipt): void {
+  const send = held[key]?.find((one) => one.sendId === sendId);
+  if (!send) return;
+  send.receipt = receipt;
+  if (receipt.state === "failed") {
+    clearTimeout(timers.get(send.id));
+    timers.delete(send.id);
+    send.state = "failed";
+    return;
+  }
+  send.state = "pending";
+  // Behind a card the host types it when the card is answered, so waiting is not a fault.
+  if (receipt.state === "held") {
+    clearTimeout(timers.get(send.id));
+    timers.delete(send.id);
+  } else arm(key, send.id);
+}
+
+/** The link died before the host's receipt, so the host may not hold this send. */
+export function markLost(key: string, sendId: string): void {
+  const send = held[key]?.find((one) => one.sendId === sendId);
+  if (!send || send.receipt) return;
+  clearTimeout(timers.get(send.id));
+  timers.delete(send.id);
+  send.state = "dropped";
 }
 
 // Words a person took back from a dropped send, for the seat's composer to pick up.
