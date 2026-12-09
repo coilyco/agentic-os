@@ -514,6 +514,8 @@
       remark();
       // Cut at a row, whatever the box height, so no sliver of the hidden box shows.
       requestAnimationFrame(() => {
+        // A frame can land after the pane is gone, when the box it measures is null.
+        if (!host) return;
         if (terminal.element) terminal.element.style.clipPath = more > 0 ? `inset(0 0 ${tailPx(more)}px 0)` : "";
         if (more > 0) anchor(true);
       });

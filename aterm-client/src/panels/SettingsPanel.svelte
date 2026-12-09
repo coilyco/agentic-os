@@ -42,7 +42,8 @@
     event.preventDefault();
     const next = list[(list.findIndex((each) => each.value === current) + step + list.length) % list.length]!;
     set(next.value);
-    queueMicrotask(() => (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+    const group = event.currentTarget as HTMLElement;
+    queueMicrotask(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
   }
 
   let size = $state(loadTextSize());
