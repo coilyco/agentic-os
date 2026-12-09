@@ -73,6 +73,10 @@ function stubBrowser(device: Device): void {
     },
   );
   HTMLCanvasElement.prototype.getContext = () => null;
+  // No layout: a 0-wide box would read every line as wrapped, so wrapping is not tested.
+  Object.defineProperty(HTMLTextAreaElement.prototype, "clientWidth", { get: () => 400, configurable: true });
+  URL.createObjectURL ??= () => "blob:test";
+  URL.revokeObjectURL ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
   Element.prototype.scrollTo ??= () => {};
 }
@@ -116,6 +120,25 @@ export function typeInto(field: HTMLTextAreaElement, value: string): void {
 }
 /** Everything the mock heard typed into the seat. */
 export const sentTo = (bed: Bed, seat: Seat = SEATS.imp) => bed.mock.typed(seat.id).join("");
+
+/** Typing, then waiting for the device to hold the words, as a person's pause would. */
+export async function typeAndKeep(field: HTMLTextAreaElement, value: string): Promise<void> {
+  typeInto(field, value);
+  await until(() => (localStorage.getItem("aterm.drafts.v1") ?? "").includes(value) === Boolean(value) || (!value && !(localStorage.getItem("aterm.drafts.v1") ?? "").includes('"text"')), "the device to keep the words");
+}
+
+/** One picture, 1x1, enough for the picker to make a chip from. */
+export const PIXEL = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+/** Puts files in the composer's picker, as a person's choice would. */
+export async function attachImage(name: string, bytes: Uint8Array = PIXEL): Promise<void> {
+  const input = await until(() => document.querySelector<HTMLInputElement>('form.composer input[type="file"]'), "the file input");
+  Object.defineProperty(input, "files", { value: [new File([bytes], name, { type: "image/png" })], configurable: true });
+  fireEvent.change(input);
+}
+/** The Send button, once it takes a tap, pressed. */
+export async function pressSend(): Promise<void> {
+  fireEvent.click(await until(() => document.querySelector<HTMLButtonElement>("form.composer button.primary:enabled"), "Send"));
+}
 
 /** The dialog card a native choice or an ask puts over the terminal. */
 export const card = () => document.querySelector<HTMLElement>("section.card");
