@@ -4,9 +4,9 @@ Every colour in the client says one thing, so a reader learns the screen once. T
 
 ## The rule
 
-* **Green** (`--brand`, which `--ok` aliases) - on, and go. A button to press, a switch that is on, a focus ring, a link, a toggled tab, a host that is up. A seat that is waiting or has something new is not green.
-* **Seat mark** (`--seat-mark`) - one neutral cream every seat shares, on its selected row, its name's role label, and the terminal's cursor and selection. Which seat it is comes from the creature and the name. The roster's `favorite_color` is read and not drawn, and a roster colour change touches nothing here (COI-3621).
-* **Amber** (`--warn`, `--warn-text`, `--warn-fill`, `--warn-line`) - take care, or a seat is waiting on a person: the rail and tint on its row, the "?" on its avatar, "asking you", and the "N waiting" pill.
+* **Green** (`--brand`, which `--ok` aliases) - on, and go. A button to press, a switch that is on, a focus ring, a link, a toggled tab, the line under the seat you are on, a host that is up. A seat that is waiting or has something new is not green.
+* **Seat mark** (`--seat-mark`) - one neutral cream every seat shares, on its name's role label, and the terminal's cursor and selection. Which seat it is comes from the creature and the name. The roster's `favorite_color` is read and not drawn, and a roster colour change touches nothing here (COI-3621).
+* **Amber** (`--warn`, `--warn-text`, `--warn-fill`, `--warn-line`) - take care, or a seat is waiting on a person: the thin outline and tint on its row, the "?" on its avatar, "asking you", and the "N waiting" pill.
 * **Red** (`--danger`, `--danger-text`, `--danger-fill`, `--danger-line`) - failed, or cannot be undone. It shows only when something has.
 * **Text, soft, muted** - words, in falling weight. `--line` and `--control-line` draw every border that means nothing, the header's rule among them. A seat with new output is a white dot and a white state line.
 * **The brown steps** (`--ground`, `--terminal`, `--surface`, `--raised`, `--selected`, `--hover`) - depth and selection, never a signal.

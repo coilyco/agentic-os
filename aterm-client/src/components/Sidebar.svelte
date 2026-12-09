@@ -501,9 +501,10 @@
   .tab { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .tab:hover { background: var(--hover); }
   .tab[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--chip-line); }
-  .seat[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--ground)); box-shadow: inset 0 0 0 1px var(--accent); }
-  /* A waiting seat is a faint amber tint and a thin rail. The "?" on the avatar and the amber name do the telling. */
-  .seat[data-glow="true"] { background: var(--warn-fill); box-shadow: inset 2px 0 0 var(--warn); }
+  /* A green line says you are here, and a thin amber outline says a seat needs you (COI-4134). */
+  .seat[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 -3px 0 var(--brand); }
+  .seat[data-glow="true"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
+  .seat[aria-selected="true"][data-glow="true"] { box-shadow: inset 0 0 0 1px var(--warn), inset 0 -3px 0 var(--brand); }
   .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--ok); flex: none; }
   [data-kind="unreachable"] .dot { background: none; border: 2px solid var(--danger); }
   [data-kind="checking"] .dot { background: none; border: 2px solid var(--muted); }
@@ -511,7 +512,7 @@
   [data-kind="reconnecting"] .detail { color: var(--warn-text); }
   /* Colour and the glow drain, the words stay at full contrast. The seats are the last known, not live. */
   [data-link="reconnecting"] .seat .avatar { filter: grayscale(1); opacity: 0.6; }
-  [data-link="reconnecting"] .seat[data-glow="true"] { background: transparent; box-shadow: none; }
+  [data-link="reconnecting"] .seat[data-glow="true"]:not([aria-selected="true"]) { background: transparent; box-shadow: none; }
   .avatar { position: relative; display: inline-flex; flex: none; border-radius: 26%; }
   [data-activity="working"] .avatar::before {
     content: ""; position: absolute; inset: -3px; border-radius: 30%;
