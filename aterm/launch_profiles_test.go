@@ -1,0 +1,98 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+const profiledRoster = `{"format":"agent-compose.catalog.v1","items":[
+	{"slug":"eng-platform","seats":[{"harness":"claude"},{"harness":"codex","model":"from-the-catalogue"}]},
+	{"slug":"unprofiled","seats":[{"harness":"claude"}]}]}`
+
+// seatsOf decodes into maps, because a struct cannot tell "" from a missing key.
+func seatsOf(t *testing.T, listed listedRoster) []map[string]any {
+	t.Helper()
+	encoded, err := json.Marshal(listed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back struct {
+		Roles []struct {
+			Seats []map[string]any `json:"seats"`
+		} `json:"roles"`
+	}
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatal(err)
+	}
+	var seats []map[string]any
+	for _, role := range back.Roles {
+		seats = append(seats, role.Seats...)
+	}
+	return seats
+}
+
+func profiledListing(t *testing.T, reply string, refusal error) ([]map[string]any, string) {
+	t.Helper()
+	document, err := parseRoster([]byte(profiledRoster))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spawns []recordedSpawn
+	deps := stubDeps(t, &spawns, true)
+	deps.output = func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		if len(args) != 1 || args[0] != "_launch-profiles" {
+			return nil, fmt.Errorf("unexpected read: %v", args)
+		}
+		return []byte(reply), refusal
+	}
+	warnings := &bytes.Buffer{}
+	listed := listRosterWithProfiles(context.Background(), deps, "aos", document, warnings)
+	return seatsOf(t, listed), warnings.String()
+}
+
+func wantSettings(t *testing.T, seats []map[string]any, want [][2]string) {
+	t.Helper()
+	if len(seats) != len(want) {
+		t.Fatalf("seats = %d, want %d", len(seats), len(want))
+	}
+	for index, seat := range seats {
+		model, hasModel := seat["model"]
+		effort, hasEffort := seat["effort"]
+		if !hasModel || !hasEffort || model != want[index][0] || effort != want[index][1] {
+			t.Errorf("seat %d = %v, want both keys as %q", index, seat, want[index])
+		}
+	}
+}
+
+func TestRosterSeatsCarryTheLaunchProfile(t *testing.T) {
+	seats, warnings := profiledListing(t, `{"format":"aos.launch-profiles.v1","roles":{
+		"eng-platform":{"claude":{"model":"claude-opus-5-5","effort":"high"}}}}`, nil)
+	wantSettings(t, seats, [][2]string{{"claude-opus-5-5", "high"}, {"", ""}, {"", ""}})
+	if warnings != "" {
+		t.Errorf("warnings = %q, want none", warnings)
+	}
+}
+
+func TestRosterKeepsBothKeysWhenAOSCannotAnswer(t *testing.T) {
+	cases := map[string]struct {
+		reply   string
+		refusal error
+	}{
+		"older aos":      {refusal: fmt.Errorf("no such verb")},
+		"other contract": {reply: `{"format":"aos.launch-profiles.v2","roles":{}}`},
+		"not json":       {reply: "claude\n"},
+	}
+	for name, testCase := range cases {
+		t.Run(name, func(t *testing.T) {
+			seats, warnings := profiledListing(t, testCase.reply, testCase.refusal)
+			wantSettings(t, seats, [][2]string{{"", ""}, {"", ""}, {"", ""}})
+			if !strings.Contains(warnings, "no model or effort") {
+				t.Errorf("warnings = %q, want the failure named", warnings)
+			}
+		})
+	}
+}

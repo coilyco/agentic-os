@@ -288,7 +288,8 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	if cmd.Bool("list") {
 		if cmd.Bool("json") {
-			return writeRosterJSON(stdout, roster)
+			listed := listRosterWithProfiles(ctx, deps, cmd.String("aos-bin"), roster, cmd.Root().ErrWriter)
+			return writeRosterJSON(stdout, listed)
 		}
 		return writeRoster(stdout, roster)
 	}

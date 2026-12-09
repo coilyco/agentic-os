@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -165,6 +166,45 @@ func runLaunchAgent(_ context.Context, cmd *cli.Command) error {
 	}
 	_, err = fmt.Fprintln(cmd.Root().Writer, agent)
 	return err
+}
+
+const launchProfilesFormat = "aos.launch-profiles.v1"
+
+type listedLaunchSetting struct {
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+}
+
+type listedLaunchProfiles struct {
+	Format string                                    `json:"format"`
+	Roles  map[string]map[string]listedLaunchSetting `json:"roles"`
+}
+
+// runLaunchProfiles prints each role's pinned model and effort per harness, for
+// treehouse's roster. This file stays the one loader. See docs/aterm.md.
+func runLaunchProfiles(_ context.Context, cmd *cli.Command) error {
+	// A seat reads its profiles from inside its session shadow, which holds none
+	// above it, so the caller's directory must not answer here.
+	if err := os.Chdir(string(filepath.Separator)); err != nil {
+		return fmt.Errorf("leave the caller's directory: %w", err)
+	}
+	document, err := loadConfiguredHarnessLaunchProfiles()
+	// A launch with no profiles pins nothing, which is an empty listing.
+	if err != nil && !errors.Is(err, errHarnessLaunchProfilesMissing) {
+		return err
+	}
+	listed := listedLaunchProfiles{
+		Format: launchProfilesFormat,
+		Roles:  make(map[string]map[string]listedLaunchSetting, len(document.Roles)),
+	}
+	for role, profile := range document.Roles {
+		harnesses := make(map[string]listedLaunchSetting, len(profile.Harnesses))
+		for harness, pinned := range profile.Harnesses {
+			harnesses[harness] = listedLaunchSetting{Model: pinned.Model, Effort: pinned.Effort}
+		}
+		listed.Roles[role] = harnesses
+	}
+	return json.NewEncoder(cmd.Root().Writer).Encode(listed)
 }
 
 func standaloneDefaultAgentForRole(role string) (string, error) {
