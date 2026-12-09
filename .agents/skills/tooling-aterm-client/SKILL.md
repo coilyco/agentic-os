@@ -34,13 +34,14 @@ Every command is a root `just` verb: `aterm-client-install`, `-dev`, `-check`,
 
 ## Validation
 
+**No new Playwright tests** (COI-4054). `testbed/` is being retired, so fix or delete a
+journey there, never add one. A new check is a vitest test.
+
 Run `just aterm-client-gate` and `pre-commit run --all-files` before committing. A
 layout change is not done until it has been rendered at 320px wide and walked by
-keyboard. `just aterm-client-drive` does that with no human: it drives the real client
-against the dev Mock host headless at 1280px and 320px, and
-checks the screen. Check a UI change there and never hand Kai a click to test.
-Add a case when a bug appears, and teach the Mock host the screen that reproduces it
-(`src/lib/mock-harness.ts`). `just aterm-client-drive-hops` breaks one hop per scenario in `scripts/hop_daemon.py` and checks the connection check names it. `just aterm-client-badnet` adds a bad link and a real daemon ([bad-network.md](references/bad-network.md)).
+keyboard. `just aterm-client-drive` does that against the dev Mock host, so never hand
+Kai a click to test. Teach that host the screen a bug needs (`src/lib/mock-harness.ts`).
+`just aterm-client-drive-hops` breaks one hop per scenario in `scripts/hop_daemon.py` and checks the connection check names it. `just aterm-client-badnet` adds a bad link and a real daemon ([bad-network.md](references/bad-network.md)).
 
 **Test a login flow from captured screens, the dev Mock host, or the emulator lane, never with a real login on the host.** A fresh `claude` login opens the host browser and a Keychain prompt Kai cannot approve (COI-3682). [Guard](../tooling-aosguard/references/login-guard.md).
 
