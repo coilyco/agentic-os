@@ -21,7 +21,7 @@ The Alerts switch **Notify when closed** is the one control (COI-3752). In a bro
 * **Off, and sign-out** - `token`, then `POST /v1/push/apps/unregister`. Sign-out waits for it at most 3 s.
 * **`push_off`** - "Notifications with the app closed are not set up on this server", or on a Mac that the app cannot show them while closed, with notifications while open still working. A broker with no FCM credential still answers 204 today, so the page cannot tell. COI-3777 asks the broker to refuse with `push_off`, which the page already words the same way.
 * **A tap** - `take_tap` at launch and `tap` after. The tap waits for the account to list its machine, opens it, then the seat as a Web Push tap does. A `reachable` tap opens only the machine.
-* **Checked** - `app-push.test.ts`, `app-push-tap.test.ts`, and the testbed journey `app-push` on every project. Not checked: a real phone, which is COI-2568.
+* **Checked** - `app-push.test.ts`, `app-push-tap.test.ts`, and `app-push.dom.test.ts`. Not checked: a real phone, which is COI-2568.
 
 ## What the phone does with a message
 

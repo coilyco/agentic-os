@@ -1,7 +1,7 @@
 // A native dialog is open and a message is sent from the composer. The daemon half of
 // COI-3243 bug 1 is not testable on a mock.
 import { afterEach, expect, it } from "vitest";
-import { ACCENT, ClaudeAsk } from "../../testbed/scenes.ts";
+import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;

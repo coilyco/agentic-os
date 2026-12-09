@@ -10,7 +10,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const imp = SEATS.imp.id;
-const picture = { name: "frame2.jpg", mime: "image/jpeg", kind: "image" as const, bytes: readFileSync(`${import.meta.dirname}/../../testbed/fixtures/media/frame2.jpg`) };
+const picture = { name: "frame2.jpg", mime: "image/jpeg", kind: "image" as const, bytes: readFileSync(`${import.meta.dirname}/../testing/fixtures/media/frame2.jpg`) };
 const ask = (id: string, question = "Which frame goes on the sticker?") => ({
   type: "ask",
   ask: { id, session: imp, header: "Sticker", question, options: [{ label: "This one", description: "" }, { label: "Another", description: "" }], allow_other: false, multi: false },

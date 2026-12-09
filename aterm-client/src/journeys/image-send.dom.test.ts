@@ -1,7 +1,7 @@
 // COI-3496: the words can reach a busy seat before its attachment forms.
 // So the words name the path, and the seat can open the file either way.
 import { afterEach, expect, it } from "vitest";
-import { claudeSession } from "../../testbed/scenes.ts";
+import { claudeSession } from "../testing/scenes.ts";
 import { attachImage, composer, PIXEL, pressSend, screen, SEATS, startBed, typeInto, until, type Bed } from "./bed.ts";
 
 let bed: Bed;

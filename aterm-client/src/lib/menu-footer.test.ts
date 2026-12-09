@@ -5,7 +5,7 @@ import { menuFooterShowing } from "./menu-footer";
 
 const read = (url: URL): string[] => readFileSync(url, "utf8").replace(/\n+$/, "").split("\n");
 const screens = new URL("../../../aterm/testdata/claude-screens/", import.meta.url);
-const captures = new URL("../../testbed/fixtures/captures/", import.meta.url);
+const captures = new URL("../testing/fixtures/captures/", import.meta.url);
 const menus = (dir: URL): string[] => readdirSync(dir).filter((name) => name.endsWith(".txt"));
 
 describe("a menu footer on the last rows (COI-3689)", () => {

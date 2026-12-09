@@ -15,6 +15,6 @@ The daemon pushes the `approvals` list when one opens, settles or expires, and a
 
 ## Trying it with no daemon
 
-The testbed mock's `approvals` option lists the `approval` and `device-key` features, and `mock.openApproval()` opens one. The `approval-prompt` journey stubs the plugin and checks Approve, Deny, Not now, Escape, and a plugin without `sign_approval`.
+The mock daemon's `approvals` option lists the `approval` and `device-key` features, and `mock.openApproval()` opens one. `approval-prompt.dom.test.ts` stubs the plugin and checks Approve, Deny, Not now, Escape, and a plugin without `sign_approval`.
 
 Not checked on a phone yet: the notification buttons and the unlock they ask for. They need the Android emulator lane or Kai's phone.

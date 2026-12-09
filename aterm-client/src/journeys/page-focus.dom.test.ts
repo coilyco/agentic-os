@@ -10,7 +10,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const imp = SEATS.imp.id;
-const DESK = readFileSync(`${import.meta.dirname}/../../testbed/fixtures/desk-page.html`, "utf8");
+const DESK = readFileSync(`${import.meta.dirname}/../testing/fixtures/desk-page.html`, "utf8");
 const page = { id: "desk-1", title: "Desk", url: "https://claude.ai/artifact/desk-1", html: DESK, standing: false, waiting: false };
 const ask = { type: "ask", ask: { id: "about-desk", session: imp, header: "Desk", question: "Does the desk read right?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false } };
 const focus = (id = "desk-1") => bed.mock.push({ type: "artifact_focus", session: imp, artifact_id: id });

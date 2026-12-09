@@ -1,7 +1,7 @@
 // COI-3259: a dialog taller than the seat's screen. Real Claude Code 2.1.318 at 34 by 20.
 // The top scrolls away for good and no scrollback keeps it. See the choices reference.
 import { afterEach, expect, it } from "vitest";
-import { captured } from "../../testbed/scenes.ts";
+import { captured } from "../testing/scenes.ts";
 import { card, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;

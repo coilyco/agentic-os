@@ -24,7 +24,7 @@ A host's disk holds the files, so no bucket or credential reaches a phone. A sea
 
 ## Test
 
-`just aterm-client-drive` opens the sheet at 1280 and 320px: the icon with no menu, the 44px target, a refused screenshot keeping the draft, the sheet fitting the screen, a kept draft, and a named record. The test bed's `feedback-send` journey drives the daemon's wire at desktop and phone sizes: a send with a screenshot, a refused note then a retry, an older host and a current host with no state directory.
+`feedback-send.dom.test.ts` drives the daemon's wire at desktop and phone sizes: a send with a screenshot, a refused note then a retry, an older host and a current host with no state directory.
 
 ## The daemon half
 

@@ -2,7 +2,7 @@
 // The dialog is the bed's emulation of Claude Code 2.1.334, so it reflows for a phone.
 // The box being monospace is a stylesheet's, which no layout means is not checked here.
 import { afterEach, expect, it } from "vitest";
-import { ClaudePreviewAsk } from "../../testbed/scenes.ts";
+import { ClaudePreviewAsk } from "../testing/scenes.ts";
 import { card, fireEvent, screen, SEATS, sentTo, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;

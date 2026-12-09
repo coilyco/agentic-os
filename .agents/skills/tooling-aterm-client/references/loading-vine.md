@@ -53,4 +53,4 @@ Not the vine, and why:
 
 ## Checking it
 
-`just aterm-client-testbed vine-wait` cuts the link at desktop and phone sizes and checks the banner vine grows, stops when the link is back, stays still with reduced motion, and never scrolls the page sideways. The connection check is easiest by hand: add a host whose requests hang (a Playwright `page.route` that holds them stands in for Tailscale being off) and watch the sprig under the verdict.
+`src/journeys/vine-wait.dom.test.ts` cuts the link at desktop and phone sizes and checks the banner vine grows, stops when the link is back, stays still with reduced motion, and never scrolls the page sideways. The connection check is easiest by hand: add a host whose requests hang (a Playwright `page.route` that holds them stands in for Tailscale being off) and watch the sprig under the verdict.

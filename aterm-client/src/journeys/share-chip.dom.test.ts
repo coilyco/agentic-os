@@ -8,7 +8,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const imp = SEATS.imp.id;
-const png = readFileSync("testbed/fixtures/media/frame1.png");
+const png = readFileSync("src/testing/fixtures/media/frame1.png");
 const chip = () => screen.queryByRole("button", { name: /shared \d+ files?/ });
 const start = async () => {
   bed = await startBed({ media: true, transcript: true });

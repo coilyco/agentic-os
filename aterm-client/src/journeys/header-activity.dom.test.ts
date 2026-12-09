@@ -3,7 +3,7 @@
 // One line tall and under the name are layout, so only what the line says is checked.
 import { afterEach, expect, it } from "vitest";
 import { screen, startBed, until, type Bed, type Seat } from "./bed.ts";
-import type { SessionSpec } from "../../testbed/mock-daemon.ts";
+import type { SessionSpec } from "../testing/mock-daemon.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
