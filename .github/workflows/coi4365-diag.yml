@@ -1,0 +1,31 @@
+# Temporary (COI-4365). Lives on the diagnosis branch only, never merged.
+name: coi4365-diag
+
+on:
+  push:
+    branches: [kai/coi-4365-seat-scale-diag]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ATERM_TESTBED_SET: pr
+      ATERM_TESTBED_COMPARE: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: aterm-client/.node-version
+      - uses: ./actions/setup-ci
+        with:
+          tools: just
+      - run: just aterm-client-install
+      - run: just aterm-client-testbed-deps
+      - run: aterm-client/testbed/scale/coi4365.sh build
+      - run: aterm-client/testbed/scale/coi4365.sh measure

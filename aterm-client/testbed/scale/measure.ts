@@ -219,8 +219,8 @@ export async function observeLive(url: string, browser: Browser): Promise<Record
   return out;
 }
 
-async function opened(count: number, browser: Browser) {
-  const mock = await startMock({ sessions: seats(count) });
+async function opened(count: number, browser: Browser, dist?: string) {
+  const mock = await startMock({ sessions: seats(count), dist });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -233,12 +233,22 @@ async function opened(count: number, browser: Browser) {
   return { mock, page, cdp, close: async () => { await context.close(); await mock.stop(); } };
 }
 
-/** Long tasks over 100 ms while moving through seats and typing, at this many seats. */
-export async function longTasksWhileUsed(count: number, browser: Browser): Promise<{ rows: number; over100: number; longestMs: number }> {
-  const { page, close } = await opened(count, browser);
+/** Each main-thread task: wall time, and the CPU time the thread itself ran. */
+function mainThreadTasks(trace: Buffer): { wallMs: number; cpuMs: number }[] {
+  const { traceEvents } = JSON.parse(trace.toString("utf8")) as { traceEvents: { name: string; ph: string; pid: number; tid: number; dur?: number; tdur?: number; args?: { name?: string } }[] };
+  const mains = new Set(traceEvents.filter((e) => e.ph === "M" && e.name === "thread_name" && e.args?.name === "CrRendererMain").map((e) => `${e.pid}:${e.tid}`));
+  return traceEvents.filter((e) => e.ph === "X" && e.name === "RunTask" && mains.has(`${e.pid}:${e.tid}`)).map((e) => ({ wallMs: (e.dur ?? 0) / 1000, cpuMs: (e.tdur ?? Number.NaN) / 1000 }));
+}
+
+/** Long tasks while moving through seats and typing, at this many seats.
+ * `stallMs` plants work on each seat click, to check a real long task is caught. */
+export async function longTasksWhileUsed(count: number, browser: Browser, stallMs = 0, dist?: string) {
+  const { page, close } = await opened(count, browser, dist);
   try {
     const rows = await page.locator("button.seat").count();
+    if (stallMs) await page.evaluate((ms) => document.addEventListener("click", () => { const from = performance.now(); while (performance.now() - from < ms); }, true), stallMs);
     await page.evaluate(() => ((window as unknown as { __m: { long: unknown[] } }).__m.long.length = 0));
+    await browser.startTracing(page, { categories: ["-*", "disabled-by-default-devtools.timeline", "__metadata"] });
     await page.locator("button.seat").first().click();
     await page.locator(".xterm-rows").waitFor();
     for (let k = 1; k <= 8; k++) {
@@ -246,8 +256,18 @@ export async function longTasksWhileUsed(count: number, browser: Browser): Promi
       await page.waitForTimeout(250);
     }
     await page.locator("#composer-input").pressSequentially("typing across a hundred seats", { delay: 20 });
+    const tasks = mainThreadTasks(await browser.stopTracing());
     const long = await page.evaluate(() => (window as unknown as { __m: { long: [number, number][] } }).__m.long);
-    return { rows, over100: long.filter((entry) => entry[1] > 100).length, longestMs: Math.round(Math.max(0, ...long.map((entry) => entry[1]))) };
+    const top = (list: number[]) => list.sort((a, b) => b - a).slice(0, 3).map(Math.round);
+    return {
+      rows,
+      over100: long.filter((entry) => entry[1] > 100).length,
+      longestMs: Math.round(Math.max(0, ...long.map((entry) => entry[1]))),
+      tasks: tasks.length,
+      wallTop: top(tasks.map((task) => task.wallMs)),
+      cpuTop: top(tasks.map((task) => task.cpuMs)),
+      cpuOver100: tasks.filter((task) => task.cpuMs > 100).length,
+    };
   } finally {
     await close();
   }
