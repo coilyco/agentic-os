@@ -449,8 +449,9 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
   return {
     id: view.name,
     role: view.role,
-    identity: view.identity,
-    seat: view.seat,
+    // A host may name neither, so the session's name stands in, as for ended (COI-4376).
+    identity: view.identity || view.name,
+    seat: view.seat ?? "",
     state: view.ready && !busy ? "idle" : "working",
     pending: view.pending,
     drafting: view.kai_drafting,

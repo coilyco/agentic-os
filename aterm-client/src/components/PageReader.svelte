@@ -107,7 +107,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="reader" use:backCloses={closePage} role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
-      <button type="button" class="back" bind:this={back} onclick={closePage}>Back</button>
+      <button type="button" class="button primary leave" bind:this={back} onclick={closePage}>Back</button>
       <div class="who">
         <h2 id="reader-title">{row?.title ?? "This page is gone"}</h2>
         {#if row}<p class="from">{fromText(row)}</p>{/if}
@@ -124,10 +124,10 @@
         <div class="locked" role="status">
           {#if app.brokered}
             <p class="warn">This device is locked, so answers on this page are not saved. Unlock it to answer.</p>
-            <button type="button" class="back" onclick={() => unlockAgain()}>Unlock</button>
+            <button type="button" class="button primary leave" onclick={() => unlockAgain()}>Unlock</button>
           {:else}
             <p class="warn">This device is locked, so answers on this page are not saved. Unlock it on the host page, then answer again.</p>
-            <button type="button" class="back" onclick={() => { closePage(); showHost(); }}>Go to the host page</button>
+            <button type="button" class="button primary leave" onclick={() => { closePage(); showHost(); }}>Go to the host page</button>
           {/if}
         </div>
       {:else}
@@ -174,8 +174,8 @@
   .who { flex: 1; min-width: 0; }
   h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
   .from { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .back { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .back:focus-visible, iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .leave { min-width: 44px; font-size: 14px; }
+  iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip { flex: none; padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-ink); background: var(--brand); }
   .locked { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
   .out { color: var(--brand); text-underline-offset: 3px; white-space: nowrap; }
