@@ -77,7 +77,7 @@ func TestRosterSeatsCarryTheLaunchProfile(t *testing.T) {
 	}
 }
 
-func TestRosterKeepsBothKeysWhenAOSCannotAnswer(t *testing.T) {
+func TestRosterLeavesBothKeysOutWhenAOSCannotAnswer(t *testing.T) {
 	cases := map[string]struct {
 		reply   string
 		refusal error
@@ -89,7 +89,16 @@ func TestRosterKeepsBothKeysWhenAOSCannotAnswer(t *testing.T) {
 	for name, testCase := range cases {
 		t.Run(name, func(t *testing.T) {
 			seats, warnings := profiledListing(t, testCase.reply, testCase.refusal)
-			wantSettings(t, seats, [][2]string{{"", ""}, {"", ""}, {"", ""}})
+			if len(seats) != 3 {
+				t.Fatalf("seats = %d, want the roster still listed", len(seats))
+			}
+			for _, seat := range seats {
+				_, hasModel := seat["model"]
+				_, hasEffort := seat["effort"]
+				if hasModel || hasEffort {
+					t.Errorf("seat = %v, want neither key, since \"\" would claim the default", seat)
+				}
+			}
 			if !strings.Contains(warnings, "no model or effort") {
 				t.Errorf("warnings = %q, want the failure named", warnings)
 			}
