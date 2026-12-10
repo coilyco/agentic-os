@@ -115,7 +115,7 @@ func (s *ptySession) endParked(pk *parkedSend, err error, now time.Time) {
 	switch {
 	case err == nil:
 		s.d.logf("message to %s taken %s after it was parked", s.name, waited)
-		pk.p.setState("delivered", "")
+		pk.p.setState("delivered", pk.p.note)
 		s.d.pushSessions()
 	case errors.Is(err, errNotSubmitted), errors.Is(err, errTypedOver):
 		s.d.logf("message to %s still unsent after %s parked: %v", s.name, waited, err)

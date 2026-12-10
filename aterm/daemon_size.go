@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ptySizeFeature says the daemon sizes a PTY from the attached clients' boxes and sends
@@ -191,6 +192,30 @@ func (s *ptySession) refit() {
 	clients := s.clientList()
 	s.mu.Unlock()
 	s.sendTo(clients, frame{Type: "size", Session: s.name, Rows: rows, Cols: cols})
+}
+
+// repaintGap lets the program see the first size before it gets the second.
+var repaintGap = 200 * time.Millisecond
+
+// repaint has an adopted seat draw its whole screen again, since the holder's replay
+// holds only the rows drawn lately (COI-4430).
+func (s *ptySession) repaint() {
+	defer s.d.guard("repaint")
+	// Held across both, so a client's size cannot land between and be undone.
+	s.size.mu.Lock()
+	defer s.size.mu.Unlock()
+	s.mu.Lock()
+	var rows, cols int
+	if s.scr != nil {
+		rows, cols = s.scr.rows, s.scr.cols
+	}
+	s.mu.Unlock()
+	if rows < 2 {
+		return
+	}
+	_ = s.holder.write(frame{Type: "resize", Rows: rows - 1, Cols: cols})
+	time.Sleep(repaintGap)
+	_ = s.holder.write(frame{Type: "resize", Rows: rows, Cols: cols})
 }
 
 // sizeFrame is the size now chosen, for a client that just attached.

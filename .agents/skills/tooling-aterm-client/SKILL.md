@@ -100,6 +100,7 @@ than editing it by hand.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
 * [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
 * [terminal-split.md](references/terminal-split.md) - the Terminal tab, the split, and the side panel's default tab by role.
+* [screen-model.md](references/screen-model.md) - the daemon's own copy of a seat's screen, what it got wrong about the input box, and what a sender is told.
 * [compose.md](references/compose.md) - the `compose` frame: one composer send with a receipt, typed by the daemon, never twice.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
 * [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.

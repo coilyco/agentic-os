@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -46,6 +47,7 @@ func (s *ptySession) confirmClaude(t *delivery, text string, before int) error {
 					return errTypedOver
 				}
 				// A layout this cannot read is unknown, and costs a send no more than the grace.
+				t.note = fmt.Sprintf("its input box could not be read for %s, so nothing confirms the message was submitted", boxGrace)
 				s.d.logf("delivery to %s: box unreadable for %s, counted as delivered", s.name, boxGrace)
 				return nil
 			}

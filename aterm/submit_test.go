@@ -15,6 +15,9 @@ import (
 // mid-turn (COI-2619), a card at the paste (COI-2653). Args: boot/drops/lag/deaf/card
 const fakeBoxCommand = "fake-claude-box"
 
+// fakeBoxStrayEnv is text the fake's box already holds when it comes up.
+const fakeBoxStrayEnv = "ATERM_FAKE_BOX_STRAY"
+
 func runFakeBox() {
 	boot, _ := strconv.Atoi(os.Args[2])
 	drops, _ := strconv.Atoi(os.Args[3])
@@ -33,6 +36,7 @@ func runFakeBox() {
 	var input strings.Builder
 	var mu sync.Mutex
 	cardUntil := time.Time{}
+	input.WriteString(os.Getenv(fakeBoxStrayEnv))
 	draw := func(placeholder string) {
 		if time.Now().Before(cardUntil) {
 			return
@@ -47,8 +51,12 @@ func runFakeBox() {
 		rule := strings.Repeat("─", 60)
 		fmt.Printf("%s\r\n❯ %s%s\r\n%s\r\n  auto mode on\r\n", rule, input.String(), placeholder, rule)
 	}
-	placeholder := ` Try "how do I log an error?"`
+	// Faint, as claude draws it, so it does not read as typed.
+	placeholder := "\x1b[2m Try \"how do I log an error?\"\x1b[22m"
 	if os.Getenv(fakeBoxPlainEnv) != "" {
+		placeholder = ""
+	}
+	if input.Len() > 0 {
 		placeholder = ""
 	}
 	draw(placeholder)

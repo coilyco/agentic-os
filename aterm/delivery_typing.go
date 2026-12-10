@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -22,6 +23,22 @@ type delivery struct {
 	base uint64
 	// started and entered are whether any of the message, and any Enter, was written.
 	started, entered bool
+	// note is what the sender should know about a message that did go in.
+	note string
+}
+
+// strayShown is how much of a box's stray text a sender is told.
+const strayShown = 80
+
+func (t *delivery) noteStray(text string) {
+	if text == "" {
+		return
+	}
+	if runes := []rune(text); len(runes) > strayShown {
+		text = string(runes[:strayShown]) + "…"
+	}
+	t.note = fmt.Sprintf("its input box already held unsent text, which went in with this message: %q", text)
+	t.s.d.logf("delivery to %s: %s", t.s.name, t.note)
 }
 
 // editedAt is when a person last changed the box during this delivery, zero if never.
