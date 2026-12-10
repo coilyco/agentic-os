@@ -497,6 +497,9 @@ func (d *daemon) adoptHolders() {
 		d.mu.Unlock()
 		d.restoreGateways(s)
 		d.logf("adopted %s as pid %d", s.name, s.pid)
+		if s.kind != kindTerminal {
+			go s.repaint()
+		}
 	}
 	d.restoreMail()
 	d.pushSessions()
@@ -1697,6 +1700,8 @@ type pendingSend struct {
 	// event or inbox entry. paths go ahead of text. See references/compose.md.
 	human bool
 	paths []string
+	// note rides on "delivered", set by the one goroutine typing the message.
+	note string
 }
 
 func (p *pendingSend) setState(state, reason string) {

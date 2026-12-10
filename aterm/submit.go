@@ -22,6 +22,10 @@ const (
 	unreadableGrace = 300 * time.Millisecond
 )
 
+// queuedHint is what claude writes in an empty box while it holds queued messages,
+// and it is not drawn faint.
+const queuedHint = "Press up to edit queued messages"
+
 var errNotSubmitted = errors.New("its prompt took the text but not Enter, so the message sits there unsent")
 
 // pastedPlaceholder is how claude shows a paste it folded out of the box, and
@@ -37,6 +41,7 @@ func (s *ptySession) submit(t *delivery, text string, paste bool) error {
 	before := 0
 	if s.seat == "claude" {
 		_, _, before = s.readClaude(text)
+		t.noteStray(s.strayText())
 	}
 	// A withheld Enter is claude's screen's to judge, since a person may press their own.
 	if err := s.inject(t, text, paste); err != nil && !(s.seat == "claude" && errors.Is(err, errTypedOver)) {
@@ -122,6 +127,15 @@ func boxHolds(seat string, lines []string, text string) (readable, holds bool) {
 
 // claudeBoxHolds reads claude's box, the rows between the last two rules.
 func claudeBoxHolds(lines []string, text string) (readable, holds bool) {
+	top, bottom, ok := claudeBox(lines)
+	if !ok {
+		return false, false
+	}
+	return true, boxTextHolds(strings.Join(lines[top:bottom], "\n"), text, pastedPlaceholder)
+}
+
+// claudeBox is the span of rows inside claude's box.
+func claudeBox(lines []string) (top, bottom int, ok bool) {
 	var rules []int
 	for index, line := range lines {
 		if isRule(line) {
@@ -129,10 +143,33 @@ func claudeBoxHolds(lines []string, text string) (readable, holds bool) {
 		}
 	}
 	if len(rules) < 2 {
-		return false, false
+		return 0, 0, false
 	}
-	box := strings.Join(lines[rules[len(rules)-2]+1:rules[len(rules)-1]], "\n")
-	return true, boxTextHolds(box, text, pastedPlaceholder)
+	return rules[len(rules)-2] + 1, rules[len(rules)-1], true
+}
+
+// strayText is what claude's box holds before a message is typed into it, which the
+// Enter sends along. Faint text is claude's own placeholder or suggestion.
+func (s *ptySession) strayText() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.scr == nil {
+		return ""
+	}
+	top, bottom, ok := claudeBox(s.scr.text())
+	if !ok {
+		return ""
+	}
+	typed := s.scr.typedText()
+	box := strings.TrimSpace(strings.Join(typed[min(top, len(typed)):min(bottom, len(typed))], " "))
+	// A box opens on its prompt mark, so rows without one are a screen half drawn.
+	box, marked := strings.CutPrefix(box, "❯")
+	box = strings.Join(strings.Fields(box), " ")
+	// One character may be a cursor drawn over a placeholder.
+	if !marked || len([]rune(box)) < 2 || strings.HasPrefix(box, queuedHint) {
+		return ""
+	}
+	return box
 }
 
 // opencodeBoxHolds reads opencode's box, the run of "┃" rows above the last "┃ Build ·"
@@ -165,9 +202,17 @@ func boxTextHolds(box, text string, folded *regexp.Regexp) bool {
 	return len(tail) > 0 && strings.Contains(squeeze(box), string(tail))
 }
 
+// labeledRule is claude's top rule with the session's name in it, which is mostly
+// name on a narrow screen (COI-4430).
+var labeledRule = regexp.MustCompile(`^─{2,} [^─]+ ─+$`)
+
 // isRule is a row drawn as a horizontal rule.
 func isRule(line string) bool {
-	runes := []rune(strings.TrimSpace(line))
+	trimmed := strings.TrimSpace(line)
+	if labeledRule.MatchString(trimmed) {
+		return true
+	}
+	runes := []rune(trimmed)
 	if len(runes) < 10 {
 		return false
 	}

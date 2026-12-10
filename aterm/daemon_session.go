@@ -1220,6 +1220,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	s.mu.Unlock()
 	s.deliverMu.Unlock()
+	next.note = typing.note
 	var parkedAt *parkedError
 	if errors.As(err, &parkedAt) {
 		s.park(next, parkedAt.before, typing.base)
@@ -1233,7 +1234,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 		next.setState("failed", "writing to "+s.name+": "+err.Error())
 		return
 	}
-	next.setState("delivered", "")
+	next.setState("delivered", next.note)
 	s.d.pushSessions()
 }
 

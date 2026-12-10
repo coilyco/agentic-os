@@ -51,6 +51,21 @@ it.each(["desktop", "phone"] as const)("on a %s, the director's pane goes to the
   await until(() => !card(), "the card to go");
 });
 
+// COI-4430: a seat's name showed up in its input box, and these taps were the suspects.
+it.each(["desktop", "phone"] as const)("on a %s, switching seats and going to one writes nothing into any input box", async (device) => {
+  await open(SEATS.griffin, device);
+  bed.mock.push(relayed());
+  await note(/Beetle-Ox asks you/);
+  fireEvent.click(goButton("Beetle-Ox")!);
+  await until(card, "the card on the asking seat");
+  await bed.switchSeat(SEATS.turtle);
+  await bed.switchSeat(SEATS.griffin);
+  await bed.switchSeat(SEATS.beetle);
+  await expect.poll(() => bed.mock.idleMs()).toBeGreaterThan(300);
+  for (const seat of Object.values(SEATS)) expect(sentTo(bed, seat), `typed into ${seat.name}`).toBe("");
+  expect(bed.mock.composes).toEqual([]);
+});
+
 it("the director's composer still sends while a worker's question waits", async () => {
   await open(SEATS.griffin);
   bed.mock.push(relayed());
