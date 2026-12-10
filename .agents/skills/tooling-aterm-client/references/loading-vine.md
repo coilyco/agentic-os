@@ -23,7 +23,7 @@ The vine:
 * **Connection check** (`ConnectionCheck`) - a sprig under the verdict. It grows while the hops run and stays still beside the verdict.
 * **Host row checking or reconnecting** (`Sidebar`) - a rule along the row. Still once the link rests.
 * **Seat row starting** (`Sidebar`) - a rule along the row.
-* **Waiting for the roster** (`Sidebar`) - a sprig.
+* **The roster is on its way up** (`Sidebar`) - a sprig.
 * **Seat starting** (`SessionPanel`) - a sprig under the starting line.
 * **Seat header** (`SessionPanel`) - the rule echoes any wait in the seat view, on a desktop.
 * **Transcript first read** (`Transcript`) - a sprig.

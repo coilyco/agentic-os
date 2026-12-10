@@ -245,7 +245,7 @@
     {/if}
   </div>
 {:else if docked}
-  <p class="empty">{seat} has not shared a file. What it shows with <code>aterm show</code> comes up here.</p>
+  <p class="empty">Nothing from {seat} on this branch yet. What it shows with <code>treehouse show</code> comes up here.</p>
 {/if}
 
 <style>
@@ -271,6 +271,6 @@
   .viewer[data-docked="true"] .stage { padding: 8px 0; }
   .viewer[data-docked="true"] .note { padding: 0 0 4px; min-height: 0; }
   .viewer[data-docked="true"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .empty { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
+  .empty { margin: 0; padding-top: 12px; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   .note { flex: none; margin: 0; min-height: 22px; padding: 0 12px 24px; font: 400 12px var(--font-body); color: var(--muted); }
 </style>

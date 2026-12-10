@@ -26,7 +26,7 @@
 
 <div class="messages">
   {#if messages.length === 0}
-    <p class="empty">No other seat has written to this one yet. Messages they send show up here and in the terminal.</p>
+    <p class="empty">No word from other branches yet. Messages they send show up here and in the terminal.</p>
   {:else}
     <ol>
       {#each messages as message (message.id)}

@@ -296,7 +296,7 @@
     <div class="note-actions"><button type="button" onclick={showAllRoles}>Show them</button></div>
   {/if}
   {#if live.running.length === 0 && hiddenCount === 0}
-    <p class="waiting">{narrow ? "Nothing running yet." : "Nothing running on this host. Start a seat below."}</p>
+    <p class="waiting">{narrow ? "No one up here yet." : "No one up here yet. Start a seat below."}</p>
   {:else if live.running.length > 0}
     <div role="tablist" aria-labelledby="sessions-label" aria-orientation="vertical" aria-keyshortcuts="Control+Tab Control+Shift+Tab Meta+Shift+BracketRight Meta+Shift+BracketLeft" tabindex="-1" onkeydown={tablistKeys}>
       {#each live.running as session (session.id)}{@render seatTab(session, live.running)}{/each}
@@ -344,7 +344,7 @@
   {#if !startFolded}
     <div id="start-roles">
       {#if startRoles().length === 0}
-        <div class="waiting roster"><span>Waiting for the roster.</span><Vine seed={spotSeed(4)} shape="sprig" growing /></div>
+        <div class="waiting roster"><span>The roster is on its way up.</span><Vine seed={spotSeed(4)} shape="sprig" growing /></div>
       {:else}
         <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
           {#each startRoles() as role (role.slug)}

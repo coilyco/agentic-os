@@ -644,7 +644,7 @@
       watching = setTimeout(() => {
         if (!empty()) return noteDrawn();
         asked += 1;
-        waiting = "Waiting for this seat's screen. Asking the host again.";
+        waiting = "Still climbing to this seat's screen. Asking the host again.";
         reasking = true;
         // The replay is the whole history, so the half-drawn screen goes before it.
         afterQueued(terminal, "clearing for the replay", () => {

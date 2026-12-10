@@ -37,7 +37,7 @@
           : !app.typing.allowed
             ? typingNotice(app.typing)
             : seats.length === 0
-              ? "No seat is running on this host. Start one, then share again. The original stays where it came from."
+              ? "No one is up on this host to share with. Start a seat, then share again. The original stays where it came from."
               : "",
   );
 
@@ -156,7 +156,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="plain">Nothing is left to send. Close this, and share again from the picture.</p>
+      <p class="plain">Nothing left to carry up. Close this, and share again from the picture.</p>
     {/if}
     {#each share.pending?.notes ?? [] as line (line)}<p class="plain" role="status">{line}</p>{/each}
     {#if seats.length}
