@@ -4,6 +4,7 @@
   import CloseNote from "./CloseNote.svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import Creature from "./Creature.svelte";
+  import EmptyCanopy from "./EmptyCanopy.svelte";
   import Icon from "./Icon.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
@@ -101,7 +102,7 @@
   {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="overview-pages" />{/if}
 
   {#if groups.length === 0 && split.hidden.length === 0}
-    <p class="empty" role="status">Nothing is running on {host?.label ?? "this host"}. Start a seat from the roles in the list.</p>
+    <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />
   {/if}
 
   <!-- A phone has no sidebar list beside this, so a Close's answer is said here. -->
@@ -169,7 +170,6 @@
   .logo:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 0; color: var(--text-soft); font-size: 14px; }
   .hidden-note { margin: 0; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .empty { margin: 8px 0; color: var(--muted); font-size: 16px; }
   .group { display: flex; flex-direction: column; gap: 6px; }
   h2 { margin: 0 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   .group[data-group="needs"] h2 { color: var(--warn-text); }

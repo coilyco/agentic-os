@@ -56,7 +56,7 @@
 <section class="panel">
   {#if !host}
     <h1>Pick a host</h1>
-    <p class="lede">Sessions run on the host. This window only attaches to them. Pick one from the host list.</p>
+    <p class="lede">Seats nest on a host. This window only climbs up to them. Pick a host from the list.</p>
     <AccountPanel />
     <HostedPagesList />
     {#each silent as quiet (quiet.id)}

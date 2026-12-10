@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
+  import EmptyCanopy from "./EmptyCanopy.svelte";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
@@ -431,15 +432,17 @@
   {/if}
   <!-- The round buttons hang off this box, so the line under it is never beneath them. -->
   <div class="reading">
+  <!-- Before the feed, so the feed paints over it and still takes every scroll and tap. -->
+  {#if phase !== "loading" && rows.length === 0 && sending.length === 0}
+    <EmptyCanopy fill line="Quiet up here. No messages yet." detail="View, in the seat's sidebar, shows its own screen as Raw." />
+  {/if}
   <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1">
     {#if older}
       <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
     {/if}
     {#if phase === "loading"}
-      <p class="status" role="status">Reading this seat's transcript.</p>
+      <p class="status" role="status">Climbing up. Reading this seat's transcript.</p>
       <Vine seed={4112} shape="sprig" growing />
-    {:else if rows.length === 0 && sending.length === 0}
-      <p class="status" role="status">No messages yet. View, in the seat's sidebar, shows its own screen as Raw.</p>
     {/if}
     {#each rows as row (row.key)}
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}

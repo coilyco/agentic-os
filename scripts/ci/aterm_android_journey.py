@@ -345,7 +345,7 @@ class Journey:
                     raise
         page = self.page
         assert page
-        if "Nothing is left to send" in page.text():
+        if "Nothing left to carry up" in page.text():
             raise Fail(f"the sheet took nothing from {uri}. page text: {page.text()[:500]!r}")
         page.js("(()=>{const t=document.querySelector('[role=dialog] textarea,[role=dialog] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
         if "Pick a seat" in page.text():
