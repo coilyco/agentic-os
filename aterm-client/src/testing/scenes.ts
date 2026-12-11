@@ -112,9 +112,9 @@ export class ClaudeAsk implements Scene {
   phase: Phase = "asking";
   step = 0;
   cursor = 0;
-  private questions: Question[];
-  private picked: Set<number>[];
-  private typed: string[];
+  protected questions: Question[];
+  protected picked: Set<number>[];
+  protected typed: string[];
   /** What each question answered with, in the words Claude would read back. */
   answers: string[];
 
@@ -126,21 +126,24 @@ export class ClaudeAsk implements Scene {
     this.answers = questions.map(() => "");
   }
 
-  private get q(): Question {
+  protected get q(): Question {
     return this.questions[this.step]!;
   }
 
-  private get last(): boolean {
+  protected get last(): boolean {
     return this.step === this.questions.length - 1;
   }
 
   /** Rows of the menu: options, Type something, then Next (Submit last) if multi. */
-  private get menu(): Row[] {
+  protected get menu(): Row[] {
     const rows: Row[] = this.q.options.map((_, index) => ({ kind: "option", index }));
     rows.push({ kind: "type", index: this.q.options.length });
     if (this.q.multi) rows.push({ kind: "next", index: this.q.options.length + 1 });
     return rows;
   }
+
+  /** Rows below the menu the cursor can reach: 2.1.318's Chat about this. */
+  protected extraRows = 1;
 
   // The current tab's cells carry a background, 256-colour 153, as the captures show.
   private tabBar(): string {
@@ -201,7 +204,7 @@ export class ClaudeAsk implements Scene {
     return anchored([...above, ...out], rows);
   }
 
-  private after(cols: number, rows: number): string[] {
+  protected after(cols: number, rows: number): string[] {
     const said =
       this.phase === "chat"
         ? ["⏺ You chose to chat about this instead."]
@@ -233,7 +236,7 @@ export class ClaudeAsk implements Scene {
       return true;
     }
     const menu = this.menu;
-    const total = menu.length + 1;
+    const total = menu.length + this.extraRows;
     const here = this.cursor < menu.length ? menu[this.cursor]! : undefined;
     if (key === "\x1b[A") this.cursor = (this.cursor + total - 1) % total;
     else if (key === "\x1b[B") this.cursor = (this.cursor + 1) % total;
@@ -283,6 +286,87 @@ export class ClaudeAsk implements Scene {
     else this.phase = "done";
   }
 }
+
+/** The same dialog as 2.1.341 draws it (COI-4462). */
+export class ClaudeAsk341 extends ClaudeAsk {
+  protected override extraRows = 0;
+
+  // The current tab is reverse video, and a narrow bar wraps between tabs.
+  private title(cols: number): string[] {
+    if (this.questions.length < 2) return [`  Ask · ${this.q.header}`];
+    const tabs = this.questions.map((each, index) => (this.answers[index] ? `${each.header} ✔` : each.header));
+    tabs.push("Submit");
+    const current = this.phase === "review" ? this.questions.length : this.step;
+    const rows = [{ drawn: "  Ask ", width: 6 }];
+    tabs.forEach((tab, index) => {
+      let row = rows.at(-1)!;
+      if (row.width + tab.length + 3 > cols) rows.push((row = { drawn: "  ", width: 2 }));
+      else if (index > 0) row.drawn += " ";
+      row.drawn += index === current ? `\x1b[1;7m ${tab} \x1b[0m` : ` ${tab} `;
+      row.width += tab.length + 3;
+    });
+    return rows.map((row) => row.drawn);
+  }
+
+  override render(cols: number, rows: number): string[] {
+    if (this.phase === "done" || this.phase === "chat" || this.phase === "cancelled") return this.after(cols, rows);
+    const several = this.questions.length > 1;
+    const arrows = several ? "↑/↓ to navigate · ←/→ to switch" : "↑/↓ to navigate";
+    const out: string[] = [rule(cols), ...this.title(cols), ""];
+    if (this.phase === "review") {
+      this.questions.forEach((each, index) => out.push(`  ${each.header}:  ${this.answers[index]}`));
+      out.push("", `${this.cursor === 0 ? "  ❯" : "   "} 1. Submit answers`, `${this.cursor === 1 ? "  ❯" : "   "} 2. Cancel`, "", ...wrap(`  ${arrows} · enter to select · esc to cancel`, cols, 2));
+      return anchored(out, rows);
+    }
+    const text = wrap(this.q.question, cols - 4);
+    out.push(...text.map((line) => (text.length > 1 ? `  │ ${line}` : `  ${line}`)));
+    const multi = this.q.multi === true;
+    const body = multi ? 11 : 7;
+    this.menu.forEach((row, at) => {
+      const pointer = at === this.cursor ? "  ❯ " : "    ";
+      const box = multi ? (this.picked[this.step]!.has(row.index) ? "[✔] " : "[ ] ") : "";
+      if (row.kind === "option") {
+        const option = this.q.options[row.index]!;
+        out.push(...wrap(`${pointer}${row.index + 1}. ${box}${option.label}`, cols, 7));
+        if (option.description) out.push(...wrap(`${" ".repeat(body)}${option.description}`, cols, body));
+      } else if (row.kind === "type") out.push(...wrap(`${pointer}${row.index + 1}. ${box}${this.typed[this.step] || "Type something else"}`, cols, 7));
+      else out.push(`${pointer}   ${this.last ? "Submit" : "Next"}`);
+    });
+    const typing = this.menu[this.cursor]?.kind === "type";
+    const hint = typing ? `enter to ${multi ? "confirm" : "submit"} · ctrl+g to edit in VS Code` : `${arrows} · ${multi ? "space to toggle" : "enter to select"}`;
+    out.push("", ...wrap(`  ${hint} · esc to cancel`, cols, 2));
+    return anchored(out, rows);
+  }
+}
+
+/** Three single questions, as the claude-2.1.341-77-ask-* captures show them. */
+export const TRIO: Question[] = [
+  {
+    header: "Colour",
+    question: "Which colour should the new banner use? The current one clashes with the sidebar, and the print shop needs the final value before the end of the week.",
+    options: [
+      { label: "Purple", description: "Matches the sidebar and the logo, so nothing else has to change." },
+      { label: "Teal", description: "Stands apart from the sidebar, which makes the banner easier to spot." },
+    ],
+  },
+  {
+    header: "Rivers",
+    question: "The river on the sample map stops short of the sea. The map is rebuilt from this file on Friday, so a fix can still land. Fix it?",
+    options: [
+      { label: "Fix before Friday", description: "Cut a channel to the sea and test the map once before the rebuild." },
+      { label: "Leave as is", description: "The river ends in a lake and boats stay inland until a later change." },
+    ],
+  },
+  {
+    header: "Cargo",
+    question: "Raise how much the airship can carry before launch?",
+    options: [
+      { label: "After launch", description: "Keep the tested values for launch." },
+      { label: "Before launch", description: "Change the values and test once more." },
+      { label: "No change", description: "Close the suggestion." },
+    ],
+  },
+];
 
 /** The options of a 2.1.334 question with previews (COI-4044), each with its box. */
 export const BLIP = {
@@ -431,6 +515,8 @@ export function sceneFor(name: string, _spec: SessionSpec): Scene {
       return new ClaudeAsk([ACCENT]);
     case "claude-ask-multi":
       return new ClaudeAsk(MULTI);
+    case "claude-ask-341":
+      return new ClaudeAsk341(TRIO);
     case "blank":
       return { render: () => [] };
     default:

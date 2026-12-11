@@ -1,0 +1,12 @@
+─────────────────────────────────────────────────────────────────────────────
+  Ask  Colour ✔   Rivers   Cargo   Submit
+
+  │ The river on the sample map stops short of the sea. The map is rebuilt
+  │ from this file on Friday, so a fix can still land. Fix it?
+    1. Fix before Friday
+       Cut a channel to the sea and test the map once before the rebuild.
+    2. Leave as is
+       The river ends in a lake and boats stay inland until a later change.
+  ❯ 3. Type something else
+
+  enter to submit · ctrl+g to edit in VS Code · esc to cancel

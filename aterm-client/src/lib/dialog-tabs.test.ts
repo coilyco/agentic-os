@@ -71,3 +71,28 @@ describe("progressText", () => {
     expect(progressText(readTabs(BAR, new Set())!)).toBe("");
   });
 });
+
+// COI-4462: 2.1.341's bar, as captured at 77 columns and joined from two rows at 34.
+describe("the 2.1.341 Ask tab bar", () => {
+  const bar = "  Ask  Colour ✔   Rivers ✔   Cargo   Submit";
+  const wrapped = "  Ask  Colour ✔   Rivers ✔           Cargo ✔   Submit";
+
+  it("reads each tab, and a trailing check as answered", () => {
+    expect(parseTabBar(bar)?.map((tab) => [tab.label, tab.answered, tab.submit])).toEqual([
+      ["Colour", true, false],
+      ["Rivers", true, false],
+      ["Cargo", false, false],
+      ["Submit", false, true],
+    ]);
+    expect(parseTabBar(wrapped)?.map((tab) => tab.label)).toEqual(["Colour", "Rivers", "Cargo", "Submit"]);
+  });
+
+  it("finds the current tab by the cells on its label", () => {
+    expect(readTabs(bar, new Set([bar.indexOf("Cargo")]))?.current).toBe(2);
+  });
+
+  it("is not a bar without Submit, or for a single question's title", () => {
+    expect(parseTabBar("  Ask  your doctor first")).toBeNull();
+    expect(parseTabBar("  Ask · Trains")).toBeNull();
+  });
+});

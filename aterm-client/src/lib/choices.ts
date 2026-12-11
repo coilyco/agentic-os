@@ -5,7 +5,7 @@ import type { Ask } from "./protocol";
 export interface ChoiceOption {
   label: string;
   description: string;
-  /** Claude Code's "Type something." row takes a typed answer instead. */
+  /** Claude Code's typed row ("Type something") takes a typed answer instead. */
   freeText: boolean;
   /** A multi-select's checkbox state. Undefined on a row that has no checkbox. */
   checked?: boolean;
@@ -38,8 +38,14 @@ const RULE = /^[\s│|]*[─━╭╰┌└]{3,}/;
 const CHIP = /^[☐☒✔✓■□]\s+/;
 // A multi-question dialog opens with a tab bar that does not say which tab is current.
 const TAB_BAR = /^←\s+[☐☒✔✓■□]\s/;
+// Claude Code 2.1.341 titles the dialog: "Ask · Header", or "Ask", the tabs and Submit.
+const ASK_TITLE = /^Ask\s+·\s+/;
+const ASK_TABS = /^Ask\s{2,}.*\sSubmit$/;
+// 2.1.341 draws this bar beside a question that wraps.
+const QUOTE_BAR = /^│\s?/;
 const SCROLL_MARK = /^[↑↓]\s/;
-const FREE_TEXT = /^type something\.?$/i;
+// A row read as a plain option answers nothing and brings the card back (COI-4462).
+const FREE_TEXT = /^type something( else)?\.?$/i;
 const CHECKBOX = /^\[([ ✔✓xX])\]\s+/;
 // Next and Submit are rows of their own, with no number, at the label column.
 const ACTION_ROW = /^(next|submit)$/i;
@@ -187,10 +193,10 @@ export function detectChoice(screen: readonly string[]): Choice | null {
   // Rows above a clipped dialog's first option are the tail of an option nobody can see.
   if (hidden > 0) return { header: "", question: "", options, cursor, cancellable: /Esc to/i.test(footerText), multi: options.some((option) => option.checked !== undefined), hidden };
   const [first, ...rest] = questionAbove(lines, top).split("\n\n");
-  const tabbed = first !== undefined && TAB_BAR.test(first);
-  const chipped = first !== undefined && CHIP.test(first);
-  const header = chipped ? first.replace(CHIP, "") : "";
-  const question = (chipped || tabbed ? rest : [first ?? "", ...rest]).join("\n\n").trim();
+  const tabbed = first !== undefined && (TAB_BAR.test(first) || ASK_TABS.test(first));
+  const titled = [CHIP, ASK_TITLE].find((mark) => first !== undefined && mark.test(first));
+  const header = titled ? first!.replace(titled, "") : "";
+  const question = (titled || tabbed ? rest : [first ?? "", ...rest]).join("\n\n").trim();
   const multi = options.some((option) => option.checked !== undefined);
   return { header, question, options, cursor, cancellable: /Esc to/i.test(footerText), multi, ...(pane?.notes ? { notes: true } : {}) };
 }
@@ -214,19 +220,21 @@ function questionAbove(lines: readonly string[], top: number): string {
   const found: string[] = [];
   let taken = 0;
   for (let row = top - 1; row >= 0 && taken < QUESTION_LINES; row--) {
-    const line = lines[row]!;
-    if (RULE.test(line)) break;
-    if (SCROLL_MARK.test(line.trim())) continue;
-    if (line.trim() === "") {
+    if (RULE.test(lines[row]!)) break;
+    const drawn = lines[row]!.trim();
+    const line = drawn.replace(QUOTE_BAR, "");
+    if (SCROLL_MARK.test(line)) continue;
+    if (line === "") {
       if (found.length && found[0] !== "") found.unshift("");
       continue;
     }
-    found.unshift(line.trim());
-    taken++;
+    found.unshift(line);
+    // A barred row is the question for certain, however many a phone wraps it into.
+    if (line === drawn) taken++;
   }
   while (found[0] === "") found.shift();
-  // The review screen lists "● question" and "→ answer" rows, one per line.
-  const hard = (line: string): boolean => /^[●→]\s/.test(line);
+  // The review screen lists a row each: "● question", "→ answer" or "Header:  answer".
+  const hard = (line: string): boolean => /^[●→]\s|^[^:]{1,30}:\s{2}/.test(line);
   return found
     .reduce((text, line) => (line === "" ? `${text}\n` : text.endsWith("\n") || !text ? `${text}${line}` : `${text}${hard(line) ? "\0" : " "}${line}`), "")
     .replace(/\n/g, "\n\n")
@@ -274,6 +282,12 @@ const ADVANCE = /^(next|submit( answers)?|done)$/i;
 /** The row that moves a multi-step menu on, or -1. The card pins it. */
 export function advanceIndex(choice: Choice): number {
   return choice.multi ? -1 : choice.options.findIndex((option) => !option.freeText && ADVANCE.test(option.label));
+}
+
+/** The review screen's own Cancel row when the card's Cancel already does it, or -1. */
+export function echoIndex(choice: Choice): number {
+  const review = choice.cancellable && choice.options.some((option) => /^submit answers$/i.test(option.label));
+  return review ? choice.options.findIndex((option) => /^cancel$/i.test(option.label)) : -1;
 }
 
 /** A multi-select's unnumbered Next or Submit row, or -1. */

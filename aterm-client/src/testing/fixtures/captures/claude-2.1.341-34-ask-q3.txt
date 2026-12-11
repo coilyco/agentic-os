@@ -1,0 +1,17 @@
+──────────────────────────────────
+  Ask  Colour ✔   Rivers ✔
+   Cargo ✔   Submit
+
+  │ Raise how much the airship
+  │ can carry before launch?
+  ❯ 1. After launch ✔
+       Keep the tested values
+       for launch.
+    2. Before launch
+       Change the values and
+       test once more.
+    3. No change
+       Close the suggestion.
+    4. Type something else
+
+  esc to cancel
