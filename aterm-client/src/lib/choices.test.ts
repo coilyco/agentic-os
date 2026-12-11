@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, followReading, keysFor, keysForPicks, keysToPreview, nextRowIndex, sameCard, takesNote } from "./choices";
+import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, echoIndex, followReading, keysFor, keysForPicks, keysToPreview, nextRowIndex, sameCard, takesNote } from "./choices";
 
 // Captured from Claude Code's workspace trust prompt in an aterm daemon session.
 const trust = [
@@ -653,5 +653,46 @@ describe("sameCard, a dialog taller than the screen (COI-4190)", () => {
     const cut = detectChoice(["", ...rows.slice(rows.findIndex((row: string) => /☐/.test(row)) + 1)])!;
     expect(cut.header).toBe("");
     expect(sameCard(found, cut)).toBe(true);
+  });
+});
+
+// COI-4462: 2.1.341 renamed the typed row and redrew the title and long questions.
+describe("Claude Code 2.1.341 captures", () => {
+  const read = (name: string) => detectChoice(readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.341-${name}.txt`, import.meta.url), "utf8").split("\n"))!;
+
+  it("reads the renamed row as one that takes typing, in either kind of dialog", () => {
+    for (const name of ["77-ask-q1", "77-ask-q2-typed-row", "34-ask-q3", "80-single", "44-multi-select"]) {
+      expect(read(name).options.filter((option) => option.freeText).map((option) => option.label), name).toEqual(["Type something else"]);
+    }
+  });
+
+  it("types the answer before Enter, so the dialog moves on", () => {
+    const choice = read("77-ask-q1");
+    expect(keysFor(choice, 2, "both")).toEqual(["\x1b[B\x1b[B", "both", "\r"]);
+  });
+
+  it("keeps the tab bar and the quote bars out of the question", () => {
+    expect(read("77-ask-q1").question).toBe("Which colour should the new banner use? The current one clashes with the sidebar, and the print shop needs the final value before the end of the week.");
+    expect(read("34-ask-q3").question).toBe("Raise how much the airship can carry before launch?");
+  });
+
+  it("takes a single question's header off its title line", () => {
+    expect(read("80-single")).toMatchObject({ header: "Store", question: "Which store?" });
+  });
+
+  it("lists the review's answers one per line", () => {
+    expect(read("77-ask-review").question).toBe("Colour:  Purple\nRivers:  Fix before Friday\nCargo:   After launch");
+  });
+
+  it("leaves the review's Cancel row to the card's own Cancel, and keeps a question's", () => {
+    expect(echoIndex(read("77-ask-review"))).toBe(1);
+    expect(echoIndex(read("80-single"))).toBe(-1);
+  });
+
+  it("reads a barred question past eight rows", () => {
+    const rows = Array.from({ length: 12 }, (_, at) => `  │ part ${String.fromCharCode(97 + at)}`);
+    const choice = detectChoice(["────────────", "  Ask · Long", "", ...rows, "  ❯ 1. Yes", "    2. No", "", "  enter to select · esc to cancel"])!;
+    expect(choice.header).toBe("Long");
+    expect(choice.question.split(" ")).toHaveLength(24);
   });
 });

@@ -18,6 +18,12 @@ A card is the same card while only digits in the dialog's text change (an away-t
 
 On a phone (720px and under) the card takes at most 58% of the terminal area, so the output behind it stays readable, and its options scroll inside it. While a text box is open it may use all of it, since the keyboard takes the rest. At 480px and under, a card over the terminal runs from one side inset to the other, with no side border or rounded corner (COI-3772). A Hide question button folds the card to a one-line bar, and Show question brings it back. The folded state is kept like the draft (COI-3320).
 
+## The 2.1.341 layout
+
+Captured from 2.1.341 at 77 and 34 columns in `tui: fullscreen`, and the same layout seen on 2.1.345 (COI-4462). One question opens with `Ask · <header>`. Several open with `Ask`, each header and `Submit`, answered ones trailing `✔` and the current one in reverse video. The harness wraps that bar itself, so its rows run to the next blank one. A question that wraps has a `│` bar beside it. The typed row is `Type something else`, and the review lists `Header:  answer` rows above a footer, so its own `Cancel` row is dropped for the card's Cancel.
+
+**A renamed row is how one question gets asked again and again.** Read as a plain option, the typed row got arrows and Enter, which the harness ignores on an empty field, so the card hid and came back 3 seconds later on every tap. When a Claude Code release lands, capture its dialog and run each row's keys against it. A capture that only checks the footer passes a dialog whose rows are misread.
+
 ## Questions with previews
 
 Read from Claude Code v2.1.332, captured at 120 and 80 columns (COI-4044). An AskUserQuestion whose options carry a preview draws a `┌┐` box beside the list, on the same rows, holding the highlighted option's preview, then a `Notes: press n to add notes` line under the box and an unnumbered `Chat about this` row under a rule. The footer adds `n to add notes`. The reader cuts every row at the box's column, drops the rows left empty and the notes line, and reads the list as usual. The list is narrow beside the box, so a deeper row is the label wrapping, which is how `(Recommended)` stays in the label. The box's text goes on the option it shows as `preview`, wrapped as drawn, and `notes` says the dialog takes a note. With the focus on `Chat about this`, Claude Code leaves a second `❯` on the list's option, whose preview stays in the box, so the card walks from the last `❯`. Up then Enter from option 2 answered option 1 on a real 2.1.332.

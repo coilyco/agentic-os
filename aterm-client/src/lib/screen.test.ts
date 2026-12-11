@@ -70,3 +70,24 @@ describe("tabBarReading on a narrow terminal", () => {
     expect(tabBarReading(buffer, 4)).toEqual({ text: BAR, highlighted: [mark] });
   });
 });
+
+// COI-4462: the harness wraps the "Ask" bar and shows the current tab in reverse video.
+describe("tabBarReading of the 2.1.341 Ask bar", () => {
+  const rowOf = (text: string, reversed: number[] = []) => ({
+    length: 34,
+    isWrapped: false,
+    translateToString: (trim: boolean) => (trim ? text.trimEnd() : text.padEnd(34)),
+    getCell: (x: number) => ({ isBgDefault: () => true, isInverse: () => (reversed.includes(x) ? 1 : 0) }),
+  });
+  const source = (...rows: ReturnType<typeof rowOf>[]) => ({ baseY: 0, getLine: (row: number) => rows[row] });
+
+  it("joins the bar's rows up to the blank one, and marks the reversed cells", () => {
+    const reading = tabBarReading(source(rowOf("  Ask  Colour ✔   Rivers ✔"), rowOf("   Cargo ✔   Submit", [3]), rowOf(""), rowOf("  │ Raise it?")), 4);
+    expect(reading?.text).toMatch(/^ {2}Ask {2}Colour ✔ {3}Rivers ✔ +Cargo ✔ {3}Submit$/);
+    expect(reading?.highlighted).toEqual([37]);
+  });
+
+  it("skips prose that only starts like one", () => {
+    expect(tabBarReading(source(rowOf("  Ask  the director first."), rowOf("")), 2)).toBeNull();
+  });
+});

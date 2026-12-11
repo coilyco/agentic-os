@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
   import { progressText, type TabReading } from "../lib/dialog-tabs";
-  import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice } from "../lib/choices";
+  import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice, echoIndex } from "../lib/choices";
 
   let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only" }: {
     choice: Choice;
@@ -70,6 +70,7 @@
   const freeIndex = $derived(choice.options.findIndex((option) => option.freeText));
   // A harness's own Next row rides in the pinned footer, so a long list never scrolls it away.
   const advance = $derived(advanceIndex(choice));
+  const echo = $derived(echoIndex(choice));
   // A multi-select's Next applies the picks first, so it is the card's one submit and the list has no row for it.
   const next = $derived(nextRowIndex(choice));
   const nextLabel = $derived(next === -1 ? "" : (choice.options[next]?.label ?? ""));
@@ -193,7 +194,7 @@
   {#if !choice.waiting}
   <ol hidden={stuck}>
     {#each choice.options as option, index (index)}
-      {#if index !== advance && index !== next}
+      {#if index !== advance && index !== next && index !== echo}
       <li class:row={previewable(index)}>
         {#if memo.writing === index && !choice.multi}
           <form class="write" onsubmit={submitText}>
