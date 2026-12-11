@@ -106,13 +106,14 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     assert ["aoscompose-windows-amd64.exe", "aoscompose"] in bins
     assert ["aoscompose-windows-amd64.exe", "aoscomposed"] in bins
     assert ["aosguard-windows-amd64.exe", "aosguard"] in bins
-    # Nothing Windows-side may install treehouse or its alias, on either surface.
-    assert not [entry for entry in bins if entry[1] in ("treehouse", "aterm")]
+    # Nothing Windows-side may install treehouse or its names, on either surface.
+    assert not [entry for entry in bins if entry[1] in ("treectl", "treehouse", "aterm")]
     assert "aterm" not in json.dumps(manifest["pre_install"])
     assert "treehouse" not in json.dumps(manifest["pre_install"])
     assert 'bin.install_symlink bin/"aoscompose" => "aoscomposed"' in formula
     assert 'bin.install_symlink prefix/"Treehouse.app/Contents/MacOS/treehouse"' in formula
-    # aterm is the old name, linked for one release window (COI-3950).
+    # treectl is the command and aterm an earlier name for it (COI-3338).
+    assert 'bin.install_symlink bin/"treehouse" => "treectl"' in formula
     assert 'bin.install_symlink bin/"treehouse" => "aterm"' in formula
     # Homebrew reads the formula as every macOS arch, and a block that names only
     # arm leaves Intel with no URL, which fails `brew tap` outright.

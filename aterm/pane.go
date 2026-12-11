@@ -214,7 +214,7 @@ func resolveRole(tab kittyTab, requested string) (string, error) {
 	}
 	return "", withExit(exitUsage, fmt.Errorf(
 		"no window in this tab carries a treehouse session card, so the role is unknown. "+
-			"Pass --role <slug>, which `treehouse --list` names"))
+			"Pass --role <slug>, which `treectl --list` names"))
 }
 
 func roleFromCmdline(cmdline []string) string {
@@ -303,7 +303,7 @@ func runPaneOn(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	if _, found := taggedWindow(tab, tag); found {
 		return withExit(exitUsage, fmt.Errorf(
-			"a pane tagged %q is already open in this tab. `treehouse pane off --tag %s` closes it first", tag, tag))
+			"a pane tagged %q is already open in this tab. `treectl pane off --tag %s` closes it first", tag, tag))
 	}
 	role, err := resolveRole(tab, cmd.String("role"))
 	if err != nil {

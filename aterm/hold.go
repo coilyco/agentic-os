@@ -435,7 +435,7 @@ func startHolder(socket string, spec frame) (int, error) {
 		return 0, err
 	}
 	defer log.Close()
-	command := exec.Command(self, holdCommand, "--socket", socket)
+	command := selfCommand(self, holdCommand, "--socket", socket)
 	command.Stderr = log
 	command.Dir = "/"
 	command.SysProcAttr = detachAttr()

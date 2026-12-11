@@ -155,7 +155,7 @@ func checkArtifactTitle(title string) error {
 func (d *daemon) artifactAdd(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	match := artifactURL.FindStringSubmatch(message.URL)
 	if match == nil {
@@ -240,7 +240,7 @@ func (d *daemon) notifyArtifactWaiting(s *ptySession, title string) {
 func (d *daemon) artifactChange(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	id := artifactID(message.ArtifactID)
 	d.apps.mu.Lock()
@@ -274,7 +274,7 @@ func (d *daemon) artifactChange(cl *client, message frame) error {
 func (d *daemon) artifactFocus(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if !s.allowShow(time.Now()) {
 		return withReason(reasonTooMany, fmt.Errorf("%s focused or showed more than %d items in a minute", s.name, maxShowsPerWindow))

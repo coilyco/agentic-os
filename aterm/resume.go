@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +19,7 @@ const defaultPermissionMode = "bypassPermissions"
 // resumeRun runs the launch a resume resolves to. A variable so a test reads the
 // arguments without opening a window.
 var resumeRun = func(self string, args []string, stdout, stderr io.Writer) error {
-	command := exec.Command(self, args...)
+	command := selfCommand(self, args...)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, stdout, stderr
 	return command.Run()
 }
@@ -73,12 +72,12 @@ func findResumable(entries []ledgerEntry, live map[string]bool, target string) (
 		return byName[len(byName)-1], nil
 	}
 	if live[target] {
-		return ledgerEntry{}, withExit(exitUsage, fmt.Errorf("%s is live, so `treehouse attach %s` reaches it", target, target))
+		return ledgerEntry{}, withExit(exitUsage, fmt.Errorf("%s is live, so `treectl attach %s` reaches it", target, target))
 	}
 	if len(byRole) > 0 {
 		return byRole[len(byRole)-1], nil
 	}
-	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `treehouse resume --list` shows them", target))
+	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `treectl resume --list` shows them", target))
 }
 
 // resumeArgs is the launch that reopens an entry's conversation, in its old directory
@@ -162,7 +161,7 @@ func newResumeCommand() *cli.Command {
 			}
 			target := strings.TrimSpace(cmd.Args().First())
 			if target == "" {
-				return withExit(exitUsage, fmt.Errorf("name a session or role. `treehouse resume --list` shows what can be resumed"))
+				return withExit(exitUsage, fmt.Errorf("name a session or role. `treectl resume --list` shows what can be resumed"))
 			}
 			entry, err := findResumable(entries, live, target)
 			if err != nil {

@@ -30,7 +30,7 @@ const (
 	checkFinding = "finding"
 )
 
-// passkeyCheck is one line of `treehouse passkey check`.
+// passkeyCheck is one line of `treectl passkey check`.
 type passkeyCheck struct {
 	Name   string `json:"name"`
 	State  string `json:"state"`
@@ -64,7 +64,7 @@ func publishResult(detail string, err error) passkeyCheck {
 func awsCLI() (string, error) {
 	aws, err := exec.LookPath("aws")
 	if err != nil {
-		return "", errors.New("aws is not on PATH here, so run `treehouse passkey publish` where it is")
+		return "", errors.New("aws is not on PATH here, so run `treectl passkey publish` where it is")
 	}
 	return aws, nil
 }
@@ -144,7 +144,7 @@ func runPasskeyCheck(out io.Writer, host string, plan publishPlan) error {
 	if host != "" {
 		target = host + " over the tailnet"
 	}
-	fmt.Fprintf(out, "treehouse passkey check: %s, %s, this treehouse %s. No code is minted and nothing prompts.\n", target, time.Now().UTC().Format(time.RFC3339), version)
+	fmt.Fprintf(out, "treectl passkey check: %s, %s, this treehouse %s. No code is minted and nothing prompts.\n", target, time.Now().UTC().Format(time.RFC3339), version)
 	checks, err := passkeyChecks(host, plan)
 	for _, check := range checks {
 		fmt.Fprintf(out, "%-8s %-9s %s\n", strings.ToUpper(check.State), check.Name, check.Detail)
@@ -159,7 +159,7 @@ func runPasskeyCheck(out io.Writer, host string, plan publishPlan) error {
 		}
 	}
 	if stopping > 0 {
-		return withExit(exitFailure, fmt.Errorf("%d check(s) would stop or could not clear `treehouse passkey enroll`", stopping))
+		return withExit(exitFailure, fmt.Errorf("%d check(s) would stop or could not clear `treectl passkey enroll`", stopping))
 	}
 	return nil
 }
@@ -250,7 +250,7 @@ func dialTailnetDaemon(target string) (*conn, string, error) {
 	}
 	if fqdn == "" {
 		return nil, "", fmt.Errorf("no online tailnet peer is named %s. From here a pod still starting and a daemon down look alike, "+
-			"since its tailnet node is absent either way. On that host, `treehouse passkey check` without --host tells them apart", name)
+			"since its tailnet node is absent either way. On that host, `treectl passkey check` without --host tells them apart", name)
 	}
 	selfPort, set := os.LookupEnv(daemonTailnetPortEnv)
 	if !set || selfPort == "" {

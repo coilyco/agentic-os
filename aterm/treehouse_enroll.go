@@ -21,7 +21,7 @@ import (
 
 var enrollCodePattern = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{4}$`)
 
-// enrollOptions are what `treehouse treehouse enroll` is given.
+// enrollOptions are what `treectl treehouse enroll` is given.
 type enrollOptions struct {
 	Accounts, Dir, Code, Name, Substrate string
 	Replace                              bool

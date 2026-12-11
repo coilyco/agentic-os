@@ -94,7 +94,7 @@ func (d *daemon) staleTarget(caller *ptySession, ref string, s *ptySession) erro
 	current := sessionRef(s.name, s.started)
 	if ref != "" {
 		if ref != current {
-			return withExit(exitUsage, fmt.Errorf("%s@%s is not a session: %s is %s now. Run `treehouse agents` for its ref", s.name, ref, s.name, current))
+			return withExit(exitUsage, fmt.Errorf("%s@%s is not a session: %s is %s now. Run `treectl agents` for its ref", s.name, ref, s.name, current))
 		}
 		return nil
 	}
@@ -105,9 +105,9 @@ func (d *daemon) staleTarget(caller *ptySession, ref string, s *ptySession) erro
 	case current:
 		return nil
 	case "":
-		return withExit(exitUsage, fmt.Errorf("%s was not in a listing you took, and names are reused. Run `treehouse agents` first, or use %s@%s", s.name, s.name, current))
+		return withExit(exitUsage, fmt.Errorf("%s was not in a listing you took, and names are reused. Run `treectl agents` first, or use %s@%s", s.name, s.name, current))
 	}
-	return withExit(exitUsage, fmt.Errorf("%s is a different session now (started %s) than the one you last saw under that name. Run `treehouse agents`, or use %s@%s", s.name, s.started.Local().Format("15:04:05"), s.name, current))
+	return withExit(exitUsage, fmt.Errorf("%s is a different session now (started %s) than the one you last saw under that name. Run `treectl agents`, or use %s@%s", s.name, s.started.Local().Format("15:04:05"), s.name, current))
 }
 
 // retire keeps a name out of the pool until nameRetire has passed. Caller holds mu.

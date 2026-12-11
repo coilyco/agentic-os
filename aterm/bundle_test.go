@@ -819,3 +819,14 @@ func TestBundleLauncherHandsDaemonEnvToTheBinaryItStarts(t *testing.T) {
 		t.Fatalf("with no file the binary saw %q, want it untouched", got)
 	}
 }
+
+func TestALauncherUnderAnEarlierCommandNameIsStillOurs(t *testing.T) {
+	for _, marker := range append([]string{bundleMarker}, earlierBundleMarkers...) {
+		if !carriesBundleMarker("#!/bin/sh\n" + marker + "\n") {
+			t.Errorf("a launcher marked %q must be rewritable", marker)
+		}
+	}
+	if carriesBundleMarker("#!/bin/sh\n# written by hand\n") {
+		t.Error("a hand-written launcher must stay untouched")
+	}
+}

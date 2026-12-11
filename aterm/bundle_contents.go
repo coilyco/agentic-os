@@ -80,7 +80,7 @@ func bundleLauncher(spec bundleSpec) string {
 	lines := []string{
 		"#!/bin/sh",
 		bundleMarker,
-		"# Regenerate rather than editing: `treehouse bundles`.",
+		"# Regenerate rather than editing: `treectl bundles`.",
 		"set -u",
 		"",
 		"baked=" + shellQuote(spec.BakedPath),
