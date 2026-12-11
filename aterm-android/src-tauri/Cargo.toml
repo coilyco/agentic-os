@@ -49,3 +49,7 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# Stripped macro libraries fail to load on macOS 27, so build tools stay whole (COI-4467).
+[profile.release.build-override]
+strip = false
