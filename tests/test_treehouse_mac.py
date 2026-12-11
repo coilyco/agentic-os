@@ -259,6 +259,31 @@ def test_a_build_that_fails_on_a_warm_cache_is_rebuilt_clean_in_the_same_run(tmp
     assert origin.told() == []
 
 
+def test_a_clean_retry_that_fails_leaves_the_old_cargo_cache_in_place(tmp_path: Path) -> None:
+    origin = Origin(tmp_path)
+    assert origin.refresh().returncode == 0
+    target = tmp_path / "state" / "src" / "aterm-android" / "src-tauri" / "target"
+    (target / "kept").write_text("", encoding="utf-8")
+    origin.commit({"aterm-client/broken": "1"})
+
+    assert origin.refresh().returncode != 0
+
+    assert (target / "kept").exists()
+    assert not target.with_name("target.prev").exists()
+
+
+def test_a_cargo_cache_left_aside_by_a_killed_run_is_put_back(tmp_path: Path) -> None:
+    origin = Origin(tmp_path)
+    assert origin.refresh().returncode == 0
+    target = tmp_path / "state" / "src" / "aterm-android" / "src-tauri" / "target"
+    (target / "kept").write_text("", encoding="utf-8")
+    target.rename(target.with_name("target.prev"))
+    origin.commit({"aterm-client/c": "2"})
+
+    assert "refresh: built and staged" in origin.refresh().stdout
+    assert (target / "kept").exists()
+
+
 def test_a_failed_build_tells_the_owner_and_is_tried_again_on_its_own(tmp_path: Path) -> None:
     origin = Origin(tmp_path)
     origin.commit({"aterm-client/broken": "1"})

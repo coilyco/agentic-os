@@ -176,6 +176,22 @@ build_and_stage() {
     && bash "$1/scripts/treehouse-mac.sh" stage
 }
 
+# The old target/ is set aside, not deleted, and put back if the clean build fails too.
+build_from_clean() {
+  local target="$1/aterm-android/src-tauri/target"
+  [ ! -d "$target" ] || mv "$target" "$target.prev"
+  if build_and_stage "$1" "$2"; then
+    rm -rf "$target.prev"
+    return 0
+  fi
+  restore_target "$target"
+  return 1
+}
+
+restore_target() {
+  [ ! -d "$1.prev" ] || { rm -rf "$1" && mv "$1.prev" "$1"; }
+}
+
 # refresh builds and stages the app when its source or release tag moved on the ref
 # (COI-3899). A failed build is tried again, never marked for good (COI-4467).
 refresh() {
@@ -207,6 +223,8 @@ refresh() {
   work=$(mktemp -d)
   git -C "$repo" archive "$ref" | tar -x -C "$work"
   mkdir -p "$src"
+  # A run that died during a clean build left the old target/ aside.
+  restore_target "$src/aterm-android/src-tauri/target"
   # Cargo keeps target/ and reruns a plugin's build script only for a newer permissions/
   # folder, so what that script wrote there has to survive the sync too (COI-4467).
   rsync -a --delete --exclude node_modules --exclude target --exclude dist \
@@ -216,8 +234,7 @@ refresh() {
     ok=1
   elif [ -z "$failed" ]; then
     echo "refresh: the build failed, trying once more from a clean target" >&2
-    rm -rf "$src/aterm-android/src-tauri/target"
-    ! build_and_stage "$src" "$tag" || ok=1
+    ! build_from_clean "$src" "$tag" || ok=1
   fi
   if [ -z "$ok" ]; then
     printf '%s' "$want" >"$stamp.failed"
