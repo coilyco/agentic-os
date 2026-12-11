@@ -523,8 +523,8 @@ func (s *ptySession) finish(code int) {
 			pending = append(pending, s.parked.p)
 			s.parked = nil
 		}
-		s.mu.Unlock()
 		s.activity, s.activityAt = "", time.Time{}
+		s.mu.Unlock()
 		close(s.done)
 		s.dropMail()
 		_ = s.holder.write(frame{Type: "release"})
