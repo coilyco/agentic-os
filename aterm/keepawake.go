@@ -18,7 +18,7 @@ type awakeLock interface {
 	release()
 }
 
-// awakeState is what `treehouse status` reports about the host's keep-awake.
+// awakeState is what `treectl status` reports about the host's keep-awake.
 type awakeState struct {
 	Held   bool   `json:"held"`
 	Detail string `json:"detail"`

@@ -119,7 +119,7 @@ type daemon struct {
 	discovery *hostDiscovery
 	// capture sends panics to Sentry, nil without a DSN. Set before goroutines start.
 	capture *sentryCapture
-	// ledgerDir holds a record per session for `treehouse resume`. Empty keeps none.
+	// ledgerDir holds a record per session for `treectl resume`. Empty keeps none.
 	ledgerDir string
 	// ledgerMu keeps a record's write and its end stamp in one order, however
 	// fast the child exits.
@@ -202,7 +202,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	return d
 }
 
-// launchableRoster is `treehouse --list --json` for a client that cannot shell
+// launchableRoster is `treectl --list --json` for a client that cannot shell
 // out. It is read per request, since the read is fast and roles turn over.
 func launchableRoster(ctx context.Context) (listedRoster, error) {
 	deps := systemDeps()
@@ -766,7 +766,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 			return fmt.Errorf("not attached to %q", message.Session)
 		}
 		if !cl.owned[s.name] {
-			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treectl send`"); err != nil {
 				return err
 			}
 		}
@@ -867,7 +867,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit})
 	case "launch":
 		if cl.web {
-			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as the operator, use `treehouse send --launch`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as the operator, use `treectl send --launch`"); err != nil {
 				return err
 			}
 		}
@@ -1227,7 +1227,7 @@ func (d *daemon) send(c *conn, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
 		return withExit(exitUsage, errors.New(
-			"treehouse send speaks for a session treehouse launched, and this token names no live one"))
+			"treectl send speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if strings.TrimSpace(message.Body) == "" {
 		return withExit(exitUsage, errors.New("the message is empty"))

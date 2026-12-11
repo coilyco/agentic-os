@@ -21,7 +21,7 @@ func TestADroppedMessageFreesAHeldSessionToClose(t *testing.T) {
 	}
 
 	closing := frame{Type: "close", Target: "drop-target", Force: true}
-	if _, err := rig.tc.c.request(closing); err == nil || !strings.Contains(err.Error(), "treehouse drop drop-target") {
+	if _, err := rig.tc.c.request(closing); err == nil || !strings.Contains(err.Error(), "treectl drop drop-target") {
 		t.Fatalf("close = %v, want a refusal that names the way out", err)
 	}
 	drop := func(token string) (frame, error) {

@@ -30,7 +30,7 @@ func idleBox(t *testing.T) []string {
 
 // quoted is a screen as another seat's tool output shows it, indented under a result.
 func quoted(screen string) []string {
-	lines := []string{"⏺ Bash(treehouse status other-seat)"}
+	lines := []string{"⏺ Bash(treectl status other-seat)"}
 	for _, line := range strings.Split(strings.TrimRight(screen, "\n"), "\n") {
 		lines = append(lines, "  ⎿  "+line)
 	}

@@ -98,7 +98,7 @@ func stageRefusal(message frame, reason string) frame {
 func (d *daemon) stage(cl *client, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
-		return withExit(exitUsage, errors.New("treehouse stage speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl stage speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Target != "" || message.Session != "" || message.Role != "" || message.Identity != "" ||
 		message.Seat != "" || message.Label != "" || len(message.Argv) > 0 || len(message.Env) > 0 {

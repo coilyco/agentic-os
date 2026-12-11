@@ -40,7 +40,7 @@ Assets group `aos-*`, `aos-bundle-*`, `aoscompose-*`, `aosguard-*`, and `aterm-*
 
 Homebrew on macOS or Linux taps `coilyco/tap` (github.com/coilyco/homebrew-tap), Scoop on Windows adds `https://github.com/coilyco/scoop-bucket`. Exact commands are in [the README](../README.md).
 
-Both put `aos`, `aoscompose`, `aoscomposed`, `aosguard`, and `treehouse` on `PATH`. `aoscomposed` aliases `aoscompose`, `aosguard` carries the operator CLI and Actions bridge, and `treehouse` is the [branded session launcher](aterm.md).
+Both put `aos`, `aoscompose`, `aoscomposed`, `aosguard`, and `treectl` on `PATH`. `aoscomposed` aliases `aoscompose`, `aosguard` carries the operator CLI and Actions bridge, and `treectl` is the [branded session launcher](aterm.md).
 
 Publication mints one coilyco-ops App token per run from the `COILYCO_OPS_APP_ID` and `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` Actions secrets, scoped to this repo, the tap, and the bucket.
 

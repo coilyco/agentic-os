@@ -25,7 +25,7 @@ const (
 	defaultOverlayBin  = "agent-compose"
 	defaultAOSBin      = "aos"
 	defaultTerminalBin = "kitty"
-	defaultATermBin    = "aterm"
+	defaultATermBin    = commandName
 	// An agent session is the window's whole job, so it opens at the size that
 	// job needs. kitty's own default font is 11.0. See docs/aterm.md.
 	defaultStartAs       = "fullscreen"
@@ -88,6 +88,8 @@ func systemDeps() commandDeps {
 }
 
 func main() {
+	// First, since several verbs below exit without reaching the parser.
+	noteAlias(os.Args, aliasLogPath(), os.Stderr)
 	if len(os.Args) > 1 && os.Args[1] == sessionCommand {
 		options, err := parseSessionArgs(os.Args[2:])
 		if err != nil {
@@ -110,7 +112,6 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == holdCommand {
 		os.Exit(runHoldVerb(os.Args[2:]))
 	}
-	aliasNote(os.Args[0], os.Stderr)
 	if err := newCommand(systemDeps()).Run(context.Background(), os.Args); err != nil {
 		fmt.Fprintln(os.Stderr, "treehouse:", err)
 		os.Exit(exitCodeFor(err))
@@ -135,10 +136,10 @@ func defaultWorkingDirectory() string {
 
 func newCommand(deps commandDeps) *cli.Command {
 	return &cli.Command{
-		Name:      "treehouse",
+		Name:      commandName,
 		Usage:     "launch one composed agent session in its own branded window",
 		ArgsUsage: "[role] [seat] [-- harness arguments...]",
-		Description: "With no role, treehouse asks. It validates the role and seat against the\n" +
+		Description: "With no role, treectl asks. It validates the role and seat against the\n" +
 			"live Agent Compose roster before opening anything, and the window it\n" +
 			"opens runs the same native session `acompose` runs in place.",
 		Version:               version,
@@ -186,7 +187,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			},
 			&cli.BoolFlag{
 				Name:  "headless",
-				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treehouse attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
+				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treectl attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
 			},
 			&cli.StringFlag{
 				Name:  "identity",
@@ -458,7 +459,7 @@ func resolveInvocation(
 	if role == "" {
 		if !deps.tty() {
 			return "", "", nil, withExit(exitUsage, fmt.Errorf(
-				"a role is required when treehouse is not attached to a terminal. `treehouse --list` names them",
+				"a role is required when treehouse is not attached to a terminal. `treectl --list` names them",
 			))
 		}
 		picked, pickedSeat, err := deps.pick(document)
