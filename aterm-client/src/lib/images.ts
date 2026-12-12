@@ -32,7 +32,7 @@ export function imageRefusal(reason: unknown): string | null {
     case "too_large":
       return `The host took that as over ${formatSize(IMAGE_UPLOAD_MAX_BYTES)}.`;
     case "too_many":
-      return "This seat already holds 16 images, the most the host keeps for one. Ending the seat clears them.";
+      return "This host runs an older Treehouse that caps the images one seat holds. Update it, or end the seat to clear them.";
     case "session_unknown":
       return "The host is not attached to this seat, so it could not take the image. Try again in a moment.";
     default:

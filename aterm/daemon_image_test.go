@@ -2,15 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 var pngMagic = []byte("\x89PNG\r\n\x1a\n")
@@ -161,16 +165,102 @@ func TestImageCapFitsAFrame(t *testing.T) {
 	}
 }
 
-func TestImageUploadRefusesPastTheSessionLimit(t *testing.T) {
+// No count caps a seat (COI-4511): past the budget the oldest file goes, not the upload.
+func TestImageUploadEvictsTheOldestToStayUnderTheBudget(t *testing.T) {
 	r := newImageRig(t)
-	for i := 0; i < maxImagesPerSession; i++ {
-		if _, err := r.upload(imageBytes(pngMagic, 64)); err != nil {
-			t.Fatalf("upload %d should fit: %v", i, err)
+	const size, kept = 64, 20
+	r.d.imageBudget = size * kept
+	var paths []string
+	for n := 1; n <= 100; n++ {
+		reply, err := r.upload(imageBytes(pngMagic, size))
+		if err != nil || reply.Type != "image_uploaded" {
+			t.Fatalf("upload %d should be taken: %+v, %v", n, reply, err)
+		}
+		paths = append(paths, reply.Path)
+		// Stamped in upload order, since a coarse file clock can give two the same time.
+		at := time.Unix(int64(n), 0)
+		if err := os.Chtimes(reply.Path, at, at); err != nil {
+			t.Fatal(err)
+		}
+		if n != 17 && n != 100 {
+			continue
+		}
+		entries, err := os.ReadDir(filepath.Dir(reply.Path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := min(n, kept); len(entries) != want {
+			t.Fatalf("after upload %d the seat should hold %d files, not %d", n, want, len(entries))
+		}
+		for i, path := range paths {
+			_, err := os.Stat(path)
+			if held := i >= n-kept; held != (err == nil) {
+				t.Fatalf("after upload %d, upload %d held should be %v: %v", n, i+1, held, err)
+			}
 		}
 	}
-	reply, err := r.upload(imageBytes(pngMagic, 64))
-	if err == nil || reply.Reason != reasonTooMany {
-		t.Fatalf("one past the limit should be %s: %+v, %v", reasonTooMany, reply, err)
+	if !strings.Contains(r.log(), "scientist-evie dropped 1 old images") {
+		t.Fatalf("an eviction should be logged: %q", r.log())
+	}
+}
+
+func TestImageUploadEvictsByBytesNotByCount(t *testing.T) {
+	r := newImageRig(t)
+	r.d.imageBudget = 1000
+	upload := func(n, size int) string {
+		t.Helper()
+		reply, err := r.upload(imageBytes(pngMagic, size))
+		if err != nil {
+			t.Fatalf("upload %d: %v", n, err)
+		}
+		at := time.Unix(int64(n), 0)
+		if err := os.Chtimes(reply.Path, at, at); err != nil {
+			t.Fatal(err)
+		}
+		return reply.Path
+	}
+	first, second, third := upload(1, 400), upload(2, 100), upload(3, 500)
+	for _, path := range []string{first, second, third} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("exactly the budget evicts nothing: %v", err)
+		}
+	}
+	// 600 more needs both older files and the 500 gone.
+	fourth := upload(4, 600)
+	entries, err := os.ReadDir(filepath.Dir(fourth))
+	if err != nil || len(entries) != 1 || entries[0].Name() != filepath.Base(fourth) {
+		t.Fatalf("only the newest should be left: %v, %v", entries, err)
+	}
+}
+
+// The option a daemon starts with is the budget its seats are held to.
+func TestImageBudgetOptionReachesARunningDaemon(t *testing.T) {
+	testDaemonWith(t, daemonOptions{ImageBudget: 1024})
+	tc := dialTest(t)
+	tc.spawn("scientist-evie", "scientist", "Evie", "sleep 30")
+	var paths []string
+	for range 2 {
+		reply, err := tc.c.request(frame{Type: "image_upload", Session: "scientist-evie", Data: imageBytes(pngMagic, 1000)})
+		if err != nil {
+			t.Fatalf("upload: %v", err)
+		}
+		paths = append(paths, reply.Path)
+	}
+	if _, err := os.Stat(paths[0]); !os.IsNotExist(err) {
+		t.Fatalf("the first upload should have made room: %v", err)
+	}
+	if _, err := os.Stat(paths[1]); err != nil {
+		t.Fatalf("the newest upload stays: %v", err)
+	}
+}
+
+func TestImageBudgetUnderOneFullSendIsRefused(t *testing.T) {
+	t.Setenv(imageBudgetEnv, strconv.Itoa(minImageBudget-1))
+	cmd := newDaemonCommand()
+	cmd.Writer, cmd.ErrWriter = io.Discard, io.Discard
+	err := cmd.Run(context.Background(), []string{"daemon", "--socket", filepath.Join(t.TempDir(), "d.sock")})
+	if err == nil || !strings.Contains(err.Error(), "--image-budget") {
+		t.Fatalf("a budget under one send should be a usage error: %v", err)
 	}
 }
 

@@ -150,6 +150,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
 				Sources: cli.EnvVars(seatLimitEnv),
 			},
+			&cli.Int64Flag{
+				Name:    "image-budget",
+				Value:   defaultImageBudget,
+				Usage:   fmt.Sprintf("bytes of uploaded images one seat keeps, the oldest removed to make room, at least %d", minImageBudget),
+				Sources: cli.EnvVars(imageBudgetEnv),
+			},
 			&cli.StringFlag{
 				Name:    "pty-size",
 				Value:   string(sizeLatest),
@@ -168,6 +174,9 @@ func newDaemonCommand() *cli.Command {
 			}
 			if cmd.Int("seat-limit") < 0 {
 				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
+			}
+			if cmd.Int64("image-budget") < minImageBudget {
+				return withExit(exitUsage, fmt.Errorf("--image-budget is a count of bytes, at least %d", minImageBudget))
 			}
 			ptySize, err := parseSizePolicy(cmd.String("pty-size"))
 			if err != nil {
@@ -197,6 +206,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				SeatLimit:          int(cmd.Int("seat-limit")),
+				ImageBudget:        cmd.Int64("image-budget"),
 				PtySize:            ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),

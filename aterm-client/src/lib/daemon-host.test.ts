@@ -1352,7 +1352,7 @@ describe("the image channel", () => {
     for (const [reason, words] of [
       ["not_an_image", /did not read that as a PNG/],
       ["too_large", /over 3 MB/],
-      ["too_many", /16 images/],
+      ["too_many", /older Treehouse/],
       ["session_unknown", /not attached to this seat/],
     ] as const) {
       const before = socket.sent.length;

@@ -41,7 +41,7 @@ export class ImageReadRefused extends Error {
 }
 
 export function readRefusal(reason: string): string {
-  if (reason === "image_gone") return "The host no longer holds this image. A seat's images go when it ends.";
+  if (reason === "image_gone") return "The host no longer holds this image. It keeps a seat's newest images until the seat ends.";
   if (reason === "bad_path") return "This image is not in this seat's own uploads, so the host will not show it.";
   if (reason === "passkey_required") return "Unlock this device to see images.";
   return "The host would not send this image.";

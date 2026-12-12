@@ -136,7 +136,7 @@ describe("imageRefusal", () => {
   it("puts each reason the daemon names in words", () => {
     expect(imageRefusal("not_an_image")).toBe("The host did not read that as a PNG, JPEG, GIF or WebP image.");
     expect(imageRefusal("too_large")).toBe("The host took that as over 3 MB.");
-    expect(imageRefusal("too_many")).toMatch(/16 images/);
+    expect(imageRefusal("too_many")).toMatch(/older Treehouse/);
     expect(imageRefusal("session_unknown")).toMatch(/not attached to this seat/);
   });
 
