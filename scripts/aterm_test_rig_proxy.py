@@ -33,7 +33,6 @@ TEXT, BINARY, CLOSE, PING, PONG, CONT = 0x1, 0x2, 0x8, 0x9, 0xA, 0x0
 UPLOAD_REFUSALS = {
     "not_an_image": "the bytes are not a PNG, JPEG, GIF or WebP image",
     "too_large": "the image is over 3000000 bytes (3 MB), the most one upload carries",
-    "too_many": "this seat already holds 16 images, which is the most a seat keeps",
     "session_unknown": "not attached to a seat named by this upload",
 }
 

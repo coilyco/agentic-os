@@ -359,4 +359,4 @@ def test_upload_refusal_reads_only_a_known_reason() -> None:
     proxy = load()
     assert proxy.upload_refusal(None) is None
     assert proxy.upload_refusal("/nonexistent/control") is None
-    assert set(proxy.UPLOAD_REFUSALS) == {"not_an_image", "too_large", "too_many", "session_unknown"}
+    assert set(proxy.UPLOAD_REFUSALS) == {"not_an_image", "too_large", "session_unknown"}

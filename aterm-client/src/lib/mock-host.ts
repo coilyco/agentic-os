@@ -137,12 +137,12 @@ export class MockHost implements HostConnection {
         },
       }
     : undefined;
-  // The daemon's rules (references/image-upload.md): bytes set the type, 3 MB, 16 a seat.
+  // The daemon's rules (references/image-upload.md): bytes set the type, 3 MB, any count.
   readonly images: ImageChannel = {
     maxBytes: IMAGE_UPLOAD_MAX_BYTES,
     upload: async (sessionId, image) => {
       const head = new Uint8Array(await image.slice(0, 12).arrayBuffer());
-      const refused = !isImage(head) ? "not_an_image" : image.size > IMAGE_UPLOAD_MAX_BYTES ? "too_large" : (this.uploads.get(sessionId) ?? 0) >= 16 ? "too_many" : null;
+      const refused = !isImage(head) ? "not_an_image" : image.size > IMAGE_UPLOAD_MAX_BYTES ? "too_large" : null;
       if (refused) throw new Error(imageRefusal(refused) ?? "The host refused the image.");
       const held = (this.uploads.get(sessionId) ?? 0) + 1;
       this.uploads.set(sessionId, held);

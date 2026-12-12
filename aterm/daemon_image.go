@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"syscall"
 )
@@ -18,8 +20,16 @@ const (
 	// maxImageBytes is the most that fits one frame once base64 makes it 4/3 as
 	// long, since a frame over maxFrame drops the connection. See the docs page.
 	maxImageBytes = 3_000_000
-	// maxImagesPerSession bounds the files one seat's directory holds.
-	maxImagesPerSession = 16
+)
+
+// imageBudgetEnv sets the bytes of uploads one seat keeps, from the environment or
+// daemon.env (COI-4511). No count caps a seat: the oldest files make room.
+const imageBudgetEnv = "ATERM_IMAGE_BUDGET_BYTES"
+
+const (
+	defaultImageBudget = 256 << 20
+	// minImageBudget is one full send, so a message never evicts its own images.
+	minImageBudget = maxComposePaths * maxImageBytes
 )
 
 // The reasons an image_upload refusal names, beside passkey_required and
@@ -82,55 +92,92 @@ func (d *daemon) uploadImage(cl *client, message frame) error {
 	if !ok {
 		return withReason(reasonNotAnImage, errors.New("the bytes are not a PNG, JPEG, GIF or WebP image"))
 	}
-	path, err := s.saveImage(d.imageRoot, message.Data, extension)
+	path, evicted, err := s.saveImage(d.imageRoot, d.imageBudget, message.Data, extension)
 	if err != nil {
 		return err
+	}
+	if evicted > 0 {
+		d.logf("%s dropped %d old images to stay within %d bytes", s.name, evicted, d.imageBudget)
 	}
 	// Name, type and size only. The bytes never reach a log.
 	d.logf("%s took a %s image of %d bytes", s.name, extension[1:], len(message.Data))
 	return cl.c.write(frame{Type: "image_uploaded", ID: message.ID, Session: s.name, Path: path})
 }
 
-// saveImage creates the file 0600 under a name the daemon chose, in a 0700
-// directory of this session's own.
-func (s *ptySession) saveImage(root string, data []byte, extension string) (string, error) {
+// saveImage writes the file 0600, named by the daemon, in this session's own 0700
+// directory, after evicting what the budget has no room for. It counts the evicted.
+func (s *ptySession) saveImage(root string, budget int64, data []byte, extension string) (string, int, error) {
 	s.imageMu.Lock()
 	defer s.imageMu.Unlock()
 	if s.imagesClosed {
-		return "", withReason(reasonSessionUnknown, errors.New(s.name+" has ended"))
+		return "", 0, withReason(reasonSessionUnknown, errors.New(s.name+" has ended"))
 	}
 	if err := ensureSocketDir(root); err != nil {
-		return "", fmt.Errorf("prepare the image directory: %w", err)
+		return "", 0, fmt.Errorf("prepare the image directory: %w", err)
 	}
 	dir := filepath.Join(root, imageDirName(s))
 	if err := os.MkdirAll(dir, imageDirPerm); err != nil {
-		return "", fmt.Errorf("prepare the image directory: %w", err)
+		return "", 0, fmt.Errorf("prepare the image directory: %w", err)
 	}
 	if err := ensureSocketDir(dir); err != nil {
-		return "", err
+		return "", 0, err
 	}
-	held, err := os.ReadDir(dir)
+	evicted, err := evictOldestImages(dir, budget-int64(len(data)))
 	if err != nil {
-		return "", err
-	}
-	if len(held) >= maxImagesPerSession {
-		return "", withReason(reasonTooMany, fmt.Errorf("%s already holds %d images, which is the most a seat keeps", s.name, len(held)))
+		return "", evicted, fmt.Errorf("make room for the image: %w", err)
 	}
 	path := filepath.Join(dir, randomID(imageRandomNameBytes)+extension)
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, imageFilePerm)
 	if err != nil {
-		return "", fmt.Errorf("write the image: %w", err)
+		return "", evicted, fmt.Errorf("write the image: %w", err)
 	}
 	if _, err := file.Write(data); err != nil {
 		_ = file.Close()
 		_ = os.Remove(path)
-		return "", fmt.Errorf("write the image: %w", err)
+		return "", evicted, fmt.Errorf("write the image: %w", err)
 	}
 	if err := file.Close(); err != nil {
 		_ = os.Remove(path)
-		return "", fmt.Errorf("write the image: %w", err)
+		return "", evicted, fmt.Errorf("write the image: %w", err)
 	}
-	return path, nil
+	return path, evicted, nil
+}
+
+// evictOldestImages removes dir's oldest files, by modification time, until what
+// is left takes at most room bytes.
+func evictOldestImages(dir string, room int64) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	var held []fs.FileInfo
+	var total int64
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		if info.Mode().IsRegular() {
+			held = append(held, info)
+			total += info.Size()
+		}
+	}
+	slices.SortFunc(held, func(a, b fs.FileInfo) int { return a.ModTime().Compare(b.ModTime()) })
+	evicted := 0
+	for _, info := range held {
+		if total <= room {
+			break
+		}
+		if err := os.Remove(filepath.Join(dir, info.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return evicted, err
+		}
+		total -= info.Size()
+		evicted++
+	}
+	return evicted, nil
 }
 
 // dropImages removes the session's directory and refuses later uploads to it.

@@ -84,6 +84,8 @@ type daemon struct {
 	// imageRoot holds each seat's uploaded images. Empty means this daemon takes
 	// none and does not offer image-upload.
 	imageRoot string
+	// imageBudget is the most bytes of uploads one seat keeps. See daemon_image.go.
+	imageBudget int64
 	// mediaRoot holds each seat's shared files, beside the socket like imageRoot. Empty
 	// means this daemon keeps none and does not offer media.
 	mediaRoot string
@@ -175,6 +177,7 @@ type daemon struct {
 
 func newDaemon(logf func(string, ...any)) *daemon {
 	d := &daemon{
+		imageBudget: defaultImageBudget,
 		sessions:    map[string]*ptySession{},
 		terminals:   map[string]*ptySession{},
 		tokens:      map[string]*ptySession{},
@@ -260,6 +263,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
+	// ImageBudget is the bytes of uploads one seat keeps, 0 for the default.
+	ImageBudget int64
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
@@ -387,6 +392,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.clientDir = options.ClientDir
 	d.placement = options.Placement
 	d.seatLimit = options.SeatLimit
+	if options.ImageBudget > 0 {
+		d.imageBudget = options.ImageBudget
+	}
 	d.sizePolicy = options.PtySize
 	d.discovery.port = func() string { return options.TailnetPort }
 	d.discovery.peerPorts = options.PeerPorts
