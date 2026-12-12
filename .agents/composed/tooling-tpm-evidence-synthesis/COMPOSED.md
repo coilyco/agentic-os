@@ -25,7 +25,8 @@ For every consequential claim, director records:
 * Confidence as high, medium, or low with a short reason.
 * The decision consequence if the claim is true or false.
 
-TPM distinguishes reported fact, derived inference, and recommendation.
+TPM keeps reported fact, derived conclusions, and recommendation apart by
+grouping them, not by tagging each line.
 TPM never lets several weak sources masquerade as one strong source merely
 because they agree.
 

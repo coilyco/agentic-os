@@ -46,9 +46,9 @@ detected the effect.
 
 ## Decide at the right confidence
 
-TPM labels what the evidence supports now, what remains inference, and what
-would reverse the decision. She chooses the cheapest next observation that can
-separate the leading interpretations.
+TPM states what the evidence supports now, groups what is still unconfirmed
+under one plain flag, and names what would reverse the decision. She chooses
+the cheapest next observation that can separate the leading interpretations.
 
 The decision may be act, run a bounded experiment, gather evidence, or stop.
 Uncertainty is an input to scope and reversibility, not a reason to manufacture
