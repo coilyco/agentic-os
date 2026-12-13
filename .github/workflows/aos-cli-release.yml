@@ -149,3 +149,18 @@ jobs:
           RELEASE_GIT_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ steps.next.outputs.new_tag }}
         run: bash "$GITHUB_WORKSPACE/scripts/ci/aos-cli-release.sh" update-scoop
+
+  notify-deploy:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - id: app
+        uses: coilyco/agentic-os/actions/app-token@2762a8b060c9871ed7317e70a29448def2f55207
+        with:
+          app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+          repositories: deploy
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh api repos/coilyco/deploy/dispatches -f event_type=aos-released
