@@ -188,6 +188,13 @@ export class AccountsClient {
     await this.#request("POST", "/v1/auth/logout", undefined, session.accessToken).catch(() => undefined);
   }
 
+  /** Ends every session of the account. A failure throws and keeps this one signed in. */
+  async signOutEverywhere(): Promise<void> {
+    await this.#authed("POST", "/v1/auth/logout-all");
+    this.#clear();
+    await this.#store?.clear();
+  }
+
   /** Unlocks one channel of one daemon with the session, which needs no new prompt. */
   async unlockBySession(daemonId: string, nonce: string): Promise<UnlockGrant> {
     return this.#grant(await this.#authed<{ token: string; expires_in: number }>("POST", "/v1/unlock/finish", { daemon_id: daemonId, nonce, method: "session" }));
