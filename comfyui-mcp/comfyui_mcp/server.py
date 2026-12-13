@@ -1,0 +1,129 @@
+"""Serve comfy-mcp over streamable HTTP against a ComfyUI on another host.
+
+Its generate_image and fetch_outputs answer with file paths on this server, which a
+remote client cannot open, so both are replaced with ones that return the picture.
+See docs/web-mcp.md.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+from functools import partial
+
+import anyio
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.utilities.types import Image
+
+from comfyui_mcp import comfy as api
+from comfyui_mcp.forward import Forwarder
+
+FORWARD_PORT = 8188
+# Under the 60s a proxy such as mcp-beaver gives one call. A longer run is fetched later.
+WAIT_SECONDS = 45.0
+
+
+def picture_reply(client: api.Comfy, record: dict, details: dict) -> list:
+    """details, then every saved picture of a finished run as inline JPEG."""
+    files = api.output_files(record)
+    pictures = [f for f in files if f["filename"].lower().endswith(api.PICTURES)]
+    shown = pictures[: api.MAX_IMAGES]
+    images = [
+        Image(data=api.as_jpeg(client.view(f), api.REPLY_IMAGE_BYTES // len(shown)), format="jpeg")
+        for f in shown
+    ]
+    names = [f["filename"] for f in files]
+    return [{**details, "files": names, "images_shown": len(images)}, *images]
+
+
+async def _call(run):
+    """run off the event loop, with a ComfyUI refusal reaching the caller in words."""
+    try:
+        return await anyio.to_thread.run_sync(run)
+    except api.ComfyError as refused:
+        # The SDK hides any other exception's text behind "Error executing tool".
+        raise ToolError(str(refused)) from refused
+
+
+def build(client: api.Comfy, default_checkpoint: str = ""):
+    """comfy-mcp's server with the two picture tools replaced."""
+    from comfy_mcp import server as upstream
+
+    async def generate_image(
+        prompt: str,
+        negative_prompt: str = "",
+        checkpoint: str = "",
+        width: int = 1024,
+        height: int = 1024,
+        steps: int = 28,
+        seed: int | None = None,
+    ) -> list:
+        def run() -> list:
+            if not (256 <= width <= 2048 and 256 <= height <= 2048 and width % 8 == height % 8 == 0):
+                raise api.ComfyError("width and height are multiples of 8 from 256 to 2048")
+            if not 1 <= steps <= 60:
+                raise api.ComfyError("steps runs from 1 to 60")
+            installed = client.checkpoints()
+            chosen = checkpoint or default_checkpoint or next(iter(installed), "")
+            if chosen not in installed:
+                raise api.ComfyError(f"no checkpoint {chosen!r}. Installed: {', '.join(installed)}")
+            used = secrets.randbits(32) if seed is None else seed
+            graph = api.text2img_graph(chosen, prompt, negative_prompt, width, height, steps, used)
+            prompt_id = client.submit(graph)
+            details = {"prompt_id": prompt_id, "checkpoint": chosen, "seed": used}
+            record = client.wait(prompt_id, WAIT_SECONDS)
+            if record is None:
+                later = "still running. Call fetch_outputs with this prompt_id shortly."
+                return [{**details, "status": later}]
+            return picture_reply(client, record, details)
+
+        return await _call(run)
+
+    async def fetch_outputs(prompt_id: str) -> list:
+        def run() -> list:
+            record = client.history(prompt_id)
+            if record is None:
+                raise api.ComfyError("that run is not finished, or is unknown. Poll job first.")
+            return picture_reply(client, record, {"prompt_id": prompt_id})
+
+        return await _call(run)
+
+    descriptions = {
+        "generate_image": (
+            "Text to image on this ComfyUI, free. Returns the picture itself. `checkpoint` is "
+            "a name from search_models(folder='checkpoints'), and SDXL checkpoints work best. "
+            "A run that outlasts the call answers with a prompt_id for fetch_outputs."
+        ),
+        "fetch_outputs": (
+            "The pictures a finished run saved, returned as images. Call it with the prompt_id "
+            "from run_workflow or run_template once job reports the run done."
+        ),
+    }
+    for tool in (generate_image, fetch_outputs):
+        upstream.mcp.remove_tool(tool.__name__)
+        upstream.mcp.add_tool(
+            tool, description=descriptions[tool.__name__], structured_output=False
+        )
+    return upstream.mcp
+
+
+def main() -> None:
+    target = os.environ.get("COMFYUI_MCP_UPSTREAM", "")
+    host, _, port = target.rpartition(":")
+    if not host or not port.isdigit():
+        raise SystemExit("COMFYUI_MCP_UPSTREAM must be host:port of a ComfyUI")
+    Forwarder(FORWARD_PORT, (host, int(port))).start()
+    local = f"http://127.0.0.1:{FORWARD_PORT}"
+    os.environ["COMFY_LOCAL_URL"] = local
+    server = build(api.Comfy(local), os.environ.get("COMFYUI_MCP_CHECKPOINT", ""))
+    serve = partial(
+        server.run,
+        transport="streamable-http",
+        host=os.environ.get("COMFYUI_MCP_LISTEN_HOST", "127.0.0.1"),
+        port=int(os.environ.get("COMFYUI_MCP_PORT", "8000")),
+    )
+    serve()
+
+
+if __name__ == "__main__":
+    main()
