@@ -41,7 +41,7 @@ Major shipped capabilities, not files.
   merge, a
   [guarded `git`](../.agents/skills/tooling-aosguard/references/git-shim.md) refusing hook-skips
   and force-pushes, and an [fs guard](../.agents/skills/tooling-aosguard/references/fs-shims.md).
-- [Guarded helm releases](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned upgrade, install, and rollback with release destruction unexposed.
+- [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
