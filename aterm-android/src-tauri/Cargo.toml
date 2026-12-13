@@ -38,6 +38,8 @@ tauri-plugin-notification = "=2.7.0"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The Mac menu bar icon (COI-3965): Tauri's tray API and the PNG it draws from.
+tauri = { version = "=2.12.1", features = ["tray-icon", "image-png"] }
 
 # The Mac window turns on WKWebView's back and forward swipe, which Tauri does not
 # expose (COI-3911). The same version and features wry already builds.

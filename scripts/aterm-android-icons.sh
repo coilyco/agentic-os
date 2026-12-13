@@ -78,6 +78,11 @@ for spec in mdpi:100 hdpi:150 xhdpi:200 xxhdpi:300 xxxhdpi:400; do
     -background none -gravity center -extent "$((24 * k / 100))x$((24 * k / 100))"
 done
 
+# The Mac menu bar's template image (COI-3965): the same flat canopy in black, since macOS
+# keeps only the alpha of a template and tints it for a light or dark bar. 72px, mark 64.
+png "PNG32:$icons/tray-template.png" "$stat" -channel A -threshold 40% +channel -fill black -colorize 100 \
+  -trim +repage -filter Lanczos -resize 64x64 -background none -gravity center -extent 72x72
+
 mkdir -p "$icons/android/values"
 cat >"$icons/android/values/ic_launcher_background.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>

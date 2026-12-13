@@ -4,7 +4,7 @@
 use std::{process::Command, thread::sleep, time::Duration};
 
 use serde::Deserialize;
-use tauri::{App, WebviewUrl, WebviewWindowBuilder};
+use tauri::{App, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// The seat a login opens on. One role per app, so another role is another build.
 const DIRECTOR_ROLE: &str = "prod-director";
@@ -67,12 +67,20 @@ pub fn open(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
   // The director is kept live for the overview to list. No seat is opened on it, and the
   // page seeds nothing: the client names its own host at build time (COI-3476).
   ensure_director();
+  build_window(app.handle())?;
+  crate::tray::install(app)?;
+  Ok(())
+}
+
+/// The one window, "main". Closing it only hides it (tray.rs), so this runs again only
+/// if something destroyed it.
+pub fn build_window(app: &impl Manager<tauri::Wry>) -> tauri::Result<WebviewWindow> {
   let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
     .title("Treehouse")
     .inner_size(1280.0, 860.0)
     .build()?;
   allow_swipe_navigation(&window)?;
-  Ok(())
+  Ok(window)
 }
 
 /// A two-finger swipe goes back and forward through the page's history, which is how a

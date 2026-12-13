@@ -1,5 +1,7 @@
 #[cfg(desktop)]
 mod desktop;
+#[cfg(desktop)]
+mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,6 +17,13 @@ pub fn run() {
     .plugin(tauri_plugin_notification::init());
   // The desktop config declares no window, so the window opens here with its seed.
   #[cfg(desktop)]
-  let builder = builder.setup(desktop::open);
-  builder.run(tauri::generate_context!()).expect("error while running the aterm app");
+  let builder = builder.setup(desktop::open).on_window_event(tray::on_window_event);
+  let app = builder.build(tauri::generate_context!()).expect("error while building the aterm app");
+  app.run(|_app, _event| {
+    // A click on the Dock icon brings back a window the close button only hid.
+    #[cfg(target_os = "macos")]
+    if let tauri::RunEvent::Reopen { .. } = _event {
+      tray::show_window(_app);
+    }
+  });
 }
