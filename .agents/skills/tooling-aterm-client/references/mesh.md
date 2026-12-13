@@ -10,6 +10,10 @@ Each host runs its own treehouse daemon, and the daemons link to each other (COI
 * `treehouse agents` and `list_agents` show linked sessions apart, under `remote`, so nothing counts them as this host's.
 * Receipts and `notify_idle` notices come back over the link, worded by the sender's own daemon. Those still owed are lost if that daemon restarts, or if no link is up when one is due.
 
+## Reading a screen
+
+`treehouse status name@host`, or `session_status` with the same `to`, reads a linked seat as a local one. **The seat's own daemon redacts token shapes** (Linear keys, Bearer values, JWTs, common vendor keys, named `token=` or `password=` values) to `<REDACTED>` before the screen leaves it. A local status is not redacted. An older daemon on either end has no `mesh-status` and says so.
+
 ## The stamp
 
 The receiving seat reads `[from <role> <identity>@<host>]`. **The receiving daemon writes it.** `host` is its own name for the peer, from the TLS name it dialed or from `tailscale whois`, never from the message. Role and identity are the sending daemon's word, held to a slug and to characters that cannot close the stamp.
@@ -35,7 +39,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * a device tailscale cannot name, or one naming this node
 * a second link from a device whose first still answers a ping
 
-**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey.
+**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey. It can read any seat's visible screen, redacted by shape only, so a secret of another shape, or the tail of one whose start scrolled off, is shown.
 
 ## The wire
 
@@ -43,6 +47,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 
 * `mesh_send` delivers, or launches and holds. The reply carries the message state.
 * `mesh_list` answers the host's sessions.
+* `mesh_status` answers one session's redacted status.
 * `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
 
 An unknown frame type answers `error` and leaves the link up, so a later capability, file transfer first, is a new type on this link. Pings every 15 seconds drop a dead link. The code is `aterm/mesh.go` and `aterm/mesh_send.go`.

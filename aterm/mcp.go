@@ -115,7 +115,7 @@ type readMessagesInput struct {
 }
 
 type sessionStatusInput struct {
-	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
+	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness, with @host for another host"`
 	Lines int    `json:"lines,omitempty" jsonschema:"screen rows to return, default 30, at most 200"`
 }
 
@@ -329,7 +329,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Read another live agent session without typing into it: its state (starting, prompt, " +
 			"busy, idle), whether it sits on a permission or choice prompt and the prompt text, seconds since " +
 			"it last wrote and since anyone typed, whether the operator has a draft, and the last rows of its screen. " +
-			"`to` resolves as in send_message. Use it to tell a seat waiting on Kai from one still working.",
+			"`to` resolves as in send_message on this host, and `name@host` reads a seat on a linked host, with " +
+			"token-shaped values redacted by that host. Use it to tell a seat waiting on Kai from one still working.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sessionStatusInput) (*mcp.CallToolResult, any, error) {
 		status, err := backend.status(input.To, input.Lines)
 		if err != nil {
