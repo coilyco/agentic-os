@@ -120,7 +120,9 @@ def main() -> None:
         server.run,
         transport="streamable-http",
         host=os.environ.get("COMFYUI_MCP_LISTEN_HOST", "127.0.0.1"),
-        port=int(os.environ.get("COMFYUI_MCP_PORT", "8000")),
+        # LISTEN_ because Kubernetes injects COMFYUI_MCP_PORT=tcp://... beside a
+        # Service named comfyui-mcp.
+        port=int(os.environ.get("COMFYUI_MCP_LISTEN_PORT", "8000")),
     )
     serve()
 
