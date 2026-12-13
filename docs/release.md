@@ -19,7 +19,8 @@ Language drafts and stable language cache refs are build-only artifacts.
 
 The root `v*` train serves the dev-base image, the independent `aos-precommit-v*`
 the hooks, and `aos-v*` the standalone CLI binaries and packages. See
-[aos-cli.md](aos-cli.md).
+[aos-cli.md](aos-cli.md). An `aos-v*` release also dispatches
+`aos-released` to deploy, which bumps its aterm seat pin.
 
 ## Version bump
 
