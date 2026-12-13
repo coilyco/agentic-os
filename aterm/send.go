@@ -266,7 +266,7 @@ func newSendCommand() *cli.Command {
 			"A message over 256 KiB is refused, so send a file's path instead.\n" +
 			"It waits while the operator is typing in the target, or their unsent draft is in its box.",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it"},
+			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it, and exit 1 if it dies first"},
 			&cli.StringFlag{Name: "seat", Usage: "the harness --launch or --new opens, the role's own when absent"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
@@ -299,7 +299,8 @@ func newSendCommand() *cli.Command {
 			} else {
 				_, err = fmt.Fprintln(cmd.Root().Writer, describeMessage(state))
 			}
-			if err == nil && wait > 0 && state.State == "failed" {
+			asked := wait > 0 || cmd.Bool("launch") || cmd.Bool("new")
+			if err == nil && asked && state.State == "failed" {
 				err = fmt.Errorf("the message failed: %s", state.Reason)
 			}
 			return err
@@ -370,9 +371,16 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the daemon answered without a message state")
 	}
 	state := *reply.Message
-	// A remote host opens its own seats.
-	if state.State != "launching" || strings.Contains(state.Target, "@") {
+	// A remote host opens its own seats, so this side only listens for how it went.
+	elsewhere := strings.Contains(state.Target, "@")
+	if state.State != "launching" || (elsewhere && !slices.Contains(c.features, sendOutcomeFeature)) {
 		return state, nil
+	}
+	// --wait counts from when the new instance takes the message, since the launch
+	// itself is bounded and would otherwise eat the whole wait (COI-3966).
+	outcome := launchOutcomeWait
+	if opts.Wait > 0 {
+		outcome = launchWait
 	}
 	// Subscribe before launching, and read the watch during it: an unread watch
 	// fills with sessions frames and the daemon drops it (COI-2300).
@@ -384,23 +392,20 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	var adopted chan peerMessage
 	if err == nil {
 		adopted = make(chan peerMessage, 1)
-		go func() { adopted <- awaitSession(watch, state, launchWait, sendWaitLimit(opts.Wait)) }()
+		go func() { adopted <- awaitSession(watch, state, outcome, sendWaitLimit(opts.Wait)) }()
 	}
-	if launchErr := openRole(state.Target, opts.Seat); launchErr != nil {
-		return state, fmt.Errorf("the message waits for %s, but opening it failed: %w", target, launchErr)
+	if !elsewhere {
+		if launchErr := openRole(state.Target, opts.Seat); launchErr != nil {
+			return state, fmt.Errorf("the message waits for %s, but opening it failed: %w", target, launchErr)
+		}
 	}
 	if adopted == nil {
 		return state, nil
 	}
-	// --wait counts from when the new instance takes the message, since the launch
-	// itself is bounded by launchWait and would otherwise eat the whole wait (COI-3966).
-	limit := adoptWait
-	if opts.Wait > 0 {
-		limit = launchWait + sendWaitLimit(opts.Wait)
-	}
+	// awaitSession returns by its own deadline, and this only backs it up.
 	select {
 	case state = <-adopted:
-	case <-time.After(limit):
+	case <-time.After(outcome + sendWaitLimit(opts.Wait) + time.Second):
 	}
 	return state, nil
 }
@@ -416,12 +421,8 @@ func sendWaitLimit(wait time.Duration) time.Duration {
 // openRole is launchRole, replaceable so a test can open the role itself.
 var openRole = launchRole
 
-// adoptWait bounds how long a launching send waits to learn which session
-// took it. The daemon keeps holding the message for launchWait after this.
-const adoptWait = 45 * time.Second
-
-// awaitSession reads the sessions channel until a session takes the message, so the
-// caller learns its name, and with a wait reads on that long for delivered or failed.
+// awaitSession reads until delivered, failed or limit, so a dying seat is reported
+// (COI-4702). With a wait, the clock restarts when the new instance takes the message.
 func awaitSession(watch *conn, state peerMessage, limit, wait time.Duration) peerMessage {
 	_ = watch.raw.SetReadDeadline(time.Now().Add(limit))
 	handed := false
@@ -434,10 +435,10 @@ func awaitSession(watch *conn, state peerMessage, limit, wait time.Duration) pee
 			continue
 		}
 		state = *event.Message
-		if finalState(state.State) || (state.Session != "" && wait == 0) {
+		if finalState(state.State) {
 			return state
 		}
-		if state.Session != "" && !handed {
+		if state.Session != "" && wait > 0 && !handed {
 			handed = true
 			_ = watch.raw.SetReadDeadline(time.Now().Add(wait))
 		}

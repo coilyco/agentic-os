@@ -26,7 +26,7 @@
 
 **A body cannot forge an envelope**: a line opening `[from ` gets a leading `\`.
 
-**Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens the role and holds the message up to three minutes. `--new` opens another.
+**Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens it and holds the message up to three minutes. `--new` opens another. A seat dying first says why.
 
 **Keys never wait** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` (typing, card, unsent draft), `delivered` or `failed`.
 
@@ -43,7 +43,7 @@
 `aterm.daemon.v1` is one JSON object per socket line or websocket text message. Both sides open with `hello` and `welcome`, matching formats. Replies and `error` echo a request's `id`.
 
 * `spawn`, `attach`, `detach`, `input` and `output` (base64 `data`), `resize`, `exit` with `code`.
-* `send` answers `sent` with the message state, waiting 3 seconds, or `wait` up to 120, for delivery unless `launching`. One not yet final earns the sender an inbox receipt with no body. `notify_idle` types one notice when the target next idles, is held or ends.
+* `send` answers `sent` with the state, waiting 3 seconds, or `wait` up to 120, for delivery unless `launching`. One not yet final earns an inbox receipt, no body. `notify_idle` types one notice when the target next idles, is held or ends.
 * `compose` is one composer send, answered `composed`: [compose](../.agents/skills/tooling-aterm-client/references/compose.md).
 * `status` (with `lines`), `clear`, `close` and `reload` (optional `force`), each with a `target`, answer `status`, `cleared`, `closed` (exit `code`) and `reloaded`. `claim` with a `session` base answers `claimed`, a free pool name held two minutes. `peek` holds none.
 * Seat frames: `image_upload` [saves an image](../.agents/skills/tooling-aterm-client/references/image-upload.md), `open_url` [opens a page](../.agents/skills/tooling-aterm-client/references/open-url.md), `artifact_add`/`artifact_focus` [pages](../.agents/skills/tooling-aterm-client/references/artifacts.md), `media_show`/`media_focus` [show a file](../.agents/skills/tooling-aterm-client/references/media-daemon.md), `feedback` [keeps a report](../.agents/skills/tooling-aterm-client/references/feedback.md).
