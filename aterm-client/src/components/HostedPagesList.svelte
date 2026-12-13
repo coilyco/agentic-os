@@ -1,9 +1,15 @@
 <script lang="ts">
-  import { app, openHostedPage, refreshHostedPages } from "../lib/app.svelte";
+  import { app, openHostedPage, refreshHostedPages, signIn, signInThroughBrowser } from "../lib/app.svelte";
   import Vine from "./Vine.svelte";
 
   // The account's pages. They come from the pages server, not a machine, so this list fills while every machine is offline.
   const pages = $derived(app.hostedPages);
+  // Beside the seats only the newest show, and a signed-out window says how to get them (COI-4646).
+  let { compact = false }: { compact?: boolean } = $props();
+  const NEWEST = 5;
+  let all = $state(false);
+  const listed = $derived(compact && !all ? pages.list.slice(0, NEWEST) : pages.list);
+  const busy = $derived(app.accounts.status === "signing-in");
 
   function when(iso: string): string {
     const at = new Date(iso);
@@ -29,7 +35,7 @@
       <p>No pages yet. When a seat publishes one, it shows up here, and it opens even while your machines are off.</p>
     {:else if pages.list.length > 0}
       <ul>
-        {#each pages.list as entry (entry.page)}
+        {#each listed as entry (entry.page)}
           <li>
             <button class="row" type="button" data-page={entry.page} onclick={() => openHostedPage(entry.page)} aria-busy={pages.opening === entry.page}>
               <span class="title">{entry.title}</span>
@@ -39,7 +45,17 @@
           </li>
         {/each}
       </ul>
+      {#if listed.length < pages.list.length}
+        <button class="button" type="button" onclick={() => (all = true)}>Show all {pages.list.length} pages</button>
+      {/if}
     {/if}
+  </section>
+{:else if compact && pages.configured}
+  <section class="pages" aria-labelledby="pages-title">
+    <h2 id="pages-title">Your pages</h2>
+    <p>Sign in to see the pages seats send you.</p>
+    <button class="button primary" type="button" disabled={busy} onclick={() => (app.accounts.hop ? signInThroughBrowser() : signIn())}>{busy ? "Waiting to finish" : "Sign in"}</button>
+    {#if app.accounts.error}<p class="failure" role="alert">{app.accounts.error}</p>{/if}
   </section>
 {/if}
 

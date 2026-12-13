@@ -22,3 +22,26 @@ it("frames a page with scripts only and no referrer, and Back closes it", async 
   fireEvent.click(within(reader).getByRole("button", { name: "Back" }));
   await until(() => !screen.queryByRole("dialog", { name: "Launch checklist" }), "the reader to close");
 });
+
+const published = (page: string, title: string) => ({ page, title, files: 1, bytes: 1, created: new Date().toISOString(), updated: new Date().toISOString() });
+
+async function signedIn(list: ReturnType<typeof published>[]): Promise<void> {
+  const { app } = await import("../lib/app.svelte");
+  app.accounts.status = "signed-in";
+  Object.assign(app.hostedPages, { configured: true, listed: true, list });
+}
+
+it("lists published pages beside the seats and cards a new one until it is put away", async () => {
+  bed = await startBed();
+  await bed.load();
+  await signedIn([published("pg_1", "Every system, every identity")]);
+
+  const card = await screen.findByRole("region", { name: "New pages for you" });
+  within(card).getByRole("button", { name: "Every system, every identity" });
+  const list = await screen.findByRole("region", { name: "Your pages" });
+  within(list).getByRole("button", { name: /Every system, every identity/ });
+
+  fireEvent.click(within(card).getByRole("button", { name: "Not now" }));
+  await until(() => !screen.queryByRole("region", { name: "New pages for you" }), "the card to go");
+  expect(Object.keys((await import("../lib/app.svelte")).app.pagesSeen)).toEqual(["pg_1"]);
+});
