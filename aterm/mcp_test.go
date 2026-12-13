@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -320,5 +321,18 @@ func TestServeMCPSpeaksNewlineDelimitedJSONOnStdio(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("serveMCP did not return after its input closed")
+	}
+}
+
+// COI-4677: the tool takes a page with no path, and hands it on as written.
+func TestPublishPageToolAcceptsInlineHTML(t *testing.T) {
+	var got []string
+	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string) (frame, error) {
+		got = []string{title, path, html, page}
+		return frame{Page: &pageItem{Page: "pg_abcdefghijklmnopqrst", Files: 1}}, nil
+	}})
+	text, failed := callTool(t, session, "publish_page", map[string]any{"title": "T", "html": "<p>i</p>"})
+	if failed || !strings.HasPrefix(text, "published pg_abcdefghijklmnopqrst") || !slices.Equal(got, []string{"T", "", "<p>i</p>", ""}) {
+		t.Fatalf("inline publish: %q %v %v", text, failed, got)
 	}
 }

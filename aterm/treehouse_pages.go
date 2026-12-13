@@ -27,6 +27,8 @@ const pagesFeature = "pages"
 const (
 	maxPageBytes = 8 << 20
 	maxPageFiles = 64
+	// maxInlinePage leaves room under maxFrame for the frame around an inline page.
+	maxInlinePage = 2 << 20
 )
 
 const (
@@ -278,6 +280,19 @@ func readCapped(path string, room int64) ([]byte, error) {
 	return data, nil
 }
 
+// pageFiles is what one publish sends: the page given inline, else the files at path.
+func pageFiles(s *ptySession, path, html string) ([]pageFile, error) {
+	switch {
+	case (path == "") == (html == ""):
+		return nil, withExit(exitUsage, errors.New("a page is published from html or from path, so give exactly one"))
+	case len(html) > maxInlinePage:
+		return nil, withReason(reasonTooLarge, fmt.Errorf("an inline page is at most %d bytes, so publish a larger one from a file", maxInlinePage))
+	case html != "":
+		return []pageFile{{path: "index.html", data: []byte(html)}}, nil
+	}
+	return readPageFiles(s, path)
+}
+
 // leaksToken says whether any file holds a live session token. A page is served to a
 // browser, so a token pasted into one would leave the host.
 func (d *daemon) leaksToken(files []pageFile) bool {
@@ -311,7 +326,7 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if message.PageID != "" && !pageIDPattern.MatchString(message.PageID) {
 		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
 	}
-	files, err := readPageFiles(s, message.Path)
+	files, err := pageFiles(s, message.Path, message.HTML)
 	if err != nil {
 		return err
 	}

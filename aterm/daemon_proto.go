@@ -75,6 +75,8 @@ type frame struct {
 	Offset int64  `json:"offset,omitempty"`
 	// Path is the absolute file an image_uploaded names, and an image_thumb reads back.
 	Path string `json:"path,omitempty"`
+	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
+	HTML string `json:"html,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
 	Full bool `json:"full,omitempty"`
 	// feedback: Image and Images are screenshot tokens, Screen the client's display text
