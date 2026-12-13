@@ -443,6 +443,9 @@ const sendNewFeature = "send-new"
 // sendWaitFeature is how a client knows the daemon reads `wait` on a send.
 const sendWaitFeature = "send-wait"
 
+// sendOutcomeFeature is how a client knows the daemon reports a remote launch's outcome.
+const sendOutcomeFeature = "send-outcome"
+
 // sendIdleFeature is how a client knows the daemon reads `notify_idle` on a send.
 const sendIdleFeature = "send-idle"
 
