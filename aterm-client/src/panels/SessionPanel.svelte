@@ -275,6 +275,29 @@
     raised = true;
   });
   // A file the seat asked to put in front of Kai opens the Files tab on it, beside the seat or as the sheet (COI-3895).
+  // What the panel showed before a file came up, so closing the preview puts that back (COI-4718).
+  let beforeFile: { tab: SideTab; open: boolean; from: Element | null } | null = null;
+  function bringUpFiles(): void {
+    const open = split ? sideOpen : raised;
+    if (!(open && side === "files")) beforeFile = { tab: side, open, from: document.activeElement };
+    side = "files";
+    sideOpen = true;
+  }
+  function closePreview(): void {
+    const back = beforeFile;
+    beforeFile = null;
+    if (back) side = back.tab;
+    if (split) sideOpen = back?.open ?? false;
+    // Opening a file raises the sheet too, so a window narrowed later must not find it up.
+    raised = !split && (back?.open ?? false);
+    void tick().then(() => {
+      if (back?.from instanceof HTMLElement && back.from !== document.body && back.from.isConnected) back.from.focus();
+      else focusSidebarButton();
+    });
+  }
+  $effect(() => {
+    if (!(split ? sideOpen : raised)) beforeFile = null;
+  });
   // Below the split a question keeps the sheet down, so the file comes up above the card instead.
   let focusFile = $state<{ id: string; n: number } | null>(null);
   let glanceFor = $state<string | null>(null);
@@ -284,8 +307,7 @@
     untrack(() => {
       focusFile = wanted;
       glanceFor = null;
-      side = "files";
-      sideOpen = true;
+      bringUpFiles();
       if (!dialogOpen) raised = true;
       mediaFocused(session.id);
     });
@@ -302,9 +324,10 @@
     }
     focusFile = { id: target, n: (focusFile?.n ?? 0) + 1 };
     glanceFor = "";
-    side = "files";
-    sideOpen = true;
+    bringUpFiles();
     raised = true;
+    // Her own tap moves focus into the preview, so Escape closes it instead of leaving the seat (COI-4718).
+    void tick().then(() => body?.querySelector<HTMLElement>(".panel .viewer .close")?.focus());
   }
   // A page the seat asked for opens docked in the Views tab, beside the seat or as the sheet (COI-3905).
   // Below the split a question keeps the sheet down, so a row above the card opens it instead.
@@ -637,7 +660,7 @@
                   {/if}
                   {#if glance && app.connection?.media}
                     <div class="glance">
-                      <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+                      <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => (glanceFor = "")} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
                     </div>
                   {/if}
                   {@render askCard(ask)}
@@ -744,7 +767,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
 </section>

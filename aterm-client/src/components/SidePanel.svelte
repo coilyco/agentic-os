@@ -31,6 +31,7 @@
     focusFile = null,
     focusPage = null,
     onpopout,
+    onclosepreview,
     question,
     settings,
   }: {
@@ -54,6 +55,8 @@
     focusPage?: { id: string; n: number } | null;
     /** Opens a file in the viewer over the seat. */
     onpopout?: (id: string) => void;
+    /** Put the file preview away, leaving the panel as it was before the file came up (COI-4718). */
+    onclosepreview: () => void;
     /** A seat's question, pinned above the tab content so a file stays in view under it (COI-3865). */
     question?: Snippet;
     /** The seat's own settings, above everything else in it (COI-4088). */
@@ -203,7 +206,7 @@
       <MessagesPanel {messages} {selfRole} {colorOf} focus={focusMessage} />
     {:else if tab === "files"}
       {#if app.connection?.media}
-        <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} {onpopout} />
+        <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} sheet={narrow} onclose={onclosepreview} onseen={() => markMediaSeen(session.id)} {onpopout} />
       {:else}
         <p class="empty">This host does not share files.</p>
       {/if}
