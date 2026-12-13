@@ -179,11 +179,13 @@ func (e connLogEntry) line() string {
 }
 
 // clip keeps a client's string to one short field.
-func clip(s string) string {
-	if len(s) <= connLogField {
+func clip(s string) string { return clipTo(s, connLogField) }
+
+func clipTo(s string, limit int) string {
+	if len(s) <= limit {
 		return s
 	}
-	cut := connLogField
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}

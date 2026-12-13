@@ -45,6 +45,9 @@ type owedReceipt struct {
 	sender     *ptySession
 	notifyIdle bool
 	expires    time.Time
+	// from, target and accepted name the message to clients watching for its outcome.
+	from, target string
+	accepted     time.Time
 }
 
 // safeIdentity refuses anything that could close the stamp early or read as a host.
@@ -168,7 +171,8 @@ func (d *daemon) sendRemote(c *conn, message frame, sender *ptySession, target, 
 	}
 	id := randomID(6)
 	key := link.host + "/" + id
-	d.mesh.owe(key, owedReceipt{sender: sender, notifyIdle: message.NotifyIdle, expires: time.Now().Add(owedFor)})
+	d.mesh.owe(key, owedReceipt{sender: sender, notifyIdle: message.NotifyIdle, expires: time.Now().Add(owedFor),
+		from: sender.role + " " + sender.identity, target: target + "@" + link.host, accepted: time.Now().UTC()})
 	limit := meshPace.call
 	if message.Wait > 0 {
 		limit += min(time.Duration(message.Wait)*time.Second, maxSendWait)
@@ -202,7 +206,7 @@ func (d *daemon) sendRemote(c *conn, message frame, sender *ptySession, target, 
 
 // peerState is a peer's account of a message, held to known states and safe words.
 func peerState(said peerMessage, host string) peerMessage {
-	state := peerMessage{State: said.State, Reason: caretControls(clip(strings.ReplaceAll(said.Reason, "\n", " ")))}
+	state := peerMessage{State: said.State, Reason: caretControls(clipTo(strings.ReplaceAll(said.Reason, "\n", " "), maxPeerReason))}
 	if !slices.Contains([]string{"queued", "held", "launching", "delivered", "failed"}, state.State) {
 		state.State, state.Reason = "failed", "the peer named no known state"
 	}
@@ -259,6 +263,9 @@ func (d *daemon) meshNotice(link *meshLink, message frame) {
 			d.mesh.settle(key)
 		}
 		deliverReceipt(owed.sender, state)
+		heard := state
+		heard.From, heard.Target, heard.Accepted = owed.from, owed.target, owed.accepted
+		d.broadcastMessage(heard, "", false)
 	case eventIdle, eventEnded, eventExpired, eventPrompt:
 		if !owed.notifyIdle {
 			return
@@ -384,7 +391,7 @@ func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) 
 		if waiting {
 			d.saveOrphans()
 			d.logf("could not open a %s seat for %s: %v", role, pending.remote.host, err)
-			pending.setState("failed", clip(fmt.Sprintf("opening it failed: %v", err)))
+			pending.setState("failed", clipTo(fmt.Sprintf("opening it failed: %v", err), maxReason))
 		}
 	}()
 }

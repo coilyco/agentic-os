@@ -540,6 +540,7 @@ func (s *ptySession) finish(code int) {
 			s.parked = nil
 		}
 		s.activity, s.activityAt = "", time.Time{}
+		words := s.lastWords()
 		s.mu.Unlock()
 		close(s.done)
 		s.dropMail()
@@ -547,7 +548,11 @@ func (s *ptySession) finish(code int) {
 		_ = s.holder.Close()
 		s.sendTo(clients, frame{Type: "exit", Session: s.name, Code: code, EndedBy: by})
 		for _, p := range pending {
-			p.setState("failed", s.name+" ended before it was delivered")
+			why := s.neverTaken(p, code, by, words)
+			if p.launched {
+				s.d.logf("%s", why)
+			}
+			p.setState("failed", why)
 		}
 		s.d.logf("session %s (pid %d) exited %d", s.name, s.pid, code)
 		s.d.forget(s)
