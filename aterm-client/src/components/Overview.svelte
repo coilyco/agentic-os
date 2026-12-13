@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import ByCoilyco from "./ByCoilyco.svelte";
+  import Wordmark from "./Wordmark.svelte";
   import CloseNote from "./CloseNote.svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import Creature from "./Creature.svelte";
@@ -83,7 +83,7 @@
 </script>
 
 <section class="overview" aria-labelledby="overview-title">
-  <button type="button" class="logo" aria-label="Treehouse by coilyco. Logo screen" onclick={showLogo}><ByCoilyco size="hero" inline /></button>
+  <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
   <header>
     <div class="who">
       <h1 id="overview-title">Seats</h1>

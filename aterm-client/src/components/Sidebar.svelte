@@ -1,10 +1,11 @@
 <script lang="ts">
   import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
-  import { canopy, coil } from "../lib/theme.svelte";
+  import { canopy } from "../lib/theme.svelte";
+  import { loadSidebarIcons, storeSidebarIcons } from "../lib/sidebar-icons";
   import Icon from "./Icon.svelte";
   import Creature from "./Creature.svelte";
-  import ByCoilyco from "./ByCoilyco.svelte";
+  import Wordmark from "./Wordmark.svelte";
   import CloseNote from "./CloseNote.svelte";
   import ConfigurationLink from "./ConfigurationLink.svelte";
   import SettingsLink from "./SettingsLink.svelte";
@@ -13,7 +14,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, openSettings, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -102,6 +103,22 @@
     const inside = document.getElementById("sidebar-menu")?.contains(document.activeElement);
     menuOpen = false;
     if (inside || document.activeElement === menuButton) void tick().then(() => menuButton?.focus());
+  }
+
+  // Kai's choice to keep the sidebar as icons (COI-4717). A phone and the reading rail have their own shapes.
+  let shrunk = $state(loadSidebarIcons());
+  // It stays full with no host to pick seats from, and while a close the daemon answered waits.
+  const icons = $derived(shrunk && !narrow && !reading && !!app.attachedHostId && !app.closeNote);
+  function setShrunk(next: boolean): void {
+    shrunk = next;
+    storeSidebarIcons(next);
+    hover = null;
+  }
+  async function startFromIcons(): Promise<void> {
+    setShrunk(false);
+    startOpen = true;
+    await tick();
+    document.querySelector<HTMLElement>('#start-roles [role="tab"][tabindex="0"]')?.focus();
   }
 
   // A seat opened from off the row, as from a toast, scrolls into the row.
@@ -236,6 +253,7 @@
     onpointerleave={hidePreview}
     onfocus={(event) => showPreview(session.id, event.currentTarget)}
     onblur={hidePreview}
+    use:tip={icons && !glowing.has(session.id) ? `${session.identity}, ${stateText(session, asking)}` : ""}
   >
     <span class="avatar">
       <Creature role={role.slug} color={role.color} size={36} />
@@ -371,7 +389,7 @@
 
 <!-- Escape is heard here only because the keys it answers come from controls inside the menu. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<nav bind:this={nav} class="sidebar" aria-label="Hosts and sessions" data-link={app.link.state} data-mode={reading ? "reading" : narrow ? "narrow" : "wide"} onkeydown={escape}>
+<nav bind:this={nav} class="sidebar" aria-label="Hosts and sessions" data-link={app.link.state} data-mode={reading ? "reading" : narrow ? "narrow" : icons ? "icons" : "wide"} onkeydown={escape}>
   {#if narrow || reading}
     <!-- With the overview on screen it is the seat list, so the bar does not list them twice. -->
     {#if onScreen || (app.attachedHostId && !overviewShown())}
@@ -419,22 +437,31 @@
           <ConfigurationLink onopen={closeMenu} />
           <SettingsLink onopen={closeMenu} />
         {/if}
-        {#if onScreen || !overviewShown()}<ByCoilyco />{/if}
+        {#if onScreen || !overviewShown()}<Wordmark />{/if}
       </div>
     {/if}
   {:else}
-    <span class="mark" role="img" aria-label="Treehouse by coilyco"><img src={coil()} alt="" width="32" height="32" /><img src={canopy()} alt="" width="32" height="32" /></span>
-    {@render hostsGroup()}
+    <div class="top">
+      {#if !icons}<span class="mark" role="img" aria-label="Treehouse"><img src={canopy()} alt="" width="32" height="32" /></span>{/if}
+      <button type="button" class="icon-button shrink" aria-expanded={!icons} aria-label={icons ? "Show the full sidebar" : "Shrink the sidebar to icons"} use:tip={icons ? "Show the full sidebar" : "Shrink the sidebar to icons"} onclick={() => setShrunk(!icons)}><Icon name={icons ? "next" : "prev"} /></button>
+    </div>
+    {#if !icons}{@render hostsGroup()}{/if}
     {#if app.attachedHostId}
       {@render runningGroup()}
       {@render failedGroup()}
-      {@render deadGroup()}
+      {#if !icons}{@render deadGroup()}{/if}
     {/if}
-    {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
-    {#if onScreen}<span class="foot"></span>{:else}<div class="feedback foot"><FeedbackEntry /></div>{/if}
-    <ConfigurationLink />
-    <SettingsLink />
-    {#if !overviewShown()}<ByCoilyco />{/if}
+    {#if icons}
+      <span class="foot"></span>
+      {#if app.attachedHostId}<button type="button" class="icon-button rail-button" aria-label="Start a seat" use:tip={"Start a seat"} onclick={startFromIcons}><Icon name="plus" /></button>{/if}
+      <button type="button" class="icon-button rail-button" aria-label="Settings" use:tip={"Settings"} onclick={openSettings}><Icon name="settings" /></button>
+    {:else}
+      {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
+      {#if onScreen}<span class="foot"></span>{:else}<div class="feedback foot"><FeedbackEntry /></div>{/if}
+      <ConfigurationLink />
+      <SettingsLink />
+      {#if !overviewShown()}<Wordmark />{/if}
+    {/if}
   {/if}
   <!-- A phone has no vertical edge, so the seat bar's lower edge carries the vine (COI-4130). -->
   {#if narrow && !reading}<span class="bar-edge"><Vine seed={spotSeed(3)} shape="rule" sides="end" reach={12} /></span>{/if}
@@ -449,7 +476,9 @@
   .feedback { margin-top: 14px; padding: 0 2px; }
   /* The footer sits at the bottom, where the Alerts block used to push it. */
   .foot { margin-top: auto; padding-top: 14px; }
-  .mark { align-self: flex-start; display: flex; gap: 6px; margin: 2px 10px 4px 3px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mark { display: flex; margin: 2px 10px 4px 3px; }
+  .shrink { margin-left: auto; }
   h2 { margin: 14px 10px 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
   /* The folded row keeps the heading's look, with a 44px target and a chevron that turns when open. */
@@ -543,6 +572,15 @@
   [data-kind="unreachable"] .detail, [data-state="failed"] .detail { color: var(--danger-detail); }
   .detail, .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .waiting { margin: 0 10px; color: var(--muted); font-size: 14px; }
+
+  /* Shrunk to icons (COI-4717): a column of seats, each named to a screen reader and on hover, and nothing moves. */
+  .sidebar[data-mode="icons"] { width: 68px; padding: 8px 6px; align-items: stretch; scrollbar-width: none; }
+  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions) { display: none; }
+  .sidebar[data-mode="icons"] :is(.shrink, .rail-button) { align-self: center; flex: none; }
+  .sidebar[data-mode="icons"] .shrink { margin: 0 auto 4px; }
+  .sidebar[data-mode="icons"] .tab { justify-content: center; flex: none; padding: 6px 0; }
+  .sidebar[data-mode="icons"] [aria-labelledby="failed-label"] { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .sidebar[data-mode="icons"] [data-activity="working"] .avatar::before { animation: none; background: var(--accent); opacity: 0.6; }
 
   /* A phone: one row of seats and a Menu button, so the terminal gets the screen. Hosts, roles and alerts open over it. */
   @media (max-width: 720px) {

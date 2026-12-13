@@ -2,13 +2,14 @@
   import { canopy, coil } from "../lib/theme.svelte";
 
   // foot: a menu's last line. hero: the top of the seat overview. screen: the logo screen.
-  let { size = "foot", inline = false }: { size?: "foot" | "hero" | "screen"; inline?: boolean } = $props();
+  // paired: coilyco's mark beside Treehouse's, which only Settings shows (COI-4717).
+  let { size = "foot", inline = false, paired = false }: { size?: "foot" | "hero" | "screen"; inline?: boolean; paired?: boolean } = $props();
 </script>
 
-<!-- Kai, COI-3740: the coil, then the canopy, then the words, and on a home screen the largest thing there. -->
+<!-- The mark then the words, and on a home screen the largest thing there (COI-3740). -->
 <svelte:element this={inline ? "span" : "p"} class="by" data-size={size}>
-  <span class="marks"><img class="coil" src={coil()} alt="" /><img class="canopy" src={canopy()} alt="" /></span>
-  <span class="words">Treehouse by coilyco</span>
+  <span class="marks">{#if paired}<img class="coil" src={coil()} alt="" />{/if}<img class="canopy" src={canopy()} alt="" /></span>
+  <span class="words">{paired ? "Treehouse by coilyco" : "Treehouse"}</span>
 </svelte:element>
 
 <style>
@@ -24,7 +25,7 @@
 
   /* Wraps under the marks at a phone's width, one line beside them on a desktop. */
   .by[data-size="hero"] { gap: 10px 16px; }
-  /* The export pads the coil by 21.7% of its box, pulled back so the glyph starts where the words do. */
+  /* The export pads each mark by 21.7% of its box, pulled back so the glyph starts where the words do. */
   .by[data-size="hero"] .marks { gap: 8px; margin-left: calc(-0.217 * clamp(48px, 13vw, 64px)); }
   .by[data-size="hero"] img { width: clamp(48px, 13vw, 64px); height: auto; }
   .by[data-size="hero"] .words { font-size: clamp(26px, 8.4vw, 46px); }

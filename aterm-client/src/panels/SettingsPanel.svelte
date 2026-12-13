@@ -7,6 +7,7 @@
   import RoleSwitches from "../components/RoleSwitches.svelte";
   import EnterKeySwitch from "../components/EnterKeySwitch.svelte";
   import TapTraceSwitch from "../components/TapTraceSwitch.svelte";
+  import Wordmark from "../components/Wordmark.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
   import { app, closeSettings, removeHost } from "../lib/app.svelte";
   import { THEME_CHOICES } from "../lib/theme";
@@ -143,6 +144,8 @@
   <EnterKeySwitch />
 
   <TapTraceSwitch />
+
+  <Wordmark paired />
 </section>
 
 <style>
