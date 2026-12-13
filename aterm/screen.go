@@ -22,6 +22,8 @@ type screen struct {
 	wrapPending bool
 	top, bottom int
 	faint       bool
+	// styled is whether the program has ever drawn a colour or faint text.
+	styled bool
 	// escaped and inString say where the last write left off, for maskStrings.
 	escaped, inString bool
 }
@@ -260,8 +262,11 @@ func (s *screen) attributes(params ansi.Params) {
 		case 0, 22:
 			s.faint = false
 		case 2:
-			s.faint = true
+			s.faint, s.styled = true, true
+		case 30, 31, 32, 33, 34, 35, 36, 37, 90, 91, 92, 93, 94, 95, 96, 97:
+			s.styled = true
 		case 38, 48, 58:
+			s.styled = true
 			// A colour's own arguments, 5;n or 2;r;g;b or colon-joined, are not attributes.
 			if more {
 				for ; more && index+1 < len(params); _, more, _ = params.Param(index, 0) {

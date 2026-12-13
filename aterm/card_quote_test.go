@@ -21,6 +21,8 @@ func idleBox(t *testing.T) []string {
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
 	for index, line := range lines {
 		if strings.HasPrefix(line, "❯ ") && index > 0 {
+			// Emptied, as the recording's text would hold a message as a draft.
+			lines[index] = "❯\u00a0"
 			return lines[index-1:]
 		}
 	}

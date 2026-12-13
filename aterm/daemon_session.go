@@ -23,9 +23,6 @@ const (
 	submitDelay = 300 * time.Millisecond
 	// Kai typing inside this window holds a message outright.
 	typingHold = 1500 * time.Millisecond
-	// An unsent draft holds a message until Kai sends it, clears it, or leaves
-	// it this long. Past that the message goes, and lands after her draft.
-	draftHold = time.Minute
 )
 
 // cardGrace is how long a card that left the screen still holds messages, since a
@@ -136,10 +133,14 @@ type ptySession struct {
 	// startupCard is whether a card showed before the harness's prompt mark did.
 	startupCard bool
 	// scr is the screen the output so far draws, read for the session's state.
-	scr     *screen
-	draft   int
-	keys    keyState
-	pending []*pendingSend
+	scr   *screen
+	draft int
+	// draftShown is the last draft reading pushed to clients.
+	draftShown bool
+	// leftover is a message of the daemon's own that may still sit in the box.
+	leftover string
+	keys     keyState
+	pending  []*pendingSend
 	// parked is a message typed into a busy seat's box that the seat has not taken.
 	parked *parkedSend
 	// inbox keeps what enqueue accepted, for a seat that reads over MCP.
@@ -363,16 +364,23 @@ func (s *ptySession) writePTY(data []byte) error {
 	return s.holder.write(frame{Type: "input", Data: data})
 }
 
-// sessionEnv replaces rather than appends, so a window opened from inside a
-// session cannot carry the opener's token into the new one.
+// sessionEnv replaces, so a window opened from inside a session cannot carry its token.
+// A missing TERM is named, or claude draws nothing faint (COI-4464).
 func sessionEnv(environ []string, name, token string) []string {
-	kept := make([]string, 0, len(environ)+2)
+	unnamed := envValue(environ, "TERM") == ""
+	kept := make([]string, 0, len(environ)+4)
 	for _, entry := range environ {
 		key, _, _ := strings.Cut(entry, "=")
-		if key == sessionTokenEnv || key == sessionNameEnv {
+		if key == sessionTokenEnv || key == sessionNameEnv || (unnamed && key == "TERM") {
 			continue
 		}
 		kept = append(kept, entry)
+	}
+	if unnamed {
+		kept = append(kept, "TERM=xterm-256color")
+		if envValue(environ, "COLORTERM") == "" {
+			kept = append(kept, "COLORTERM=truecolor")
+		}
 	}
 	return append(kept, sessionTokenEnv+"="+token, sessionNameEnv+"="+name)
 }
@@ -563,7 +571,10 @@ func (s *ptySession) askToExit() bool {
 	if !known {
 		return false
 	}
-	if view := s.view(); view.State != stateIdle || view.Drafted {
+	s.mu.Lock()
+	drafted := s.mayHoldDraft()
+	s.mu.Unlock()
+	if drafted || s.view().State != stateIdle {
 		return false
 	}
 	if err := s.typeCommand(command); err != nil {
@@ -756,12 +767,17 @@ func (s *ptySession) typeInput(data []byte) error {
 	}
 	s.mu.Lock()
 	s.lastInput = time.Now()
-	drafting := s.draft > 0
+	drafting, counted := s.unsentDraft() != draftNone, s.draft
 	if s.trackDraft(data) && !atCard {
 		s.edits++
 		s.editedLast = s.lastInput
 	}
-	flipped := drafting != (s.draft > 0)
+	// Keys at a card answer the card and never reach the box.
+	if atCard && s.draft > counted {
+		s.draft = counted
+	}
+	s.draftShown = s.unsentDraft() != draftNone
+	flipped := drafting != s.draftShown
 	s.mu.Unlock()
 	s.nudge()
 	if flipped {
@@ -1005,6 +1021,9 @@ func (s *ptySession) sampleState(now time.Time) {
 	s.currentState(now, lines, s.ready(now), now.Sub(s.lastOutput))
 	flipped := before != "" && (s.stateNow != before || s.screenNow != screenBefore)
 	flipped = s.observeScreen(lines, now) || flipped
+	if drafted := s.unsentDraft() != draftNone; drafted != s.draftShown {
+		s.draftShown, flipped = drafted, true
+	}
 	s.mu.Unlock()
 	if flipped && s.d != nil {
 		s.d.pushSessions()
@@ -1070,18 +1089,16 @@ func (s *ptySession) ready(now time.Time) bool {
 	return !pasteSeats[s.seat] && age > 30*time.Second && now.Sub(s.lastOutput) > 2*time.Second
 }
 
-// holdReason is why a person at the keyboard outranks a message. Caller holds mu.
+// holdReason is why a person at the keyboard outranks a message. An unsent draft holds
+// it for as long as the draft is there. Caller holds mu.
 func (s *ptySession) holdReason(now time.Time) string {
-	since := now.Sub(s.lastInput)
-	switch {
-	case s.lastInput.IsZero():
-		return ""
-	case since < typingHold:
+	if !s.lastInput.IsZero() && now.Sub(s.lastInput) < typingHold {
 		return "Kai is typing in " + s.name
-	case s.draft > 0 && since < draftHold:
+	}
+	if s.unsentDraft() == draftText {
 		return "Kai has an unsent draft in " + s.name
 	}
-	return ""
+	return s.shellHold()
 }
 
 // cardReason is why a message waits behind a permission or choice card, since the Enter
@@ -1103,6 +1120,21 @@ func (s *ptySession) cardReason() string {
 func (s *ptySession) deliveryTrace(now time.Time) string {
 	return fmt.Sprintf("age %s, prompt seen %t, startup card %t, card up %t, parked %t, pending %d",
 		now.Sub(s.started).Round(time.Second), !s.promptSeen.IsZero(), s.startupCard, s.cardUp, s.parked != nil, len(s.pending))
+}
+
+// sendHold is why p cannot be typed now. A composer send is the operator's own, so only
+// a card or shell mode stops it. Caller holds mu.
+func (s *ptySession) sendHold(p *pendingSend, now time.Time) string {
+	hold := ""
+	if p.human {
+		hold = s.shellHold()
+	} else {
+		hold = s.holdReason(now)
+	}
+	if hold == "" {
+		hold = s.cardReason()
+	}
+	return hold
 }
 
 // holdFollowers gives the messages queued behind a held one the same reason, so every
@@ -1138,13 +1170,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	next := s.pending[0]
 	ready := s.ready(now) && s.pastStartupDialog(now)
-	hold := ""
-	if !next.human {
-		hold = s.holdReason(now)
-	}
-	if hold == "" {
-		hold = s.cardReason()
-	}
+	hold := s.sendHold(next, now)
 	paste := s.paste
 	stuck := s.startupCard && s.cardUp && now.Sub(s.started) > startupDialogReport
 	s.mu.Unlock()
@@ -1176,14 +1202,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 		return
 	}
 	// Kai may have started typing, or a card come up, while this waited for the lock.
-	hold = ""
-	if !next.human {
-		hold = s.holdReason(time.Now())
-	}
-	if hold == "" {
-		hold = s.cardReason()
-	}
-	if hold != "" {
+	if hold = s.sendHold(next, time.Now()); hold != "" {
 		s.mu.Unlock()
 		s.deliverMu.Unlock()
 		next.setState("held", hold)
@@ -1226,6 +1245,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 		s.park(next, parkedAt.before, typing.base)
 		return
 	}
+	s.noteLeftover(next.text, err)
 	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) || errors.Is(err, errTypedOver) {
 		next.setState("failed", s.name+": "+err.Error())
 		return
@@ -1276,7 +1296,7 @@ func (s *ptySession) status(lines int) sessionStatus {
 	return sessionStatus{
 		Name: s.name, State: state, TUI: s.screenNow, Ready: ready,
 		QuietSeconds: int(quiet / time.Second), InputSeconds: input,
-		Drafted: s.draft > 0, Pending: len(s.pending), Clients: len(s.clients),
+		Drafted: s.unsentDraft() != draftNone, Pending: len(s.pending), Clients: len(s.clients),
 		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, text), Screen: tailLines(text, lines),
 	}
 }
@@ -1326,7 +1346,7 @@ func (s *ptySession) view() sessionView {
 		Clients:      len(s.clients),
 		Paste:        s.paste,
 		Ready:        ready,
-		Drafted:      s.draft > 0,
+		Drafted:      s.unsentDraft() != draftNone,
 		Pending:      len(s.pending),
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,

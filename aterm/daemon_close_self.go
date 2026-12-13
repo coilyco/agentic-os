@@ -18,7 +18,7 @@ func (s *ptySession) kaiHold(now time.Time) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
-	case s.draft > 0:
+	case s.mayHoldDraft():
 		return "the operator's unsent draft"
 	case !s.lastInput.IsZero() && now.Sub(s.lastInput) < closeTypingHold:
 		return fmt.Sprintf("the operator's draft in progress (a keystroke in the last %s)", closeTypingHold)
