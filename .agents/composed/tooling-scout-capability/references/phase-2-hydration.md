@@ -1,16 +1,27 @@
 # Phase 2 - Hydration
 
 For each candidate from phase 1, search the two public catalogs over the web
-first. Neither search needs an MCP server or an API key.
+first. Neither search needs an MCP server.
 
-- **Skills:** request SkillsMP's anonymous search API,
-  `https://skillsmp.com/api/v1/skills/search?q=<query>&limit=20`, with curl or a
-  fetch tool that returns the JSON. Try the bare name and one or two
-  intent-oriented query variants. Take the top result when it is a strong match
-  and record several when the name is ambiguous. Anonymous search is keyword
-  only, at 10 requests a minute and 50 a day, so give every candidate one query
-  before spending variants. <https://skillsmp.com/api/llms.txt> holds the
-  current contract. The site's HTML search pages refuse automated fetches.
+- **Skills:** search SkillsMP through its documented API, with the user's own
+  SkillsMP API key in `SKILLSMP_API_KEY`. Pass the key on stdin so it stays out
+  of the process list, and never print it:
+
+  ```sh
+  printf 'header = "Authorization: Bearer %s"\n' "$SKILLSMP_API_KEY" |
+    curl -sS -K - 'https://skillsmp.com/api/v1/skills/search?q=<query>&limit=20'
+  ```
+
+  **Never call `/api/` search without that key.** The site's `robots.txt` closes
+  `/api/` to automated fetches, and the user's key on the documented API is what
+  makes the call legitimate. With no key, use only SkillsMP's public pages,
+  found with a web search limited to skillsmp.com.
+
+  Try the bare name and one or two intent-oriented query variants. Take the top
+  result when it is a strong match and record several when the name is
+  ambiguous. The key's plan sets a daily or monthly allowance, so give every
+  candidate one query before spending variants.
+  <https://skillsmp.com/api/llms.txt> holds the current contract.
 - **MCP servers:** web fetch `https://glama.ai/mcp/servers?query=<query>`. Each
   result links to `https://glama.ai/mcp/servers/<namespace>/<slug>`, so fetch
   that listing for an exact match. Narrow a broad result set with a more
