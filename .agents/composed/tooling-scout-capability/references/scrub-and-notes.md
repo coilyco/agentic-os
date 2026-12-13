@@ -34,8 +34,9 @@ content. The wrong default is a silent edit. Always ask.
 - **Resume model:** if invoked without a phase argument, look for
   today's checkpoint files and resume from the next phase. If invoked
   with an explicit phase number, run only that phase.
-- **Catalog surfaces:** SkillsMP's anonymous search API and Glama's public
-  search pages. Phase 2 holds both URLs and the limits.
+- **Catalog surfaces:** SkillsMP's documented API with the user's own key, or
+  its public pages without one, and Glama's public search pages. Phase 2 holds
+  the calls.
 - **Catalog availability:** a catalog that stays unavailable leaves its
   candidates unhydrated. Resume phase 2 from the checkpoint later.
 - **Speculative entries are the point.** Don't be shy about listing
