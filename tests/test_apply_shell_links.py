@@ -8,11 +8,25 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "apply-shell-links.py"
 
 
-def _load_script():
+def _load_script(sandbox: Path):
+    """The script, judging session paths below `sandbox` as if it were the root.
+
+    Inside a native session tmp_path is itself under aos/native, which would make
+    every path these tests build look like a session path.
+    """
     spec = importlib.util.spec_from_file_location("apply_shell_links", SCRIPT)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    real = module.native_session_root
+
+    def below_sandbox(path: Path) -> Path | None:
+        if not path.is_relative_to(sandbox):
+            return real(path)
+        root = real(Path("/") / path.relative_to(sandbox))
+        return sandbox / root.relative_to("/") if root else None
+
+    module.native_session_root = below_sandbox
     return module
 
 
@@ -29,7 +43,7 @@ def _make_repo(root: Path) -> None:
 
 
 def test_repoints_stale_symlink(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
@@ -48,7 +62,7 @@ def test_repoints_stale_symlink(tmp_path: Path) -> None:
 
 
 def test_backs_up_regular_file_before_linking(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
@@ -67,7 +81,7 @@ def test_backs_up_regular_file_before_linking(tmp_path: Path) -> None:
 def test_current_link_is_ok_on_second_apply(tmp_path: Path) -> None:
     # Pins the Windows readlink() \\?\-prefix case: a current link must
     # compare equal to its source, not get re-pointed on every run.
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
@@ -79,7 +93,7 @@ def test_current_link_is_ok_on_second_apply(tmp_path: Path) -> None:
 
 
 def test_check_reports_drift(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
@@ -94,7 +108,7 @@ def test_check_reports_drift(tmp_path: Path) -> None:
 def test_kitty_config_links_from_a_stock_install(monkeypatch, tmp_path: Path) -> None:
     # The stock kitty.conf a fresh kitty writes is a regular file. It is backed
     # up and replaced, and the tracked file is what kitty then reads.
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     (home / ".config" / "kitty").mkdir(parents=True)
@@ -112,7 +126,7 @@ def test_kitty_config_links_from_a_stock_install(monkeypatch, tmp_path: Path) ->
 
 
 def test_windows_skips_kitty(monkeypatch, tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
@@ -123,7 +137,7 @@ def test_windows_skips_kitty(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_windows_skips_bashrc(monkeypatch, tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     home = tmp_path / "home"
     repo = tmp_path / "repo"
     home.mkdir()
@@ -153,7 +167,7 @@ def _session_home(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_native_session_root_detects_session_paths(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     session = tmp_path / "aos" / "native" / "20260806t051414z" / "home" / ".local"
 
     assert script.native_session_root(session) == tmp_path / "aos" / "native"
@@ -161,7 +175,7 @@ def test_native_session_root_detects_session_paths(tmp_path: Path) -> None:
 
 
 def test_canonical_home_resolves_a_session_home(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     real, session = _session_home(tmp_path)
 
     assert script.canonical_home(session) == real
@@ -169,7 +183,7 @@ def test_canonical_home_resolves_a_session_home(tmp_path: Path) -> None:
 
 
 def test_config_spec_names_the_durable_home(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     repo = tmp_path / "repo"
     _make_repo(repo)
     real, session = _session_home(tmp_path)
@@ -182,7 +196,7 @@ def test_config_spec_names_the_durable_home(tmp_path: Path) -> None:
 
 
 def test_config_repoints_a_purged_session_signer(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     repo = tmp_path / "repo"
     _make_repo(repo)
     real, session = _session_home(tmp_path)
@@ -206,7 +220,7 @@ def test_config_repoints_a_purged_session_signer(tmp_path: Path) -> None:
 
 
 def test_config_fails_when_the_signer_is_absent(tmp_path: Path) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     repo = tmp_path / "repo"
     _make_repo(repo)
     _, session = _session_home(tmp_path)
@@ -219,7 +233,7 @@ def test_config_fails_when_the_signer_is_absent(tmp_path: Path) -> None:
 
 
 def test_main_refuses_a_session_checkout(tmp_path: Path, capsys) -> None:
-    script = _load_script()
+    script = _load_script(tmp_path)
     repo = tmp_path / "aos" / "native" / "pp94" / "projects" / "repo"
     _make_repo(repo)
     _, session = _session_home(tmp_path)
