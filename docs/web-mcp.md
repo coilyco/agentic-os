@@ -25,10 +25,25 @@ if any answer is private, loopback, link-local, or carrier-grade NAT (which
 includes a tailnet), and dials the address it checked. Redirects and page
 subresources pass through it too. Ports are 80, 443, 8080, and 8443.
 
-The guard does not cover a compromised Chromium renderer, which runs without
-the Chromium sandbox in a container. A network policy on the pod can catch
-that, but only on a cluster that enforces network policies, so check yours. k3s
-started with `disable-network-policy` accepts a policy and applies nothing.
+## The Chromium sandbox
+
+A renderer exploit would skip the egress guard, so Chromium runs with its
+sandbox. At startup the server asks `chrome://sandbox`, and refuses to start
+unless Chromium reports itself adequately sandboxed.
+
+The sandbox needs unprivileged user namespaces, which the usual container
+default refuses. [`chromium.json`](../web-mcp/seccomp/chromium.json) is Docker's
+default seccomp profile plus `clone`, `unshare`, and `chroot`, written by
+[`generate.py`](../web-mcp/seccomp/generate.py). It needs no capabilities and no
+privileged container.
+
+- **Docker** - `--security-opt seccomp=web-mcp/seccomp/chromium.json`.
+- **Kubernetes** - copy the file under the kubelet's `seccomp/` directory on the node, then set the container's `seccompProfile` to `Localhost` with that relative path.
+- **Ubuntu hosts** - `kernel.apparmor_restrict_unprivileged_userns=1` can refuse the sandbox even with the profile.
+- **No user namespaces** - set `WEB_MCP_BROWSE=off` to serve `search` and `fetch` alone.
+
+A network policy is a second layer, and only on a cluster that enforces them.
+k3s with `disable-network-policy` accepts one and applies nothing.
 
 ## Running it
 
@@ -43,6 +58,8 @@ or another gateway in front.
 - **`WEB_MCP_SEARXNG_URL`** - default `http://127.0.0.1:8888`.
 - **`WEB_MCP_ALLOWED_PORTS`** - destination ports.
 - **`WEB_MCP_BROWSER_CONCURRENCY`** - pages rendering at once, default 3.
+- **`WEB_MCP_BROWSE`** - `off` serves no `browse` and starts no Chromium.
+- **`WEB_MCP_CHROMIUM_SANDBOX`** - `off` runs Chromium unsandboxed, at your own risk.
 
 It needs a writable `/tmp` and a memory-backed `/dev/shm`. Under load three
 concurrent heavy pages peaked near 1.2 GiB, and SearXNG held about 110 MiB.

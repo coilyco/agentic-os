@@ -18,6 +18,7 @@ docker build -q -t web-mcp-searxng:boot "${root}/web-mcp/searxng"
 docker run -d --name "${pod}" -p "127.0.0.1:${port}:8000" web-mcp-searxng:boot >/dev/null
 docker run -d --name "${pod}-server" --network "container:${pod}" \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  --security-opt seccomp="${root}/web-mcp/seccomp/chromium.json" \
   -e WEB_MCP_HOST=0.0.0.0 web-mcp:boot >/dev/null
 
 # The server launches Chromium before it listens, so this covers the browser too.
