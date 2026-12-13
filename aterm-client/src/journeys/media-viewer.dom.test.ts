@@ -244,3 +244,35 @@ it("opens a tapped file full screen on a phone while a question holds the sheet 
   await until(viewer, "the viewer");
   await until(() => inViewer().queryByRole("img", { name: "frame1.png" }), "the picture in the viewer");
 });
+
+// COI-4718: every preview has a way out, and Escape closes it, not the seat.
+it.each(["desktop", "phone"] as const)("closes the preview a tap opened, by its Close button and by Escape, on a %s", async (device) => {
+  await start(device);
+  bed.mock.shareMedia(imp, frame(1));
+  const shut = () => until(() => !docked(), "the preview to close");
+  fireEvent.click(await until(chip, "the chip"));
+  const close = await until(() => docked() && within(docked()!).queryByRole("button", { name: "Close preview" }), "Close");
+  await until(() => document.activeElement === close, "focus in the preview");
+  fireEvent.click(close as HTMLElement);
+  await shut();
+  fireEvent.click(await until(chip, "the chip again"));
+  await until(() => document.activeElement?.getAttribute("aria-label") === "Close preview", "focus in the preview again");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await shut();
+  expect(chip()).not.toBeNull();
+});
+
+it("closes the viewer on a tap around the file, and on Escape with focus dropped", async () => {
+  await start();
+  bed.mock.shareMedia(imp, frame(1));
+  await openViewer();
+  const image = await until(() => inViewer().queryByRole("img", { name: "frame1.png" }), "the picture");
+  fireEvent.click(image);
+  expect(viewer()).not.toBeNull();
+  fireEvent.click(image.parentElement!);
+  await until(() => !viewer(), "the tap to close it");
+  fireEvent.click(within(docked()!).getByRole("button", { name: /^Pop out / }));
+  await until(viewer, "the viewer again");
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await until(() => !viewer(), "Escape to close it");
+});

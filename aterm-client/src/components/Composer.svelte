@@ -715,7 +715,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   {/if}
   {#if previewing !== null}
     <div {@attach toBody}>
-      <MediaViewer channel={pendingFiles} items={previewItems} startId={previewing} seat="you" label="Image waiting to send" closeOutside onclose={() => (previewing = null)} onseen={() => {}} />
+      <MediaViewer channel={pendingFiles} items={previewItems} startId={previewing} seat="you" label="Image waiting to send" onclose={() => (previewing = null)} onseen={() => {}} />
     </div>
   {/if}
   {#if dialogOpen && (text.trim() || chips.length)}
