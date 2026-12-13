@@ -127,6 +127,8 @@ describe("a tapped push", () => {
     // An approval's button carries its choice. Anything else is no choice (COI-3960).
     expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" })).toEqual({ kind: "approval", daemonId: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" });
     expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "maybe" })).not.toHaveProperty("choice");
+    expect(parseTap({ kind: "notify", daemon_id: "d1", session: "s", tag: "t", page: "pg_abcdefghijklmnopqrst" })).toMatchObject({ page: "pg_abcdefghijklmnopqrst" });
+    expect(parseTap({ kind: "notify", daemon_id: "d1", session: "s", tag: "t", page: null })).not.toHaveProperty("page");
     expect(parseTap(null)).toBeNull();
   });
 

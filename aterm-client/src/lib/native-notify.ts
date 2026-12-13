@@ -1,5 +1,6 @@
 // The Mac and Android apps show a coordinator's notify through Tauri's notification
 // plugin (COI-3578). A browser has no such bridge, so it keeps the Notification API.
+import { pageId } from "./page-link";
 import type { Notify } from "./protocol";
 
 export interface Core {
@@ -73,14 +74,22 @@ export const onAndroid = (): boolean => typeof navigator !== "undefined" && /And
 /** The status bar's flat canopy, a drawable the icons script writes (COI-3613). */
 export const SMALL_ICON = "ic_stat_treehouse";
 
-export function nativeNotice(note: Notify, android = onAndroid()): { options: { id: number; title: string; body: string; extra: { session: string }; icon?: string } } {
-  const options = { id: noticeId(note.session), title: note.title, body: note.body, extra: { session: note.session } };
+export function nativeNotice(note: Notify, android = onAndroid()): { options: { id: number; title: string; body: string; extra: { session: string; page?: string }; icon?: string } } {
+  const options = { id: noticeId(note.page ?? note.session), title: note.title, body: note.body, extra: { session: note.session, ...(note.page ? { page: note.page } : {}) } };
   return { options: android ? { ...options, icon: SMALL_ICON } : options };
 }
 
 /** What was raised and not yet tapped, by notification id. A tap carries no notification
  * on Android (the plugin never fills it), so this is how a tap finds its seat. */
-export type Noted = Record<string, { session: string; at: number }>;
+export type Noted = Record<string, { session: string; at: number; page?: string }>;
+
+/** What a tap opens: the page when the notification names one, else the seat. */
+export interface Tapped {
+  session: string;
+  page?: string;
+}
+
+const tappedAs = (session: string, page: unknown): Tapped => (pageId(page) ? { session, page: pageId(page)! } : { session });
 
 const NOTED_KEY = "aterm.notified.v1";
 const NOTED_KEEP_MS = 24 * 60 * 60 * 1000;
@@ -91,8 +100,8 @@ export function parseNoted(text: string | null, now: number): Noted {
     if (typeof raw !== "object" || raw === null) return {};
     const kept: Noted = {};
     for (const [id, entry] of Object.entries(raw)) {
-      const { session, at } = (entry ?? {}) as { session?: unknown; at?: unknown };
-      if (typeof session === "string" && typeof at === "number" && now - at < NOTED_KEEP_MS) kept[id] = { session, at };
+      const { session, at, page } = (entry ?? {}) as { session?: unknown; at?: unknown; page?: unknown };
+      if (typeof session === "string" && typeof at === "number" && now - at < NOTED_KEEP_MS) kept[id] = { ...tappedAs(session, page), at };
     }
     return kept;
   } catch {
@@ -118,11 +127,11 @@ function storeNoted(noted: Noted): void {
 
 /** The seat of the notification a tap dismissed: the newest one raised that is no longer
  * showing, since the plugin dismisses the tapped one first. Null when none is missing. */
-export function tappedFromActive(noted: Noted, active: ReadonlySet<number>): { id: string; session: string } | null {
+export function tappedFromActive(noted: Noted, active: ReadonlySet<number>): ({ id: string } & Tapped) | null {
   const gone = Object.entries(noted)
     .filter(([id]) => !active.has(Number(id)))
     .sort((a, b) => b[1].at - a[1].at)[0];
-  return gone ? { id: gone[0], session: gone[1].session } : null;
+  return gone ? { id: gone[0], ...tappedAs(gone[1].session, gone[1].page) } : null;
 }
 
 async function activeIds(core: Core): Promise<Set<number> | null> {
@@ -141,20 +150,20 @@ export async function showNative(core: Core, note: Notify, now = Date.now()): Pr
     return false;
   }
   const noted = loadNoted(now);
-  noted[String(noticeId(note.session))] = { session: note.session, at: now };
+  noted[String(noticeId(note.page ?? note.session))] = { ...tappedAs(note.session, note.page), at: now };
   storeNoted(noted);
   return true;
 }
 
 /** The seat a tapped notification names. The plugin sends the tap as `actionPerformed`
  * with the notification and its extras, on Android only. Anything else names no seat. */
-export function tappedSeat(payload: unknown): string | null {
-  const extra = (payload as { notification?: { extra?: { session?: unknown } } } | null)?.notification?.extra;
-  return typeof extra?.session === "string" && extra.session !== "" ? extra.session : null;
+export function tappedSeat(payload: unknown): Tapped | null {
+  const extra = (payload as { notification?: { extra?: { session?: unknown; page?: unknown } } } | null)?.notification?.extra;
+  return typeof extra?.session === "string" && extra.session !== "" ? tappedAs(extra.session, extra.page) : null;
 }
 
 /** The seat of a tap: the payload's, if the plugin fills it, else from the record. */
-export async function seatOfTap(core: Core, payload: unknown, now = Date.now()): Promise<string | null> {
+export async function seatOfTap(core: Core, payload: unknown, now = Date.now()): Promise<Tapped | null> {
   const named = tappedSeat(payload);
   if (named) return named;
   const noted = loadNoted(now);
@@ -163,15 +172,15 @@ export async function seatOfTap(core: Core, payload: unknown, now = Date.now()):
   if (!found) return null;
   delete noted[found.id];
   storeNoted(noted);
-  return found.session;
+  return tappedAs(found.session, found.page);
 }
 
 /** Calls `open` with the seat of each tapped notification. Returns how to stop. */
-export async function listenForTaps(core: Core, open: (session: string) => void): Promise<() => void> {
+export async function listenForTaps(core: Core, open: (tapped: Tapped) => void): Promise<() => void> {
   if (!core.addPluginListener) return () => {};
   try {
     const listener = await core.addPluginListener("notification", "actionPerformed", (payload) => {
-      void seatOfTap(core, payload).then((session) => session && open(session));
+      void seatOfTap(core, payload).then((tapped) => tapped && open(tapped));
     });
     return () => void listener.unregister().catch(() => {});
   } catch {

@@ -21,6 +21,7 @@ object PushNotifier {
     const val KIND = EXTRA + "kind"
     const val DAEMON_ID = EXTRA + "daemon_id"
     const val SESSION = EXTRA + "session"
+    const val PAGE = EXTRA + "page"
     const val TAG = EXTRA + "tag"
     /** Approve or deny, from an approval's buttons (COI-3960). The app signs it. */
     const val CHOICE = EXTRA + "choice"
@@ -94,6 +95,7 @@ object PushNotifier {
         launch.putExtra(KIND, message.kind)
         launch.putExtra(DAEMON_ID, message.daemonId)
         launch.putExtra(SESSION, message.session)
+        launch.putExtra(PAGE, message.page)
         launch.putExtra(TAG, message.tag)
         if (choice != null) launch.putExtra(CHOICE, choice)
         return PendingIntent.getActivity(

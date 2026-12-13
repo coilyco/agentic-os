@@ -173,3 +173,21 @@ describe("tapping a notification", () => {
     expect(worker.opened).toEqual([SCOPE]);
   });
 });
+
+describe("a page's push", () => {
+  const page = "pg_abcdefghijklmnopqrst";
+
+  it("keeps its page on the notification, and a tap opens it", async () => {
+    const worker = boot();
+    await worker.push({ kind: "notify", session: "s1", title: "Grading", body: "b", tag: `treehouse-page-${page}`, page });
+    expect(worker.shown[0]!.options.data).toEqual({ session: "s1", page });
+    await worker.tap(worker.shown[0]!.options.data);
+    expect(worker.opened).toEqual([`${SCOPE}?page=${page}`]);
+  });
+
+  it("tells an open window to show it", async () => {
+    const open = windowOf();
+    await boot([open]).tap({ session: "s1", page });
+    expect(open.postMessage).toHaveBeenCalledWith({ type: "aterm-open-page", page });
+  });
+});

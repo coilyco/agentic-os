@@ -45,6 +45,8 @@ type pageItem struct {
 	Bytes   int64  `json:"bytes"`
 	Created string `json:"created"`
 	Updated string `json:"updated"`
+	// URL opens the page in the deployment's client, empty when it names none.
+	URL string `json:"url,omitempty"`
 }
 
 type pageFile struct {
@@ -323,7 +325,24 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 		return err
 	}
 	d.logf("%s published page %s, %d files", s.name, item.Page, item.Files)
+	item = d.linked(item)
+	// A new page only, so a seat that keeps replacing one never pings again. COI-4648
+	if message.PageID == "" && d.mayPing(s.role) {
+		d.pingPage(s, message.Title, item.Page)
+	}
 	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item})
+}
+
+// linked gives a page the address that opens it, when this deployment names a client.
+func (d *daemon) linked(item pageItem) pageItem {
+	if d.pageLink != nil {
+		link := *d.pageLink
+		query := link.Query()
+		query.Set("page", item.Page)
+		link.RawQuery = query.Encode()
+		item.URL = link.String()
+	}
+	return item
 }
 
 var pageIDPattern = regexp.MustCompile(`^pg_[a-z2-7]{20}$`)
@@ -344,6 +363,9 @@ func (d *daemon) pageCall(cl *client, message frame) error {
 		}
 		if pages == nil {
 			pages = []pageItem{}
+		}
+		for index := range pages {
+			pages[index] = d.linked(pages[index])
 		}
 		return cl.c.write(frame{Type: "page_listed", ID: message.ID, Pages: pages})
 	}

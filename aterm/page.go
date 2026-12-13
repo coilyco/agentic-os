@@ -34,7 +34,7 @@ func newPageCommand() *cli.Command {
 					if err != nil {
 						return err
 					}
-					_, err = fmt.Fprintf(cmd.Root().Writer, "published %s, %d files, %d bytes\n", reply.Page.Page, reply.Page.Files, reply.Page.Bytes)
+					_, err = fmt.Fprintln(cmd.Root().Writer, publishedLine(*reply.Page))
 					return err
 				},
 			},
@@ -171,6 +171,14 @@ func pageStoreCall(request frame) (frame, error) {
 }
 
 // pageCall sends one page request as the seat the token names.
+func publishedLine(page pageItem) string {
+	line := fmt.Sprintf("published %s, %d files, %d bytes", page.Page, page.Files, page.Bytes)
+	if page.URL != "" {
+		line += "\n" + page.URL
+	}
+	return line
+}
+
 func pageCall(request frame) (frame, error) {
 	return seatCall(request, pagesFeature, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
 		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")))

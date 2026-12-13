@@ -11,6 +11,8 @@ data class PushMessage(
     val quiet: Boolean,
     // An enrollment or approval may be a key the owner did not add: shown in front too.
     val alarm: Boolean,
+    // The Treehouse page a tap opens, in place of the seat (COI-4648).
+    val page: String? = null,
 ) {
     companion object {
         // A seat kind names its seat. `reachable` names only the machine.
@@ -34,6 +36,7 @@ data class PushMessage(
                 body = data["body"].orEmpty(),
                 quiet = kind == "done",
                 alarm = kind in ALARM_KINDS,
+                page = data["page"]?.takeIf { it.isNotBlank() },
             )
         }
     }

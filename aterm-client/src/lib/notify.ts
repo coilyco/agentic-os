@@ -19,10 +19,12 @@ export class SeenIds {
 /** Whether the page shows its own notification. A page the person is looking at, on the
  * seat that pinged, has the chime and needs no pop-up over its own screen. */
 export function wantsDesktopNotice(seen: { focused: boolean; openSeat: string | null }, note: Notify): boolean {
-  return !(seen.focused && seen.openSeat === note.session);
+  // A page is not on screen just because its seat is.
+  return !(seen.focused && seen.openSeat === note.session && !note.page);
 }
 
 /** The notification's words: the seat's title and body, one tag per seat. */
-export function noticeFor(note: Notify): { title: string; options: { body: string; tag: string; silent: boolean; data: { session: string } } } {
-  return { title: note.title, options: { body: note.body, tag: `aterm-${note.session}`, silent: true, data: { session: note.session } } };
+export function noticeFor(note: Notify): { title: string; options: { body: string; tag: string; silent: boolean; data: { session: string; page?: string } } } {
+  const tag = note.page ? `treehouse-page-${note.page}` : `aterm-${note.session}`;
+  return { title: note.title, options: { body: note.body, tag, silent: true, data: { session: note.session, ...(note.page ? { page: note.page } : {}) } } };
 }

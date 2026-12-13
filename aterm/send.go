@@ -130,6 +130,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars("ATERM_TREEHOUSE_PAGES"),
 			},
 			&cli.StringFlag{
+				Name:    "treehouse-page-link",
+				Usage:   "https address of the client that opens a page, which a seat gets back with ?page=<id> added, empty for none",
+				Sources: cli.EnvVars("ATERM_TREEHOUSE_PAGE_LINK"),
+			},
+			&cli.StringFlag{
 				Name:    "treehouse-provision-secret-file",
 				Usage:   "file holding the secret that lets this daemon claim its Treehouse certificate with no code typed, for a target Treehouse starts itself. Needs the three flags above",
 				Sources: cli.EnvVars("ATERM_TREEHOUSE_PROVISION_SECRET_FILE"),
@@ -236,6 +241,7 @@ func newDaemonCommand() *cli.Command {
 					Accounts:    cmd.String("treehouse-accounts"),
 					Dir:         cmd.String("treehouse-dir"),
 					Pages:       cmd.String("treehouse-pages"),
+					PageLink:    cmd.String("treehouse-page-link"),
 					RemoteSeats: cmd.StringSlice("treehouse-remote-seats"),
 					ConfigDir:   cmd.String("treehouse-config-dir"),
 

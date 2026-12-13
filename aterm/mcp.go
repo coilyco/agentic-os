@@ -49,7 +49,7 @@ type mcpBackend struct {
 	pageStore func(frame) (frame, error)
 	ask       func(choiceAsk) (choiceAnswer, error)
 	inbox     func(all bool) ([]inboxMessage, error)
-	notify    func(title, body string) (notifyResult, error)
+	notify    func(title, body, page string) (notifyResult, error)
 }
 
 var liveBackend = mcpBackend{
@@ -142,6 +142,7 @@ type addArtifactInput struct {
 type notifyKaiInput struct {
 	Title string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
 	Body  string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
+	Page  string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
 }
 
 type showMediaInput struct {
@@ -257,10 +258,11 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Ping Kai on her Treehouse client: a chime and a desktop notification, and a push on her phone " +
 			"when the app is closed. Only a coordinator seat may call it, and any other is refused. Use it " +
 			"for a real decision or a result that needs her, never for routine status, progress, or a step " +
-			"that finished. One per ten seconds per seat. Tapping it opens your seat. Give a `title` of at " +
+			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
+			"which is how another seat's page reaches the owner. Your own new page pings by itself. Give a `title` of at " +
 			"most 60 characters and a `body` of at most 140. Returns the notify id and how many clients were offered it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
-		result, err := backend.notify(input.Title, input.Body)
+		result, err := backend.notify(input.Title, input.Body, input.Page)
 		if err != nil {
 			return textResult(err.Error(), true)
 		}
@@ -482,13 +484,14 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"index.html and its assets (html, css, js, json, svg, png, jpg, webp, gif, woff2, txt), under your working " +
 			"directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
 			"its own files and common CDN hosts, and cannot call any API. Pass `page` to replace a page you published " +
-			"and keep its id. A file holding a session token is refused. Returns the page id.",
+			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
+			"it when this host names a client. A coordinator seat's new page pings the owner by itself.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.publishPage(input.Title, input.Path, input.Page)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("published %s, %d files, %d bytes", reply.Page.Page, reply.Page.Files, reply.Page.Bytes), false)
+		return textResult(publishedLine(*reply.Page), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

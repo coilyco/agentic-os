@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -103,6 +104,8 @@ type daemon struct {
 	feedbackDir string
 	// pages publishes to the Treehouse pages host, nil when none is configured.
 	pages *pagesClient
+	// pageLink is the client address a page's URL is built on, nil for none.
+	pageLink *url.URL
 	// treehouse is the broker link once the daemon holds a Treehouse certificate, which
 	// host_name reissues through. A provisioned daemon sets it late, from a goroutine.
 	treehouse atomic.Pointer[brokerLink]

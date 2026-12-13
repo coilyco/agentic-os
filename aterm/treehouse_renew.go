@@ -202,7 +202,8 @@ func (s *brokerSession) renewLoop(ctx context.Context) {
 // emit tells the broker a seat is waiting. With no link up the event is dropped, and the
 // broker's reachable push covers the return.
 func (l *brokerLink) emit(e waitEvent) {
-	msg := brokerMsg{Type: "treehouse.reg.event.v1", Kind: e.Kind, SessionName: e.Session, Role: e.Role, Identity: e.Identity}
+	msg := brokerMsg{Type: "treehouse.reg.event.v1", Kind: e.Kind, SessionName: e.Session, Role: e.Role, Identity: e.Identity,
+		Title: e.Title, Body: e.Body, Page: e.Page}
 	// The question leaves the daemon only for an ask, and only when the owner turned it on.
 	// The setting is read here, per event, so a change applies to the next one.
 	if e.Kind == "ask" && l.settings != nil && l.settings.Bool(l.identity.Owner, settingPushQuestionText, false) {
@@ -216,6 +217,11 @@ func (l *brokerLink) emit(e waitEvent) {
 	s := l.cur
 	l.mu.Unlock()
 	if s == nil {
+		return
+	}
+	// A broker that does not read notify would end the link on it.
+	if e.Kind == "notify" && !s.notifyKind {
+		l.d.logf("no phone push for a notify: the Treehouse broker does not read it")
 		return
 	}
 	go func() {

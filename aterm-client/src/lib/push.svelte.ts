@@ -1,10 +1,11 @@
-import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openSeat, placeNow, selectHost } from "./app.svelte";
+import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openSeat, placeNow, refreshHostedPages, selectHost } from "./app.svelte";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
 import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
-import { askedBefore, askPermission, listenForTaps, nativeCore, permissionOf, rememberAsked, showNative } from "./native-notify";
+import { askedBefore, askPermission, listenForTaps, nativeCore, permissionOf, rememberAsked, showNative, type Tapped } from "./native-notify";
 import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
+import { dropPage, keepPage, keptPage, pageFromLocation } from "./page-link";
 import type { Notify } from "./protocol";
 import { disablePush, enablePush, liveBrowser, loadPushHosts, lockedMessage, PushError, pushIsOn, pushUnavailable, resolveSeat, seatFromLocation, storePushHosts, type PendingSeat } from "./push";
 import { needsPasskey } from "./typing";
@@ -78,6 +79,22 @@ export function openSeatFromNotification(session: string): void {
   settleSeat();
 }
 
+/** A tap or the address names a page, which opens once the account can read it. */
+export function openPageFromNotification(page: string): void {
+  keepPage(page);
+  settlePage();
+}
+
+/** Run on a sign-in change. The list is read first, so the reader has the title. */
+export function settlePage(): void {
+  const page = keptPage();
+  if (!page || app.accounts.status !== "signed-in" || !app.hostedPages.configured) return;
+  dropPage();
+  void refreshHostedPages().then(() => openHostedPage(page));
+}
+
+const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
+
 /** Run when the attached host or its sessions change. */
 export function settleSeat(): void {
   const result = resolveSeat(
@@ -94,9 +111,10 @@ export function settleSeat(): void {
 /** Takes the seat a tapped notification launched with out of the address. */
 export function takeLaunchSeat(): void {
   const seat = seatFromLocation(location.search);
-  if (!seat) return;
-  history.replaceState(null, "", location.pathname + location.hash);
-  openSeatFromNotification(seat);
+  const page = pageFromLocation(location.search);
+  if (seat || page) history.replaceState(null, "", location.pathname + location.hash);
+  if (page) openPageFromNotification(page);
+  else if (seat) openSeatFromNotification(seat);
 }
 
 const seenNotes = new SeenIds();
@@ -118,7 +136,7 @@ export async function askNativeOnce(): Promise<void> {
 /** In the app, a tap on a notification opens the seat it names. Returns how to stop. */
 export async function listenForNativeTaps(): Promise<() => void> {
   const core = nativeCore();
-  return core ? listenForTaps(core, openSeatFromNotification) : () => {};
+  return core ? listenForTaps(core, openTapped) : () => {};
 }
 
 /** A coordinator ping: the chime if Sound is on, and a notice if the browser allows.
@@ -145,7 +163,7 @@ export async function handleNotify(note: Notify): Promise<void> {
     const shown = new Notification(title, options);
     shown.onclick = () => {
       window.focus();
-      openSeatFromNotification(note.session);
+      openTapped(note);
     };
   } catch {
     // A refused notice leaves the chime, which already played.
@@ -205,6 +223,12 @@ export function openPushTap(tap: PushTap): void {
 export function settlePushTap(): void {
   const tap = pendingTap;
   const host = tap ? brokeredHostOf(tap.daemonId) : undefined;
+  // A page belongs to the account, so it waits for no machine.
+  if (tap?.page) {
+    pendingTap = null;
+    openPageFromNotification(tap.page);
+    return;
+  }
   if (!tap || !host) return;
   pendingTap = null;
   if (app.attachedHostId !== host.id) {

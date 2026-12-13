@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -22,6 +23,8 @@ type notifyEvent struct {
 	Title    string `json:"title"`
 	Body     string `json:"body"`
 	At       string `json:"at"`
+	// Page is the Treehouse page a tap opens, in place of the seat.
+	Page string `json:"page,omitempty"`
 }
 
 // notify answers a coordinator seat's ping for Kai. The token names the seat, and the
@@ -47,21 +50,42 @@ func (d *daemon) notify(cl *client, message frame) error {
 	if title == "" || body == "" {
 		return withReason(reasonBadText, withExit(exitUsage, errors.New("notify needs a title and a body with text in them")))
 	}
-	now := time.Now()
-	if !d.reserveNotify(sender.name, now) {
+	if message.PageID != "" && !pageIDPattern.MatchString(message.PageID) {
+		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
+	}
+	if !d.reserveNotify(sender.name, time.Now()) {
 		return withReason(reasonTooSoon, withExit(exitUsage, errors.New("this seat notified a moment ago, so try again after ten seconds")))
 	}
+	event, delivered := d.ping(sender, title, body, message.PageID)
+	return cl.c.write(frame{Type: "notified", ID: message.ID, NotifyID: event.ID, Session: event.Session, Delivered: delivered})
+}
+
+// ping puts a coordinator seat's words in front of the person: attached clients, then
+// pushes. page is the Treehouse page a tap opens, empty for the seat.
+func (d *daemon) ping(sender *ptySession, title, body, page string) (notifyEvent, int) {
 	event := notifyEvent{
 		ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
-		Title: title, Body: body, At: now.UTC().Format(time.RFC3339),
+		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,
 	}
 	delivered := d.subscriberCount()
 	d.broadcast(frame{Type: "notify", Notify: &event})
+	tag := "aterm-" + event.Session
+	if page != "" {
+		tag = "treehouse-page-" + page
+	}
 	d.users.NotifyPush(pushPayload{
 		Kind: "notify", Session: event.Session, Role: event.Role, Identity: event.Identity,
-		Title: title, Body: body, Tag: "aterm-" + event.Session,
+		Title: title, Body: body, Tag: tag, Page: page,
 	})
-	return cl.c.write(frame{Type: "notified", ID: message.ID, NotifyID: event.ID, Session: event.Session, Delivered: delivered})
+	return event, delivered
+}
+
+// pingPage says a coordinator seat published a page. It has its own slot, so a notify
+// right after is not refused for it.
+func (d *daemon) pingPage(s *ptySession, title, page string) {
+	if d.reserveNotify("page:"+s.name, time.Now()) {
+		d.ping(s, cleanLine(title, maxNotifyTitle), cleanLine(cmp.Or(s.identity, s.name)+" published a page.", maxNotifyBody), page)
+	}
 }
 
 // coordinatorRole is whether the roster marks slug as one whose seats start pinned.

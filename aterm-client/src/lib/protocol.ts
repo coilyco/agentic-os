@@ -194,6 +194,8 @@ export interface Notify {
   title: string;
   body: string;
   at: number;
+  /** The Treehouse page a tap opens, in place of the seat. */
+  page?: string;
 }
 
 export type HostEvent =
