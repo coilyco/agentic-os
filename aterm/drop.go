@@ -20,14 +20,14 @@ func newDropCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "discard a session's undelivered messages, for the operator and the director",
 		ArgsUsage:     "<role|identity|seat|session>",
-		Description: "Targets resolve as `treehouse close`'s do. Every message not yet being typed fails,\n" +
-			"and its sender is told who dropped it. It stays in the target's inbox. `treehouse close`\n" +
+		Description: "Targets resolve as `treectl close`'s do. Every message not yet being typed fails,\n" +
+			"and its sender is told who dropped it. It stays in the target's inbox. `treectl close`\n" +
 			"refuses a session holding one, so this is the way out of a hold that will not clear.\n" +
 			"Only the director role or the operator's client may ask, and only the operator's\n" +
 			"client drops what the operator composed.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse drop needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treectl drop needs one target. `treectl agents` lists them"))
 			}
 			name, dropped, err := dropTarget(cmd.Args().First())
 			if err != nil {

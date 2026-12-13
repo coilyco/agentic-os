@@ -112,11 +112,14 @@ func stableBinary() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if onPath, err := exec.LookPath(filepath.Base(self)); err == nil {
-		a, errA := filepath.EvalSymlinks(onPath)
-		b, errB := filepath.EvalSymlinks(self)
-		if errA == nil && errB == nil && a == b {
-			return onPath, nil
+	// treectl first, so a plist never names an alias that will stop working.
+	for _, name := range []string{commandName, filepath.Base(self)} {
+		if onPath, err := exec.LookPath(name); err == nil {
+			a, errA := filepath.EvalSymlinks(onPath)
+			b, errB := filepath.EvalSymlinks(self)
+			if errA == nil && errB == nil && a == b {
+				return onPath, nil
+			}
 		}
 	}
 	return self, nil

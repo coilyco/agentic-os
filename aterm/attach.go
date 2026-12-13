@@ -13,7 +13,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// detachKey is Ctrl-], telnet's escape, and only `treehouse attach` reads it. A
+// detachKey is Ctrl-], telnet's escape, and only `treectl attach` reads it. A
 // session window closing is its detach.
 const detachKey = 0x1d
 
@@ -202,7 +202,7 @@ func newAttachCommand() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			name := cmd.Args().First()
 			if name == "" {
-				return withExit(exitUsage, fmt.Errorf("name a session. `treehouse agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("name a session. `treectl agents` lists them"))
 			}
 			if !term.IsTerminal(os.Stdin.Fd()) {
 				return withExit(exitUsage, fmt.Errorf("attach needs a terminal on stdin"))

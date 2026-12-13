@@ -18,7 +18,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// replyView is a seat's latest reply as its harness wrote it down. `treehouse status`
+// replyView is a seat's latest reply as its harness wrote it down. `treectl status`
 // shows only the visible rows, so a long reply that scrolled off is read here.
 type replyView struct {
 	Session string `json:"session"`
@@ -285,7 +285,7 @@ func findRecorded(entries []ledgerEntry, target string) (ledgerEntry, error) {
 	if byRole != nil {
 		return *byRole, nil
 	}
-	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `treehouse agents` lists the live ones", target))
+	return ledgerEntry{}, withExit(exitOffRoster, fmt.Errorf("no recorded session answers to %q. `treectl agents` lists the live ones", target))
 }
 
 func newReplyCommand() *cli.Command {
@@ -294,14 +294,14 @@ func newReplyCommand() *cli.Command {
 		Usage:     "print a seat's latest reply in full, from its harness's transcript",
 		ArgsUsage: "<session or role>",
 		Description: "Reads the transcript the seat's harness keeps (claude, codex, opencode), so a reply\n" +
-			"longer than the screen comes back whole where `treehouse status` shows only visible rows. With\n" +
+			"longer than the screen comes back whole where `treectl status` shows only visible rows. With\n" +
 			"no transcript found it prints the visible screen and says so. It never types into the\n" +
 			"session. A turn still running prints the text so far and says so.",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, the reply object"}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			target := strings.TrimSpace(cmd.Args().First())
 			if target == "" {
-				return withExit(exitUsage, errors.New("treehouse reply needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, errors.New("treectl reply needs one target. `treectl agents` lists them"))
 			}
 			recorded := readLedger(ledgerDir())
 			entry, err := findRecorded(recorded, target)

@@ -27,7 +27,7 @@ func newStageCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() == 0 {
-				return withExit(exitUsage, fmt.Errorf("treehouse stage needs a command: treehouse stage --note \"why\" -- <command>"))
+				return withExit(exitUsage, fmt.Errorf("treectl stage needs a command: treectl stage --note \"why\" -- <command>"))
 			}
 			result, err := stageCommand(joinStaged(cmd.Args().Slice()), cmd.String("note"))
 			if err != nil {
@@ -75,7 +75,7 @@ type stageResult struct {
 func stageCommand(command, note string) (stageResult, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return stageResult{}, withExit(exitUsage, fmt.Errorf("treehouse stage speaks for a session treehouse launched, "+
+		return stageResult{}, withExit(exitUsage, fmt.Errorf("treectl stage speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)

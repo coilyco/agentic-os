@@ -112,7 +112,7 @@ func (s *passkeyStore) addDeviceKey(key deviceKey) error {
 		}
 	}
 	if len(s.user.DeviceKeys) >= maxDeviceKeys {
-		return fmt.Errorf("%d device keys are enrolled, run `treehouse passkey revoke` to forget them", maxDeviceKeys)
+		return fmt.Errorf("%d device keys are enrolled, run `treectl passkey revoke` to forget them", maxDeviceKeys)
 	}
 	s.user.DeviceKeys = append(s.user.DeviceKeys, key)
 	return s.save()
@@ -133,7 +133,7 @@ func (u *localUsers) deviceKeyFrames(cl *client, message frame) error {
 		return u.openDeviceCeremony(cl, message, "enroll", "", "device_enroll_challenge")
 	case "device_assert_begin":
 		if _, ok := store.findDeviceKey(message.KeyID); !ok {
-			return withReason(reasonDeviceKeyGone, errors.New("this phone's key is not enrolled here, run `treehouse passkey enroll` for a new code"))
+			return withReason(reasonDeviceKeyGone, errors.New("this phone's key is not enrolled here, run `treectl passkey enroll` for a new code"))
 		}
 		return u.openDeviceCeremony(cl, message, "assert", message.KeyID, "device_assert_challenge")
 	}

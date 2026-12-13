@@ -16,7 +16,7 @@ func newClearCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "start a live session over by typing its harness's clear command, for the operator and the director",
 		ArgsUsage:     "<role|identity|seat|session>",
-		Description: "Targets resolve as `treehouse close`'s do. The command is typed unstamped, so it lands as\n" +
+		Description: "Targets resolve as `treectl close`'s do. The command is typed unstamped, so it lands as\n" +
 			"input rather than text. It refuses an idle session's opposite: one on a prompt always,\n" +
 			"one holding the operator's draft or their recent typing always, and one busy or with undelivered\n" +
 			"messages unless --force. It never\n" +
@@ -26,7 +26,7 @@ func newClearCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse clear needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treectl clear needs one target. `treectl agents` lists them"))
 			}
 			name, command, err := clearTarget(cmd.Args().First(), cmd.Bool("force"))
 			if err != nil {

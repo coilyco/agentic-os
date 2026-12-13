@@ -201,7 +201,7 @@ func classify(seat string, lines []string, ready bool, quiet time.Duration) stri
 	return stateOf(detectScreen(seat, lines, ready, quiet), ready)
 }
 
-// sessionStatus is the read-only answer to `treehouse status`: what the session is
+// sessionStatus is the read-only answer to `treectl status`: what the session is
 // doing and what its screen shows, without typing into it or focusing a window.
 type sessionStatus struct {
 	Name  string `json:"name"`

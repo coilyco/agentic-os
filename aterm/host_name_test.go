@@ -89,7 +89,7 @@ func runHostName(t *testing.T, args ...string) (string, error) {
 func TestAtermHostNameSaysWhenTheDaemonIsNotEnrolled(t *testing.T) {
 	t.Setenv(stateDirEnv, filepath.Join(t.TempDir(), "sessions"))
 	testDaemon(t)
-	if _, err := runHostName(t); err == nil || !strings.Contains(err.Error(), "treehouse treehouse enroll") {
+	if _, err := runHostName(t); err == nil || !strings.Contains(err.Error(), "treectl treehouse enroll") {
 		t.Fatalf("an unenrolled daemon says how to enroll: %v", err)
 	}
 	if _, err := runHostName(t, "two\nlines"); err == nil || !strings.Contains(err.Error(), "control characters") {

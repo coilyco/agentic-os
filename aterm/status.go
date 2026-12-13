@@ -18,7 +18,7 @@ func newStatusCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "read a live session's state and screen without typing into it",
 		ArgsUsage:     "<role|identity|seat|session>",
-		Description: "Targets resolve as `treehouse close`'s do. It reports whether the session sits on a\n" +
+		Description: "Targets resolve as `treectl close`'s do. It reports whether the session sits on a\n" +
 			"permission or choice prompt (with the text), how long since it wrote and since\n" +
 			"anyone typed, whether the operator has a draft, and the last rows of the screen. It is\n" +
 			"read-only: it never types and never focuses a window.",
@@ -28,7 +28,7 @@ func newStatusCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse status needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treectl status needs one target. `treectl agents` lists them"))
 			}
 			status, err := sessionStatusOf(cmd.Args().First(), cmd.Int("lines"))
 			if err != nil {

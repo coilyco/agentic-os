@@ -25,7 +25,7 @@ const (
 	shimDirName       = "shims"
 )
 
-// shimNames are the commands a seat runs to open a page. Each execs `treehouse open`.
+// shimNames are the commands a seat runs to open a page. Each execs `treectl open`.
 var shimNames = []string{"open", "xdg-open"}
 
 // checkOpenURL admits what a person would open, as browser_navigate does. The
@@ -54,12 +54,12 @@ func (s *ptySession) allowOpen(now time.Time) bool {
 }
 
 // openURL is a seat's request, judged by its token like `send`. It answers how many
-// subscribers took the address, so `treehouse open` falls back when none did.
+// subscribers took the address, so `treectl open` falls back when none did.
 func (d *daemon) openURL(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
 		return withExit(exitUsage, errors.New(
-			"treehouse open speaks for a session treehouse launched, and this token names no live one"))
+			"treectl open speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := checkOpenURL(message.URL); err != nil {
 		return err
@@ -115,13 +115,13 @@ func (d *daemon) pushOpen(message frame) int {
 	return taken
 }
 
-// writeShims puts an `open` and `xdg-open` in dir that run `treehouse open`.
+// writeShims puts an `open` and `xdg-open` in dir that run `treectl open`.
 // Each daemon start rewrites them atomically, so an upgrade replaces the old path.
 func writeShims(dir, executable string) error {
 	if err := ensureSocketDir(dir); err != nil {
 		return err
 	}
-	script := "#!/bin/sh\nexec '" + strings.ReplaceAll(executable, "'", `'\''`) + "' open \"$@\"\n"
+	script := "#!/bin/sh\nexport " + selfCallEnv + "=1\nexec '" + strings.ReplaceAll(executable, "'", `'\''`) + "' open \"$@\"\n"
 	for _, name := range shimNames {
 		temporary := filepath.Join(dir, "."+name+".tmp")
 		if err := os.WriteFile(temporary, []byte(script), 0o700); err != nil {
@@ -164,7 +164,7 @@ func (d *daemon) withDaemonSocket(environ []string) []string {
 }
 
 // withOpenShims sets BROWSER and leads PATH with the shims, so a seat's page-opening
-// runs `treehouse open`. A daemon with no shims leaves the environment alone.
+// runs `treectl open`. A daemon with no shims leaves the environment alone.
 func (d *daemon) withOpenShims(environ []string) []string {
 	if d.shimDir == "" {
 		return environ

@@ -174,7 +174,7 @@ func (d *daemon) closeTerminal(cl *client, message frame, s *ptySession) error {
 }
 
 // forgetTerminal drops an ended shell. It leaves no ledger record, since there
-// is nothing for `treehouse resume` to resume.
+// is nothing for `treectl resume` to resume.
 func (d *daemon) forgetTerminal(s *ptySession) {
 	by := s.endReason()
 	d.mu.Lock()

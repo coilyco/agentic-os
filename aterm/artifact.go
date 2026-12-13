@@ -47,7 +47,7 @@ func newArtifactCommand() *cli.Command {
 				Flags:     []cli.Flag{&cli.BoolFlag{Name: "off", Usage: "no longer waiting"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("treehouse artifact waiting needs one address or id"))
+						return withExit(exitUsage, fmt.Errorf("treectl artifact waiting needs one address or id"))
 					}
 					waiting := !cmd.Bool("off")
 					if _, err := artifactCall(frame{Type: "artifact_waiting", ArtifactID: cmd.Args().First(), Waiting: &waiting}); err != nil {
@@ -63,7 +63,7 @@ func newArtifactCommand() *cli.Command {
 				ArgsUsage: "<url|id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("treehouse artifact focus needs one address or id"))
+						return withExit(exitUsage, fmt.Errorf("treectl artifact focus needs one address or id"))
 					}
 					reply, err := artifactCall(frame{Type: "artifact_focus", ArtifactID: cmd.Args().First()})
 					if err != nil {
@@ -79,7 +79,7 @@ func newArtifactCommand() *cli.Command {
 				ArgsUsage: "<url|id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("treehouse artifact remove needs one address or id"))
+						return withExit(exitUsage, fmt.Errorf("treectl artifact remove needs one address or id"))
 					}
 					if _, err := artifactCall(frame{Type: "artifact_remove", ArtifactID: cmd.Args().First()}); err != nil {
 						return err
@@ -113,7 +113,7 @@ func describeArtifactFocused(reply frame) string {
 func artifactCall(request frame) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse artifact speaks for a session treehouse launched, "+
+		return frame{}, withExit(exitUsage, fmt.Errorf("treectl artifact speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)

@@ -1,19 +1,23 @@
-# The aterm to treehouse rename
+# The aterm to Treehouse rename
 
-The host command is `treehouse`. It was `aterm`, and Kai renamed it on 2026-11-29 (COI-3950). The phone and Mac app is the Treehouse client, and the host side is the same product reached from a terminal, so there is one name, with no separate host-variant name.
+The command is `treectl`. The product and service are Treehouse. It was `aterm`, then `treehouse` (COI-3950), and Kai chose `treectl` for the command on 2026-12-11 (COI-3338).
 
-## The alias window
+## The aliases
 
-`aterm` keeps working for one release window. The formula installs `bin/treehouse` and links `bin/aterm` to it, so every script, skill and seat that types `aterm` still runs. Run as `aterm`, the binary prints one line on stderr saying it is the old name, and stdout is unchanged, so a caller that parses output keeps working.
+`treehouse` and `aterm` keep working until **2027-01-15**. The formula installs the binary and links `bin/treectl` and `bin/aterm` to it. Run as `aterm`, it prints one line on stderr with the new name and the end date. Stdout is unchanged under every name.
 
-* **On a Mac**, `bin/treehouse` links into the signed `Treehouse.app`, whose executable is now `treehouse`. The bundle identifier `dev.coilyco.treehouse` and the certificate are unchanged, so privacy grants survive.
-* **The launchd agent** runs the binary path it recorded at install, usually `/opt/homebrew/bin/aterm`. That link stays, so the agent keeps starting the daemon on the new build.
-* **Release assets** are `treehouse-<os>-<arch>`, plus a copy of each linux binary as `aterm-<os>-<arch>`, because the deploy repo's seat image fetches that name.
-* **The `ATERM_DAEMON_EXEC` hop** runs `aterm` on the far side, which every image has, and sets `ATERM_EXEC_HOP=1` there so the far side stays quiet about a name the caller never typed.
+Every call under an old name appends one line to `~/.local/state/aterm/alias-calls.log` on that host: time, name, verb, seat, parent command, `argv0` and directory. Arguments are never kept. The end date moves out if the log is not empty the week before it.
+
+The log leaves out calls nobody typed: the binary launching itself (`ATERM_SELF_CALL=1`) and the far side of the `ATERM_DAEMON_EXEC` hop (`ATERM_EXEC_HOP=1`).
+
+* **On a Mac**, the executable inside the signed `Treehouse.app` is still named `treehouse`, and `treectl` links to it. The identifier `dev.coilyco.treehouse` and the certificate are unchanged, so privacy grants survive.
+* **The launchd agent** runs the path it recorded at install, usually `/opt/homebrew/bin/aterm`, so its starts are logged until it is rewritten.
+* **Release assets** are `treehouse-<os>-<arch>`, plus a copy of each linux binary as `aterm-<os>-<arch>` for the deploy repo's seat image.
+* **The exec hop** still runs `aterm` on the far side, which every older image has.
 
 ## What keeps the old name
 
-These are wire contracts or on-disk state that clients, images or running daemons read, so they move only with their own migration.
+These are wire contracts or on-disk state that clients, images or running daemons read. Each moves with a migration that accepts both names until the end date.
 
 * The wire format `aterm.daemon.v1`, the `aterm://` scheme, and the `X-Aterm-Refusal` header.
 * The daemon's log and refusal prefix `aterm daemon:`, which the web client parses, and the `[from aterm daemon]` sender line.
@@ -22,4 +26,4 @@ These are wire contracts or on-disk state that clients, images or running daemon
 
 ## Closing the window
 
-The alias goes once every consumer calls `treehouse`. COI-4022 lists what flips after the doctrine and skill sweep: the deploy image installing `treehouse`, the exec hop's far-side name, the launchd plist path, the `aterm-*` release copies, and the formula link.
+COI-4022 lists what flips before the aliases go: the deploy image, the exec hop's far-side name, the launchd plist path, the `aterm-*` release copies and the formula links.

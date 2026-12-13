@@ -142,7 +142,7 @@ func (d *daemon) hostKindFrame(cl *client, message frame) error {
 			return withExit(exitUsage, fmt.Errorf("no host kind named %q, it is personal, ephemeral or durable", message.HostKind))
 		}
 		if cl.web || cl.remote {
-			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot set the host kind from a browser, use `treehouse host kind`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot set the host kind from a browser, use `treectl host kind`"); err != nil {
 				return err
 			}
 		}
@@ -167,7 +167,7 @@ func newHostCommand() *cli.Command {
 				"the Treehouse broker.",
 			Action: func(_ context.Context, cmd *cli.Command) error {
 				if cmd.Args().Len() > 1 {
-					return withExit(exitUsage, errors.New("treehouse host kind takes one kind or none"))
+					return withExit(exitUsage, errors.New("treectl host kind takes one kind or none"))
 				}
 				request := frame{Type: "host_kind"}
 				if cmd.Args().Len() == 1 {

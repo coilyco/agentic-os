@@ -19,7 +19,7 @@ import (
 // shim that process reaches goes straight to the native one and never loops.
 const nativeOpenEnv = "ATERM_OPEN_NATIVE"
 
-// openDeps are the two things `treehouse open` does, so a test needs neither a
+// openDeps are the two things `treectl open` does, so a test needs neither a
 // daemon nor a browser.
 type openDeps struct {
 	// ask offers an address to the daemon and says how many clients took it.
@@ -39,7 +39,7 @@ func newOpenCommand() *cli.Command {
 		ArgsUsage:       "<url or image>",
 		Description: "One http or https address goes to the clients showing treehouse's browser, labeled with\n" +
 			"the seat that asked. One path or file:// URL to an image (PNG, JPEG, GIF, WebP by its\n" +
-			"bytes) is shown, focused, in the clients showing media, as `treehouse show --focus` does.\n" +
+			"bytes) is shown, focused, in the clients showing media, as `treectl show --focus` does.\n" +
 			"With no such client, or outside a seat, it opens the host's own browser or viewer.\n" +
 			"Any other arguments run the host's opener unchanged.",
 		Action: func(_ context.Context, cmd *cli.Command) error {

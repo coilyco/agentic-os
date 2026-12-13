@@ -18,7 +18,7 @@ func newActivityCommand() *cli.Command {
 		Description: "Run it from inside a seat, at each change of task. The daemon keeps one line per\n" +
 			"session, cut to 57 characters with control characters dropped and line breaks read\n" +
 			"as a space, and pushes it to watchers with the time it was set. It ends with the\n" +
-			"session. `treehouse activity --clear` empties it. Only the session's own token sets it,\n" +
+			"session. `treectl activity --clear` empties it. Only the session's own token sets it,\n" +
 			"so it names no target and nothing on the screen can write it.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "clear", Usage: "remove the line instead of setting one"},
@@ -26,7 +26,7 @@ func newActivityCommand() *cli.Command {
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			text := strings.Join(cmd.Args().Slice(), " ")
 			if cmd.Bool("clear") == (cmd.Args().Len() > 0) {
-				return withExit(exitUsage, fmt.Errorf("treehouse activity needs text to set, or --clear and no text"))
+				return withExit(exitUsage, fmt.Errorf("treectl activity needs text to set, or --clear and no text"))
 			}
 			stored, err := setActivityLine(text)
 			if err != nil {
@@ -47,7 +47,7 @@ func newActivityCommand() *cli.Command {
 func setActivityLine(text string) (string, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return "", withExit(exitUsage, fmt.Errorf("treehouse activity runs inside a seat, and %s is not set here", sessionTokenEnv))
+		return "", withExit(exitUsage, fmt.Errorf("treectl activity runs inside a seat, and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {

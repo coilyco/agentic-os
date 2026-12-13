@@ -290,8 +290,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "read_messages",
-		Description: "Read the messages other sessions sent you with send_message or `treehouse send`, and the " +
-			"delivery receipts from `treehouse daemon` for yours. Each carries its id, `from` (`<role> <identity>`, " +
+		Description: "Read the messages other sessions sent you with send_message or `treectl send`, and the " +
+			"delivery receipts from `aterm daemon` for yours. Each carries its id, `from` (`<role> <identity>`, " +
 			"stamped by the daemon), `text` (the stamped line, typed into your session too unless it is a receipt), " +
 			"and when it was received. Returns the unread ones, oldest first, and " +
 			"marks them read, so a second call returns only what arrived since. `all` also returns the ones " +

@@ -64,7 +64,7 @@ func (d *daemon) compose(cl *client, message frame) error {
 		return withReason(reasonSessionUnknown, fmt.Errorf("no seat is named %q", message.Session))
 	}
 	if !cl.owned[s.name] {
-		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treectl send`"); err != nil {
 			return err
 		}
 	}

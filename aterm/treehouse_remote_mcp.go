@@ -105,7 +105,7 @@ func (r *remoteMCP) answer(ctx context.Context, m brokerMsg) (bool, string) {
 	return false, "Only send_message and session_status are served."
 }
 
-// send queues the message as a stamped peer message, as treehouse send does, and reports
+// send queues the message as a stamped peer message, as treectl send does, and reports
 // where it got to in mcpSendWait.
 func (r *remoteMCP) send(s *ptySession, body string) (bool, string) {
 	if strings.TrimSpace(body) == "" || len(body) > maxSendBody {

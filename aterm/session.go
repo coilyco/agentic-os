@@ -306,7 +306,7 @@ func holdAttached(pump *inputPump, stdout io.Writer, code int, hold bool) int {
 	return code
 }
 
-// childEnviron carries the resolved card for `treehouse card`, and skips
+// childEnviron carries the resolved card for `treectl card`, and skips
 // agent-compose's Enter gate. See docs/aterm-daemon.md.
 func childEnviron(options sessionOptions) []string {
 	environ := append(os.Environ(), noPauseEnv+"=1")
