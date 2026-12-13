@@ -1,20 +1,28 @@
 # Native notifications in the Mac and Android apps
 
-A coordinator's `notify_kai` reaches the page as a `notify` frame ([web-push.md](web-push.md), [seat-state.md](seat-state.md)). In a browser the page raises a `Notification`. The apps have no web notifications, so the shell carries Tauri's official notification plugin (COI-3578).
+A coordinator's `notify_kai` reaches the page as a `notify` frame ([web-push.md](web-push.md), [seat-state.md](seat-state.md)). In a browser the page raises a `Notification`. The apps have no web notifications, so the Android app carries Tauri's official notification plugin (COI-3578) and the Mac app its own commands (COI-3517).
 
-## What it does
+## The Mac app
+
+The official plugin's Mac half posts through `NSUserNotificationCenter`, drops the result, and reports permission as always granted. On macOS 27 nothing showed, and Notification Center held no record of the app. So `src-tauri/src/mac_notify.rs` posts through `UNUserNotificationCenter`, on `objc2-user-notifications` (Jev picked this over the plugin's `preview-macos-un` backend, p=1.0).
+
+* **Commands** - `mac_notification_state`, `mac_notification_ask` and `mac_notification_post`, the app's only IPC commands. The page calls them when the app's user agent says Macintosh.
+* **Asking** - the system's own prompt, once, under the same rule as below. A refused or failed post is logged to stderr and reported to the page.
+* **Click** - the notification's identifier names its seat and page. A click brings the window forward and raises `aterm:notification-tap` on it, and that seat or page opens. A click that launches a quit app opens the app only.
+* **In front** - a banner shows with the app in front too, when the page asked for it. It carries no sound, since the page chimes.
+
+## The page, and Android
 
 * **Shell** - `tauri-plugin-notification` is pinned in `aterm-android/src-tauri/Cargo.toml` and registered in `lib.rs`. `capabilities/default.json` grants only `is-permission-granted`, `request-permission`, `notify`, `get-active`, `register-listener` and `remove-listener`.
 * **Page** - `aterm-client/src/lib/native-notify.ts` reaches the plugin through `window.__TAURI__.core` (`withGlobalTauri`), so no npm package is added. `handleNotify` in `push.svelte.ts` plays the chime, then shows the system notification only while the person is not on that seat and the system allows it.
 * **Asking** - the page asks the system once ever, with `aterm.notifyAsked.v1` marking that it did, because Android reports a first no as never asked and the prompt came back on every launch. It asks only with a host attached, the page on screen, and no composer showing (no seat or launch form open), since the prompt is a system dialog that covers the page and eats taps. A person who said no is not asked again from here, and the chime still plays.
 * **Small icon** - on Android the notification names `ic_stat_treehouse`, a flat white canopy in `aterm-android/src-tauri/icons/android/drawable-*`, which `scripts/aterm-android-icons.sh` writes from the client's canopy and the build copies into `res/` with the launcher icons. Without it the plugin falls back to Android's circled "i" (COI-3613).
-* **Tap** - on Android a tap on a plain notification comes back as the plugin's `actionPerformed` event, but with no notification or extras in it: the plugin never fills `sourceJson` (checked in 2.7.0, 2.8.0 and 2.8.1, and seen on the emulator as `{actionId: "tap"}`). The page therefore gives each seat its own notification id, records what it raised in `aterm.notified.v1`, and on a tap asks the plugin what still shows (`get_active`). The newest raised notification that is gone is the one tapped, and that seat opens. Swiping away a newer notification and then tapping an older one can open the wrong seat. On macOS the plugin delivers no click to the page, so a click only brings the app forward.
+* **Tap** - on Android a tap on a plain notification comes back as the plugin's `actionPerformed` event, but with no notification or extras in it: the plugin never fills `sourceJson` (checked in 2.7.0, 2.8.0 and 2.8.1, and seen on the emulator as `{actionId: "tap"}`). The page therefore gives each seat its own notification id, records what it raised in `aterm.notified.v1`, and on a tap asks the plugin what still shows (`get_active`). The newest raised notification that is gone is the one tapped, and that seat opens. Swiping away a newer notification and then tapping an older one can open the wrong seat.
 
 ## Not verified
 
-* The Mac app, which needs a Mac run. Its ad-hoc signature also resets macOS privacy grants (COI-3477).
+* The Mac app showing a banner, and a click opening its seat. The commands compile and their parsing is tested, and nothing has posted on a real desktop. An ad-hoc build resets macOS privacy grants (COI-3477).
 * A phone. The Android check is on the emulator rig, with `POST_NOTIFICATIONS` granted through the prompt.
-* A brokered phone shows the broker's wording (COI-3557).
 
 ## Supply chain
 

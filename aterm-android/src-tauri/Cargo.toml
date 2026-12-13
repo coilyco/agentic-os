@@ -16,7 +16,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.7.1", features = [] }
 
 # The page talks to the daemon over its own websocket, so the plugins are the device key,
-# dictation, the share target, saving a file, the system browser and push, and no app IPC commands exist. See .agents/skills/tooling-aterm-client/references/android.md.
+# dictation, the share target, saving a file, the system browser and push. The Mac's notification
+# commands (references/native-notify.md) are the only app IPC commands. See .agents/skills/tooling-aterm-client/references/android.md.
 [dependencies]
 tauri = { version = "=2.12.1", features = [] }
 tauri-plugin-devicekey = { path = "../plugins/tauri-plugin-devicekey" }
@@ -43,6 +44,11 @@ serde_json = "1"
 # expose (COI-3911). The same version and features wry already builds.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "objc2-app-kit", "WKWebView"] }
+# The Mac's notifications (COI-3517), on the objc2 versions the tree already builds.
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSError", "NSObject", "NSString"] }
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 
 [profile.release]
 codegen-units = 1

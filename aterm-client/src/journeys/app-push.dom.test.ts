@@ -23,7 +23,7 @@ function plugin(register: { code: string } | null = null): void {
   scope.__TAURI__ = {
     core: {
       invoke: async (command: string) => {
-        if (command === "plugin:notification|is_permission_granted") return true;
+        if (command === "plugin:notification|is_permission_granted" || command === "mac_notification_state") return true;
         if (command === "plugin:push|register") {
           if (register) throw { code: register.code, message: "refused" };
           made = TOKEN;

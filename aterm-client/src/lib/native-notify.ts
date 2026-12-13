@@ -16,10 +16,14 @@ export function nativeCore(scope: object = globalThis): Core | null {
 
 export type Permission = "granted" | "denied" | "ask";
 
+/** True in the Mac app, which has its own notification commands: the plugin's Mac half
+ * posts through an API macOS drops without a word (COI-3517). */
+export const onMacApp = (): boolean => typeof navigator !== "undefined" && /Macintosh/i.test(navigator.userAgent);
+
 /** What the system says now. Null means never asked. A failed call reads as denied. */
-export async function permissionOf(core: Core): Promise<Permission> {
+export async function permissionOf(core: Core, mac = onMacApp()): Promise<Permission> {
   try {
-    const granted = await core.invoke("plugin:notification|is_permission_granted");
+    const granted = await core.invoke(mac ? "mac_notification_state" : "plugin:notification|is_permission_granted");
     return granted === true ? "granted" : granted === false ? "denied" : "ask";
   } catch {
     return "denied";
@@ -27,8 +31,9 @@ export async function permissionOf(core: Core): Promise<Permission> {
 }
 
 /** Shows the system's own prompt. True only when the person allowed it. */
-export async function askPermission(core: Core): Promise<boolean> {
+export async function askPermission(core: Core, mac = onMacApp()): Promise<boolean> {
   try {
+    if (mac) return (await core.invoke("mac_notification_ask")) === true;
     return (await core.invoke("plugin:notification|request_permission")) === "granted";
   } catch {
     return false;
@@ -143,8 +148,13 @@ async function activeIds(core: Core): Promise<Set<number> | null> {
   }
 }
 
-export async function showNative(core: Core, note: Notify, now = Date.now()): Promise<boolean> {
+export async function showNative(core: Core, note: Notify, now = Date.now(), mac = onMacApp()): Promise<boolean> {
   try {
+    if (mac) {
+      // A tap on the Mac carries its seat, so nothing is noted for later.
+      await core.invoke("mac_notification_post", { title: note.title, body: note.body, session: note.session, page: note.page ?? null });
+      return true;
+    }
     await core.invoke("plugin:notification|notify", nativeNotice(note));
   } catch {
     return false;
@@ -175,8 +185,19 @@ export async function seatOfTap(core: Core, payload: unknown, now = Date.now()):
   return tappedAs(found.session, found.page);
 }
 
+/** The Mac app raises this on its own window when a notification is clicked. */
+export const MAC_TAP_EVENT = "aterm:notification-tap";
+
 /** Calls `open` with the seat of each tapped notification. Returns how to stop. */
-export async function listenForTaps(core: Core, open: (tapped: Tapped) => void): Promise<() => void> {
+export async function listenForTaps(core: Core, open: (tapped: Tapped) => void, mac = onMacApp()): Promise<() => void> {
+  if (mac) {
+    const heard = (event: Event): void => {
+      const tapped = tappedSeat({ notification: { extra: (event as CustomEvent).detail } });
+      if (tapped) open(tapped);
+    };
+    window.addEventListener(MAC_TAP_EVENT, heard);
+    return () => window.removeEventListener(MAC_TAP_EVENT, heard);
+  }
   if (!core.addPluginListener) return () => {};
   try {
     const listener = await core.addPluginListener("notification", "actionPerformed", (payload) => {
