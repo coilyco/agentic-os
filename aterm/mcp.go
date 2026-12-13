@@ -42,7 +42,7 @@ type mcpBackend struct {
 	showMedia   func(path, title string, focus bool) (frame, error)
 	focusMedia  func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
-	publishPage func(title, path, page string) (frame, error)
+	publishPage func(title, path, html, page string) (frame, error)
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, page string, waiting, standing bool) (frame, error)
@@ -157,7 +157,8 @@ type focusMediaInput struct {
 
 type publishPageInput struct {
 	Title string `json:"title" jsonschema:"the name shown in the page list, one line"`
-	Path  string `json:"path" jsonschema:"an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
+	HTML  string `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
+	Path  string `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
 	Page  string `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
 }
 
@@ -481,14 +482,14 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "publish_page",
 		Description: "Publish a page to the Treehouse pages host, where only the account that owns this host can open it, " +
-			"from any of its clients, while this machine is asleep too. `path` is one .html file or a directory holding " +
-			"index.html and its assets (html, css, js, json, svg, png, jpg, webp, gif, woff2, txt), under your working " +
-			"directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
+			"from any of its clients, while this machine is asleep too. Pass the page as `html`, which needs no file, " +
+			"or as `path`: one .html file or a directory holding index.html and its assets (html, css, js, json, svg, " +
+			"png, jpg, webp, gif, woff2, txt), under your working directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
 			"its own files and common CDN hosts, and cannot call any API. Pass `page` to replace a page you published " +
 			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
 			"it when this host names a client. A coordinator seat's new page pings the owner by itself.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.publishPage(input.Title, input.Path, input.Page)
+		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -50,6 +50,7 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 A seat can also publish a page that Treehouse hosts, so the owner opens it from any client while this machine sleeps (COI-3770). The host is the shared static host in treehouse-servers `docs/pages.md`.
 
 * **Verbs** - `treehouse page publish --title <name> --path <file|dir> [--page <id>]`, `treehouse page list` and `treehouse page remove <id>`. The MCP tools are `publish_page`, `list_pages` and `remove_page`.
+* **Inline** - `publish_page` also takes the page as `html`, at most 2 MiB, so a seat with no way to write a file can publish (COI-4677). Give `html` or `path`, not both. The token check below covers it.
 * **What is sent** - one `.html` file as `index.html`, or a directory holding `index.html` and its assets, read by the daemon from the seat's roots, at most 8 MiB and 64 files. Dot files stay home, a symlink is refused, and a file holding a live session token is refused with `secret_in_page`.
 * **Who sends it** - the daemon, with a publish token accounts mints for its certificate and a fresh proof. The seat never holds a token. The daemon needs `--treehouse-pages <https address>` beside the three broker flags, and without it a request answers `no_pages`.
 * **Who reads it** - only the account that owns the host, through a signed URL that lasts 15 minutes. The page runs sandboxed with `connect-src 'none'`, so it saves no answers yet (COI-3759).

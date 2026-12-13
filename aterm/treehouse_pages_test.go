@@ -171,6 +171,37 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	}
 }
 
+// COI-4677: a seat with no way to write a file sends the page in the call.
+func TestPublishPageTakesAnInlinePage(t *testing.T) {
+	r, pages := pagesRig(t)
+	s, cwd := r.seat("eng-platform-test")
+	reply, err := r.call(s, frame{Type: "page_publish", Title: "Inline", HTML: "<h1>no file</h1>"})
+	if err != nil || reply.Page == nil {
+		t.Fatalf("publish inline: %+v %v", reply, err)
+	}
+	if got := pages.pages[reply.Page.Page]; got["index.html"] != "<h1>no file</h1>" || len(got) != 1 {
+		t.Fatalf("an inline page is sent as index.html: %v", got)
+	}
+
+	file := filepath.Join(cwd, "p.html")
+	if err := os.WriteFile(file, []byte("<p>f</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		request frame
+		reason  string
+	}{
+		"both":      {frame{Type: "page_publish", Title: "T", Path: file, HTML: "<p>i</p>"}, ""},
+		"neither":   {frame{Type: "page_publish", Title: "T"}, ""},
+		"too large": {frame{Type: "page_publish", Title: "T", HTML: strings.Repeat("x", maxInlinePage+1)}, reasonTooLarge},
+		"a token":   {frame{Type: "page_publish", Title: "T", HTML: "<p>" + s.token + "</p>"}, reasonSecretInPage},
+	} {
+		if reply, err := r.call(s, c.request); err == nil || reply.Reason != c.reason {
+			t.Fatalf("%s: %+v %v", name, reply, err)
+		}
+	}
+}
+
 func TestPublishPageRefusesWhatShouldNotLeaveTheHost(t *testing.T) {
 	r, pages := pagesRig(t)
 	s, cwd := r.seat("eng-platform-test")

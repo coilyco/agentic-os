@@ -30,7 +30,7 @@ func newPageCommand() *cli.Command {
 					&cli.StringFlag{Name: "page", Usage: "the id of a page to replace, kept across republishes"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					reply, err := publishPage(cmd.String("title"), cmd.String("path"), cmd.String("page"))
+					reply, err := publishPage(cmd.String("title"), cmd.String("path"), "", cmd.String("page"))
 					if err != nil {
 						return err
 					}
@@ -145,14 +145,17 @@ func newPageCommand() *cli.Command {
 	}
 }
 
-// publishPage is the one path the CLI and the MCP tool share. The daemon reads the files,
-// so the request carries an absolute path and never the content.
-func publishPage(title, path, page string) (frame, error) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return frame{}, withExit(exitUsage, err)
+// publishPage is the one path the CLI and the MCP tool share. A page on disk travels as
+// an absolute path the daemon reads. Only the MCP tool sends html inline.
+func publishPage(title, path, html, page string) (frame, error) {
+	if path != "" {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return frame{}, withExit(exitUsage, err)
+		}
+		path = abs
 	}
-	return pageCall(frame{Type: "page_publish", Title: title, Path: abs, PageID: page})
+	return pageCall(frame{Type: "page_publish", Title: title, Path: path, HTML: html, PageID: page})
 }
 
 // hostPage is the path the CLI and host_page share. The daemon reads the file.
