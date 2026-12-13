@@ -274,6 +274,25 @@ def test_aosguard_launcher_unit_tests_pass() -> None:
     assert done.returncode == 0, done.stdout + done.stderr
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the fake payload is a shell script")
+def test_aosguard_launcher_removes_its_payload_when_the_command_fails(tmp_path: Path) -> None:
+    launcher_source = tmp_path / "launcher"
+    shutil.copytree(ROOT / "aosguard-release", launcher_source)
+    payload = launcher_source / "payload"
+    (payload / "agentic_os").mkdir(parents=True, exist_ok=True)
+    (payload / "aosguard").write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
+    (payload / "agentic_os" / "__init__.py").write_text("", encoding="utf-8")
+    launcher = tmp_path / "aosguard-launcher"
+    subprocess.run(["go", "build", "-o", str(launcher), "."], cwd=launcher_source, check=True)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+
+    done = subprocess.run([str(launcher)], env={**os.environ, "TMPDIR": str(scratch)}, check=False)
+
+    assert done.returncode == 3
+    assert list(scratch.iterdir()) == []
+
+
 @pytest.mark.skipif(os.name == "nt", reason="the fake kubectl is a shell script")
 def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
     aosguard_binary: Path, tmp_path: Path
