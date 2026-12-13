@@ -29,6 +29,12 @@ func onRow(s *screen, row, cursor int) *screen {
 	return s
 }
 
+// colouredBelow is a seat that drew in colour, which claude does with no TERM too.
+func colouredBelow(s *screen) *screen {
+	s.write([]byte("\x1b7\x1b[10;1H\x1b[38;5;34m+ added\x1b[39m \x1b[2m12\x1b[22m\x1b8"))
+	return s
+}
+
 // typedCursor is where the cursor sits after text typed into an empty box.
 func typedCursor(text string) int { return 2 + len([]rune(text)) }
 
@@ -47,6 +53,8 @@ func TestClaudesOwnTextIsNeverReadAsTyped(t *testing.T) {
 		{"COI-4464 placeholder, faint", boxScreen(empty, true, mark+"\x1b[2mTry \"fix typecheck errors\"\x1b[22m"), false, "", false},
 		{"COI-4597 suggestion, no TERM", boxScreen(empty, false, mark+"merge the green PRs and report to prod-director"), false, "", false},
 		{"COI-4597 suggestion, faint", boxScreen(empty, true, mark+"\x1b[2mMerge #337 once #336 lands\x1b[22m"), false, "", false},
+		{"COI-4649 suggestion, no TERM, colour elsewhere", colouredBelow(boxScreen(empty, false, mark+"merge deploy#367 when green and roll the pod")), false, "", false},
+		{"typed, no TERM, colour elsewhere", colouredBelow(boxScreen(typedCursor("half a thought"), false, mark+"half a thought")), false, "half a thought", false},
 		{"a cursor drawn over a placeholder", boxScreen(empty, true, mark+"\x1b[7mT\x1b[27m\x1b[2mry it\x1b[22m"), false, "", false},
 		{"queued messages", boxScreen(empty, true, mark+queuedHint), false, "", false},
 		{"empty", boxScreen(empty, false, mark), false, "", false},

@@ -55,6 +55,12 @@ func runFakeBox() {
 			fmt.Print("✻ Working… (12s · ↓ 1.2k tokens)\r\n")
 		}
 		rule := strings.Repeat("─", 60)
+		if os.Getenv(fakeBoxPlainEnv) == "" {
+			rule = "\x1b[38;5;174m" + rule + "\x1b[39m"
+		} else {
+			// A claude with no TERM still colours some of its transcript (COI-4649).
+			fmt.Print("\x1b[38;5;34m+ added\x1b[39m\r\n")
+		}
 		mark, body := "❯", input.String()
 		if rest, shell := strings.CutPrefix(body, "!"); shell {
 			mark, body = "!", rest

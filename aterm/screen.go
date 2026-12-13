@@ -22,18 +22,18 @@ type screen struct {
 	wrapPending bool
 	top, bottom int
 	faint       bool
-	// styled is whether the program has ever drawn a colour or faint text.
-	styled bool
+	colored     bool // the pen has a foreground colour
 	// escaped and inString say where the last write left off, for maskStrings.
 	escaped, inString bool
 }
 
 // blank marks a cell nothing was written to, and tail the right half of a wide rune.
-// faintCell flags a dim cell: claude's placeholder, which nobody typed.
+// faintCell flags a dim cell (claude's placeholder), colorCell a foreground colour.
 const (
 	blank     = rune(0)
 	tail      = rune(-1)
 	faintCell = rune(1 << 24)
+	colorCell = rune(1 << 25)
 )
 
 func newScreen(rows, cols int) *screen {
@@ -121,6 +121,9 @@ func (s *screen) print(r rune) {
 	if s.faint {
 		r |= faintCell
 	}
+	if s.colored {
+		r |= colorCell
+	}
 	s.cells[s.row][s.col] = r
 	if width == 2 && s.col+1 < s.cols {
 		s.cells[s.row][s.col+1] = tail
@@ -184,7 +187,7 @@ func (s *screen) esc(cmd ansi.Cmd) {
 		}
 	case 'c':
 		s.clear(0, s.rows)
-		s.row, s.col, s.faint = 0, 0, false
+		s.row, s.col, s.faint, s.colored = 0, 0, false, false
 	}
 }
 
@@ -254,19 +257,24 @@ func (s *screen) csi(cmd ansi.Cmd, params ansi.Params) {
 // attributes follows faint, the one text attribute that changes what a box holds.
 func (s *screen) attributes(params ansi.Params) {
 	if len(params) == 0 {
-		s.faint = false
+		s.faint, s.colored = false, false
 	}
 	for index := 0; index < len(params); index++ {
 		code, more, _ := params.Param(index, 0)
 		switch code {
-		case 0, 22:
+		case 0:
+			s.faint, s.colored = false, false
+		case 22:
 			s.faint = false
 		case 2:
-			s.faint, s.styled = true, true
+			s.faint = true
+		case 39:
+			s.colored = false
 		case 30, 31, 32, 33, 34, 35, 36, 37, 90, 91, 92, 93, 94, 95, 96, 97:
-			s.styled = true
+			s.colored = true
 		case 38, 48, 58:
-			s.styled = true
+			// 48 and 58 colour the background and underline, not the text.
+			s.colored = s.colored || code == 38
 			// A colour's own arguments, 5;n or 2;r;g;b or colon-joined, are not attributes.
 			if more {
 				for ; more && index+1 < len(params); _, more, _ = params.Param(index, 0) {
@@ -381,11 +389,10 @@ func (s *screen) lines(withFaint bool) []string {
 			if r == tail {
 				continue
 			}
-			if r&faintCell != 0 {
-				if r &^= faintCell; !withFaint {
-					r = blank
-				}
+			if r&faintCell != 0 && !withFaint {
+				r = blank
 			}
+			r &^= faintCell | colorCell
 			if r == blank {
 				r = ' '
 			}

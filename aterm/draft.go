@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -50,9 +51,9 @@ func (s *screen) claudeInput(keys bool) (text string, shell, ok bool) {
 		return "", shell, true
 	}
 	// Claude draws a placeholder or a suggestion from the cursor on, and typed text
-	// ends at it. With no style at all, the cursor is the only thing telling them apart.
+	// ends at it. With no style on the box, the cursor is all that tells them apart.
 	if !keys {
-		if !s.styled && s.cursorAtInput(top) {
+		if !s.drawnInStyle(top-1) && s.cursorAtInput(top) {
 			return "", shell, true
 		}
 		// One character ahead of faint text is a cursor drawn over a placeholder.
@@ -63,6 +64,14 @@ func (s *screen) claudeInput(keys bool) (text string, shell, ok bool) {
 	return text, shell, true
 }
 
+// drawnInStyle is whether a row has colour or faint text on it. Asked of the box's own
+// border, since a claude with no TERM still colours some of its transcript (COI-4649).
+func (s *screen) drawnInStyle(row int) bool {
+	return row >= 0 && row < len(s.cells) && slices.ContainsFunc(s.cells[row], func(r rune) bool {
+		return r != tail && r&(faintCell|colorCell) != 0
+	})
+}
+
 // cursorAtInput is whether the cursor sits where the box's first character goes, past
 // the mark and its space.
 func (s *screen) cursorAtInput(row int) bool {
@@ -70,7 +79,7 @@ func (s *screen) cursorAtInput(row int) bool {
 		return false
 	}
 	for col, r := range s.cells[row] {
-		if r &^= faintCell; r != blank && r != ' ' {
+		if r &^= faintCell | colorCell; r != blank && r != ' ' {
 			return s.col == col+2
 		}
 	}
