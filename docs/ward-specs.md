@@ -19,7 +19,7 @@ recorded below, because the repository defining the schema is archived.
   work request, broker credential, and optional context bundle. In the warded
   path, a role slug selects composition and grants no permissions. Standalone
   AOS may also use it for launch selection and its own
-  bounded [kubeconfig projection](aos-cluster-access.md). That standalone gate does
+  bounded [kubeconfig projection](aos-connectivity.md). That standalone gate does
   not transfer a grant into Ward.
 * AOSguard owns the independent generated operator surface and its credential
   mounts. Ward neither imports nor configures it.

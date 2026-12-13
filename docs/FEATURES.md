@@ -6,7 +6,7 @@ Major shipped capabilities, not files.
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
 - [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside one. [Host daemons](aterm-daemon.md) keep seats over restarts and [send across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
-- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` runs the real app on a locked emulator, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
+- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a mic and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - one stable certificate, so privacy grants survive upgrades.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - the client in Tauri, via `just treehouse-mac-*`.
@@ -32,8 +32,8 @@ Major shipped capabilities, not files.
 - [Agent tool evaluation](../.agents/skills/tooling-agent-tool-evaluation/SKILL.md) - cross-harness tool evals.
 - [Role-composed skills](role-composed-skills.md) - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
-  [convergence](aos-convergence.md), [connectivity](aos-connectivity.md),
-  [kubeconfig](aos-cluster-access.md), and [check-ins](aos-issue-flow.md).
+  [convergence](aos-convergence.md), [connectivity and
+  kubeconfig](aos-connectivity.md), and [check-ins](aos-issue-flow.md).
 - [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to the resident repository
   declaring it, reports how far that checkout trails its upstream, and `--handoff` prints the
   absolute-path line to run outside a session shadow.
@@ -45,10 +45,11 @@ Major shipped capabilities, not files.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
-- [Ward record](ward-specs.md) - the archived Ward schema, kept as a record, and no role-derived authority.
+- [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
+- [Web research MCP](web-mcp.md) - self-hosted search, fetch, and browse.
 - [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
-- [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI are baked so no build downloads them.
+- [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, baked into the image.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
 - [AGENTS git-workflow block](build-file-headers.md) - generated per-lane standing authorization to commit, branch, push, and open a PR. One fleet lane, `pull-request-and-merge`.

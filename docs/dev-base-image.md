@@ -22,7 +22,7 @@ agent-compose, harnesses, operator CLIs, and full-only gate tools such as
 
 The full image includes `kubectl`, but image builds own no host mounts,
 kubeconfig, or cluster transport: the standalone launcher may add an
-[operator-selected kubeconfig](aos-cluster-access.md) for an authorized role.
+[operator-selected kubeconfig](aos-connectivity.md) for an authorized role.
 
 ## Build and publication
 

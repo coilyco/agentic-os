@@ -198,6 +198,18 @@ aterm-conn-watch *ARGS:
 aterm-client-build *ARGS:
     @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}"; fi && {{pnpm}} run build "$@"
 
+# Test the web research MCP server, without a browser. See docs/web-mcp.md.
+web-mcp-test *ARGS:
+    @cd web-mcp && uv run pytest "$@"
+
+# Build both web-mcp images and check they boot under the pod's restrictions.
+web-mcp-boot:
+    @bash scripts/ci/web-mcp-boot.sh
+
+# Run the web-mcp pod shape in local Docker and probe it against the live web.
+web-mcp-smoke *ARGS:
+    @web-mcp/smoke.sh "$@"
+
 # The aterm web client's CI gate: check, test, and build, in that order.
 aterm-client-gate:
     @just aterm-client-check
