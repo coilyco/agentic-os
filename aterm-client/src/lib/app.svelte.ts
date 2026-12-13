@@ -42,6 +42,7 @@ import { applyList, claim, loadClosed, loadSeats, NO_ANSWER, OPEN_TIMEOUT_MS, re
 import { treehouseConfig } from "./treehouse";
 import { Refusal, TYPING_OPEN, type Typing } from "./typing";
 import { offer, pageLabel, type OpenedPage } from "./pages";
+import { loadSeen, saveSeen, withSeen } from "./page-news";
 import { isClaudeSignIn } from "./sign-in-pages";
 import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
@@ -164,6 +165,8 @@ export const app = $state({
     opening: "",
     openError: "",
   },
+  /** Which hosted pages this device opened or put away (COI-4646). */
+  pagesSeen: loadSeen(),
   /** What each seat shared, oldest first, and the last one looked at (COI-3458). */
   media: {} as Record<string, MediaItem[]>,
   mediaSeen: {} as Record<string, string | undefined>,
@@ -1764,6 +1767,7 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
     const view = await pagesClient.view(page, options);
     if (app.hostedPages.opening !== page) return;
     app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1 };
+    if (entry) dismissPageNews([entry]);
   } catch (error) {
     if (app.hostedPages.opening !== page) return;
     if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
@@ -1775,6 +1779,11 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
   } finally {
     if (app.hostedPages.opening === page) app.hostedPages.opening = "";
   }
+}
+
+export function dismissPageNews(entries: readonly PageEntry[]): void {
+  app.pagesSeen = withSeen(app.pagesSeen, entries);
+  saveSeen(app.pagesSeen);
 }
 
 export function closeHostedPage(): void {

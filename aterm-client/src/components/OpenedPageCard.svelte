@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import NewPageCard from "./NewPageCard.svelte";
   import { tip } from "../lib/tip";
   import { app, dismissPage, sessionById, showPage } from "../lib/app.svelte";
   import { clearLinkNotice, linkNotice, openLink } from "../lib/link-notice.svelte";
@@ -24,7 +25,9 @@
 </script>
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
-<div class="region" role="status" aria-live="polite">
+<div class="region">
+  <NewPageCard />
+  <div class="links" role="status" aria-live="polite">
   {#if linkNotice.text}
     <section class="card failed" aria-label="A link did not open">
       <p class="who" role="alert">{linkNotice.text}</p>
@@ -45,11 +48,14 @@
       </div>
     </section>
   {/if}
+  </div>
 </div>
 
 <style>
   /* Below the seat header so its controls stay reachable, and above the brief toast. It stays until answered. */
   .region { position: fixed; z-index: 61; top: calc(var(--top-clear) + 76px); right: calc(var(--safe-right) + 16px); width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .region > :global(*) { width: 100%; }
+  .links { display: flex; flex-direction: column; gap: 8px; }
   .card { pointer-events: auto; width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); font-family: var(--font-display); }
   .card.failed { border-color: var(--danger-text); }
   .who { margin: 0; font-weight: 600; font-size: 15px; }

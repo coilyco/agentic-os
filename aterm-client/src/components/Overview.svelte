@@ -6,6 +6,7 @@
   import Creature from "./Creature.svelte";
   import EmptyCanopy from "./EmptyCanopy.svelte";
   import Icon from "./Icon.svelte";
+  import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, dismissDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
@@ -156,6 +157,7 @@
   {#if split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
+  <HostedPagesList compact />
 </section>
 
 <style>
