@@ -77,6 +77,17 @@ One small instance on a home connection is easy to rate-limit or CAPTCHA.
 The fix is a different egress path, set through SearXNG's `outgoing.proxies` in
 [`settings.yml`](../web-mcp/searxng/settings.yml).
 
+## New Playwright releases
+
+[`web-mcp-bump`](../.github/workflows/web-mcp-bump.yml) runs daily (COI-4615). Once a
+Playwright release is three days old and its base image exists, it moves the image,
+the pin and the lock in one pull request, and merges it after every check passes,
+including a boot that launches Chromium. The publish on main follows, and
+`coilyco/deploy`'s reconcile-pins rolls the new images.
+
+A red bump stays an open pull request and a failed run. Closing that pull request
+rejects the version. The SearXNG base is still moved by hand.
+
 ## Checking it
 
 - `just web-mcp-test` - browser-free tests, including the guard.
