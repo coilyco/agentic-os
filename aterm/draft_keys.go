@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -12,6 +13,9 @@ var wordRubs = map[string]func(tail []rune, alt bool) int{
 	"opencode": opencodeRub,
 	"goose":    gooseRub,
 }
+
+// recallChords are the Ctrl keys, beside Up, that put a line no key typed into a box.
+var recallChords = map[string]string{"codex": "pry", "goose": "pry"}
 
 // draftRune is a letter or digit every harness keeps in one word. A character of no
 // known class ends a run, so a delete counts less than the harness took, never more.
@@ -101,6 +105,38 @@ func (s *ptySession) continued(b byte) {
 
 func (s *ptySession) clearDraft() {
 	s.draft, s.keys.tail, s.keys.partial, s.keys.lost = 0, nil, nil, false
+	s.keys.recalled, s.keys.searching = false, false
+}
+
+// enterOrCancel is Enter or Ctrl+C. In a history search either may only close it
+// and leave a line in the box.
+func (s *ptySession) enterOrCancel() {
+	if s.keys.searching {
+		s.keys.searching = false
+		return
+	}
+	s.clearDraft()
+}
+
+// recall counts a line the box may have brought back as a draft of unknown length.
+func (s *ptySession) recall() {
+	if !s.followed() {
+		return
+	}
+	if s.draft == 0 {
+		s.draft, s.keys.recalled = 1, true
+	}
+	s.keys.lost = true
+}
+
+// chord is Ctrl+P, Ctrl+R or Ctrl+Y, which recalls in some boxes and not in others.
+func (s *ptySession) chord(key rune) {
+	if !strings.ContainsRune(recallChords[s.seat], key) {
+		s.loseCursor()
+		return
+	}
+	s.keys.searching = s.keys.searching || key == 'r'
+	s.recall()
 }
 
 // loseCursor marks a key that may have moved the cursor or changed the box unseen.

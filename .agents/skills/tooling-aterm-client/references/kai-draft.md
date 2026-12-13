@@ -32,6 +32,8 @@ A character with no measured rule (emoji, non-Latin scripts) is never counted as
 
 **A moved cursor stops the delete count.** After an arrow, a click, Tab or any chord with no rule here, Backspace, Ctrl+W and Ctrl+U change nothing until Enter or Ctrl+C clears the box, since a guess could submit what they left behind. Keys at a card leave the draft as it was.
 
+**A recalled line counts as a draft** (COI-4627). On an empty box Up, in all three, and Ctrl+P, Ctrl+R and Ctrl+Y, in codex and goose, bring back a line no key typed, so the seat holds until Enter or Ctrl+C. Walking back down with Down does not release it: in opencode the first Down only moves the cursor. Inside a Ctrl+R search, Enter or Ctrl+C may only close the search, so neither clears the count.
+
 ## Keys during a delivery
 
 **The PTY is locked for one write at a time, never across a wait** (COI-4422), so a key is behind at most that write.
@@ -41,4 +43,4 @@ A character with no measured rule (emoji, non-Latin scripts) is never counted as
 * **A typed `/clear` or `/exit` is refused during a delivery**, so no client waits on it.
 * **Only Escape and Ctrl+C at a card are logged**, as `<key> received at a card in <session> from <device>` under the log's UTC stamp. It is logged on arrival, even if the typing guard then refuses it. No other key is logged, since keystroke timing would time a password.
 
-**What the count cannot see.** Up on an empty codex, goose or opencode box recalls history, which is not counted. A harness that clears its line some other way, a slash command that empties the box, or a click in a client's own composer leaves the count where it was, which now holds a send only where no box can be read. Before COI-3841 the kitty forms and Esc Esc were in that list, which is how `game-dev-keen-whale` showed "Kai drafting" over an empty line and refused a close.
+**What the count cannot see.** An Enter that picks a completion or a palette entry, rather than sending, still sets a followed harness's count to zero (COI-4637). A harness that clears its line some other way, a slash command that empties the box, or a click in a client's own composer leaves the count where it was, which now holds a send only where no box can be read. Before COI-3841 the kitty forms and Esc Esc were in that list, which is how `game-dev-keen-whale` showed "Kai drafting" over an empty line and refused a close.

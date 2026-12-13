@@ -141,3 +141,88 @@ func TestKeysAtACardLeaveAFollowedDraftAlone(t *testing.T) {
 		t.Errorf("hold = %q", got)
 	}
 }
+
+// Arrows move through a card's options, and must not read as a recall.
+func TestAnArrowAtACardRecallsNothing(t *testing.T) {
+	s := keyed("codex")
+	s.cardUp = true
+	s.scr = newScreen(10, 80)
+	_ = s.typeInput([]byte("\x1b[A\x12"))
+	if s.draft != 0 || s.keys.recalled || s.keys.searching {
+		t.Fatalf("draft %d, recalled %t, searching %t after a card", s.draft, s.keys.recalled, s.keys.searching)
+	}
+}
+
+const (
+	up, down       = "\x1b[A", "\x1b[B"
+	ctrlP, ctrlR   = "\x10", "\x12"
+	ctrlY, ctrlC   = "\x19", "\x03"
+	kittyEsc       = "\x1b[27u"
+	kittyCtrlR     = "\x1b[114;5u"
+	kittyCtrlC     = "\x1b[99;5u"
+	recalledReason = "may hold a recalled line"
+)
+
+func TestARecalledLineHoldsASend(t *testing.T) {
+	everyKey := []string{up, "\x1bOA", "\x1b[1;1:1A", "\x1b[1;3A"}
+	chords := []string{ctrlP, ctrlR, ctrlY, "\x1b[112;5u", kittyCtrlR, "\x1b[121;5u"}
+	for seat, keys := range map[string][]string{
+		"codex": append(chords, everyKey...), "goose": append(chords, everyKey...), "opencode": everyKey,
+	} {
+		for _, key := range keys {
+			if reason := keyed(seat, key).draftHold(); !strings.Contains(reason, recalledReason) {
+				t.Errorf("%s %q: hold = %q", seat, key, reason)
+			}
+		}
+	}
+}
+
+func TestOnlyAKeyThatRecallsIsCounted(t *testing.T) {
+	quiet := map[string][]string{
+		"codex":    {down, "\x1b[1;1:3A", "\x1b[C", left},
+		"goose":    {down, "\x0e"},
+		"opencode": {down, ctrlP, ctrlR, ctrlY, kittyCtrlR},
+		"claude":   {up, "\x1bOA", ctrlP, ctrlR, ctrlY},
+	}
+	for seat, keys := range quiet {
+		for _, key := range keys {
+			if s := keyed(seat, key); s.draft != 0 {
+				t.Errorf("%s %q counted %d on an empty box", seat, key, s.draft)
+			}
+		}
+	}
+}
+
+// Down can leave the line there, so only a send or a cancel releases it.
+func TestARecalledLineIsReleasedOnlyByEnterOrCtrlC(t *testing.T) {
+	for seat := range wordRubs {
+		for _, stays := range [][]string{{up, down, down}, {up, "\x7f"}, {up, "\x15"}, {up, ctrlW}} {
+			if s := keyed(seat, stays...); s.draft == 0 {
+				t.Errorf("%s %q released the box", seat, stays)
+			}
+		}
+		for _, release := range []string{"\r", ctrlC, kittyCtrlC, "\x1b[13u"} {
+			if s := keyed(seat, up, release); s.draft != 0 || s.draftHold() != "" {
+				t.Errorf("%s after %q: draft %d, hold %q", seat, release, s.draft, s.draftHold())
+			}
+		}
+	}
+}
+
+// Measured on codex and goose: a search closed by Enter, Ctrl+C or Esc leaves a line.
+func TestLeavingAHistorySearchSendsNothing(t *testing.T) {
+	for _, seat := range []string{"codex", "goose"} {
+		for _, exit := range [][]string{{"\r"}, {ctrlC}, {kittyCtrlC}} {
+			s := keyed(seat, append([]string{"keep", ctrlR, "zz"}, exit...)...)
+			if s.draft == 0 {
+				t.Errorf("%s %q cleared a box the search left full", seat, exit)
+			}
+			if s.trackDraft([]byte("\r")); s.draft != 0 {
+				t.Errorf("%s: the send after %q left %d", seat, exit, s.draft)
+			}
+		}
+		if s := keyed(seat, ctrlR, kittyEsc, "send", "\r"); s.draft != 0 {
+			t.Errorf("%s: after Esc the next Enter left %d", seat, s.draft)
+		}
+	}
+}

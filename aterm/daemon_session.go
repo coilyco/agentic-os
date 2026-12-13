@@ -216,6 +216,9 @@ type keyState struct {
 	tail    []rune
 	partial []byte
 	lost    bool
+	// recalled is a draft no key typed, searching an open history search.
+	recalled  bool
+	searching bool
 }
 
 // startPTYSession starts a holder for the spawn and attaches to it. The
@@ -773,14 +776,16 @@ func (s *ptySession) typeInput(data []byte) error {
 	s.mu.Lock()
 	s.lastInput = time.Now()
 	drafting, counted := s.unsentDraft() != draftNone, s.draft
-	tail, lost := slices.Clone(s.keys.tail), s.keys.lost
+	before := s.keys
+	before.tail = slices.Clone(before.tail)
 	if s.trackDraft(data) && !atCard {
 		s.edits++
 		s.editedLast = s.lastInput
 	}
 	// Keys at a card answer the card and never reach the box.
 	if atCard && (s.draft > counted || s.followed()) {
-		s.draft, s.keys.tail, s.keys.lost = counted, tail, lost
+		s.draft, s.keys.tail, s.keys.lost = counted, before.tail, before.lost
+		s.keys.recalled, s.keys.searching = before.recalled, before.searching
 	}
 	s.draftShown = s.unsentDraft() != draftNone
 	flipped := drafting != s.draftShown
@@ -838,6 +843,9 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 		case keys.ss3:
 			keys.ss3, edited = false, true
 			keys.escs = 0
+			if b == 'A' {
+				s.recall()
+			}
 			s.loseCursor()
 		case keys.escape && b == 0x1b:
 			// The ESC before this one was a key of its own.
@@ -877,7 +885,9 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 			case b == '\n' && s.followed():
 				s.typed('\n')
 			case b == '\r' || b == '\n' || b == 0x03:
-				s.clearDraft()
+				s.enterOrCancel()
+			case s.followed() && (b == 0x10 || b == 0x12 || b == 0x19):
+				s.chord(rune(b) + 'a' - 1)
 			case b == 0x15:
 				s.killLine()
 			case b == 0x7f || b == 0x08:
@@ -904,6 +914,7 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 // row. A shell does not, nor does a followed harness, so their draft stays.
 func (s *ptySession) escapeKey() {
 	s.keys.escs++
+	s.keys.searching = false
 	if s.keys.escs >= 2 && s.kind != kindTerminal && !s.followed() {
 		s.clearDraft()
 		s.keys.escs = 0
@@ -923,6 +934,10 @@ func (s *ptySession) csiKey(params []byte) bool {
 		// Focus, device, cursor, mode and SGR mouse reports are the terminal's own.
 		if strings.ContainsRune("IOcRntyMm", rune(final)) {
 			return false
+		}
+		// Up with any modifier, though not its release.
+		if final == 'A' && !strings.HasSuffix(string(params), ":3A") {
+			s.recall()
 		}
 		s.loseCursor()
 		return true
@@ -945,7 +960,9 @@ func (s *ptySession) csiKey(params []byte) bool {
 	bare := code >= 57358 && code <= 57360 || code >= 57441 && code <= 57454
 	switch {
 	case code == 13 && mods == 0, mods == ctrl && code == 'c':
-		s.clearDraft()
+		s.enterOrCancel()
+	case mods == ctrl && (code == 'p' || code == 'r' || code == 'y') && s.followed():
+		s.chord(rune(code))
 	case mods == ctrl && code == 'u':
 		s.killLine()
 	case mods == ctrl && code == 'w':
@@ -1145,6 +1162,9 @@ func (s *ptySession) holdReason(now time.Time) string {
 // draftHold is why the box cannot take a message whoever sends it. Caller holds mu.
 func (s *ptySession) draftHold() string {
 	if s.unsentDraft() == draftText {
+		if s.keys.recalled {
+			return s.name + " may hold a recalled line, until Enter or Ctrl+C there"
+		}
 		return s.name + " has an unsent draft"
 	}
 	return s.shellHold()
