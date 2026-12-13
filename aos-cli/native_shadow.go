@@ -1107,7 +1107,8 @@ func nativeStuckReading(session string, artifact nativeArtifact) (nativeStuckArt
 	}
 	// The count is reachability, which a squash merge destroys while keeping the
 	// content, so it alone flags every landed branch forever. agentic-os#7687
-	if nativeBranchSubsumed(artifact.Repository, artifact.Branch) {
+	if nativeBranchSubsumed(artifact.Repository, artifact.Branch) ||
+		nativeBranchHeldByHistory(artifact.Repository, artifact.Branch) {
 		return nativeStuckArtifact{}, false
 	}
 	return nativeStuckArtifact{session: session, artifact: artifact, unpushed: unpushed}, true
