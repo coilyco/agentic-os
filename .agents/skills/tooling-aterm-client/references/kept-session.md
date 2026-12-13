@@ -22,4 +22,4 @@ The Mac and Android apps stay signed in across launches and page links (COI-4667
 
 * **Push** - registering for push needs a verified session, so a rotated FCM token waits for the next sign-in.
 * **Revoke-all** - accounts has `POST /v1/auth/logout-all` and nothing in the app calls it.
-* **Checked** - vitest covers the client and the launch, `cargo test` the Mac items in a throwaway keychain. **Not checked** - either store on a built app, and a relaunch against the real accounts.
+* **Checked** - vitest covers the client and the launch, `cargo test` the Mac items in a throwaway keychain. Two builds signed by one certificate read, rewrote and deleted one item with no prompt, and another signer was refused, so an app update keeps the sign-in. **Not checked** - either store on a built app, and a relaunch against the real accounts.
