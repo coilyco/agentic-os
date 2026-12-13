@@ -41,6 +41,8 @@ aosguard ops kubectl - host-native kubectl as an allowlist (umbra execverb, exec
 
 The context allowlist also carries `gke_coilyco_us-west1-a_coilyco`, the GKE cluster from `coilyco/infrastructure` `terraform/gcp-gke/`, under the exact name `gcloud container clusters get-credentials` writes, so no rename step sits between credentials and use. Helm does not carry it: the GKE rollouts in `coilyco/deploy` render charts offline with `helm template` and apply through this surface.
 
+The read grants (every read but `diff` and `config`) run through `agentic_os/aosguard_kubectl_read.py`. When `~/.kube/aosguard-read/<context>.yaml` exists under the real home and no `KUBECONFIG` is set, the read uses it, so it needs no login of the operator's. Writes keep the caller's own kubeconfig. A rollout that must read Secrets sets `KUBECONFIG` itself. `coilyco/infrastructure` writes that file for GKE (COI-4594).
+
 `annotate` is the one incident write, Kai's grant under `teable:coilyco/agent-compose#8288`: `externalsecret` only, one `force-sync` or `force-sync/<suffix>` key, no fourth positional, and only `--namespace` and `--context` as flags. `argv` pins `--overwrite` rather than allowlisting it, because umbra refuses a boolean long flag beside `argN` guards and has no way to declare one. Short `-n` is not accepted, since the positional reader honors `value-flag` for long flags only and would read its value as a key.
 
 ## `netlify.kdl`

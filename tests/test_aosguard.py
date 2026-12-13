@@ -260,3 +260,33 @@ def test_aosguard_brew_update_is_sealed_and_top_level() -> None:
     assert 'embed "brew_update.py"' in text
     assert "sealed" in text
     assert (SOURCE / "brew_update.py").is_file()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake kubectl is a shell script")
+def test_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
+    aosguard_binary: Path, tmp_path: Path
+) -> None:
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    kubectl = fake_bin / "kubectl"
+    kubectl.write_text('#!/bin/sh\necho "config=${KUBECONFIG:-none}"\n', encoding="utf-8")
+    kubectl.chmod(0o755)
+    read_config = tmp_path / ".kube" / "aosguard-read" / "kai-server.yaml"
+    read_config.parent.mkdir(parents=True)
+    read_config.write_text("{}", encoding="utf-8")
+    env = {key: value for key, value in os.environ.items() if key != "KUBECONFIG"}
+    env.update(
+        AOS_NATIVE_CANONICAL_HOME=str(tmp_path),
+        CLIGUARD_NO_SANDBOX="1",
+        HOME=str(tmp_path),
+        PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
+        PYTHONPATH=str(ROOT),
+    )
+
+    def run(*args: str) -> str:
+        command = [str(aosguard_binary), "ops", "kubectl", *args, "--context", "kai-server"]
+        done = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    assert run("get", "pods") == f"config={read_config}"
+    assert run("apply", "-f", "x.yml") == "config=none"
