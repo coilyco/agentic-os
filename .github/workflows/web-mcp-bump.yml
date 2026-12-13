@@ -1,0 +1,48 @@
+# Daily Playwright bump. An app token, as a GITHUB_TOKEN merge starts no publish run.
+name: web-mcp-bump
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-mcp-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-ci
+        with:
+          tools: just uv
+      - id: app
+        uses: ./actions/app-token
+        with:
+          app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+      - run: just web-mcp-bump
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+
+  alert:
+    needs: bump
+    if: ${{ always() && needs.bump.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - run: python3 scripts/file_main_red.py
+        env:
+          LINEAR_ALERT_KEY: ${{ secrets.LINEAR_ALERT_KEY }}

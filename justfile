@@ -202,6 +202,10 @@ aterm-client-build *ARGS:
 web-mcp-test *ARGS:
     @cd web-mcp && uv run pytest "$@"
 
+# Move web-mcp to the newest Playwright release. --dry-run only reports. See docs/web-mcp.md.
+web-mcp-bump *ARGS:
+    @python3 scripts/web_mcp_bump.py "$@"
+
 # Build both web-mcp images and check they boot under the pod's restrictions.
 web-mcp-boot:
     @bash scripts/ci/web-mcp-boot.sh
