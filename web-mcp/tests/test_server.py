@@ -27,3 +27,9 @@ def test_a_switch_defaults_on_and_refuses_a_typo(monkeypatch) -> None:
     monkeypatch.setenv("WEB_MCP_BROWSE", "false")
     with pytest.raises(SystemExit):
         server._switch("WEB_MCP_BROWSE")
+
+
+def test_a_kubernetes_service_link_does_not_move_the_port(monkeypatch) -> None:
+    monkeypatch.delenv("WEB_MCP_LISTEN_PORT", raising=False)
+    monkeypatch.setenv("WEB_MCP_PORT", "tcp://10.0.0.1:8080")
+    assert server._listen()[1] == 8000

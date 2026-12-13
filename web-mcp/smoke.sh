@@ -25,7 +25,7 @@ docker run -d --name "${pod}" -p "127.0.0.1:${port}:8080" -p "127.0.0.1:$((port 
 docker run -d --name "${pod}-server" --network "container:${pod}" --shm-size=512m \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   --security-opt seccomp="${here}/seccomp/chromium.json" \
-  -e WEB_MCP_HOST="$([[ -n "${guardfile}" ]] && echo 127.0.0.1 || echo 0.0.0.0)" \
+  -e WEB_MCP_LISTEN_HOST="$([[ -n "${guardfile}" ]] && echo 127.0.0.1 || echo 0.0.0.0)" \
   web-mcp:smoke >/dev/null
 
 target="http://127.0.0.1:$((port + 1))/mcp"

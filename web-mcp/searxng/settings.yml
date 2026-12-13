@@ -1,5 +1,9 @@
-# Only what differs from SearXNG's shipped defaults. docs/web-mcp.md.
-use_default_settings: true
+# Only what differs from SearXNG's defaults, less two Tor engines with no proxy here.
+use_default_settings:
+  engines:
+    remove:
+      - ahmia
+      - torch
 general:
   instance_name: web-mcp
   enable_metrics: false

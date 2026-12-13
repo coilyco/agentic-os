@@ -131,9 +131,15 @@ def _list(name: str, default: str) -> list[str]:
     return [v.strip() for v in os.environ.get(name, default).split(",") if v.strip()]
 
 
+def _listen() -> tuple[str, int]:
+    # LISTEN_ because Kubernetes injects WEB_MCP_PORT=tcp://... beside a
+    # Service named web-mcp.
+    host = os.environ.get("WEB_MCP_LISTEN_HOST", "127.0.0.1")
+    return host, int(os.environ.get("WEB_MCP_LISTEN_PORT", "8000"))
+
+
 async def serve() -> None:
-    host = os.environ.get("WEB_MCP_HOST", "127.0.0.1")
-    port = int(os.environ.get("WEB_MCP_PORT", "8000"))
+    host, port = _listen()
     ports = _list("WEB_MCP_ALLOWED_PORTS", ",".join(map(str, sorted(ALLOWED_PORTS))))
     egress = EgressProxy(Policy(ports=frozenset(int(p) for p in ports)))
     await egress.start()
