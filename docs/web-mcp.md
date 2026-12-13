@@ -106,7 +106,7 @@ ComfyUI on another host and a client that shares no filesystem with it. It adds:
 
 It reads `COMFYUI_MCP_UPSTREAM` (`host:port`, required), `COMFYUI_MCP_CHECKPOINT` (the
 default checkpoint, else the first installed), `COMFYUI_MCP_LISTEN_HOST` (loopback) and
-`COMFYUI_MCP_PORT` (8000).
+`COMFYUI_MCP_LISTEN_PORT` (8000).
 
 **It serves every `comfy-mcp` tool, installs, restarts and partner spend included, with
 no login.** Put a proxy with an exact allowlist and a login in front of it.
