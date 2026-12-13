@@ -204,13 +204,13 @@ it("a send whose receipt the link lost is not confirmed, and its Retry types it 
   expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
 }, 40_000);
 
-it("a send behind a card says it is held, and one the host cannot type is retried as a new send", async () => {
+it("a held send says why, and one the host cannot type is retried as a new send", async () => {
   await toSeat(true);
-  bed.mock.receiptState("held");
+  bed.mock.receiptState("held", "this-seat has an unsent draft");
   typeInto(composer(), "after the card");
   await pressSend();
-  await slow(() => sendingRow()?.textContent?.includes("Held."), "the held note");
-  expect(bed.mock.typed(imp), "a held send is typed after the card").toEqual([]);
+  await slow(() => sendingRow()?.textContent?.includes("Held. this-seat has an unsent draft."), "the held note with the host's reason");
+  expect(bed.mock.typed(imp), "a held send is not typed yet").toEqual([]);
   bed.mock.receiptState("failed");
   typeInto(composer(), "this one fails");
   await pressSend();

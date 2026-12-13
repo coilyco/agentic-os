@@ -486,7 +486,7 @@
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
         {:else if send.receipt?.state === "held" && send.state === "pending"}
-          <p class="maybe" role="status">Held. A card is waiting on a person, and the host types this after it is answered.</p>
+          <p class="maybe" role="status">{send.receipt.reason ? `Held. ${send.receipt.reason}. The host types this once that clears.` : "Held. A card is waiting on a person, and the host types this after it is answered."}</p>
         {:else if send.state === "failed"}
           <p class="maybe warn" role="alert">Not delivered. The host could not type this into the seat{send.receipt?.reason ? `: ${send.receipt.reason}` : ""}.</p>
           <p class="maybe warn actions"><button type="button" class="peer" disabled={!canRetry} onclick={() => again(send.id)}>Retry</button>{#if send.text}<button type="button" class="peer" onclick={() => putBack(send.id)}>Put it back</button>{/if}<button type="button" class="peer" onclick={() => cancelPending(send.id)}>Dismiss</button></p>

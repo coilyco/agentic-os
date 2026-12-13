@@ -131,7 +131,8 @@ func untilFrame(t *testing.T, tc *testClient, kind string) frame {
 	return frame{}
 }
 
-func TestComposeIsNotHeldBehindKaisOwnDraft(t *testing.T) {
+// Her composer send waits too, since its Enter would submit her draft with it (COI-4618).
+func TestComposeWaitsBehindADraftInTheBox(t *testing.T) {
 	testDaemon(t)
 	seat := dialTest(t)
 	seat.spawn("scientist-evie", "scientist", "Evie", `printf 'READY\033[?2004h\n'; cat`)
@@ -141,16 +142,28 @@ func TestComposeIsNotHeldBehindKaisOwnDraft(t *testing.T) {
 		t.Fatalf("type: %v", err)
 	}
 	seat.until("half a thou")
-	// A peer message waits behind her draft. Her own composer send is her typing.
 	phone := dialTest(t)
-	reply, err := phone.c.request(frame{Type: "compose", Session: "scientist-evie", SendID: "draft-0001-a", Body: "sent from the phone"})
-	if err != nil {
-		t.Fatalf("compose: %v", err)
+	send := frame{Type: "compose", Session: "scientist-evie", SendID: "draft-0001-a", Body: "sent from the phone"}
+	var state frame
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		reply, err := phone.c.request(send)
+		if err != nil {
+			t.Fatalf("compose: %v", err)
+		}
+		if state = reply; state.Message.State == "held" || time.Now().After(deadline) {
+			break
+		}
 	}
-	if reply.Message.State == "held" {
-		t.Fatalf("a composer send was held behind her own draft: %+v", reply.Message)
+	if state.Message.State != "held" || !strings.Contains(state.Message.Reason, "unsent draft") {
+		t.Fatalf("a composer send over a draft = %+v, want held", state.Message)
+	}
+	if err := seat.c.write(frame{Type: "input", Session: "scientist-evie", Data: []byte("\r")}); err != nil {
+		t.Fatalf("send the draft: %v", err)
 	}
 	seat.until("sent from the phone")
+	if strings.Contains(seat.output.String(), "half a thousent") {
+		t.Fatalf("the draft went in with the composer send: %q", seat.output.String())
+	}
 }
 
 func TestComposeRefusesAnotherMessageUnderTheSameID(t *testing.T) {
