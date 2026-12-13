@@ -287,6 +287,10 @@ type frame struct {
 	ToolResult json.RawMessage `json:"tool_result,omitempty"`
 	Cancelled  string          `json:"cancelled,omitempty"`
 
+	// Mesh asks a list for the linked hosts' seats too, answered in Remote. See mesh.go.
+	Mesh   bool       `json:"mesh,omitempty"`
+	Remote []meshSeat `json:"remote,omitempty"`
+
 	// Hosts answers a hosts request: the tailnet daemons that answered this one.
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.

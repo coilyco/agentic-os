@@ -28,12 +28,14 @@ func newMCPCommand() *cli.Command {
 // liveBackend is the real one.
 type mcpBackend struct {
 	listAgents func() ([]sessionView, error)
-	send       func(target, body string, opts sendOptions) (peerMessage, error)
-	status     func(target string, lines int) (sessionStatus, error)
-	clear      func(target string, force bool) (string, string, error)
-	close      func(target string, force bool) (string, int, error)
-	closeSelf  func(force bool) (string, error)
-	stage      func(command, note string) (stageResult, error)
+	// remoteAgents is the linked hosts' sessions, nil when the backend has no mesh.
+	remoteAgents func() []meshSeat
+	send         func(target, body string, opts sendOptions) (peerMessage, error)
+	status       func(target string, lines int) (sessionStatus, error)
+	clear        func(target string, force bool) (string, string, error)
+	close        func(target string, force bool) (string, int, error)
+	closeSelf    func(force bool) (string, error)
+	stage        func(command, note string) (stageResult, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
 	artifact    func(frame) (frame, error)
@@ -51,7 +53,14 @@ type mcpBackend struct {
 }
 
 var liveBackend = mcpBackend{
-	listAgents:  listAgents,
+	listAgents: listAgents,
+	remoteAgents: func() []meshSeat {
+		_, features, err := listLive()
+		if err != nil {
+			return nil
+		}
+		return remoteOf(features)
+	},
 	send:        sendMessage,
 	status:      sessionStatusOf,
 	clear:       clearTarget,
@@ -92,12 +101,13 @@ type askChoiceInput struct {
 type listAgentsInput struct{}
 
 type sendMessageInput struct {
-	To      string `json:"to" jsonschema:"role slug, identity, harness, or session name"`
+	To      string `json:"to" jsonschema:"role slug, identity, harness, or session name, with @host for another host"`
 	Message string `json:"message"`
 	Launch  bool   `json:"launch,omitempty" jsonschema:"open the role when no session answers, and deliver into it"`
 	Wait    int    `json:"wait_seconds,omitempty" jsonschema:"hold the answer up to this long, at most 120, for delivered or failed, instead of 3 seconds"`
 	Idle    bool   `json:"notify_when_idle,omitempty" jsonschema:"type one line into your session when the recipient next goes idle after the message lands"`
 	New     bool   `json:"new,omitempty" jsonschema:"open a new instance of the role even when one is live, deliver into it, and return its session name. to must be a role slug"`
+	Seat    string `json:"seat,omitempty" jsonschema:"the harness launch or new opens, such as claude or goose, the role's own when absent"`
 }
 
 type readMessagesInput struct {
@@ -259,21 +269,29 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_agents",
-		Description: "List the live agent sessions on this host that send_message can reach. " +
-			"Each carries its session name, role, identity, and harness. `self` is the caller.",
+		Description: "List the live agent sessions that send_message can reach. " +
+			"Each carries its session name, role, identity, and harness. `self` is the caller. `sessions` " +
+			"are on this host, and `remote` are on linked hosts, each with the `to` that send_message takes.",
 	}, func(context.Context, *mcp.CallToolRequest, listAgentsInput) (*mcp.CallToolResult, any, error) {
 		views, err := backend.listAgents()
 		if err != nil {
 			return nil, nil, err
 		}
-		return jsonResult(agentsDocument(views))
+		var remote []meshSeat
+		if backend.remoteAgents != nil {
+			remote = backend.remoteAgents()
+		}
+		return jsonResult(agentsDocument(views, remote))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "send_message",
 		Description: "Type a message into another live agent session. The recipient sees it prefixed " +
 			"`[from <your role> <your identity>]`, which the daemon stamps and you cannot change. " +
-			"Address it by role slug, identity, harness, or session name from list_agents. Returns " +
+			"Address it by role slug, identity, harness, or session name from list_agents. `name@host` " +
+			"reaches another host, where the stamp reads `<your identity>@<this host>`, so reply to " +
+			"a stamped `@host` the same way. A name no local session has is looked for on linked hosts. " +
+			"`launch` or `new` with `name@host` starts the seat on that host. Returns " +
 			"queued, held (with the reason), delivered, or failed. A message still queued or held when " +
 			"this returns earns a receipt in your inbox when it lands or fails, which read_messages " +
 			"returns. It is never typed into your session. `notify_when_idle` adds one `[from aterm daemon]` " +
@@ -281,7 +299,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"or question card, or ends.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sendMessageInput) (*mcp.CallToolResult, any, error) {
 		state, err := backend.send(input.To, input.Message, sendOptions{Launch: input.Launch, Fresh: input.New,
-			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second})
+			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
 		if err != nil {
 			return nil, nil, err
 		}

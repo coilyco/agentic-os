@@ -119,6 +119,8 @@ type daemon struct {
 	agents cdpProxies
 	// discovery answers the hosts frame.
 	discovery *hostDiscovery
+	// mesh is the links to other hosts' daemons. See mesh.go.
+	mesh *meshNet
 	// capture sends panics to Sentry, nil without a DSN. Set before goroutines start.
 	capture *sentryCapture
 	// ledgerDir holds a record per session for `treehouse resume`. Empty keeps none.
@@ -199,6 +201,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		reopen:      reopenSeat,
 		entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
 		discovery:   newHostDiscovery(),
+		mesh:        newMeshNet(),
 		logf:        logf,
 	}
 	d.users = newLocalUsers(d.userHost())
@@ -231,6 +234,10 @@ func envOr(name, fallback string) string {
 // daemonOptions is what the daemon verb takes. An empty address or port turns
 // that listener off.
 type daemonOptions struct {
+	// MeshOff keeps this daemon out of the mesh, and MeshPeers names peers to link with
+	// besides those admitted to attach. See mesh.go.
+	MeshOff     bool
+	MeshPeers   []string
 	Socket      string
 	Websocket   string
 	TailnetPort string
@@ -401,6 +408,8 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	treehouseCtx, stopTreehouse := context.WithCancel(context.Background())
 	defer stopTreehouse()
 	d.startTreehouse(treehouseCtx, options.Treehouse)
+	d.mesh.off = options.MeshOff
+	d.configureMesh(options)
 	if options.Websocket != "" {
 		server, err := d.listenWebsocket(options.Websocket)
 		if err != nil {
@@ -425,6 +434,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 			}
 		}
 		go d.serveTailnetWhenUp(done, listen)
+		if !d.mesh.off {
+			go d.keepMesh(done)
+		}
 	}
 	go d.watchIdle(listener, idle)
 	for {
@@ -622,6 +634,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}
 	if d.users.PushEnabled() {
 		welcome.Features = append(welcome.Features, pushFeature)
+	}
+	if !d.mesh.off {
+		welcome.Features = append(welcome.Features, meshFeature)
 	}
 	if d.imageRoot != "" {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature)
@@ -872,7 +887,11 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "list":
 		views := d.views()
 		d.noteSeen(d.callerSession(cl, message.Token), views)
-		return cl.c.write(frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit})
+		reply := frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit}
+		if message.Mesh {
+			reply.Remote = d.remoteSeats()
+		}
+		return cl.c.write(reply)
 	case "launch":
 		if cl.web {
 			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as the operator, use `treehouse send --launch`"); err != nil {
@@ -1243,6 +1262,15 @@ func (d *daemon) send(c *conn, message frame) error {
 	if len(message.Body) > maxSendBody {
 		return errSendTooLong()
 	}
+	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
+		if name == "" || host == "" {
+			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
+		}
+		if !d.isSelfHost(host) {
+			return d.sendRemote(c, message, sender, name, host)
+		}
+		message.Target = name
+	}
 	from := sender.role + " " + sender.identity
 	pending := &pendingSend{
 		msg: peerMessage{
@@ -1293,8 +1321,22 @@ func (d *daemon) send(c *conn, message frame) error {
 		d.mu.Unlock()
 		d.saveOrphans()
 	default:
-		return withExit(exitOffRoster, fmt.Errorf("no live session answers to %q. Live: %s",
-			message.Target, d.liveNames()))
+		hosts := ""
+		if !message.Launch && !message.New {
+			name, host, err := d.remoteTarget(message.Target)
+			switch {
+			case err == nil:
+				message.Target = name
+				return d.sendRemote(c, message, sender, name, host)
+			case !errors.Is(err, errMeshTargetNotFound):
+				return err
+			}
+			if linked := d.mesh.hostNames(); linked != "none" {
+				hosts = ", and none on a linked host (" + linked + ")"
+			}
+		}
+		return withExit(exitOffRoster, fmt.Errorf("no live session answers to %q. Live: %s%s",
+			message.Target, d.liveNames(), hosts))
 	}
 	go d.reportSent(c, message.ID, pending, message.Wait)
 	return nil
@@ -1704,6 +1746,8 @@ type pendingSend struct {
 	receiptSent bool
 	// notifyIdle asks for one line in the sender when the target goes idle.
 	notifyIdle bool
+	// remote is a sender on another host, told over the mesh in sender's place.
+	remote *remoteSender
 	// human is a composer send: unstamped, not held behind Kai's typing, no `message`
 	// event or inbox entry. paths go ahead of text. See references/compose.md.
 	human bool

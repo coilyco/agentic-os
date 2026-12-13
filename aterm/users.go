@@ -14,6 +14,8 @@ type userManagement interface {
 	ProxiedPolicy() accessPolicy
 	// TailnetPolicy admits a peer of the direct tailnet listener on node.
 	TailnetPolicy(node tailnetNode) accessPolicy
+	// MeshTrust is the peers this daemon dials a mesh link to: the admissible and the named.
+	MeshTrust(self func() (tailnetNode, error), named []string) func(tailnetPeerNode) error
 	// Admits names who TailnetPolicy lets in, for the listener's startup log line.
 	Admits(node tailnetNode) string
 
@@ -172,6 +174,18 @@ func (u *localUsers) ProxiedPolicy() accessPolicy { return u.proxied }
 func (u *localUsers) TailnetPolicy(node tailnetNode) accessPolicy {
 	a := u.admission
 	return tailnetPolicy(node, a.tags, a.owners, a.origins, a.siblings, a.whois)
+}
+
+func (u *localUsers) MeshTrust(self func() (tailnetNode, error), named []string) func(tailnetPeerNode) error {
+	admission := &whoisAdmission{whois: u.admission.whois, allowTags: u.admission.tags}
+	return meshTrust(named, u.admission.siblings.addresses, func(ip string) error {
+		node, err := self()
+		if err != nil {
+			return err
+		}
+		_, err = admission.judge(ip, admittedOwners(node, u.admission.owners))
+		return err
+	})
 }
 
 func (u *localUsers) Admits(node tailnetNode) string {
