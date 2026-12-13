@@ -305,6 +305,7 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 		msg: peerMessage{ID: message.SendID, From: message.Role + " " + identity, Target: target, Accepted: time.Now().UTC()},
 		// The one stamp of a cross-host send, built here from this daemon's name for the peer.
 		text:       envelope(message.Role, identity, message.Body),
+		replyTo:    identity,
 		done:       make(chan struct{}),
 		d:          d,
 		remote:     &remoteSender{host: link.host},

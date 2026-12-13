@@ -256,3 +256,37 @@ func TestMailGoesWithASessionThatEnds(t *testing.T) {
 		return len(found) == 0
 	})
 }
+
+// A goose model answers a peer on its own screen unless the message says how (COI-4653).
+func TestOnlyAGooseSeatIsToldHowToAnswerAPeer(t *testing.T) {
+	rig := newHoldRig(t)
+	rig.startDaemon()
+	_, senderToken := mailSeat(t, "prod-director-owl", "prod-director", "Owl", "sleep 60")
+	echo := `printf 'READY\033[?2004h\n'; cat`
+	goose, gooseToken := mailSeat(t, "goose-evie", "goose", "Evie", echo)
+	other := dialTest(t)
+	other.spawnSeat("codex-ada", "scientist", "Ada", "codex", "echo TOKEN=$ATERM_SESSION_TOKEN; "+echo)
+	otherToken := other.token()
+	goose.until("READY")
+	other.until("READY")
+	for _, name := range []string{"goose-evie", "codex-ada"} {
+		if state := sendAs(t, senderToken, name, "are you up"); state.State != "delivered" {
+			t.Fatalf("%s: state = %+v", name, state)
+		}
+	}
+
+	const line = "\n(Reply with send_message to Owl. Text on your screen does not reach them.)"
+	if got := unreadFor(t, gooseToken); len(got) != 1 || !strings.HasSuffix(got[0].Text, line) {
+		t.Fatalf("goose seat got %+v, want the reply line", got)
+	}
+	if got := unreadFor(t, otherToken); len(got) != 1 || strings.Contains(got[0].Text, "Reply with") {
+		t.Fatalf("codex seat got %+v, want the stamp alone", got)
+	}
+}
+
+func TestANoticeCarriesNoReplyLine(t *testing.T) {
+	text := envelope("aterm", "daemon", "goose-evie went idle")
+	if got := withReplyLine("goose", "", text); got != text {
+		t.Fatalf("withReplyLine = %q, want the notice unchanged", got)
+	}
+}

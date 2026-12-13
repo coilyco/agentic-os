@@ -22,7 +22,7 @@
 
 ## `treehouse send`
 
-**The daemon stamps the sender.** Each spawn gets a fresh `ATERM_SESSION_TOKEN`, `send` presents it, and the daemon types `[from <role> <identity>] <body>`, `<identity>@<host>` [across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md).
+**The daemon stamps the sender** from the token `send` presents, and types `[from <role> <identity>] <body>`, `<identity>@<host>` [across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A goose seat also gets a line saying to answer by `send_message`.
 
 **A body cannot forge an envelope**: a line opening `[from ` gets a leading `\`.
 
@@ -40,7 +40,7 @@
 
 ## Wire contract
 
-`aterm.daemon.v1` is one JSON object per line over the socket, one per websocket text message. Both sides open with `hello` and `welcome`, matching formats. Replies and `error` echo a request's `id`.
+`aterm.daemon.v1` is one JSON object per socket line or websocket text message. Both sides open with `hello` and `welcome`, matching formats. Replies and `error` echo a request's `id`.
 
 * `spawn`, `attach`, `detach`, `input` and `output` (base64 `data`), `resize`, `exit` with `code`.
 * `send` answers `sent` with the message state, waiting 3 seconds, or `wait` up to 120, for delivery unless `launching`. One not yet final earns the sender an inbox receipt with no body. `notify_idle` types one notice when the target next idles, is held or ends.
