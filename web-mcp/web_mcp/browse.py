@@ -83,9 +83,26 @@ def _first_line(error: Exception) -> str:
     return str(error).strip().splitlines()[0]
 
 
+async def _require_sandbox(browser: Browser) -> None:
+    """Ask Chromium itself, so a launch that silently fell back does not serve."""
+    page = await browser.new_page()
+    try:
+        await page.goto("chrome://sandbox")
+        await page.wait_for_selector("text=adequately sandboxed")
+        status = await page.inner_text("body")
+    finally:
+        await page.close()
+    if "You are adequately sandboxed" not in status:
+        raise BrowseError(f"Chromium is not adequately sandboxed: {status}")
+    log.info("Chromium reports: You are adequately sandboxed")
+
+
 class Renderer:
-    def __init__(self, egress: EgressProxy, concurrency: int = 3) -> None:
+    def __init__(
+        self, egress: EgressProxy, concurrency: int = 3, sandbox: bool = True
+    ) -> None:
         self.egress = egress
+        self.sandbox = sandbox
         self._slots = asyncio.Semaphore(concurrency)
         self._starting = asyncio.Lock()
         self._playwright: Playwright | None = None
@@ -97,8 +114,9 @@ class Renderer:
             if self._browser is None or not self._browser.is_connected():
                 if self._playwright is None:
                     self._playwright = await async_playwright().start()
-                self._browser = await self._playwright.chromium.launch(
+                browser = await self._playwright.chromium.launch(
                     channel="chromium",
+                    chromium_sandbox=self.sandbox,
                     # <-loopback> sends loopback through the proxy, which refuses it.
                     proxy={"server": self.egress.url, "bypass": "<-loopback>"},
                     args=[
@@ -106,6 +124,13 @@ class Renderer:
                         "--disable-quic",
                     ],
                 )
+                if self.sandbox:
+                    try:
+                        await _require_sandbox(browser)
+                    except BaseException:
+                        await browser.close()
+                        raise
+                self._browser = browser
             return self._browser
 
     async def stop(self) -> None:
