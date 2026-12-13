@@ -92,9 +92,55 @@ func TestABranchHoldingContentMainLacksIsNotSubsumed(t *testing.T) {
 	}
 }
 
-// End to end, on the conflicting shape because the reaper deletes the clean one
+// `-X ours` cannot resolve a delete, so a landed branch whose file main later removed
+// conflicts at the tip forever. COI-4620
+func TestABranchWhoseFileMainLaterDeletedHoldsNothingMainLacks(t *testing.T) {
+	root := t.TempDir()
+	repository, _ := createNativeTestRepository(t, root, "owner", "one")
+	commitFile(t, repository, "f.txt", eightLines)
+	testGit(t, repository, "push", "origin", "main")
+
+	testGit(t, repository, "switch", "-c", "aos/claude/jj33")
+	commitFile(t, repository, "f.txt", strings.Replace(eightLines, "line4", "line4-branch", 1))
+	testGit(t, repository, "push", "-u", "origin", "aos/claude/jj33")
+	squashMerge(t, repository, "aos/claude/jj33")
+	testGit(t, repository, "rm", "-q", "f.txt")
+	testGit(t, repository, "commit", "-qm", "main drops the file")
+	testGit(t, repository, "push", "origin", "main")
+	testGit(t, repository, "fetch", "origin")
+
+	if !mergeTreeConflicts(t, repository, "aos/claude/jj33") {
+		t.Fatal("the fixture merges cleanly, so it is not the conflicting shape")
+	}
+	if !nativeBranchHeldByHistory(repository, "aos/claude/jj33") {
+		t.Fatal("main held every change before it deleted the file")
+	}
+}
+
+func TestADeleteOnMainDoesNotLandABranchMainNeverTook(t *testing.T) {
+	root := t.TempDir()
+	repository, _ := createNativeTestRepository(t, root, "owner", "one")
+	commitFile(t, repository, "f.txt", eightLines)
+	testGit(t, repository, "push", "origin", "main")
+
+	testGit(t, repository, "switch", "-c", "aos/claude/kk44")
+	commitFile(t, repository, "f.txt", strings.Replace(eightLines, "line4", "line4-branch", 1))
+	testGit(t, repository, "switch", "main")
+	commitFile(t, repository, "f.txt", strings.Replace(eightLines, "line1", "line1-main", 1))
+	testGit(t, repository, "rm", "-q", "f.txt")
+	testGit(t, repository, "commit", "-qm", "main drops the file")
+	testGit(t, repository, "push", "origin", "main")
+	testGit(t, repository, "fetch", "origin")
+
+	if nativeBranchHeldByHistory(repository, "aos/claude/kk44") {
+		t.Fatal("no commit on main ever held the branch's change")
+	}
+}
+
+// End to end, on the conflicting shapes because the reaper deletes the clean one
 // before the report sees it. agentic-os#7687
-func TestASquashMergedPurgedWorktreeIsNotReported(t *testing.T) {
+func testPurgedSquashIsNotReported(t *testing.T, moveMain func(t *testing.T, repository string)) {
+	t.Helper()
 	root := t.TempDir()
 	repository, _ := createNativeTestRepository(t, root, "owner", "one")
 	commitFile(t, repository, "f.txt", eightLines)
@@ -118,7 +164,7 @@ func TestASquashMergedPurgedWorktreeIsNotReported(t *testing.T) {
 	testGit(t, worktree, "commit", "-am", "work that lands")
 	testGit(t, worktree, "push", "-u", "origin", branch)
 	squashMerge(t, repository, branch)
-	commitFile(t, repository, "f.txt", strings.Replace(eightLines, "line4", "line4-tuned", 1))
+	moveMain(t, repository)
 	testGit(t, repository, "push", "origin", "main")
 	testGit(t, repository, "fetch", "origin")
 
@@ -144,6 +190,19 @@ func TestASquashMergedPurgedWorktreeIsNotReported(t *testing.T) {
 	if report := stderr(); strings.Contains(report, "unpushed commit") {
 		t.Fatalf("a squash-merged branch was reported as stuck: %q", report)
 	}
+}
+
+func TestASquashMergedPurgedWorktreeIsNotReported(t *testing.T) {
+	testPurgedSquashIsNotReported(t, func(t *testing.T, repository string) {
+		commitFile(t, repository, "f.txt", strings.Replace(eightLines, "line4", "line4-tuned", 1))
+	})
+}
+
+func TestAPurgedSquashWhoseFileMainDeletedIsNotReported(t *testing.T) {
+	testPurgedSquashIsNotReported(t, func(t *testing.T, repository string) {
+		testGit(t, repository, "rm", "-q", "f.txt")
+		testGit(t, repository, "commit", "-qm", "main drops the file")
+	})
 }
 
 // The orphan reading is the same defect one startup later: patch-id marks a
