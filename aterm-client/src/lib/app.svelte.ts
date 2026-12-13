@@ -10,6 +10,8 @@ import { type AttentionSettings, loadAttention, storeAttention } from "./attenti
 import { chime, unlock, watchBlocked } from "./chime";
 import { brokeredFor } from "./brokered";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
+import { nativeTokenStore } from "./kept-session";
+import { nativeCore } from "./native-notify";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
@@ -53,7 +55,8 @@ import { cacheKey } from "./transcript-cache";
 
 // Treehouse accounts and the broker, when this build names both. Otherwise none of this.
 const treehouse = treehouseConfig();
-const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl }) : null;
+const appCore = IN_APP ? nativeCore() : null;
+const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined }) : null;
 const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: treehouse.brokerUrl, accessToken: () => accountsClient.accessToken() }) : null;
 const BROKER_PREFIX = "broker:";
 const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
@@ -81,7 +84,7 @@ export const app = $state({
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
   /** The signed-in account. The session lives in the accounts client, in memory. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "" },
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -1512,7 +1515,7 @@ function endSignIn(message: string): void {
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
-  Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "" });
+  Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "", restored: false });
 }
 
 async function startSignIn(run: () => Promise<{ name: string }>): Promise<void> {
@@ -1521,7 +1524,7 @@ async function startSignIn(run: () => Promise<{ name: string }>): Promise<void> 
   app.accounts.error = "";
   try {
     const session = await run();
-    Object.assign(app.accounts, { status: "signed-in", name: session.name });
+    Object.assign(app.accounts, { status: "signed-in", name: session.name, restored: false });
   } catch (error) {
     Object.assign(app.accounts, { status: "signed-out", error: accountsFailure(error) });
     return;
@@ -1602,18 +1605,35 @@ async function finishHandoff(returnUrl: string): Promise<void> {
   try {
     if (!hop) throw new HandoffError("The sign-in did not come back as expected, so nothing was signed in. Try again.");
     const session = await accountsClient.handoff(readReturn(returnUrl, hop.state), hop.verifier);
-    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "" });
+    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: false });
   } catch (error) {
-    Object.assign(app.accounts, { status: "signed-out", error: accountsFailure(error) });
+    // A second sign-in that fails leaves the one already held.
+    Object.assign(app.accounts, { status: accountsClient.session ? "signed-in" : "signed-out", error: accountsFailure(error) });
+    return;
+  }
+  if (app.brokered && !app.typing.allowed) unlockAgain();
+  await refreshBrokered();
+}
+
+/** An app's stored sign-in, taken back up at launch with nothing asked of the person. */
+async function restoreSession(): Promise<void> {
+  if (!accountsClient || app.accounts.status !== "signed-out") return;
+  try {
+    const session = await accountsClient.restore();
+    if (!session || app.accounts.status !== "signed-out") return;
+    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: true });
+  } catch (error) {
+    if (app.accounts.status === "signed-out") app.accounts.error = isSessionOver(error) ? "Your sign-in ended. Sign in again." : accountsFailure(error);
     return;
   }
   await refreshBrokered();
 }
 
 /** Opens accounts' sign-in page: the system browser for an app, a redirect for a page. */
-export async function signInThroughBrowser(): Promise<void> {
-  if (!treehouse || !accountsClient || !app.accounts.hop || app.accounts.status !== "signed-out") return;
-  app.accounts.status = "signing-in";
+export async function signInThroughBrowser(again = false): Promise<void> {
+  if (!treehouse || !accountsClient || !app.accounts.hop || app.accounts.status !== (again ? "signed-in" : "signed-out")) return;
+  // Signing in again keeps the reading session until the new one lands.
+  if (!again) app.accounts.status = "signing-in";
   app.accounts.error = "";
   try {
     const browser = IN_APP ? systemBrowser() : null;
@@ -1629,7 +1649,7 @@ export async function signInThroughBrowser(): Promise<void> {
     }
   } catch (error) {
     takePending();
-    Object.assign(app.accounts, { status: "signed-out", error: accountsFailure(error) });
+    Object.assign(app.accounts, { status: again ? "signed-in" : "signed-out", error: accountsFailure(error) });
   }
 }
 
@@ -1648,22 +1668,33 @@ if (accountsClient && app.accounts.hop && !IN_APP && isHandoffReturn(location.se
   void finishHandoff(returned);
 }
 
-// An app killed while the browser was open starts with the return, or still waiting.
-async function resumeAppHop(): Promise<void> {
+// An app starts with its stored sign-in. One killed while the browser was open also
+// starts with the return, or still waiting.
+async function startAppSession(): Promise<void> {
   const browser = systemBrowser();
-  if (!browser) return;
-  const returned = await browser.takeReturn();
-  const kept = peekPending();
-  if (!kept) {
-    takePending();
+  const returned = browser ? await browser.takeReturn() : null;
+  const kept = browser ? peekPending() : null;
+  if (browser && !kept) takePending();
+  if (kept && returned) {
+    app.accounts.status = "signing-in";
+    pending = kept;
+    await finishHandoff(returned);
+    await restoreSession();
     return;
   }
-  app.accounts.status = "signing-in";
-  pending = kept;
-  if (returned) void finishHandoff(returned);
-  else listen(browser);
+  await restoreSession();
+  if (browser && kept) {
+    if (app.accounts.status === "signed-out") app.accounts.status = "signing-in";
+    pending = kept;
+    listen(browser);
+  }
 }
-if (accountsClient && app.accounts.hop && IN_APP) void resumeAppHop();
+if (accountsClient && app.accounts.hop && IN_APP) {
+  void startAppSession();
+  // A launch with no network keeps the token and retries when the app is next looked at.
+  const retry = () => void (document.visibilityState === "visible" && restoreSession());
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", retry);
+}
 
 /** Signs in with a passkey this account already holds. */
 export function signIn(): Promise<void> {

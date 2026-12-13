@@ -29,11 +29,34 @@ class SignArgs {
     var label: String? = null
 }
 
+@InvokeArg
+class ValueArgs {
+    var value: String? = null
+}
+
 /** The page-facing commands. The Rust types in models.rs pin their shapes. */
 @TauriPlugin
 class DeviceKeyPlugin(activity: Activity) : Plugin(activity) {
     private val store = DeviceKeyStore(activity)
     private val prompt = AssertPrompt(activity)
+    private val session = SessionStore(activity)
+
+    @Command
+    fun sessionRead(invoke: Invoke) = guarded(invoke) {
+        invoke.resolve(JSObject().apply { put("value", session.read() ?: JSONObject.NULL) })
+    }
+
+    @Command
+    fun sessionWrite(invoke: Invoke) = guarded(invoke) {
+        session.write(requireNotNull(invoke.parseArgs(ValueArgs::class.java).value) { "no value" })
+        invoke.resolve()
+    }
+
+    @Command
+    fun sessionClear(invoke: Invoke) = guarded(invoke) {
+        session.clear()
+        invoke.resolve()
+    }
 
     @Command
     fun status(invoke: Invoke) = guarded(invoke) {

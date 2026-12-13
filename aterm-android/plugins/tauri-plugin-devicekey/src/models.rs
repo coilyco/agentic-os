@@ -115,3 +115,15 @@ mod tests {
     assert!(serde_json::from_value::<Status>(json!({"enrolled": true, "key_id": "k", "biometric": "soon"})).is_err());
   }
 }
+
+/// `session_read`. The refresh token resting in the secure store, or null (COI-4667).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Session {
+  pub value: Option<String>,
+}
+
+#[cfg(mobile)]
+#[derive(Debug, Serialize)]
+pub(crate) struct ValueArgs {
+  pub value: String,
+}

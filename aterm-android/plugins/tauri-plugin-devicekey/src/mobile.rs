@@ -4,7 +4,7 @@ use tauri::{
 };
 
 use crate::error::Result;
-use crate::models::{EnrollArgs, Enrolled, LabelArgs, SignArgs, Signed, Status};
+use crate::models::{EnrollArgs, Enrolled, LabelArgs, Session, SignArgs, Signed, Status, ValueArgs};
 
 const ANDROID_PACKAGE: &str = "dev.coilyco.treehouse.devicekey";
 
@@ -38,5 +38,17 @@ impl<R: Runtime> DeviceKey<R> {
 
   pub fn forget(&self, label: Option<String>) -> Result<()> {
     Ok(self.0.run_mobile_plugin("forget", LabelArgs { label })?)
+  }
+
+  pub fn session_read(&self) -> Result<Session> {
+    Ok(self.0.run_mobile_plugin("sessionRead", ())?)
+  }
+
+  pub fn session_write(&self, value: String) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("sessionWrite", ValueArgs { value })?)
+  }
+
+  pub fn session_clear(&self) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("sessionClear", ())?)
   }
 }

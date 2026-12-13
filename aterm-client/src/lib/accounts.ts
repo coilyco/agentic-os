@@ -1,5 +1,7 @@
 // The client half of the Treehouse accounts server: passkey sign-up and sign-in, the
-// session, and unlock tokens. The session lives only in this closure, so closing ends it.
+// session, and unlock tokens. A page holds the session in memory, so closing it ends it.
+// An app given a store keeps the refresh token there (references/kept-session.md).
+import type { TokenStore } from "./kept-session";
 import { createCredential, getCredential, PasskeyError } from "./passkey";
 
 export interface AccountsSession {
@@ -41,6 +43,8 @@ export interface AccountsOptions {
   now?: () => number;
   /** The page host the passkey ceremony checks the relying party against. */
   hostname?: string;
+  /** The app's secure store. With one, the hop asks accounts for a kept session. */
+  store?: TokenStore;
 }
 
 /** Renew this long before expiry, so a request never carries a dying token. */
@@ -50,6 +54,8 @@ interface SessionReply {
   access_token: string;
   expires_in: number;
   refresh_token: string;
+  /** Once, on a kept session: held in memory only, and without it nothing unlocks. */
+  uv_key?: string;
   account_id: string;
   name: string;
 }
@@ -62,6 +68,12 @@ interface Ceremony {
 export class AccountsClient {
   #session: AccountsSession | null = null;
   #refreshToken: string | null = null;
+  #uvKey: string | null = null;
+  #kept = false;
+  #restored = false;
+  // Bumped when the session ends or is replaced, so a late reply cannot bring it back.
+  #epoch = 0;
+  readonly #store: TokenStore | undefined;
   // Refresh tokens work once and a spent one ends the session: callers share one request.
   #refreshing: Promise<AccountsSession> | null = null;
   #pages: { token: string; expiresAt: number } | null = null;
@@ -75,6 +87,12 @@ export class AccountsClient {
     this.#fetch = options.fetch ?? ((...args) => fetch(...args));
     this.#now = options.now ?? Date.now;
     this.#hostname = options.hostname;
+    this.#store = options.store;
+  }
+
+  /** True when this session came from the store: it reads, and cannot unlock typing. */
+  get restored(): boolean {
+    return this.#restored;
   }
 
   /** Who is signed in, or null. */
@@ -85,18 +103,42 @@ export class AccountsClient {
   async signUp(name: string): Promise<AccountsSession> {
     const begin = await this.#post<Ceremony>("/v1/auth/register/begin", { name });
     const credential = await this.#ceremony(() => createCredential({ publicKey: begin.options }, this.#hostname));
-    return this.#start(await this.#post<SessionReply>("/v1/auth/register/finish", { ceremony: begin.ceremony, credential }));
+    return this.#begin(await this.#post<SessionReply>("/v1/auth/register/finish", { ceremony: begin.ceremony, credential }));
   }
 
   async signIn(): Promise<AccountsSession> {
     const begin = await this.#post<Ceremony>("/v1/auth/login/begin", {});
     const credential = await this.#ceremony(() => getCredential({ publicKey: begin.options }, this.#hostname));
-    return this.#start(await this.#post<SessionReply>("/v1/auth/login/finish", { ceremony: begin.ceremony, credential }));
+    return this.#begin(await this.#post<SessionReply>("/v1/auth/login/finish", { ceremony: begin.ceremony, credential }));
   }
 
   /** Trades the hop's one-use code for this window's session. Refusals: code_invalid. */
   async handoff(code: string, verifier: string): Promise<AccountsSession> {
-    return this.#start(await this.#post<SessionReply>("/v1/auth/handoff", { code, verifier }));
+    const exchange = (keep: object) => this.#post<SessionReply>("/v1/auth/handoff", { code, verifier, ...keep });
+    let reply: SessionReply;
+    try {
+      reply = await exchange(this.#store ? { keep: true } : {});
+    } catch (error) {
+      // An older accounts refuses the field before it spends the code.
+      if (!this.#store || !(error instanceof AccountsError) || error.code !== "bad_request") throw error;
+      reply = await exchange({});
+    }
+    const old = this.#session;
+    const session = this.#begin(reply);
+    if (old) void this.#request("POST", "/v1/auth/logout", undefined, old.accessToken).catch(() => undefined);
+    if (this.#kept) await this.#store?.write(reply.refresh_token);
+    else await this.#store?.clear();
+    return session;
+  }
+
+  /** Signs back in from the stored token, or null with none. Refusals drop the token. */
+  async restore(): Promise<AccountsSession | null> {
+    const token = await this.#store?.read();
+    if (!token || this.#session) return null;
+    this.#refreshToken = token;
+    this.#kept = true;
+    this.#restored = true;
+    return this.refresh();
   }
 
   /** An access token with at least a minute left, renewed first when it has less. */
@@ -111,15 +153,28 @@ export class AccountsClient {
     if (this.#refreshing) return this.#refreshing;
     const token = this.#refreshToken;
     if (!token) return Promise.reject(new AccountsError("unauthorized", "Sign in first.", 401));
-    this.#refreshing = this.#post<SessionReply>("/v1/auth/refresh", { refresh_token: token })
-      .then((reply) => this.#start(reply))
-      .catch((error) => {
-        // Any refusal ends the session, and a retry with the spent token would repeat it.
-        if (error instanceof AccountsError && error.status >= 400 && error.status < 500) this.#clear();
+    const epoch = this.#epoch;
+    const gone = () => new AccountsError("unauthorized", "Sign in first.", 401);
+    this.#refreshing = this.#post<SessionReply>("/v1/auth/refresh", { refresh_token: token, ...(this.#uvKey ? { uv_key: this.#uvKey } : {}) })
+      .then(async (reply) => {
+        if (epoch !== this.#epoch) throw gone();
+        const session = this.#start(reply);
+        // The old token is spent, so the new one is stored before the session is used.
+        if (this.#kept) await this.#store?.write(reply.refresh_token);
+        return session;
+      })
+      .catch(async (error) => {
+        // A refusal ends the session, and a retry with the spent token would repeat it.
+        // A rate limit spends nothing, so it keeps the token.
+        if (epoch === this.#epoch && error instanceof AccountsError && error.status >= 400 && error.status < 500 && error.status !== 429) {
+          const kept = this.#kept;
+          this.#clear();
+          if (kept) await this.#store?.clear();
+        }
         throw error;
       })
       .finally(() => {
-        this.#refreshing = null;
+        if (epoch === this.#epoch) this.#refreshing = null;
       });
     return this.#refreshing;
   }
@@ -128,6 +183,7 @@ export class AccountsClient {
   async signOut(): Promise<void> {
     const session = this.#session;
     this.#clear();
+    await this.#store?.clear();
     if (!session) return;
     await this.#request("POST", "/v1/auth/logout", undefined, session.accessToken).catch(() => undefined);
   }
@@ -176,6 +232,16 @@ export class AccountsClient {
     return { token: reply.token, expiresIn: reply.expires_in };
   }
 
+  /** A new sign-in, which replaces whatever was held. */
+  #begin(reply: SessionReply): AccountsSession {
+    this.#epoch++;
+    this.#refreshing = null;
+    this.#uvKey = reply.uv_key ?? null;
+    this.#kept = this.#uvKey !== null;
+    this.#restored = false;
+    return this.#start(reply);
+  }
+
   #start(reply: SessionReply): AccountsSession {
     this.#refreshToken = reply.refresh_token;
     if (reply.account_id !== this.#session?.accountId) this.#pages = null;
@@ -189,8 +255,13 @@ export class AccountsClient {
   }
 
   #clear(): void {
+    this.#epoch++;
+    this.#refreshing = null;
     this.#session = null;
     this.#refreshToken = null;
+    this.#uvKey = null;
+    this.#kept = false;
+    this.#restored = false;
     this.#pages = null;
   }
 

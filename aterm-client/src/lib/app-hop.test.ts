@@ -15,6 +15,7 @@ const script = vi.hoisted(() => ({
   cold: null as string | null,
   stopped: 0,
   signedOut: 0,
+  kept: false,
 }));
 const stored = new Map<string, string>();
 const session = new Map<string, string>();
@@ -52,6 +53,11 @@ vi.mock("./accounts", async (original) => {
       script.exchanged.push({ code, verifier });
       if (script.handoffFails) throw new real.AccountsError("code_invalid", "that sign-in code is not valid", 400);
       this.session = { accountId: "acct_1", name: "kai", accessToken: "access-1", accessExpiresAt: Date.now() + 600_000 };
+      return this.session;
+    }
+    async restore() {
+      if (!script.kept) return null;
+      this.session = { accountId: "acct_1", name: "kai", accessToken: "access-0", accessExpiresAt: Date.now() + 600_000 };
       return this.session;
     }
     async accessToken() {
@@ -105,7 +111,7 @@ beforeEach(() => {
   session.clear();
   assign.mockClear();
   replaceState.mockClear();
-  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, cold: null, stopped: 0, signedOut: 0 });
+  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, cold: null, stopped: 0, signedOut: 0, kept: false });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -310,3 +316,25 @@ describe("the app, started again while the browser was open", () => {
 });
 
 void AccountsError;
+
+describe("the app with a stored sign-in (COI-4667)", () => {
+  it("is signed in at launch with no browser opened", async () => {
+    Object.assign(script, { inApp: true, kept: true });
+    const { app } = await boot();
+    expect(app.accounts).toMatchObject({ status: "signed-in", name: "kai", restored: true, error: "" });
+    expect(script.opened).toEqual([]);
+  });
+
+  it("signs in again for typing, and a failure keeps the session it has", async () => {
+    Object.assign(script, { inApp: true, kept: true, handoffFails: true });
+    const { app, signInThroughBrowser } = await boot();
+    await signInThroughBrowser(true);
+    expect(app.accounts.status).toBe("signed-in");
+    expect(script.opened).toHaveLength(1);
+    const state = new URL(script.opened[0]!).searchParams.get("state");
+    script.returned!(`dev.coilyco.treehouse:/signin?code=c&state=${state}`);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(script.exchanged).toHaveLength(1);
+    expect(app.accounts).toMatchObject({ status: "signed-in", restored: true, error: "that sign-in code is not valid" });
+  });
+});
