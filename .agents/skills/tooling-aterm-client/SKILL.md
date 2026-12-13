@@ -56,7 +56,7 @@ than editing it by hand.
 * [features.md](references/features.md) - what ships today.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
-* [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, the lock, the debug APK, and where it runs.
+* [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, its lock, and the debug APK.
 * [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the whole emulator rig, and the one-tap check for a choice card in the real app.
 * [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, one Copy button, no seat content.
 * [context-meter.md](references/context-meter.md) - the per-seat context-token count, where each harness's reading comes from, and Kai's freeze exception.
@@ -90,7 +90,8 @@ than editing it by hand.
 * [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
 * [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
 * [resume.md](references/resume.md) - the unlock that survives a phone lock: the resume proof, the window setting, the gate it leaves closed, and the Pixel procedure.
-* [passkey-replica.md](references/passkey-replica.md) - one passkey enrollment unlocking every daemon of Kai's: a primary publishes only to a named SSM parameter, a replica follows it.
+* [passkey-replica.md](references/passkey-replica.md) - one enrollment for every daemon: a primary publishes it, replicas follow.
+* [operator-logins.md](references/operator-logins.md) - AWS and gcloud renewal from a phone.
 * [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: the three settings, how a brokered channel unlocks with an accounts token, and what is not built yet.
 * [views-and-browser.md](references/views-and-browser.md) - MCP Apps views and the shared browser.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.

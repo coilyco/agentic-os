@@ -14,6 +14,7 @@ var remoteLocked = map[string]bool{
 	"grant_request": true, "grant_check": true,
 	"gateway_add": true, "view_call": true, "view_close": true, "push_subscribe": true, "push_unsubscribe": true,
 	"image_upload": true, "feedback_image": true, "feedback": true, "transcript": true, "transcript_search": true, "media_read": true, "image_thumb": true,
+	"login_start": true, "login_code": true, "login_cancel": true,
 }
 
 // passkeyCeremony is the one challenge a connection has open, spent by the

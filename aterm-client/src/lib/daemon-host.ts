@@ -14,7 +14,7 @@ import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, MachineKindChannel, MediaChannel, MessageState, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
@@ -23,6 +23,7 @@ import { deviceWords } from "./device-words";
 import { bridge, DeviceKeyError, type Invoke, enrollKey, keyStatus, KEY_CODE_SPENT, mayEnroll, signChallenge, signApproval, biometricNotice } from "./device-key";
 import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyError } from "./passkey";
 import { parseApprovals, pickSigner } from "./approvals";
+import { parseOperatorLogins } from "./operator-logins";
 import { RESUME_ENDED_REASON, RESUME_FEATURE, ResumeEndedError, resumeProof } from "./resume";
 import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typing } from "./typing";
 import { parseMachineKind, type MachineKind } from "./machine-kind";
@@ -302,6 +303,8 @@ interface Frame {
   options?: unknown;
   /** The pending guarded actions, on an `approvals` reply (COI-3960). */
   approvals?: unknown;
+  /** Each provider's live or last login, on a `logins` reply or push. */
+  logins?: unknown;
   resume?: string;
   expires_in?: number;
   /** The VAPID public key on a `push_key` reply. */
@@ -338,6 +341,8 @@ const OPEN_URL_FEATURE = "open-url";
 /** `welcome.features` names this when the daemon answers `feedback` (COI-3345). */
 const FEEDBACK_FEATURE = "feedback";
 const APPROVAL_FEATURE = "approval";
+/** The daemon runs the AWS and gcloud logins and answers `logins` (COI-4701). */
+const OPERATOR_LOGIN_FEATURE = "operator-login";
 const PING_FEATURE = "ping";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
@@ -1030,6 +1035,16 @@ export class DaemonHost implements HostConnection {
     },
   };
 
+  get operatorLogins(): OperatorLoginChannel | undefined {
+    return this.features.has(OPERATOR_LOGIN_FEATURE) ? this.operatorLoginChannel : undefined;
+  }
+
+  private operatorLoginChannel: OperatorLoginChannel = {
+    list: async () => parseOperatorLogins((await this.exchange({ type: "logins" })).logins),
+    code: async (id, code) => void (await this.exchange({ type: "login_code", login_id: id, login_code: code })),
+    cancel: async (id) => void (await this.exchange({ type: "login_cancel", login_id: id })),
+  };
+
   /** Only a welcome listing `approval` holds guarded actions for Kai's key (COI-3960). */
   get approvals(): ApprovalChannel | undefined {
     return this.features.has(APPROVAL_FEATURE) ? this.approvalChannel : undefined;
@@ -1590,6 +1605,7 @@ export class DaemonHost implements HostConnection {
       case "passkey_enroll_options":
       case "passkey_enrolled":
       case "passkey_assert_options":
+      case "logins":
       case "approvals":
       case "approval_options":
       case "approval_settled":
@@ -1616,6 +1632,10 @@ export class DaemonHost implements HostConnection {
         // The daemon also pushes the list, with no id, as one opens, settles or expires.
         if (frame.type === "approvals" && !frame.id && this.features.has(APPROVAL_FEATURE)) {
           this.emit({ type: "approvals", approvals: parseApprovals(frame.approvals) });
+          return;
+        }
+        if (frame.type === "logins" && !frame.id && this.features.has(OPERATOR_LOGIN_FEATURE)) {
+          this.emit({ type: "operator_logins", logins: parseOperatorLogins(frame.logins) });
           return;
         }
         const call = frame.id ? this.calls.get(frame.id) : undefined;

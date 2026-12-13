@@ -257,6 +257,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newActivityCommand(),
 			newHostCommand(),
 			newOpenCommand(),
+			newLoginCommand(),
 			newArtifactCommand(),
 			newPageCommand(),
 			newShowCommand(),

@@ -200,6 +200,13 @@ type frame struct {
 	Total   int               `json:"total,omitempty"`
 	// A transcript_search with All answers with Seats, one per live seat.
 	Seats []transcriptSeatResult `json:"seats,omitempty"`
+	// login_start names Provider and SSOSession, login_code and login_cancel name LoginID,
+	// and every reply and push is logins. See daemon_login.go.
+	Provider   string      `json:"provider,omitempty"`
+	SSOSession string      `json:"sso_session,omitempty"`
+	LoginID    string      `json:"login_id,omitempty"`
+	LoginCode  string      `json:"login_code,omitempty"`
+	Logins     []loginView `json:"logins,omitempty"`
 	// ask_choice
 	Ask    *choiceAsk    `json:"ask,omitempty"`
 	AskID  string        `json:"ask_id,omitempty"`
