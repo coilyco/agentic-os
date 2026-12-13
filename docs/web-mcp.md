@@ -94,3 +94,23 @@ rejects the version. The SearXNG base is still moved by hand.
 - `just web-mcp-boot` - both images start under a read-only root and no capabilities.
 - `just web-mcp-smoke [guardfile]` - the pod in local Docker, probed against the live web.
 - `uv run python probe.py <url>` in `web-mcp/` - the same probe against a running server.
+
+## ComfyUI MCP
+
+A second image on the same pattern: [`comfyui-mcp/`](../comfyui-mcp/comfyui_mcp/server.py)
+serves [Comfy Org's `comfy-mcp`](https://github.com/Comfy-Org/comfy-mcp) over HTTP, for a
+ComfyUI on another host and a client that shares no filesystem with it. It adds:
+
+- **A loopback port for ComfyUI** - `comfy-cli` reads a server's node list only over loopback, so a remote address fails a run with a bare tool error.
+- **Pictures, not paths** - `generate_image` and `fetch_outputs` return JPEG image content, under 1 MB a reply. `generate_image` builds a `CheckpointLoaderSimple` graph, which SDXL checkpoints load, and hands back a `prompt_id` for a run over 45 seconds.
+
+It reads `COMFYUI_MCP_UPSTREAM` (`host:port`, required), `COMFYUI_MCP_CHECKPOINT` (the
+default checkpoint, else the first installed), `COMFYUI_MCP_LISTEN_HOST` (loopback) and
+`COMFYUI_MCP_PORT` (8000).
+
+**It serves every `comfy-mcp` tool, installs, restarts and partner spend included, with
+no login.** Put a proxy with an exact allowlist and a login in front of it.
+
+`just comfyui-mcp-test` runs it against a fake ComfyUI, `just comfyui-mcp-boot` builds
+the image and lists its tools, and CI publishes `ghcr.io/<owner>/comfyui-mcp:<commit>`.
+`comfy-mcp` (AGPL-3.0-or-later) and `comfy-cli` (GPL-3.0) are installed unmodified.

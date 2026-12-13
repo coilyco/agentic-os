@@ -1,0 +1,30 @@
+[project]
+name = "comfyui-mcp"
+version = "0.1.0"
+description = "Comfy Org's comfy-mcp over streamable HTTP, pointed at a ComfyUI on another host, with images returned inline."
+# comfy-mcp is AGPL-3.0-or-later and comfy-cli GPL-3.0. Both run unmodified.
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = [
+    "comfy-cli==1.20.0",
+    "comfy-mcp==0.10.0",
+    "mcp==2.1.1",
+    "pillow==13.0.0",
+]
+
+[project.scripts]
+comfyui-mcp = "comfyui_mcp.server:main"
+
+[dependency-groups]
+dev = ["pytest>=9"]
+
+[build-system]
+requires = ["setuptools>=68.1.2"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["comfyui_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

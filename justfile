@@ -214,6 +214,14 @@ web-mcp-boot:
 web-mcp-smoke *ARGS:
     @web-mcp/smoke.sh "$@"
 
+# Test the ComfyUI MCP server against a fake ComfyUI. See docs/web-mcp.md.
+comfyui-mcp-test *ARGS:
+    @cd comfyui-mcp && uv run pytest "$@"
+
+# Build the comfyui-mcp image and check it serves its tools under the pod's restrictions.
+comfyui-mcp-boot:
+    @bash scripts/ci/comfyui-mcp-boot.sh
+
 # The aterm web client's CI gate: check, test, and build, in that order.
 aterm-client-gate:
     @just aterm-client-check
