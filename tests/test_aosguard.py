@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -262,10 +263,30 @@ def test_aosguard_brew_update_is_sealed_and_top_level() -> None:
     assert (SOURCE / "brew_update.py").is_file()
 
 
+def test_aosguard_launcher_unit_tests_pass() -> None:
+    done = subprocess.run(
+        ["go", "test", "./kubectlread/"],
+        cwd=ROOT / "aosguard-release",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 @pytest.mark.skipif(os.name == "nt", reason="the fake kubectl is a shell script")
-def test_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
+def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
     aosguard_binary: Path, tmp_path: Path
 ) -> None:
+    launcher_source = tmp_path / "launcher"
+    shutil.copytree(ROOT / "aosguard-release", launcher_source)
+    payload = launcher_source / "payload"
+    (payload / "agentic_os").mkdir(parents=True)
+    shutil.copy(aosguard_binary, payload / "aosguard")
+    shutil.copy(ROOT / "agentic_os" / "__init__.py", payload / "agentic_os")
+    launcher = tmp_path / "aosguard-launcher"
+    subprocess.run(["go", "build", "-o", str(launcher), "."], cwd=launcher_source, check=True)
+
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     kubectl = fake_bin / "kubectl"
@@ -280,11 +301,10 @@ def test_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
         CLIGUARD_NO_SANDBOX="1",
         HOME=str(tmp_path),
         PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
-        PYTHONPATH=str(ROOT),
     )
 
     def run(*args: str) -> str:
-        command = [str(aosguard_binary), "ops", "kubectl", *args, "--context", "kai-server"]
+        command = [str(launcher), "ops", "kubectl", *args, "--context", "kai-server"]
         done = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
         return done.stdout.strip()
 
