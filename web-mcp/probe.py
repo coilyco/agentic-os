@@ -1,4 +1,4 @@
-"""Check a running server from outside: the three tool families and the refusals.
+"""Check a running server from outside: each served tool and the refusals.
 
     uv run python probe.py http://host:port/mcp
 """
@@ -46,7 +46,10 @@ async def probe(url: str) -> int:
 
     async with Client(url) as client:
         tools = sorted(tool.name for tool in (await client.list_tools()).tools)
-        report("tools", {"search", "fetch", "browse"} <= set(tools), ", ".join(tools))
+        report("tools", {"search", "fetch"} <= set(tools), ", ".join(tools))
+        browsing = "browse" in tools
+        if not browsing:
+            print("skip browse: this deployment does not serve it")
 
         passed, text = await call(client, "search", {"query": "searxng metasearch"})
         payload = json.loads(text) if passed else {}
@@ -64,19 +67,20 @@ async def probe(url: str) -> int:
         passed, text = await call(client, "fetch", {"url": JS_PAGE})
         report("fetch runs no JS", passed and JS_MARKER not in text, "no quotes")
 
-        arguments = {"url": JS_PAGE, "screenshot": True}
-        passed, text = await call(client, "browse", arguments)
-        good = passed and JS_MARKER in text and "[image]" in text
-        report("browse runs JS", good, text.replace("\n", " "))
+        if browsing:
+            arguments = {"url": JS_PAGE, "screenshot": True}
+            passed, text = await call(client, "browse", arguments)
+            good = passed and JS_MARKER in text and "[image]" in text
+            report("browse runs JS", good, text.replace("\n", " "))
 
-        steps = [{"action": "click", "selector": "text=Next"}]
-        arguments = {"url": JS_PAGE, "steps": steps}
-        passed, text = await call(client, "browse", arguments)
-        report("browse steps", passed and "/page/2/" in text, text.replace("\n", " "))
+            steps = [{"action": "click", "selector": "text=Next"}]
+            arguments = {"url": JS_PAGE, "steps": steps}
+            passed, text = await call(client, "browse", arguments)
+            report("browse steps", passed and "/page/2/" in text, text.replace("\n", " "))
 
         targets = [*REFUSED, *(REDIRECTOR + inward for inward in INWARD)]
         for target in targets:
-            for tool in ("fetch", "browse"):
+            for tool in ("fetch", "browse") if browsing else ("fetch",):
                 passed, text = await call(client, tool, {"url": target})
                 guarded = not passed and any(word in text for word in GUARD_WORDS)
                 report(f"{tool} refuses {target}", guarded, text)

@@ -26,8 +26,9 @@ includes a tailnet), and dials the address it checked. Redirects and page
 subresources pass through it too. Ports are 80, 443, 8080, and 8443.
 
 The guard does not cover a compromised Chromium renderer, which runs without
-the Chromium sandbox in a container. A network policy on the pod is the
-backstop for that.
+the Chromium sandbox in a container. A network policy on the pod can catch
+that, but only on a cluster that enforces network policies, so check yours. k3s
+started with `disable-network-policy` accepts a policy and applies nothing.
 
 ## Running it
 
