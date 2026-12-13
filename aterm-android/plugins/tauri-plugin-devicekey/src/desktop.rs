@@ -3,14 +3,17 @@ use std::marker::PhantomData;
 use tauri::{AppHandle, Runtime, plugin::PluginApi};
 
 use crate::error::Result;
-use crate::models::{Enrolled, Signed, Status};
+use crate::models::{Enrolled, Session, Signed, Status};
 
 #[cfg(not(target_os = "macos"))]
 use crate::error::{Code, Error};
 #[cfg(not(target_os = "macos"))]
 use crate::models::Biometric;
 #[cfg(target_os = "macos")]
-use crate::{core::Core, mac};
+use crate::{
+  core::{Core, Vault},
+  mac,
+};
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
   _app: &AppHandle<R>,
@@ -24,13 +27,15 @@ pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
 pub struct DeviceKey<R: Runtime> {
   #[cfg(target_os = "macos")]
   core: Core,
+  #[cfg(target_os = "macos")]
+  session: mac::Keychain,
   _runtime: PhantomData<fn() -> R>,
 }
 
 #[cfg(target_os = "macos")]
 impl<R: Runtime> DeviceKey<R> {
   fn new() -> Self {
-    Self { core: Core::new(Box::new(mac::Keychain::login()), Box::new(mac::TouchId)), _runtime: PhantomData }
+    Self { core: Core::new(Box::new(mac::Keychain::login()), Box::new(mac::TouchId)), session: mac::Keychain::login_session(), _runtime: PhantomData }
   }
 
   pub fn status(&self, label: Option<String>) -> Result<Status> {
@@ -51,6 +56,19 @@ impl<R: Runtime> DeviceKey<R> {
 
   pub fn forget(&self, label: Option<String>) -> Result<()> {
     self.core.forget(label)
+  }
+
+  pub fn session_read(&self) -> Result<Session> {
+    let value = self.session.get(mac::SESSION_ACCOUNT)?.and_then(|bytes| String::from_utf8(bytes).ok());
+    Ok(Session { value })
+  }
+
+  pub fn session_write(&self, value: String) -> Result<()> {
+    self.session.put(mac::SESSION_ACCOUNT, value.as_bytes())
+  }
+
+  pub fn session_clear(&self) -> Result<()> {
+    self.session.delete(mac::SESSION_ACCOUNT)
   }
 }
 
@@ -82,6 +100,19 @@ impl<R: Runtime> DeviceKey<R> {
   }
 
   pub fn forget(&self, _label: Option<String>) -> Result<()> {
+    Ok(())
+  }
+
+  // No secure store here, so the app signs in on each launch as before.
+  pub fn session_read(&self) -> Result<Session> {
+    Ok(Session { value: None })
+  }
+
+  pub fn session_write(&self, _value: String) -> Result<()> {
+    Ok(())
+  }
+
+  pub fn session_clear(&self) -> Result<()> {
     Ok(())
   }
 }

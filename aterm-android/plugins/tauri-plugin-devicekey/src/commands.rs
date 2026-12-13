@@ -2,7 +2,7 @@ use tauri::{AppHandle, Runtime, command};
 
 use crate::DeviceKeyExt;
 use crate::error::Result;
-use crate::models::{Enrolled, Signed, Status};
+use crate::models::{Enrolled, Session, Signed, Status};
 
 // Each command blocks until the person answers, so it runs off the main thread.
 #[command]
@@ -39,4 +39,20 @@ pub(crate) async fn sign_approval<R: Runtime>(
   label: Option<String>,
 ) -> Result<Signed> {
   app.devicekey().sign_approval(challenge, prompt, label)
+}
+
+// The app's stored sign-in (references/kept-session.md). None of these prompts.
+#[command]
+pub(crate) async fn session_read<R: Runtime>(app: AppHandle<R>) -> Result<Session> {
+  app.devicekey().session_read()
+}
+
+#[command]
+pub(crate) async fn session_write<R: Runtime>(app: AppHandle<R>, value: String) -> Result<()> {
+  app.devicekey().session_write(value)
+}
+
+#[command]
+pub(crate) async fn session_clear<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+  app.devicekey().session_clear()
 }

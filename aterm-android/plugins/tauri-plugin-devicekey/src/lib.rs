@@ -24,7 +24,7 @@ use desktop::DeviceKey;
 use mobile::DeviceKey;
 
 pub use error::{Code, Error, Result};
-pub use models::{Biometric, Enrolled, Signed, Status};
+pub use models::{Biometric, Enrolled, Session, Signed, Status};
 
 /// Extensions to [`tauri::App`] and [`tauri::AppHandle`] for the device key.
 pub trait DeviceKeyExt<R: Runtime> {
@@ -44,7 +44,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::enroll,
       commands::sign,
       commands::sign_approval,
-      commands::forget
+      commands::forget,
+      commands::session_read,
+      commands::session_write,
+      commands::session_clear
     ])
     .setup(|app, api| {
       #[cfg(mobile)]

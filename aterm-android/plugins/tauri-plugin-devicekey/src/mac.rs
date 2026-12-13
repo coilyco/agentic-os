@@ -14,6 +14,8 @@ use crate::error::{Code, Error, Result};
 use crate::models::Biometric;
 
 const SERVICE: &str = "dev.coilyco.treehouse.devicekey";
+const SESSION_SERVICE: &str = "dev.coilyco.treehouse.session";
+pub const SESSION_ACCOUNT: &str = "refresh-token";
 const ITEM_NOT_FOUND: i32 = -25300;
 
 // LAError codes the page switches on. The rest read as `other`.
@@ -22,20 +24,28 @@ const LA_BIOMETRY_LOCKOUT: isize = -8;
 const LA_CANCELLED: [isize; 3] = [-2, -4, -9];
 
 /// The login keychain, or a keychain of a test's own so no test touches the person's.
-pub struct Keychain(Option<SecKeychain>);
+pub struct Keychain {
+  chain: Option<SecKeychain>,
+  service: &'static str,
+}
 
 impl Keychain {
   pub fn login() -> Self {
-    Self(None)
+    Self { chain: None, service: SERVICE }
+  }
+
+  /// The stored sign-in's own items, apart from the keys.
+  pub fn login_session() -> Self {
+    Self { chain: None, service: SESSION_SERVICE }
   }
 
   #[cfg(test)]
   pub fn at(keychain: SecKeychain) -> Self {
-    Self(Some(keychain))
+    Self { chain: Some(keychain), service: SERVICE }
   }
 
   fn open(&self) -> Result<SecKeychain> {
-    match &self.0 {
+    match &self.chain {
       Some(keychain) => Ok(keychain.clone()),
       None => SecKeychain::default().map_err(keychain_error),
     }
@@ -48,7 +58,7 @@ fn keychain_error(error: security_framework::base::Error) -> Error {
 
 impl Vault for Keychain {
   fn get(&self, account: &str) -> Result<Option<Vec<u8>>> {
-    match self.open()?.find_generic_password(SERVICE, account) {
+    match self.open()?.find_generic_password(self.service, account) {
       Ok((password, _)) => Ok(Some(password.to_vec())),
       Err(error) if error.code() == ITEM_NOT_FOUND => Ok(None),
       Err(error) => Err(keychain_error(error)),
@@ -56,11 +66,11 @@ impl Vault for Keychain {
   }
 
   fn put(&self, account: &str, key: &[u8]) -> Result<()> {
-    self.open()?.set_generic_password(SERVICE, account, key).map_err(keychain_error)
+    self.open()?.set_generic_password(self.service, account, key).map_err(keychain_error)
   }
 
   fn delete(&self, account: &str) -> Result<()> {
-    match self.open()?.find_generic_password(SERVICE, account) {
+    match self.open()?.find_generic_password(self.service, account) {
       Ok((_, item)) => { item.delete(); Ok(()) },
       Err(error) if error.code() == ITEM_NOT_FOUND => Ok(()),
       Err(error) => Err(keychain_error(error)),
@@ -120,7 +130,11 @@ mod tests {
 
   // A keychain of its own under the temp directory, never the person's login keychain.
   fn throwaway() -> (Keychain, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("devicekey-test-{}", std::process::id()));
+    throwaway_named("key")
+  }
+
+  fn throwaway_named(name: &str) -> (Keychain, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("devicekey-test-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("test.keychain-db");
     let keychain = CreateOptions::new().password("test").create(&path).unwrap();
@@ -140,6 +154,19 @@ mod tests {
     vault.delete("default").unwrap();
     assert_eq!(vault.get("default").unwrap(), None);
     assert_eq!(vault.get("domain:x").unwrap(), Some(vec![8u8; 32]));
+    let _ = std::fs::remove_dir_all(dir);
+  }
+
+  // The same account under another service is another item (COI-4667).
+  #[test]
+  fn the_stored_sign_in_keeps_to_items_of_its_own() {
+    let (keys, dir) = throwaway_named("session");
+    let session = Keychain { chain: keys.chain.clone(), service: SESSION_SERVICE };
+    session.put(SESSION_ACCOUNT, b"sess_token").unwrap();
+    assert_eq!(keys.get(SESSION_ACCOUNT).unwrap(), None);
+    assert_eq!(session.get(SESSION_ACCOUNT).unwrap(), Some(b"sess_token".to_vec()));
+    session.delete(SESSION_ACCOUNT).unwrap();
+    assert_eq!(session.get(SESSION_ACCOUNT).unwrap(), None);
     let _ = std::fs::remove_dir_all(dir);
   }
 }
