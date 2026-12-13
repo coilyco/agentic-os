@@ -1752,10 +1752,28 @@ export const brokeredHostOf = (daemonId: string): Host | undefined => app.hosts.
 /** Ends the sign-in here at once, and at accounts as far as it answers. */
 export async function signOut(): Promise<void> {
   if (!accountsClient) return;
-  // A slow broker does not hold the sign-out up past a few seconds.
-  await Promise.race([Promise.allSettled(signOutHooks.map((hook) => hook())), new Promise((done) => setTimeout(done, 3000))]);
+  await runSignOutHooks();
   endSignIn("");
   await accountsClient.signOut();
+}
+
+/** Signs every device out. It throws and stays signed in if accounts did not do it. */
+export async function signOutEverywhere(): Promise<void> {
+  if (!accountsClient) return;
+  await runSignOutHooks();
+  try {
+    await accountsClient.signOutEverywhere();
+  } catch (error) {
+    if (!isSessionOver(error)) throw error;
+    endSignIn("Your sign-in ended. Sign in again, then sign out everywhere.");
+    return;
+  }
+  endSignIn("");
+}
+
+// A slow broker does not hold the sign-out up past a few seconds.
+async function runSignOutHooks(): Promise<void> {
+  await Promise.race([Promise.allSettled(signOutHooks.map((hook) => hook())), new Promise((done) => setTimeout(done, 3000))]);
 }
 
 // --- Treehouse hosted pages (COI-3773): the account's pages, one open in a reader ---
