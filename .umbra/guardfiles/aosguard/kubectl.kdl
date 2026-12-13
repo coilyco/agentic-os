@@ -8,66 +8,35 @@ wrap aosguard ops kubectl {
     only pass when context is kai-server ser8 "gke_coilyco_us-west1-a_coilyco" {
         describe "the cluster this call runs against; required, and one of kai-server, ser8, or gke_coilyco_us-west1-a_coilyco (the GKE cluster, under the context name gcloud get-credentials writes)"
     }
-    // reads - cluster and workload inspection, through aosguard_kubectl_read, which
-    // picks the read identity. `diff` and the writes keep the caller's own.
+    // reads - cluster and workload inspection
     can run get {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "get"
         describe "list/show resources; pass type + name as args"
     }
     can run describe {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "describe"
         describe "detailed resource state; pass type + name"
     }
     can run logs {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "logs"
         describe "pod/container logs; -f to follow, --previous for prior"
     }
     can run events {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "events"
         describe "cluster events; --for to scope to a resource"
     }
     can run top {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "top"
         describe "resource usage; pass `pod` or `node`"
     }
     can run explain {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "explain"
         describe "schema docs for a resource type"
     }
     can run api-resources {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "api-resources"
         describe "list served resource types"
     }
     can run api-versions {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "api-versions"
         describe "list served API group/versions"
     }
     can run cluster-info {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "cluster-info"
         describe "control-plane + addon endpoints"
     }
     can run version {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "version"
         describe "client + server version"
     }
     can run "config current-context" {
@@ -106,18 +75,12 @@ wrap aosguard ops kubectl {
         describe "set replica count on a workload"
     }
     can run "rollout status" {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "rollout" "status"
         describe "watch a rollout to completion"
     }
     can run "rollout restart" {
         describe "trigger a rolling restart"
     }
     can run "rollout history" {
-        bin "python3"
-        argv "-P" "-m" "agentic_os.aosguard_kubectl_read"
-        argv "rollout" "history"
         describe "revision history for a workload"
     }
     can run "rollout undo" {

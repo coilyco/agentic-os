@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	"aosguard-release/kubectlread"
 )
 
 //go:embed payload/aosguard payload/agentic_os/*
@@ -68,6 +70,10 @@ func main() {
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	command.Env = append(os.Environ(), "PYTHONPATH="+bridgeRoot)
+	// The last value of a repeated name wins, so an empty KUBECONFIG is replaced.
+	if config := kubectlread.Kubeconfig(os.Args[1:], os.Getenv); config != "" {
+		command.Env = append(command.Env, "KUBECONFIG="+config)
+	}
 	if err := command.Run(); err != nil {
 		if exit, ok := err.(*exec.ExitError); ok {
 			os.Exit(exit.ExitCode())
