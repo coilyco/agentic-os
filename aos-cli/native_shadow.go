@@ -221,6 +221,8 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	// Ahead of the launch credentials, which a long-lived helper must not hold.
+	startNativeBuildGuard(runtime, workspace.ID)
 	launchCWD := workspace.CWD
 	if err := os.Chdir(launchCWD); err != nil {
 		return fmt.Errorf("enter native session workspace %s: %w", launchCWD, err)
@@ -526,6 +528,8 @@ type nativeLaunchOptions struct {
 }
 
 type nativeLaunchWorkspace struct {
+	// ID names the lease this launch wrote.
+	ID              string
 	CWD             string
 	SessionProjects string
 	SessionHome     string
@@ -2139,6 +2143,7 @@ func createNativeSession(
 	}
 	runtime.Progress.Workspace(sessionProjects, len(artifacts))
 	return nativeLaunchWorkspace{
+		ID:              id,
 		CWD:             launch,
 		SessionProjects: sessionProjects,
 		SessionHome:     sessionHome,

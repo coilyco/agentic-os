@@ -413,6 +413,9 @@ func nativeShadowLifecycleVerb(cmd *cli.Command) (func(nativeRuntime) error, boo
 			Paths: strings.Split(cmd.String("trust-paths"), "\n"),
 		}
 		return func(runtime nativeRuntime) error { return runNativeTrustGuard(runtime, plan) }, true
+	case cmd.String("build-guard") != "":
+		id := cmd.String("build-guard")
+		return func(runtime nativeRuntime) error { return runNativeBuildGuard(runtime, id) }, true
 	case cmd.Int("finished") > 0:
 		pid := int(cmd.Int("finished"))
 		return func(runtime nativeRuntime) error {

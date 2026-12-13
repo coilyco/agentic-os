@@ -98,18 +98,18 @@ neither switches nor deletes their branches, and unexpected-clone detection
 never counts them, so a direct checkout under `$PROJECTS_ROOT` survives every
 qualifying pass whether or not compiled residency names it.
 
-Unity serializes its project through an editor lock and a single asset
-database, and the Eco server state those assets drive is one mutable world. A
-second writable tree is not isolation there: both trees resolve the same lock,
-and the merge back is a corrupt scene rather than a conflict Git can show. The
-exemption therefore removes the isolation instead of tuning it, and the agent
-carries the serialization itself.
+Unity serializes its project through an editor lock and a single asset database, and the Eco server state those assets drive is one mutable world. A second writable tree is not isolation there: both trees resolve the same lock, and the merge back is a corrupt scene rather than a conflict Git can show. The exemption therefore removes the isolation instead of tuning it, and the agent carries the serialization itself.
 
-Scope is the host, not the repository. The same three identities keep ordinary
-projection everywhere else, because the lock lives on the Windows tower where
-the Unity editor and the server run. `eco-app` holds no Unity assets and earns
-the exemption by sharing their release cycle, so one agent covers all three
-rather than splitting a rule nobody can recall correctly under pressure.
+Scope is the host, not the repository. The same three identities keep ordinary projection everywhere else, because the lock lives on the Windows tower where the Unity editor and the server run. `eco-app` holds no Unity assets and earns the exemption by sharing their release cycle, so one agent covers all three rather than splitting a rule nobody can recall correctly under pressure.
+
+## Live build targets
+
+The shadow sweep takes a session's temp only after the session ends, so a launch also detaches a helper that trims Cargo targets while it runs (COI-4682). Every five minutes it looks under the session's `tmp` and `projects` for directories whose `CACHEDIR.TAG` says Cargo made them, and removes:
+
+* **Idle** - nothing written for an hour. `AOS_BUILD_TRIM_IDLE` takes a duration.
+* **Over budget** - past 5 GiB together, the least recently written first. `AOS_BUILD_TRIM_BUDGET_GB` sets it. One written in the last ten minutes stays.
+
+`0` turns a rule off. Removals are logged to `build-trim.log` beside the leases. Keep nothing you hand to a person inside a target directory.
 
 ## Local state
 
