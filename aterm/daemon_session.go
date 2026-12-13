@@ -1346,7 +1346,11 @@ func (s *ptySession) inject(t *delivery, text string, paste bool) error {
 }
 
 // status reads the session as it stands, under the lock and without touching it.
-func (s *ptySession) status(lines int) sessionStatus {
+func (s *ptySession) status(lines int) sessionStatus { return s.statusAs(lines, nil) }
+
+// statusAs is status with its screen rows passed through show, all of them and before the
+// cut to lines, so a value whose start is above the cut is still seen whole.
+func (s *ptySession) statusAs(lines int, show func([]string) []string) sessionStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -1362,6 +1366,9 @@ func (s *ptySession) status(lines int) sessionStatus {
 		input = int(now.Sub(s.lastInput) / time.Second)
 	}
 	state := s.currentState(now, text, ready, quiet)
+	if show != nil {
+		text = show(text)
+	}
 	return sessionStatus{
 		Name: s.name, State: state, TUI: s.screenNow, Ready: ready,
 		QuietSeconds: int(quiet / time.Second), InputSeconds: input,

@@ -152,14 +152,19 @@ func (d *daemon) linkTo(host string) *meshLink {
 	return d.mesh.link(host)
 }
 
+// noLink is the refusal for a host this daemon holds no link with.
+func (d *daemon) noLink(host string) error {
+	return withExit(exitOffRoster, fmt.Errorf(
+		"no mesh link to %q. Linked hosts: %s. A host links once both daemons run the mesh and one of them can dial and trusts the other",
+		clip(host), d.mesh.hostNames()))
+}
+
 // sendRemote hands a send to the daemon on host and answers the sender with what it
 // said. It returns before the answer, as a local send does.
 func (d *daemon) sendRemote(c *conn, message frame, sender *ptySession, target, host string) error {
 	link := d.linkTo(host)
 	if link == nil {
-		return withExit(exitOffRoster, fmt.Errorf(
-			"no mesh link to %q. Linked hosts: %s. A host links once both daemons run the mesh and one of them can dial and trusts the other",
-			clip(host), d.mesh.hostNames()))
+		return d.noLink(host)
 	}
 	id := randomID(6)
 	key := link.host + "/" + id
@@ -381,6 +386,72 @@ func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) 
 			pending.setState("failed", clip(fmt.Sprintf("opening it failed: %v", err)))
 		}
 	}()
+}
+
+// meshRead answers a peer's status of a seat here, redacting the screen before it leaves
+// this host, whatever the asker then does with it.
+func (d *daemon) meshRead(message frame) frame {
+	target := strings.TrimSpace(message.Target)
+	if target == "" || strings.Contains(target, "@") {
+		return frame{Error: "a status over the mesh names a session on this host, and is not relayed on", Code: exitUsage}
+	}
+	s, err := d.oneTarget(target)
+	if err != nil {
+		return frame{Error: err.Error(), Code: exitCodeFor(err)}
+	}
+	status := s.statusAs(message.Lines, redactScreen)
+	status.Awake = d.awake.state()
+	return frame{Session: s.name, Status: &status}
+}
+
+// statusRemote asks host's daemon for target's status and answers the client with it.
+func (d *daemon) statusRemote(c *conn, message frame, target, host string) {
+	defer d.guard("mesh status")
+	refuse := func(err error) {
+		_ = c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err)})
+	}
+	link := d.linkTo(host)
+	if link == nil {
+		refuse(d.noLink(host))
+		return
+	}
+	reply, err := link.call(frame{Type: meshStatus, Target: target, Lines: message.Lines}, meshPace.call)
+	if err == nil && (reply.Status == nil || !safeWord(reply.Session)) {
+		err = fmt.Errorf("%s answered without a status", link.host)
+	}
+	if err != nil {
+		refuse(err)
+		return
+	}
+	status := statusFromPeer(*reply.Status, reply.Session+"@"+link.host)
+	_ = c.write(frame{Type: "status", ID: message.ID, Session: status.Name, Status: &status})
+}
+
+// statusFromPeer is a peer's account of a seat, under this daemon's name for it, with no
+// control characters for the reader's terminal to act on.
+func statusFromPeer(status sessionStatus, name string) sessionStatus {
+	status.Name = name
+	if !safeWord(status.State) {
+		status.State = "unknown"
+	}
+	if !safeWord(status.TUI) {
+		status.TUI = ""
+	}
+	plain := func(rows []string) []string {
+		shown := make([]string, 0, min(len(rows), maxStatusLines))
+		for _, row := range rows[max(len(rows)-maxStatusLines, 0):] {
+			shown = append(shown, caretControls(row))
+		}
+		return shown
+	}
+	status.Screen = plain(status.Screen)
+	if status.Prompt != nil {
+		status.Prompt = plain(status.Prompt)
+	}
+	if status.Awake != nil {
+		status.Awake.Detail = caretControls(clip(status.Awake.Detail))
+	}
+	return status
 }
 
 var errMeshTargetNotFound = errors.New("no linked host has that session")

@@ -22,7 +22,9 @@ const (
 	meshPath   = "/mesh"
 	meshFormat = "treehouse.mesh.v1"
 	// meshFeature is how a client knows the daemon routes a `name@host` target.
-	meshFeature        = "mesh"
+	meshFeature = "mesh"
+	// meshStatusFeature is how a client knows the daemon reads a `name@host` status.
+	meshStatusFeature  = "mesh-status"
 	daemonMeshEnv      = "ATERM_DAEMON_MESH"
 	daemonMeshPeersEnv = "ATERM_DAEMON_MESH_PEERS"
 
@@ -32,6 +34,7 @@ const (
 	meshSend    = "mesh_send"
 	meshList    = "mesh_list"
 	meshEvent   = "mesh_event"
+	meshStatus  = "mesh_status"
 )
 
 // meshPace is how often peers are swept and links pinged. Tests shorten it.
@@ -573,6 +576,8 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshDeliver(link, message), true
 	case meshList:
 		return frame{Remote: d.meshSeats("")}, true
+	case meshStatus:
+		return d.meshRead(message), true
 	case meshEvent:
 		d.meshNotice(link, message)
 		return frame{}, false
