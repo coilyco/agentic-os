@@ -53,7 +53,7 @@ with the full commit. The server speaks streamable HTTP on `127.0.0.1:8000/mcp`
 and authenticates nothing, so put [mcp-beaver](https://github.com/coilyco/mcp-beaver)
 or another gateway in front.
 
-- **`WEB_MCP_HOST`**, **`WEB_MCP_PORT`** - where it listens.
+- **`WEB_MCP_LISTEN_HOST`**, **`WEB_MCP_LISTEN_PORT`** - where it listens.
 - **`WEB_MCP_ALLOWED_HOSTS`** - `Host` headers accepted, loopback by default.
 - **`WEB_MCP_SEARXNG_URL`** - default `http://127.0.0.1:8888`.
 - **`WEB_MCP_ALLOWED_PORTS`** - destination ports.
