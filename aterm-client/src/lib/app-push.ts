@@ -1,6 +1,7 @@
 // The app's half of a notification with the app closed (COI-3752): the push plugin's FCM
 // token, registered with the broker. A browser keeps Web Push (push.ts). The plugin's
 // commands and the broker's shapes: the aterm-client skill's android-push reference.
+import { pageId } from "./page-link";
 import { BrokerError } from "./broker";
 import { askPermission, permissionOf, rememberAsked, type Core } from "./native-notify";
 import { parseChoice, type Choice } from "./approvals";
@@ -20,6 +21,8 @@ export interface PushTap {
   tag?: string;
   /** Approve or Deny, when an approval's button was pressed rather than its body. */
   choice?: Choice | null;
+  /** The Treehouse page the push is about, opened in place of the seat. */
+  page?: string;
 }
 
 /** A failure already in words for the person. */
@@ -108,10 +111,10 @@ export async function reRegister(core: Core, registrar: AppRegistrar): Promise<b
 
 /** The plugin's tap, or null for anything that is not one. */
 export function parseTap(value: unknown): PushTap | null {
-  const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown; tag?: unknown; choice?: unknown } | null;
+  const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown; tag?: unknown; choice?: unknown; page?: unknown } | null;
   if (!tap || typeof tap.daemon_id !== "string" || !tap.daemon_id) return null;
   const session = typeof tap.session === "string" && tap.session ? tap.session : null;
-  return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session, ...(typeof tap.tag === "string" && tap.tag ? { tag: tap.tag } : {}), ...(parseChoice(tap.choice) ? { choice: parseChoice(tap.choice) } : {}) };
+  return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session, ...(typeof tap.tag === "string" && tap.tag ? { tag: tap.tag } : {}), ...(parseChoice(tap.choice) ? { choice: parseChoice(tap.choice) } : {}), ...(pageId(tap.page) ? { page: pageId(tap.page)! } : {}) };
 }
 
 /** The tap that started or woke the app, once. */

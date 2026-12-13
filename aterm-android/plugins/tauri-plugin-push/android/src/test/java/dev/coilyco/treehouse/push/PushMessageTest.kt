@@ -50,6 +50,14 @@ class PushMessageTest {
     }
 
     @Test
+    fun aPagePushCarriesItsPage() {
+        val shown = PushMessage.parse(ask + ("kind" to "notify") + ("page" to "pg_abcdefghijklmnopqrst"))!!
+        assertEquals("pg_abcdefghijklmnopqrst", shown.page)
+        assertFalse(shown.quiet)
+        assertNull(PushMessage.parse(ask)!!.page)
+    }
+
+    @Test
     fun anUnknownKindStillShowsLoud() {
         assertFalse(PushMessage.parse(ask + ("kind" to "later"))!!.quiet)
     }

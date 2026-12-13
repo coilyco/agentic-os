@@ -52,7 +52,10 @@ describe("showNative", () => {
 
 describe("tappedSeat", () => {
   it("names the seat from the plugin's tap payload", () => {
-    expect(tappedSeat({ actionId: "tap", notification: { extra: { session: "s1" } } })).toBe("s1");
+    expect(tappedSeat({ actionId: "tap", notification: { extra: { session: "s1" } } })).toEqual({ session: "s1" });
+    // A page notice carries the page a tap opens (COI-4648).
+    expect(tappedSeat({ notification: { extra: { session: "s1", page: "pg_abcdefghijklmnopqrst" } } })).toEqual({ session: "s1", page: "pg_abcdefghijklmnopqrst" });
+    expect(tappedSeat({ notification: { extra: { session: "s1", page: "../x" } } })).toEqual({ session: "s1" });
   });
   it("names none for a tap with no extras, a non-string, an empty name, or junk", () => {
     expect(tappedSeat({ actionId: "tap", notification: {} })).toBeNull();
@@ -77,7 +80,7 @@ describe("listenForTaps", () => {
     deliver({ notification: { extra: { session: "s1" } } });
     deliver({ notification: {} });
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    expect(open).toHaveBeenCalledWith("s1");
+    expect(open).toHaveBeenCalledWith({ session: "s1" });
     stop();
     expect(unregister).toHaveBeenCalled();
   });
@@ -135,7 +138,7 @@ describe("a tap that names no seat", () => {
     await showNative(core(sent), note, 1000);
     const active = vi.fn(() => Promise.resolve([] as unknown[]));
     const asked = (command: string) => (command === "plugin:notification|get_active" ? active() : Promise.resolve(null));
-    expect(await seatOfTap(core(asked), { actionId: "tap" }, 2000)).toBe(note.session);
+    expect(await seatOfTap(core(asked), { actionId: "tap" }, 2000)).toEqual({ session: note.session });
     // The same tap seen again has nothing left to open.
     expect(await seatOfTap(core(asked), { actionId: "tap" }, 3000)).toBeNull();
   });
@@ -147,7 +150,7 @@ describe("a tap that names no seat", () => {
     expect(await seatOfTap(core(() => Promise.reject(new Error("no"))), { actionId: "tap" }, 2000)).toBeNull();
   });
   it("prefers a seat the payload names", async () => {
-    expect(await seatOfTap(core(() => Promise.resolve(null)), { notification: { extra: { session: "named" } } })).toBe("named");
+    expect(await seatOfTap(core(() => Promise.resolve(null)), { notification: { extra: { session: "named" } } })).toEqual({ session: "named" });
   });
 });
 

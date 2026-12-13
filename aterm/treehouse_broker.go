@@ -33,6 +33,8 @@ const (
 	chanQueueDepth = 64
 	// enrollEventFeature in the broker's ready means it reads treehouse.reg.enroll.v1.
 	enrollEventFeature = "enroll-event"
+	// notifyEventFeature in the ready means reg.event may be a notify.
+	notifyEventFeature = "notify-event"
 	// brokerHandshake bounds the challenge, hello and ready exchange.
 	brokerHandshake = 15 * time.Second
 )
@@ -57,6 +59,9 @@ type brokerMsg struct {
 	Role        string          `json:"role,omitempty"`
 	Identity    string          `json:"identity,omitempty"`
 	Question    string          `json:"question,omitempty"`
+	Title       string          `json:"title,omitempty"`
+	Body        string          `json:"body,omitempty"`
+	Page        string          `json:"page,omitempty"`
 	Channel     string          `json:"channel,omitempty"`
 	Account     string          `json:"account,omitempty"`
 	SID         string          `json:"sid,omitempty"`
@@ -171,6 +176,7 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	defer end()
 	session.hostKind = slices.Contains(ok.Features, hostKindFeature)
 	session.enrollEvent = slices.Contains(ok.Features, enrollEventFeature)
+	session.notifyKind = slices.Contains(ok.Features, notifyEventFeature)
 	l.mu.Lock()
 	l.cur = session
 	l.mu.Unlock()
@@ -213,6 +219,8 @@ type brokerSession struct {
 	hostKind bool
 	// enrollEvent is set when the ready listed enroll-event, so it reads reg.enroll.
 	enrollEvent bool
+	// notifyKind is set when the ready listed notify-event.
+	notifyKind bool
 }
 
 func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
@@ -480,6 +488,8 @@ type treehouseOptions struct {
 	Broker, Accounts, Dir string
 	// Pages is the pages API seats publish to through this daemon, empty for none.
 	Pages string
+	// PageLink is the client address a published page's URL is built on.
+	PageLink string
 	// ProvisionSecretFile, Name and Substrate let a daemon with no certificate claim one
 	// with a secret its secret store holds (treehouse_provision.go).
 	ProvisionSecretFile, Name, Substrate string
@@ -551,6 +561,13 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 			d.logf("no Treehouse pages: %v", err)
 		} else {
 			d.pages = pages
+		}
+	}
+	if o.PageLink != "" {
+		if link, err := url.Parse(o.PageLink); err != nil || link.Host == "" || (link.Scheme != "https" && !isLoopbackURL(o.PageLink)) {
+			d.logf("no page URLs: the page link must be an https address")
+		} else {
+			d.pageLink = link
 		}
 	}
 	d.onHostKind(func(hostKind) { go link.sendHost(ctx) })

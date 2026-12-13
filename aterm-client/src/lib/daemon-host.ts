@@ -216,7 +216,7 @@ interface Frame {
   image?: string;
   record?: string;
   /** A coordinator seat's ping, on the sessions channel. */
-  notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string };
+  notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string };
   /** Answers a `last_reply` request. */
   reply?: { session?: string; text?: string; truncated?: boolean; at?: string };
   /** Answers a `transcript` request. See the transcript reference. */
@@ -1633,7 +1633,7 @@ export class DaemonHost implements HostConnection {
         // An older daemon sends none, and one without the feature is not trusted to.
         const note = frame.notify;
         if (this.features.has("notify") && note?.id && note.session && note.title) {
-          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now() } });
+          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}) } });
         }
         return;
       }

@@ -267,7 +267,14 @@ func (u *localUsers) NotifyAsk(ask choiceAsk) {
 	u.pushAsk(ask)
 }
 
-func (u *localUsers) NotifyPush(payload pushPayload) { u.pushWaiting(payload) }
+func (u *localUsers) NotifyPush(payload pushPayload) {
+	// A phone behind the broker has no subscription here (COI-3557).
+	if u.brokerEvent != nil {
+		u.brokerEvent(waitEvent{Kind: payload.Kind, Session: payload.Session, Role: payload.Role, Identity: payload.Identity,
+			Title: payload.Title, Body: payload.Body, Page: payload.Page})
+	}
+	u.pushWaiting(payload)
+}
 
 func (u *localUsers) WatchWaiting(done <-chan struct{}, every time.Duration) {
 	u.watchWaiting(done, every)

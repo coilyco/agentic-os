@@ -8,7 +8,7 @@ All through `window.__TAURI__.core`, like the [system browser](system-browser.md
 
 * `invoke("plugin:push|register")` resolves `{token, device}`, the body of the broker's `treehouse.push.app-register.v1` less `platform`. It makes the FCM token on first call. It rejects `{code: "push_off"}` in a build with no Firebase config and on a Mac, and `{code: "no_token"}` when the push service gives none. The page calls it at every launch with push on, then `POST /v1/push/apps`. `device` is the phone's model, at most 64 characters.
 * `invoke("plugin:push|token")` gives the last token or null, with no network.
-* `invoke("plugin:push|take_tap")` gives the tap that started or woke the app once, then null: `{kind, daemon_id, session, tag}`. `session` is null for a `reachable` push, whose tap opens that machine's list rather than a seat.
+* `invoke("plugin:push|take_tap")` gives the tap that started or woke the app once, then null: `{kind, daemon_id, session, tag}`, and `page` for a page push. `session` is null for a `reachable` push, whose tap opens that machine's list rather than a seat.
 * `addPluginListener("push", "tokenRefresh", cb)` with `{token}` when FCM rotates it, so the page registers it again. `addPluginListener("push", "tap", cb)` with the same shape as `take_tap`, for a warm app.
 
 ## What the page does with it
@@ -31,6 +31,7 @@ The message is data only, so FCM wakes the app's own `PushService` even when the
 * **Shown:** `title` (or "Treehouse") and `body` under the notification tag `tag`, so a second push for a seat replaces the first. `done` goes to the low-importance "Seats done" channel and stays silent. `enroll` and `approval` go to the high-importance "Keys and approvals" channel, so muting seats never mutes them. Every other kind, an unknown one included, goes to the high-importance "Seats asking" channel.
 * **Not shown while the app is on screen**, which shows the seat itself, as the web worker does for a focused window. `enroll` and `approval` show anyway (COI-4012).
 * **The small icon** is `ic_stat_treehouse`, the canopy the build copies in for the [notification plugin](native-notify.md) (COI-3613).
+* **A page** push carries `page`, and its tap opens that page once signed in, with no machine to wait for (COI-4648).
 * **A tap** opens the app with the tap in the launch intent, under its own action, because an intent that matches the launcher's resumes the task without its extras. A cold start sends it through `onNewIntent` before any plugin is registered, so `MainActivity` keeps it as the activity's intent and the plugin reads it at load. The plugin holds it for `take_tap` and sends `tap`, then clears it so a recreated activity does not see it again.
 * **Permission** is the notification plugin's one ask. Without it nothing shows.
 

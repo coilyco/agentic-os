@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -237,5 +238,58 @@ func TestPagesNeedAConfiguredHostAndALiveSeat(t *testing.T) {
 	}
 	if _, err := newPagesClient("http://pages.example", nil); err == nil {
 		t.Fatal("a plain-http pages host was accepted")
+	}
+}
+
+// COI-4648: each page has its URL, and only a coordinator's new page pings.
+func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
+	r, _ := pagesRig(t)
+	r.d.roster = flaggedRoster(t, "eng-platform")
+	link, err := url.Parse("https://client.example/aterm/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.d.pageLink = link
+	brokered := make(chan waitEvent, 8)
+	r.d.local().brokerEvent = func(e waitEvent) { brokered <- e }
+	worker, workerDir := r.seat("scientist-test")
+	boss, bossDir := r.seat("eng-platform-test")
+	boss.role = "eng-platform"
+	publish := func(s *ptySession, cwd, page string) frame {
+		t.Helper()
+		path := filepath.Join(cwd, "answer.html")
+		if err := os.WriteFile(path, []byte("<h1>one</h1>"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		reply, err := r.call(s, frame{Type: "page_publish", Title: "Grading", Path: path, PageID: page})
+		if err != nil || reply.Page == nil {
+			t.Fatalf("publish: %+v %v", reply, err)
+		}
+		return reply
+	}
+	quiet := func(step string) {
+		t.Helper()
+		select {
+		case got := <-brokered:
+			t.Fatalf("%s pinged: %+v", step, got)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+
+	const want = "https://client.example/aterm/?page=pg_abcdefghijklmnopqrst"
+	if got := publish(worker, workerDir, "").Page.URL; got != want {
+		t.Fatalf("url = %q, want %q", got, want)
+	}
+	quiet("a worker seat's page")
+	publish(boss, bossDir, "pg_abcdefghijklmnopqrst")
+	quiet("a replaced page")
+	publish(boss, bossDir, "")
+	select {
+	case got := <-brokered:
+		if got.Kind != "notify" || got.Title != "Grading" || got.Page != "pg_abcdefghijklmnopqrst" {
+			t.Fatalf("event = %+v", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the coordinator's new page pinged nobody")
 	}
 }

@@ -1152,3 +1152,14 @@ func TestADaemonWithACertificateNeverClaimsAgain(t *testing.T) {
 		t.Fatalf("an enrolled daemon claimed %d times", len(r.a.claims))
 	}
 }
+
+// COI-3557: a notify reaches the broker only when its ready says it reads one.
+func TestANotifyGoesOnlyToABrokerThatReadsIt(t *testing.T) {
+	var logged []string
+	d := newDaemon(func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) })
+	link := &brokerLink{d: d, cur: &brokerSession{}}
+	link.emit(waitEvent{Kind: "notify", Session: "director-griffin", Title: "t", Body: "b"})
+	if len(logged) != 1 || !strings.Contains(logged[0], "does not read it") {
+		t.Fatalf("logged %q, want one refusal", logged)
+	}
+}

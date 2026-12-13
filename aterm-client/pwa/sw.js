@@ -79,6 +79,7 @@ function readPush(data) {
     title: text(payload?.title) || (text(payload?.identity) ? `${payload.identity} is waiting` : "A seat is waiting"),
     body: text(payload?.body),
     tag: text(payload?.tag) || (session ? `aterm-${session}` : "aterm"),
+    page: /^pg_[a-z2-7]{20}$/.test(text(payload?.page)) ? payload.page : "",
   };
 }
 
@@ -95,7 +96,7 @@ async function showPush(event) {
     body: note.body,
     tag: note.tag,
     icon: inScope("icon-192.png"),
-    data: { session: note.session },
+    data: note.page ? { session: note.session, page: note.page } : { session: note.session },
     // silent and renotify cannot both be true.
     silent: quiet,
     renotify: !quiet,
@@ -113,7 +114,7 @@ self.addEventListener("push", (event) => {
 });
 
 // A window already open is told which seat to show. With none, the app opens on it.
-async function openSeat(session) {
+async function openSeat(session, page) {
   const open = (await windowsOf())[0];
   if (open) {
     try {
@@ -121,13 +122,15 @@ async function openSeat(session) {
     } catch {
       // The browser may refuse to focus. The message still reaches the page.
     }
-    open.postMessage({ type: "aterm-open-seat", session });
+    open.postMessage(page ? { type: "aterm-open-page", page } : { type: "aterm-open-seat", session });
     return;
   }
-  await self.clients.openWindow(session ? inScope(`./?seat=${encodeURIComponent(session)}`) : inScope("./"));
+  const query = page ? `?page=${encodeURIComponent(page)}` : session ? `?seat=${encodeURIComponent(session)}` : "";
+  await self.clients.openWindow(inScope(`./${query}`));
 }
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(openSeat(event.notification.data?.session ?? ""));
+  const { session, page } = event.notification.data ?? {};
+  event.waitUntil(openSeat(session ?? "", page ?? ""));
 });
