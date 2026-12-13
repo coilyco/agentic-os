@@ -111,6 +111,10 @@ func TestTheCardMovesOffADirectorThatEndsWhileTheQuestionIsPending(t *testing.T)
 		t.Fatalf("the card should start on the director: %+v", first)
 	}
 	moved := nextFrame(t, client, "ask").Ask
+	// A subscribe still replaying can deliver the first ask a second time.
+	for moved.CardSeat == first.CardSeat {
+		moved = nextFrame(t, client, "ask").Ask
+	}
 	if moved.ID != first.ID || moved.CardSeat != "" {
 		t.Fatalf("the same ask should come back with no card seat once the director ends: %+v", moved)
 	}

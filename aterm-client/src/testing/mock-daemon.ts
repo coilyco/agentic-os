@@ -162,7 +162,7 @@ export interface Mock {
   /** The daemon types a `compose` but sends no receipt, as when the link dies after. */
   withholdReceipts(on: boolean): void;
   /** The state the next receipts carry. `held` and `failed` type nothing. */
-  receiptState(state: "queued" | "held" | "failed"): void;
+  receiptState(state: "queued" | "held" | "failed", reason?: string): void;
   /** Every `enroll_code` a `device_enroll_begin` carried. The live code is `abcd2345`. */
   enrollCodes: string[];
   /** Each `image_upload` taken: the seat, and the bytes sent. */
@@ -252,6 +252,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const composeFrames: string[] = [];
   let withholding = false;
   let receipt: "queued" | "held" | "failed" = "queued";
+  let receiptReason: string | undefined;
   const focused: string[] = [];
   let lastFrameAt = Date.now();
   const lastBox = new Map<string, { rows: number; cols: number }>();
@@ -659,7 +660,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           }
           // The link dies right after the daemon read it, so no receipt arrives.
           if (withholding) silent.add(socket);
-          else send(socket, { type: "composed", id: frame.id, session: seat.spec.name, send_id: sendId, duplicate: Boolean(known), message: { id: sendId, from: "composer", target: seat.spec.name, state: composed.get(sendId)!.state } });
+          else send(socket, { type: "composed", id: frame.id, session: seat.spec.name, send_id: sendId, duplicate: Boolean(known), message: { id: sendId, from: "composer", target: seat.spec.name, state: composed.get(sendId)!.state, ...(receiptReason ? { reason: receiptReason } : {}) } });
           return;
         }
         case "input": {
@@ -914,8 +915,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     withholdReceipts(on) {
       withholding = on;
     },
-    receiptState(state) {
+    receiptState(state, reason) {
       receipt = state;
+      receiptReason = reason;
     },
     refuseNext(count) {
       refusals = count;

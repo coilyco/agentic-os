@@ -99,16 +99,18 @@ func TestADraftHoldsHoweverOldItIs(t *testing.T) {
 	}
 }
 
-// A composer send is the operator's own, so their draft does not stop it, but a box in
-// shell mode would run its words as a command.
-func TestAComposerSendHoldsOnlyForShellMode(t *testing.T) {
+// A composer send is the operator's own, yet its Enter would submit the draft with it.
+func TestAComposerSendHoldsForADraftAndForShellMode(t *testing.T) {
 	composed := &pendingSend{human: true}
 	draft := boxScreen(typedCursor("half"), false, mark+"half")
-	if got := draftedSession(draft, 4).sendHold(composed, time.Now()); got != "" {
-		t.Errorf("a composer send over a draft held: %q", got)
+	if got := draftedSession(draft, 4).sendHold(composed, time.Now()); !strings.Contains(got, "unsent draft") {
+		t.Errorf("a composer send over a draft = %q, want a hold", got)
 	}
 	if got := draftedSession(boxScreen(2, false, shellPrompt), 0).sendHold(composed, time.Now()); !strings.Contains(got, "shell mode") {
 		t.Errorf("a composer send into shell mode = %q, want a hold", got)
+	}
+	if got := draftedSession(boxScreen(2, false, mark), 0).sendHold(composed, time.Now()); got != "" {
+		t.Errorf("a composer send into an empty box held: %q", got)
 	}
 }
 

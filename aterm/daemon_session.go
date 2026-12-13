@@ -211,6 +211,11 @@ type keyState struct {
 	// ESC already counted it. See references/kai-draft.md.
 	escs       int
 	escCounted bool
+	// tail is the text the counted keys add up to, partial a character still arriving,
+	// and lost that the cursor may have left its end. See draft_keys.go.
+	tail    []rune
+	partial []byte
+	lost    bool
 }
 
 // startPTYSession starts a holder for the spawn and attaches to it. The
@@ -768,13 +773,14 @@ func (s *ptySession) typeInput(data []byte) error {
 	s.mu.Lock()
 	s.lastInput = time.Now()
 	drafting, counted := s.unsentDraft() != draftNone, s.draft
+	tail, lost := slices.Clone(s.keys.tail), s.keys.lost
 	if s.trackDraft(data) && !atCard {
 		s.edits++
 		s.editedLast = s.lastInput
 	}
 	// Keys at a card answer the card and never reach the box.
-	if atCard && s.draft > counted {
-		s.draft = counted
+	if atCard && (s.draft > counted || s.followed()) {
+		s.draft, s.keys.tail, s.keys.lost = counted, tail, lost
 	}
 	s.draftShown = s.unsentDraft() != draftNone
 	flipped := drafting != s.draftShown
@@ -832,6 +838,7 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 		case keys.ss3:
 			keys.ss3, edited = false, true
 			keys.escs = 0
+			s.loseCursor()
 		case keys.escape && b == 0x1b:
 			// The ESC before this one was a key of its own.
 			if !keys.escCounted {
@@ -845,21 +852,44 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 			keys.str = b == ']' || b == 'P' || b == '_' || b == '^' || b == 'X'
 			if !keys.csi && !keys.ss3 && !keys.str {
 				keys.escs, edited = 0, true // an Alt chord
+				if b == 0x7f {
+					s.wordDelete(true)
+				} else {
+					s.loseCursor()
+				}
 			}
 		case b == 0x1b:
 			keys.escape, keys.escCounted = true, false
 		case keys.inPaste:
-			s.draft++
+			switch {
+			case s.followed() && b >= 0x80 && b < 0xc0:
+				s.continued(b)
+			case b == '\r':
+				s.typed('\n')
+			default:
+				s.typedByte(b)
+			}
 			edited = true
 		default:
 			keys.escs, edited = 0, true
 			switch {
-			case b == '\r' || b == '\n' || b == 0x03 || b == 0x15:
-				s.draft = 0
+			// Ctrl+J is a newline inside a followed harness's draft, not a send.
+			case b == '\n' && s.followed():
+				s.typed('\n')
+			case b == '\r' || b == '\n' || b == 0x03:
+				s.clearDraft()
+			case b == 0x15:
+				s.killLine()
 			case b == 0x7f || b == 0x08:
 				s.unType()
-			case b >= 0x20 && (b < 0x80 || b >= 0xc0):
-				s.draft++
+			case b == 0x17:
+				s.wordDelete(false)
+			case b >= 0x80 && b < 0xc0:
+				s.continued(b)
+			case b >= 0x20:
+				s.typedByte(b)
+			default:
+				s.loseCursor()
 			}
 		}
 	}
@@ -870,18 +900,13 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 	return edited
 }
 
-// escapeKey is one press of Escape. Claude Code clears its input line on two in
-// a row, and a shell does not, so a terminal session's draft stays.
+// escapeKey is one press of Escape. Claude Code clears its input line on two in a
+// row. A shell does not, nor does a followed harness, so their draft stays.
 func (s *ptySession) escapeKey() {
 	s.keys.escs++
-	if s.keys.escs >= 2 && s.kind != kindTerminal {
-		s.draft, s.keys.escs = 0, 0
-	}
-}
-
-func (s *ptySession) unType() {
-	if s.draft > 0 {
-		s.draft--
+	if s.keys.escs >= 2 && s.kind != kindTerminal && !s.followed() {
+		s.clearDraft()
+		s.keys.escs = 0
 	}
 }
 
@@ -891,8 +916,16 @@ func (s *ptySession) csiKey(params []byte) bool {
 	final := params[len(params)-1]
 	if final != 'u' {
 		s.keys.escs = 0
+		// A left click can move the cursor, though it types nothing.
+		if final == 'M' && strings.HasPrefix(string(params), "<0;") {
+			s.loseCursor()
+		}
 		// Focus, device, cursor, mode and SGR mouse reports are the terminal's own.
-		return !strings.ContainsRune("IOcRntyMm", rune(final))
+		if strings.ContainsRune("IOcRntyMm", rune(final)) {
+			return false
+		}
+		s.loseCursor()
+		return true
 	}
 	code, mods, event, ok := kittyKey(string(params[:len(params)-1]))
 	if !ok {
@@ -907,20 +940,31 @@ func (s *ptySession) csiKey(params []byte) bool {
 		return false
 	}
 	s.keys.escs = 0
-	const shift, ctrl = 1, 4
+	const shift, alt, ctrl = 1, 2, 4
+	// A lock or modifier key alone types nothing.
+	bare := code >= 57358 && code <= 57360 || code >= 57441 && code <= 57454
 	switch {
-	case code == 13 && mods == 0, mods == ctrl && (code == 'c' || code == 'u'):
-		s.draft = 0
-	case code == 127 || code == 8:
+	case code == 13 && mods == 0, mods == ctrl && code == 'c':
+		s.clearDraft()
+	case mods == ctrl && code == 'u':
+		s.killLine()
+	case mods == ctrl && code == 'w':
+		s.wordDelete(false)
+	case mods == ctrl && code == 'j' && s.followed():
+		s.typed('\n')
+	case code == 127 && mods == alt && s.followed():
+		s.wordDelete(true)
+	case (code == 127 || code == 8) && (mods&^shift == 0 || !s.followed()):
 		s.unType()
 	case mods&^shift == 0 && code >= 0x20 && code != 0x7f && (code < 0xe000 || code > 0xf8ff):
 		// Text sent as a key, under the report-all-keys flag.
-		s.draft++
+		s.typed(rune(code))
 	case code == 13 && mods == shift:
-		s.draft++ // a newline in the draft, not a send
+		s.typed('\n') // a newline in the draft, not a send
+	case !bare:
+		s.loseCursor()
 	}
-	// A lock or modifier key alone types nothing.
-	return !(code >= 57358 && code <= 57360 || code >= 57441 && code <= 57454)
+	return !bare
 }
 
 const kittyRelease, kittyCtrl = 3, 4
@@ -1093,10 +1137,15 @@ func (s *ptySession) ready(now time.Time) bool {
 // it for as long as the draft is there. Caller holds mu.
 func (s *ptySession) holdReason(now time.Time) string {
 	if !s.lastInput.IsZero() && now.Sub(s.lastInput) < typingHold {
-		return "Kai is typing in " + s.name
+		return "someone is typing in " + s.name
 	}
+	return s.draftHold()
+}
+
+// draftHold is why the box cannot take a message whoever sends it. Caller holds mu.
+func (s *ptySession) draftHold() string {
 	if s.unsentDraft() == draftText {
-		return "Kai has an unsent draft in " + s.name
+		return s.name + " has an unsent draft"
 	}
 	return s.shellHold()
 }
@@ -1122,12 +1171,12 @@ func (s *ptySession) deliveryTrace(now time.Time) string {
 		now.Sub(s.started).Round(time.Second), !s.promptSeen.IsZero(), s.startupCard, s.cardUp, s.parked != nil, len(s.pending))
 }
 
-// sendHold is why p cannot be typed now. A composer send is the operator's own, so only
-// a card or shell mode stops it. Caller holds mu.
+// sendHold is why p cannot be typed now. A composer send is the operator's own, so
+// their typing does not stop it, but a draft in the box does. Caller holds mu.
 func (s *ptySession) sendHold(p *pendingSend, now time.Time) string {
 	hold := ""
 	if p.human {
-		hold = s.shellHold()
+		hold = s.draftHold()
 	} else {
 		hold = s.holdReason(now)
 	}
