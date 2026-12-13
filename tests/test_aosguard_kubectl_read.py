@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / ".umbra" / "guardfiles" / "aosguard" / "kubectl_read.py"
-)
-_spec = importlib.util.spec_from_file_location("kubectl_read", SOURCE)
-kubectl_read = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(kubectl_read)
+from agentic_os import aosguard_kubectl_read as kubectl_read
 
 
 def read_config(home: Path, context: str) -> str:

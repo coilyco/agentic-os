@@ -280,6 +280,7 @@ def test_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
         CLIGUARD_NO_SANDBOX="1",
         HOME=str(tmp_path),
         PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
+        PYTHONPATH=str(ROOT),
     )
 
     def run(*args: str) -> str:

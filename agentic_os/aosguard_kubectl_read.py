@@ -3,6 +3,9 @@
 A context with its own kubeconfig at ~/.kube/aosguard-read/<context>.yaml is read
 as that identity, so a read never waits on the operator's login. An explicit
 KUBECONFIG wins, and a context with no such file is left alone (COI-4594).
+
+A module rather than an `embed` file: umbra's negative controls cannot run an
+embedded one, and kubectl.kdl has deny rules to check.
 """
 
 import os

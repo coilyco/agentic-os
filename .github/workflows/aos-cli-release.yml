@@ -10,6 +10,7 @@ on:
       - ".agents/harness-launch-profiles.yaml"
       - ".umbra/**"
       - "agentic_os/__init__.py"
+      - "agentic_os/aosguard_kubectl_read.py"
       - "aos-cli/**"
       - "aosguard-release/**"
       - "aterm/**"
