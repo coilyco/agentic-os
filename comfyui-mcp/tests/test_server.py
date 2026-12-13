@@ -48,6 +48,9 @@ class FakeComfy(BaseHTTPRequestHandler):
                 "outputs": {"save": {"images": [{"filename": "a.png", "type": "output"}]}},
             }
             self._send(json.dumps({prompt_id: record} if self.finished else {}).encode())
+        elif self.path == "/queue":
+            running = [] if self.finished else [[0, "11111111-2222-3333-4444-555555555555"]]
+            self._send(json.dumps({"queue_running": running, "queue_pending": []}).encode())
         elif self.path.startswith("/view?"):
             self._send(self.png, "image/png")
         else:
@@ -95,6 +98,16 @@ def test_a_run_that_outlasts_the_call_hands_back_its_prompt_id(mcp, monkeypatch)
     assert [part.type for part in content] == ["text"]
     assert "11111111-2222-3333-4444-555555555555" in content[0].text
     assert "fetch_outputs" in content[0].text
+
+
+def test_fetching_an_unfinished_run_says_it_is_still_running(mcp, monkeypatch):
+    FakeComfy.finished = False
+    monkeypatch.setattr(server, "WAIT_SECONDS", 0.05)
+    content = call(mcp, "fetch_outputs", prompt_id="11111111-2222-3333-4444-555555555555")
+    assert [part.type for part in content] == ["text"]
+    assert "still running" in content[0].text
+    with pytest.raises(Exception, match="no run is known"):
+        call(mcp, "fetch_outputs", prompt_id="99999999-2222-3333-4444-555555555555")
 
 
 @pytest.mark.parametrize(
