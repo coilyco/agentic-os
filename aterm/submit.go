@@ -148,28 +148,16 @@ func claudeBox(lines []string) (top, bottom int, ok bool) {
 	return rules[len(rules)-2] + 1, rules[len(rules)-1], true
 }
 
-// strayText is what claude's box holds before a message is typed into it, which the
-// Enter sends along. Faint text is claude's own placeholder or suggestion.
+// strayText is what a person had typed into claude's box before a message went in, which
+// the Enter sends along. Only a composer send gets that far, since a peer's holds.
 func (s *ptySession) strayText() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.scr == nil {
 		return ""
 	}
-	top, bottom, ok := claudeBox(s.scr.text())
-	if !ok {
-		return ""
-	}
-	typed := s.scr.typedText()
-	box := strings.TrimSpace(strings.Join(typed[min(top, len(typed)):min(bottom, len(typed))], " "))
-	// A box opens on its prompt mark, so rows without one are a screen half drawn.
-	box, marked := strings.CutPrefix(box, "❯")
-	box = strings.Join(strings.Fields(box), " ")
-	// One character may be a cursor drawn over a placeholder.
-	if !marked || len([]rune(box)) < 2 || strings.HasPrefix(box, queuedHint) {
-		return ""
-	}
-	return box
+	text, _, _ := s.scr.claudeInput(s.draft > 0)
+	return text
 }
 
 // opencodeBoxHolds reads opencode's box, the run of "┃" rows above the last "┃ Build ·"

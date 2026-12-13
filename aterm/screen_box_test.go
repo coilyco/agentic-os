@@ -80,20 +80,6 @@ func TestOnlyUnsentWordsAreStrayText(t *testing.T) {
 	}
 }
 
-// A box already holding words still takes the message, and the sender is told at once.
-func TestADeliveryIntoABoxWithStrayTextSaysSo(t *testing.T) {
-	t.Setenv(fakeBoxStrayEnv, "half a thought ")
-	token, _ := fakeBoxSeat(t, 200, 0, 0)
-	started := time.Now()
-	state := sendWaiting(t, token, "eng-junior", "do the thing", 30)
-	if state.State != "delivered" || !strings.Contains(state.Reason, "unsent text") || !strings.Contains(state.Reason, `"half a thought"`) {
-		t.Fatalf("state = %+v, want delivered naming the stray text", state)
-	}
-	if waited := time.Since(started); waited >= 5*time.Second {
-		t.Fatalf("the report took %s", waited)
-	}
-}
-
 func TestADeliveryIntoAnEmptyBoxHasNothingToSay(t *testing.T) {
 	token, _ := fakeBoxSeat(t, 200, 0, 0)
 	if state := sendWaiting(t, token, "eng-junior", "do the thing", 30); state.State != "delivered" || state.Reason != "" {

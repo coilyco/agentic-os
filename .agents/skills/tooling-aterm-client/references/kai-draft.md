@@ -1,14 +1,18 @@
 # Kai's draft in a treehouse seat
 
 How the daemon decides a seat holds Kai's unsent draft, the `kai_drafting` flag on a session row.
-The flag holds peer messages back so they do not land on top of her line, and it makes
+A draft holds peer messages back for as long as it is there, and it makes
 [`treehouse close`](../../../../docs/aterm-daemon.md), `treehouse reload` and `treehouse clear` refuse.
 
 **No `--force` lifts Kai's hold (COI-3856).** A seat passes that flag, so it overrides unpushed work only. A keystroke from any client in the last 30s (`closeTypingHold`) holds a close, reload or clear even when the count reads zero, since Ctrl+U or Esc Esc mid-thought leaves her typing. The close re-reads the hold under the write lock just before it ends the session, not only when the request arrives.
 
-**The draft is counted from Kai's keys, not read from the screen.** `trackDraft` in `aterm/daemon_session.go` reads every key a person types through a client. Printable keys add one, Backspace removes one, and Enter, Ctrl+C and Ctrl+U set it to zero. A paste counts all of its characters, newlines included. Escape sequences and a terminal's replies to queries (OSC, DCS, cursor and device reports, mouse reports) are not text.
+**A send never goes in on top of a draft (COI-4597).** The Enter that submits a message would submit the draft too, so no age lifts the hold. A box in shell mode (`!`) holds even when empty, composer sends included, since Enter there runs the line. A close, clear or exit refuses on either reading below.
 
-**Keys arrive in two encodings, and both are read.** Claude Code turns on the kitty keyboard protocol (`CSI > 5 u`), so in a seat Ctrl+C arrives as `CSI 99;5u` and Ctrl+U as `CSI 117;5u`, not as `0x03` and `0x15`. A `CSI code;mods u` key clears, sends or edits the count exactly as its legacy byte does. A release event (`:3`) is ignored after its press, and caps lock and num lock are not chords. Under the report-all-keys flag, text arrives as `CSI code u` and still counts. Shift+Enter (`CSI 13;2u`) is a newline inside the draft, not a send.
+**A claude box is read from the screen** (`aterm/draft.go`), and believed over the key count, which drifts. Its placeholder and next-prompt suggestion are nobody's text. They are faint, or on an unstyled screen they start at the cursor, where typed text ends at it. An unstyled screen comes from a missing `TERM` (COI-4464), so the daemon names one at spawn when the launcher did not. The daemon's own message left in a box, after a dropped Enter, does not hold.
+
+**Otherwise the draft is counted from Kai's keys.** `trackDraft` in `aterm/daemon_session.go` reads every key a person types through a client. Printable keys add one, Backspace removes one, and Enter, Ctrl+C and Ctrl+U set it to zero. A paste counts all of its characters, newlines included. Escape sequences and a terminal's replies to queries (OSC, DCS, cursor and device reports, mouse reports) are not text.
+
+**Keys arrive in two encodings, and both are read.** Claude Code turns on the kitty keyboard protocol (`CSI > 5 u`), so in a seat Ctrl+C arrives as `CSI 99;5u` and Ctrl+U as `CSI 117;5u`, not as `0x03` and `0x15`. A `CSI code;mods u` key clears, sends or edits the count exactly as its legacy byte does. Keys that answer a card are not counted. A release event (`:3`) is ignored after its press, and caps lock and num lock are not chords. Under the report-all-keys flag, text arrives as `CSI code u` and still counts. Shift+Enter (`CSI 13;2u`) is a newline inside the draft, not a send.
 
 **Two Escape presses in a row clear a seat's draft**, because Claude Code clears its input line on Esc Esc. A terminal session keeps its count, since a shell completes on Esc Esc and keeps the line. A legacy Escape is one ESC byte, which is also how every escape sequence starts, so a chunk ending on a lone ESC counts as one press. A key's bytes arrive in one chunk from a client, so an arrow split across chunks is rare, and any other key between two Escapes resets the run.
 
@@ -21,4 +25,4 @@ The flag holds peer messages back so they do not land on top of her line, and it
 * **A typed `/clear` or `/exit` is refused during a delivery**, so no client waits on it.
 * **Only Escape and Ctrl+C at a card are logged**, as `<key> received at a card in <session> from <device>` under the log's UTC stamp. It is logged on arrival, even if the typing guard then refuses it. No other key is logged, since keystroke timing would time a password.
 
-**What it still cannot see.** A harness that clears its line some other way, a slash command that empties the box, or a click in a client's own composer leaves the count where it was. Before COI-3841 the kitty forms and Esc Esc were in that list, which is how `game-dev-keen-whale` showed "Kai drafting" over an empty line and refused a close.
+**What the count cannot see.** A harness that clears its line some other way, a slash command that empties the box, or a click in a client's own composer leaves the count where it was, which now holds a send only where no box can be read. Before COI-3841 the kitty forms and Esc Esc were in that list, which is how `game-dev-keen-whale` showed "Kai drafting" over an empty line and refused a close.

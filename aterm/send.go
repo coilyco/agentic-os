@@ -252,7 +252,7 @@ func newSendCommand() *cli.Command {
 			"so the sender cannot choose that line. A message of `-` reads stdin.\n" +
 			"`name@host` reaches a session on a linked host, stamped with this host there.\n" +
 			"A message over 256 KiB is refused, so send a file's path instead.\n" +
-			"It waits while the operator is typing in the target and lands after their draft.",
+			"It waits while the operator is typing in the target, or their unsent draft is in its box.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it"},
 			&cli.StringFlag{Name: "seat", Usage: "the harness --launch or --new opens, the role's own when absent"},

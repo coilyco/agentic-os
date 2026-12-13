@@ -111,6 +111,7 @@ func (s *ptySession) endParked(pk *parkedSend, err error, now time.Time) {
 		s.parked = nil
 	}
 	s.mu.Unlock()
+	s.noteLeftover(pk.text, err)
 	waited := now.Sub(pk.since).Round(time.Second)
 	switch {
 	case err == nil:

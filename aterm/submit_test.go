@@ -18,6 +18,10 @@ const fakeBoxCommand = "fake-claude-box"
 // fakeBoxStrayEnv is text the fake's box already holds when it comes up.
 const fakeBoxStrayEnv = "ATERM_FAKE_BOX_STRAY"
 
+// fakeBoxHintEnv is what the fake draws in an empty box with no style, as claude does
+// on a terminal nothing named.
+const fakeBoxHintEnv = "ATERM_FAKE_BOX_HINT"
+
 func runFakeBox() {
 	boot, _ := strconv.Atoi(os.Args[2])
 	drops, _ := strconv.Atoi(os.Args[3])
@@ -37,6 +41,8 @@ func runFakeBox() {
 	var mu sync.Mutex
 	cardUntil := time.Time{}
 	input.WriteString(os.Getenv(fakeBoxStrayEnv))
+	// home is whether the cursor was sent to the start of the input.
+	home := false
 	draw := func(placeholder string) {
 		if time.Now().Before(cardUntil) {
 			return
@@ -49,7 +55,19 @@ func runFakeBox() {
 			fmt.Print("✻ Working… (12s · ↓ 1.2k tokens)\r\n")
 		}
 		rule := strings.Repeat("─", 60)
-		fmt.Printf("%s\r\n❯ %s%s\r\n%s\r\n  auto mode on\r\n", rule, input.String(), placeholder, rule)
+		mark, body := "❯", input.String()
+		if rest, shell := strings.CutPrefix(body, "!"); shell {
+			mark, body = "!", rest
+		}
+		if hint := os.Getenv(fakeBoxHintEnv); hint != "" && input.Len() == 0 {
+			placeholder = hint
+		}
+		// The cursor is saved where claude leaves it, past the typed text.
+		start, end := "\x1b7", ""
+		if !home {
+			start, end = "", "\x1b7"
+		}
+		fmt.Printf("%s\r\n%s %s%s%s%s\r\n%s\r\n  auto mode on\r\n\x1b8", rule, mark, start, body, end, placeholder, rule)
 	}
 	// Faint, as claude draws it, so it does not read as typed.
 	placeholder := "\x1b[2m Try \"how do I log an error?\"\x1b[22m"
@@ -108,8 +126,16 @@ func runFakeBox() {
 				drops--
 				continue
 			}
+			home = false
 			sent = append(sent, input.String())
 			fmt.Printf("SUBMITTED %s\r\n", input.String())
+			input.Reset()
+			draw("")
+		case b == 0x01 && !inPaste:
+			home = true
+			draw("")
+		case b == 0x15 && !inPaste:
+			home = false
 			input.Reset()
 			draw("")
 		default:
