@@ -1,23 +1,25 @@
 # Phase 2 - Hydration
 
-For each candidate from phase 1, query the native MCP catalogs first:
+For each candidate from phase 1, search the two public catalogs over the web
+first. Neither search needs an MCP server or an API key.
 
-- **Skills:** call the SkillsMP MCP's `search_skills` tool. Try the bare
-  name and one or two intent-oriented query variants, using category,
-  occupation, and language filters when they narrow the result. Take the
-  top result when it is a strong match and record multiple results when
-  the name is ambiguous.
-- **MCP servers:** call the Glama MCP's `search_server` tool, paginating
-  with `after` and `first` when the result set warrants it. Call
-  `get_server` for an exact namespace/slug match. Use `list_attributes`
-  when Glama attributes can narrow a broad category before searching.
+- **Skills:** request SkillsMP's anonymous search API,
+  `https://skillsmp.com/api/v1/skills/search?q=<query>&limit=20`, with curl or a
+  fetch tool that returns the JSON. Try the bare name and one or two
+  intent-oriented query variants. Take the top result when it is a strong match
+  and record several when the name is ambiguous. Anonymous search is keyword
+  only, at 10 requests a minute and 50 a day, so give every candidate one query
+  before spending variants. <https://skillsmp.com/api/llms.txt> holds the
+  current contract. The site's HTML search pages refuse automated fetches.
+- **MCP servers:** web fetch `https://glama.ai/mcp/servers?query=<query>`. Each
+  result links to `https://glama.ai/mcp/servers/<namespace>/<slug>`, so fetch
+  that listing for an exact match. Narrow a broad result set with a more
+  specific query rather than paging through it.
 
-SkillsMP and Glama are the primary data sources for this phase. Tool
-namespaces vary by harness, so select these tools from the connected
-SkillsMP and Glama MCP servers rather than assuming a shell wrapper.
-Do not skip the MCP pass because a category looks familiar.
+URL-encode each query. SkillsMP and Glama are the primary data sources for this
+phase, so do not skip a catalog because a category looks familiar.
 
-After the MCP pass, cross-check:
+After the catalog pass, cross-check:
 
 - The obvious first-party repository (`<vendor>/mcp-server-<vendor>`,
   `<vendor>labs/mcp`, and similar) for provenance and current support.
@@ -26,18 +28,19 @@ After the MCP pass, cross-check:
   claudefa.st's MCP list) as a gap-filling backstop.
 
 These backstops verify registry results and fill holes. They never replace
-the primary SkillsMP or Glama query.
+the primary SkillsMP or Glama search.
 
 For well-trodden infra and vendor categories such as Prometheus, Grafana,
 Cloudflare, AWS, and Chrome DevTools, always perform the first-party
-cross-check after querying Glama. Glama free-text results can be
+cross-check after searching Glama. Glama free-text results can be
 recency- or spam-polluted and can miss an established first-party server.
 For niche and long-tail servers, Glama is often the strongest discovery
 surface, while the backstops may have no entry at all.
 
-If either MCP is unavailable, record `source_status: unavailable` for that
-catalog before using the configured CLI or API wrapper as a transport
-fallback. A fallback does not become the primary source by substitution.
+If a catalog refuses the request, is over quota, or returns a page you cannot
+read, record `source_status: unavailable` for it and stop querying it. Do not
+work around a refusal. A backstop or a general web search does not become the
+primary source by substitution.
 
 Hydrate each into: `Org / Name / Url / Description (1 sentence)`. Keep
 the original bare name in a `bare_name` field for traceability.
