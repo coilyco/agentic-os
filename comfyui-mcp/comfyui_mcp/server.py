@@ -49,8 +49,15 @@ def _still_running(details: dict) -> list:
     return [{**details, "status": "still running. Call fetch_outputs with this prompt_id shortly."}]
 
 
+def _check_size(width: int, height: int, steps: int) -> None:
+    if not (256 <= width <= 2048 and 256 <= height <= 2048 and width % 8 == height % 8 == 0):
+        raise api.ComfyError("width and height are multiples of 8 from 256 to 2048")
+    if not 1 <= steps <= 60:
+        raise api.ComfyError("steps runs from 1 to 60")
+
+
 def build(client: api.Comfy, default_checkpoint: str = ""):
-    """comfy-mcp's server with the two picture tools replaced."""
+    """comfy-mcp's server with the two picture tools replaced and a face tool added."""
     from comfy_mcp import server as upstream
 
     async def generate_image(
@@ -63,10 +70,7 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
         seed: int | None = None,
     ) -> list:
         def run() -> list:
-            if not (256 <= width <= 2048 and 256 <= height <= 2048 and width % 8 == height % 8 == 0):
-                raise api.ComfyError("width and height are multiples of 8 from 256 to 2048")
-            if not 1 <= steps <= 60:
-                raise api.ComfyError("steps runs from 1 to 60")
+            _check_size(width, height, steps)
             installed = client.checkpoints()
             chosen = checkpoint or default_checkpoint or next(iter(installed), "")
             if chosen not in installed:
@@ -75,6 +79,36 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             graph = api.text2img_graph(chosen, prompt, negative_prompt, width, height, steps, used)
             prompt_id = client.submit(graph)
             details = {"prompt_id": prompt_id, "checkpoint": chosen, "seed": used}
+            record = client.wait(prompt_id, WAIT_SECONDS)
+            if record is None:
+                return _still_running(details)
+            return picture_reply(client, record, details)
+
+        return await _call(run)
+
+    async def generate_with_face(
+        prompt: str,
+        face_image: str,
+        lora: str = "",
+        lora_strength: float = 1.0,
+        face_weight: float = 1.0,
+        width: int = 896,
+        height: int = 1152,
+        steps: int = 20,
+        seed: int | None = None,
+    ) -> list:
+        def run() -> list:
+            _check_size(width, height, steps)
+            present = client.input_images()
+            if face_image not in present:
+                listed = ", ".join(present) or "none"
+                raise api.ComfyError(f"no input image {face_image!r}. Present: {listed}")
+            used = secrets.randbits(32) if seed is None else seed
+            graph = api.face_graph(
+                face_image, prompt, lora, lora_strength, face_weight, width, height, steps, used
+            )
+            prompt_id = client.submit(graph)
+            details = {"prompt_id": prompt_id, "lora": lora, "seed": used}
             record = client.wait(prompt_id, WAIT_SECONDS)
             if record is None:
                 return _still_running(details)
@@ -108,9 +142,23 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
         ),
         "fetch_outputs": (
             "The pictures a run saved, returned as images. Call it with the prompt_id from "
-            "generate_image, run_workflow or run_template. It waits on an unfinished run."
+            "generate_image, generate_with_face, run_workflow or run_template. It waits on an "
+            "unfinished run."
+        ),
+        "generate_with_face": (
+            "An image that keeps one person's face, from a reference photo, on FLUX.1-dev with "
+            "PuLID-Flux. FLUX.1-dev is licensed for non-commercial use only. `face_image` is a "
+            "file name in ComfyUI's input directory, uploaded there beforehand (a wrong name "
+            "lists what is present). `lora` is a name from search_models(folder='loras'), and "
+            "its trigger words belong in `prompt`. Returns the picture, or a prompt_id for "
+            "fetch_outputs when the run outlasts the call."
         ),
     }
+    upstream.mcp.add_tool(
+        generate_with_face,
+        description=descriptions["generate_with_face"],
+        structured_output=False,
+    )
     for tool in (generate_image, fetch_outputs):
         upstream.mcp.remove_tool(tool.__name__)
         upstream.mcp.add_tool(

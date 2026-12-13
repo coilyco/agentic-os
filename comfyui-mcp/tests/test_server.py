@@ -39,7 +39,10 @@ class FakeComfy(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/models/checkpoints":
+        if self.path == "/object_info/LoadImage":
+            spec = {"image": [["face.png"], {"image_upload": True}]}
+            self._send(json.dumps({"LoadImage": {"input": {"required": spec}}}).encode())
+        elif self.path == "/models/checkpoints":
             self._send(json.dumps(["base.safetensors"]).encode())
         elif self.path.startswith("/history/"):
             prompt_id = self.path.rsplit("/", 1)[1]
@@ -110,12 +113,28 @@ def test_fetching_an_unfinished_run_says_it_is_still_running(mcp, monkeypatch):
         call(mcp, "fetch_outputs", prompt_id="99999999-2222-3333-4444-555555555555")
 
 
+def test_a_face_run_wires_the_reference_and_the_lora_through_pulid(mcp):
+    FakeComfy.finished = True
+    content = call(
+        mcp, "generate_with_face", prompt="a poster", face_image="face.png", lora="s.safetensors"
+    )
+    assert [part.type for part in content] == ["text", "image"]
+    graph = FakeComfy.submitted[-1]
+    assert graph["reference"]["inputs"]["image"] == "face.png"
+    assert graph["identity"]["inputs"]["model"] == ["lora", 0]
+    assert graph["sample"]["inputs"]["model"] == ["identity", 0]
+    call(mcp, "generate_with_face", prompt="plain", face_image="face.png")
+    graph = FakeComfy.submitted[-1]
+    assert "lora" not in graph and graph["identity"]["inputs"]["model"] == ["unet", 0]
+
+
 @pytest.mark.parametrize(
     "name, arguments, said",
     [
         ("generate_image", {"prompt": "x", "checkpoint": "nope"}, "Installed: base.safetensors"),
         ("generate_image", {"prompt": "x", "width": 4096}, "multiples of 8"),
         ("fetch_outputs", {"prompt_id": "../../queue"}, "badly formed"),
+        ("generate_with_face", {"prompt": "x", "face_image": "no.png"}, "Present: face.png"),
     ],
 )
 def test_a_refusal_says_why(mcp, name, arguments, said):

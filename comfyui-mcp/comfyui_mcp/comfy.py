@@ -44,6 +44,12 @@ class Comfy:
     def checkpoints(self) -> list[str]:
         return json.loads(self._open("/models/checkpoints"))
 
+    def input_images(self) -> list[str]:
+        """The image names LoadImage accepts, which is ComfyUI's input directory."""
+        spec = json.loads(self._open("/object_info/LoadImage"))["LoadImage"]["input"]["required"]
+        first, *rest = spec["image"]
+        return first if isinstance(first, list) else rest[0].get("options", [])
+
     def submit(self, graph: dict) -> str:
         reply = json.loads(self._open("/prompt", {"prompt": graph, "client_id": uuid.uuid4().hex}))
         return reply["prompt_id"]
@@ -79,14 +85,87 @@ class Comfy:
         return self._open("/view?" + urllib.parse.urlencode(query))
 
 
+def _node(kind: str, **inputs: object) -> dict:
+    return {"class_type": kind, "inputs": inputs}
+
+
+def face_graph(
+    face_image: str,
+    prompt: str,
+    lora: str,
+    lora_strength: float,
+    face_weight: float,
+    width: int,
+    height: int,
+    steps: int,
+    seed: int,
+) -> dict:
+    """FLUX.1-dev with PuLID-Flux holding the face of face_image, and an optional LoRA."""
+    graph = {
+        "unet": _node("UNETLoader", unet_name="flux1-dev.safetensors", weight_dtype="fp8_e4m3fn"),
+        "clip": _node(
+            "DualCLIPLoader",
+            clip_name1="clip_l.safetensors",
+            clip_name2="t5xxl_fp16.safetensors",
+            type="flux",
+        ),
+        "vae": _node("VAELoader", vae_name="ae.safetensors"),
+    }
+    model, clip = ["unet", 0], ["clip", 0]
+    if lora:
+        graph["lora"] = _node(
+            "LoraLoader",
+            model=model,
+            clip=clip,
+            lora_name=lora,
+            strength_model=lora_strength,
+            strength_clip=lora_strength,
+        )
+        model, clip = ["lora", 0], ["lora", 1]
+    graph |= {
+        "pulid": _node("PulidFluxModelLoader", pulid_file="pulid_flux_v0.9.1.safetensors"),
+        "eva": _node("PulidFluxEvaClipLoader"),
+        "faces": _node("PulidFluxInsightFaceLoader", provider="CPU"),
+        "reference": _node("LoadImage", image=face_image),
+        "identity": _node(
+            "ApplyPulidFlux",
+            model=model,
+            pulid_flux=["pulid", 0],
+            eva_clip=["eva", 0],
+            face_analysis=["faces", 0],
+            image=["reference", 0],
+            weight=face_weight,
+            start_at=0.0,
+            end_at=1.0,
+        ),
+        "positive": _node("CLIPTextEncode", text=prompt, clip=clip),
+        "negative": _node("CLIPTextEncode", text="", clip=clip),
+        "guided": _node("FluxGuidance", conditioning=["positive", 0], guidance=3.5),
+        "latent": _node("EmptySD3LatentImage", width=width, height=height, batch_size=1),
+        "sample": _node(
+            "KSampler",
+            model=["identity", 0],
+            positive=["guided", 0],
+            negative=["negative", 0],
+            latent_image=["latent", 0],
+            seed=seed,
+            steps=steps,
+            cfg=1.0,
+            sampler_name="euler",
+            scheduler="simple",
+            denoise=1.0,
+        ),
+        "decode": _node("VAEDecode", samples=["sample", 0], vae=["vae", 0]),
+        "save": _node("SaveImage", images=["decode", 0], filename_prefix="mcp-face"),
+    }
+    return graph
+
+
 def text2img_graph(
     checkpoint: str, prompt: str, negative: str, width: int, height: int, steps: int, seed: int
 ) -> dict:
     """A CheckpointLoaderSimple text-to-image graph, the shape SDXL checkpoints load."""
-
-    def node(kind: str, **inputs: object) -> dict:
-        return {"class_type": kind, "inputs": inputs}
-
+    node = _node
     return {
         "load": node("CheckpointLoaderSimple", ckpt_name=checkpoint),
         "positive": node("CLIPTextEncode", text=prompt, clip=["load", 1]),
