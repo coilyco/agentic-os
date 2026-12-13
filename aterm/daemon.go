@@ -1285,6 +1285,7 @@ func (d *daemon) send(c *conn, message frame) error {
 			Accepted: time.Now().UTC(),
 		},
 		text:       envelope(sender.role, sender.identity, message.Body),
+		replyTo:    sender.identity,
 		done:       make(chan struct{}),
 		d:          d,
 		sender:     sender,
@@ -1736,6 +1737,8 @@ type pendingSend struct {
 	mu   sync.Mutex
 	msg  peerMessage
 	text string
+	// replyTo is what send_message takes to answer a peer seat, "" for a notice or a person.
+	replyTo string
 	// shown is the head of the body a typing peer's `message` frame carries,
 	// and cut says the body was longer. See bodyHead.
 	shown  string

@@ -1010,6 +1010,7 @@ func kittyKey(params string) (code, mods, event int, ok bool) {
 func (s *ptySession) enqueue(p *pendingSend) {
 	p.mu.Lock()
 	p.msg.Session = s.name
+	p.text = withReplyLine(s.seat, p.replyTo, p.text)
 	p.mu.Unlock()
 	s.mu.Lock()
 	s.pending = append(s.pending, p)
