@@ -67,6 +67,8 @@ pub fn open(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
   // The director is kept live for the overview to list. No seat is opened on it, and the
   // page seeds nothing: the client names its own host at build time (COI-3476).
   ensure_director();
+  #[cfg(target_os = "macos")]
+  crate::mac_notify::install(app.handle());
   let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
     .title("Treehouse")
     .inner_size(1280.0, 860.0)

@@ -179,3 +179,35 @@ describe("asking once", () => {
     expect(mayAskNow({ ...ready, visible: false })).toBe(false);
   });
 });
+
+describe("the Mac app", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("asks its own commands, not the plugin that posts into nothing on macOS", async () => {
+    const asked: string[] = [];
+    const answers: Record<string, unknown> = { mac_notification_state: null, mac_notification_ask: true };
+    const mac = core((command) => (asked.push(command), Promise.resolve(answers[command])));
+    expect(await permissionOf(mac, true)).toBe("ask");
+    expect(await askPermission(mac, true)).toBe(true);
+    expect(await showNative(mac, { ...note, page: "p1" }, 1, true)).toBe(true);
+    expect(asked).toEqual(["mac_notification_state", "mac_notification_ask", "mac_notification_post"]);
+  });
+  it("hands the post its seat, so a click can open it", async () => {
+    const invoke = vi.fn(() => Promise.resolve(null));
+    await showNative(core(invoke), note, 1, true);
+    expect(invoke).toHaveBeenCalledWith("mac_notification_post", { title: note.title, body: note.body, session: note.session, page: null });
+  });
+  it("says a refused post was not shown", async () => {
+    expect(await showNative(core(() => Promise.reject(new Error("not allowed"))), note, 1, true)).toBe(false);
+  });
+  it("opens what a click names, until it stops listening", async () => {
+    vi.stubGlobal("window", new EventTarget());
+    const opened: unknown[] = [];
+    const stop = await listenForTaps(core(() => Promise.resolve(null)), (tapped) => opened.push(tapped), true);
+    const click = (detail: unknown) => window.dispatchEvent(new CustomEvent("aterm:notification-tap", { detail }));
+    click({ session: note.session });
+    click({ nothing: true });
+    stop();
+    click({ session: note.session });
+    expect(opened).toEqual([{ session: note.session }]);
+  });
+});
