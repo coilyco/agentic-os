@@ -31,6 +31,8 @@ var hostProbe = struct {
 type tailnetPeerNode struct {
 	FQDN string
 	OS   string
+	// Tags is what the mesh's operator-named trust can match.
+	Tags []string
 }
 
 // hostView is one daemon that answered. It names the host and port rather than
@@ -50,9 +52,10 @@ func parseTailnetPeers(raw []byte) ([]tailnetPeerNode, error) {
 	var status struct {
 		BackendState string `json:"BackendState"`
 		Peer         map[string]struct {
-			DNSName string `json:"DNSName"`
-			OS      string `json:"OS"`
-			Online  bool   `json:"Online"`
+			DNSName string   `json:"DNSName"`
+			OS      string   `json:"OS"`
+			Online  bool     `json:"Online"`
+			Tags    []string `json:"Tags"`
 		} `json:"Peer"`
 	}
 	if err := json.Unmarshal(raw, &status); err != nil {
@@ -67,7 +70,7 @@ func parseTailnetPeers(raw []byte) ([]tailnetPeerNode, error) {
 		if !peer.Online || fqdn == "" || !slices.Contains([]string{"macos", "linux"}, strings.ToLower(peer.OS)) {
 			continue
 		}
-		peers = append(peers, tailnetPeerNode{FQDN: fqdn, OS: peer.OS})
+		peers = append(peers, tailnetPeerNode{FQDN: fqdn, OS: peer.OS, Tags: peer.Tags})
 	}
 	slices.SortFunc(peers, func(a, b tailnetPeerNode) int { return strings.Compare(a.FQDN, b.FQDN) })
 	return peers, nil

@@ -52,6 +52,7 @@ type savedSend struct {
 	ParkedBefore  int         `json:"parked_before,omitempty"`
 	Human         bool        `json:"human,omitempty"`
 	Paths         []string    `json:"paths,omitempty"`
+	RemoteHost    string      `json:"remote_host,omitempty"`
 }
 
 // mailBeside is the mail file of the holder at socket, so one run's mail is its own.
@@ -67,6 +68,9 @@ func saveSend(p *pendingSend) savedSend {
 	}
 	if p.sender != nil {
 		saved.Sender, saved.SenderStarted = p.sender.name, p.sender.started
+	}
+	if p.remote != nil {
+		saved.RemoteHost = p.remote.host
 	}
 	return saved
 }
@@ -195,6 +199,9 @@ func (d *daemon) restoreSend(saved savedSend) *pendingSend {
 	}
 	if sender := d.session(saved.Sender); sender != nil && sender.started.Equal(saved.SenderStarted) {
 		p.sender, p.armed = sender, true
+	}
+	if saved.RemoteHost != "" {
+		p.remote, p.armed = &remoteSender{host: saved.RemoteHost}, true
 	}
 	return p
 }

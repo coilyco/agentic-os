@@ -54,6 +54,17 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "tailnet logins whose untagged devices may attach, since a tagged node has no owner of its own",
 				Sources: cli.EnvVars(daemonAllowOwnersEnv),
 			},
+			&cli.StringFlag{
+				Name:    "mesh",
+				Value:   "on",
+				Usage:   "links to other hosts' daemons, so seats send across hosts. off neither dials nor accepts one",
+				Sources: cli.EnvVars(daemonMeshEnv),
+			},
+			&cli.StringSliceFlag{
+				Name:    "mesh-peers",
+				Usage:   "tailnet names or tag:x of peers to link with besides those allowed to attach, such as a tagged service node",
+				Sources: cli.EnvVars(daemonMeshPeersEnv),
+			},
 			&cli.StringSliceFlag{
 				Name:    "allow-origins",
 				Value:   defaultAllowOrigins,
@@ -182,6 +193,10 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			mesh := cmd.String("mesh")
+			if mesh != "on" && mesh != "off" {
+				return withExit(exitUsage, fmt.Errorf("--mesh is on or off, not %q", mesh))
+			}
 			placement, err := parsePlacement(cmd.String("placement"))
 			if err != nil {
 				return withExit(exitUsage, err)
@@ -189,6 +204,8 @@ func newDaemonCommand() *cli.Command {
 			return runDaemon(daemonOptions{
 				Placement:          placement,
 				PeerPorts:          peerPorts,
+				MeshOff:            mesh == "off",
+				MeshPeers:          cmd.StringSlice("mesh-peers"),
 				Socket:             cmd.String("socket"),
 				Websocket:          cmd.String("websocket"),
 				TailnetPort:        cmd.String("tailnet-port"),
@@ -230,13 +247,15 @@ func newSendCommand() *cli.Command {
 		Name:          "send",
 		ShellComplete: completeSessionName,
 		Usage:         "type a message into another live session, stamped with this session's seat",
-		ArgsUsage:     "<role|seat|session> <message...>",
+		ArgsUsage:     "<role|seat|session>[@host] <message...>",
 		Description: "The daemon stamps `[from <role> <identity>]` from this session's token,\n" +
 			"so the sender cannot choose that line. A message of `-` reads stdin.\n" +
+			"`name@host` reaches a session on a linked host, stamped with this host there.\n" +
 			"A message over 256 KiB is refused, so send a file's path instead.\n" +
 			"It waits while the operator is typing in the target and lands after their draft.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it"},
+			&cli.StringFlag{Name: "seat", Usage: "the harness --launch or --new opens, the role's own when absent"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
@@ -258,7 +277,7 @@ func newSendCommand() *cli.Command {
 			}
 			wait := cmd.Duration("wait")
 			state, err := sendMessage(args[0], body, sendOptions{Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
-				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait})
+				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat")})
 			if err != nil {
 				return err
 			}
@@ -280,6 +299,8 @@ func newSendCommand() *cli.Command {
 type sendOptions struct {
 	Launch, Fresh, NotifyIdle bool
 	Wait                      time.Duration
+	// Seat is the harness a launch opens, empty for the role's own.
+	Seat string
 }
 
 // sendMessage is the one path both front doors take, the CLI and the MCP
@@ -288,9 +309,13 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	if len(body) > maxSendBody {
 		return peerMessage{}, errSendTooLong()
 	}
+	if opts.Seat != "" && !isNativeHarness(opts.Seat) {
+		return peerMessage{}, withExit(exitUsage, fmt.Errorf("no harness named %q", opts.Seat))
+	}
+	remote := strings.Contains(target, "@")
 	// Ahead of the daemon, which would hold the message three minutes for a
-	// session that can never open (COI-2668).
-	if opts.Fresh || opts.Launch {
+	// session that can never open (COI-2668). A remote launch is that host's to check.
+	if (opts.Fresh || opts.Launch) && !remote {
 		if err := checkDefaultWorkingDirectory(); err != nil {
 			return peerMessage{}, err
 		}
@@ -313,12 +338,16 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --wait and would answer after 3 seconds. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if remote && !slices.Contains(c.features, meshFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon has no mesh, so it cannot send to another host. " +
+			"Upgrade it, or check it does not run with --mesh off")
+	}
 	if opts.NotifyIdle && !slices.Contains(c.features, sendIdleFeature) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --notify-idle and would send no notice. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
-		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds()))})
+		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)
@@ -329,7 +358,8 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the daemon answered without a message state")
 	}
 	state := *reply.Message
-	if state.State != "launching" {
+	// A remote host opens its own seats.
+	if state.State != "launching" || strings.Contains(state.Target, "@") {
 		return state, nil
 	}
 	// Subscribe before launching, and read the watch during it: an unread watch
@@ -344,7 +374,7 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		adopted = make(chan peerMessage, 1)
 		go func() { adopted <- awaitSession(watch, state, launchWait, sendWaitLimit(opts.Wait)) }()
 	}
-	if launchErr := openRole(target, ""); launchErr != nil {
+	if launchErr := openRole(state.Target, opts.Seat); launchErr != nil {
 		return state, fmt.Errorf("the message waits for %s, but opening it failed: %w", target, launchErr)
 	}
 	if adopted == nil {
@@ -468,13 +498,14 @@ func newAgentsCommand() *cli.Command {
 			}
 			writer := cmd.Root().Writer
 			if cmd.Bool("json") {
-				doc := agentsDocument(views)
+				doc := agentsDocument(views, remoteOf(features))
 				doc.MailDurable = slices.Contains(features, durableMailFeature)
 				encoded, _ := json.MarshalIndent(doc, "", "  ")
 				_, err := fmt.Fprintf(writer, "%s\n", encoded)
 				return err
 			}
-			if len(views) == 0 {
+			remote := remoteOf(features)
+			if len(views) == 0 && len(remote) == 0 {
 				_, err := fmt.Fprintln(writer, "no live session")
 				return err
 			}
@@ -485,6 +516,9 @@ func newAgentsCommand() *cli.Command {
 					marker = "*"
 				}
 				fmt.Fprintf(writer, "%s %-32s %-16s %-8s %s\n", marker, view.Name, view.Identity, view.Seat, agentState(view))
+			}
+			for _, seat := range remote {
+				fmt.Fprintf(writer, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, seat.State)
 			}
 			return nil
 		},
@@ -497,10 +531,29 @@ type agentsDoc struct {
 	// MailDurable says the running daemon keeps queued messages over a restart.
 	MailDurable bool          `json:"mail_durable,omitempty"`
 	Sessions    []sessionView `json:"sessions"`
+	// Remote is the linked hosts' sessions, apart so no reader counts them as this host's.
+	Remote []meshSeat `json:"remote,omitempty"`
 }
 
-func agentsDocument(views []sessionView) agentsDoc {
-	return agentsDoc{Format: agentsFormat, Self: os.Getenv(sessionNameEnv), Sessions: views}
+func agentsDocument(views []sessionView, remote []meshSeat) agentsDoc {
+	return agentsDoc{Format: agentsFormat, Self: os.Getenv(sessionNameEnv), Sessions: views, Remote: remote}
+}
+
+// remoteOf is the linked hosts' sessions, none from a daemon without the mesh.
+func remoteOf(features []string) []meshSeat {
+	if !slices.Contains(features, meshFeature) {
+		return nil
+	}
+	c, err := dialDaemon(false)
+	if err != nil {
+		return nil
+	}
+	defer c.Close()
+	reply, err := c.request(frame{Type: "list", Mesh: true, Token: strings.TrimSpace(os.Getenv(sessionTokenEnv))})
+	if err != nil {
+		return nil
+	}
+	return reply.Remote
 }
 
 func agentState(view sessionView) string {

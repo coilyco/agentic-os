@@ -1,0 +1,48 @@
+# The daemon mesh
+
+Each host runs its own treehouse daemon, and the daemons link to each other (COI-4540). A seat sends to a seat on another host, gets a reply, and can start a seat there.
+
+## Sending
+
+* `treehouse send name@host`, or `send_message` with the same `to`. `host` is the peer's short or full tailnet name. `name` resolves on that host by the [usual tiers](../../../../docs/aterm-daemon.md).
+* A name with no `@host` that no local session answers to is looked for on every linked host, unless `--launch` or `--new` is given, which mean this host. One match sends. Several refuse and list each `name@host`.
+* `--launch` or `--new` with `name@host` opens the seat on that host. `--seat` (MCP `seat`) picks the harness, for a host that lacks the role's own. A remote launch answers `launching` at once, `--wait` included, and the receipt says where it landed.
+* `treehouse agents` and `list_agents` show linked sessions apart, under `remote`, so nothing counts them as this host's.
+* Receipts and `notify_idle` notices come back over the link, worded by the sender's own daemon. Those still owed are lost if that daemon restarts, or if no link is up when one is due.
+
+## The stamp
+
+The receiving seat reads `[from <role> <identity>@<host>]`. **The receiving daemon writes it.** `host` is its own name for the peer, from the TLS name it dialed or from `tailscale whois`, never from the message. Role and identity are the sending daemon's word, held to a slug and to characters that cannot close the stamp.
+
+**Messaging grants no authority.** A stamped message is peer input, as a local one is.
+
+## Who links with whom
+
+A daemon with a tailnet port sweeps its online peers every 15 seconds, over the peer list and ports [host discovery](discovery.md) reads. It dials `wss://<peer>:<port>/mesh` for each it trusts:
+
+* a peer it would let attach (an allowed tag, or an untagged device of an allowed owner), and
+* a peer named in `--mesh-peers` (env `ATERM_DAEMON_MESH_PEERS`), by short name, full name or `tag:x`.
+
+**One link carries both directions.** A host that can only be dialed, such as a pod behind Tailscale Serve whose tailnet policy lets it open no connection to a laptop, still sends over the link the laptop opened. Name such a tagged peer in the dialer's `--mesh-peers`. The dialed daemon admits the dialer by its own listener rule.
+
+`--mesh off` (env `ATERM_DAEMON_MESH`) neither dials nor accepts.
+
+## What the listener refuses
+
+* a request carrying any `Origin`, so no web page speaks the mesh
+* a loopback request that no proxy forwarded
+* a process on this host, whether it dials the tailnet address or writes Serve's headers to the loopback port
+* a device tailscale cannot name, or one naming this node
+* a second link from a device whose first still answers a ping
+
+**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey.
+
+## The wire
+
+`treehouse.mesh.v1` is one JSON frame per websocket text message. The dialer sends `mesh_hello`, the listener answers `mesh_welcome`, and then either side sends requests with an `id`, answered by `mesh_reply`:
+
+* `mesh_send` delivers, or launches and holds. The reply carries the message state.
+* `mesh_list` answers the host's sessions.
+* `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
+
+An unknown frame type answers `error` and leaves the link up, so a later capability, file transfer first, is a new type on this link. Pings every 15 seconds drop a dead link. The code is `aterm/mesh.go` and `aterm/mesh_send.go`.
