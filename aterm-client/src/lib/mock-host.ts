@@ -13,6 +13,7 @@ import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
 import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
+import { mockLogins } from "./mock-logins";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
 
@@ -296,6 +297,8 @@ export class MockHost implements HostConnection {
     for (const ask of this.asks) this.emit({ type: "ask", ask });
     if (this.media && mockMediaAskOn()) this.emit({ type: "media_focus", session: MEDIA_SEAT, id: "demo-2" });
   }
+
+  readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
 
   subscribe(listener: (event: HostEvent) => void): () => void {
     this.listeners.add(listener);

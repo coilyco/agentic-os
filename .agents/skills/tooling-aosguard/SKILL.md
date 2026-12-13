@@ -31,6 +31,13 @@ if you already suspect the answer.
 Enumerate before concluding: `aosguard ops <area> --help`, or `describe` where
 the rules offers it.
 
+## An expired AWS or gcloud login
+
+In a Treehouse seat, run `treehouse login aws` or `treehouse login gcloud`, then retry the
+command. It pings the person and waits for them. Never run `aws sso login` or `gcloud auth
+login` yourself, and never ask for a sign-in code in chat.
+[How it works](../tooling-aterm-client/references/operator-logins.md).
+
 ## aosguard is not ward
 
 They share vocabulary and neither implies anything about the other.

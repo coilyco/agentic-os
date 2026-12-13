@@ -12,6 +12,7 @@
   import PageReader from "./components/PageReader.svelte";
   import HostedPageReader from "./components/HostedPageReader.svelte";
   import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
+  import OperatorLogins from "./components/OperatorLogins.svelte";
   import { app, sessionById, startRoles, viewUp, waitingSeats, selectedHost } from "./lib/app.svelte";
   import { androidBack, closeNewest, overlayUp } from "./lib/back.svelte";
   import { approvals, currentApproval } from "./lib/approvals.svelte";
@@ -53,6 +54,7 @@
 <OpenedPageCard />
 <PageReader />
 <HostedPageReader />
+<OperatorLogins />
 <ApprovalPrompt />
 <FeedbackSheet />
 <ShareSheet />

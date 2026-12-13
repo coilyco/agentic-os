@@ -5,6 +5,7 @@ import type { SeatSearchResult, TranscriptReply, TranscriptSearchReply } from ".
 import type { MediaItem } from "./media";
 import type { KeyStatus } from "./device-key";
 import type { Approval } from "./approvals";
+import type { OperatorLogin } from "./operator-logins";
 import type { ToolResult, View } from "./mcp-apps";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
@@ -241,6 +242,8 @@ export type HostEvent =
   | { type: "seat_reopen_refused"; session: string; text: string }
   // The pending approvals, pushed when one opens, settles or expires (COI-3960).
   | { type: "approvals"; approvals: Approval[] }
+  // The host's AWS and gcloud logins, pushed as one moves (COI-4701).
+  | { type: "operator_logins"; logins: OperatorLogin[] }
   // A dead seat taken off the list for good, or refused (COI-4008).
   | { type: "seat_dismissed"; session: string }
   | { type: "seat_dismiss_refused"; session: string; text: string }
@@ -372,6 +375,13 @@ export interface ApprovalChannel {
   answer(id: string, approve: boolean): Promise<void>;
 }
 
+export interface OperatorLoginChannel {
+  list(): Promise<OperatorLogin[]>;
+  /** The code the sign-in page showed. Rejects in words. */
+  code(id: string, code: string): Promise<void>;
+  cancel(id: string): Promise<void>;
+}
+
 /** A remote device's passkey. Only a daemon that lists `passkey` has one. */
 export interface PasskeyChannel {
   /** Spends the one-time code, makes a passkey, and unlocks. Rejects in words. */
@@ -428,6 +438,7 @@ export interface HostConnection {
   unlockAgain?(): void;
   readonly passkey?: PasskeyChannel;
   readonly approvals?: ApprovalChannel;
+  readonly operatorLogins?: OperatorLoginChannel;
   readonly push?: PushChannel;
   readonly deviceKey?: DeviceKeyChannel;
   readonly views?: ViewChannel;
