@@ -161,6 +161,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
 				Sources: cli.EnvVars(seatLimitEnv),
 			},
+			&cli.StringSliceFlag{
+				Name:    "seat-env",
+				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
+				Sources: cli.EnvVars(seatEnvNamesEnv),
+			},
 			&cli.Int64Flag{
 				Name:    "image-budget",
 				Value:   defaultImageBudget,
@@ -223,6 +228,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				SeatLimit:          int(cmd.Int("seat-limit")),
+				SeatEnv:            cmd.StringSlice("seat-env"),
 				ImageBudget:        cmd.Int64("image-budget"),
 				PtySize:            ptySize,
 				Treehouse: treehouseOptions{

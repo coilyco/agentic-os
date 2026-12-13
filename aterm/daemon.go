@@ -40,7 +40,9 @@ type daemon struct {
 	placement *int
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
-	seatMu    sync.Mutex
+	// seatEnv is set once at start. See daemon_seatenv.go.
+	seatEnv []string
+	seatMu  sync.Mutex
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
@@ -270,6 +272,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
+	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
+	SeatEnv []string
 	// ImageBudget is the bytes of uploads one seat keeps, 0 for the default.
 	ImageBudget int64
 	// PtySize is whose box a session's PTY takes, empty for latest.
@@ -399,6 +403,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.clientDir = options.ClientDir
 	d.placement = options.Placement
 	d.seatLimit = options.SeatLimit
+	d.seatEnv = options.SeatEnv
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
 	}
