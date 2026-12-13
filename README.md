@@ -97,9 +97,8 @@ Homebrew and Scoop install `aos`, `aoscompose`, `aoscomposed`,
 `aosguard`, and `treehouse`. The launch and handoff contract,
 release binaries, and the native update path are in
 [docs/aos-cli.md](docs/aos-cli.md). Convergence is in
-[docs/aos-convergence.md](docs/aos-convergence.md), standalone connectivity in
-[docs/aos-connectivity.md](docs/aos-connectivity.md), and cluster access in
-[docs/aos-cluster-access.md](docs/aos-cluster-access.md).
+[docs/aos-convergence.md](docs/aos-convergence.md), and standalone connectivity and cluster access in
+[docs/aos-connectivity.md](docs/aos-connectivity.md).
 
 ## Secrets pattern
 

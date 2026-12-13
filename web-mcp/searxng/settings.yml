@@ -1,0 +1,15 @@
+# Only what differs from SearXNG's shipped defaults. docs/web-mcp.md.
+use_default_settings: true
+general:
+  instance_name: web-mcp
+  enable_metrics: false
+search:
+  formats:
+    - html
+    - json
+server:
+  limiter: false
+  image_proxy: false
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 12.0
