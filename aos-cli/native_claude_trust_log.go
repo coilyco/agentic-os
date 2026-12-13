@@ -17,20 +17,24 @@ type nativeTrustPlan struct {
 	External bool
 }
 
-// nativeTrustLogLimit bounds claude-trust.log. Past it a fresh file replaces it.
-const nativeTrustLogLimit = 256 << 10
+// nativeLogLimit bounds a launcher log. Past it a fresh file replaces it.
+const nativeLogLimit = 256 << 10
+
+// openNativeLog opens a launcher log for appending, rotating a full one aside.
+func openNativeLog(path string) (*os.File, error) {
+	if info, err := os.Stat(path); err == nil && info.Size() > nativeLogLimit {
+		_ = os.Rename(path, path+".1")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+}
 
 // logNativeClaudeTrust appends what was seeded and whether it held to claude-trust.log,
 // so a dialog that still shows has a record to read (COI-3343).
 func logNativeClaudeTrust(runtime nativeRuntime, stage string, plan nativeTrustPlan, result nativeSeedResult, err error) {
-	path := nativeStatePath(runtime, "claude-trust.log")
-	if info, statErr := os.Stat(path); statErr == nil && info.Size() > nativeTrustLogLimit {
-		_ = os.Rename(path, path+".1")
-	}
-	if mkErr := os.MkdirAll(filepath.Dir(path), 0o700); mkErr != nil {
-		return
-	}
-	file, openErr := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	file, openErr := openNativeLog(nativeStatePath(runtime, "claude-trust.log"))
 	if openErr != nil {
 		return
 	}
@@ -79,22 +83,31 @@ func guardNativeClaudeTrust(plan nativeTrustPlan, window, every time.Duration) (
 	return repairs, nil
 }
 
-// startNativeTrustGuard detaches a guard process that survives the exec. A failure to
-// start it costs nothing the launch needed.
-func startNativeTrustGuard(plan nativeTrustPlan) {
+// startDetachedNative runs this binary as a process that survives the exec. A failure
+// to start it costs nothing the launch needed.
+func startDetachedNative(directory string, args ...string) {
 	self, err := os.Executable()
-	if plan.Config == "" || err != nil {
+	if err != nil {
+		return
+	}
+	guard := exec.Command(self, args...)
+	guard.Dir = directory
+	detachNativeProcess(guard)
+	if guard.Start() == nil {
+		_ = guard.Process.Release()
+	}
+}
+
+// startNativeTrustGuard detaches the guard that keeps the seed in place.
+func startNativeTrustGuard(plan nativeTrustPlan) {
+	if plan.Config == "" {
 		return
 	}
 	args := []string{"_native-shadow", "--trust-guard", plan.Config, "--trust-paths", strings.Join(plan.Paths, "\n")}
 	if plan.External {
 		args = append(args, "--trust-external")
 	}
-	guard := exec.Command(self, args...)
-	detachNativeProcess(guard)
-	if guard.Start() == nil {
-		_ = guard.Process.Release()
-	}
+	startDetachedNative("", args...)
 }
 
 // runNativeTrustGuard is the detached guard, which leaves its record in the trust log.

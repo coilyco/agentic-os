@@ -336,6 +336,7 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					&cli.StringFlag{Name: "trust-guard"},
 					&cli.StringFlag{Name: "trust-paths"},
 					&cli.BoolFlag{Name: "trust-external"},
+					&cli.StringFlag{Name: "build-guard"},
 				},
 				Action: runNativeShadow,
 			},
