@@ -56,6 +56,12 @@ class Comfy:
             raise ComfyError(f"badly formed prompt_id {prompt_id!r}") from bad
         return json.loads(self._open(f"/history/{known}")).get(known)
 
+    def queued(self, prompt_id: str) -> bool:
+        """Whether prompt_id is running or waiting its turn."""
+        queue = json.loads(self._open("/queue"))
+        entries = queue.get("queue_running", []) + queue.get("queue_pending", [])
+        return any(entry[1] == prompt_id for entry in entries)
+
     def wait(self, prompt_id: str, timeout: float) -> dict | None:
         """The finished record, or None if it is still going after timeout seconds."""
         deadline = time.monotonic() + timeout

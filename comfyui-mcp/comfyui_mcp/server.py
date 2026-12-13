@@ -45,6 +45,10 @@ async def _call(run):
         raise ToolError(str(refused)) from refused
 
 
+def _still_running(details: dict) -> list:
+    return [{**details, "status": "still running. Call fetch_outputs with this prompt_id shortly."}]
+
+
 def build(client: api.Comfy, default_checkpoint: str = ""):
     """comfy-mcp's server with the two picture tools replaced."""
     from comfy_mcp import server as upstream
@@ -73,18 +77,26 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             details = {"prompt_id": prompt_id, "checkpoint": chosen, "seed": used}
             record = client.wait(prompt_id, WAIT_SECONDS)
             if record is None:
-                later = "still running. Call fetch_outputs with this prompt_id shortly."
-                return [{**details, "status": later}]
+                return _still_running(details)
             return picture_reply(client, record, details)
 
         return await _call(run)
 
     async def fetch_outputs(prompt_id: str) -> list:
         def run() -> list:
+            details = {"prompt_id": prompt_id}
             record = client.history(prompt_id)
             if record is None:
-                raise api.ComfyError("that run is not finished, or is unknown. Poll job first.")
-            return picture_reply(client, record, {"prompt_id": prompt_id})
+                if not client.queued(prompt_id):
+                    # Read again, since a run can finish between the two reads.
+                    record = client.history(prompt_id)
+                    if record is None:
+                        raise api.ComfyError(f"no run is known by prompt_id {prompt_id!r}")
+                else:
+                    record = client.wait(prompt_id, WAIT_SECONDS)
+                    if record is None:
+                        return _still_running(details)
+            return picture_reply(client, record, details)
 
         return await _call(run)
 
@@ -95,8 +107,8 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             "A run that outlasts the call answers with a prompt_id for fetch_outputs."
         ),
         "fetch_outputs": (
-            "The pictures a finished run saved, returned as images. Call it with the prompt_id "
-            "from run_workflow or run_template once job reports the run done."
+            "The pictures a run saved, returned as images. Call it with the prompt_id from "
+            "generate_image, run_workflow or run_template. It waits on an unfinished run."
         ),
     }
     for tool in (generate_image, fetch_outputs):
