@@ -26,13 +26,17 @@ func (p *pendingSend) armReceipt() {
 // sendReceipt types the receipt once, and only when one was armed.
 func (p *pendingSend) sendReceipt() {
 	p.mu.Lock()
-	if !p.armed || p.receiptSent || p.sender == nil {
+	if !p.armed || p.receiptSent || (p.sender == nil && p.remote == nil) {
 		p.mu.Unlock()
 		return
 	}
 	p.receiptSent = true
-	snapshot, sender := p.msg, p.sender
+	snapshot, sender, remote := p.msg, p.sender, p.remote
 	p.mu.Unlock()
+	if remote != nil {
+		go p.d.tellRemote(remote, eventReceipt, snapshot)
+		return
+	}
 	deliverReceipt(sender, snapshot)
 }
 

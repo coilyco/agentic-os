@@ -8,7 +8,7 @@ A served client lists the other tailnet nodes running a treehouse daemon, with n
 
 **Discovery grants nothing.** The client dials each listed host itself, so that peer's whois and origin check judge the browser again. A peer admits this node's page when `tailscale whois` admits this node by the rule devices meet, so two nodes of one owner list each other with no per-host setting (COI-2537, [tailnet-access.md](tailnet-access.md)).
 
-**Cost is bounded.** An answer is reused 30 seconds, at most 8 dials run at once, and each gives up after 4 seconds. An empty `--tailnet-port` turns discovery off, and an unreadable tailnet answers `error`, which leaves the connection open. The `Origin` always names this node's own tailnet port, so a peer on another port still allows it by the same entry. The code is `aterm/daemon_hosts.go`.
+**Cost is bounded.** An answer is reused 30 seconds, at most 8 dials run at once, and each gives up after 4 seconds. An empty `--tailnet-port` turns discovery off, and an unreadable tailnet answers `error`, which leaves the connection open. The `Origin` always names this node's own tailnet port, so a peer on another port still allows it by the same entry. The [daemon mesh](mesh.md) sweeps the same peers. The code is `aterm/daemon_hosts.go`.
 
 ## What the client does
 
