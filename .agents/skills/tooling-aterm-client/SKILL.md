@@ -107,5 +107,5 @@ than editing it by hand.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
 * [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
-* [running.md](references/running.md) - alt-tab use and running it.
+* [widgets.md](references/widgets.md) - a seat's widget format and tile words.
 * [slack-adapter.md](references/slack-adapter.md) - the Slack client design, frozen 2026-10-02.
