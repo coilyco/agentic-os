@@ -161,6 +161,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(linkConfigEnv),
 			},
 			&cli.StringFlag{
+				Name:    "discord-config",
+				Usage:   "file naming the connector that lists Discord channels, else ~/.config/aterm/discord.json. off reads none",
+				Sources: cli.EnvVars(discordConfigEnv),
+			},
+			&cli.StringFlag{
 				Name:    "resume-window",
 				Value:   resumeUntilCloseWord,
 				Usage:   "how long a remote device's unlock survives a dropped connection, so a phone lock costs no new fingerprint. app lasts until the client app closes, 0 keeps an unlock on one connection, or give a duration",
@@ -180,6 +185,12 @@ func newDaemonCommand() *cli.Command {
 				Name:    "seat-env",
 				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
 				Sources: cli.EnvVars(seatEnvNamesEnv),
+			},
+			&cli.IntFlag{
+				Name:    "session-warn-gb",
+				Value:   defaultSessionWarn,
+				Usage:   "warn a seat and a director when its session root passes this many GiB, 0 to never. Nothing is deleted",
+				Sources: cli.EnvVars(sessionWarnEnv),
 			},
 			&cli.Int64Flag{
 				Name:    "image-budget",
@@ -205,6 +216,9 @@ func newDaemonCommand() *cli.Command {
 			}
 			if cmd.Int("seat-limit") < 0 {
 				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
+			}
+			if cmd.Int("session-warn-gb") < 0 {
+				return withExit(exitUsage, fmt.Errorf("--session-warn-gb is a size in GiB, 0 to never warn"))
 			}
 			if cmd.Int64("image-budget") < minImageBudget {
 				return withExit(exitUsage, fmt.Errorf("--image-budget is a count of bytes, at least %d", minImageBudget))
@@ -238,6 +252,7 @@ func newDaemonCommand() *cli.Command {
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
 				ClientDir:          cmd.String("client-dir"),
 				LinksFile:          linksFile(cmd.String("links-config")),
+				DiscordFile:        connectorFile(cmd.String("discord-config"), "discord.json"),
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),
@@ -250,6 +265,7 @@ func newDaemonCommand() *cli.Command {
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
 				SeatEnv:            cmd.StringSlice("seat-env"),
+				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
 				PtySize:            ptySize,
 				Treehouse: treehouseOptions{

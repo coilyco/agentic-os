@@ -41,12 +41,16 @@ type daemon struct {
 	placement *int
 	// links resolves transcript refs, nil with no connector configured.
 	links *linkResolver
+	// discord lists channels for `#` completion, nil with no connector configured.
+	discord *discordSource
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatRoles []string
 	// seatEnv is set once at start. See daemon_seatenv.go.
 	seatEnv []string
-	seatMu  sync.Mutex
+	// sessionWarn is the session root size past which a seat is warned, 0 for never.
+	sessionWarn int64
+	seatMu      sync.Mutex
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
@@ -285,12 +289,17 @@ type daemonOptions struct {
 	SeatRoles []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
+	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
+	// never (COI-4808).
+	SessionWarnGB int
 	// ImageBudget is the bytes of uploads one seat keeps, 0 for the default.
 	ImageBudget int64
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
 	LinksFile string
+	// DiscordFile names the Discord connector, empty for none (COI-4811).
+	DiscordFile string
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -426,9 +435,18 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.links = links
 		defer links.close()
 	}
+	if options.DiscordFile != "" {
+		discord, err := loadDiscord(options.DiscordFile, logf)
+		if err != nil {
+			logf("no Discord channel list: %v", err)
+		}
+		d.discord = discord
+		defer discord.close()
+	}
 	d.placement = options.Placement
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.seatEnv = options.SeatEnv
+	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
 	}
@@ -656,7 +674,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -686,6 +704,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}
 	if d.links != nil {
 		welcome.Features, welcome.LinkPatterns = append(welcome.Features, linkResolveFeature), d.links.patterns
+	}
+	if d.discord != nil {
+		welcome.Features = append(welcome.Features, discordChannelsFeature)
 	}
 	if offer := d.users.Challenge(cl); offer != nil {
 		welcome.Features, welcome.Unlock = append(welcome.Features, unlockTokenFeature), offer
@@ -903,6 +924,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.transcript(cl, message)
 	case "link_resolve":
 		return d.resolveLinks(cl, message)
+	case "discord_channels":
+		return d.discordChannels(cl, message)
 	case "transcript_search":
 		return d.startSearch(cl, message)
 	case "last_reply":
@@ -918,6 +941,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.dropSession(cl, message)
 	case "activity":
 		return d.activity(cl, message)
+	case sessionSizeFrame:
+		return d.sessionSize(cl, message)
 	case "inbox":
 		// Only the token names whose inbox it is, never a target.
 		s := d.byToken(message.Token)

@@ -21,6 +21,7 @@ Major shipped capabilities, not files.
 - [Native agent workspaces](native-agent-workspaces.md) - role-scoped worktrees,
   leases, cleanup, the `aos` temp namespace, and standalone launches.
   [Shadow lifecycle](native-shadow.md) verbs reap and [recover](../.agents/skills/tooling-aterm-client/references/dead-seats.md) them.
+  A [session size mark](../.agents/skills/tooling-aterm-client/references/seat-limit.md#session-size-mark) warns.
 - [Fail-closed launch provenance](native-session-start.md) - native startup
   fetches each policy source, verifies the digest Agent Compose sealed into the
   repository plan, regenerates once on a mismatch, and stops before any worktree
@@ -73,12 +74,10 @@ Major shipped capabilities, not files.
   ships without one.
   Verification is never weakened.
 - [Narrative guides shelf](documentation-bands.md) - `guides/*.md` as a second
-  structural documentation type beside `docs/*.md`, with its own roomier size
-  caps and no count cap, for end-to-end walkthroughs.
+  documentation type beside `docs/*.md`, for end-to-end walkthroughs.
 - [Centrally ratified documentation exclusions](ratifying-an-exclusion.md) -
   a `documentation-layout` exclusion applies only when the repo's own config and
-  agentic-os both name it, so adding one costs two pull requests, a release and
-  a pin bump. An unratified pattern fails the hook by name.
+  agentic-os both name it. An unratified pattern fails the hook by name.
 - [Canonical agent-id generator](build-output-is-not-content.md) - short lowercase agent IDs.
 - Skill mounts - `aos skills mount`.
 

@@ -109,7 +109,10 @@ type linkResolver struct {
 }
 
 // linksFile is the flag, else links.json beside daemon.env. The word off gives none.
-func linksFile(flag string) string {
+func linksFile(flag string) string { return connectorFile(flag, "links.json") }
+
+// connectorFile is the flag, else name in the aterm config directory, none for off.
+func connectorFile(flag, name string) string {
 	value := strings.TrimSpace(flag)
 	if value == "off" {
 		return ""
@@ -125,7 +128,7 @@ func linksFile(flag string) string {
 		}
 		config = filepath.Join(home, ".config")
 	}
-	return filepath.Join(config, "aterm", "links.json")
+	return filepath.Join(config, "aterm", name)
 }
 
 // loadLinks reads the user's connectors. A missing file is nil, so the feature is off.
@@ -358,6 +361,27 @@ func failedState(said string) string {
 	return linkUnavailable
 }
 
+// openConnector opens a connector from one of the user's files, its headers expanded
+// from the environment and its Authorization printed by authorizationCommand.
+func openConnector(ctx context.Context, spec gatewaySpec, authorizationCommand []string, logf func(string, ...any)) (*upstream, error) {
+	headers := map[string]string{}
+	for name, value := range spec.Headers {
+		headers[name] = os.ExpandEnv(value)
+	}
+	if command := authorizationCommand; len(command) > 0 {
+		// Its output is the credential, so neither it nor stderr reaches the log.
+		run := exec.CommandContext(ctx, command[0], command[1:]...)
+		run.WaitDelay = time.Second
+		printed, err := run.Output()
+		if err != nil {
+			return nil, fmt.Errorf("authorization_command %s failed: %w", command[0], err)
+		}
+		headers["Authorization"] = strings.TrimSpace(string(printed))
+	}
+	spec.Headers = headers
+	return openUpstream(spec, logf, &relay{logf: logf})
+}
+
 // session is the held connection, or a new one. held says it was already open.
 func (s *linkSource) session(ctx context.Context, logf func(string, ...any)) (*upstream, bool, error) {
 	s.mu.Lock()
@@ -365,22 +389,7 @@ func (s *linkSource) session(ctx context.Context, logf func(string, ...any)) (*u
 	if s.up != nil && s.up.alive() {
 		return s.up, true, nil
 	}
-	spec := s.config.gatewaySpec
-	spec.Headers = map[string]string{}
-	for name, value := range s.config.Headers {
-		spec.Headers[name] = os.ExpandEnv(value)
-	}
-	if command := s.config.AuthorizationCommand; len(command) > 0 {
-		// Its output is the credential, so neither it nor stderr reaches the log.
-		run := exec.CommandContext(ctx, command[0], command[1:]...)
-		run.WaitDelay = time.Second
-		printed, err := run.Output()
-		if err != nil {
-			return nil, false, fmt.Errorf("authorization_command %s failed: %w", command[0], err)
-		}
-		spec.Headers["Authorization"] = strings.TrimSpace(string(printed))
-	}
-	up, err := openUpstream(spec, logf, &relay{logf: logf})
+	up, err := openConnector(ctx, s.config.gatewaySpec, s.config.AuthorizationCommand, logf)
 	if err != nil {
 		return nil, false, err
 	}

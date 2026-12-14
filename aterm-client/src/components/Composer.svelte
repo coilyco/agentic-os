@@ -11,8 +11,9 @@
   import { keepOnly, loadSendImages, saveSendImages } from "../lib/history-images";
   import { ESCAPE, HOLD_MS, INTERRUPT, showStop } from "../lib/stop";
   import { findMention, insertMention, mentionMatches } from "../lib/mentions";
+  import { channelMatches, findChannel, withChannelRefs } from "../lib/channels";
   import { emojiMatches, findEmoji, type EmojiMatch } from "../lib/emoji";
-  import type { HostConnection, LinkedSeat, MediaChannel, Session } from "../lib/protocol";
+  import type { DiscordChannel, HostConnection, LinkedSeat, MediaChannel, Session } from "../lib/protocol";
   import type { MediaItem } from "../lib/media";
   import { toBody } from "../lib/to-body";
   import MediaViewer from "./MediaViewer.svelte";
@@ -262,11 +263,25 @@ import { flushHeld, later } from "../lib/send-outbox";
   type Offer = { id: string; identity: string; role: string; host?: string };
   // This host's first, so a late answer never moves the highlighted row.
   const matches = $derived<Offer[]>(mention ? [...mentionMatches(sessions, mention.query), ...mentionMatches(linked?.from === connection ? linked.seats : [], mention.query)] : []);
-  // `:sparkles` and `@seat` share one list over the field and one set of keys (COI-4102).
-  const shortcode = $derived(mention ? null : findEmoji(text, caret));
+  // `#channel`, asked for as each `#` opens and for a restored draft that holds one (COI-4508).
+  const tag = $derived(mention ? null : findChannel(text, caret));
+  let listed = $state.raw<{ from: unknown; channels: DiscordChannel[] } | null>(null);
+  const tagStart = $derived(tag?.start ?? null);
+  const hashed = $derived(text.includes("#"));
+  $effect(() => {
+    const from = connection;
+    if (tagStart === null && !hashed) return;
+    from?.discordChannels?.().then((channels) => (listed = { from, channels }), () => {});
+  });
+  const channels = $derived(listed?.from === connection ? listed.channels : []);
+  const tagged = $derived(tag ? channelMatches(channels, tag.query) : []);
+  // Which of two same-named channels was meant.
+  const meantById = new Map<string, string>();
+  // `:sparkles`, `#channel` and `@seat` share one list over the field and one set of keys (COI-4102).
+  const shortcode = $derived(mention || tag ? null : findEmoji(text, caret));
   const emojis = $derived(shortcode ? emojiMatches(shortcode.query) : []);
-  const token = $derived(mention ?? shortcode);
-  const count = $derived(mention ? matches.length : emojis.length);
+  const token = $derived(mention ?? tag ?? shortcode);
+  const count = $derived(mention ? matches.length : tag ? tagged.length : emojis.length);
   const open = $derived(token !== null && count > 0 && dismissedAt !== token.start);
   // Where a "!" draft runs, while it starts with one and no list is over the field (COI-3802).
   const bang = $derived(startsWithBang(text) && !open && !historyOpen ? seatHint(session.seat, session.identity) : "");
@@ -280,7 +295,9 @@ import { flushHeld, later } from "../lib/send-outbox";
       ? status
       : mention
         ? `${count} live ${count === 1 ? "session matches" : "sessions match"}. Up and down choose, Tab or Enter inserts, Escape closes.`
-        : `${count} ${count === 1 ? "emoji matches" : "emoji match"}. Up and down choose, Tab or Enter inserts, Escape closes.`,
+        : tag
+          ? `${count} ${count === 1 ? "channel matches" : "channels match"}. Up and down choose, Tab or Enter inserts, Escape closes.`
+          : `${count} ${count === 1 ? "emoji matches" : "emoji match"}. Up and down choose, Tab or Enter inserts, Escape closes.`,
   );
 
   function take(files: File[]): void {
@@ -491,12 +508,14 @@ import { flushHeld, later } from "../lib/send-outbox";
       }
     }
     if (!typed && paths.length === 0) return;
+    // The seat reads which channel each `#name` is. History keeps what was typed (COI-4508).
+    const said = withChannelRefs(typed, channels, meantById);
     // Before the first byte leaves, so it shows in the transcript on the next frame.
     // A host with `compose` types it itself, so one frame is the whole send (COI-4414).
     const sendId = connection.canCompose && connection.compose ? newSendId() : undefined;
-    lastPending = typed || paths.length > 0 ? pending?.note(target.id, typed, paths.length, paths, sendId) : undefined;
+    lastPending = said || paths.length > 0 ? pending?.note(target.id, said, paths.length, paths, sendId) : undefined;
     const outboxKey = cacheKey(hostId, target.id);
-    if (sendId) connection.compose?.(target.id, typed, paths, sendId);
+    if (sendId) connection.compose?.(target.id, said, paths, sendId);
     else {
       deliver(
         {
@@ -504,12 +523,12 @@ import { flushHeld, later } from "../lib/send-outbox";
           later: (run, ms, final) => later(outboxKey, run, ms, () => connection.canType !== false, final),
         },
         target,
-        typed,
+        said,
         paths,
         () => !dialogOpen,
       );
     }
-    lastSent = { body: typed, at: Date.now() };
+    lastSent = { body: said, at: Date.now() };
     lastImages = sending.map((chip) => chip.file);
     for (const chip of sending) URL.revokeObjectURL(chip.url);
     chips = [];
@@ -591,6 +610,19 @@ import { flushHeld, later } from "../lib/send-outbox";
     field?.setSelectionRange(next.caret, next.caret);
   }
 
+  async function pickChannel(chosen: DiscordChannel): Promise<void> {
+    if (!tag) return;
+    meantById.set(chosen.name, chosen.id);
+    const next = insertMention(text, tag, `#${chosen.name}`);
+    text = next.text;
+    caret = next.caret;
+    active = 0;
+    status = `Inserted channel ${chosen.name} on ${chosen.server}.`;
+    await tick();
+    field?.focus();
+    field?.setSelectionRange(next.caret, next.caret);
+  }
+
   async function pickEmoji(chosen: EmojiMatch): Promise<void> {
     if (!shortcode) return;
     const next = insertMention(text, shortcode, chosen.emoji);
@@ -607,6 +639,11 @@ import { flushHeld, later } from "../lib/send-outbox";
     if (mention) {
       const chosen = matches[index];
       if (chosen) void pick(chosen);
+      return;
+    }
+    if (tag) {
+      const chosen = tagged[index];
+      if (chosen) void pickChannel(chosen);
       return;
     }
     const chosen = emojis[index];
@@ -812,7 +849,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   {/if}
   <div class="field" data-working={ringing}>
     <BangHint id="composer-bang" text={bang} />
-    {#if open && !mention}
+    {#if open && !mention && !tag}
       <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Emoji" use:backCloses={closeList}>
         {#each emojis as match, index (match.emoji)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -826,6 +863,24 @@ import { flushHeld, later } from "../lib/send-outbox";
           >
             <span class="glyph" aria-hidden="true">{match.emoji}</span>
             <code class="shortcode">:{#each match.name.split("_") as part, at (at)}{#if at}_<wbr />{/if}{part}{/each}:</code>
+          </li>
+        {/each}
+      </ul>
+    {:else if open && tag}
+      <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Discord channels" use:backCloses={closeList}>
+        {#each tagged as channel, index (channel.id)}
+          <!-- The textarea keeps focus and the keyboard drives the list, so the options take no key events. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <li
+            id={`mention-${index}`}
+            class="mention"
+            class:active={index === current}
+            role="option"
+            aria-selected={index === current}
+            onmousedown={(event) => { event.preventDefault(); void pickChannel(channel); }}
+          >
+            <span class="who">#{channel.name}</span>
+            <span class="host">{channel.server}</span>
           </li>
         {/each}
       </ul>
