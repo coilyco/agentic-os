@@ -207,8 +207,11 @@ func TestLinkCacheDoesNotBlameTheConnectorForAQueue(t *testing.T) {
 	source := links.sources[0]
 	source.mu.Lock()
 	links.resolve([]string{"ABC-1"})
+	// The call's own wait started after the asker's, so give it time to run out too.
+	time.Sleep(2 * linkWait)
 	source.mu.Unlock()
 	settleLinks(t, links)
+	linkWait = wait
 	if server.requests.Load() != 0 {
 		t.Fatalf("nothing was asked, not %d requests", server.requests.Load())
 	}
