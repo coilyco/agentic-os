@@ -6,7 +6,7 @@ A seat can put a claude.ai artifact in front of Kai without her leaving aterm. c
 
 **The daemon reads the file, not the verb.** The request carries an absolute path, so the check cannot be skipped by a client that sends bytes.
 * The address must be exactly `https://claude.ai/artifact/<id>` (`bad_url`). The id becomes the page's own.
-* The path must resolve, symlinks followed, to a regular file under the seat's spawn working directory, its session shadow root, its `TMPDIR`, or `claude-<uid>` under `/tmp` (`bad_path`). A root of `/` admits nothing. `claude-<uid>` is the harness scratchpad and is shared by every claude seat of this user, since the daemon cannot name one seat's. A seat adopted after a daemon restart has only its working directory and that scratchpad.
+* The path must resolve, symlinks followed, to a regular file under the seat's spawn working directory, its session shadow root, its `TMPDIR`, or `claude-<uid>` under `/tmp` (`bad_path`). A root of `/` admits nothing. `claude-<uid>` is the harness scratchpad and is shared by every claude seat of this user, since the daemon cannot name one seat's. A shadow made after the spawn counts through its native lease, `projects` and `tmp` only, when the lease's process runs under the seat. A seat adopted after a daemon restart keeps that, its working directory and that scratchpad.
 * At most 2 MiB (`too_large`), checked on the stat and again on the read. It must be UTF-8 (`not_text`). The title is 1 to 200 bytes with no control character.
 * At most 16 pages per seat and 16 standing in all (`too_many`).
 

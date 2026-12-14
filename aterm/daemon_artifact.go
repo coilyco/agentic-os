@@ -81,6 +81,9 @@ func (e *artifactEntry) managedBy(s *ptySession) bool {
 func (s *ptySession) artifactRoots() []string {
 	roots := slices.Clone(s.fileRoots)
 	roots = append(roots, s.cwd, filepath.Join("/tmp", "claude-"+strconv.Itoa(os.Getuid())))
+	if s.d != nil {
+		roots = append(roots, s.d.shadowRoots(s)...)
+	}
 	var resolved []string
 	for _, root := range roots {
 		// A root of / would admit every file, so a seat started there gets none from it.
