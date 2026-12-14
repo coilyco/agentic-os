@@ -21,8 +21,9 @@
   import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
   import { recordShown } from "../lib/conn-log";
-  import { cancelPending, pendingFor, putBack, readPast, retrySend, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
+  import { cancelPending, landedFor, pendingFor, putBack, readPast, retrySend, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
   import { app, layout, reconnecting } from "../lib/app.svelte";
+  import { ageText } from "../lib/age";
   import { later } from "../lib/send-outbox";
   import { deliver } from "../lib/share-send";
   import { parseSent } from "../lib/sent-images";
@@ -111,6 +112,14 @@
     return () => clearTimeout(timer);
   });
   const shownState = (state: "pending" | "unsent" | "dropped" | "failed") => (state === "unsent" && !quiet ? "queued" : state);
+  const queued = $derived(sending.filter((send) => shownState(send.state) === "queued").map((send) => send.id));
+  // Outside the live region, so the ticking time is not read out every ten seconds.
+  function waitText(id: number, at: number): string {
+    const age = ageText((now - at) / 1000);
+    const place = queued.length > 1 && queued.includes(id) ? `${queued.indexOf(id) + 1} of ${queued.length} queued` : "";
+    return [age && `Waiting ${age}`, place].filter(Boolean).join(" // ");
+  }
+  const landedText = (landed: { at: number; waited: number }) => `Delivered ${new Date(landed.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, after waiting ${ageText(landed.waited / 1000)}.`;
 
   // A dropped send goes again once the link can type, the way the composer sent it (COI-4409).
   function again(id: number): void {
@@ -448,7 +457,7 @@
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
       {:else if row.kind === "shell"}
         <div class="turn me shell" data-row={row.key}>
           <span class="who">You, in the shell</span>
@@ -485,6 +494,7 @@
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
+          {#if waitText(send.id, send.at)}<p class="maybe">{waitText(send.id, send.at)}</p>{/if}
         {:else if send.receipt?.state === "held" && send.state === "pending"}
           <p class="maybe" role="status">{send.receipt.reason ? `Held. ${send.receipt.reason}. The host types this once that clears.` : "Held. A card is waiting on a person, and the host types this after it is answered."}</p>
         {:else if send.state === "failed"}

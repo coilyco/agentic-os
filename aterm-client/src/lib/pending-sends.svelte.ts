@@ -35,6 +35,12 @@ let nextId = 1;
 
 export const pendingFor = (key: string): readonly PendingSend[] => held[key] ?? [];
 
+/** A shorter wait reads as sent at once, and says nothing. */
+export const WAITED_MS = 10_000;
+// A send that waited, under the prompt that took it, to say when it landed (COI-4736).
+const landed = $state<Record<string, { at: number; waited: number }>>({});
+export const landedFor = (key: string, prompt: string): { at: number; waited: number } | undefined => landed[`${key}|${prompt}`];
+
 /** The words as one line, since a harness may fold a break. */
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -216,6 +222,8 @@ export function settlePending(key: string, items: readonly TranscriptItem[], fre
     if (!hit) continue;
     claimed.add(`${key}|${hit.id}`);
     done.add(send.id);
+    const at = hit.at !== undefined && hit.at >= send.at ? hit.at : Date.now();
+    if (at - send.at >= WAITED_MS) landed[`${key}|${hit.id}`] = { at, waited: at - send.at };
   }
   if (done.size) drop(key, done);
   return done.size;

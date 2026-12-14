@@ -34,7 +34,7 @@
       <p>Running now, and a launch opens another beside {running.length === 1 ? "it" : "them"}:</p>
       <ul>
         {#each running as each (each.id)}
-          <li><button class="link" onclick={() => openByPerson(each.id)}>{each.identity} on {each.seat}{sessionCode(each) ? ` // ${sessionCode(each)}` : ""}</button></li>
+          <li><button class="link" onclick={() => openByPerson(each.id)}>{each.identity} on {each.seat}{!each.given && sessionCode(each) ? ` // ${sessionCode(each)}` : ""}</button></li>
         {/each}
       </ul>
     </div>
