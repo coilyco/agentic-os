@@ -14,8 +14,8 @@ something that needed the room.
 
 **`guides/` is for the externally facing flagship repos and nowhere else.**
 A guide is written for somebody outside the estate who is adopting the thing
-and needs to be walked through it. That reader exists for umbra, mcp-beaver,
-housecast and agent-compose. Everywhere else the reader is Kai or an agent,
+and needs to be walked through it. That reader exists for umbra, mcp-beaver
+and agent-compose. Everywhere else the reader is Kai or an agent,
 and what they need is reference in `docs/` or a skill.
 
 agentic-os holds a shelf too, only for what a human does day to day in the treehouse
