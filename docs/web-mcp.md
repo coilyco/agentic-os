@@ -104,11 +104,13 @@ ComfyUI on another host and a client that shares no filesystem with it. It adds:
 - **A loopback port for ComfyUI** - `comfy-cli` reads a server's node list only over loopback, so a remote address fails a run with a bare tool error.
 - **Pictures, not paths** - `generate_image` and `fetch_outputs` return JPEG image content, under 1 MB a reply. `generate_image` builds a `CheckpointLoaderSimple` graph, which SDXL checkpoints load, and hands back a `prompt_id` for a run over 45 seconds.
 - **A face from a photo** - `generate_with_face` runs FLUX.1-dev with PuLID-Flux and an optional LoRA on a reference image in ComfyUI's input directory.
+- **The card's state** - `gpu_status` reports free memory and the models Ollama has on the card, and a face run still going when the call ends carries the same reading from before it started. It only reads. The free figure is ComfyUI's, which can differ from the driver's, and games and the desktop on that machine hold memory this server cannot list.
 - **An upload** - `upload_image` writes a base64 PNG, JPEG or WebP (3 MB and 40 megapixels at most, since the MCP SDK refuses a request body over 4 MiB) into that directory, and overwrites only on request. An LLM client writes the bytes into the call itself, so it suits downscaled references. Full-size photos go in through ComfyUI's web UI or its `/upload/image`.
 
 It reads `COMFYUI_MCP_UPSTREAM` (`host:port`, required), `COMFYUI_MCP_CHECKPOINT` (the
 default checkpoint, else the first installed), `COMFYUI_MCP_LISTEN_HOST` (loopback) and
-`COMFYUI_MCP_LISTEN_PORT` (8000).
+`COMFYUI_MCP_LISTEN_PORT` (8000). `COMFYUI_MCP_OLLAMA_URL` names an Ollama that shares
+the card, and without it Ollama's models are not listed.
 
 **It serves every `comfy-mcp` tool, installs, restarts and partner spend included, with
 no login.** Put a proxy with an exact allowlist and a login in front of it.

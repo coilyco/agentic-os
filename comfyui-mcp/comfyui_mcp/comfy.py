@@ -56,6 +56,9 @@ class Comfy:
     def checkpoints(self) -> list[str]:
         return json.loads(self._open("/models/checkpoints"))
 
+    def system_stats(self) -> dict:
+        return json.loads(self._open("/system_stats"))
+
     def input_images(self) -> list[str]:
         """The image names LoadImage accepts, which is ComfyUI's input directory."""
         spec = json.loads(self._open("/object_info/LoadImage"))["LoadImage"]["input"]["required"]

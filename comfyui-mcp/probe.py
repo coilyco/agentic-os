@@ -10,6 +10,7 @@ NEEDED = {
     "generate_image",
     "generate_with_face",
     "upload_image",
+    "gpu_status",
     "fetch_outputs",
     "job",
     "run_workflow",

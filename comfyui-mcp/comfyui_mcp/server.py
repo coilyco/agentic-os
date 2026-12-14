@@ -7,8 +7,10 @@ See docs/web-mcp.md.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
+import time
 from functools import partial
 
 import anyio
@@ -16,6 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.utilities.types import Image
 
 from comfyui_mcp import comfy as api
+from comfyui_mcp import gpu
 from comfyui_mcp.forward import Forwarder
 
 FORWARD_PORT = 8188
@@ -56,8 +59,8 @@ def _check_size(width: int, height: int, steps: int) -> None:
         raise api.ComfyError("steps runs from 1 to 60")
 
 
-def build(client: api.Comfy, default_checkpoint: str = ""):
-    """comfy-mcp's server with two picture tools replaced, and face and upload tools added."""
+def build(client: api.Comfy, default_checkpoint: str = "", ollama_url: str = ""):
+    """comfy-mcp's server with two picture tools replaced, and face, upload and GPU tools."""
     from comfy_mcp import server as upstream
 
     async def generate_image(
@@ -103,15 +106,18 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             if face_image not in present:
                 listed = ", ".join(present) or "none"
                 raise api.ComfyError(f"no input image {face_image!r}. Present: {listed}")
+            started = time.monotonic()
+            card = gpu.report(client, ollama_url)
             used = secrets.randbits(32) if seed is None else seed
             graph = api.face_graph(
                 face_image, prompt, lora, lora_strength, face_weight, width, height, steps, used
             )
             prompt_id = client.submit(graph)
             details = {"prompt_id": prompt_id, "lora": lora, "seed": used}
-            record = client.wait(prompt_id, WAIT_SECONDS)
+            record = client.wait(prompt_id, max(WAIT_SECONDS - (time.monotonic() - started), 0.1))
             if record is None:
-                return _still_running(details)
+                # Slow usually means a crowded card, so say what it had at the start.
+                return _still_running(details | {"gpu_before_run": card})
             return picture_reply(client, record, details)
 
         return await _call(run)
@@ -125,6 +131,9 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             return [{"name": stored, "bytes": len(data), "width": width, "height": height}]
 
         return await _call(run)
+
+    async def gpu_status() -> list:
+        return await _call(lambda: [gpu.report(client, ollama_url)])
 
     async def fetch_outputs(prompt_id: str) -> list:
         def run() -> list:
@@ -162,7 +171,11 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             "present (a wrong name lists what is there). `lora` is a name from "
             "search_models(folder='loras'), and "
             "its trigger words belong in `prompt`. Returns the picture, or a prompt_id for "
-            "fetch_outputs when the run outlasts the call."
+            "fetch_outputs when the run outlasts the call, with what the card had free."
+        ),
+        "gpu_status": (
+            "The card's free memory and what Ollama has loaded on it. Call before a FLUX or "
+            "PuLID run: with little free, a run can take many minutes. It changes nothing."
         ),
         "upload_image": (
             "Put a reference image into ComfyUI's input directory, for generate_with_face or a "
@@ -172,12 +185,10 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
             "the bytes. A name already there is refused unless overwrite is true."
         ),
     }
-    for tool in (generate_with_face, upload_image):
-        upstream.mcp.add_tool(
-            tool, description=descriptions[tool.__name__], structured_output=False
-        )
-    for tool in (generate_image, fetch_outputs):
-        upstream.mcp.remove_tool(tool.__name__)
+    for tool in (generate_image, fetch_outputs, generate_with_face, upload_image, gpu_status):
+        # comfy-mcp's server is one object, so a tool already on it is replaced, not kept.
+        with contextlib.suppress(ToolError):
+            upstream.mcp.remove_tool(tool.__name__)
         upstream.mcp.add_tool(
             tool, description=descriptions[tool.__name__], structured_output=False
         )
@@ -192,7 +203,11 @@ def main() -> None:
     Forwarder(FORWARD_PORT, (host, int(port))).start()
     local = f"http://127.0.0.1:{FORWARD_PORT}"
     os.environ["COMFY_LOCAL_URL"] = local
-    server = build(api.Comfy(local), os.environ.get("COMFYUI_MCP_CHECKPOINT", ""))
+    server = build(
+        api.Comfy(local),
+        os.environ.get("COMFYUI_MCP_CHECKPOINT", ""),
+        os.environ.get("COMFYUI_MCP_OLLAMA_URL", ""),
+    )
     serve = partial(
         server.run,
         transport="streamable-http",
