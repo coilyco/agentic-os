@@ -18,7 +18,8 @@
   // A phone closes through the bottom sheet, with Keep under the thumb (COI-3913).
   // `sheet` is the sidebar over the seat, below the split, which a view pick puts away to show the view.
   // There the row has no buttons: the view menu calls `find` and `more` (COI-4473).
-  let { session, phone, sheet, findChord, onfind, onleave }: { session: Session; phone: boolean; sheet: boolean; findChord: string; onfind: () => void; onleave: () => void } = $props();
+  // In the rail the two buttons stack at its foot and More opens to their left, over the panel.
+  let { session, phone, sheet, rail = false, findChord, onfind, onleave }: { session: Session; phone: boolean; sheet: boolean; rail?: boolean; findChord: string; onfind: () => void; onleave: () => void } = $props();
   const needsKai = $derived(needsKaiIds().has(session.id));
   const id = $props.id();
   let open = $state(false);
@@ -80,8 +81,8 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="settings" role="group" aria-label={`${session.identity} settings`} bind:this={root} onkeydown={key} onfocusout={left}>
-  {#if !sheet}
+<div class="settings" class:rail role="group" aria-label={`${session.identity} settings`} bind:this={root} onkeydown={key} onfocusout={left}>
+  {#if rail || !sheet}
     <button type="button" class="icon-button" aria-label="Find in output" use:tip={`Find in output (${findChord})`} onclick={find}><Icon name="find" /></button>
     <button type="button" class="icon-button" bind:this={button} aria-label={`More for ${session.identity}`} aria-expanded={open} aria-controls={open ? `${id}-more` : undefined} use:tip={open ? "" : "More"} onclick={() => (open ? hide() : (open = true))}><Icon name="more" filled /></button>
   {/if}
@@ -109,6 +110,8 @@
   /* Hangs from the row, inside the sidebar, and scrolls when a short screen cannot hold it. */
   .seat-menu { position: absolute; z-index: 8; top: calc(100% + 4px); right: 8px; box-sizing: border-box; width: min(260px, calc(100% - 16px)); max-height: min(70dvh, 460px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }
   .seat-menu > :global(*) { flex: none; }
+  .settings.rail { position: relative; flex-direction: column; align-items: center; gap: 4px; }
+  .rail .seat-menu { top: auto; bottom: 0; right: calc(100% + 16px); width: 260px; max-height: min(80dvh, 520px); }
   /* One shape for every row, whichever component drew it. */
   .seat-menu :global(.seat-row), .seat-menu :global(.view.labelled), .seat-menu :global(.entry) { box-sizing: border-box; width: 100%; height: auto; min-height: 44px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 4px 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: 600 13px var(--font-body); text-align: left; white-space: normal; }
   .seat-menu :global(.seat-row:hover:not(:disabled)), .seat-menu :global(.view.labelled:hover), .seat-menu :global(.entry:hover:not([aria-disabled="true"])) { background: color-mix(in srgb, var(--brand) 10%, transparent); }

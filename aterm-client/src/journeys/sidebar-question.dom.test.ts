@@ -1,6 +1,6 @@
 // COI-3865: beside the seat, a question is pinned atop the side panel, so the terminal is
-// uncovered and a file the seat focused stays in view under it. One menu button picks
-// the tab at every width (COI-4144). The host's frames are scripted here.
+// uncovered and a file the seat focused stays in view under it. A phone picks the view
+// from one menu (COI-4144), a desktop from the rail (COI-4717). Frames are scripted.
 // Where the file sits under the question and what fits at 320px are layout, so not here.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
@@ -63,12 +63,10 @@ it("keeps a question's card over the terminal on a phone, with nothing pinned in
   expect(pinned(), "a pinned question").toBeNull();
 });
 
-it("picks the tab from one menu the keyboard can drive, in a narrow panel beside the seat", async () => {
-  bed = await startBed({ device: "desktop", media: true });
-  localStorage.setItem("aterm.side-width.v1", "280");
-  await bed.openSeat(SEATS.imp);
+it("picks the tab from one menu the keyboard can drive, in a phone's sheet", async () => {
+  await open("phone");
   bed.mock.shareMedia(imp, picture);
-  bed.mock.push(ask("narrow"));
+  await bed.sidebar();
   await until(switcher, "the one menu button");
   expect(document.querySelectorAll("aside.panel [role=tab]"), "a row of tabs").toHaveLength(0);
   fireEvent.click(switcher()!);

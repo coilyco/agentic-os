@@ -254,11 +254,15 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       return tabs.length ? tabs : [...document.querySelectorAll("[data-seat]")].map((row) => row.getAttribute("data-seat")!);
     },
     async sidebar() {
-      if (toggle().getAttribute("aria-expanded") !== "true") click(toggle());
+      // A desktop opens it from the right rail, a phone from its bar (COI-4717).
+      const current = document.querySelector<HTMLElement>("[data-rail-current]");
+      if (current) {
+        if (current.getAttribute("aria-pressed") !== "true") click(current);
+      } else if (toggle().getAttribute("aria-expanded") !== "true") click(toggle());
       return until(() => document.querySelector<HTMLElement>("aside.panel"), "the seat sidebar");
     },
     async seatMenu() {
-      const panel = await bed.sidebar();
+      const panel = document.querySelector<HTMLElement>("nav.rail") ?? (await bed.sidebar());
       // A desktop has the button in the row, a phone an item of the view menu (COI-4473).
       if (!within(panel).queryByRole("group", { name: /^More for / })) {
         const button = within(panel).queryByRole("button", { name: /^More for / });
@@ -302,8 +306,16 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
 
 /** Opens a sidebar tab by the start of its name, through the switch where tabs fold. */
 export async function openSideTab(bed: Bed, name: string): Promise<void> {
-  const panel = await bed.sidebar();
   const start = new RegExp(`^${name}`);
+  const rail = document.querySelector<HTMLElement>("nav.rail");
+  if (rail) {
+    const button = await until(() => within(rail).queryByRole("button", { name: start }), `${name} on the rail`);
+    // A second press on the view that is showing closes the panel.
+    if (button.getAttribute("aria-pressed") !== "true") click(button);
+    await until(() => document.querySelector("#side-title")?.textContent?.startsWith(name), `the ${name} panel`);
+    return;
+  }
+  const panel = await bed.sidebar();
   const tab = within(panel).queryAllByRole("tab", { name: start })[0];
   if (tab) return void click(tab);
   click(panel.querySelector("#side-switch")!);

@@ -57,9 +57,7 @@ it("the x puts the chip away without deleting a file, and the next file brings i
   fireEvent.click(await until(away, "the x"));
   await until(() => !chip(), "the chip to leave");
   expect(screen.getByText("Hidden until the next file. The files stay in Files.")).toBeTruthy();
-  const sidebar = await bed.sidebar();
-  fireEvent.click(sidebar.querySelector<HTMLElement>("#side-switch")!);
-  await until(() => screen.queryByRole("menuitemradio", { name: /^Files/ }), "the files, still reachable");
+  await until(() => screen.queryByRole("button", { name: /^Files/ }), "the files, still reachable on the rail");
   bed.mock.shareMedia(imp, image("frame2.png"));
   await until(() => /shared 2 files/.test(chip()?.getAttribute("aria-label") ?? ""), "back, with both files");
 });
