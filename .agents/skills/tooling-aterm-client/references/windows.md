@@ -13,7 +13,7 @@ The same Tauri project as [the Mac app](desktop.md) and the Android app, built f
 
 ## Build and update
 
-The [`treehouse-windows` workflow](../../../../.github/workflows/treehouse-windows.yml) builds on a GitHub-hosted Windows runner, since the repository is public. A push to main publishes. The version is the newest `aterm-android` tag's major.minor with the run number as the patch.
+The `treehouse-windows` workflow builds on a GitHub-hosted Windows runner, since the repository is public. A push to main publishes. The version is the newest `aterm-android` tag's major.minor with the run number as the patch.
 
 The app checks `latest.json` on that release **at launch only** and installs in passive mode, which restarts it. An install ends the app, and a running app would lose its sign-in. An update is verified against the public key in `tauri.windows.conf.json`, and the private half is the `TAURI_SIGNING_PRIVATE_KEY` Actions secret. Jev picked the Tauri updater over a scheduled download and a local build (p=0.90).
 
