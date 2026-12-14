@@ -28,7 +28,7 @@
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
   import { menuFooterShowing } from "../lib/menu-footer";
-  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, type Choice } from "../lib/choices";
+  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, stillAnswering, type Choice } from "../lib/choices";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
@@ -408,12 +408,13 @@
   let overdue = $state(false);
   // Hidden once answered, until the screen shows a different menu.
   let answered = "";
+  let pressed: Choice | null = null;
   // A redraw arrives in pieces, so one frame without the menu is not it closing.
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   // Whether the last screen read held a menu, so a trace notes only the change.
   let menuSeen = false;
   const HIDE_AFTER_MS = 400;
-  // An answered menu still up this long after the keys went in did not take them, so its card returns.
+  // An answered menu still up this long after the last key went out did not take them, so its card returns.
   const ANSWER_RETURN_MS = 3000;
   let answeredAt = 0;
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -427,8 +428,24 @@
   // The tabs of a multi-question dialog, and which is current, as the screen shows them.
   let dialogTabs = $state<TabReading | null>(null);
 
+  const isAnswered = (found: Choice): boolean => answered !== "" && (keyOf(found) === answered || (pressed !== null && stillAnswering(pressed, found)));
+
+  // Counted from the last key out, so a slow timer does not spend the wait.
+  function waitForAnswer(): void {
+    answeredAt = performance.now();
+    clearTimeout(answerTimer);
+    answerTimer = setTimeout(() => {
+      if (!lastFound || !isAnswered(lastFound)) return;
+      answered = "";
+      shownKey = keyOf(lastFound);
+      choice = lastFound;
+    }, ANSWER_RETURN_MS);
+  }
+
   function goToTab(index: number): void {
     if (!dialogTabs) return;
+    // The person asked to move, so the question they left may show again.
+    answered = "";
     const chunks = tabKeys(dialogTabs.current, index, dialogTabs.tabs.length);
     // Read now: the seat may be gone from the roster by the time a key is due (COI-3524).
     const id = session.id;
@@ -466,12 +483,10 @@
     clearTimeout(hideTimer);
     hideTimer = undefined;
     const key = keyOf(found);
-    if (key === answered) {
+    if (isAnswered(found)) {
       if (performance.now() < answeredAt + ANSWER_RETURN_MS) return;
       answered = "";
     }
-    // Our own keys redraw the same question while they land: a checkbox ticks, a typed row fills. That is not a new menu.
-    if (performance.now() < holdUntil && found.question === heldQuestion) return;
     if (choice && key !== shownKey && sameCard(choice, found)) followReading(choice, found);
     else if (key !== shownKey) {
       shownKey = key;
@@ -541,27 +556,20 @@
 
   const KEY_GAP_MS = 150;
 
-  const HOLD_AFTER_KEYS_MS = 700;
-  let holdUntil = 0;
-  let heldQuestion = "";
-
   function answer(chunks: string[]): void {
     if (!choice) return;
     mark("answer", "screen-card");
     answered = shownKey;
-    answeredAt = performance.now();
-    clearTimeout(answerTimer);
-    answerTimer = setTimeout(() => {
-      if (!lastFound || keyOf(lastFound) !== answered) return;
-      answered = "";
-      shownKey = keyOf(lastFound);
-      choice = lastFound;
-    }, ANSWER_RETURN_MS);
+    pressed = choice;
+    waitForAnswer();
     forgetCardMemos(screenScope(session.id));
-    heldQuestion = choice.question;
-    holdUntil = performance.now() + chunks.length * KEY_GAP_MS + HOLD_AFTER_KEYS_MS;
     const id = session.id;
-    chunks.forEach((chunk, index) => setTimeout(() => app.connection?.input(id, chunk), index * KEY_GAP_MS));
+    chunks.forEach((chunk, index) =>
+      setTimeout(() => {
+        app.connection?.input(id, chunk);
+        if (index === chunks.length - 1) waitForAnswer();
+      }, index * KEY_GAP_MS),
+    );
     choice = null;
     shownKey = "";
   }

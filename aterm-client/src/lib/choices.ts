@@ -265,6 +265,12 @@ export function sameCard(shown: Choice, found: Choice): boolean {
   return counted(shown.question) === counted(found.question) || clippedOf(shown.question, found.question) || clippedOf(found.question, shown.question);
 }
 
+// The answered menu as its own keys redraw it: typed row filled, boxes ticked (COI-4794).
+export function stillAnswering(pressed: Choice, found: Choice): boolean {
+  if (counted(pressed.question) !== counted(found.question) || pressed.options.length !== found.options.length) return false;
+  return pressed.options.every((option, at) => option.freeText || (counted(option.label) === counted(found.options[at]!.label) && counted(option.description) === counted(found.options[at]!.description)));
+}
+
 /** Take a new reading of the same card in place, keeping the text the screen lost. */
 export function followReading(shown: Choice, found: Choice): void {
   if (shown.cursor !== found.cursor) shown.cursor = found.cursor;
