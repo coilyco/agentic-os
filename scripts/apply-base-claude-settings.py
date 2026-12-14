@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -159,6 +160,33 @@ def merge_secret_guard_hooks(settings: dict) -> list[str]:
     return [f"hooks.{event}" for event in events if merge_guard_hook(settings, event, SECRET_GUARD_SCRIPT)]
 
 
+# What the secret guard cannot redact goes through this shell (COI-4860). The launcher
+# sits beside the settings, so a moved checkout still leaves a shell that runs.
+SHELL_PREFIX_KEY = "CLAUDE_CODE_SHELL_PREFIX"
+SHELL_LAUNCHER = SETTINGS_PATH.parent / "seat-shell" / "bash"
+REDACT_SHELL_SCRIPT = Path(__file__).resolve().parent / "seat_redact_shell.py"
+
+
+def merge_shell_prefix(settings: dict) -> bool:
+    """Point Claude's shell prefix at the launcher, leaving another tool's prefix alone."""
+    env = settings.get("env")
+    if not isinstance(env, dict):
+        env = {}
+    existing = env.get(SHELL_PREFIX_KEY, "")
+    if os.name == "nt" or existing == str(SHELL_LAUNCHER):
+        return False
+    if existing and not str(existing).endswith("/seat-shell/bash"):
+        return False
+    settings["env"] = {**env, SHELL_PREFIX_KEY: str(SHELL_LAUNCHER)}
+    return True
+
+
+def write_shell_launcher() -> None:
+    if os.name != "nt":
+        command = [sys.executable, str(REDACT_SHELL_SCRIPT), "--launcher", str(SHELL_LAUNCHER.parent)]
+        subprocess.run(command, check=True, capture_output=True, timeout=20)
+
+
 def parse_ops_areas(help_text: str) -> list[str]:
     """Area names from the COMMANDS block of `aosguard ops --help`."""
     areas: list[str] = []
@@ -287,6 +315,8 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
     if merge_login_guard_hook(settings):
         changed.append("hooks.PreToolUse")
     changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
+    if merge_shell_prefix(settings):
+        changed.append(f"env.{SHELL_PREFIX_KEY}")
     return changed
 
 
@@ -315,6 +345,9 @@ def main() -> int:
     if args.dry_run:
         print(json.dumps(settings, indent=2))
         return 0
+
+    # Before the settings that name it, and every run, so it follows the checkout.
+    write_shell_launcher()
 
     if not changed:
         print(f"base settings unchanged in {os.path.realpath(SETTINGS_PATH)}")
