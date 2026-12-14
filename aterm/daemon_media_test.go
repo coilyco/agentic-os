@@ -60,6 +60,7 @@ func newMediaRig(t *testing.T) *mediaRig {
 	d.sessions[s.name] = s
 	d.tokens[s.token] = s
 	d.mu.Unlock()
+	s.watch()
 	t.Cleanup(func() {
 		s.end()
 		select {

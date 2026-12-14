@@ -164,6 +164,8 @@ type ptySession struct {
 	// after done: a reply that the name is free waits on this one.
 	forgotten chan struct{}
 	exitCode  int
+	// finished is set once finish has drained the queue, so enqueue stops adding to it.
+	finished bool
 	// endedBy says why the session ended, when the daemon knows: endedByClose and the rest.
 	endedBy string
 	// released is a daemon letting go of a session that keeps running.
@@ -264,8 +266,8 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 	return s, nil
 }
 
-// connectHolder attaches to a holder with replay. An adopted session's typing
-// state is unknown, so a message waits out the typing hold.
+// connectHolder attaches to a holder with replay, and watch then reads it. An adopted
+// session's typing state is unknown, so a message waits out the typing hold.
 func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error) {
 	raw, err := net.DialTimeout("unix", socket, 2*time.Second)
 	if err != nil {
@@ -333,12 +335,17 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 	if s.kind != kindTerminal {
 		s.scr = newScreen(clampSize(info.Rows, 24), clampSize(info.Cols, 80))
 	}
+	return s, nil
+}
+
+// watch starts reading the holder, which is how a session learns it ended. Call it once
+// the daemon holds the name: an earlier exit is forgotten before it is held (COI-4771).
+func (s *ptySession) watch() {
 	go s.readHold()
 	go s.waitEnded(neverLimit, childPollEvery)
 	if s.kind != kindTerminal {
 		go s.deliverLoop()
 	}
-	return s, nil
 }
 
 // readHold feeds the holder's output into the session until it exits. A
@@ -537,7 +544,7 @@ func (s *ptySession) finish(code int) {
 				pending = append(pending, p)
 			}
 		}
-		s.pending = nil
+		s.pending, s.finished = nil, true
 		if s.parked != nil {
 			pending = append(pending, s.parked.p)
 			s.parked = nil
@@ -1021,6 +1028,13 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	p.text = withReplyLine(s.seat, p.replyTo, p.text)
 	p.mu.Unlock()
 	s.mu.Lock()
+	// The seat can end between the send resolving it and here (COI-4771).
+	if s.finished {
+		why := s.neverTaken(p, s.exitCode, s.endedBy, s.lastWords())
+		s.mu.Unlock()
+		p.setState("failed", why)
+		return
+	}
 	s.pending = append(s.pending, p)
 	s.mu.Unlock()
 	queued := p.snapshot()

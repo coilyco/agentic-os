@@ -8,6 +8,7 @@ import { ScreenTails } from "./screen-tail";
 import { toActivity } from "./seat-activity";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
+import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
 import { parseFrom } from "./messages";
 import type { ToolResult, View, ViewCsp } from "./mcp-apps";
 import { FeedbackRefused, feedbackRefusal } from "./feedback";
@@ -218,6 +219,9 @@ interface Frame {
   record?: string;
   /** A coordinator seat's ping, on the sessions channel. */
   notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string };
+  /** A welcome's ref patterns, and the answers to a `link_resolve` request. */
+  link_patterns?: unknown;
+  links?: unknown;
   /** Answers a `last_reply` request. */
   reply?: { session?: string; text?: string; truncated?: boolean; at?: string };
   /** Answers a `transcript` request. See the transcript reference. */
@@ -902,6 +906,19 @@ export class DaemonHost implements HostConnection {
     return this.features.has("last-reply") ? this.lastReplyChannel : undefined;
   }
 
+  /** Only a welcome listing `link-resolve` with patterns has a connector (COI-4509). */
+  get links(): LinkChannel | undefined {
+    return this.linkChannel;
+  }
+
+  private linkChannel: LinkChannel | undefined;
+
+  private linksFrom(frame: Frame): LinkChannel | undefined {
+    const patterns = decodePatterns(frame.link_patterns);
+    if (!this.features.has("link-resolve") || !patterns.length) return undefined;
+    return { patterns, resolve: async (refs) => decodeLinks((await this.exchange({ type: "link_resolve", refs })).links) };
+  }
+
   /** Only a welcome listing `transcript` answers for a seat's transcript. */
   get transcripts(): TranscriptChannel | undefined {
     return this.features.has("transcript") ? this.transcriptChannel : undefined;
@@ -1487,6 +1504,7 @@ export class DaemonHost implements HostConnection {
         this.browser = frame.features?.includes(BROWSER_FEATURE) ? this.browserChannel(frame.features) : undefined;
         this.setTyping(parseTyping(frame.typing));
         this.features = new Set(frame.features ?? []);
+        this.linkChannel = this.linksFrom(frame);
         this.focusRefused = false;
         if (this.features.has(CONN_LOG_FEATURE)) this.postConnLog();
         this.resumeUnlock(parseTyping(frame.typing));
@@ -1607,6 +1625,7 @@ export class DaemonHost implements HostConnection {
       case "passkey_assert_options":
       case "logins":
       case "approvals":
+      case "link_resolve":
       case "approval_options":
       case "approval_settled":
       case "passkey_asserted":

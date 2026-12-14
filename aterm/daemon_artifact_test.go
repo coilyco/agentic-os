@@ -56,6 +56,7 @@ func (r *artifactRig) seat(name string) (*ptySession, string) {
 	r.d.sessions[s.name] = s
 	r.d.tokens[s.token] = s
 	r.d.mu.Unlock()
+	s.watch()
 	// Ending a seat rewrites its standing pages, so teardown waits for it.
 	r.t.Cleanup(func() {
 		s.end()

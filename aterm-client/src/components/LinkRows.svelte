@@ -2,17 +2,30 @@
   import { linkAnswer, LINK_STALE_MS, wantLinks, type LinkAnswer } from "../lib/link-cache.svelte";
   import { findRefs, type LinkChannel } from "../lib/link-refs";
 
-  let { source, channel, onopen }: { source: string; channel: LinkChannel; onopen: (href: string) => void } = $props();
+  let { source, channel, unlocked = true, onopen }: { source: string; channel: LinkChannel; unlocked?: boolean; onopen: (href: string) => void } = $props();
 
   // A transcript is full of refs, so a message shows three rows and keeps the rest behind a button.
   const FIRST = 3;
   let all = $state(false);
   const refs = $derived(findRefs(source, channel.patterns));
-  const shown = $derived(all ? refs : refs.slice(0, FIRST));
+  // Two spellings of one issue answer with one key, and the first keeps the row.
+  const rows = $derived.by(() => {
+    const seen = new Set<string>();
+    return refs.filter((ref) => {
+      const answer = linkAnswer(channel, ref);
+      if (!("key" in answer) || !answer.key) return true;
+      const id = `${answer.source} ${answer.key}`;
+      return seen.has(id) ? false : Boolean(seen.add(id));
+    });
+  });
+  const shown = $derived(all ? rows : rows.slice(0, FIRST));
 
+  // A string, so an answer that redraws the rows does not ask again: a refusal would loop.
+  const wanted = $derived(shown.join("\n"));
   $effect(() => {
-    const wanted = [...shown];
-    const look = () => wantLinks(channel, wanted);
+    void unlocked; // An unlock asks again at once, not at the next refresh.
+    const asking = wanted ? wanted.split("\n") : [];
+    const look = () => wantLinks(channel, asking);
     look();
     const timer = setInterval(look, LINK_STALE_MS);
     return () => clearInterval(timer);
@@ -43,7 +56,8 @@
   <ul class="links" aria-label="Linked in this message">
     {#each shown as ref (ref)}
       {@const answer = linkAnswer(channel, ref)}
-      {@const href = "url" in answer ? answer.url : undefined}
+      <!-- A connector's text is not trusted, so only an https address is opened. -->
+      {@const href = "url" in answer && answer.url?.startsWith("https://") ? answer.url : undefined}
       <li data-state={answer.state}>
         {#if href}
           <a class="row" {href} rel="noopener noreferrer" onclick={(event) => { event.preventDefault(); onopen(href); }}>{@render body(answer)}</a>
@@ -53,8 +67,8 @@
       </li>
     {/each}
   </ul>
-  {#if refs.length > FIRST}
-    <button type="button" class="button more" aria-expanded={all} onclick={() => (all = !all)}>{all ? "Show fewer" : `${refs.length - FIRST} more`}</button>
+  {#if rows.length > FIRST}
+    <button type="button" class="button more" aria-expanded={all} onclick={() => (all = !all)}>{all ? "Show fewer" : `${rows.length - FIRST} more`}</button>
   {/if}
 {/if}
 
