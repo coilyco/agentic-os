@@ -33,4 +33,5 @@ Write `~/.config/aterm/discord.json` and restart the daemon. `--discord-config` 
 
 * **Sign-in, one of** - `authorization_command`, which prints the whole `Authorization` value, so no file holds the key. `headers`, where `${NAME}` reads the daemon's environment. Or `command`, `args`, `env` and `cwd` for a stdio bridge that signs in itself. A connector that needs none takes only `url`.
 * **servers** - the server ids that count. Leave it out for every server the connector sees.
-* **Failure** - a file that does not parse turns the feature off and says why in the daemon log.
+* **Failure** - a file that does not parse, or a `servers` entry that is not all digits, turns the feature off and says
+  why in the daemon log.
