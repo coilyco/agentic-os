@@ -121,31 +121,42 @@ BASE_AUTO_MODE_ALLOW: list[str] = [
 # Seat login guard (COI-3682), found from this file as install-session-name.py's
 # scripts are. tooling-aosguard references/login-guard.md
 LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
-LOGIN_GUARD_MARKER = "seat_login_guard.py"
+# Seat secret guard (COI-4855). tooling-aosguard references/secret-guard.md
+SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
 
 
-def merge_login_guard_hook(settings: dict) -> bool:
-    """Register the login guard once, repointing a copy wired from another path."""
-    command = str(LOGIN_GUARD_SCRIPT)
+def merge_guard_hook(settings: dict, event: str, script: Path) -> bool:
+    """Register a guard once under an event, repointing a copy wired from another path."""
+    command = str(script)
     hooks = settings.get("hooks")
     if not isinstance(hooks, dict):
         hooks = {}
-    groups = hooks.get("PreToolUse")
+    groups = hooks.get(event)
     if not isinstance(groups, list):
         groups = []
     for group in groups:
         for hook in group.get("hooks", []) if isinstance(group, dict) else []:
             existing = hook.get("command", "") if isinstance(hook, dict) else ""
-            if LOGIN_GUARD_MARKER not in existing:
+            if script.name not in existing:
                 continue
             if existing == command:
                 return False
             hook["command"] = command
-            settings["hooks"] = {**hooks, "PreToolUse": groups}
+            settings["hooks"] = {**hooks, event: groups}
             return True
     groups.append({"matcher": "Bash", "hooks": [{"type": "command", "command": command}]})
-    settings["hooks"] = {**hooks, "PreToolUse": groups}
+    settings["hooks"] = {**hooks, event: groups}
     return True
+
+
+def merge_login_guard_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "PreToolUse", LOGIN_GUARD_SCRIPT)
+
+
+def merge_secret_guard_hooks(settings: dict) -> list[str]:
+    """Both events of the secret guard. Returns the keys changed."""
+    events = ("PreToolUse", "PostToolUse")
+    return [f"hooks.{event}" for event in events if merge_guard_hook(settings, event, SECRET_GUARD_SCRIPT)]
 
 
 def parse_ops_areas(help_text: str) -> list[str]:
@@ -275,6 +286,7 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
         changed.append("autoMode.allow")
     if merge_login_guard_hook(settings):
         changed.append("hooks.PreToolUse")
+    changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
     return changed
 
 

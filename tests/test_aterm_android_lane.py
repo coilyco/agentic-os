@@ -159,3 +159,17 @@ def test_the_vosk_recognizer_names_its_missing_model(tmp_path: Path, monkeypatch
     monkeypatch.delenv("ATERM_VOSK_MODEL", raising=False)
     with pytest.raises(lane_mod.J.Fail, match="no Vosk model"):
         lane.op_recognizer({"service": "vosk"})
+
+
+def test_menu_input_passes_a_menu_that_got_only_its_cards_keys(tmp_path: Path) -> None:
+    _, lane = _lane(tmp_path, FakePage())
+    (tmp_path / "menu-input.bin").write_bytes(b"\r\x1b[B\r")
+    lane.op_menu_input({"contains": "\r", "lacks": "a message"})
+
+
+@pytest.mark.parametrize("spec", [{"empty": True}, {"lacks": "a message"}, {"contains": "\r"}])
+def test_menu_input_fails_a_menu_that_was_typed_the_message(tmp_path: Path, spec: dict) -> None:
+    lane_mod, lane = _lane(tmp_path, FakePage())
+    (tmp_path / "menu-input.bin").write_bytes(b"a message")
+    with pytest.raises(lane_mod.J.Fail):
+        lane.op_menu_input(spec)

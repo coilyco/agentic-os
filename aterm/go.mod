@@ -8,7 +8,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.9.3
 	github.com/charmbracelet/x/term v0.2.1
 	github.com/coder/websocket v1.8.15
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25-0.20260601142114-9246436fffe8
 	github.com/fxamacker/cbor/v2 v2.9.3
 	github.com/getsentry/sentry-go v0.49.0
 	github.com/go-webauthn/webauthn v0.18.0

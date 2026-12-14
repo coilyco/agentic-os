@@ -215,7 +215,8 @@ check_icon() {
     cmp -s "$work/$entry" "$ours" || python3 -I "$repo_root/scripts/ci/aterm_png_same.py" "$work/$entry" "$ours" \
       || fail "$entry in $apk ($(wc -c <"$work/$entry") bytes) is not the repo's picture ($(wc -c <"$ours") bytes), so the launcher icon is not ours (COI-3616)"
   done
-  if unzip -l "$apk" | grep -q 'res/drawable-v24/ic_launcher_foreground.xml'; then
+  # Not `| grep -q`: under pipefail its early exit fails unzip and reads as absent.
+  if unzip -l "$apk" res/drawable-v24/ic_launcher_foreground.xml >/dev/null 2>&1; then
     fail "$apk still carries the template's launcher foreground (COI-3616)"
   fi
   rm -rf "$work"
