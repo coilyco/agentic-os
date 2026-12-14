@@ -1,5 +1,5 @@
 // COI-3691: up arrow on the first line recalls past sends, down walks back to the draft,
-// a phone's History control does the same, and a send is kept the moment Send is pressed.
+// and a send is kept the moment Send is pressed. A phone has no recall button.
 import { afterEach, expect, it } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 import { card, composer, fireEvent, pressSend, screen, SEATS, startBed, typeInto, until, within, type Bed } from "./bed.ts";
@@ -74,27 +74,11 @@ it("records a send held back by a dialog when Send was pressed", async () => {
   await holds("swallowed by the dialog");
 });
 
-it("lists this seat's sends under History on a phone, puts one in the field, and gets the draft back", async () => {
+it("gives a phone no recall or mic button in the composer", async () => {
   await start("phone");
-  const control = () => screen.queryByRole("button", { name: "Recent sends" });
-  expect(control(), "no sends yet, so no control").toBeNull();
   await send("first send");
   await send("second send");
-  await until(control, "the History control");
-  typeInto(composer(), "my draft");
-  fireEvent.click(control()!);
-  const list = await screen.findByRole("list", { name: "Recent sends" });
-  expect(within(list).getAllByRole("button")).toHaveLength(3);
-  expect(within(list).getAllByRole("button")[0]!.textContent).toContain("second send");
-  fireEvent.click(within(list).getByRole("button", { name: /first send/ }));
-  await holds("first send");
-  await until(() => !screen.queryByRole("list", { name: "Recent sends" }), "the list to close");
-
-  fireEvent.click(control()!);
-  fireEvent.click(await screen.findByRole("button", { name: "Back to your draft" }));
-  await holds("my draft");
-
-  fireEvent.click(control()!);
-  fireEvent.click(await screen.findByRole("button", { name: "Clear recent sends" }));
-  await until(() => !control(), "the control to go");
+  await until(() => !screen.queryByRole("button", { name: "Sent" }), "the Sent flash to pass");
+  const buttons = within(composer().closest("form")!).getAllByRole("button");
+  expect(buttons.map((one) => one.getAttribute("aria-label") ?? one.textContent!.trim())).toEqual(["Add image", "Send"]);
 });
