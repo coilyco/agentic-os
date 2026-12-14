@@ -154,9 +154,9 @@ aterm-pane *ARGS:
 aterm-contract *ARGS:
     @ATERM_LIVE_ROSTER=1 go test -C aterm -run TestLive -v . "$@"
 
-# Run the branded session launcher tests.
+# Run the branded session launcher tests, in parallel processes when given no arguments.
 aterm-test *ARGS:
-    @go test -C aterm ./... "$@"
+    @python3 scripts/aterm_test_shards.py "$@"
 
 # Wait until no seat sits at a prompt or has a Kai draft, naming each blocker with its age, before an aterm daemon restart. Exits 0 when clear, 1 on timeout. See docs/aterm-daemon.md.
 aterm-restart-guard *ARGS:
