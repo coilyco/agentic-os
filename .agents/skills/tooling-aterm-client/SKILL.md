@@ -52,13 +52,14 @@ than editing it by hand.
 
 ## References
 
+* [windows.md](references/windows.md) - the Windows app.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
-* [features.md](references/features.md) - what ships today.
+* [features.md](references/features.md) - shipped.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
 * [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, its lock, and the debug APK.
 * [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the whole emulator rig, and the one-tap check for a choice card in the real app.
-* [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, one Copy button, no seat content.
+* [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, no seat content.
 * [context-meter.md](references/context-meter.md) - the per-seat context-token count, where each harness's reading comes from, and Kai's freeze exception.
 * [architecture.md](references/architecture.md) - the host seam, envelopes, activity, the composer.
 * [discovery.md](references/discovery.md) - the `hosts` frame and how the host list merges the daemons it finds.
@@ -81,7 +82,7 @@ than editing it by hand.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, the one-time ask, and what a tap does.
-* [android-dictation.md](references/android-dictation.md) - the composer's mic on Android: the phone's own speech recognition and why that engine.
+* [android-dictation.md](references/android-dictation.md) - the composer's mic on Android and why that engine.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
 * [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
 * [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet and the plugin.
