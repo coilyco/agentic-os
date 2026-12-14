@@ -9,7 +9,7 @@ A control that swaps the UI's shape arrives in motion, and leaves at once unless
 ## Where it lives
 
 * **Arrivals** - shared keyframes in `src/app.css` (`fade-in`, `rise-in`, `lift-in`, `drop-in`, `pop-in` and the rest), named by each component's `animation`. A keyframe declared inside a component is renamed by Svelte, so a shared one stays global.
-* **The left sidebar** - `slideFrom` in `src/lib/motion.ts` slides the main area from its old edge after the width has changed.
+* **The left sidebar** - `slideFrom` in `src/lib/motion.ts` slides from the old edge after the width has changed. On a seat only the column marked `data-slides` moves, so the right rail and panel stay put. Elsewhere the main area moves.
 * **The view switch and "show more"** - `fadeInView` and `fadeInNew`, run by the press, so a seat switch or a first load stays still.
 * **Exits** - the phone's close sheet (a Svelte `out:` transition) and the panel sheet (`display` with `allow-discrete`). Older engines shut the panel sheet at once.
 

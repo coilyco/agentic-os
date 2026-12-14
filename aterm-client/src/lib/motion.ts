@@ -11,13 +11,14 @@ export function moveMs(ms: number): number {
   return matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
 }
 
-/** Slides `element` from its old left edge to its new one, after one layout change. */
+/** Slides `element` from its old left edge to its new one, its right edge held still. */
 export function slideFrom(element: HTMLElement, from: number): void {
   const dx = from - element.getBoundingClientRect().left;
   const duration = moveMs(220);
   if (!duration || !dx) return;
   element.dataset.sliding = "";
-  const run = element.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { duration, easing: EASE_ARRIVE });
+  const frame = (px: number) => ({ translate: `${px}px 0`, clipPath: `inset(0 ${px}px 0 0)` });
+  const run = element.animate([frame(dx), frame(0)], { duration, easing: EASE_ARRIVE });
   run.onfinish = run.oncancel = () => delete element.dataset.sliding;
 }
 
@@ -31,7 +32,7 @@ export function fadeInView(choice: string): void {
   });
 }
 
-/** Fades in the seat view a press just picked: the transcript, or else the screen. */
+/** Fades in what a press adds under `root`, leaving what was already there still. */
 export function fadeInNew(root: ParentNode | null | undefined, selector: string): void {
   const duration = moveMs(150);
   if (!root || !duration) return;

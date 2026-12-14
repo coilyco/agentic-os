@@ -28,10 +28,20 @@ describe("moveMs", () => {
 });
 
 describe("slideFrom", () => {
-  it("starts where the element was, moving only its translate", () => {
+  const settled = { translate: "0px 0", clipPath: "inset(0 0px 0 0)" };
+
+  it("starts where the element was, clipped to its final right edge", () => {
     engine(false);
     slideFrom(element(68), 280);
-    expect(animate).toHaveBeenCalledWith([{ translate: "212px 0" }, { translate: "0 0" }], expect.objectContaining({ duration: 220 }));
+    const start = { translate: "212px 0", clipPath: "inset(0 212px 0 0)" };
+    expect(animate).toHaveBeenCalledWith([start, settled], expect.objectContaining({ duration: 220 }));
+  });
+
+  it("reaches past its own box to that edge when the start falls short of it", () => {
+    engine(false);
+    slideFrom(element(280), 68);
+    const start = { translate: "-212px 0", clipPath: "inset(0 -212px 0 0)" };
+    expect(animate).toHaveBeenCalledWith([start, settled], expect.anything());
   });
 
   it("does nothing under reduced motion, or when the edge did not move", () => {

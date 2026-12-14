@@ -213,9 +213,12 @@ button { cursor: pointer; }
 
 details[open] > :not(summary) { animation: drop-in 200ms var(--ease-arrive); }
 
-/* The main area sliding after the sidebar changes width (lib/motion.ts). */
-main[data-sliding] { position: relative; z-index: 8; background: var(--ground); }
-.shell:has(> main[data-sliding]) { overflow: clip; }
+/* A seat's column or main, sliding (lib/motion.ts). The clip ends the spread at the
+   final right edge, so a widening sidebar leaves no gap. */
+[data-sliding] { position: relative; z-index: 8; background: var(--ground); box-shadow: 0 0 0 100vw var(--ground); }
+[data-slides][data-sliding] { box-shadow: 0 0 0 100vw var(--terminal); }
+main:has([data-sliding]) { position: relative; z-index: 8; overflow: visible; }
+.shell:has([data-sliding]) { overflow: clip; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; }

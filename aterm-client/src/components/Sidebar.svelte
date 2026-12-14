@@ -116,9 +116,11 @@
   const icons = $derived(shrunk && !narrow && !reading && !!app.attachedHostId && !app.closeNote);
   function setShrunk(next: boolean): void {
     const main = nav?.parentElement?.querySelector<HTMLElement>(":scope > main");
-    if (main) {
-      const from = main.getBoundingClientRect().left;
-      void tick().then(() => slideFrom(main, from));
+    // A seat's column slides alone, so the rail and panel at the right edge stay put.
+    const moving = main?.querySelector<HTMLElement>("[data-slides]") ?? main;
+    if (moving) {
+      const from = moving.getBoundingClientRect().left;
+      void tick().then(() => slideFrom(moving, from));
     }
     shrunk = next;
     storeSidebarIcons(next);
