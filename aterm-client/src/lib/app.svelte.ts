@@ -9,6 +9,7 @@ import { bridge } from "./device-key";
 import { type AttentionSettings, loadAttention, storeAttention } from "./attention";
 import { chime, unlock, watchBlocked } from "./chime";
 import { brokeredFor } from "./brokered";
+import { accountPath, machineNamed, type AccountPath } from "./account-path";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { nativeTokenStore } from "./kept-session";
 import { nativeCore } from "./native-notify";
@@ -42,7 +43,7 @@ import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
 import { applyList, claim, loadClosed, loadSeats, NO_ANSWER, OPEN_TIMEOUT_MS, recordExit, storeClosed, storeSeats, terminalFor, type Support, type TerminalEntry } from "./terminals";
 import { treehouseConfig } from "./treehouse";
-import { Refusal, TYPING_OPEN, type Typing } from "./typing";
+import { Refusal, TYPING_OPEN, type Typing, needsPasskey } from "./typing";
 import { offer, pageLabel, type OpenedPage } from "./pages";
 import { loadSeen, saveSeen, withSeen } from "./page-news";
 import { isClaudeSignIn } from "./sign-in-pages";
@@ -59,6 +60,8 @@ const appCore = IN_APP ? nativeCore() : null;
 const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined }) : null;
 const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: treehouse.brokerUrl, accessToken: () => accountsClient.accessToken() }) : null;
 const BROKER_PREFIX = "broker:";
+// What a press of "Unlock with your account" still owes, kept across the sign-in hop.
+const THROUGH_KEY = "treehouse.unlock-through.v1";
 const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
 
 /** The coilyco.dev build: no daemon serves the page, so hosts are added by hand. */
@@ -1345,6 +1348,72 @@ export async function setMachineKind(kind: MachineKind): Promise<string | null> 
   }
 }
 
+/** The account's way into the attached machine, when the connection is locked. */
+export function accountPathNow(): AccountPath {
+  return accountPath({
+    configured: app.accounts.configured,
+    brokered: app.brokered,
+    locked: needsPasskey(app.typing),
+    signedIn: app.accounts.status === "signed-in",
+    listed: app.accounts.listed,
+    hosts: app.hosts,
+    attachedHostId: app.attachedHostId,
+  });
+}
+
+type Through = { name: string; session: string | null };
+
+function peekThrough(): Through | null {
+  try {
+    const kept = JSON.parse(hopStore().getItem(THROUGH_KEY) ?? "null") as (Through & { at?: number }) | null;
+    if (kept && typeof kept.name === "string" && Date.now() - (kept.at ?? 0) <= HOP_WINDOW_MS) return kept;
+  } catch {
+    // Nothing kept, or nothing readable.
+  }
+  return null;
+}
+
+function dropThrough(): void {
+  try {
+    hopStore().removeItem(THROUGH_KEY);
+  } catch {
+    // Nothing kept.
+  }
+}
+
+/** One press: sign in as far as it takes, then open this machine through the account. */
+export async function unlockThroughAccount(): Promise<void> {
+  const path = accountPathNow();
+  if (path.kind !== "reopen") return;
+  try {
+    hopStore().setItem(THROUGH_KEY, JSON.stringify({ name: path.name, session: app.selectedSession, at: Date.now() }));
+  } catch {
+    // Storage can be off. A hop then lands signed in and the press is made again.
+  }
+  if (app.accounts.status === "signed-out") return app.accounts.hop ? signInThroughBrowser() : signIn();
+  // A stored sign-in reads but cannot type, so the passkey is asked first.
+  if (app.accounts.restored) return signInThroughBrowser(true);
+  await refreshBrokered();
+}
+
+/** After a list of machines: finishes the press, keeping the seat and what was typed. */
+function followThrough(): void {
+  const wanted = peekThrough();
+  if (!wanted || app.accounts.status !== "signed-in" || app.accounts.restored) return;
+  dropThrough();
+  const machine = machineNamed(app.hosts, wanted.name);
+  if (machine?.status.kind !== "online") return;
+  const drafts = app.drafts;
+  selectHost(machine);
+  app.selectedSession = wanted.session;
+  app.drafts = drafts;
+}
+
+/** Where the locked notice points: the account's button when there is one. */
+export function noticePlace(): Place | "reopen" {
+  return accountPathNow().kind === "reopen" ? "reopen" : placeNow();
+}
+
 export function placeNow(): Place {
   if (app.brokered) return "account";
   return app.deviceKeyAvailable ? "app-key" : PLACE;
@@ -1460,6 +1529,7 @@ async function refreshBrokered(): Promise<void> {
     applyBrokered(daemons);
     app.accounts.listed = true;
     app.accounts.listError = "";
+    followThrough();
   } catch (error) {
     if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
     else app.accounts.listError = accountsFailure(error);
@@ -1476,6 +1546,7 @@ function endSignIn(message: string): void {
     app.selectedRole = null;
   }
   app.hosts = app.hosts.filter((host) => !host.brokered);
+  dropThrough();
   accountNames.clear();
   namesEpoch++;
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
@@ -1492,6 +1563,7 @@ async function startSignIn(run: () => Promise<{ name: string }>): Promise<void> 
     const session = await run();
     Object.assign(app.accounts, { status: "signed-in", name: session.name, restored: false });
   } catch (error) {
+    dropThrough();
     Object.assign(app.accounts, { status: "signed-out", error: accountsFailure(error) });
     return;
   }
@@ -1574,6 +1646,7 @@ async function finishHandoff(returnUrl: string): Promise<void> {
     Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: false });
   } catch (error) {
     // A second sign-in that fails leaves the one already held.
+    dropThrough();
     Object.assign(app.accounts, { status: accountsClient.session ? "signed-in" : "signed-out", error: accountsFailure(error) });
     return;
   }
@@ -1615,6 +1688,7 @@ export async function signInThroughBrowser(again = false): Promise<void> {
     }
   } catch (error) {
     takePending();
+    dropThrough();
     Object.assign(app.accounts, { status: again ? "signed-in" : "signed-out", error: accountsFailure(error) });
   }
 }
@@ -1623,6 +1697,7 @@ export async function signInThroughBrowser(again = false): Promise<void> {
 export function cancelSignIn(): void {
   if (app.accounts.status !== "signing-in") return;
   takePending();
+  dropThrough();
   Object.assign(app.accounts, { status: "signed-out", error: "" });
 }
 

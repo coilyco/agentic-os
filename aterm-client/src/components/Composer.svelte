@@ -60,7 +60,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     /** Whether the field has focus, for chrome that gives way to the keyboard. */
     onfocuschange?: (focused: boolean) => void;
     /** Where the page unlocks from, which changes what a locked device is told. */
-    place?: Place;
+    place?: Place | "reopen";
     /** The seat is busy, so an empty field offers Stop in Send's place. */
     working?: boolean;
     /** The seat's `state` is working, the value the sidebar's spinner reads. The field stays open to typing. */

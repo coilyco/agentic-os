@@ -22,7 +22,7 @@
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
+  import { app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, noticePlace, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -753,7 +753,7 @@
             onimages={(files) => saveDraftImages(draftKey(app.selectedHostId ?? "", session.id), files)}
             onsent={() => (app.inputNotice = "")}
             onfocuschange={(focused) => (app.composing = focused)}
-            place={placeNow()}
+            place={noticePlace()}
             working={session.state === "working" && !blank}
             busy={session.state === "working"}
             hostId={app.selectedHostId ?? ""}

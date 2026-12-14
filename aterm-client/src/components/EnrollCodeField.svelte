@@ -1,7 +1,7 @@
 <script lang="ts">
   import { CODE_SHAPE, caretAfter, formatEnrollCode } from "../lib/enroll-code";
 
-  // The code field for both unlock screens. It shows what is typed as `aterm passkey enroll` printed it.
+  // The code field for both unlock screens. It shows what is typed as `treehouse passkey enroll` printed it.
   let { id, value = $bindable(""), disabled = false }: { id: string; value?: string; disabled?: boolean } = $props();
 
   function reshape(event: Event & { currentTarget: HTMLInputElement }): void {
