@@ -2148,7 +2148,7 @@ func createNativeSession(
 			config = filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
 			trusted = append(trusted, seat)
 		}
-		external := nativeClaudeImportsApproved(runtime.Home, []string{sessionRoot},
+		external := nativeClaudeImportsApproved(runtime.Home, runtime.ProjectsRoot, []string{sessionRoot},
 			filepath.Join(runtime.Home, ".claude", "CLAUDE.md"),
 			filepath.Join(sessionHome, ".claude", "CLAUDE.md"),
 			filepath.Join(seat, ".claude", "CLAUDE.md"))

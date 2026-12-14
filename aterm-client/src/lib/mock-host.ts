@@ -7,6 +7,7 @@ import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
+import type { PreviewChannel } from "./link-preview";
 import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
@@ -96,6 +97,8 @@ const PEER_TURN: TranscriptItem[] = [
   { id: "p1", kind: "peer", text: "[from frontend-eng Imp-Dragonfly] Can you rebuild the dev-base image?", from: { role: "frontend-eng", identity: "Imp-Dragonfly" } },
   { id: "p2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", ok: true }, for: "p1" },
   { id: "p3", kind: "reply", text: "Rebuilt and pushed. The new tag is on the registry.", complete: true, for: "p1" },
+  // An address you sent, which gets a preview card (COI-4809).
+  { id: "u1", kind: "prompt", text: "Match the vines in https://example.com/vines" },
   // The daemon's own notice, which draws the treehouse icon for its sender (COI-4505).
   { id: "d1", kind: "peer", text: "[from aterm daemon] game-dev-fearless-whale is idle", from: { role: "aterm", identity: "daemon" } },
   // A line Kai ran with "!", as Claude Code records it (COI-4149).
@@ -301,6 +304,11 @@ export class MockHost implements HostConnection {
   }
 
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
+
+  /** One page with a picture, so a card has something to draw. */
+  readonly previews: PreviewChannel = {
+    read: async (url) => ({ url, state: "ok", site: "Demo Pages", title: "How a pothos climbs, and why it keeps going", description: "Aerial roots find the wall first. The leaves follow, larger each time they hold on.", image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAbUlEQVR42u3XMQ0AIAxFQRxhBA9IQhJ6cIGBMnWBcAljB256+WWuHr46Wvhuuy8AAAAAACnAKx893QMAAAAA5ABKDAAAAGAPKDEAAACAPaDEAAAAAPaAEgMAAADYA0oMAAAAYA8oMQAAAMA3gA33m4lphuJSYQAAAABJRU5ErkJggg==" }),
+  };
 
   /** Channels, so `#` has something to list. */
   discordChannels(): Promise<DiscordChannel[]> {

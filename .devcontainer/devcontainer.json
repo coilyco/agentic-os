@@ -1,6 +1,7 @@
 {
   "name": "agentic-os",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "initializeCommand": "bash scripts/devcontainer-fetch-agent-compose.sh",
   "containerUser": "root",
   "remoteUser": "root",
   "features": {

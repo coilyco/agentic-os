@@ -8,10 +8,10 @@ import (
 )
 
 // nativeClaudeApprovedImports are the only external files Kai approved for every native
-// session, standing, on 2026-11-04. They are home-relative so the policy names no host.
+// session, standing, on 2026-11-04. Projects-root-relative, so the policy names no host.
 var nativeClaudeApprovedImports = []string{
-	"projects/coilyco/agentic-os/AGENTS.md",
-	"projects/coilyco/agentic-os-kai/AGENTS.md",
+	"coilyco/agentic-os/AGENTS.md",
+	"coilyco/agentic-os-kai/AGENTS.md",
 }
 
 // nativeClaudeImportToken is an `@/abs/path` or `@~/path` import, as claude reads one.
@@ -22,11 +22,17 @@ const nativeClaudeImportDepth = 3
 
 // nativeClaudeImportsApproved is whether every external file the sources import, followed
 // through each other, is one of the approved two. Missing sources import nothing.
-func nativeClaudeImportsApproved(home string, ignored []string, sources ...string) bool {
+func nativeClaudeImportsApproved(home, projects string, ignored []string, sources ...string) bool {
 	approved := map[string]bool{}
-	for _, relative := range nativeClaudeApprovedImports {
-		for _, form := range nativeClaudeTrustPaths([]string{filepath.Join(home, relative)}) {
-			approved[form] = true
+	// A host may keep its projects root outside home, as a pod does (COI-4749).
+	for _, root := range []string{filepath.Join(home, "projects"), projects} {
+		for _, relative := range nativeClaudeApprovedImports {
+			if !filepath.IsAbs(root) {
+				continue
+			}
+			for _, form := range nativeClaudeTrustPaths([]string{filepath.Join(root, relative)}) {
+				approved[form] = true
+			}
 		}
 	}
 	seen := map[string]bool{}

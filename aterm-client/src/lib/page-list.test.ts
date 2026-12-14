@@ -8,7 +8,7 @@ const NOW = Date.parse("2026-01-10T12:00:00Z");
 
 const artifact = (id: string, extra: Partial<SeatArtifact> = {}): SeatArtifact => ({ id, session: "seat-1", title: id, origin: "claude.ai", url: "", html: "", standing: false, waiting: false, seatEnded: false, ...extra });
 const published = (page: string, updated: string) => ({ page, title: page, files: 1, bytes: 1, created: updated, updated });
-const row = (extra: Partial<ListRow> = {}): ListRow => ({ id: "p", source: "seat", title: "p", from: "from Ox", at: null, waiting: false, held: false, seatEnded: false, ...extra });
+const row = (extra: Partial<ListRow> = {}): ListRow => ({ id: "p", source: "seat", title: "p", from: "from Ox", at: null, changed: null, endedAt: null, waiting: false, held: false, seatEnded: false, ...extra });
 const memory = (extra: Partial<PageMemory> = {}): PageMemory => ({ dismissed: {}, endedSeen: {}, keepEndedHours: 24, ...extra });
 
 it("lists waiting pages, then live seats', then published newest first, then ended seats'", () => {
@@ -25,7 +25,7 @@ describe("a dismissed page", () => {
   const put = memory({ dismissed: { p: { at: NOW, waiting: false } } });
 
   it("is put away", () => expect(whyHidden(row(), put, NOW)).toBe("dismissed"));
-  it("comes back when it is published again", () => expect(whyHidden(row({ at: NOW + 1 }), put, NOW)).toBeNull());
+  it("comes back when it is published again", () => expect(whyHidden(row({ at: NOW + 1, changed: NOW + 1 }), put, NOW)).toBeNull());
   it("comes back when it starts waiting", () => expect(whyHidden(row({ waiting: true }), put, NOW)).toBeNull());
   it("stays away when it was already waiting as it was dismissed", () => {
     expect(whyHidden(row({ waiting: true }), memory({ dismissed: { p: { at: NOW, waiting: true } } }), NOW)).toBe("dismissed");

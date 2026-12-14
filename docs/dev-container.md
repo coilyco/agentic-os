@@ -20,7 +20,8 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
   the `tools` input. The default is `just uv pre-commit`.
 - **agent-compose** - the treehouse roster guard reads it. `scripts/ci/install-agent-compose.sh`
   installs a pinned release and its roster from the directory the public fetch-release action
-  filled from the private treehouse-servers release, checked against SHA-256 values.
+  filled from the private treehouse-servers release, checked against
+  [the pin](../.devcontainer/features/agentic-os-agent/agent-compose.pin).
 - **Per-language setup stays in the workflow** - `actions/setup-go` with
   `go-version-file`, `actions/setup-node` with `node-version-file`, and so on.
   The repo owns its versions, not a fleet image.
@@ -45,11 +46,19 @@ and arm64) and layers features on it.
   The feature's build fails if a shim is not first on PATH or a guarded
   `git commit --no-verify` is not refused.
 
+**agent-compose is fetched on the host.** Its release is private, so
+`initializeCommand` runs [`devcontainer-fetch-agent-compose.sh`](../scripts/devcontainer-fetch-agent-compose.sh)
+with the host's `gh` login, and no token enters the image. `devcontainer up` and
+editors run it for you. **`devcontainer build` does not**, so run it first. CI
+reads the same pin. A bump edits its version and checksums from the release's
+`SHA256SUMS`.
+
 The user is root because `aos` replaces the entrypoint, bootstraps as root, then
 drops to the uid it was given. Build where it will run, then point `aos` at the
 tag, which skips its pull for any image but the default:
 
 ```
+bash scripts/devcontainer-fetch-agent-compose.sh
 devcontainer build --workspace-folder . --image-name aos-devcontainer:local
 aos --role <role> --image aos-devcontainer:local acompose -- <command>
 ```
@@ -72,10 +81,6 @@ upstream release's own checksums. A bump is one edit to the table in
 [`install.sh`](../.devcontainer/features/agentic-os-tools/install.sh). Check both
 architectures without installing: `VERIFY_ONLY=1 ARCH=amd64 bash install.sh`, then
 `ARCH=arm64`. `PLAN=1` prints the table.
-
-The agent feature's `aos` bundle and agent-compose download URLs still point at
-Forgejo, which was deleted on 2026-11-01 (COI-2931). Both URLs are feature
-options, and they move with the release trains.
 
 ## Not ported yet
 
