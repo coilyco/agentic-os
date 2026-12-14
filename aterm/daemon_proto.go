@@ -365,6 +365,12 @@ type frame struct {
 	// browser's PushSubscription.toJSON(). See docs/aterm-daemon.md.
 	Key  string            `json:"key,omitempty"`
 	Push *pushSubscription `json:"push,omitempty"`
+	// Widgets (daemon_widgets.go): WidgetID names one, Definition and WidgetData are a
+	// seat's, and Widgets is the whole list, sent even when empty.
+	WidgetID   string          `json:"widget_id,omitempty"`
+	Definition json.RawMessage `json:"definition,omitempty"`
+	WidgetData json.RawMessage `json:"widget_data,omitempty"`
+	Widgets    *[]widgetView   `json:"widgets,omitempty"`
 }
 
 // sessionView is one live session as a client sees it. It is the roster the

@@ -33,7 +33,7 @@ async function pinOf(seat: Seat): Promise<HTMLElement> {
 }
 const overview = async () => {
   await bed.reload();
-  fireEvent.click(await bed.host());
+  await bed.pickHost();
   await screen.findByRole("region", { name: "Seats" });
 };
 

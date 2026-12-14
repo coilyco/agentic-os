@@ -14,7 +14,7 @@ afterEach(() => bed.stop());
 const theme = () => document.documentElement.dataset.theme;
 
 async function settings() {
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   fireEvent.click(await until(() => screen.queryByRole("region", { name: "Seats" }) && within(screen.queryByRole("region", { name: "Seats" })!).queryByRole("button", { name: "Settings" }), "the Settings entry"));
   const open = await screen.findByRole("region", { name: "Settings" });
   return { open, group: within(open).getByRole("radiogroup", { name: "Theme" }) };

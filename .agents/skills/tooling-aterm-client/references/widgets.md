@@ -1,6 +1,6 @@
 # Seat widgets
 
-The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). **The client draws tiles, and no daemon sends them yet.** The daemon half is COI-4939 and Android is COI-4940. The design and the reasons are on COI-4938.
+The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes and draws it from `aterm-client/src/lib/widgets.ts`, and the daemon keeps it (COI-4939). Android is COI-4940. The design and the reasons are on COI-4938.
 
 ## Format: `treehouse.widget.v1`
 
@@ -39,13 +39,33 @@ At most 8 blocks. An unknown type is skipped, and a widget with none left says i
 
 A seat's end stops only a `push` widget, since the daemon reads the other two itself. No block draws before first data.
 
-## Tiles and the daemon
+## Tiles
 
-The tiles sit on the overview, between the waiting pages and the seat groups. With no widgets there is no section. The words and bindings are in `aterm-client/src/lib/widgets.ts`.
+The tiles sit on the overview, between the waiting pages and the seat groups. With no widgets there is no section, and a daemon without the `widgets` welcome feature shows none.
 
-The flag is the daemon's `widgets` welcome feature, so nothing shows until a daemon lists it.
-
-* **In** - `{type: "widgets", widgets: [{id, definition, data, data_at, failed_at, error, session, seat_ended}]}`, the whole set, on `subscribe` to `sessions` (empty included) and on every change.
-* **Out** - `{type: "widget_remove", id, widget_id}`, after the person confirms. A new set answers it, or an `error` echoing `id`.
+* **Set** - each entry is `{id, definition, data, data_at, failed_at, error, session, seat_ended}`.
+* **Remove** - sent only after the person confirms. A new set answers it, or an `error` echoing `id`.
 
 To see every tile state without a daemon, run the dev server with `?widgets=fixtures` and pick the Mock host. The frames are in `aterm-client/src/testing/widget-frames.ts`.
+
+## The daemon
+
+`widgets.json` sits beside `pins.json`, at most 16 a host, and a widget outlives its seat.
+
+* **Seat verbs** - `treehouse widget save|data|list|remove`, or MCP `save_widget`, `set_widget_data`, `list_widgets`, `remove_widget`.
+* **Ownership** - the seat that last wrote it, while live. After that any seat may, and the writer takes it over.
+* **Frames** - welcome feature `widgets`. `widgets` follows a `subscribe` to `sessions`, empty included, and every change. A client sends `widget_remove` with `id` and `widget_id`, under the typing guard.
+* **Caps** - definition 8 KiB, data one JSON object of 64 KiB, 200 characters a string. A live session token in either is refused.
+
+The daemon runs no seat-written command. It reads two sources itself:
+
+* **url** - https on port 443, public addresses only as [link previews](link-preview.md) check them, redirects included. No cookie, no `Authorization`, 10s. `--widget-urls=false` turns it off.
+* **mcp** - a server in `~/.mcporter/mcporter.json`, or `--widget-mcp-config`, `off` for none. It must be HTTP, have `mcp_beaver_info`, and be in the `x-aos` scope of the role and harness that last saved the widget. The tool must be annotated `readOnlyHint`. Checked at save and every read. `list_widgets` leaves the data out for a role without the server.
+
+`error` is `off`, `refused`, `failed`, `too_large` or `not_allowed`, and the last good data stays.
+
+### What the scope does not cover
+
+* It is per server. A seat's per-tool permission rules are not applied to the daemon's call.
+* The promise of no writes rests on `readOnlyHint` being honest, so `list` and the daemon log name each server and tool.
+* A server whose headers hold a `${VAR}` fails: the daemon never expands its own environment into one.

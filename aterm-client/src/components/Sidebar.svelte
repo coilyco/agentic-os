@@ -17,7 +17,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -29,11 +29,12 @@
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
   import { machineRows } from "../lib/machine-rows";
+  import { otherSeats, withoutHidden, type SeatGroup } from "../lib/machine-seats";
+  import RemoteSeats from "./RemoteSeats.svelte";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
   const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
   const live = $derived(splitSessions(split.shown));
-  const hiddenCount = $derived(split.hidden.length);
   const onScreen = $derived(Boolean(app.selectedSession || app.selectedRole));
   const glowing = $derived(new Set(app.alerts.visual ? glowSeats().map((seat) => seat.sessionId) : []));
   // On a phone the one seat on screen is named here and nowhere else, and the rest waits behind it.
@@ -46,6 +47,25 @@
   // One row per daemon, so a second route to a machine is not a second machine (COI-4788).
   const machines = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId));
   const hereHost = $derived(machines.find((row) => row.ids.includes(app.selectedHostId ?? ""))?.host.id ?? machines[0]?.host.id);
+
+  // Every other machine's seats follow this one's (COI-4933).
+  const others = $derived(withoutHidden(otherSeats(machines, app.attachedHostId), app.hiddenRoles));
+  const otherCount = $derived(others.groups.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0));
+  const hiddenCount = $derived(split.hidden.length + others.hidden);
+  const hereLabel = $derived(machines.find((row) => row.ids.includes(app.attachedHostId ?? ""))?.label ?? "");
+  // Machines with something a person can act on, said on the folded row.
+  const troubled = $derived(machines.filter((row) => row.stale.length || (row.host.status.kind === "unreachable" && !row.host.brokered)).length);
+  const staleWords = (host: Host): string => (host.status.kind === "unreachable" && host.status.layer && host.status.layer !== "network" ? "direct route refused" : "direct route not answering");
+
+  function openOn(group: SeatGroup, session: Session): void {
+    openSeatOn(group.host, session.id);
+    closeMenu();
+  }
+
+  function fixRoute(host: Host): void {
+    selectHost(host);
+    closeMenu();
+  }
 
   // Tracks the stylesheet's own breakpoint, so the bar and menu exist exactly when the stylesheet draws them.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
@@ -60,9 +80,8 @@
   // Over a seat, a phone's menu is a sheet: seats, then roles to start, then alerts and hosts folded.
   const sheet = $derived((narrow || reading) && onScreen);
 
-  // A phone does not repeat under the overview what its header says: the host, Roles and Settings (COI-4133).
-  // The logo screen has no header, so it keeps the last two. A lone chip there only led back to the seats.
-  const hostSaid = $derived(overviewShown() && machines.length === 1);
+  // A phone does not repeat under the overview what its header says: Roles and Settings (COI-4133).
+  // The logo screen has no header, so it keeps them.
   const underOverview = $derived(overviewShown() && !app.logoHome);
 
   // On a phone the seat gets the screen, and hosts, roles and alerts sit behind this button.
@@ -91,7 +110,7 @@
     menuOpen = !menuOpen;
     if (!menuOpen) return;
     await tick();
-    document.querySelector<HTMLElement>('#sidebar-menu [role="tab"][tabindex="0"]')?.focus();
+    (document.querySelector<HTMLElement>('#sidebar-menu [role="tab"][tabindex="0"]') ?? document.querySelector<HTMLElement>("#sidebar-menu .fold-toggle"))?.focus();
   }
 
   // Focus that sat on a menu row would fall to the page when the row goes, so it returns to the button.
@@ -128,7 +147,7 @@
   }
   async function startFromIcons(): Promise<void> {
     setShrunk(false);
-    startOpen = true;
+    startChoice = true;
     await tick();
     document.querySelector<HTMLElement>('#start-roles [role="tab"][tabindex="0"]')?.focus();
   }
@@ -165,13 +184,14 @@
   });
   const preview = $derived(previewing ? previewFor(previewing, asksOf(previewing.sessionId)[0], sessionById(previewing.sessionId)?.lastReply) : null);
 
-  // With a seat open the roles to start fold to one row, and a person unfolds them in place.
-  // A different seat folds them again, so what was opened for one seat does not follow to the next.
-  let startOpen = $state(false);
-  const startFolded = $derived(Boolean(app.selectedSession) && !startOpen);
+  // Start a seat is one folded row holding hosts and roles. With nothing attached and nothing
+  // on its way, picking a host is the only move, so it starts open. A new seat folds it again.
+  let startChoice = $state<boolean | null>(null);
+  const arriving = $derived(app.hosts.some((each) => each.id === app.selectedHostId && each.status.kind === "checking"));
+  const startOpen = $derived(startChoice ?? (!app.attachedHostId && !arriving));
   $effect(() => {
     void app.selectedSession;
-    startOpen = false;
+    startChoice = null;
   });
 
   function openRole(slug: string): void {
@@ -268,7 +288,7 @@
     use:tip={icons && !glowing.has(session.id) ? `${session.identity}, ${stateText(session, asking)}` : ""}
   >
     <span class="avatar">
-      <Creature role={role.slug} color={role.color} size={36} />
+      <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
       {#if session.degraded.length}<span class="warn-badge" aria-hidden="true">!</span>{/if}
       {#if pinned}<span class="pin-badge" aria-hidden="true"><Icon name="pin" filled size={12} /></span>{/if}
     </span>
@@ -296,9 +316,10 @@
 {/snippet}
 
 {#snippet hostsGroup()}
-  <h2 id="hosts-label">Hosts</h2>
+  <h3 id="hosts-label">Hosts</h3>
+  <div class="hosts">
   <div role="tablist" aria-labelledby="hosts-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
-    {#each machines as row (row.host.id)}
+    {#each machines as row, index (row.host.id)}
       {@const host = row.host}
       {@const selected = row.ids.includes(app.selectedHostId ?? "") && !onScreen}
       <button
@@ -308,31 +329,43 @@
         aria-controls="main-panel"
         tabindex={host.id === hereHost ? 0 : -1}
         class="tab"
+        style:grid-row={index + 1}
         data-kind={kindOf(host)}
         onclick={() => selectHost(host)}
       >
         <span class="dot" aria-hidden="true"></span>
-        <span class="text"><span class="name">{row.label}</span><span class="detail">{hostDetail(host)}</span></span>
+        <span class="text"><span class="name">{row.label}</span><span class="detail">{hostDetail(host)}</span>{#if row.stale[0]}<span class="detail stale">{staleWords(row.stale[0])}</span>{/if}</span>
         {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" reach={8} growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
       </button>
     {/each}
   </div>
+    <!-- Beside its row on screen, and outside the tablist, which holds tabs only. -->
+    {#each machines as row, index (row.host.id)}
+      {#if row.stale[0]}
+        <button type="button" class="repair" style:grid-row={index + 1} aria-label={`Fix the direct route to ${row.label}`} onclick={() => fixRoute(row.stale[0]!)}>Fix</button>
+      {/if}
+    {/each}
+  </div>
 {/snippet}
 
-{#snippet runningGroup()}
-  <h2 id="sessions-label" title={pageHint}>Running <span class="count">{live.running.length}</span></h2>
+{#snippet runningGroup(all: boolean)}
+  <h2 id="sessions-label" title={pageHint}>Running <span class="count">{live.running.length + (all ? otherCount : 0)}</span></h2>
   <CloseNote />
   {#if hiddenCount}
     <p class="waiting" role="status">{hiddenCount} {hiddenCount === 1 ? "seat is" : "seats are"} hidden.</p>
     <div class="note-actions"><button type="button" onclick={() => { fadeInNew(nav, '[role="tab"]'); showAllRoles(); }}>Show them</button></div>
   {/if}
-  {#if live.running.length === 0 && hiddenCount === 0}
+  {#if all && others.groups.length && live.running.length}
+    <h3>{hereLabel} <span class="count">{live.running.length}</span></h3>
+  {/if}
+  {#if live.running.length === 0 && hiddenCount === 0 && !(all && others.groups.length)}
     <p class="waiting">{narrow ? "No one up here yet." : "No one up here yet. Start a seat below."}</p>
   {:else if live.running.length > 0}
     <div role="tablist" aria-labelledby="sessions-label" aria-orientation="vertical" aria-keyshortcuts="Control+Tab Control+Shift+Tab Meta+Shift+BracketRight Meta+Shift+BracketLeft" tabindex="-1" onkeydown={tablistKeys}>
       {#each live.running as session (session.id)}{@render seatTab(session, live.running)}{/each}
     </div>
   {/if}
+  {#if all}<RemoteSeats groups={others.groups} onopen={openOn} />{/if}
 {/snippet}
 
 {#snippet failedGroup()}
@@ -345,22 +378,23 @@
 {/snippet}
 
 {#snippet startGroup()}
-  {#if app.selectedSession}
-    <h2 id="start-label" class="fold">
-      <button type="button" class="fold-toggle" aria-expanded={startOpen} aria-controls="start-roles" onclick={() => (startOpen = !startOpen)}>
-        <span>Start a seat</span>
-        <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
-    </h2>
-  {:else}
-    <h2 id="start-label">Start a seat</h2>
-  {/if}
-  {#if !startFolded}
+  <h2 id="start-label" class="fold">
+    <button type="button" class="fold-toggle" aria-label="Start a seat" aria-describedby={troubled && !startOpen ? "start-note" : undefined} aria-expanded={startOpen} aria-controls="start-body" onclick={() => (startChoice = !startOpen)}>
+      <span class="fold-name">Start a seat</span>
+      {#if troubled && !startOpen}<span class="fold-note" id="start-note">{troubled} {troubled === 1 ? "host" : "hosts"} to check</span>{/if}
+      <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+  </h2>
+  {#if startOpen}
+    <div id="start-body">
+    {@render hostsGroup()}
+    {#if app.attachedHostId || app.knownRoles.length}
+    <h3 id="roles-label">Roles to start</h3>
     <div id="start-roles">
       {#if startRoles().length === 0}
         <div class="waiting roster"><span>The roster is on its way up.</span><Vine seed={spotSeed(4)} shape="sprig" growing /></div>
       {:else}
-        <div role="tablist" class:chips={sheet} aria-labelledby="start-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
+        <div role="tablist" class:chips={sheet} aria-labelledby="roles-label" aria-orientation={sheet ? "horizontal" : "vertical"} tabindex="-1" onkeydown={tablistKeys}>
           {#each startRoles() as role (role.slug)}
             {@const selected = app.selectedRole === role.slug}
             <button
@@ -379,6 +413,8 @@
           {/each}
         </div>
       {/if}
+    </div>
+    {/if}
     </div>
   {/if}
 {/snippet}
@@ -409,7 +445,7 @@
           <!-- The seat's view, Send feedback and the rest sit in the sidebar this opens (COI-4088). -->
           <SidebarToggle />
         {:else if app.attachedHostId}
-          <div class="seats">{@render runningGroup()}{@render failedGroup()}</div>
+          <div class="seats">{@render runningGroup(false)}{@render failedGroup()}</div>
         {/if}
       </div>
     {/if}
@@ -418,21 +454,22 @@
       <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
-          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{/if}
-          {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
-          {@render hostsGroup()}
-        {:else}
-          {#if !hostSaid}{@render hostsGroup()}{/if}
-          {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
+          {#if app.attachedHostId || others.groups.length}{@render runningGroup(true)}{@render failedGroup()}{/if}
+        {:else if !overviewShown() && others.groups.length}
+          <!-- The overview lists these itself. Any other page with no seat lists them here. -->
+          <RemoteSeats groups={others.groups} onopen={openOn} />
         {/if}
+        {@render startGroup()}
         <!-- Over a seat, Send feedback and Close are in that seat's sidebar (COI-4088). -->
         {#if !onScreen}<div class="feedback"><FeedbackEntry onopen={closeMenu} /></div>{/if}
-        {#if !underOverview}
-          <ConfigurationLink onopen={closeMenu} />
-          <SettingsLink onopen={closeMenu} />
-        {/if}
-        {#if IN_APP}<ReloadLink />{/if}
-        {#if onScreen || !overviewShown()}<Wordmark />{/if}
+        <div class="links">
+          {#if !underOverview}
+            <ConfigurationLink onopen={closeMenu} />
+            <SettingsLink onopen={closeMenu} />
+          {/if}
+          {#if IN_APP}<ReloadLink />{/if}
+        </div>
+        {#if !onScreen && !overviewShown()}<Wordmark />{/if}
       </div>
     {/if}
   {:else}
@@ -440,9 +477,8 @@
       {#if !icons}<span class="mark" role="img" aria-label="Treehouse"><img src={canopy()} alt="" width="32" height="32" /></span>{/if}
       <button type="button" class="icon-button shrink" aria-expanded={!icons} aria-label={icons ? "Show the full sidebar" : "Shrink the sidebar to icons"} use:tip={icons ? "Show the full sidebar" : "Shrink the sidebar to icons"} onclick={() => setShrunk(!icons)}><Icon name={icons ? "next" : "prev"} /></button>
     </div>
-    {#if !icons}{@render hostsGroup()}{/if}
-    {#if app.attachedHostId}
-      {@render runningGroup()}
+    {#if app.attachedHostId || others.groups.length}
+      {@render runningGroup(true)}
       {@render failedGroup()}
     {/if}
     {#if icons}
@@ -450,10 +486,9 @@
       {#if app.attachedHostId}<button type="button" class="icon-button rail-button" aria-label="Start a seat" use:tip={"Start a seat"} onclick={startFromIcons}><Icon name="plus" /></button>{/if}
       <button type="button" class="icon-button rail-button" aria-label="Settings" use:tip={"Settings"} onclick={openSettings}><Icon name="settings" /></button>
     {:else}
-      {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
+      {@render startGroup()}
       {#if onScreen}<span class="foot"></span>{:else}<div class="feedback foot"><FeedbackEntry /></div>{/if}
-      <ConfigurationLink />
-      <SettingsLink />
+      <div class="links"><ConfigurationLink /><SettingsLink /></div>
       {#if !overviewShown()}<Wordmark />{/if}
     {/if}
   {/if}
@@ -473,10 +508,24 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .mark { display: flex; margin: 2px 10px 4px 3px; }
   .shrink { margin-left: auto; }
-  h2 { margin: 14px 10px 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  h3 { margin: 8px 10px 2px; font-size: 12px; font-weight: 600; color: var(--text-soft); }
+  h2 { margin: 8px 10px 2px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
   /* The folded row keeps the heading's look, with a 44px target and a chevron that turns when open. */
-  h2.fold { margin: 14px 0 0; }
+  h2.fold { margin: 8px 0 0; border-top: 1px solid var(--line); padding-top: 4px; }
+  .fold-name { flex: none; }
+  .fold-note { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 12px var(--font-body); letter-spacing: 0; text-transform: none; color: var(--warn-text); }
+  .fold-toggle .chevron { margin-left: auto; }
+  /* A machine is one row, and what fixes its dead route sits at the end of that row. */
+  .hosts { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center; }
+  .hosts [role="tablist"] { display: contents; }
+  .hosts .tab { grid-column: 1; }
+  .repair { grid-column: 2; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--warn); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
+  .detail.stale { color: var(--warn-text); }
+  /* One footer row, so what is not a seat takes one line. */
+  .links { display: flex; gap: 6px; padding-top: 6px; }
+  .links:empty { display: none; }
+  .links :global(.link) { flex: 1; width: auto; margin-top: 0; text-align: center; font-size: 13px; }
   .fold-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; }
   .fold-toggle:hover { background: var(--hover); }
   .fold-toggle .chevron { flex: none; color: var(--muted); transition: transform 0.15s; }
@@ -604,22 +653,25 @@
     /* With no seat on screen the lists are the page: today's rows, tight, above the host's own panel.
        Everything sits on the cards' gutter and the last block clears the gesture bar (COI-3907). */
     .menu[data-flow="page"] { padding: 4px 0 calc(var(--bottom-clear) + 16px); display: flex; flex-direction: column; gap: 4px; }
-    .menu[data-flow="page"] > :is(.feedback, :global(.link), :global(.by)) { margin-inline: var(--gutter); width: auto; }
+    .menu[data-flow="page"] > :is(.feedback, .links, :global(.by)) { margin-inline: var(--gutter); width: auto; }
     .menu[data-flow="page"] > .feedback { padding: 0; margin-top: 8px; }
-    .menu[data-flow="page"] h2, .menu[data-flow="page"] .detail { display: none; }
-    .menu[data-flow="page"] [role="tablist"] { flex-direction: row; overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: none; }
-    .menu[data-flow="page"] .tab { width: auto; flex: none; }
-    .menu[data-flow="page"] .waiting { display: none; }
+    .menu[data-flow="page"] > :not(.feedback, .links, :global(.by)) { padding-inline: var(--gutter); }
   }
 
-  /* The seat sheet, phone and landscape drawer alike: two-line seats, roles in one sideways row, alerts and hosts folded. */
-  .menu[data-flow="sheet"] .seat .text { flex-direction: row; flex-wrap: wrap; column-gap: 8px; }
-  .menu[data-flow="sheet"] .seat .name-row { flex-basis: 100%; }
-  .menu[data-flow="sheet"] .seat .state-text { order: 1; }
-  .menu[data-flow="sheet"] .seat .text > .detail:not(.state-text) { order: 2; }
-  .menu[data-flow="sheet"] .seat .text > .detail:not(.state-text)::before { content: "// "; }
-  .menu[data-flow="sheet"] .seat .activity { order: 3; flex-basis: 100%; }
-  .menu[data-flow="sheet"] .seat .degraded { order: 4; flex-basis: 100%; }
+  /* Two lines a seat: name and state, then what it is doing, else its role. */
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat { min-height: 44px; gap: 10px; padding: 5px 8px; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .text { flex: 1; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .name-row { flex: 1 1 0; min-width: min(9em, 100%); }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .state-text { order: 1; margin-left: auto; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .text > .detail:not(.state-text) { order: 2; flex-basis: 100%; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat:has(.activity) .text > .detail:not(.state-text) { display: none; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .activity { order: 3; flex-basis: 100%; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .degraded { order: 4; flex-basis: 100%; }
+
+  /* The seat sheet, phone and landscape drawer alike: roles in one sideways row. */
+  .menu[data-flow="sheet"] { display: flex; flex-direction: column; gap: 4px; }
+  .menu[data-flow="sheet"] > * { flex: none; }
+  .menu[data-flow="sheet"] > .links { margin-top: auto; }
   .menu[data-flow="sheet"] .chips { flex-direction: row; gap: 8px; overflow-x: auto; padding: 2px 10px 8px; scrollbar-width: none; }
   .menu[data-flow="sheet"] .chips .tab { flex: none; width: 92px; min-height: 76px; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; text-align: center; border: 1px solid var(--line); }
   .menu[data-flow="sheet"] .chips .tab[aria-selected="true"] { border-color: var(--accent); }

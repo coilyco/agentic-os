@@ -56,7 +56,7 @@ async function accountSettings(everywhere?: () => number): Promise<{ account: HT
   await bed.reload();
   await until(() => screen.queryByText("Signed in as Tester."), "the sign-in to finish");
 
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const overview = await until(() => screen.queryByRole("region", { name: "Seats" }), "the overview");
   fireEvent.click(await until(() => within(overview).queryByRole("button", { name: "Settings" }), "Settings"));
   expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();

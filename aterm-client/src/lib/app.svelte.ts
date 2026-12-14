@@ -9,12 +9,14 @@ import { bridge } from "./device-key";
 import { type AttentionSettings, loadAttention, storeAttention } from "./attention";
 import { chime, unlock, watchBlocked } from "./chime";
 import { brokeredFor } from "./brokered";
+import { brokeredToAsk } from "./machine-seats";
+import { machineRows } from "./machine-rows";
 import { accountPath, machineFor, type AccountPath } from "./account-path";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { nativeTokenStore } from "./kept-session";
 import { nativeCore } from "./native-notify";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
-import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host";
+import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe, listSeats } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
@@ -490,12 +492,15 @@ export async function checkHost(host: Host): Promise<void> {
   const weight = (seen: number | undefined) => (host.placement = seen);
   const limit = (seen: number | undefined) => (host.seatLimit = seen);
   const daemon = (id: string | undefined) => (host.daemonId = id);
+  const seats = (seen: Session[]) => {
+    host.seats = seen;
+  };
   // Both paths at once, the daemon's own listener preferred, since same-LAN drops were
   // cut in Serve (COI-3981). A slow link waits on neither (COI-4031, COI-4033).
   const direct = directCandidate(host.address);
   try {
-    const serve = probe(host.address, undefined, kind, weight, limit, daemon);
-    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight, limit, daemon), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
+    const serve = probe(host.address, undefined, kind, weight, limit, daemon, seats);
+    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight, limit, daemon, seats), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
     host.dial = picked.path === "direct" && direct ? direct : undefined;
     host.status = { kind: "online", sessionCount: picked.value };
     host.answered = true;
@@ -503,6 +508,7 @@ export async function checkHost(host: Host): Promise<void> {
     // The socket failure says nothing, so ask over HTTPS which layer stopped it.
     const { layer, message } = await diagnose(host.address);
     host.status = { kind: "unreachable", reason: message, layer };
+    host.seats = undefined;
     watchHost(host);
     return;
   }
@@ -541,7 +547,9 @@ function stopWatching(host: Host): void {
  * Attaches the host if it was the one picked. */
 async function recheckHost(host: Host): Promise<boolean> {
   try {
-    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit), (id) => (host.daemonId = id)) };
+    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit), (id) => (host.daemonId = id), (seen) => {
+      host.seats = seen;
+    }) };
   } catch {
     return false;
   }
@@ -706,7 +714,9 @@ export function selectHost(host: Host): void {
 /** The host being left keeps the count it last showed live (COI-4112). */
 function keepCount(): void {
   const left = app.hosts.find((each) => each.id === app.attachedHostId);
-  if (left?.status.kind === "online") left.status = { kind: "online", sessionCount: splitSessions(app.sessions).running.length };
+  if (left?.status.kind !== "online") return;
+  left.status = { kind: "online", sessionCount: splitSessions(app.sessions).running.length };
+  if (sessionsIn) left.seats = app.sessions.map((seat) => ({ ...seat, identity: seat.given ?? seat.identity, given: undefined }));
 }
 
 /** Drops the attached host's state, so the next screen starts clean. */
@@ -1003,6 +1013,7 @@ function attach(host: Host, connection: HostConnection): void {
       launching = null;
       app.link = { state: "live" };
       host.status = { kind: "unreachable", reason: event.reason };
+      host.seats = undefined;
       watchHost(host);
       app.attachedHostId = null;
       app.connection = null;
@@ -1024,6 +1035,12 @@ export function selectSession(id: string): void {
   app.selectedSession = id;
   app.selectedRole = null;
   delete app.unseen[id];
+}
+
+/** A seat on another machine: attach there, then open it. */
+export function openSeatOn(host: Host, id: string): void {
+  selectHost(host);
+  openByPerson(id);
 }
 
 /** Pinned by the person, or by the role's default when they never decided. */
@@ -1558,6 +1575,7 @@ function applyBrokered(daemons: readonly BrokerDaemon[]): void {
     row.label = nameOf(daemon);
     if (row.id !== app.attachedHostId) {
       row.status = brokerStatus(daemon);
+      if (row.status.kind !== "online") row.seats = undefined;
       if (daemon.machineKind) row.machineKind = daemon.machineKind;
     }
     return row;
@@ -1586,9 +1604,34 @@ async function refreshBrokered(): Promise<void> {
     app.accounts.listed = true;
     app.accounts.listError = "";
     followThrough();
+    void listBrokeredSeats();
   } catch (error) {
     if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
     else app.accounts.listError = accountsFailure(error);
+  }
+}
+
+let listingSeats = false;
+
+/** One ticket and one list per broker-only machine, on the machine list's own clock. */
+async function listBrokeredSeats(): Promise<void> {
+  if (listingSeats || !brokerClient) return;
+  listingSeats = true;
+  const rows = machineRows(app.hosts, app.attachedHostId, app.selectedHostId);
+  try {
+    // One at a time: the broker caps how many tickets sit unused.
+    for (const host of brokeredToAsk(rows, app.attachedHostId)) {
+      try {
+        host.seats = await listSeats((await brokerClient!.connect(host.brokered!.daemonId)).url);
+        host.seatsFailed = false;
+      } catch {
+        // Old rows would read as live, so they go and the group says why.
+        host.seats = undefined;
+        host.seatsFailed = true;
+      }
+    }
+  } finally {
+    listingSeats = false;
   }
 }
 
@@ -1962,7 +2005,9 @@ export async function refreshCounts(): Promise<void> {
     await Promise.all(
       others.map(async (host) => {
         try {
-          const count = await probe(host.dial ?? host.address, undefined, undefined, undefined, undefined, (id) => (host.daemonId = id));
+          const count = await probe(host.dial ?? host.address, undefined, undefined, undefined, undefined, (id) => (host.daemonId = id), (seen) => {
+            host.seats = seen;
+          });
           if (host.status.kind === "online" && host.id !== app.attachedHostId) host.status = { kind: "online", sessionCount: count };
         } catch {
           // Gone quiet since it last answered, so the usual check says so.

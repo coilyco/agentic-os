@@ -1,4 +1,5 @@
-// COI-4154: with a seat open, Start a seat is one folded row. Other pages keep the list.
+// COI-4154, COI-4933: Start a seat is one folded row holding the hosts and the roles.
+// It is open only when no host is open, since picking one is then the only move.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
@@ -14,9 +15,11 @@ it.each(["desktop", "phone"] as const)("a seat open: Running, then one folded St
   await bed.openList();
   expect(row().getAttribute("aria-expanded"), "one row, folded").toBe("false");
   expect(roles().length, "no role is listed while folded").toBe(0);
+  expect(document.querySelector("#tab-host-local"), "no host is listed while folded").toBeNull();
   screen.getByRole("heading", { name: /^Running/ });
   fireEvent.click(row());
   await until(() => document.querySelector("#tab-role-frontend-eng"), "the roles list in place");
+  expect(document.querySelector("#tab-host-local"), "the hosts come with them").toBeTruthy();
   expect(row().getAttribute("aria-expanded")).toBe("true");
   fireEvent.click(row());
   await until(() => roles().length === 0, "the list to fold");
@@ -46,10 +49,17 @@ it.each(["desktop", "phone"] as const)("a role picked from the unfolded list sho
   expect(row().getAttribute("aria-expanded")).toBe("false");
 });
 
-it("no seat open: the full list, with no fold", async () => {
-  bed = await startBed();
+it.each(["desktop", "phone"] as const)("a host open and no seat: still folded, on a %s", async (device) => {
+  bed = await startBed({ device });
   await bed.reload();
   fireEvent.click(await bed.host());
-  await until(() => document.querySelector("#tab-role-frontend-eng"), "the full role list");
-  expect(screen.queryByRole("button", { name: "Start a seat" }), "no fold toggle without a seat").toBeNull();
+  await until(() => document.querySelector('button.fold-toggle[aria-expanded="false"]'), "the fold to shut");
+  expect(roles().length).toBe(0);
+});
+
+it("nothing open: it starts unfolded, with the hosts to pick from", async () => {
+  bed = await startBed();
+  await bed.reload();
+  await bed.host();
+  expect(row().getAttribute("aria-expanded")).toBe("true");
 });

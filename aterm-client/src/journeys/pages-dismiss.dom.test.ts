@@ -12,7 +12,7 @@ const rowOf = (title: string) => (list() ? within(list()!).queryByRole("button",
 const button = (name: string | RegExp) => within(list()!).getByRole("button", { name });
 
 async function toOverview(): Promise<void> {
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  await bed.pickHost();
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 }
 async function onOverview(): Promise<void> {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { machineRows, routeOf } from "../lib/machine-rows";
+  import { otherSeats, withoutHidden } from "../lib/machine-seats";
+  import RemoteSeats from "./RemoteSeats.svelte";
   import { onMount } from "svelte";
   import Wordmark from "./Wordmark.svelte";
   import CloseNote from "./CloseNote.svelte";
@@ -11,7 +13,7 @@
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
@@ -24,6 +26,8 @@
   const host = $derived(selectedHost());
   const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
   // Shared with keyboard paging, so the two orders never drift (COI-3946).
+  // A phone has no sidebar list beside this, so other machines' seats are listed here (COI-4933).
+  const others = $derived(withoutHidden(otherSeats(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId), app.hiddenRoles).groups);
   const view = $derived(seatsOverview());
   const needs = $derived(view.needs);
   const split = $derived(view.split);
@@ -139,6 +143,9 @@
   {/if}
   <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
   {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
+  {#if narrow && others.length}
+    <div><RemoteSeats groups={others} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
+  {/if}
 </section>
 
 <style>
