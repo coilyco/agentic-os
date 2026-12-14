@@ -104,7 +104,7 @@ The fleet runs one lane, and it authorizes the agent end to end. Pushing straigh
 * `gh api repos/<owner>/<repo>/pulls/<number> --jq .head.sha` - use the full SHA, because a short one matches no run and returns `[]`.
 * `gh run list --repo <owner>/<repo> --commit <sha> --limit 100 --json workflowName,status,conclusion` - green is at least one run, every run `completed`, and every conclusion `success`, `skipped`, or `neutral`.
 * An empty list is not green, because runs take a moment to register. If none ever appear, confirm that no workflow triggers on the pull request before merging.
-* `gh run view` and `gh run watch` still work. Their annotations 403 is the same limit, not a failed run.
+* `gh run view` works, and its annotations 403 is the same limit. Every seat shares one API quota, so poll at 60s or slower (`gh run watch --interval 60`, its default is 3s) and back off on a rate-limit 403 or 429. `coding-core-git` ships `scripts/wait-ci.py` for this.
 
 ### Who you are talking to
 
