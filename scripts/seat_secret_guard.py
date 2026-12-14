@@ -41,6 +41,12 @@ REASON = (
     "program through its environment or a pipe, never through the output."
 )
 REDACTED = "<REDACTED>"
+# A parameter a command fetches itself is in no variable and has no token shape.
+SSM_FETCH = re.compile(r"\bssm[\s\\]+get-parameter")
+JSON_VALUE = re.compile(r'("Value"\s*:\s*")(?:\\.|[^"\\\n])*(?=")')
+# `--output text` rows end in the value and then the version.
+TEXT_VALUE = re.compile(r"^(PARAMETERS?\t(?:[^\t\n]*\t)*)[^\t\n]*(?=\t[^\t\n]*$)", re.M)
+SHOWN_WHEN_HIDDEN = ("An error occurred (", "aws: error:", "seat_redact_shell: ")
 
 
 def is_secret_name(name: str) -> bool:
@@ -212,21 +218,40 @@ def secret_values() -> list[str]:
     return sorted(values, key=len, reverse=True)
 
 
-def redact(text: str, values: list[str]) -> str:
+def fetch_mode(command: str) -> str:
+    """What an SSM fetch hides: its value fields, or every line when it decrypts."""
+    if not SSM_FETCH.search(command):
+        return ""
+    return "all" if "--with-decryption" in command else "value"
+
+
+def _hidden(line: str) -> str:
+    body = line.rstrip("\r\n")
+    if not body or body.startswith(SHOWN_WHEN_HIDDEN):
+        return line
+    return REDACTED + line[len(body):]
+
+
+def redact(text: str, values: list[str], mode: str = "") -> str:
     for value in values:
         text = text.replace(value, REDACTED)
-    return TOKEN_SHAPES.sub(REDACTED, text)
+    text = TOKEN_SHAPES.sub(REDACTED, text)
+    if mode:
+        text = TEXT_VALUE.sub(rf"\g<1>{REDACTED}", JSON_VALUE.sub(rf"\g<1>{REDACTED}", text))
+    if mode == "all":
+        text = "".join(map(_hidden, text.splitlines(keepends=True)))
+    return text
 
 
-def redacted_response(response: object) -> dict | None:
+def redacted_response(response: object, command: str = "") -> dict | None:
     """The Bash response with secrets replaced, or None when it held none."""
     if not isinstance(response, dict):
         return None
-    values = secret_values()
+    values, mode = secret_values(), fetch_mode(command)
     cleaned = dict(response)
     for stream in ("stdout", "stderr"):
         if isinstance(cleaned.get(stream), str):
-            cleaned[stream] = redact(cleaned[stream], values)
+            cleaned[stream] = redact(cleaned[stream], values, mode)
     return None if cleaned == response else cleaned
 
 
@@ -235,13 +260,14 @@ def main() -> int:
         payload = json.load(sys.stdin)
         if payload.get("tool_name") != "Bash":
             return 0
+        command = (payload.get("tool_input") or {}).get("command")
         if payload.get("hook_event_name") == "PostToolUse":
-            cleaned = redacted_response(payload.get("tool_response"))
+            ran = command if isinstance(command, str) else ""
+            cleaned = redacted_response(payload.get("tool_response"), ran)
             if cleaned is not None:
                 output = {"hookEventName": "PostToolUse", "updatedToolOutput": cleaned}
                 print(json.dumps({"hookSpecificOutput": output}))
             return 0
-        command = (payload.get("tool_input") or {}).get("command")
         reason = refusal(command) if isinstance(command, str) else ""
     except Exception as error:  # noqa: BLE001 - a broken guard fails open
         print(f"seat_secret_guard: passed the call, it could not read it: {error}", file=sys.stderr)

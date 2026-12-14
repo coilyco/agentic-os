@@ -139,3 +139,49 @@ def test_a_broken_guard_module_does_not_stop_the_shell(tmp_path: Path) -> None:
     for argv in (("-c", "echo ok; exit 4"), (BASH_CALL + "echo ok; exit 4",)):
         done = call(shell, *argv)
         assert (done.returncode, done.stdout) == (4, "ok\n"), argv
+
+
+# No token shape and in no variable, as a parameter fetched by the command itself is.
+FETCHED = "-".join(["made", "up", "parameter", "value"])
+
+
+def ssm(tmp_path: Path, printed: str, arguments: str, after: str = "") -> subprocess.CompletedProcess[str]:
+    """Run a goose call against a stand-in `aws` that prints `printed`."""
+    reply = tmp_path / "reply"
+    reply.write_text(printed)
+    fake = tmp_path / "bin" / "aws"
+    fake.parent.mkdir()
+    fake.write_text(f'#!/bin/sh\ncat "{reply}"\n')
+    fake.chmod(0o755)
+    return run("-c", f'PATH="{fake.parent}:$PATH"; aws ssm {arguments}{after}')
+
+
+def test_the_value_field_of_a_json_parameter_is_masked(tmp_path: Path) -> None:
+    printed = f'{{\n  "Parameter": {{\n    "Name": "/a/b",\n    "Value": "{FETCHED}\\"x"\n  }}\n}}\n'
+    done = ssm(tmp_path, printed, "get-parameter --name /a/b")
+    assert FETCHED not in done.stdout
+    assert '"Name": "/a/b"' in done.stdout and '"Value": "<REDACTED>"' in done.stdout
+
+
+def test_the_value_column_of_text_parameters_is_masked(tmp_path: Path) -> None:
+    row = ["PARAMETERS", "arn:x", "text", "2026-01-01", "/a/b", "String", FETCHED, "3"]
+    done = ssm(tmp_path, "\t".join(row) + "\n", "get-parameters --names /a/b --output text")
+    assert done.stdout.split("\t") == [*row[:6], "<REDACTED>", "3\n"]
+
+
+def test_a_decrypting_fetch_shows_no_output_line(tmp_path: Path) -> None:
+    done = ssm(
+        tmp_path,
+        f"{FETCHED}\n",
+        "get-parameter --with-decryption --query Parameter.Value --output text",
+        f"; echo traced={FETCHED} >&2; echo 'An error occurred (AccessDenied) when calling GetParameter' >&2; exit 4",
+    )
+    shown = done.stdout + done.stderr
+    assert done.returncode == 4 and "made-up-parameter" not in done.stdout
+    assert "An error occurred (AccessDenied)" in shown and "decrypts" in done.stderr
+    assert not [line for line in shown.splitlines() if line.startswith("traced=")]
+
+
+def test_value_fields_of_other_commands_are_left_alone() -> None:
+    done = run("-c", """echo '{"Key": "env", "Value": "production"}'""")
+    assert done.stdout == '{"Key": "env", "Value": "production"}\n'

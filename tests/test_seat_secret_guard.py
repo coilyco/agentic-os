@@ -164,3 +164,11 @@ def test_input_it_cannot_read_passes() -> None:
     result = subprocess.run([sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True, check=False)
 
     assert result.returncode == 0
+
+
+def test_the_hook_hides_a_parameter_the_command_fetched() -> None:
+    fetch = "aws ssm get-parameter --name /a/b --with-decryption --query Parameter.Value"
+    note = "seat_redact_shell: output hidden\n"
+    cleaned = GUARD.redacted_response({"stdout": "made-up-plain\n", "stderr": note}, fetch)
+    assert cleaned == {"stdout": "<REDACTED>\n", "stderr": note}
+    assert GUARD.redacted_response({"stdout": "made-up-plain\n"}, "aws s3 ls") is None
