@@ -151,7 +151,7 @@
 
 - id: source-doc-refs
   name: source doc references
-  description: Validate path-like documentation references in source comments so doc burndowns cannot leave stale pointers behind.
+  description: Validate documentation paths in source comments, and require a commit beside a line citation of a file in the same repo.
   entry: check-source-doc-refs
   language: python
   always_run: true
