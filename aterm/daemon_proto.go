@@ -24,6 +24,8 @@ const (
 	daemonSocketEnv = "ATERM_DAEMON_SOCKET"
 	sessionTokenEnv = "ATERM_SESSION_TOKEN"
 	sessionNameEnv  = "ATERM_SESSION"
+	// Tells a launch that no person is at its terminal. Absent for a windowed one.
+	sessionOriginEnv = "ATERM_SESSION_ORIGIN"
 	// Terminal output is bursty, and a JSON line carries it base64, so the
 	// scanner's ceiling sits well above one read of the PTY.
 	maxFrame = 4 << 20
