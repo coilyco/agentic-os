@@ -6,7 +6,7 @@ Android's Share menu lists the app for any file and for text or a link (COI-3485
 
 ## Picking a seat
 
-Seats from every online host are listed, the newest finished reply first, each with its role, host and reply age (`share-seats.ts`). The seat on screen is preselected, and so is the only seat there is. Nothing on another host is preselected. Choosing one there switches the app to that host and Send waits until it connects. The other hosts are asked with a short `list` call and no attach. A host behind the account broker shows as a button that opens it, and a host that does not answer is named.
+Seats from every online host are listed, the newest finished reply first, each with its role, harness and code, host and reply age (`share-seats.ts`). The seat on screen is preselected, and so is the only seat there is. Nothing on another host is preselected. Choosing one there switches the app to that host and Send waits until it connects. The other hosts are asked with a short `list` call and no attach. A host behind the account broker shows as a button that opens it, and a host that does not answer is named.
 
 ## The plugin
 
