@@ -39,6 +39,8 @@ type daemon struct {
 	host hostKindStore
 	// placement is the configured weight for a hostless seat, nil to follow the kind.
 	placement *int
+	// pageLinks is the one live link of each client page, by the name its hello gave.
+	pageLinks map[string]*client
 	// links resolves transcript refs, nil with no connector configured.
 	links *linkResolver
 	// discord lists channels for `#` completion, nil with no connector configured.
@@ -625,7 +627,8 @@ type peerStanding struct {
 // client is one connection's standing: which sessions it spawned, which it is
 // attached to, and whether it may type.
 type client struct {
-	c *conn
+	c    *conn
+	link linkState
 	peerStanding
 	owned    map[string]bool
 	attached map[string]*ptySession
@@ -682,6 +685,11 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
+	if !d.relink(cl, hello.Client, hello.Seq) {
+		c.markCause("a newer dial of its page is already here")
+		return
+	}
+	defer d.unlink(cl)
 	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
@@ -762,6 +770,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		message, err := c.read()
 		if err != nil {
 			ended = err
+			return
+		}
+		if cl.link.replaced.Load() {
 			return
 		}
 		if err := d.handle(cl, message); err != nil {

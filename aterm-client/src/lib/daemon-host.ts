@@ -1,6 +1,6 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
-import { COMPOSE_FEATURE } from "./compose";
+import { COMPOSE_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
@@ -610,6 +610,9 @@ export class DaemonHost implements HostConnection {
   private probeAt?: number;
   // The ticket request in flight: an answer after a newer dial or a close is dropped.
   private turn = 0;
+  // The daemon reads nothing more from this page's earlier dials, by name (COI-3994).
+  private readonly linkName = newSendId();
+  private dials = 0;
   // What a brokered welcome gave this channel, and how often a token was refused on it.
   private channel?: { daemonId: string; nonce: string; refusals: number };
   private attempt = 0;
@@ -719,10 +722,11 @@ export class DaemonHost implements HostConnection {
     this.socket = socket;
     this.dialStartedAt = Date.now();
     const openedAt = this.dialStartedAt;
+    const seq = ++this.dials;
     trackSocket(socket, "main", url, openedAt);
     // A socket this host has moved past must not speak for it.
     socket.addEventListener("open", () => {
-      socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main" }));
+      socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "main", client: this.linkName, seq }));
       // Sent behind the hello to save a slow link a round trip (COI-4033). Answered
       // after the welcome. A daemon without deltas ignores the field.
       for (const frame of [{ type: "subscribe", channel: "sessions", delta: true }, { type: "roster" }]) socket.send(JSON.stringify({ id: `c${++this.nextId}`, ...frame }));
