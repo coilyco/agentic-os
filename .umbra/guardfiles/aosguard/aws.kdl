@@ -24,6 +24,26 @@ wrap aosguard ops aws {
         allow-flag --name
         describe "delete one explicitly named SSM parameter"
     }
+    // CloudFront Function checks (COI-4837). Neither publishes or changes a
+    // function, and no other cloudfront verb mounts.
+    can run cloudfront describe-function {
+        allow-flag --name
+        allow-flag --stage
+        allow-flag --profile
+        allow-flag --output
+        allow-flag --query
+        describe "read a CloudFront function's status and ETag"
+    }
+    can run cloudfront test-function {
+        allow-flag --name
+        allow-flag --stage
+        allow-flag --if-match
+        allow-flag --event-object
+        allow-flag --profile
+        allow-flag --output
+        allow-flag --query
+        describe "run a CloudFront function against an event file, --event-object fileb://<path>; --if-match takes the ETag from describe-function"
+    }
     can run s3 ls
     can run s3 cp
     can run s3 sync

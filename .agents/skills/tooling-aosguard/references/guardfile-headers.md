@@ -8,6 +8,8 @@ skill's `references/` takes no size cap, so it lands here whole.
 
 aosguard ops aws - the AWS CLI surface as an allowlist (umbra execverb). Each grant reads like the invocation you'd type: `can run <service> <operation>`. A per-operation guard constrains the kwarg or positional that names the resource - the `--secret-id` value, the s3:// positional - with no env-var escape and no opaque gate. An operation not listed here is denied.
 
+The two CloudFront Function checks (COI-4837) carry a flag allowlist, so `--endpoint-url`, `--debug` and `--cli-input-json` are refused. `test-function` needs the ETag as `--if-match`, which `describe-function` returns. Neither AWS `ViewOnlyAccess` nor `ReadOnlyAccess` includes `cloudfront:TestFunction`, so the grant here does not by itself let a read-only identity run it.
+
 ## `update.kdl`
 
 `aosguard update brew` - a top-level sibling of `ops`, because it updates the estate's own
