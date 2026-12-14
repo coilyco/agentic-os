@@ -315,6 +315,10 @@ treehouse-mac-sign-setup:
 treehouse-mac-login ACTION="status":
     @bash scripts/treehouse-mac.sh login "{{ACTION}}"
 
+# Show, set (on) or undo (off) the Mac app's sign-in file and Secure Enclave key, which are off by default.
+treehouse-mac-enclave-sign-in ACTION="status":
+    @bash scripts/treehouse-mac.sh enclave-sign-in "{{ACTION}}"
+
 # Build the aterm web client for a hosted deployment: ATERM_CLIENT_BASE sets the base path, hosts are added per device and none are baked in.
 aterm-client-build-hosted:
     @cd aterm-client && ATERM_CLIENT_BASE="${ATERM_CLIENT_BASE:?set ATERM_CLIENT_BASE to the base path of the deployment, e.g. /aterm/}" VITE_ATERM_HOSTED=1 {{pnpm}} run build

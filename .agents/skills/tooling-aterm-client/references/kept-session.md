@@ -15,12 +15,22 @@ The Mac, Windows and Android apps stay signed in across launches and page links 
 
 [`tauri-plugin-devicekey`](../../../../aterm-android/plugins/tauri-plugin-devicekey/) has `session_read`, `session_write` and `session_clear`. None prompts.
 
-* **Mac** - a login keychain password item, service `dev.coilyco.treehouse.session`, readable without a prompt by the app that made it, as [the device key](mac-devicekey.md) is.
+* **Mac** - a login keychain password item, service `dev.coilyco.treehouse.session`. Only the build that made it reads it without the password, so each update asks again (COI-4784), unless the switch below is on.
 * **Android** - AES-GCM under an AndroidKeyStore key, ciphertext in the app's preferences. A restored backup has no key and reads as signed out.
 * **Windows** - a Credential Manager generic credential, `dev.coilyco.treehouse.session`, read without a prompt by this user. Any process running as them can read it too. Jev picked it over the `keyring` crate and a DPAPI file (p=0.57, a mild lean).
 * **Other desktops** - nothing is stored, so they sign in on each launch.
 
+## The Mac switch (COI-5009)
+
+**Off by default.** `just treehouse-mac-enclave-sign-in on|off|status`, run with the real `HOME`, and it applies at the next launch. On, the token rests in `session-token`, mode `0600`, in the app's Application Support folder, and the device key moves to [the Secure Enclave](mac-devicekey.md#in-the-secure-enclave).
+
+* **It reverses the COI-4667 ruling** against plain files, so turning it on is Kai's call.
+* **Exposed** - any process running as her reads the token silently, and with it seats and pages. Typing stays refused, since that takes the device key. Spending the token may sign the app out, which is not a warning to count on.
+* **The switch is not locked** - it is a file the same processes can create. Merging code into the app already gave them more.
+* **On** - the first launch reads the keychain item (one last password prompt), writes the file, then deletes the item. A dismissed prompt or a failed write keeps the item.
+* **Off** - the next launch moves the token back and deletes the file. An item that is already there wins over the file.
+
 ## Not yet
 
 * **Push** - registering for push needs a verified session, so a rotated FCM token waits for the next sign-in.
-* **Checked** - vitest covers the client and the launch, `cargo test` the Mac items in a throwaway keychain. Two builds signed by one certificate read, rewrote and deleted one item with no prompt, and another signer was refused, so an app update keeps the sign-in. **Not checked** - either store on a built app, and a relaunch against the real accounts.
+* **Checked** - vitest covers the client and the launch, `cargo test` the Mac items in a throwaway keychain and the switch's migration rule on Linux. **Not checked** - either store on a built app, the switch on a real Mac, and a relaunch against the real accounts.

@@ -16,7 +16,6 @@ use crate::models::Biometric;
 
 const SERVICE: &str = "dev.coilyco.treehouse.devicekey";
 const SESSION_SERVICE: &str = "dev.coilyco.treehouse.session";
-pub const SESSION_ACCOUNT: &str = "refresh-token";
 const ITEM_NOT_FOUND: i32 = -25300;
 // With the dialog silenced, a read that would have shown it fails with one of these.
 const WOULD_PROMPT: [i32; 2] = [-25293, -25308];
@@ -164,6 +163,7 @@ impl Gate for TouchId {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::session::ACCOUNT as SESSION_ACCOUNT;
   use security_framework::os::macos::keychain::CreateOptions;
 
   // A keychain of its own under the temp directory, never the person's login keychain.

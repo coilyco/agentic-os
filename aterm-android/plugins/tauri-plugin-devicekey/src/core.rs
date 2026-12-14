@@ -21,9 +21,9 @@ pub const SOFTWARE_KIND: &str = "macos-software";
 
 // Each message is a prefix, a zero byte and the challenge, so a page script that can
 // choose only the challenge can sign nothing else. The daemon checks the same bytes.
-const ASSERT_PREFIX: &[u8] = b"aterm-device-assert-v1";
-const APPROVE_PREFIX: &[u8] = b"treehouse-approve-v1";
-const ENROLL_PREFIX: &[u8] = b"aterm-device-enroll-v1";
+pub(crate) const ASSERT_PREFIX: &[u8] = b"aterm-device-assert-v1";
+pub(crate) const APPROVE_PREFIX: &[u8] = b"treehouse-approve-v1";
+pub(crate) const ENROLL_PREFIX: &[u8] = b"aterm-device-enroll-v1";
 
 /// SubjectPublicKeyInfo header for an uncompressed P-256 point, which follows it.
 const SPKI_P256: [u8; 26] = [
@@ -82,26 +82,38 @@ fn other(message: impl Into<String>) -> Error {
 }
 
 /// The vault entry for a label, with one name for a call that sends none.
-fn account(label: &Option<String>) -> &str {
+pub(crate) fn account(label: &Option<String>) -> &str {
   label.as_deref().filter(|each| !each.is_empty()).unwrap_or("default")
 }
 
-fn decode_challenge(challenge: &str) -> Result<Vec<u8>> {
+pub(crate) fn decode_challenge(challenge: &str) -> Result<Vec<u8>> {
   match B64.decode(challenge) {
     Ok(bytes) if (16..=64).contains(&bytes.len()) => Ok(bytes),
     _ => Err(other("challenge must be base64url, 16 to 64 bytes")),
   }
 }
 
-fn message(prefix: &[u8], challenge: &[u8]) -> Vec<u8> {
+pub(crate) fn message(prefix: &[u8], challenge: &[u8]) -> Vec<u8> {
   [prefix, &[0], challenge].concat()
 }
 
-fn spki(key: &SigningKey) -> Vec<u8> {
-  [&SPKI_P256[..], key.verifying_key().to_sec1_point(false).as_bytes()].concat()
+/// The uncompressed point under its SubjectPublicKeyInfo header.
+pub(crate) fn spki_of(point: &[u8]) -> Vec<u8> {
+  [&SPKI_P256[..], point].concat()
 }
 
-fn key_id(spki: &[u8]) -> String {
+fn spki(key: &SigningKey) -> Vec<u8> {
+  spki_of(key.verifying_key().to_sec1_point(false).as_bytes())
+}
+
+pub(crate) fn check_prompt(prompt: &Option<String>) -> Result<()> {
+  match prompt {
+    Some(each) if each.chars().count() > 64 => Err(other("prompt is 64 characters at most")),
+    _ => Ok(()),
+  }
+}
+
+pub(crate) fn key_id(spki: &[u8]) -> String {
   B64.encode(Sha256::digest(spki))
 }
 
@@ -192,9 +204,7 @@ impl Core {
   // shows one. An approval never does: its prompt is what names the thing approved.
   fn sign_under(&self, prefix: &[u8], challenge: String, prompt: Option<String>, label: Option<String>, password_counts: bool) -> Result<Signed> {
     let challenge = decode_challenge(&challenge)?;
-    if prompt.as_ref().is_some_and(|each| each.chars().count() > 64) {
-      return Err(other("prompt is 64 characters at most"));
-    }
+    check_prompt(&prompt)?;
     let account = account(&label);
     let proven = self.run().proven.take().is_some_and(|(for_account, at)| for_account == account && at.elapsed() < PROVEN_FOR);
     let (key, asked) = match self.quietly(account)? {
