@@ -10,7 +10,7 @@ lock, and Homebrew and Scoop install it beside `aos`.
 
 ## Authority boundary
 
-The snapshot carries AWS, kubectl, helm, Tailscale and Netlify leaves. It excludes Ward role policy. AWS SSM permits single reads, SecureString-only writes, and named deletions. Three denies that guarded this surface are **deliberately absent** since 2026-09-02, Kai's call rather than collateral from the same edit: a `*/prod/*` and `*secret*` deny on `get-parameter`, a `*tfstate*` and `*-backup*` deny on `s3 ls`, and the `file:///*` value rule on `put-parameter`. The last one is worth naming twice, because SSM doctrine still says to pass `--value file:///...` so a secret never enters argv: that is now convention rather than enforcement, live since aos-v0.295.0. `put-parameter` gained `when type matches SecureString`, which fails closed on an absent flag and is the surface's one mandatory-value rule. `put-parameter` takes no `--key-id`. `put-admin-parameter` is the same AWS call with `SecureString` and `alias/admin-only` pinned, for a value only KMS admins may decrypt, and it needs admin credentials. Rotate such a value through it too: a write naming no key takes the account's default key (COI-4777).
+The snapshot carries AWS, kubectl, helm, Tailscale and Netlify leaves. It carries no role policy. AWS SSM permits single reads, SecureString-only writes, and named deletions. Three denies that guarded this surface are **deliberately absent** since 2026-09-02, Kai's call rather than collateral from the same edit: a `*/prod/*` and `*secret*` deny on `get-parameter`, a `*tfstate*` and `*-backup*` deny on `s3 ls`, and the `file:///*` value rule on `put-parameter`. The last one is worth naming twice, because SSM doctrine still says to pass `--value file:///...` so a secret never enters argv: that is now convention rather than enforcement, live since aos-v0.295.0. `put-parameter` gained `when type matches SecureString`, which fails closed on an absent flag and is the surface's one mandatory-value rule. `put-parameter` takes no `--key-id`. `put-admin-parameter` is the same AWS call with `SecureString` and `alias/admin-only` pinned, for a value only KMS admins may decrypt, and it needs admin credentials. Rotate such a value through it too: a write naming no key takes the account's default key (COI-4777).
 
 `aosguard ops helm` is the second half of the cluster-write surface, and requires `--kube-context` on every call the way `ops kubectl` requires `--context`. It goes one step further and refuses `--kubeconfig` on every leaf, because an allowlisted context **name** is only a pinned cluster when the file resolving that name is fixed too. Release destruction mounts as `uninstall`, marked irreversible and cluster-pinned, so attended deprovision is audited instead of reaching bare helm. The `delete` alias stays denied. The matching kubectl gap is agentic-os#1506.
 
@@ -25,8 +25,7 @@ The snapshot carries AWS, kubectl, helm, Tailscale and Netlify leaves. It exclud
 Wrappers read their credential from SSM through a `provider ssm` shape, so it
 never enters argv, logs, or tracked files.
 
-Ward's fixed broker and AOSguard's static operator surface are independent, and
-neither imports role-derived grants from the other.
+AOSguard's operator surface is static and imports no role-derived grants.
 
 ## Generated skill
 
@@ -40,8 +39,7 @@ skill into the selected agent's skill root. The skill grants no permission:
 ## Source ownership
 
 `.umbra/guardfiles/aosguard/` owns the operator policy, vendored Swagger
-inputs, and generated API locks. Ward owns its broker internally, neither
-product reads policy from the other, and no drift check forces them to match.
+inputs, and generated API locks.
 
 The committed `specverb.lock` pins umbra for reproducible builds. `aosguard-lock` refreshes the native skills under ignored
 `dist/skills/`, while maintained documentation stays under `docs/`.

@@ -22,7 +22,7 @@ Windows.
 - `kitty/` - portable Sombra appearance and terminal security defaults for `treehouse` windows, with host preferences left to the local wrapper.
 - `alacritty/` - the same baseline for Alacritty, retained for Windows, where kitty does not ship.
 - `aterm/` - `treehouse`, the branded launcher for one composed agent session, and the macOS `.app` bundle it generates per role.
-- `aos-cli/` - the Go composition root for standalone and Ward-governed agent launches.
+- `aos-cli/` - the Go composition root for standalone agent launches.
 - `karabiner/` - Karabiner-Elements complex modification assets (`brew install --cask karabiner-elements`), symlinked into the local Karabiner config tree.
 - `scripts/` - portable utilities (gpg-ssm wrapper, session-name hooks, aws-config lint).
 - `.agents/skills/` - ordinary `SKILL.md` sources that every composed role can discover.

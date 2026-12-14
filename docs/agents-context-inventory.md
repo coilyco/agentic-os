@@ -85,8 +85,7 @@ than per harness, behind the same `count_tokens` chars/4 proxy.
   figures stay coherent.
 - **peripheral** - the reference repos (`/substrate/<name>`). `peripheral_walk(repos)`
   applies the same walker per repo and returns a `(total, per-repo)` pair. The
-  caller passes the repo set - ward passes its substrate mirrors - so this layer
-  never enumerates or names a substrate set of its own.
+  caller passes the repo set, so this layer never enumerates or names a substrate set of its own.
 
 ## Token meaning
 
@@ -94,15 +93,10 @@ For a whole-repo walk the token figure is an upper-bound proxy: a driver greps,
 it does not ingest every tracked file. So file count and bytes carry the honest
 cheap-to-provide signal, and tokens is the ceiling.
 
-## The aos/ward split
+## Role-agnostic layer
 
-These are measurement primitives for ward's role-aware three-tier probe
-(
-`docs/context-probe.md`), which calls them for tiers 2/3 and reuses the doc/skill
-accounting for tier 1, then adds its container overlays. Per the
-authoring-vs-rollout split, aos owns the generic **measurement** and ward owns
-the **role / container / spec-schema** model on top. This layer stays
-role-agnostic: the CLI flags take paths, never a role or a substrate set.
+This layer owns the generic **measurement** and stays role-agnostic: the CLI
+flags take paths, never a role or a substrate set.
 
 ## CLI
 

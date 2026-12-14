@@ -40,18 +40,13 @@ login` yourself, and never ask for a sign-in code in chat.
 
 ## aosguard is not ward
 
-They share vocabulary and neither implies anything about the other.
-
-* **aosguard** is generated here by umbra from this repo's guardfiles. It
-  wraps operator APIs behind a rules.
-* **Ward** is a separate product with its own grammar, its own broker, and its
-  own fixed workflows. AOS ships no Ward rules.
-
-The same session that produced the incident above also filed a Ward issue
-citing aosguard's method resolution as evidence about Ward's internals, having
-inferred shared machinery from shared naming. That claim was wrong and was
-withdrawn. **Never reason from one to the other.** A negative fact of this kind
-is exactly what a generated skill will never contain.
+Ward is retired (`COI-2727`). It shared vocabulary with aosguard and nothing
+else, with its own grammar, broker, and fixed workflows. The same session that
+produced the incident above also filed a Ward issue citing aosguard's method
+resolution as evidence about Ward's internals, having inferred shared machinery
+from shared naming. That claim was wrong and was withdrawn. **Never reason from
+one to the other**, including from an old Ward record to aosguard. A negative fact
+of this kind is exactly what a generated skill will never contain.
 
 ## Where things live
 
