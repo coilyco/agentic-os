@@ -1009,7 +1009,7 @@ export class DaemonHost implements HostConnection {
   // Enrolling does not unlock the connection, so an assertion follows it at once.
   private assertDeviceKey = async (invoke: Invoke): Promise<void> => {
     const label = this.deviceKeyLabel();
-    const status = await keyStatus(invoke, label);
+    const status = await keyStatus(invoke, label, true);
     if (!status.enrolled || !status.keyId) throw new DeviceKeyError(noKeyYet());
     const notice = biometricNotice(status.biometric);
     if (notice) throw new DeviceKeyError(notice);

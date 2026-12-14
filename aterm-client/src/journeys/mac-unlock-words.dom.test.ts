@@ -17,7 +17,7 @@ const CASES = {
   unsupported: { says: "This Mac cannot ask for Touch ID or a login password, so it can watch but not type. The Treehouse app on an Android device can type.", enrolled: false, offered: false },
   none_enrolled: { says: "This Mac has no login password, so it cannot ask for one. Set a login password in System Settings, then come back.", enrolled: false, offered: false },
   invalidated: { says: "This Mac's key is gone from its keychain, so it stopped working. Set it up again with a new code.", enrolled: true, offered: true },
-  ready: { says: "Your Mac asks for Touch ID or its login password.", enrolled: true, offered: true },
+  ready: { says: "Your Mac asks for Touch ID or its login password. Right after an app update it asks for the password.", enrolled: true, offered: true },
 } as const;
 
 it.each(Object.entries(CASES))("never says phone when the Mac's key plugin answers %s", async (biometric, want) => {

@@ -1222,7 +1222,7 @@ describe("the device key", () => {
     socket.receive({ ...FEATURES, device_key_domain: "D1", typing: { ...LOCKED, device_key: "enrolled" } });
     const done = host.deviceKey!.assert();
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_begin"));
-    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|status", { label: "domain:D1" });
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|status", { label: "domain:D1", read: true });
     socket.receive({ type: "device_assert_challenge", id: lastSent(socket).id, challenge: "CHAL" });
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_finish"));
     expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL", prompt: "Unlock Treehouse to type", label: "domain:D1" });

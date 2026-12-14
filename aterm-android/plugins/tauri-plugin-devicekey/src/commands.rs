@@ -6,8 +6,17 @@ use crate::models::{Enrolled, Session, Signed, Status};
 
 // Each command blocks until the person answers, so it runs off the main thread.
 #[command]
-pub(crate) async fn status<R: Runtime>(app: AppHandle<R>, label: Option<String>) -> Result<Status> {
-  app.devicekey().status(label)
+pub(crate) async fn status<R: Runtime>(app: AppHandle<R>, label: Option<String>, read: Option<bool>) -> Result<Status> {
+  // Android answers without reading a secret, so only the desktop takes `read`.
+  #[cfg(desktop)]
+  {
+    app.devicekey().status(label, read.unwrap_or(false))
+  }
+  #[cfg(mobile)]
+  {
+    let _ = read;
+    app.devicekey().status(label)
+  }
 }
 
 #[command]

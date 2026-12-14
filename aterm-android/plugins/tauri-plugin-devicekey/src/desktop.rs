@@ -40,8 +40,8 @@ impl<R: Runtime> DeviceKey<R> {
     Self { core: Core::new(Box::new(mac::Keychain::login()), Box::new(mac::TouchId)), session: mac::Keychain::login_session(), _runtime: PhantomData }
   }
 
-  pub fn status(&self, label: Option<String>) -> Result<Status> {
-    self.core.status(label)
+  pub fn status(&self, label: Option<String>, for_use: bool) -> Result<Status> {
+    self.core.status(label, for_use)
   }
 
   pub fn enroll(&self, challenge: String, label: Option<String>) -> Result<Enrolled> {
@@ -85,7 +85,7 @@ impl<R: Runtime> DeviceKey<R> {
     Self { _runtime: PhantomData }
   }
 
-  pub fn status(&self, _label: Option<String>) -> Result<Status> {
+  pub fn status(&self, _label: Option<String>, _for_use: bool) -> Result<Status> {
     Ok(Status { enrolled: false, key_id: None, biometric: Biometric::Unsupported })
   }
 
