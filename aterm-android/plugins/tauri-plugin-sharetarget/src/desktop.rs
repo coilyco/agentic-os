@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use tauri::{AppHandle, Runtime, plugin::PluginApi};
 
 use crate::error::{Error, Result};
-use crate::models::{ShareRequest, Shared};
+use crate::models::{Piece, ShareRequest, Shared};
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
   _app: &AppHandle<R>,
@@ -18,6 +18,14 @@ pub struct ShareTarget<R: Runtime>(PhantomData<fn() -> R>);
 impl<R: Runtime> ShareTarget<R> {
   pub fn take(&self) -> Result<Shared> {
     Ok(Shared::default())
+  }
+
+  pub fn read(&self, _id: &str, _offset: u64, _length: u32) -> Result<Piece> {
+    Ok(Piece::default())
+  }
+
+  pub fn release(&self, _ids: &[String]) -> Result<()> {
+    Ok(())
   }
 
   /// The page offers Share only on Android, so this answers a stray call in words.

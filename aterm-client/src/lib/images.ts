@@ -40,6 +40,23 @@ export function imageRefusal(reason: unknown): string | null {
   }
 }
 
+/** The daemon's refusal of a `file_upload` in words, or null for another reason. */
+export function fileRefusal(reason: unknown, maxBytes: number | undefined): string | null {
+  switch (reason) {
+    case "too_large":
+      return `The host took that as over ${maxBytes === undefined ? "its file limit" : formatSize(maxBytes)}.`;
+    case "disk_full":
+      return "The host's disk has no room for that file.";
+    case "upload_unknown":
+    case "bad_offset":
+      return "The host lost the part it had, likely from a restart. Send it again.";
+    case "session_unknown":
+      return "The host is not attached to this seat, so it could not take the file. Try again in a moment.";
+    default:
+      return null;
+  }
+}
+
 export function formatSize(bytes: number): string {
   // Decimal, as Finder says it, so the host's 3,000,000 byte limit reads as 3 MB.
   if (bytes < 1000) return `${bytes} B`;
@@ -47,7 +64,7 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1).replace(/\.0$/, "")} MB`;
 }
 
-/** What a screen reader hears for a chip, and what is read beside its picture. */
+/** What a screen reader hears for a picture chip, and what is read beside its picture. */
 export function chipLabel(index: number, bytes: number): string {
   return `Image ${index + 1}, ${formatSize(bytes)}`;
 }
@@ -99,15 +116,19 @@ export function withImagePaths(body: string, paths: readonly string[]): string {
   return body ? `${lead} ${body}` : lead;
 }
 
-/** Names each image and its path, so a seat finds the file if the attachment is late. */
-export function imagePrefix(paths: readonly string[]): string {
-  return paths.map((path, index) => `[Attached image${paths.length > 1 ? ` ${index + 1} of ${paths.length}` : ""}: ${path}]`).join(" ");
+/** A path a harness attaches as a picture. The daemon's rule exactly, lower case only. */
+export const isImagePath = (path: string): boolean => /\.(png|jpg|gif|webp)$/.test(path);
+
+/** Names each attachment's path, so a seat finds the file if the attachment is late. */
+// The daemon's `composedText` writes the same words.
+export function attachedPrefix(paths: readonly string[]): string {
+  return paths.map((path, index) => `[Attached ${isImagePath(path) ? "image" : "file"}${paths.length > 1 ? ` ${index + 1} of ${paths.length}` : ""}: ${path}]`).join(" ");
 }
 
-/** Bracketed pastes for a send. A path goes alone, since that paste is what attaches. */
+/** Bracketed pastes for a send. A picture's path goes alone, which attaches it. */
 export function pasteSteps(paths: readonly string[], text: string, open: string, close: string): string[] {
-  const steps = paths.map((path) => `${open}${path}${close}`);
-  const words = [imagePrefix(paths), text].filter(Boolean).join(" ");
+  const steps = paths.filter(isImagePath).map((path) => `${open}${path}${close}`);
+  const words = [attachedPrefix(paths), text].filter(Boolean).join(" ");
   if (words) steps.push(`${open}${words}${close}`);
   return steps;
 }

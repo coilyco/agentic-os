@@ -1,5 +1,6 @@
 // The client's view of a host. `DaemonHost` maps aterm.daemon.v1 onto it,
 // and `MockHost` scripts it for `just dev`. Why: the architecture reference.
+import type { Source } from "./attach";
 import type { SeatFileChannel } from "./seat-files";
 import type { PreviewChannel } from "./link-preview";
 import type { UsageLimit } from "./usage-limit";
@@ -391,6 +392,17 @@ export interface ImageChannel {
   read?(sessionId: string, path: string, full: boolean): Promise<Blob>;
 }
 
+/** Any file for a seat, in pieces (COI-4928). Needs `file-upload`. */
+export interface FileChannel {
+  /** The host's own limit in bytes, from its welcome. */
+  maxBytes: number;
+  /** Most bytes one seat holds, so no message carries more. Some hosts do not say. */
+  budgetBytes?: number;
+  /** Puts the file on the seat's host and resolves its path, telling `progress` the bytes
+   * held so far. Rejects in words. An aborted `signal` drops the partial file. */
+  upload(sessionId: string, source: Source, progress: (sent: number) => void, signal?: AbortSignal): Promise<string>;
+}
+
 /** The screen as the client saw it. Display text, never trusted. */
 export interface FeedbackContext {
   view: string;
@@ -518,6 +530,8 @@ export interface HostConnection {
   readonly browser?: BrowserChannel;
   readonly terminals?: TerminalChannel;
   readonly images?: ImageChannel;
+  /** Absent until the welcome lists `file-upload`. */
+  readonly files?: FileChannel;
   /** Only a daemon with `last-reply` has one. */
   readonly lastReplies?: LastReplyChannel;
   /** The seat's transcript, which the Focus, Default and Verbose views read. */

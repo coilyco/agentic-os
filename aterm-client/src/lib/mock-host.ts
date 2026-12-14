@@ -9,7 +9,7 @@ import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
 import type { PreviewChannel } from "./link-preview";
-import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
@@ -197,6 +197,19 @@ export class MockHost implements HostConnection {
     },
   };
   private uploaded = new Map<string, Blob>();
+  // The daemon's `file_upload` in the dev host: 100 MB, and slow enough to watch.
+  readonly files: FileChannel = {
+    maxBytes: 100_000_000,
+    upload: async (sessionId, source, progress, signal) => {
+      for (let sent = 0; sent < source.size; ) {
+        if (signal?.aborted) throw new Error("Upload cancelled.");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        sent = Math.min(source.size, sent + 1_000_000);
+        progress(sent);
+      }
+      return `/tmp/aterm-mock/images/${sessionId}-1/0000-${source.name.replace(/[^A-Za-z0-9._-]+/g, "-")}`;
+    },
+  };
   // COI-3345's frames, scripted before the daemon has them, under the image rules above.
   readonly feedback: FeedbackChannel = {
     maxBytes: IMAGE_UPLOAD_MAX_BYTES,

@@ -38,4 +38,4 @@ The cap is 100,000,000 bytes unless `--file-max-bytes` or `ATERM_FILE_MAX_BYTES`
 
 ## The words
 
-A compose names each path, `[Attached image: /path]` for one ending `.png`, `.jpg`, `.gif` or `.webp`, matched exactly as written, and `[Attached file: /path]` for any other. Several number across all of them, `[Attached file 2 of 3: ...]`. The client's `imagePrefix` follows the same rule.
+A compose names each path, `[Attached image: /path]` for one ending `.png`, `.jpg`, `.gif` or `.webp`, matched exactly as written, and `[Attached file: /path]` for any other. Several number across all of them, `[Attached file 2 of 3: ...]`. The client's `attachedPrefix` follows the same rule.

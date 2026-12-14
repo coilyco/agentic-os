@@ -21,7 +21,7 @@ async function open(inApp: boolean) {
     scope.__TAURI__ = {
       core: {
         invoke: async (command: string) => {
-          if (command === "plugin:sharetarget|take") return { images: [], skipped: [], text: null };
+          if (command === "plugin:sharetarget|take") return { files: [], skipped: [], text: null };
           throw new Error(`no ${command}`);
         },
       },
@@ -50,7 +50,7 @@ it("in the Android app, Add image opens a picker with no type filter, and a pick
 it("in the Android app, a file that is not an image is refused in words, and nothing is uploaded", async () => {
   const picker = await open(true);
   pick(picker, new File(["%PDF-1.4"], "notes.pdf", { type: "application/pdf" }));
-  await until(() => document.querySelector("form.composer")?.textContent?.includes("notes.pdf is not an image the seat can read. PNG, JPEG, GIF and WebP work."), "the refusal in words");
+  await until(() => document.querySelector("form.composer")?.textContent?.includes("notes.pdf was left out. This host takes PNG, JPEG, GIF and WebP pictures only"), "the refusal in words");
   expect(screen.queryByRole("button", { name: "Remove image 1" })).toBeNull();
   expect(bed.mock.uploads).toHaveLength(0);
 });

@@ -1,6 +1,7 @@
 // A message just sent, shown in the transcript before the harness writes it (COI-3690).
 import { bangCommand } from "./bang";
 import { newSendId, type ComposeReceipt } from "./compose";
+import { isImagePath } from "./images";
 import { parseSent } from "./sent-images";
 import { parseBash, type TranscriptItem } from "./transcript";
 
@@ -69,10 +70,12 @@ export function tookSend(send: Pick<PendingSend, "text" | "paths">, prompt: stri
 /** A picture's marker in any harness's spelling, such as `[Image #1]`. */
 const MARKER_ONLY = /^(\[image[^\]]*\]\s*)+$/i;
 
-/** The words an entry shows. A send of only pictures names them. */
-export function shownText(send: Pick<PendingSend, "text" | "images">): string {
+/** The words an entry shows. A send with none names what it carried. */
+export function shownText(send: Pick<PendingSend, "text" | "images"> & { paths?: string[] }): string {
   if (send.text) return send.text;
-  return send.images === 1 ? "An image sent" : `${send.images} images sent`;
+  const pictures = (send.paths ?? []).every(isImagePath);
+  if (send.images === 1) return pictures ? "An image sent" : "A file sent";
+  return `${send.images} ${pictures ? "images" : "files"} sent`;
 }
 
 function arm(key: string, id: number): void {

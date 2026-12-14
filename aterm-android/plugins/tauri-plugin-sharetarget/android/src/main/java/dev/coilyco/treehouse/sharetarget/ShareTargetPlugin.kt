@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.WebView
+import android.widget.Toast
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -14,12 +15,24 @@ import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import org.json.JSONObject
+import java.io.File
+import java.io.RandomAccessFile
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
-/** What one Share intent held once read: the answer to the page's `take`. */
-private class Read(val images: List<JSObject>, val skipped: List<JSObject>, val text: String?)
+@InvokeArg
+class ReadArgs {
+    var id: String? = null
+    var offset: Long = 0
+    var length: Int = 0
+}
+
+@InvokeArg
+class ReleaseArgs {
+    var ids: Array<String>? = null
+}
 
 @InvokeArg
 class ShareArgs {
@@ -27,15 +40,20 @@ class ShareArgs {
     var title: String = ""
 }
 
-// Holds shared images until the page calls `take`. Files are read on arrival, since the
-// sender's read grant ends with the task. Design: references/android-sharetarget.md.
+/** What one Share intent held once copied: the answer to the page's `take`. */
+private class Held(val files: List<JSObject>, val skipped: List<JSObject>, val text: String?)
+
+// Holds shared files until `take`. They are cached on arrival, since the sender's read
+// grant ends with the task. Design: references/android-sharetarget.md.
 @TauriPlugin
 class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
-    private val readers = Executors.newSingleThreadExecutor()
+    private val copiers = Executors.newSingleThreadExecutor()
     private val answers = Executors.newCachedThreadPool()
-    private val waiting = ArrayList<Future<Read>>()
+    private val waiting = ArrayList<Future<Held>>()
+    private val folder = File(activity.cacheDir, "shared")
 
     override fun load(webView: WebView) {
+        sweep()
         accept(activity.intent)
     }
 
@@ -43,15 +61,26 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
         accept(intent)
     }
 
+    /** Copies left by an earlier run have no page to read them. */
+    private fun sweep() {
+        synchronized(ShareTargetPlugin::class.java) {
+            if (swept) return
+            swept = true
+            folder.listFiles()?.forEach { it.delete() }
+        }
+    }
+
     private fun accept(intent: Intent?) {
         val action = intent?.action
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
         val uris = streams(intent)
-        val text = ShareRules.sharedText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT))
+        // A file's subject is often boilerplate, so it only titles bare words.
+        val subject = if (uris.isEmpty()) intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT) else null
+        val text = ShareRules.sharedText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT), subject)
         // The same intent must not arrive again after the activity is recreated.
         activity.intent = Intent(Intent.ACTION_MAIN)
         if (uris.isEmpty() && text == null) return
-        val job = readers.submit(Callable { read(uris, text) })
+        val job = copiers.submit(Callable { copy(uris, text) })
         synchronized(waiting) { waiting.add(job) }
     }
 
@@ -63,35 +92,55 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
             listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
         }
 
-    private fun read(uris: List<Uri>, text: String?): Read {
-        val images = ArrayList<JSObject>()
+    private fun copy(uris: List<Uri>, text: String?): Held {
+        val files = ArrayList<JSObject>()
         val skipped = ArrayList<JSObject>()
+        var told = false
         for ((index, uri) in uris.withIndex()) {
-            val mime = activity.contentResolver.getType(uri)
-            val (label, size) = describe(uri)
-            val name = ShareRules.displayName(label, mime ?: "image/", index)
-            val reason = ShareRules.skipReason(index, mime, size)
+            val ours = !ShareRules.readable(uri.scheme, uri.authority, activity.packageName)
+            val mime = if (ours) null else activity.contentResolver.getType(uri)
+            val (label, size) = if (ours) Pair(null, null) else describe(uri)
+            val name = ShareRules.displayName(label, mime ?: "", index)
+            val reason = if (ours) ShareRules.UNREADABLE else ShareRules.skipReason(index, size)
             if (reason != null) {
                 skipped.add(skip(name, reason))
                 continue
             }
+            // A long copy leaves the screen unchanged, so it is said once.
+            if (!told && (size == null || size > SLOW_BYTES)) {
+                told = true
+                activity.runOnUiThread { Toast.makeText(activity, "Getting the shared file ready", Toast.LENGTH_LONG).show() }
+            }
+            val held = File(folder, UUID.randomUUID().toString())
             try {
-                val bytes = activity.contentResolver.openInputStream(uri)?.use { it.readNBytes((ShareRules.MAX_BYTES + 1).toInt()) }
-                when {
-                    bytes == null -> skipped.add(skip(name, ShareRules.UNREADABLE))
-                    bytes.size > ShareRules.MAX_BYTES -> skipped.add(skip(name, ShareRules.TOO_BIG))
-                    else -> images.add(JSObject().apply {
-                        put("name", name)
-                        put("mime", mime)
-                        put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
-                    })
+                folder.mkdirs()
+                val input = activity.contentResolver.openInputStream(uri)
+                if (input == null) {
+                    skipped.add(skip(name, ShareRules.UNREADABLE))
+                    continue
                 }
+                val length = input.use { from -> held.outputStream().use { ShareRules.copyCapped(from, it) } }
+                if (length == null) {
+                    held.delete()
+                    skipped.add(skip(name, ShareRules.TOO_BIG))
+                    continue
+                }
+                files.add(JSObject().apply {
+                    put("id", held.name)
+                    put("name", name)
+                    put("mime", mime ?: "application/octet-stream")
+                    put("size", length)
+                })
+            } catch (e: NoRoom) {
+                held.delete()
+                skipped.add(skip(name, ShareRules.NO_SPACE))
             } catch (e: Exception) {
                 // A revoked grant, a deleted file, or an app that went away mid-read.
+                held.delete()
                 skipped.add(skip(name, ShareRules.UNREADABLE))
             }
         }
-        return Read(images, skipped, text)
+        return Held(files, skipped, text)
     }
 
     private fun describe(uri: Uri): Pair<String?, Long?> =
@@ -133,6 +182,8 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    private fun held(id: String?): File? = if (ShareRules.isId(id)) File(folder, id!!).takeIf { it.isFile } else null
+
     /** Hands over everything that waits and forgets it, so one share is taken once. */
     @Command
     fun take(invoke: Invoke) {
@@ -140,17 +191,17 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
         // Waiting happens off the calling thread, so a slow file never holds the bridge.
         answers.execute {
             try {
-                val images = JSArray()
+                val files = JSArray()
                 val skipped = JSArray()
                 val texts = ArrayList<String>()
                 for (job in jobs) {
                     val read = job.get()
-                    read.images.forEach { images.put(it) }
+                    read.files.forEach { files.put(it) }
                     read.skipped.forEach { skipped.put(it) }
                     read.text?.let { texts.add(it) }
                 }
                 invoke.resolve(JSObject().apply {
-                    put("images", images)
+                    put("files", files)
                     put("skipped", skipped)
                     put("text", if (texts.isEmpty()) JSONObject.NULL else texts.joinToString("\n"))
                 })
@@ -158,5 +209,43 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.reject(e.message ?: "unexpected failure", "other", e)
             }
         }
+    }
+
+    /** One piece of a held copy, so a long video is never in memory whole. */
+    @Command
+    fun read(invoke: Invoke) {
+        val args = invoke.parseArgs(ReadArgs::class.java)
+        answers.execute {
+            try {
+                val file = held(args.id)
+                if (file == null || args.offset < 0 || args.length < 0) {
+                    invoke.reject("That shared file is no longer held. Share it again.", "gone")
+                    return@execute
+                }
+                val data = RandomAccessFile(file, "r").use { from ->
+                    val want = minOf(args.length.toLong(), ShareRules.MAX_READ.toLong(), maxOf(0L, from.length() - args.offset)).toInt()
+                    ByteArray(want).also {
+                        from.seek(args.offset)
+                        from.readFully(it)
+                    }
+                }
+                invoke.resolve(JSObject().apply { put("data", Base64.encodeToString(data, Base64.NO_WRAP)) })
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "unexpected failure", "other", e)
+            }
+        }
+    }
+
+    /** Drops copies the page is done with. */
+    @Command
+    fun release(invoke: Invoke) {
+        val args = invoke.parseArgs(ReleaseArgs::class.java)
+        args.ids?.forEach { held(it)?.delete() }
+        invoke.resolve()
+    }
+
+    private companion object {
+        const val SLOW_BYTES = 20_000_000L
+        var swept = false
     }
 }

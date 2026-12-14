@@ -52,7 +52,7 @@ The scripted steps are [`scripts/ci/aterm-android.sh`](../../../../scripts/ci/at
 
 * An APK installed and opened on a phone.
 * Add image's picker on a real phone. **In the app the file input has no `accept`, so Android opens its file browser and not the Photo Picker (COI-3739).** On the Android 16 emulator a Photo Picker pick could not be read even at once (`picker_get_content`, MediaProvider answered `EFAULT`) and Send said "Not sent", while the file browser's pick read and sent. The lane's `image-pick-app` steps prove the app path. A picker that keeps the photo grid needs a native read, which is plugin work. No run on a phone is observed yet.
-* The share target: the merged manifest filters, Treehouse in the Share menu, and the sheet on a phone ([android-sharetarget.md](android-sharetarget.md)).
+* The share target on a phone: Treehouse in the Share menu for a video, a file and a link, and a large upload ([android-sharetarget.md](android-sharetarget.md)).
 * Whether Android System WebView honours `interactive-widget=resizes-content` for the keyboard.
 * Gradle and Maven dependencies are not hash-verified. Tauri's generated project pulls the Android Gradle plugin and AndroidX from Google Maven and Maven Central with no dependency verification metadata.
 

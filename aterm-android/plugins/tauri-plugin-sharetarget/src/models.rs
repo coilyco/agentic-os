@@ -1,25 +1,26 @@
 use serde::{Deserialize, Serialize};
 
-/// One shared image. `data` is base64 of the bytes, `mime` is Android's type.
+/// One shared file the plugin holds a copy of. `read` fetches its bytes by `id`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-pub struct SharedImage {
+pub struct SharedFile {
+  pub id: String,
   pub name: String,
   pub mime: String,
-  pub data: String,
+  pub size: u64,
 }
 
 /// Why one shared item was left out. A closed set, so the page can say each in words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
-  /// Not an image type, or no type at all.
-  NotImage,
-  /// Over the plugin's read cap, so it was not loaded.
+  /// Over the plugin's copy cap.
   TooBig,
-  /// The sender's grant ended or the file is gone.
+  /// The sender's grant ended, the file is gone, or it is not another app's to share.
   Unreadable,
   /// More items than one message carries.
   TooMany,
+  /// The phone had no room for the copy.
+  NoSpace,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -36,12 +37,18 @@ pub struct ShareRequest {
 }
 
 /// `take`. Everything the Share menu handed the app since the last take, then forgotten.
-/// `text` is words the sender shared with the picture, for the words box.
+/// `text` is words or a link from the sender, for the words box.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Shared {
-  pub images: Vec<SharedImage>,
+  pub files: Vec<SharedFile>,
   pub skipped: Vec<Skipped>,
   pub text: Option<String>,
+}
+
+/// `read`. Base64 of the bytes asked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Piece {
+  pub data: String,
 }
 
 #[cfg(test)]
@@ -52,13 +59,13 @@ mod tests {
   fn the_empty_answer_is_what_a_page_with_nothing_waiting_gets() {
     assert_eq!(
       serde_json::to_value(Shared::default()).unwrap(),
-      serde_json::json!({"images": [], "skipped": [], "text": null})
+      serde_json::json!({"files": [], "skipped": [], "text": null})
     );
   }
 
   #[test]
   fn every_reason_the_page_switches_on_round_trips() {
-    for name in ["not_image", "too_big", "unreadable", "too_many"] {
+    for name in ["too_big", "unreadable", "too_many", "no_space"] {
       let reason: Reason = serde_json::from_value(serde_json::json!(name)).unwrap();
       assert_eq!(serde_json::to_value(reason).unwrap(), serde_json::json!(name));
     }
@@ -67,13 +74,13 @@ mod tests {
   #[test]
   fn kotlin_answer_decodes() {
     let wire = serde_json::json!({
-      "images": [{"name": "Screenshot_1.png", "mime": "image/png", "data": "AAEC"}],
-      "skipped": [{"name": "clip.mp4", "reason": "not_image"}],
+      "files": [{"id": "1", "name": "clip.mp4", "mime": "video/mp4", "size": 80_000_000_u64}],
+      "skipped": [{"name": "big.mov", "reason": "too_big"}],
       "text": "look at this"
     });
     let shared: Shared = serde_json::from_value(wire).unwrap();
-    assert_eq!(shared.images[0].name, "Screenshot_1.png");
-    assert_eq!(shared.skipped[0].reason, Reason::NotImage);
+    assert_eq!(shared.files[0].size, 80_000_000);
+    assert_eq!(shared.skipped[0].reason, Reason::TooBig);
     assert_eq!(shared.text.as_deref(), Some("look at this"));
   }
 }

@@ -205,7 +205,8 @@ class Journey:
     def open_picker(self) -> None:
         page = self.page
         assert page
-        page.tap("()=>document.querySelector('[aria-label=\"Add image\"]')")
+        # "Attach file" on a host that takes any file, "Add image" on an older one.
+        page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             # Android 13 and later answers GET_CONTENT for images with its Photo Picker.
