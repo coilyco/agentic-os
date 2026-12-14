@@ -19,7 +19,7 @@ import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
 import type { MachineKind } from "./machine-kind";
-import { noteSeatEnded } from "./page-dismissals.svelte";
+import { decisions, dismissRows, noteSeatEnded, pageMemory, restoreRow, takeDismissals } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
 import { askerLine, pointerSeatOf } from "./relay";
@@ -747,11 +747,44 @@ function resetAttached(): void {
   app.pins = loadPins();
   daemonPins = null;
   merging = false;
+  holdsDismissals = dismissalsDue = false;
 }
 
 /** The daemon's set as it last said it, put back when a pin write is refused. */
 let daemonPins: Pins | null = null;
 let merging = false;
+
+// The attached daemon holds dismissals (COI-4804), and this device's still need to go.
+let holdsDismissals = false;
+let dismissalsDue = false;
+
+/** Sent on each attach, and again once a locked device may write. */
+function handOverDismissals(connection: HostConnection): void {
+  if (!dismissalsDue || !connection.mergeDismissals || !app.typing.allowed) return;
+  dismissalsDue = false;
+  const held = decisions();
+  if (held.length) connection.mergeDismissals(held);
+}
+
+function shareDismissals(ids: readonly string[]): void {
+  if (!holdsDismissals) return;
+  const connection = app.connection;
+  if (!app.typing.allowed || !connection?.dismissPage) {
+    dismissalsDue = true;
+    return;
+  }
+  for (const id of ids) connection.dismissPage(id, pageMemory.dismissed[id]?.dismissed !== false);
+}
+
+export function dismissPages(rows: Parameters<typeof dismissRows>[0]): void {
+  dismissRows(rows);
+  shareDismissals(rows.map((row) => row.id));
+}
+
+export function restorePage(row: Parameters<typeof restoreRow>[0]): void {
+  restoreRow(row);
+  shareDismissals([row.id]);
+}
 
 /** The daemon's pins are the pins. Its first set sends this device's own, once. */
 function takePins(hostId: string, connection: HostConnection, pins: Pins): void {
@@ -801,6 +834,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "typing") {
       app.typing = event.typing;
       if (event.typing.allowed) app.resume = null;
+      handOverDismissals(connection);
     }
     else if (event.type === "resume") {
       app.resume = event.state;
@@ -833,9 +867,11 @@ function attach(host: Host, connection: HostConnection): void {
       app.artifacts[event.artifact.id] = event.artifact;
       noteSeatEnded(event.artifact.id, event.artifact.seatEnded);
     }
+    else if (event.type === "page_dismissals") takeDismissals(event.dismissals, event.own);
+    else if (event.type === "page_dismissals_refused") dismissalsDue = true;
     else if (event.type === "artifact_update") {
       const page = app.artifacts[event.id];
-      if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded });
+      if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded, endedAt: event.endedAt ?? page.endedAt });
       if (event.seatEnded !== undefined) noteSeatEnded(event.id, event.seatEnded);
     }
     else if (event.type === "artifact_closed") {
@@ -867,6 +903,8 @@ function attach(host: Host, connection: HostConnection): void {
       app.terminalSupport = event.terminals ? "yes" : "no";
       app.webPush = event.webPush === true;
       app.feedbackHost = { arrived: true, has: event.feedback === true, version: event.daemonVersion };
+      holdsDismissals = dismissalsDue = event.pageDismissals === true;
+      handOverDismissals(connection);
     }
     else if (event.type === "terminals") {
       app.terminals = applyList(app.terminals, event.terminals, app.terminalSeats, dismissed);

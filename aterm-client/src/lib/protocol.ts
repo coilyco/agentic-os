@@ -166,6 +166,16 @@ export interface SeatArtifact {
   standing: boolean;
   waiting: boolean;
   seatEnded: boolean;
+  /** When added or last replaced, and when its seat ended. Older daemons send neither. */
+  updatedAt?: number;
+  endedAt?: number;
+}
+
+/** The newest decision about one page: put away, or brought back (COI-4804). */
+export interface PageDecision {
+  pageId: string;
+  at: number;
+  dismissed: boolean;
 }
 
 /** One key of a hosted page's store. A null value is a deletion. */
@@ -235,7 +245,10 @@ export type HostEvent =
   | { type: "ask"; ask: Ask }
   | { type: "asked"; id: string; outcome: AskOutcome }
   | { type: "artifact"; artifact: SeatArtifact }
-  | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean }
+  | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean; endedAt?: number }
+  // The daemon's whole set of dismissals. `own` is the page this client just decided.
+  | { type: "page_dismissals"; dismissals: PageDecision[]; own?: string }
+  | { type: "page_dismissals_refused" }
   | { type: "artifact_closed"; id: string }
   // A seat asked to bring one of its pages up (COI-3905). `session` is the page's owner.
   | { type: "artifact_focus"; session: string; id: string }
@@ -270,7 +283,7 @@ export type HostEvent =
   | { type: "view_closed"; id: string }
   | { type: "browser"; browser: SharedBrowser }
   // `webPush` is only ever true: a daemon without it sends the event as it always did.
-  | { type: "features"; terminals: boolean; webPush?: true; feedback?: true; daemonVersion?: string }
+  | { type: "features"; terminals: boolean; pageDismissals?: true; webPush?: true; feedback?: true; daemonVersion?: string }
   // Whether this daemon runs a passkey ceremony. Apart from `features`, which tests pin.
   | { type: "passkey"; available: boolean }
   // Whether the daemon lists `device-key`. The page also needs the app's plugin.
@@ -495,6 +508,10 @@ export interface HostConnection {
   setPin?(session: string, pinned: boolean): void;
   /** Moves this device's local pins to the daemon once. The daemon's own choices win. */
   mergePins?(pins: Pins): void;
+  /** Dismisses or restores a page for all this daemon's clients (`page-dismissals`). */
+  dismissPage?(pageId: string, dismissed: boolean): void;
+  /** Hands this device's own decisions over, the later winning each page. */
+  mergeDismissals?(decisions: PageDecision[]): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss`, COI-4018. */

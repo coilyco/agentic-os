@@ -1,11 +1,13 @@
 <script lang="ts">
   import { app, dismissPageNews, openHostedPage } from "../lib/app.svelte";
+  import { putAway } from "../lib/page-dismissals.svelte";
   import { unseenPages } from "../lib/page-news";
 
   // A page a seat published since this device last looked: one tap opens it from any screen (COI-4646).
   const SHOWN = 3;
   // Re-read on each list refresh, which is when a page can turn up.
-  const news = $derived(app.hostedPages.open ? [] : unseenPages(app.hostedPages.list, app.pagesSeen, Date.now()));
+  // A page put away on another device is not news here either (COI-4804).
+  const news = $derived(app.hostedPages.open ? [] : unseenPages(app.hostedPages.list, app.pagesSeen, Date.now()).filter((entry) => !putAway(entry.page, Date.parse(entry.updated))));
   const rest = $derived(Math.max(news.length - SHOWN, 0));
 </script>
 

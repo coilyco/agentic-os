@@ -1,10 +1,11 @@
 // The only reads and writes of what has been dismissed from "Pages for you" (COI-4790).
-// Kept on this device until the daemon can keep it for every device (COI-4804).
+// Kept here, and shared through any daemon that holds dismissals (COI-4804).
 import type { ListRow, PageMemory } from "./page-list";
+import type { PageDecision } from "./protocol";
 
 const KEY = "aterm.page-memory";
-/** Entries kept per map, newest first, so storage cannot grow for ever. */
-const MOST = 500;
+/** Entries kept per map, newest first, so storage is bounded. The daemon's own cap. */
+const MOST = 1024;
 export const DEFAULT_KEEP_HOURS = 24;
 export const KEEP_CHOICES = [
   { value: 1, label: "1 hour" },
@@ -53,15 +54,38 @@ function store(): void {
   }
 }
 
-export function dismissRows(rows: readonly Pick<ListRow, "id" | "waiting">[], now = Date.now()): void {
-  for (const row of rows) pageMemory.dismissed[row.id] = { at: now, waiting: row.waiting };
+export function dismissRows(rows: readonly Pick<ListRow, "id" | "waiting" | "changed">[], now = Date.now()): void {
+  // Never before the version put away, or a device clock that runs behind shows it again.
+  for (const row of rows) pageMemory.dismissed[row.id] = { at: Math.max(now, row.changed ?? 0), waiting: row.waiting };
   store();
 }
 
 /** Back in the list. An ended seat's page restarts its time, or it would leave again. */
 export function restoreRow(row: Pick<ListRow, "id" | "seatEnded">, now = Date.now()): void {
-  delete pageMemory.dismissed[row.id];
+  pageMemory.dismissed[row.id] = { at: now, waiting: false, dismissed: false };
   if (row.seatEnded) pageMemory.endedSeen[row.id] = now;
+  store();
+}
+
+/** Whether the page is put away, and has not been replaced since. */
+export function putAway(id: string, changed: number): boolean {
+  const put = pageMemory.dismissed[id];
+  return put !== undefined && put.dismissed !== false && !(changed > put.at);
+}
+
+/** Every decision held here, as a daemon takes them. */
+export function decisions(): PageDecision[] {
+  return Object.entries(pageMemory.dismissed).map(([pageId, put]) => ({ pageId, at: put.at, dismissed: put.dismissed !== false }));
+}
+
+/** A daemon's set, the later decision winning each page. `own` keeps its clock. */
+export function takeDismissals(set: readonly PageDecision[], own?: string): void {
+  for (const each of set) {
+    const held = pageMemory.dismissed[each.pageId];
+    if (held && each.pageId !== own && held.at >= each.at) continue;
+    // The daemon brings an asking page back itself, so do not second-guess it here.
+    pageMemory.dismissed[each.pageId] = { at: each.at, waiting: true, ...(each.dismissed ? {} : { dismissed: false as const }) };
+  }
   store();
 }
 

@@ -193,6 +193,12 @@ export interface Mock {
   holdTranscript(session: string, ms: number): void;
   /** The pins the daemon holds, with its `pins` option (COI-3917). */
   pinsNow(): { pinned: string[]; unpinned: string[] };
+  /** The dismissed pages the daemon holds, with its `dismissals` option (COI-4804). */
+  dismissalsNow(): MockDismissal[];
+  /** Another device's decision, or a restore, which every client hears. */
+  decidePage(pageId: string, dismissed: boolean): void;
+  /** Drop every held decision, as a daemon that has not heard this device's. */
+  forgetDismissals(): void;
   /** Every `attach` the client sent, with the offset it named, in order. */
   attachCalls: { session: string; replay: boolean; offset?: number }[];
   /** Every `transcript` request the client sent, in order. */
@@ -230,7 +236,8 @@ export type MockLinks = { patterns: { source: string; pattern: string }[]; answe
 
 /** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
  * Notify when closed. */
-export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; channels?: { id: string; name: string; server: string; url: string }[] };
+type MockDismissal = { page_id: string; at: string; dismissed: boolean };
+export type MockOptions = { dismissals?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; channels?: { id: string; name: string; server: string; url: string }[] };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -322,6 +329,10 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   };
   // The daemon replays a browser's newest frame to a screen that starts watching.
   const lastFrames = new Map<string, Record<string, unknown>>();
+  // The daemon's one set of dismissed pages, the later decision winning (COI-4804).
+  const dismissalSet = new Map<string, MockDismissal>();
+  const dismissalsFrame = (id?: unknown) => ({ type: "page_dismissals", ...(id ? { id } : {}), dismissals: [...dismissalSet.values()] });
+  const dismissalFeature = () => (options.dismissals ? ["page-dismissals"] : []);
   // The daemon's one set of pins, shared by every client (COI-3917).
   const pinSet = { pinned: [] as string[], unpinned: [] as string[] };
   const pinsFrame = (id?: unknown) => ({ type: "pins", ...(id ? { id } : {}), pins: { pinned: [...pinSet.pinned], unpinned: [...pinSet.unpinned] } });
@@ -382,9 +393,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       switch (frame.type) {
         case "hello":
           if (options.lock) {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.compose ? ["compose"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.compose ? ["compose"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.links ? { link_patterns: options.links.patterns } : {}) });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.links ? { link_patterns: options.links.patterns } : {}) });
             unlocked.add(socket);
           }
           return;
@@ -447,6 +458,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
         case "subscribe":
           if (frame.channel === "sessions") send(socket, sessionsFrame());
           if (frame.channel === "sessions" && options.pins) send(socket, pinsFrame());
+          if (frame.channel === "sessions" && options.dismissals) send(socket, dismissalsFrame());
           if (frame.channel === "media") for (const id of shared.keys()) send(socket, mediaFrame(id));
           if (frame.channel === "views") for (const page of artifactFrames.values()) send(socket, page);
           if (frame.channel === "open_url") {
@@ -716,6 +728,19 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           }, options.launchDelayMs ?? 400);
           return;
         }
+        case "page_dismiss":
+        case "page_dismissals_merge": {
+          if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, error: "unlock this device before it dismisses a page", reason: "passkey_required" });
+          if (frame.type === "page_dismiss") dismissalSet.set(String(frame.page_id), { page_id: String(frame.page_id), at: new Date().toISOString(), dismissed: frame.dismissed !== false });
+          else
+            for (const each of (frame.dismissals ?? []) as MockDismissal[]) {
+              const held = dismissalSet.get(each.page_id);
+              if (!held || Date.parse(each.at) > Date.parse(held.at)) dismissalSet.set(each.page_id, each);
+            }
+          send(socket, dismissalsFrame(frame.id));
+          for (const other of clients) if (other !== socket) send(other, dismissalsFrame());
+          return;
+        }
         case "pin":
         case "pins_merge": {
           if (!options.pins) return void send(socket, { type: "error", id: frame.id, error: `unknown frame ${frame.type}` });
@@ -893,6 +918,12 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       page.stalled = stalled;
       tellWatchers(session);
     },
+    dismissalsNow: () => [...dismissalSet.values()],
+    decidePage(pageId, dismissed) {
+      dismissalSet.set(pageId, { page_id: pageId, at: new Date().toISOString(), dismissed });
+      broadcast(dismissalsFrame());
+    },
+    forgetDismissals: () => dismissalSet.clear(),
     addArtifact(session, artifact) {
       const frame = { type: "artifact", session, artifact };
       artifactFrames.set(String(artifact.id), frame);
