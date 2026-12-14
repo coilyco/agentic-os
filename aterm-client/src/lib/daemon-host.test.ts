@@ -1,7 +1,9 @@
+import { Terminal } from "@xterm/xterm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostEvent } from "./protocol";
 import { ImageReadRefused } from "./sent-images";
 import { TranscriptRefused } from "./transcript";
+import { afterQueued } from "./pane-watch";
 import { DaemonHost, daemonUrl, hostLabel, launchRefusal, seatLimitOf, toAsk, toMessage, toSession, toView } from "./daemon-host";
 
 describe("aterm.daemon.v1 mapping", () => {
@@ -642,6 +644,43 @@ describe("riding out a daemon restart", () => {
       expect(events.filter((event) => event.type === "size" || event.type === "output").map((event) => event.type)).toEqual(["size", "output"]);
       expect(outputs(events)).toEqual(["held"]);
       host.close();
+    });
+
+    // What a new xterm shows after these events, applied as Terminal.svelte applies them.
+    function drawn(events: HostEvent[]): Promise<string[]> {
+      vi.useRealTimers();
+      const term = new Terminal({ cols: 80, rows: 24, allowProposedApi: true });
+      for (const event of events) {
+        if (event.type === "size") afterQueued(term, "sizing", () => term.resize(event.cols, event.rows));
+        else if (event.type === "output") term.write(event.data);
+        else if (event.type === "output_reset") afterQueued(term, "clearing", () => term.reset());
+      }
+      const buffer = term.buffer.active;
+      return new Promise((done) => term.write("", () => done(Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row)?.translateToString(true) ?? ""))));
+    }
+
+    it("redraws what it held at the sizes it was drawn at (COI-3246)", async () => {
+      const { host, events, socket } = answering("0.443.0", ["terminals", "pty-size"]);
+      // The NULs stand where the host took a terminal query out of a replay.
+      const block = `wide one ${".".repeat(55)}\0\0\0\0\r\nwide two ${".".repeat(55)}\r\n`;
+      // Drawn, then redrawn in place, all at 80 columns. At 40 each line folds in two.
+      const wide = `header\r\n${block}\r\x1b[2A\x1b[J${block}`;
+      const narrow = "\r\x1b[4A\x1b[Jnarrow one\r\nnarrow two\r\n";
+      host.attach("s1", 24, 80);
+      socket.receive({ type: "size", session: "s1", rows: 24, cols: 80 });
+      socket.receive({ type: "output", session: "s1", data: btoa(wide), offset: 0 });
+      socket.receive({ type: "size", session: "s1", rows: 24, cols: 40 });
+      socket.receive({ type: "output", session: "s1", data: btoa(narrow), offset: wide.length });
+      const live = events.slice();
+      host.detach("s1");
+      events.length = 0;
+      host.attach("s1", 24, 40);
+      socket.receive({ type: "size", session: "s1", rows: 24, cols: 40 });
+      const again = events.slice();
+      host.close();
+      const shown = await drawn(live);
+      expect(shown.filter(Boolean)).toEqual(["header", "narrow one", "narrow two"]);
+      expect(await drawn(again)).toEqual(shown);
     });
 
     it("clears the screen when what the host sends does not join what was drawn", () => {

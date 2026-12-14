@@ -174,14 +174,20 @@ func (s *ptySession) report(c *conn, rows, cols int, scales *bool) {
 }
 
 // refit applies the chosen size when it changed and tells every attached client.
-func (s *ptySession) refit() {
+func (s *ptySession) refit() { s.detachAll(s.resizePTY()) }
+
+// resizePTY is refit under the size lock, and returns the clients it could not tell.
+func (s *ptySession) resizePTY() []*conn {
 	s.size.mu.Lock()
 	defer s.size.mu.Unlock()
 	rows, cols, ok := s.choose()
 	if !ok || (rows == s.size.rows && cols == s.size.cols) {
-		return
+		return nil
 	}
 	s.size.rows, s.size.cols = rows, cols
+	// Held from before the program hears, so its redraw cannot overtake the size.
+	s.stream.Lock()
+	defer s.stream.Unlock()
 	if s.holder != nil {
 		_ = s.holder.write(frame{Type: "resize", Rows: rows, Cols: cols})
 	}
@@ -189,9 +195,10 @@ func (s *ptySession) refit() {
 	if s.scr != nil {
 		s.scr.resize(rows, cols)
 	}
+	s.sizes = s.sizes.add(max(s.outputOffset, s.replayEnd), rows, cols)
 	clients := s.clientList()
 	s.mu.Unlock()
-	s.sendTo(clients, frame{Type: "size", Session: s.name, Rows: rows, Cols: cols})
+	return writeTo(clients, frame{Type: "size", Session: s.name, Rows: rows, Cols: cols})
 }
 
 // repaintGap lets the program see the first size before it gets the second.

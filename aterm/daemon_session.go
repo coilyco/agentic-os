@@ -36,10 +36,14 @@ var terminalQuery = regexp.MustCompile("\x1b\\[(?:\\??[0-9;]*n|[>=]?[0-9;]*c|>[0
 	"|\x1bP[$+]q[^\x1b]*\x1b\\\\" +
 	"|\x1b_G[^\x1b]*a=q[^\x1b]*\x1b\\\\")
 
-// withoutQueries is the replay a late client gets. Its terminal would answer
-// every query in the history again, and the answers would land as typed input.
+// withoutQueries turns each query a late client's terminal would answer as typed input
+// into NULs, which draw nothing, so every byte keeps its stream offset.
 func withoutQueries(history []byte) []byte {
-	return terminalQuery.ReplaceAll(append([]byte(nil), history...), nil)
+	clean := append([]byte(nil), history...)
+	for _, at := range terminalQuery.FindAllIndex(clean, -1) {
+		clear(clean[at[0]:at[1]])
+	}
+	return clean
 }
 
 // decset matches a private mode set or reset. 2004 among its parameters is
@@ -108,12 +112,19 @@ type ptySession struct {
 	openMu sync.Mutex
 	opened []time.Time
 
+	// stream is held over a change to the output stream and the writes that tell the
+	// clients, so output, size and replay reach each in one order. Taken before mu.
+	stream  sync.Mutex
 	mu      sync.Mutex
 	clients map[*conn]bool
 	// size is what each client can show and the PTY size chosen from it.
 	size         sizeState
 	scrollback   []byte
 	outputOffset int64
+	// sizes is the size each part of the scrollback was drawn at, and replayEnd where
+	// the holder's replay ends, before which no size change can have happened here.
+	sizes     sizeMarks
+	replayEnd int64
 	modeTracker
 	lastOutput time.Time
 	lastInput  time.Time
@@ -333,6 +344,11 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 		done:         make(chan struct{}),
 		forgotten:    make(chan struct{}),
 	}
+	s.replayEnd, s.sizes = info.ReplayEnd, info.Sizes
+	// A holder from before it kept sizes says only the one the program has now.
+	if len(s.sizes) == 0 {
+		s.sizes = s.sizes.add(info.ReplayStart, clampSize(info.Rows, 24), clampSize(info.Cols, 80))
+	}
 	s.paste, s.pasteSeen, s.degraded = info.Paste, info.PasteSeen, append([]string(nil), info.Degraded...)
 	s.mailFile = mailBeside(socket)
 	s.inbox.changed, s.mailReady = s.saveMail, !adopted
@@ -457,6 +473,7 @@ func clampSize(value, fallback int) int {
 }
 
 func (s *ptySession) output(chunk []byte) {
+	s.stream.Lock()
 	s.mu.Lock()
 	offset := s.outputOffset
 	s.outputOffset += int64(len(chunk))
@@ -478,13 +495,16 @@ func (s *ptySession) output(chunk []byte) {
 	}
 	promptShown := promptBefore && !s.promptSeen.IsZero()
 	if over := len(s.scrollback) - scrollbackLimit; over > 0 {
-		s.scrollback = append([]byte(nil), s.scrollback[over:]...)
+		s.scrollback = append([]byte(nil), s.scrollback[cutPoint(s.scrollback, over):]...)
+		s.sizes = s.sizes.trim(s.outputOffset - int64(len(s.scrollback)))
 	}
 	clients := s.clientList()
 	pasteChanged := pasteBefore != s.paste
 	degradedChanged := degradedBefore != len(s.degraded)
 	s.mu.Unlock()
-	s.sendTo(clients, frame{Type: "output", Session: s.name, Data: chunk, Offset: offset})
+	lost := writeTo(clients, frame{Type: "output", Session: s.name, Data: chunk, Offset: offset})
+	s.stream.Unlock()
+	s.detachAll(lost)
 	if s.kind == kindTerminal {
 		return
 	}
@@ -749,31 +769,76 @@ func (s *ptySession) clientList() []*conn {
 }
 
 func (s *ptySession) sendTo(clients []*conn, message frame) {
+	s.detachAll(writeTo(clients, message))
+}
+
+// writeTo is the clients a frame did not reach. detach takes the size lock, so a
+// caller holding that or stream detaches them after letting go.
+func writeTo(clients []*conn, message frame) (lost []*conn) {
 	for _, c := range clients {
 		if err := c.write(message); err != nil {
-			s.detach(c)
+			lost = append(lost, c)
 		}
+	}
+	return lost
+}
+
+func (s *ptySession) detachAll(clients []*conn) {
+	for _, c := range clients {
+		s.detach(c)
 	}
 }
 
 // attach registers a client and replays the scrollback. From is a stream offset
 // a client already drew, so a reconnecting window gets only what it missed.
 func (s *ptySession) attach(c *conn, replay bool, from int64) {
+	s.stream.Lock()
 	s.mu.Lock()
 	s.clients[c] = true
-	var history []byte
-	var offset int64
+	var history []frame
 	if replay {
-		history, offset = replayFrom(s, from)
+		history = s.replayFrames(from)
 	}
 	s.mu.Unlock()
-	if len(history) > 0 {
-		s.sendTo([]*conn{c}, frame{Type: "output", Session: s.name, Data: history, Offset: offset})
+	var lost []*conn
+	for _, message := range history {
+		if lost = writeTo([]*conn{c}, message); lost != nil {
+			break
+		}
 	}
+	s.stream.Unlock()
+	s.detachAll(lost)
+}
+
+// replayFrames is the history after from, with a `size` ahead of each part drawn at
+// one, unless all of it was drawn at the size the program has now. Caller holds mu.
+func (s *ptySession) replayFrames(from int64) []frame {
+	history, offset := replayFrom(s, from)
+	if len(history) == 0 {
+		return nil
+	}
+	runs := s.sizes.split(history, offset)
+	var now sizeMark
+	if len(s.sizes) > 0 {
+		now = s.sizes[len(s.sizes)-1]
+	}
+	sized := len(runs) > 1 || runs[0].rows != now.Rows || runs[0].cols != now.Cols
+	var frames []frame
+	for _, run := range runs {
+		if sized {
+			frames = append(frames, frame{Type: "size", Session: s.name, Rows: run.rows, Cols: run.cols})
+		}
+		frames = append(frames, frame{Type: "output", Session: s.name, Data: run.data, Offset: run.offset})
+	}
+	// A size changed since the last byte, so nothing above says it.
+	if last := runs[len(runs)-1]; sized && (last.rows != now.Rows || last.cols != now.Cols) {
+		frames = append(frames, frame{Type: "size", Session: s.name, Rows: now.Rows, Cols: now.Cols})
+	}
+	return frames
 }
 
 // replayFrom is the scrollback after offset from, without terminal queries, and
-// the stream offset it ends at. Caller holds mu.
+// the stream offset it starts at. Caller holds mu.
 func replayFrom(s *ptySession, from int64) ([]byte, int64) {
 	held := s.scrollback
 	if start := s.outputOffset - int64(len(held)); from > start {
@@ -783,8 +848,7 @@ func replayFrom(s *ptySession, from int64) ([]byte, int64) {
 			held = held[from-start:]
 		}
 	}
-	history := withoutQueries(held)
-	return history, s.outputOffset - int64(len(history))
+	return withoutQueries(held), s.outputOffset - int64(len(held))
 }
 
 func (s *ptySession) detach(c *conn) {
