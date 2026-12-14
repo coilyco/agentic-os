@@ -58,6 +58,7 @@ type daemon struct {
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
+	widgets    widgetStore
 	timers     timerStore
 	dismissals dismissalStore
 	github     *githubBroker
@@ -208,6 +209,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		tokens:      map[string]*ptySession{},
 		composed:    map[string]*composedSend{},
 		asks:        map[string]*pendingAsk{},
+		widgets:     widgetStore{kick: make(chan struct{}, 1)},
 		seen:        map[string]map[string]string{},
 		retired:     map[string]time.Time{},
 		grants:      newGrantStore(),
@@ -313,6 +315,11 @@ type daemonOptions struct {
 	// LinkPreviews fetches cards for web addresses, never from LinkPreviewSkip (COI-4809).
 	LinkPreviews    bool
 	LinkPreviewSkip []string
+	// WidgetURLs lets the daemon fetch a url widget, and WidgetInventory is the
+	// mcporter.json an mcp widget reads, empty for none. widgetNet is a test's network.
+	WidgetURLs      bool
+	WidgetInventory string
+	widgetNet       previewNet
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -428,6 +435,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.pins.load(filepath.Join(filepath.Dir(d.ledgerDir), pinsFile)); err != nil {
 			logf("pins start empty: %v", err)
 		}
+		if err := d.widgets.load(filepath.Join(filepath.Dir(d.ledgerDir), widgetsFile)); err != nil {
+			logf("widgets start empty: %v", err)
+		}
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
 		}
@@ -470,6 +480,11 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	if options.LinkPreviews {
 		d.previews = newPreviewer(options.LinkPreviewSkip, previewNet{})
 	}
+	d.widgets.inventory = options.WidgetInventory
+	if options.WidgetURLs {
+		d.widgets.web = newPreviewer(nil, options.widgetNet)
+	}
+	go d.watchWidgets(contextDone, widgetTick)
 	d.placement = options.Placement
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.seatEnv = options.SeatEnv
@@ -549,7 +564,7 @@ func (d *daemon) watchIdle(listener net.Listener, idle time.Duration) {
 		quiet := idle > 0 && len(d.sessions) == 0 && len(d.terminals) == 0 && d.conns == 0 && time.Since(d.lastActive) > idle
 		d.mu.Unlock()
 		// A pending timer has nobody else to fire it.
-		quiet = quiet && d.timers.count() == 0
+		quiet = quiet && d.timers.count() == 0 && !d.widgets.scheduled()
 		if quiet {
 			d.logf("idle for %s with no session, exiting", idle)
 			_ = listener.Close()
@@ -712,7 +727,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -988,6 +1003,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.clearSession(cl, message)
 	case "drop":
 		return d.dropSession(cl, message)
+	case "widget_save", "widget_data", "widget_list", "widget_remove":
+		return d.widgetFrame(cl, message)
 	case "timer_add":
 		return d.addTimer(cl, message)
 	case "timer_list":
@@ -1109,6 +1126,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 		}
 		pins := d.pins.snapshot()
 		if err := cl.c.write(frame{Type: "pins", Pins: &pins}); err != nil {
+			return err
+		}
+		if err := d.replayWidgets(cl.c); err != nil {
 			return err
 		}
 		dismissals := d.dismissals.snapshot()
@@ -1393,6 +1413,7 @@ func (d *daemon) forget(s *ptySession) {
 	s.dropImages(d.imageRoot)
 	d.dropMedia(s)
 	d.endArtifacts(s)
+	d.endWidgets(s)
 	if d.finishShadow != nil && s.pid > 0 {
 		d.finishShadow(s.pid)
 	}
