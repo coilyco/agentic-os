@@ -128,6 +128,14 @@ def test_held_values_and_token_shapes_are_replaced(secrets: None) -> None:
     assert cleaned == {**response, "stdout": "a=<REDACTED> b=<REDACTED> c=<REDACTED>"}
 
 
+def test_a_linear_key_the_seat_does_not_hold_is_replaced_by_its_shape(secrets: None) -> None:
+    # A command can fetch one itself, so no variable of the seat's carries it.
+    keys = [f"lin_{kind}_" + "Q7r2" * 10 for kind in ("api", "oauth")]
+    response = {"stdout": " ".join(keys), "stderr": "", "interrupted": False, "isImage": False}
+
+    assert GUARD.redacted_response(response)["stdout"] == "<REDACTED> <REDACTED>"
+
+
 def test_output_with_no_secret_is_left_alone(secrets: None) -> None:
     response = {"stdout": "/etc/aterm/treehouse/secret is a path", "stderr": "", "interrupted": False}
 

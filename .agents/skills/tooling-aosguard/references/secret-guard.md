@@ -17,7 +17,7 @@ transcript (COI-4854, COI-4855). Two pieces guard the shell tool:
   `kubectl exec ... --` and heredocs fed to a shell.
 * **Redacted after running** - the value of any variable the seat holds whose name
   has `TOKEN`, `SECRET`, `PASSWORD`, `KEY`, `AUTHORIZATION` or `CREDENTIAL`, plus
-  GitHub, AWS, Anthropic and JWT token shapes.
+  GitHub, Linear, AWS, Anthropic and JWT token shapes.
 * **Use instead** - `[ -n "$NAME" ] && echo set`, `compgen -e` for names, and
   `printenv NAME` for a plain setting.
 * **`env | cut -d= -f1` is refused too**, on purpose. `cut` passes a line with no
@@ -39,6 +39,8 @@ replaces it at all (COI-4860). So both run shell calls through this script:
 * **Codex seats**, and **goose seats outside the pod**, where nothing sets
   `GOOSE_SHELL`.
 * **Tools other than the shell**, such as a file read of a token file.
+* **A value the command fetches itself**, from a file or SSM, unless it has one of
+  those shapes.
 * **Changed values** - encoded, split or reversed output matches nothing.
 * **Telemetry** of a successful call, which Claude's docs say captures output
   before the hook runs.

@@ -22,6 +22,7 @@ SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|KEY|AUTHORIZATION|CREDEN
 PLAIN_NAME = re.compile(r"^GIT_CONFIG_KEY_\d+$|KEYRING|TOKENS$|_(PATH|FILE|DIR|SOCK)$", re.I)
 TOKEN_SHAPES = re.compile(
     r"gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
+    r"|lin_(?:api|oauth)_[A-Za-z0-9]{32,}"
     r"|sk-ant-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
 )
 # `$X`, `${X}` and `${X:-y}` print the value. `${X:+y}` and `${#X}` do not.
