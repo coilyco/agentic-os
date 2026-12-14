@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/coilyco/agentic-os/aos/mcpscope"
 	"github.com/goccy/go-yaml"
 )
 
@@ -135,17 +136,13 @@ func selectMCPScope(servers map[string]mcpScopeServer, role, harness string) mcp
 	selection := mcpScopeSelection{Role: role, servers: map[string]mcpScopeServer{}}
 	for _, name := range mcpScopeNames(servers) {
 		server := servers[name]
-		tagged := false
-		for _, tag := range server.AOS.Roles {
-			tagged = tagged || tag == role
-		}
 		switch {
 		case !mcpOfferedTo(server.AOS.Harnesses, harness):
 			selection.Omitted = append(selection.Omitted, name)
 		case len(server.AOS.Roles) == 0:
 			selection.Selected = append(selection.Selected, name)
 			selection.servers[name] = server
-		case tagged:
+		case mcpscope.ForRole(server.AOS.Roles, role):
 			selection.Selected = append(selection.Selected, name)
 			selection.servers[name] = server
 			selection.Scoped++

@@ -45,6 +45,9 @@ export interface Host {
   machineKind?: MachineKind;
   /** The daemon's own listener, when it answered before Serve (COI-4031). Not stored. */
   dial?: string;
+  /** What it last listed while not attached, and whether that ask failed (COI-4933). */
+  seats?: Session[];
+  seatsFailed?: boolean;
   /** The daemon's weight for a seat started with no host, from its welcome. */
   placement?: number;
   /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */

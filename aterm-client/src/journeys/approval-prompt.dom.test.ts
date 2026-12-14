@@ -33,7 +33,7 @@ async function toThisMac(how: Parameters<typeof plugin>[0], pending: Parameters<
   pending.forEach((one) => bed.mock.openApproval(one));
   plugin(how);
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  await bed.pickHost();
   return until(() => screen.queryByRole("alertdialog"), "the approval prompt");
 }
 const status = (text: string | RegExp) => until(() => screen.queryAllByRole("status").find((each) => (typeof text === "string" ? each.textContent?.includes(text) : text.test(each.textContent ?? ""))), `a status reading ${text}`);
@@ -66,7 +66,7 @@ it("Deny is signed too, and Not now or Escape puts the prompt off without answer
 
   // A reload brings back what is pending, over the page, and Deny sends a signed no.
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  await bed.pickHost();
   const again = await until(() => screen.queryByRole("alertdialog"), "the pending approval after a reload");
   fireEvent.click(within(again).getByRole("button", { name: "Deny" }));
   await status("Denied. Nothing changed.");

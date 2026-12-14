@@ -41,7 +41,7 @@ A prompt, a reply and a peer message list the refs they name under their words, 
 
 Every entry with a time shows it as `4m ago`, redrawn every 10 seconds by one shared timer (`when.svelte.ts`, `When.svelte`). A hover gives the whole date and time. A tap on any time, which is how a phone asks, swaps them all to clock times and back. The keyboard has one stop, on the newest.
 
-A peer message the daemon marks `late` also carries an amber `Delivered 4h late`, read from `sent_at` and `at`. The daemon owns what counts as late (COI-4919), so the client never decides it. In clock form the mark reads `Late, sent 15:35`. A host that sends neither field gets no mark, and a message from the composer carries neither.
+A peer message, or one of Kai's composer sends (COI-4922), that the daemon marks `late` also carries an amber `Delivered 4h late`, read from `sent_at` and `at`. The daemon owns what counts as late (COI-4919), so the client never decides it. In clock form the mark reads `Late, sent 15:35`. A host that sends neither field gets no mark, and words typed into a terminal carry neither.
 
 ## A message just sent (COI-3690)
 

@@ -42,7 +42,7 @@ const status = (pattern: RegExp) => screen.queryAllByRole("status").find((each) 
 async function overview(device: "desktop" | "phone" = "desktop"): Promise<void> {
   bed = await startBed({ device, sessions: SESSIONS });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 }
 const closeOf = (name: string) => until(() => within(card(name) ?? document.body).queryByRole("button", { name: `Close ${name}` }), `Close on ${name}`);

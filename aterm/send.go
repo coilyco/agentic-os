@@ -180,6 +180,17 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "domain never fetched for a preview, its subdomains too",
 				Sources: cli.EnvVars(linkPreviewSkipEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "widget-urls",
+				Value:   true,
+				Usage:   "fetch url widgets from public https addresses. false fetches nothing",
+				Sources: cli.EnvVars(widgetURLsEnv),
+			},
+			&cli.StringFlag{
+				Name:    "widget-mcp-config",
+				Usage:   "mcporter.json that mcp widgets read, else ~/.mcporter/mcporter.json. off reads none",
+				Sources: cli.EnvVars(widgetInventoryEnv),
+			},
 			&cli.StringFlag{
 				Name:    "resume-window",
 				Value:   resumeUntilCloseWord,
@@ -282,6 +293,8 @@ func newDaemonCommand() *cli.Command {
 				DiscordFile:        connectorFile(cmd.String("discord-config"), "discord.json"),
 				LinkPreviews:       cmd.Bool("link-previews"),
 				LinkPreviewSkip:    cmd.StringSlice("link-preview-skip"),
+				WidgetURLs:         cmd.Bool("widget-urls"),
+				WidgetInventory:    widgetInventory(cmd.String("widget-mcp-config")),
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),

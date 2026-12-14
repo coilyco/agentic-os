@@ -23,7 +23,7 @@ it("with no host connected the section says so and offers the host list", async 
 it("opens from home, lists each role with its seat and pool, and Back returns", async () => {
   bed = await startBed();
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const seats = await home();
   fireEvent.click(within(seats).getByRole("button", { name: "Roles" }));
 
@@ -63,7 +63,7 @@ it.each(["desktop", "phone"] as const)("opens from a seat's menu, and picking a 
 it("the keyboard reaches Back and Enter closes the section", async () => {
   bed = await startBed();
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   fireEvent.click(within(await home()).getByRole("button", { name: "Roles" }));
   const open = await until(section, "the Roles section");
   const back = within(open).getByRole("button", { name: "Back" });
@@ -81,7 +81,7 @@ it("a phone's seat menu shows Roles and Settings on its first tap, and no Config
   const menu = await until(() => document.querySelector<HTMLElement>("#sidebar-menu"), "the seat menu");
   within(menu).getByRole("button", { name: "Roles" });
   within(menu).getByRole("button", { name: "Settings" });
-  within(menu).getByRole("tab", { name: /this Mac/ });
+  within(menu).getByRole("button", { name: "Start a seat" });
   expect(within(menu).queryByRole("button", { name: "Configuration" }), "the entry is named for what it holds (COI-3749)").toBeNull();
   expect(within(menu).queryByText("Hosts and settings")).toBeNull();
   fireEvent.click(within(menu).getByRole("button", { name: "Roles" }));

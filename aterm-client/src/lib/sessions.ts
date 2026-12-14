@@ -70,5 +70,6 @@ export function seatsText(running: number, limit?: number): string {
 /** Attached host: count the list the Running heading lists, not the connect probe. */
 export function hostRunning(host: Host, attachedHostId: string | null, sessions: readonly Session[]): number | null {
   if (host.status.kind !== "online") return null;
-  return host.id === attachedHostId ? splitSessions(sessions).running.length : host.status.sessionCount;
+  if (host.id === attachedHostId) return splitSessions(sessions).running.length;
+  return host.seats ? splitSessions(host.seats).running.length : host.status.sessionCount;
 }
