@@ -16,7 +16,7 @@ Every launch is a standalone container. The Ward route (`--warded`, `--agent-id`
 
 ## Standalone contract
 
-* Default image pulls each launch, custom images stay local, and standalone uses the native shadow: worktrees at `/workspace`, mapped CWD as workdir. HOME is copied to `/home/aos` from an allowlist, and composition hydrates the baked provider through `aos-substrate-cache`.
+* Default image (private, `docker login`) pulls each launch, custom images stay local, and standalone uses the native shadow: worktrees at `/workspace`, mapped CWD as workdir. HOME is copied to `/home/aos` from an allowlist, and composition hydrates the baked provider through `aos-substrate-cache`.
 * [Authentication](aos-auth.md) fails closed before Docker and projects file-backed or Keychain credentials read-only, auth env names crossing unrendered under `--auth=true`.
 * [Connectivity](aos-connectivity.md) keeps host networking, MCP, and tailnet behavior, and its kubeconfig projection mounts one source read-only.
 * Host HOME, AWS, Git, and Docker stay out, so credentials use auth projection only.

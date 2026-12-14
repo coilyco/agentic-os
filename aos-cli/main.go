@@ -14,7 +14,7 @@ import (
 var version = "dev"
 
 const (
-	defaultImage    = "forgejo.coilysiren.me/coilyco/agentic-os:release"
+	defaultImage    = "ghcr.io/coilyco/agentic-os:release"
 	defaultDelivery = "native-skills"
 )
 
