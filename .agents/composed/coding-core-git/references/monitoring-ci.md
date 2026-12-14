@@ -23,22 +23,20 @@ Green is at least one run, every run `completed`, and every conclusion
 something other than Actions posts does not appear here, and branch protection
 still enforces the required ones at merge time.
 
-## Poll until complete
+## Wait until complete
+
+Every seat spends one shared API quota, so polling your own way can fail everyone
+with a 403. Run one waiter for all the commits you are waiting on, from this
+skill's directory:
 
 ```bash
-for i in $(seq 1 40); do
-  VERDICT=$(gh run list --repo $OWNER/$REPO --commit $SHA --limit 100 \
-    --json status,conclusion --jq '
-      if length == 0 or any(.[]; .status != "completed") then "pending"
-      elif all(.[]; .conclusion == "success" or .conclusion == "skipped"
-                    or .conclusion == "neutral") then "green"
-      else "red" end')
-  echo "Check $i: $VERDICT"
-  case "$VERDICT" in green | red) break ;; esac
-  sleep 60
-done
+python3 scripts/wait-ci.py $OWNER/$REPO@$SHA [$OWNER/$OTHER@$SHA2 ...]
 ```
 
-Read a red run with `gh run view <run-id> --repo $OWNER/$REPO --log-failed`.
-`gh run view` and `gh run watch` also work, and their annotations 403 is the
-same token limit rather than a failure.
+It exits 0 green, 1 red, 2 still pending, 3 unreadable. If you write a loop
+anyway: 60 seconds or slower, one call per unfinished commit, and on a 403 or 429
+that names a rate limit, stop until `gh api rate_limit` shows it reset.
+
+Read a red run with `gh run view <run-id> --repo $OWNER/$REPO --log-failed`. Its
+annotations 403 is the token limit rather than a failure. `gh run watch` refreshes
+every 3 seconds unless you pass `--interval 60`.
