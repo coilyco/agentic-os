@@ -44,6 +44,9 @@ const (
 // A variable so a test need not wait it out.
 var linkWait = 10 * time.Second
 
+// linkCloseWait is how long a stopping daemon gives a connector to end its session.
+const linkCloseWait = 2 * time.Second
+
 var (
 	linearURLKey  = regexp.MustCompile(`/issue/([A-Za-z][A-Za-z0-9_]*-[0-9]+)(?:[/?#]|$)`)
 	linearBareKey = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*-[0-9]+$`)
@@ -385,7 +388,11 @@ func (s *linkSource) linear(ctx context.Context, key string, logf func(string, .
 		}
 		answer := linearIssue(result, reply, logf)
 		if reply.IsError {
-			return answer, linkMiss{said: replyText(reply)}
+			said := replyText(reply)
+			if answer.State != linkNotFound {
+				logf("links: %s refused %s: %s", s.config.Source, key, linkText(said, 200))
+			}
+			return answer, linkMiss{said: said}
 		}
 		return answer, linkMiss{}
 	}
@@ -489,7 +496,8 @@ func (s *linkSource) drop(up *upstream) {
 	defer s.mu.Unlock()
 	if s.up == up {
 		s.up = nil
-		up.close()
+		// Closing asks the connector to end the session and waits for it, with no limit.
+		go up.close()
 	}
 }
 
@@ -505,9 +513,14 @@ func (r *linkResolver) close() {
 	r.save()
 	for _, source := range r.sources {
 		source.mu.Lock()
-		if source.up != nil {
-			source.up.close()
+		if up := source.up; up != nil {
 			source.up = nil
+			closed := make(chan struct{})
+			go func() { up.close(); close(closed) }()
+			select {
+			case <-closed:
+			case <-time.After(linkCloseWait):
+			}
 		}
 		source.mu.Unlock()
 	}
