@@ -8,6 +8,7 @@ Everything unnamed is the ordinary git. Refusals are scoped to the verb, so `git
 
 * **`commit -n` and `--no-verify`**, including a `-n` inside a bundle (`-an`), after other flags, and an abbreviation such as `--no-verif`. A message or author value is skipped, so `-m "fix -n"` passes.
 * **`push` `-f`, any `--forc...` option** (`--force`, `--force-with-lease`, `--force-if-includes`), and a leading `+` on a refspec, which forces one ref with no flag.
+* **`push --mirror`**, a forced push of every ref, and the `remote.<name>.mirror` setting that implies it.
 * **`--no-verify` on `push`, `merge`, `rebase`, `am`, `cherry-pick`, `revert` and `pull`**, which skip their hooks. `--no-verify-signatures` is a different flag and passes.
 * **`core.hooksPath`** set by `git -c`, `--config-env`, a `GIT_CONFIG_*` environment variable, or a `git config` write. A read or an unset passes, so `pre-commit install` can ask. A test fixture that must ignore a developer's global hooks sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` in the child env instead, which names no `hooksPath` (COI-2932).
 * **An effective `core.hooksPath` outside the work tree**, on `commit`, `push`, `merge`, `rebase`, `am`, `cherry-pick`, `revert` and `pull`. The guard asks git (`config --type=path --get core.hooksPath`), so every source counts: `-c include.path=`, a `GIT_CONFIG_GLOBAL` file, a `GIT_CONFIG_COUNT` pair, a line appended to `.git/config` (COI-2730). A relative path or one inside the work tree passes, which is how husky works. If that ask fails or times out, the call passes.

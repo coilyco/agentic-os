@@ -189,6 +189,7 @@ RUN node --version && go version && dotnet --list-sdks && cargo --version && \
 # Last on purpose: every RUN above needs the real git, rm and mv. ENV reaches
 # every process started from the image, not only interactive shells.
 ENV PATH=/opt/agentic-os/shims:${PATH}
+ENV CLAUDE_ENV_FILE=/opt/agentic-os/shims/claude-env.sh
 RUN set -eux; \
     for t in git rm find mv; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
     scratch="$(mktemp -d)"; cd "${scratch}"; \

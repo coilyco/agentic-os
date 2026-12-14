@@ -40,3 +40,38 @@ func TestPrependNativeShimPathLeavesPathWithoutShims(t *testing.T) {
 		}
 	}
 }
+
+// Claude Code outranks PATH with a `find` shell function, so the launcher points
+// it at the env file the installer writes beside the guards.
+func TestPrependNativeShimPathSetsTheClaudeEnvFile(t *testing.T) {
+	home := t.TempDir()
+	shims := filepath.Join(home, ".local", "umbra", "shims")
+	if err := os.MkdirAll(shims, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	envFile := filepath.Join(shims, "claude-env.sh")
+	if err := os.WriteFile(envFile, []byte("unset -f find\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "/usr/bin:/bin")
+
+	t.Setenv("CLAUDE_ENV_FILE", "")
+	if err := prependNativeShimPath(home); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv("CLAUDE_ENV_FILE"); got != want {
+		t.Fatalf("CLAUDE_ENV_FILE = %q, want %q", got, want)
+	}
+
+	t.Setenv("CLAUDE_ENV_FILE", "/operator/own.sh")
+	if err := prependNativeShimPath(home); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv("CLAUDE_ENV_FILE"); got != "/operator/own.sh" {
+		t.Fatalf("CLAUDE_ENV_FILE = %q, want the operator's value kept", got)
+	}
+}
