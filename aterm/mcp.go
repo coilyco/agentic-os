@@ -534,6 +534,9 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"`await treehouse.store.list()` for `{key: value}`, `treehouse.store.onChange(cb)` for changes from another " +
 			"device or from you, and `treehouse.page` for `{id, title}`. A refused write rejects with its reason. When the " +
 			"owner answers, you get one read_messages line per page naming the changed keys, then call read_page_store. " +
+			"The client puts a free-text reply box under every hosted page, so add none of your own. What the owner " +
+			"sends there is typed to you as `[from the owner, on page \"title\"] text` and kept in the store under " +
+			"`treehouse.reply.` keys. " +
 			"Pass `page` to replace a page in place and keep its store. A file holding a session token is refused.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input hostPageInput) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.hostPage(input.Title, input.Source, input.Page, input.Waiting, input.Standing)
@@ -547,7 +550,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "read_page_store",
 		Description: "Read a hosted page's answer store: its rev, and entries of {key, value, rev, updated_at, by}, where " +
 			"by is person or seat. With since_rev, only entries changed after it, deletions as a null value. `full` is " +
-			"true when the entries are the whole store. Only the seat that hosted the page reads it.",
+			"true when the entries are the whole store. Keys under `treehouse.reply.` are what the owner typed in the " +
+			"reply box. Only the seat that hosted the page reads it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input readPageStoreInput) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.pageStore(frame{Type: "page_store_read", PageID: input.Page, SinceRev: input.SinceRev})
 		if err != nil {

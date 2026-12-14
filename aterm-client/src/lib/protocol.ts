@@ -459,6 +459,8 @@ export interface HostConnection {
   readonly feedback?: FeedbackChannel;
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
+  /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
+  readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
   retry?(): void;

@@ -277,7 +277,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     broadcast({ type: "page_store_changed", artifact_id: page, rev: store.rev, entries: [entry] });
     return entry;
   };
-  const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store"] : [])];
+  const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : [])];
   const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
@@ -403,6 +403,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (!artifactFrames.has(page)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "no such page", reason: "no_artifact" });
           const entry = storePut(page, String(frame.key), frame.value, "person");
           send(socket, { type: "page_stored", id: frame.id, artifact_id: page, rev: entry.rev });
+          return;
+        }
+        case "page_reply": {
+          const page = String(frame.artifact_id);
+          if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "unlock this device before it replies to a page", reason: "locked" });
+          if (!artifactFrames.has(page)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "no such page", reason: "no_artifact" });
+          const entry = storePut(page, `treehouse.reply.${storeFor(page).rev + 1}`, String(frame.body), "person");
+          send(socket, { type: "page_replied", id: frame.id, artifact_id: page, rev: entry.rev, delivered: 1 });
           return;
         }
         case "device_enroll_begin": {

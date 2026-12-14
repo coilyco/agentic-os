@@ -370,6 +370,9 @@ func (d *daemon) pageStorePut(cl *client, message frame) error {
 		}
 		return err
 	}
+	if strings.HasPrefix(message.Key, replyKeyPrefix) {
+		return withReason(reasonBadKey, fmt.Errorf("keys under %s are written by the reply box only", replyKeyPrefix))
+	}
 	rev, err := d.storeWrite(message.ArtifactID, message.Key, message.Value, message.IfRev, byPerson, nil)
 	if err != nil {
 		return err
@@ -397,7 +400,8 @@ func (d *daemon) storeWrite(id, key string, value json.RawMessage, ifRev *int64,
 	d.persistStore(id, store)
 	entry.StoreRev = store.Rev
 	d.apps.emit(frame{Type: "page_store_changed", ArtifactID: id, Rev: store.Rev, Entries: []storeEntry{written}})
-	if by == byPerson {
+	// A reply is typed into the seat itself, so it earns no second notice.
+	if by == byPerson && !strings.HasPrefix(key, replyKeyPrefix) {
 		d.scheduleNoticeLocked(entry, store, key)
 	}
 	return store.Rev, nil

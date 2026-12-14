@@ -299,6 +299,8 @@ interface Frame {
   entries?: unknown;
   full?: boolean;
   retry_after?: number;
+  /** A page_replied's: 1 when a live seat was typed to. */
+  delivered?: number;
   waiting?: boolean;
   seat_ended?: boolean;
   tool_result?: ToolResult;
@@ -356,6 +358,8 @@ const IMAGE_UPLOAD_FEATURE = "image-upload";
 const IMAGE_THUMB_FEATURE = "image-thumb";
 /** `welcome.features` names this on a durable host that keeps page stores (COI-3759). */
 export const PAGE_STORE_FEATURE = "page-store";
+/** And this when it takes a `page_reply`, the reply box on a hosted page (COI-4786). */
+const PAGE_REPLY_FEATURE = "page-reply";
 
 const STORE_WORDS: Record<string, string> = {
   locked: "This device is locked, so the answer was not saved. Unlock it, then answer again.",
@@ -1144,6 +1148,14 @@ export class DaemonHost implements HostConnection {
     return this.features.has(PAGE_STORE_FEATURE) ? this.pageStoreChannel : undefined;
   }
 
+  get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
+    if (!this.features.has(PAGE_REPLY_FEATURE)) return undefined;
+    return async (artifactId, text) => {
+      const frame = await this.storeExchange({ type: "page_reply", artifact_id: artifactId, body: text });
+      return { delivered: (frame.delivered ?? 0) > 0 };
+    };
+  }
+
   // A request sent with the socket down would never be answered, so it is refused here.
   private pageStoreChannel: PageStoreChannel = {
     read: async (artifactId, sinceRev) => {
@@ -1635,6 +1647,7 @@ export class DaemonHost implements HostConnection {
       case "device_enroll_challenge":
       case "page_store":
       case "page_stored":
+      case "page_replied":
       case "device_enrolled":
       case "device_assert_challenge":
       case "device_asserted":

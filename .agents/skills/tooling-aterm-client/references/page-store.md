@@ -26,6 +26,15 @@ A seat on a durable host can host a page on its own daemon, with a small store t
 * **A deletion is `value: null`.** It is kept as a tombstone, so a read with `since_rev` reports it. A read without `since_rev` leaves tombstones out and sets `full`. Past 256 tombstones the oldest are dropped, and a `since_rev` below the newest one dropped gets the whole store with `full` set.
 * **`if_rev` is the key's own rev** that the writer last saw, and 0 means the key must not exist yet.
 
+## The reply box
+
+Every hosted page has a free-text box under it, which the page's author does not add (COI-4786). It is the client's own, outside the frame, so the page needs no form and nothing it runs can type there or send.
+
+* **`page_reply`** `{id, artifact_id, body}` answers `page_replied` `{id, artifact_id, rev, delivered}`, behind the welcome feature `page-reply`. It takes the same unlock as `page_store_put`, and a process inside a session is refused.
+* **The seat is typed to** `[from the owner, on page "<title>"] <text>`, queued like a peer message. These are the owner's own words. No seat can produce that stamp, since a peer's sender has a role slug there and a body's `[from ` is escaped.
+* **The reply is kept** in the store as `treehouse.reply.<ms>-<id>`, `by: "person"`, with no second notice. A `page_store_put` under `treehouse.reply.` is refused `bad_key`, so a page script cannot leave words as the owner.
+* **A seat that has ended** is not typed to. `delivered` is 0 and the reply stays with the page.
+
 ## Refusals
 
 A refused put is an `error` that echoes `id` and `artifact_id`, so the bridge rejects the right promise.
