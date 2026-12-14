@@ -575,7 +575,7 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 	case meshSend:
 		return d.meshDeliver(link, message), true
 	case meshList:
-		return frame{Remote: d.meshSeats("")}, true
+		return frame{Remote: d.meshSeats(""), Placement: d.placementPointer()}, true
 	case meshStatus:
 		return d.meshRead(message), true
 	case meshEvent:
