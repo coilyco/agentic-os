@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -177,5 +178,40 @@ func TestSeedNativeClaudeTrustCreatesStandaloneSessionConfig(t *testing.T) {
 	}
 	if _, ok := readTestClaudeConfig(t, hostConfig)["projects"]; ok {
 		t.Fatal("standalone trust leaked into the host config")
+	}
+}
+
+// A token login gets onboarding answered, and no token changes nothing (COI-4758).
+func TestSeedNativeClaudeTokenOnboarding(t *testing.T) {
+	home := t.TempDir()
+	host := filepath.Join(home, ".claude.json")
+	link := filepath.Join(home, "session.json")
+	if err := os.WriteFile(host, []byte(`{"theme":"kept"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(host, link); err != nil {
+		t.Fatal(err)
+	}
+	read := func() string {
+		raw, err := os.ReadFile(host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+	if err := seedNativeClaudeTokenOnboarding(link); err != nil || strings.Contains(read(), "hasCompletedOnboarding") {
+		t.Fatalf("seeded without a token: %v %s", err, read())
+	}
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "fixture")
+	if err := seedNativeClaudeTokenOnboarding(link); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); !strings.Contains(got, `"hasCompletedOnboarding": true`) || !strings.Contains(got, `"theme": "kept"`) {
+		t.Fatalf("host config %s", got)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the link was replaced: %v", err)
 	}
 }

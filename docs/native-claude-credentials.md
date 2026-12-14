@@ -54,7 +54,8 @@ The host file itself is still seeded at launch from the bare Keychain item when
 it cannot carry a launch, never over a usable one (`#7234`, `#7258`): usable
 means a token to present, unlapsed or backed by a live refresh token, and `aos
 _native-shadow --credential` calls a stamped file with neither token **hollow**.
-Container launches under `--auth` read that file.
+Container launches under `--auth` read that file. A role launch with
+`CLAUDE_CODE_OAUTH_TOKEN` set also marks onboarding complete, never the bypass warning (COI-4758).
 
 ## Reaping older sessions
 

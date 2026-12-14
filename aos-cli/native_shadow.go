@@ -1938,6 +1938,10 @@ func createNativeSession(
 				runtime.Progress.Note("seeded %s from the keychain",
 					canonicalClaudeCredentialPath(runtime.Home))
 			}
+			// The host config, so the staged home links it, repositories or none.
+			if err := seedNativeClaudeTokenOnboarding(nativeClaudeConfigPath(runtime.Home)); err != nil {
+				fmt.Fprintf(runtime.Stderr, "aos: Claude onboarding not seeded: %v\n", err)
+			}
 		}
 		sessionHome = filepath.Join(sessionRoot, "home")
 		stage := runtime.Progress.Step("stage session home")

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -178,6 +179,15 @@ func ensureNativeClaudeTrust(configPath string, projects []string, external bool
 		result.Clean = !repaired
 	}
 	return result, nil
+}
+
+// seedNativeClaudeTokenOnboarding answers the first-run screens when a token is the
+// login, as on a headless host where nobody can. Bypass acceptance stays unseeded.
+func seedNativeClaudeTokenOnboarding(configPath string) error {
+	if strings.TrimSpace(os.Getenv("CLAUDE_CODE_OAUTH_TOKEN")) == "" {
+		return nil
+	}
+	return setNativeClaudeFlag(configPath, "hasCompletedOnboarding")
 }
 
 // setNativeClaudeFlag sets one top-level boolean in a Claude JSON file and
