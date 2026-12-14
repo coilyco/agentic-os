@@ -2,12 +2,14 @@
   import { onMount, tick } from "svelte";
   import WidgetTile from "./WidgetTile.svelte";
   import { app, removeWidget } from "../lib/app.svelte";
+  import { homeScreen, pinToHome } from "../lib/home-widgets";
   import { decodeWidgets } from "../lib/widgets";
 
   // The pinned tiles. With no widgets there is no section at all.
   let now = $state(Date.now());
   let heading = $state<HTMLElement>();
   const widgets = $derived(app.widgets);
+  const onHome = homeScreen() !== null;
 
   const from = (session: string) => app.sessions.find((each) => each.id === session)?.identity ?? session;
 
@@ -34,7 +36,7 @@
     <h2 id="overview-widgets" tabindex="-1" bind:this={heading}>Widgets <span class="n">{widgets.length}</span></h2>
     <div class="grid">
       {#each widgets as widget (widget.id)}
-        <WidgetTile {widget} {now} from={from(widget.session)} onremove={() => remove(widget.id)} />
+        <WidgetTile {widget} {now} from={from(widget.session)} onremove={() => remove(widget.id)} onpin={onHome ? () => pinToHome(app.attachedHostId ?? "", widget.id) : undefined} />
       {/each}
     </div>
   </section>

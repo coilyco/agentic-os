@@ -1,5 +1,6 @@
 // The mock host: scripted sessions shaped like aterm.daemon.v1, for working on
 // the surface with no daemon running. Nothing here reaches a real PTY.
+import { SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import rosterJson from "./fixtures/roster.json";
 import { envelope } from "./messages";
 import { FEEDBACK_TEXT_MAX, feedbackRefusal } from "./feedback";
@@ -106,6 +107,16 @@ const PEER_TURN: TranscriptItem[] = [
   { id: "b2", kind: "prompt", text: "<bash-stdout>PROJECT_ID  NAME      PROJECT_NUMBER\ncoilyco     coilyco   746076889816\ndefault-1   Default   499196345540\nthird       Third     1\nfourth      Fourth    2</bash-stdout><bash-stderr>Listed 4 items.</bash-stderr>" },
 ];
 
+const MOCK_REPOS: Record<string, Record<string, string>> = {
+  "acme/widgets-with-a-long-repository-name": {
+    "AGENTS.md": "---\nward:\n  workflow: pull-request-and-merge\n---\n# Agent instructions\n\nRoute every command through the `justfile`.\n\n* Commit to a task branch.\n* See https://example.com/a/very/long/address/that/has/to/wrap/on/a/phone\n\n```\njust aterm-client-check --and-a-flag-long-enough-to-scroll-sideways\n```",
+    "README.md": "# Widgets",
+    "docs/a-rather-long-document-name-that-wraps.md": "# A document",
+    "docs/build.md": "# Building",
+  },
+  "acme/gadgets": { "AGENTS.md": "# Gadgets" },
+};
+
 export class MockHost implements HostConnection {
   readonly canLaunch = true;
   readonly readsHarness = true;
@@ -139,6 +150,19 @@ export class MockHost implements HostConnection {
         },
       }
     : undefined;
+  // A seat with two checkouts, so the list and the reader both draw.
+  readonly seatFiles: SeatFileChannel = {
+    list: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return Object.entries(MOCK_REPOS).map(([repo, files]) => ({ repo, branch: "main", files: Object.entries(files).map(([path, text]) => ({ path, size: text.length })) }));
+    },
+    read: async (_sessionId, repo, path) => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const text = MOCK_REPOS[repo]?.[path];
+      if (text === undefined) throw new SeatFileRefused("no_file");
+      return { repo, branch: "main", path, text, updatedAt: Date.now() - 240_000, redacted: false };
+    },
+  };
   readonly terminals?: TerminalChannel;
   readonly transcripts?: TranscriptChannel = mockTranscriptOn()
     ? {

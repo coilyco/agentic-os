@@ -1,6 +1,6 @@
 ---
 name: tooling-issue-triage
-description: Ground-level issue triage as one loop - scope and count the pool, tier it on three axes, host a triage-board page for breadth, drain the blocking forks through batched ask_choice rounds, write answers back, then decompose what survives into tracer-bullet slices. Triggers - triage, prioritize, backlog burn-down, priority/P0-P3, autonomy, role labels, consult queue, ask the human, triage board, decompose, make tickets, issue counts.
+description: Ground-level issue triage as one loop - scope and count the pool, tier it on three axes, host a triage-board page for breadth, drain the blocking forks through batched ask_choice rounds, write answers back, then decompose what survives into tracer-bullet slices. Triggers - triage, prioritize, backlog burn-down, priority P0-P3, autonomy, role labels, consult queue, ask the human, triage board, decompose, make tickets, issue counts.
 ---
 
 # Issue triage
@@ -53,8 +53,8 @@ way yourself is theatre, and it costs a round you do not get back.
    each carrying its exact N. The thread is where a design fork gets named and
    where a seat releases a claim, so a pass over titles and bodies alone
    over-promotes badly.
-3. **Classify on three axes.** `priority/*` for urgency, `autonomy/*` for the
-   agent-autonomy ceiling, `role/*` for whose queue it is. Plus readiness, which
+3. **Classify on three axes.** Priority for urgency, `autonomy` for the
+   agent-autonomy ceiling, `role:<slug>` for whose queue it is. Plus readiness, which
    is not a label group. See [label-taxonomy](references/label-taxonomy.md),
    [target-shape](references/target-shape.md),
    [assignment-method](references/assignment-method.md),
@@ -81,8 +81,8 @@ Four rules, each earned against a real pass.
   board covering eleven days of filing is readable, and one covering 1104 open
   issues is not.
 - **Audit the label before answering the question.** On a sampled director
-  bucket, 4 of 7 issues carrying `autonomy/async-consult` were not consults at
-  all: two were read-and-report tasks that belonged on `autonomy/headless`, one
+  bucket, 4 of 7 issues carrying `async-consult` were not consults at
+  all: two were read-and-report tasks that belonged on `headless`, one
   was a settled record, one was blocked behind agent prep that had not run. The
   queue never burned down because most of it was never waiting on a human.
   **Reclassifying is a higher-value move than answering, so make it the first
@@ -96,9 +96,9 @@ Four rules, each earned against a real pass.
 
 ## Pruning
 
-**Keep it or close it. There is no soft-prune tier**, since `priority/P4` was
+**Keep it or close it. There is no soft-prune tier**, since `P4` was
 deleted on 2026-09-01 for never behaving like the icebox it was named for. Keep
-is the safe default and `priority/P3` is where unsure lands. Closing is the
+is the safe default and `P3` is where unsure lands. Closing is the
 prune, and reopen is its exact inverse, so it is not the hard call it sounds
 like. See [pruning-and-api](references/pruning-and-api.md).
 

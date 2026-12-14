@@ -2,9 +2,9 @@
 
 ## Pruning - demote, merge, or close
 
-**There is no soft-prune tier. Keep it or close it.** `priority/P4` existed to be the icebox and was deleted on 2026-09-01 because it never behaved like one (see [label-taxonomy](label-taxonomy.md)). Nothing replaced it, deliberately.
+**There is no soft-prune tier. Keep it or close it.** `P4` existed to be the icebox and was deleted on 2026-09-01 because it never behaved like one (see [label-taxonomy](label-taxonomy.md)). Nothing replaced it, deliberately.
 
-- **Keep** anything concrete, a bug, infra/security/ops, committed-direction, OR anything uncertain - at its earned tier. Keep is the safe default, and `priority/P3` is where unsure lands.
+- **Keep** anything concrete, a bug, infra/security/ops, committed-direction, OR anything uncertain - at its earned tier. Keep is the safe default, and `P3` is where unsure lands.
 - **Merge** near-duplicates into the lowest-numbered canonical (comment "merged into #N", then close the losers).
 - **Close** the genuinely dead - superseded, abandoned, or one-line stubs with no value.
 

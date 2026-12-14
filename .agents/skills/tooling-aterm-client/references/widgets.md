@@ -1,6 +1,6 @@
 # Seat widgets
 
-The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes and draws it from `aterm-client/src/lib/widgets.ts`, and the daemon keeps it (COI-4939). Android is COI-4940. The design and the reasons are on COI-4938.
+The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes and draws it from `aterm-client/src/lib/widgets.ts`, and the daemon keeps it (COI-4939). Android draws them on the home screen (COI-4940). The design and the reasons are on COI-4938.
 
 ## Format: `treehouse.widget.v1`
 
@@ -53,6 +53,7 @@ To see every tile state without a daemon, run the dev server with `?widgets=fixt
 `widgets.json` sits beside `pins.json`, at most 16 a host, and a widget outlives its seat.
 
 * **Seat verbs** - `treehouse widget save|data|list|remove`, or MCP `save_widget`, `set_widget_data`, `list_widgets`, `remove_widget`.
+* **GET /widgets** answers the `widgets` frame as JSON, for a device with no socket. Every listener admits it as it admits the socket, with no unlock and no CORS header.
 * **Ownership** - the seat that last wrote it, while live. After that any seat may, and the writer takes it over.
 * **Frames** - welcome feature `widgets`. `widgets` follows a `subscribe` to `sessions`, empty included, and every change. A client sends `widget_remove` with `id` and `widget_id`, under the typing guard.
 * **Caps** - definition 8 KiB, data one JSON object of 64 KiB, 200 characters a string. A live session token in either is refused.
@@ -69,3 +70,17 @@ The daemon runs no seat-written command. It reads two sources itself:
 * It is per server. A seat's per-tool permission rules are not applied to the daemon's call.
 * The promise of no writes rests on `readOnlyHint` being honest, so `list` and the daemon log name each server and tool.
 * A server whose headers hold a `${VAR}` fails: the daemon never expands its own environment into one.
+* The `list_widgets` filter is not a boundary. A seat runs as the daemon's user, so it can subscribe to the socket or read `widgets.json`. The scope that holds is what the daemon fetches.
+
+## Android home screen
+
+`aterm-android/plugins/tauri-plugin-homewidgets` draws them with `AppWidgetProvider` and `RemoteViews`. **A home-screen widget only changes while Treehouse is open.** Reading the daemon with the app closed is the rest of COI-4940.
+
+The page words each tile (`aterm-client/src/lib/home-widgets.ts`), so Kotlin only lays it out. Its status line always carries the date, since it is read on later days.
+
+* **sync** - `plugin:homewidgets|sync` `{host, tiles}`, on every `widgets` set. `tiles` is JSON text of `[{id, title, blocks, status, warn, link}]`. It replaces that host's copy and no other.
+* **pin** - `plugin:homewidgets|pin` `{host, id}` answers `{asked}`. The tile's **Add to home screen** button calls it, and Android asks the person to confirm.
+* **Picker** - dragging the Treehouse widget out of Android's picker opens a list of the copies. With none, it says to ask a seat and open Treehouse once.
+* A tap opens the widget's https link, else Treehouse. A widget the daemon no longer holds says it was removed.
+
+No CI job runs Kotlin tests. The `apk` job compiles it, and the emulator job's journey W saves a widget as its stub seat, adds it from the tile and reads it off the home screen. It does not drive the system picker.

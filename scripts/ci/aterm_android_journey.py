@@ -351,9 +351,9 @@ class Journey:
         assert page
         if "Nothing left to carry up" in page.text():
             raise Fail(f"the sheet took nothing from {uri}. page text: {page.text()[:500]!r}")
-        page.js("(()=>{const t=document.querySelector('[role=dialog] textarea,[role=dialog] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
+        page.js("(()=>{const t=document.querySelector('dialog[open] textarea,dialog[open] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
         if "Pick a seat" in page.text():
-            page.tap("()=>document.querySelector('[role=dialog] input[type=radio]')")
+            page.tap("()=>document.querySelector('dialog[open] input[type=radio]')")
         page.tap(by_text("Send to ", "button"))
         self.shot(f"sheet-sent-{name}")
         self.daemon_got_the_bytes(name)
@@ -495,6 +495,59 @@ class Journey:
             raise Fail("nothing reached the seat and the page said nothing")
         print(f"journey {mode}: the picked image reached the seat")
 
+    def seat_widget(self, count: int) -> None:
+        done = subprocess.run([sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "widget", self.args.socket, self.args.seat, self.args.seat_log, str(count)], capture_output=True, text=True, check=False)
+        print(done.stdout + done.stderr, end="")
+        if done.returncode != 0:
+            raise Fail(f"the seat could not keep its widget: {done.stderr.strip()}")
+
+    def home_shows(self, words: str, wait: float) -> None:
+        """Wait for the launcher to draw words, which only a placed widget puts there."""
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            if f'text="{words}"' in self.ui_xml():
+                return
+            time.sleep(1)
+        raise Fail(f"the home screen never showed {words!r}, ui.xml has what it did show")
+
+    def widget_reaches_the_app(self) -> None:
+        page = self.page
+        assert page
+        self.seat_widget(3)
+        # Back goes up one level, from the open seat to the overview.
+        for _ in range(3):
+            if page.js("!!document.querySelector('section.widgets article')?.getClientRects().length"):
+                break
+            adb("shell", "input", "keyevent", "4")
+            time.sleep(1)
+        page.wait_text("CI pull requests")
+
+    def widget_pins_to_home(self) -> None:
+        page = self.page
+        assert page
+        page.js("document.querySelector('section.widgets').scrollIntoView()")
+        page.tap(by_text("Add to home screen", "button"))
+        # The launcher words its confirmation "Add", or starts it with that.
+        if not self.tap_node(lambda n: n.get("class", "").endswith("Button") and n.get("text", "").lower().startswith("add"), 20):
+            raise Fail("Android showed no confirmation, ui.xml has what it did show")
+        time.sleep(2)
+        adb("shell", "input", "keyevent", "3")
+        self.home_shows("CI pull requests", 20)
+        self.home_shows("2 of 3", 5)
+
+    def widget_takes_new_data(self) -> None:
+        """An observation: whether the app in the background still hands new data over."""
+        self.seat_widget(7)
+        try:
+            self.home_shows("2 of 7", 30)
+            print("journey W: the home screen took new data with the app in the background")
+        except Fail:
+            print("::warning::journey W: no new data with the app in the background, reopening it")
+            adb("shell", "am", "start", "-n", f"{APP}/.MainActivity")
+            time.sleep(5)
+            adb("shell", "input", "keyevent", "3")
+            self.home_shows("2 of 7", 20)
+
     def journey_c_daemon_down(self) -> None:
         """Evidence only: the failure copy is the client's to specify (COI-3485)."""
         page = self.page
@@ -549,6 +602,15 @@ class Journey:
                 # COI-3580's evidence is in picker-<mode>-*.txt, so this only warns.
                 print(f"::warning::journey picker {mode} failed, see picker-{mode}-*.txt (COI-3580)")
                 self.recover()
+        try:
+            self.step("widget-reaches-the-app", self.widget_reaches_the_app)
+            self.step("widget-pins-to-home", self.widget_pins_to_home)
+            self.step("widget-takes-new-data", self.widget_takes_new_data)
+            print("journey W: passed")
+        except SystemExit:
+            # Only warns: the launcher's dialog is new ground. Screenshots are kept.
+            print("::warning::journey W failed, see its FAILED screenshot (COI-4940)")
+        self.recover()
         self.step("journey-c-daemon-down", self.journey_c_daemon_down)
         self.evidence()
 

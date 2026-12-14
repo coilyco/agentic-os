@@ -746,9 +746,9 @@ func listLive() ([]sessionView, []string, error) {
 	return reply.Sessions, c.features, nil
 }
 
-// askChoice puts a question to whoever is at a client and waits for the pick.
-// Both front doors take it, the CLI and the MCP tool.
-func askChoice(ask choiceAsk) (choiceAnswer, error) {
+// askChoice puts a call's questions to whoever is at a client and waits for the
+// picks, or for the daemon to say they are still waiting. Both front doors take it.
+func askChoice(ctx context.Context, asks []choiceAsk) (choiceAnswer, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
@@ -759,11 +759,21 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 		return choiceAnswer{}, withExit(exitMissing, err)
 	}
 	defer c.Close()
-	if ask.Relay && !slices.Contains(c.features, askRelayFeature) {
+	// A call the harness gave up on hangs up, so the daemon types the answer in later.
+	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
+	defer stop()
+	if asks[0].Relay && !slices.Contains(c.features, askRelayFeature) {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
 			"this treehouse daemon predates send_user_question, so the director would get no button to your question. Use ask_choice, or restart the daemon on a newer treehouse"))
 	}
-	reply, err := c.request(frame{Type: "ask", Token: token, Ask: &ask})
+	message := frame{Type: "ask", Token: token, Ask: &asks[0]}
+	if len(asks) > 1 {
+		if !slices.Contains(c.features, askPendingFeature) {
+			return askOneByOne(ctx, asks)
+		}
+		message.Ask, message.Asks = nil, asks
+	}
+	reply, err := c.request(message)
 	if err != nil {
 		if reply.Code != 0 {
 			return choiceAnswer{}, withExit(reply.Code, err)
@@ -776,20 +786,69 @@ func askChoice(ask choiceAsk) (choiceAnswer, error) {
 	return *reply.Answer, nil
 }
 
+// askOneByOne asks a daemon that predates `asks`, which a new binary meets until
+// the daemon restarts.
+func askOneByOne(ctx context.Context, asks []choiceAsk) (choiceAnswer, error) {
+	var answered []askedAnswer
+	for _, one := range asks {
+		answer, err := askChoice(ctx, []choiceAsk{one})
+		if err != nil || answer.State != "answered" {
+			answer.Answers = answered
+			return answer, err
+		}
+		answered = append(answered, askedAnswer{Question: one.Question, Header: one.Header,
+			Picks: answer.Picks, Labels: answer.Labels, Text: answer.Text, ShownOn: answer.CardSeat})
+	}
+	return choiceAnswer{State: "answered", Answers: answered}, nil
+}
+
+// withdrawAsk takes back this seat's pending questions, the named one or all.
+func withdrawAsk(id string) (string, error) {
+	c, err := dialDaemon(false)
+	if err != nil {
+		return "", withExit(exitMissing, err)
+	}
+	defer c.Close()
+	if !slices.Contains(c.features, askPendingFeature) {
+		return "", withExit(exitUsage, fmt.Errorf("this treehouse daemon predates withdraw_question, so restart it on a newer treehouse"))
+	}
+	reply, err := c.request(frame{Type: "withdraw_ask", Token: strings.TrimSpace(os.Getenv(sessionTokenEnv)), AskID: id})
+	if err != nil {
+		if reply.Code != 0 {
+			return "", withExit(reply.Code, err)
+		}
+		return "", err
+	}
+	return reply.Text, nil
+}
+
 func newAskCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "ask",
 		Usage:     "put a multiple-choice question to the operator's client and print the pick",
 		ArgsUsage: "<question> <option[::description]>...",
 		Description: "The daemon stamps the asking seat from this session's token and shows the\n" +
-			"question on every attached client. It exits 1 when the ask is cancelled or times out.",
+			"question on every attached client. It exits 1 when the ask is dismissed, or is\n" +
+			"still waiting, in which case the answer is later typed into the session.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "header", Usage: "a short label above the question"},
-			&cli.BoolFlag{Name: "other", Usage: "allow a free-text answer"},
+			&cli.BoolFlag{Name: "other", Value: true, Usage: "allow a free-text answer, on unless --other=false"},
 			&cli.BoolFlag{Name: "multi", Usage: "allow more than one pick"},
 			&cli.BoolFlag{Name: "json", Usage: "print the answer as JSON"},
+			&cli.StringFlag{Name: "withdraw", Usage: "take back a waiting question by its id, or `all`, instead of asking"},
 		},
-		Action: func(_ context.Context, cmd *cli.Command) error {
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			writer := cmd.Root().Writer
+			if id := cmd.String("withdraw"); id != "" {
+				if id == "all" {
+					id = ""
+				}
+				done, err := withdrawAsk(id)
+				if err == nil {
+					fmt.Fprintln(writer, done)
+				}
+				return err
+			}
 			args := cmd.Args().Slice()
 			if len(args) < 1 {
 				return withExit(exitUsage, fmt.Errorf("treehouse ask needs a question"))
@@ -799,11 +858,10 @@ func newAskCommand() *cli.Command {
 				label, description, _ := strings.Cut(raw, "::")
 				ask.Options = append(ask.Options, choiceOption{Label: label, Description: description})
 			}
-			answer, err := askChoice(ask)
+			answer, err := askChoice(ctx, []choiceAsk{ask})
 			if err != nil {
 				return err
 			}
-			writer := cmd.Root().Writer
 			if cmd.Bool("json") {
 				encoded, _ := json.MarshalIndent(answer, "", "  ")
 				fmt.Fprintf(writer, "%s\n", encoded)

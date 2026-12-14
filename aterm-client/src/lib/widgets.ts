@@ -183,17 +183,17 @@ export function drawWidget(widget: Widget): DrawnBlock[] {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** `14:05` today, `Dec 12 14:05` on any other day, in the device's own time. */
-function stamp(time: number, now: number): string {
+function stamp(time: number, now: number, dated: boolean): string {
   const then = new Date(time);
   const clock = `${String(then.getHours()).padStart(2, "0")}:${String(then.getMinutes()).padStart(2, "0")}`;
-  return then.toDateString() === new Date(now).toDateString() ? clock : `${MONTHS[then.getMonth()]} ${then.getDate()} ${clock}`;
+  return !dated && then.toDateString() === new Date(now).toDateString() ? clock : `${MONTHS[then.getMonth()]} ${then.getDate()} ${clock}`;
 }
 
 // The reasons a retry will not fix get their own words.
 const TROUBLE: Record<string, string> = { not_allowed: "Not allowed to update", off: "Updates are off on this host" };
 
 /** The line under a tile, worst state first. */
-export function widgetStatus(widget: Widget, now: number): WidgetStatus {
+export function widgetStatus(widget: Widget, now: number, dated = false): WidgetStatus {
   if (!widget.supported) return { tone: "warn", words: "This widget needs a newer Treehouse" };
   const failed = widget.failedAt !== undefined && widget.failedAt > (widget.dataAt ?? -Infinity);
   // Only a seat writes pushed data, so its end stops only a push widget.
@@ -204,7 +204,7 @@ export function widgetStatus(widget: Widget, now: number): WidgetStatus {
     if (orphaned) return { tone: "warn", words: "Seat ended // no data arrived" };
     return { tone: "waiting", words: "Waiting for first data" };
   }
-  const asOf = `as of ${stamp(widget.dataAt, now)}`;
+  const asOf = `as of ${stamp(widget.dataAt, now, dated)}`;
   if (failed) return { tone: "warn", words: `${trouble} // ${asOf}` };
   if (orphaned) return { tone: "warn", words: `Seat ended, no new data // ${asOf}` };
   if (widget.every !== undefined && now - widget.dataAt > 2 * widget.every) return { tone: "warn", words: `Old // ${asOf}` };

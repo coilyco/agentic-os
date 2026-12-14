@@ -124,11 +124,7 @@ func relayText(ask choiceAsk, answer choiceAnswer) string {
 	if answer.State != "answered" {
 		return fmt.Sprintf("%s's question \"%s\" ended unanswered: %s", ask.From, question, strings.ReplaceAll(answer.State, "_", " "))
 	}
-	given := append([]string{}, answer.Labels...)
-	if answer.Text != "" {
-		given = append(given, "typed: "+answer.Text)
-	}
-	return fmt.Sprintf("Kai answered %s's question \"%s\": %s", ask.From, question, oneLine(strings.Join(given, ", "), 200))
+	return fmt.Sprintf("Kai answered %s's question \"%s\": %s", ask.From, question, oneLine(givenText(answer.Labels, answer.Text), 200))
 }
 
 // oneLine folds whitespace and cuts to limit runes, for a one-line notice.

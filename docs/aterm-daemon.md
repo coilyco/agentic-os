@@ -57,7 +57,7 @@
 * `discord_channels` [lists channels](../.agents/skills/tooling-aterm-client/references/discord-channels.md). `link_preview` [reads a card](../.agents/skills/tooling-aterm-client/references/link-preview.md).
 * `hosts` lists tailnet daemons ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).
 * `roster` answers `aterm.roster.v1`, the roles `treehouse --list --json` prints. `launch` with `role` and `seat` opens headless.
-* `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker, pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard.
+* `ask` takes `ask` or `asks`. `answer` (`ask_id`, `picks`, `text`), `cancel_ask` or `withdraw_ask` ends one, and `asked` drops its card. An answer takes the typing guard. [Questions](../.agents/skills/tooling-aterm-client/references/choices.md) never expire.
 
 **Browsers get the embedded client and a websocket at `/`.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, same port. `tailscale whois` admits peers, not requests. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
 

@@ -1,14 +1,14 @@
 # Question flow
 
-Where human judgment actually enters, in the depth half of the loop. Tiering orders a backlog and the [autonomy axis](automation-mode-axis.md) names each issue's ceiling. Neither drains `autonomy/async-consult`, and that queue is the one blocking real work. These rounds are what drains it.
+Where human judgment actually enters, in the depth half of the loop. Tiering orders a backlog and the [autonomy axis](automation-mode-axis.md) names each issue's ceiling. Neither drains `async-consult`, and that queue is the one blocking real work. These rounds are what drains it.
 
 `async-consult` is defined as a question waiting in a queue rather than an appointment. **A queue nobody polls is just a label.** These rounds are the polling.
 
-Ask with Treehouse `ask_choice`. An unanswered ask expires after 15 minutes and holds the seat until then, so anything with a deadline, or that can wait, goes on a page instead.
+Ask with Treehouse `ask_choice`. An unanswered ask holds the seat for 15 minutes and then stays up until answered, with the answer typed in later. Anything with a deadline, or that can wait, goes on a page instead.
 
 **Ask only what a recommendation cannot settle.** Anything you would answer the same way yourself goes on the [triage board](triage-board-page.md) as a preselected disposition, where it costs the human a skim instead of a round. When more than four genuine forks are ready at once, or one needs more context than four option labels hold, render them as a [consult queue](consult-queue-page.md) instead of splitting them across turns.
 
-**Audit the label before composing the question.** On a sampled director bucket, 4 of 7 issues carrying `autonomy/async-consult` were not consults: two were read-and-report tasks belonging on `autonomy/headless`, one was a settled record, one was blocked behind agent prep that had not run. Reclassifying is a higher-value move than answering, so the relabel proposal is the first row of every round.
+**Audit the label before composing the question.** On a sampled director bucket, 4 of 7 issues carrying `async-consult` were not consults: two were read-and-report tasks belonging on `headless`, one was a settled record, one was blocked behind agent prep that had not run. Reclassifying is a higher-value move than answering, so the relabel proposal is the first row of every round.
 
 ## The loop
 
@@ -16,9 +16,9 @@ Ask with Treehouse `ask_choice`. An unanswered ask expires after 15 minutes and 
 2. **Cluster, then batch.** Group issues sharing a decision and ask up to four questions per round, so related calls are made against each other rather than in isolation.
 3. **Ask per decision, not per issue.** Two issues blocked on the same call take one question. One issue with three open unknowns takes three.
 4. **Record before the next round.** Write the answer into the tracker - the body when it is a spec, a comment when the thread is long. Name what was chosen, what was rejected, and why.
-5. **Relabel.** An issue whose blocking decision has landed is no longer `autonomy/async-consult`. Move it to `autonomy/headless` or `autonomy/live-collab` and say which condition was discharged.
+5. **Relabel.** An issue whose blocking decision has landed is no longer `async-consult`. Move it to `headless` or `live-collab` and say which condition was discharged.
 
-`role/*` tells you whose queue an issue sits in, so ask the seat that owns it rather than whoever is in front of you.
+The `role:<slug>` label tells you whose queue an issue sits in, so ask the seat that owns it rather than whoever is in front of you.
 
 ## Writing the options
 

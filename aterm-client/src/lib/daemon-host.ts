@@ -19,6 +19,7 @@ import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
 import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
@@ -1006,6 +1007,22 @@ export class DaemonHost implements HostConnection {
     },
   };
 
+  /** Only a welcome listing `seat-files` reads them. */
+  get seatFiles(): SeatFileChannel | undefined {
+    return this.features.has(SEAT_FILES_FEATURE) ? this.seatFileChannel : undefined;
+  }
+
+  private seatFileChannel: SeatFileChannel = {
+    list: async (sessionId) => {
+      const frame = await this.exchange({ type: "seat_files", session: sessionId }, this.seatFileIds);
+      return decodeRepos(frame as unknown as Record<string, unknown>);
+    },
+    read: async (sessionId, repo, path) => {
+      const frame = await this.exchange({ type: "seat_file", session: sessionId, repo, path }, this.seatFileIds);
+      return decodeFile(frame as unknown as Record<string, unknown>);
+    },
+  };
+
   /** Only a welcome listing `media` sends the files a seat shares. */
   get media(): MediaChannel | undefined {
     return this.features.has("media") ? this.mediaChannel : undefined;
@@ -1249,6 +1266,7 @@ export class DaemonHost implements HostConnection {
 
   /** Requests for a transcript, whose refusal reasons are this feature's own. */
   private transcriptIds = new Set<string>();
+  private seatFileIds = new Set<string>();
 
   attach(sessionId: string, rows: number, cols: number): void {
     this.refs.set(sessionId, (this.refs.get(sessionId) ?? 0) + 1);
@@ -1742,6 +1760,8 @@ export class DaemonHost implements HostConnection {
       case "last_reply":
       case "transcript":
       case "transcript_search":
+      case "seat_files":
+      case "seat_file":
       case "media_data":
       case "image_uploaded":
       case "image_thumb":
@@ -1792,6 +1812,7 @@ export class DaemonHost implements HostConnection {
         if (call && frame.id) {
           this.calls.delete(frame.id);
           this.transcriptIds.delete(frame.id);
+          this.seatFileIds.delete(frame.id);
           this.imageReadIds.delete(frame.id);
           this.feedbackIds.delete(frame.id);
           this.pageStoreIds.delete(frame.id);
@@ -1989,6 +2010,7 @@ export class DaemonHost implements HostConnection {
           if (frame.id && this.pageStoreIds.delete(frame.id)) call.reject(new PageStoreRefused(typeof frame.reason === "string" ? frame.reason : "refused", pageStoreWords(frame), frame.retry_after));
           else if (frame.id && this.feedbackIds.delete(frame.id)) call.reject(new FeedbackRefused(feedbackRefusal(frame.reason) ?? frame.error ?? "The host refused the feedback.", typeof frame.reason === "string" ? frame.reason : undefined));
           else if (frame.id && this.transcriptIds.delete(frame.id) && typeof frame.reason === "string" && Object.hasOwn(REFUSALS, frame.reason)) call.reject(new TranscriptRefused(frame.reason));
+          else if (frame.id && this.seatFileIds.delete(frame.id) && isSeatFileRefusal(frame.reason)) call.reject(new SeatFileRefused(frame.reason));
           else if (frame.id && this.imageReadIds.delete(frame.id)) call.reject(new ImageReadRefused(typeof frame.reason === "string" ? frame.reason : ""));
           else if (frame.reason === "media_unknown") call.reject(new Error(mediaRefusal(frame.reason)));
           else if (frame.reason === RESUME_ENDED_REASON) call.reject(new ResumeEndedError());

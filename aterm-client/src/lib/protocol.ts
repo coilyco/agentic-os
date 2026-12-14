@@ -1,5 +1,6 @@
 // The client's view of a host. `DaemonHost` maps aterm.daemon.v1 onto it,
 // and `MockHost` scripts it for `just dev`. Why: the architecture reference.
+import type { SeatFileChannel } from "./seat-files";
 import type { PreviewChannel } from "./link-preview";
 import type { UsageLimit } from "./usage-limit";
 import type { SeatSearchResult, TranscriptReply, TranscriptSearchReply } from "./transcript";
@@ -521,6 +522,8 @@ export interface HostConnection {
   readonly lastReplies?: LastReplyChannel;
   /** The seat's transcript, which the Focus, Default and Verbose views read. */
   readonly transcripts?: TranscriptChannel;
+  /** Only a welcome listing `seat-files` reads a seat's AGENTS.md and docs (COI-4979). */
+  readonly seatFiles?: SeatFileChannel;
   /** Files a seat has shared, which the viewer reads. */
   readonly media?: MediaChannel;
   readonly feedback?: FeedbackChannel;
