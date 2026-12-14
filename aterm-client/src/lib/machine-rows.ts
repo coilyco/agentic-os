@@ -1,5 +1,6 @@
 // One Hosts row per daemon, however many routes reach it (COI-4788). Only the daemon's
-// own id joins routes, never a name or an address: an id that is absent joins nothing.
+// own id joins two routes. A route that never gave one, because it does not answer, folds
+// into the one machine of its short name as `stale` (COI-4933).
 import type { Host } from "./protocol";
 
 export interface MachineRow {
@@ -10,6 +11,8 @@ export interface MachineRow {
   ids: string[];
   /** The routes folded away. */
   also: Host[];
+  /** Routes to this machine that do not answer. Never the shown one. */
+  stale: Host[];
 }
 
 export const daemonOf = (host: Host): string | undefined => host.brokered?.daemonId ?? host.daemonId;
@@ -33,6 +36,35 @@ function rank(host: Host, attached: string | null, selected: string | null): num
   return host.brokered ? 11 : 7 + route;
 }
 
+/** `ser8`, from a label or an address's host name, `ser8` or `ser8.local`. */
+function shortNames(host: Host): string[] {
+  const names = [host.label];
+  try {
+    const { hostname } = new URL(host.address);
+    // A number or loopback names no machine: `127` is shared by every local route.
+    if (!/^[\d.]+$|^\[|^localhost$/.test(hostname)) names.push(hostname);
+  } catch {
+    // Not a URL, so the label is all the name it has.
+  }
+  return names.map((name) => name.toLowerCase().split(".")[0] ?? "").filter(Boolean);
+}
+
+/** Moves each dead route with no id into the one identified group of its name. */
+function foldStale(groups: Map<string, Host[]>, attached: string | null): Map<Host[], Host[]> {
+  const identified = [...groups.values()].filter((group) => group.some(daemonOf));
+  const stale = new Map<Host[], Host[]>();
+  for (const [key, group] of [...groups]) {
+    const [only] = group;
+    if (!only || group.length > 1 || daemonOf(only) || only.id === attached || only.status.kind !== "unreachable") continue;
+    const names = shortNames(only);
+    const matches = identified.filter((other) => other.some((each) => shortNames(each).some((name) => names.includes(name))));
+    if (matches.length !== 1) continue;
+    stale.set(matches[0]!, [...(stale.get(matches[0]!) ?? []), only]);
+    groups.delete(key);
+  }
+  return stale;
+}
+
 export function machineRows(hosts: readonly Host[], attached: string | null, selected: string | null): MachineRow[] {
   const groups = new Map<string, Host[]>();
   for (const host of hosts) {
@@ -41,10 +73,12 @@ export function machineRows(hosts: readonly Host[], attached: string | null, sel
     if (group) group.push(host);
     else groups.set(key, [host]);
   }
+  const folded = foldStale(groups, attached);
   return [...groups.values()].map((group) => {
     const host = group.reduce((best, each) => (rank(each, attached, selected) < rank(best, attached, selected) ? each : best));
     // This machine is "this Mac" by any route. Elsewhere the account's name shows.
     const named = group.find((each) => each.id === "local") ?? group.find((each) => each.brokered) ?? host;
-    return { host, label: named.label, ids: group.map((each) => each.id), also: group.filter((each) => each !== host) };
+    const stale = folded.get(group) ?? [];
+    return { host, label: named.label, ids: [...group, ...stale].map((each) => each.id), also: group.filter((each) => each !== host), stale };
   });
 }

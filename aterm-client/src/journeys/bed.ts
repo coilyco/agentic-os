@@ -120,6 +120,8 @@ export interface Bed {
   switchSeat(seat: Seat): Promise<void>;
   /** Show the seat list, which a phone keeps behind a button. */
   openList(): Promise<void>;
+  /** Start a seat, unfolded by hand, where the hosts and the roles are (COI-4933). */
+  unfold(): Promise<void>;
   /** The seats on screen in list order. */
   listed(): string[];
   /** The seat sidebar, opened. */
@@ -220,7 +222,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   }
 
   const seatEntry = (name: string) =>
-    screen.queryAllByRole("tab", { name: new RegExp(name) })[0] ??
+    // Another machine's rows carry names too, and `openSeat` means the attached one's.
+    screen.queryAllByRole("tab", { name: new RegExp(name) }).filter((tab) => !tab.id.startsWith("tab-remote-"))[0] ??
     [...document.querySelectorAll<HTMLElement>("[data-seat] button, button[data-seat]")].find((row) => row.textContent?.includes(name));
   const toggle = () => document.querySelector<HTMLElement>("#side-toggle")!;
 
@@ -244,6 +247,17 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       if (device !== "phone") return;
       const button = await screen.findByRole("button", { name: SEATS_BUTTON });
       if (button.getAttribute("aria-expanded") !== "true") click(button);
+    },
+    async unfold() {
+      await bed.openList();
+      const fold = await until(() => screen.queryByRole("button", { name: "Start a seat" }), "Start a seat");
+      // Open by default is shut first, so the open that holds is the person's own.
+      if (fold.getAttribute("aria-expanded") === "true") {
+        click(fold);
+        await until(() => fold.getAttribute("aria-expanded") === "false", "the fold to shut");
+      }
+      click(fold);
+      await until(() => document.querySelector("#start-body"), "hosts and roles");
     },
     async switchSeat(seat) {
       await bed.openList();
@@ -291,7 +305,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     },
     load,
     reload: load,
-    host: () => until(() => screen.queryByRole("tab", { name: /this Mac/ }), "the host"),
+    host: () => until(() => screen.queryByRole("tab", { name: /^this Mac/ }), "the host"),
     entry: (seat) => seatEntry(seat.name),
     async stop() {
       // A mirror write still queued would open the next test's fresh database.

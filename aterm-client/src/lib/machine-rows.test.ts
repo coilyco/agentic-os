@@ -45,4 +45,31 @@ describe("machineRows", () => {
     const rows = machineRows([route("local", "this Mac"), route("saved:wss://server", "server"), route("found:wss://server", "server", undefined, { found: true })], null, null);
     expect(rows).toHaveLength(3);
   });
+
+  const dead = (label: string, id = `found:wss://${label}.example.ts.net/`): Host => ({ id, label, address: `wss://${label}.example.ts.net/`, kind: "daemon", found: true, status: { kind: "unreachable", reason: "refused", layer: "ownership" } });
+
+  it("folds a dead route that gave no id into the one machine of its name", () => {
+    const rows = machineRows([route("local", "this Mac", "mac"), broker("laptop.local", "mac"), dead("laptop"), broker("ser8", "ser8"), dead("ser8")], "local", null);
+    expect(labels(rows)).toEqual(["this Mac", "ser8"]);
+    expect(rows.map((row) => row.stale.map((each) => each.label))).toEqual([["laptop"], ["ser8"]]);
+    expect(rows[1]!.ids).toContain("found:wss://ser8.example.ts.net/");
+  });
+
+  it("keeps the healthy route as the row while the dead one is being looked at", () => {
+    const rows = machineRows([broker("ser8", "ser8"), dead("ser8")], null, "found:wss://ser8.example.ts.net/");
+    expect(rows[0]!.host.id).toBe("broker:ser8");
+    expect(rows[0]!.also).toEqual([]);
+  });
+
+  it("takes no name from an IP address", () => {
+    const local = route("local", "this Mac", "mac", { address: "ws://127.0.0.1:7419/" });
+    const down: Host = { id: "saved:ws://127.0.0.1:9/", label: "other", address: "ws://127.0.0.1:9/", kind: "daemon", status: { kind: "unreachable", reason: "no" } };
+    expect(machineRows([local, down], null, null)).toHaveLength(2);
+  });
+
+  it("leaves a dead route alone when two machines share its name, or none does", () => {
+    const rows = machineRows([broker("ser8", "one"), broker("ser8", "two"), dead("ser8"), dead("lonely")], null, null);
+    expect(labels(rows)).toEqual(["ser8", "ser8", "ser8", "lonely"]);
+    expect(rows.every((row) => row.stale.length === 0)).toBe(true);
+  });
 });
