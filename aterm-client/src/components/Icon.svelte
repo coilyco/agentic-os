@@ -19,6 +19,10 @@
     back: "M13.5 8h-11M7 3.5L2.5 8 7 12.5",
     rotate: "M13 8a5 5 0 1 1-1.7-3.75M11.5 1.5v3h-3",
     download: "M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10",
+    files: "M4 1.8h5l3 3v9.4H4zM9 1.8v3h3",
+    views: "M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z",
+    browser: "M8 1.8a6.2 6.2 0 1 1 0 12.4A6.2 6.2 0 0 1 8 1.8zM1.8 8h12.4M8 1.8c-4 3.8-4 8.6 0 12.4M8 1.8c4 3.8 4 8.6 0 12.4",
+    terminal: "M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10.5h3",
     popout: "M9.5 2.5h4v4M13.5 2.5L8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3",
   } as const;
   export type IconName = keyof typeof PATHS;

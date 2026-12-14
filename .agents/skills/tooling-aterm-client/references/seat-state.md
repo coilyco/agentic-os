@@ -67,7 +67,7 @@ A director seat hears about a seat waiting on a person, so it does not sit unsee
 
 ## Reload connectors (COI-3787)
 
-`reload` (feature `reload`, `treehouse reload <seat>`, Reload connectors in the seat's header) restarts a seat on its own conversation, as `treehouse resume` would, under the identity it had. It refuses a seat whose `tui` is not `idle` unless forced, and one holding Kai's draft, her recent typing, messages, or no conversation to resume even when forced, so nothing ends that cannot come back. It then waits up to 90s for `tui` to read `idle` and says which it saw. Claude reads its claude.ai connectors at start, so one added since reaches the seat. The daemon cannot see a tool list, and the reply says so.
+`reload` (feature `reload`, `treehouse reload <seat>`, Reload connectors under More) restarts a seat on its own conversation, as `treehouse resume` would, under the identity it had. It refuses a seat whose `tui` is not `idle` unless forced, and one holding Kai's draft, her recent typing, messages, or no conversation to resume even when forced, so nothing ends that cannot come back. It then waits up to 90s for `tui` to read `idle` and says which it saw. Claude reads its claude.ai connectors at start, so one added since reaches the seat. The daemon cannot see a tool list, and the reply says so.
 
 ## Usage limit (COI-4036)
 

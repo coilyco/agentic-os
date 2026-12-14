@@ -18,7 +18,11 @@ import (
 const agentsFormat = "aterm.agents.v1"
 
 func newDaemonCommand() *cli.Command {
-	return &cli.Command{
+	var command *cli.Command
+	hostIdentity := func(name string) cli.ValueSourceChain {
+		return cli.NewValueSourceChain(hostIdentityEnv{name: name, socket: func() string { return command.String("socket") }})
+	}
+	command = &cli.Command{
 		Name:  "daemon",
 		Usage: "run the host daemon that routes every session, in the foreground",
 		Description: "A session starts the daemon on its own, so this verb is for a service\n" +
@@ -112,7 +116,7 @@ func newDaemonCommand() *cli.Command {
 			&cli.StringFlag{
 				Name:    "treehouse-broker",
 				Usage:   "wss address of the Treehouse broker this daemon dials, empty for none. Needs --treehouse-accounts and --treehouse-dir",
-				Sources: cli.EnvVars("ATERM_TREEHOUSE_BROKER"),
+				Sources: hostIdentity("ATERM_TREEHOUSE_BROKER"),
 			},
 			&cli.StringFlag{
 				Name:    "treehouse-accounts",
@@ -122,7 +126,7 @@ func newDaemonCommand() *cli.Command {
 			&cli.StringFlag{
 				Name:    "treehouse-dir",
 				Usage:   "directory holding daemon.key (mode 0600) and daemon.cert, the daemon's Treehouse identity",
-				Sources: cli.EnvVars("ATERM_TREEHOUSE_DIR"),
+				Sources: hostIdentity("ATERM_TREEHOUSE_DIR"),
 			},
 			&cli.StringFlag{
 				Name:    "treehouse-pages",
@@ -137,7 +141,7 @@ func newDaemonCommand() *cli.Command {
 			&cli.StringFlag{
 				Name:    "treehouse-provision-secret-file",
 				Usage:   "file holding the secret that lets this daemon claim its Treehouse certificate with no code typed, for a target Treehouse starts itself. Needs the three flags above",
-				Sources: cli.EnvVars("ATERM_TREEHOUSE_PROVISION_SECRET_FILE"),
+				Sources: hostIdentity("ATERM_TREEHOUSE_PROVISION_SECRET_FILE"),
 			},
 			&cli.StringFlag{
 				Name:    "treehouse-name",
@@ -250,6 +254,9 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			if besideHostDaemon(cmd.String("socket")) && cmd.String("treehouse-broker") == "" && os.Getenv("ATERM_TREEHOUSE_BROKER") != "" {
+				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it ignores the seat's Treehouse identity. Pass --treehouse-broker and --treehouse-dir to dial one")
+			}
 			return runDaemon(daemonOptions{
 				Placement:          placement,
 				PeerPorts:          peerPorts,
@@ -297,6 +304,7 @@ func newDaemonCommand() *cli.Command {
 			}, cmd.Root().ErrWriter)
 		},
 	}
+	return command
 }
 
 func newSendCommand() *cli.Command {

@@ -303,8 +303,8 @@ func TestASeatIsToldTheSocketItsDaemonListensOnAndNoOtherDaemonsReplacesIt(t *te
 		t.Fatalf("a daemon that does not know its socket changes nothing: %v", got)
 	}
 	d.socket = "/run/test-daemon/d.sock"
-	got := d.withDaemonSocket([]string{"ATERM_DAEMON_SOCKET=/tmp/aterm-1/daemon.sock", "A=1"})
-	want := []string{"A=1", "ATERM_DAEMON_SOCKET=/run/test-daemon/d.sock"}
+	got := d.withDaemonSocket([]string{"ATERM_DAEMON_SOCKET=/tmp/aterm-1/daemon.sock", "ATERM_HOST_DAEMON_SOCKET=/tmp/aterm-1/daemon.sock", "A=1"})
+	want := []string{"A=1", "ATERM_DAEMON_SOCKET=/run/test-daemon/d.sock", "ATERM_HOST_DAEMON_SOCKET=/run/test-daemon/d.sock"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
