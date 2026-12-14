@@ -27,7 +27,7 @@ reads as factual. Any percent or odds you would otherwise state is a Score over
 probability bands, asked once per horizon in one request. Report the modal band,
 its probability, and the confidence, never a number of your own beside it.
 
-Before every AskUserQuestion, sort the questions. A question the evidence
+Before every question to the human, sort the questions. A question the evidence
 settles goes to Jev first: a size, cap, threshold, ranking, or which option
 fits. Only what Jev cannot hold goes to the human: a preference, an authority,
 a fact only they have, or a Jev answer below confidence. A question tool with a

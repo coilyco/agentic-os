@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"runtime"
 	"strings"
 	"testing"
@@ -264,5 +265,20 @@ func TestSpecLaunchUsesTheSharedSeatsConfigDir(t *testing.T) {
 	}
 	if got := os.Getenv("HOME"); got != spec.RuntimeHome {
 		t.Errorf("HOME = %q, want the runtime home", got)
+	}
+}
+
+// A caller --settings replaces the role's fragment, so the deny cannot ride in it.
+func TestSpecLaunchDeniesTheRolesToolsBesideACallerSettings(t *testing.T) {
+	spec := specFixture(t, "claude")
+	spec.DeniedTools = []string{"One", "mcp__two"}
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude", "--settings=/mine.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools=One,mcp__two") {
+		t.Fatalf("the role's denied tools are missing from %q", got)
 	}
 }

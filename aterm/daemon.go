@@ -723,7 +723,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, pushFeature)
 	}
 	if !d.mesh.off {
-		welcome.Features = append(welcome.Features, meshFeature)
+		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature)
 	}
 	if d.imageRoot != "" {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)
@@ -1021,6 +1021,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		reply := frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 		if message.Mesh {
 			reply.Remote = d.remoteSeats()
+			d.noteSeenRemote(d.callerSession(cl, message.Token), reply.Remote)
 		}
 		return cl.c.write(reply)
 	case "launch":
@@ -1533,6 +1534,9 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if message.Self {
 		return d.closeSelf(cl, message)
 	}
+	if relayed, err := d.relayEnd(cl, &message, meshClose); relayed || err != nil {
+		return err
+	}
 	if shell := d.terminal(message.Target); shell != nil {
 		return d.closeTerminal(cl, message, shell)
 	}
@@ -1551,34 +1555,42 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if d.clientDescendsFrom(cl, map[int]bool{s.pid: true}) {
 		return withExit(exitUsage, fmt.Errorf("this caller runs inside %s, so closing it would end the caller too", s.name))
 	}
-	if err := closeHeld(s); err != nil {
-		return err
-	}
-	if err := closeUnpushed(s, message.Force); err != nil {
-		return err
-	}
 	by := "a client outside every session"
 	if caller != nil {
 		by = caller.name
 	}
+	code, err := d.endSession(s, message.Force, by)
+	if err != nil {
+		return err
+	}
+	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code})
+}
+
+// endSession closes s for by under every close hold, and reports its exit code.
+func (d *daemon) endSession(s *ptySession, force bool, by string) (int, error) {
+	if err := closeHeld(s); err != nil {
+		return 0, err
+	}
+	if err := closeUnpushed(s, force); err != nil {
+		return 0, err
+	}
 	d.logf("closing session %s (pid %d) for %s", s.name, s.pid, by)
 	if err := endUnlessHeld(s, endedByClose); err != nil {
-		return err
+		return 0, err
 	}
 	select {
 	case <-s.done:
 	default:
-		return fmt.Errorf("%s (pid %d) did not end after SIGKILL", s.name, s.pid)
+		return 0, fmt.Errorf("%s (pid %d) did not end after SIGKILL", s.name, s.pid)
 	}
 	select {
 	case <-s.forgotten:
 	case <-time.After(forgetGrace):
-		return fmt.Errorf("%s ended but the daemon still holds its name", s.name)
+		return 0, fmt.Errorf("%s ended but the daemon still holds its name", s.name)
 	}
 	s.mu.Lock()
-	code := s.exitCode
-	s.mu.Unlock()
-	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code})
+	defer s.mu.Unlock()
+	return s.exitCode, nil
 }
 
 // clearCommands is the line each harness reads as "start over", typed unstamped.
