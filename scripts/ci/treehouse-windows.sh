@@ -24,7 +24,7 @@ install_just() {
   mkdir -p "$dir"
   curl -fsSL -o "$dir/$zip" "https://github.com/casey/just/releases/download/$JUST_VERSION/$zip"
   echo "$JUST_SHA256 *$dir/$zip" | sha256sum -c -
-  unzip -o -q "$dir/$zip" just.exe -d "$dir"
+  7z e -y -o"$dir" "$dir/$zip" just.exe >/dev/null
 }
 
 # The client's major.minor from its newest release tag, and this run as the patch, so
