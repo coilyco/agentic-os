@@ -790,7 +790,7 @@
   .activity .age { flex: none; color: var(--muted); }
   .activity[data-stale="true"] .line { color: var(--muted); }
   /* The role is the last thing in the row, so it pushes the sidebar button to the right edge. */
-  .role { margin-right: auto; font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
+  .role { margin-right: auto; font-size: 14px; color: var(--seat-mark); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

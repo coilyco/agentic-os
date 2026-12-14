@@ -68,7 +68,7 @@
   .panel { max-width: 760px; padding: 40px clamp(16px, 4vw, 48px); display: flex; flex-direction: column; gap: 18px; }
   .title { display: flex; gap: 14px; align-items: center; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(30px, 6vw, 40px); }
-  .role { margin: 0; color: color-mix(in srgb, var(--accent) 55%, white); }
+  .role { margin: 0; color: var(--seat-mark); }
   .purpose { margin: 0; color: var(--text-soft); font-size: 17px; }
   .failure { margin: 0; padding: 12px 16px; border: 1px solid var(--danger); border-radius: 10px; background: var(--danger-fill); color: var(--danger-text); }
   .seats { display: flex; gap: 10px; flex-wrap: wrap; }
