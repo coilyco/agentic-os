@@ -43,6 +43,7 @@ import { groupSeats } from "./overview";
 import { hostRunning, nameSeats, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
 import type { Widget } from "./widgets";
+import { syncHomeWidgets } from "./home-widgets";
 import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
@@ -872,7 +873,10 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "compose_lost") markLost(cacheKey(host.id, event.session), event.sendId);
     else if (event.type === "pins") takePins(host.id, connection, event.pins);
     else if (event.type === "pins_merge_refused") merging = false;
-    else if (event.type === "widgets") app.widgets = event.widgets;
+    else if (event.type === "widgets") {
+      app.widgets = event.widgets;
+      void syncHomeWidgets(host.id, event.widgets);
+    }
     else if (event.type === "widget_refused") app.notice = event.text;
     else if (event.type === "pin_refused") {
       // A seat pins from inside itself, so the refusal is said there when one is open.

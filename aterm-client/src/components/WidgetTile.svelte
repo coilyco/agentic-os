@@ -4,7 +4,7 @@
   import { drawWidget, widgetStatus, type Widget } from "../lib/widgets";
 
   // One widget (COI-4938). Every word in it was written or fetched by someone else, so all of it is text.
-  let { widget, from = "", now, onremove }: { widget: Widget; from?: string; now: number; onremove?: () => void } = $props();
+  let { widget, from = "", now, onremove, onpin }: { widget: Widget; from?: string; now: number; onremove?: () => void; onpin?: () => Promise<boolean> } = $props();
 
   const blocks = $derived(drawWidget(widget));
   const status = $derived(widgetStatus(widget, now));
@@ -12,6 +12,11 @@
   const heading = $derived(`widget-${widget.id}`);
   let asking = $state(false);
   let openFailed = $state("");
+  let pinFailed = $state(false);
+
+  async function pin(): Promise<void> {
+    pinFailed = !(await onpin!());
+  }
   let keep = $state<HTMLButtonElement>();
   let remove = $state<HTMLButtonElement>();
 
@@ -82,7 +87,9 @@
   <div class="foot">
     <p class="status">{status.words}{#if from}<span class="from">{` // from ${from}`}</span>{/if}</p>
     {#if widget.link}<button type="button" class="tool link" onclick={open}>Open {site}</button>{/if}
+    {#if onpin && !asking}<button type="button" class="tool link" onclick={pin}>Add to home screen</button>{/if}
   </div>
+  {#if pinFailed}<p class="failed" role="alert">Android did not add it. Touch and hold your home screen, then pick Widgets.</p>{/if}
   {#if openFailed}<p class="failed" role="alert">{openFailed}</p>{/if}
 </article>
 

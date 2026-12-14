@@ -24,6 +24,7 @@ tauri-plugin-devicekey = { path = "../plugins/tauri-plugin-devicekey" }
 tauri-plugin-speak = { path = "../plugins/tauri-plugin-speak" }
 tauri-plugin-sharetarget = { path = "../plugins/tauri-plugin-sharetarget" }
 tauri-plugin-savefile = { path = "../plugins/tauri-plugin-savefile" }
+tauri-plugin-homewidgets = { path = "../plugins/tauri-plugin-homewidgets" }
 tauri-plugin-systembrowser = { path = "../plugins/tauri-plugin-systembrowser" }
 # FCM push with the app closed (COI-3750). Reference: .agents/skills/tooling-aterm-client/references/android-push.md
 tauri-plugin-push = { path = "../plugins/tauri-plugin-push" }

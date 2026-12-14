@@ -1,6 +1,6 @@
 # Seat widgets
 
-The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes and draws it from `aterm-client/src/lib/widgets.ts`, and the daemon keeps it (COI-4939). Android is COI-4940. The design and the reasons are on COI-4938.
+The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes and draws it from `aterm-client/src/lib/widgets.ts`, and the daemon keeps it (COI-4939). Android draws them on the home screen (COI-4940). The design and the reasons are on COI-4938.
 
 ## Format: `treehouse.widget.v1`
 
@@ -69,3 +69,16 @@ The daemon runs no seat-written command. It reads two sources itself:
 * It is per server. A seat's per-tool permission rules are not applied to the daemon's call.
 * The promise of no writes rests on `readOnlyHint` being honest, so `list` and the daemon log name each server and tool.
 * A server whose headers hold a `${VAR}` fails: the daemon never expands its own environment into one.
+
+## Android home screen
+
+`aterm-android/plugins/tauri-plugin-homewidgets` draws them with `AppWidgetProvider` and `RemoteViews`. **A home-screen widget only changes while Treehouse is open.** Reading the daemon with the app closed is the rest of COI-4940.
+
+The page words each tile (`aterm-client/src/lib/home-widgets.ts`), so Kotlin only lays it out. Its status line always carries the date, since it is read on later days.
+
+* **sync** - `plugin:homewidgets|sync` `{host, tiles}`, on every `widgets` set. `tiles` is JSON text of `[{id, title, blocks, status, warn, link}]`. It replaces that host's copy and no other.
+* **pin** - `plugin:homewidgets|pin` `{host, id}` answers `{asked}`. The tile's **Add to home screen** button calls it, and Android asks the person to confirm.
+* **Picker** - dragging the Treehouse widget out of Android's picker opens a list of the copies. With none, it says to ask a seat and open Treehouse once.
+* A tap opens the widget's https link, else Treehouse. A widget the daemon no longer holds says it was removed.
+
+No CI job runs Kotlin tests. The `apk` job compiles it.

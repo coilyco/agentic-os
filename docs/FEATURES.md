@@ -10,7 +10,7 @@ Major shipped capabilities, not files.
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - read a reply aloud, on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - privacy grants survive upgrades.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md), in Tauri.
-- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md), or keeps a [widget](../.agents/skills/tooling-aterm-client/references/widgets.md).
+- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md), or keeps a home-screen [widget](../.agents/skills/tooling-aterm-client/references/widgets.md).
 - [Link previews](../.agents/skills/tooling-aterm-client/references/link-preview.md) - a card for a web address you sent.
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treehouse login` from a phone.
 - [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.

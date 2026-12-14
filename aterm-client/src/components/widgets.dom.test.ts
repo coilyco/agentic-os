@@ -73,3 +73,21 @@ it("asks before removing, with focus on keeping it, and Escape keeps it", async 
   // The tile waits for the daemon's next set.
   expect(screen.getByRole("article", { name: "Market" })).toBeTruthy();
 });
+
+it("offers the home screen only inside the Android app, and says how when Android will not", async () => {
+  show();
+  expect(screen.queryByRole("button", { name: "Add to home screen" })).toBeNull();
+  if (view) void unmount(view);
+  document.body.innerHTML = "";
+  const invoke = vi.fn(async () => ({ asked: false }));
+  vi.stubGlobal("__TAURI__", { core: { invoke } });
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 16)");
+  app.attachedHostId = "saved:mac";
+  show();
+  click(tile("Market").getByRole("button", { name: "Add to home screen" }));
+  await vi.waitFor(() => expect(tile("Market").getByRole("alert").textContent).toMatch(/pick Widgets/));
+  expect(invoke).toHaveBeenCalledWith("plugin:homewidgets|pin", { host: "saved:mac", id: "wg_market" });
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  app.attachedHostId = null;
+});
