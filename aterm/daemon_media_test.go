@@ -96,9 +96,17 @@ func (r *mediaRig) client(peer peerStanding) *conn {
 func (r *mediaRig) watcher() *conn {
 	r.t.Helper()
 	c := r.client(peerStanding{pids: []int{os.Getpid()}})
+	listed := func() int {
+		r.d.mu.Lock()
+		defer r.d.mu.Unlock()
+		return len(r.d.mediaWatchers)
+	}
+	before := listed()
 	if _, err := c.request(frame{Type: "subscribe", Channel: "media"}); err != nil {
 		r.t.Fatalf("subscribe: %v", err)
 	}
+	// The daemon answers subscribed before it lists the watcher, so a push could miss it.
+	waitFor(r.t, "the watcher to be listed", 10*time.Second, func() bool { return listed() > before })
 	return c
 }
 
