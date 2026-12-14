@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/urfave/cli/v3"
 )
@@ -373,7 +374,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	// Two seats of a role differ by an adjective, so a stamp says which sent it. An
 	// agent-compose too old to honor the name falls back to a slot.
-	var held func(string) bool
+	var held func(string) (time.Time, bool)
 	if deps.ledger != nil {
 		held = resumableHeld(deps.ledger)
 	}

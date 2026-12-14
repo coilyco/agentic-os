@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 // liveNames answers claim the way the daemon does: a name that is live gets the
@@ -56,6 +57,37 @@ func TestAnUnfixedDrawNeverTakesALiveName(t *testing.T) {
 		if got, err := chooseIdentity(angie, "eng-platform", "", "", live, nil); err != nil || got != "Warm Angie" {
 			t.Fatalf("got %q, %v, want the only free adjective", got, err)
 		}
+	}
+}
+
+// Records pile up until every name is held, and a new seat must still differ (COI-4736).
+func TestChooseIdentityReusesTheOldestHeldNameRatherThanTheBareOne(t *testing.T) {
+	inOrder(t)
+	ran := map[string]time.Time{
+		"eng-platform-fast-angie": time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
+		"eng-platform-calm-angie": time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		"eng-platform-warm-angie": time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+	}
+	held := func(session string) (time.Time, bool) {
+		at, ok := ran[session]
+		return at, ok
+	}
+	for _, test := range []struct {
+		name string
+		live []string
+		want string
+	}{
+		{"the oldest hold is reused", nil, "Calm Angie"},
+		{"a live name is never reused", []string{"eng-platform-calm-angie"}, "Warm Angie"},
+	} {
+		got, err := chooseIdentity(angie, "eng-platform", "", "", liveNames(test.live...), held)
+		if err != nil || got != test.want {
+			t.Errorf("%s: got %q, %v, want %q", test.name, got, err, test.want)
+		}
+	}
+	delete(ran, "eng-platform-warm-angie")
+	if got, _ := chooseIdentity(angie, "eng-platform", "", "", liveNames(), held); got != "Warm Angie" {
+		t.Errorf("an unheld name comes before any held one: got %q", got)
 	}
 }
 
