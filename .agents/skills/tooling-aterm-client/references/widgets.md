@@ -81,4 +81,4 @@ The page words each tile (`aterm-client/src/lib/home-widgets.ts`), so Kotlin onl
 * **Picker** - dragging the Treehouse widget out of Android's picker opens a list of the copies. With none, it says to ask a seat and open Treehouse once.
 * A tap opens the widget's https link, else Treehouse. A widget the daemon no longer holds says it was removed.
 
-No CI job runs Kotlin tests. The `apk` job compiles it.
+No CI job runs Kotlin tests. The `apk` job compiles it, and the emulator job's journey W saves a widget as its stub seat, adds it from the tile and reads it off the home screen. It does not drive the system picker.

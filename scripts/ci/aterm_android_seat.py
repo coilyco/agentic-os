@@ -59,13 +59,33 @@ def start(args: argparse.Namespace) -> int:
     # A trigger file makes the seat run its own opener, which carries its token.
     trigger = f"{args.log}.open"
     watcher = f'while sleep 1; do [ -f "{trigger}" ] && {{ "$BROWSER" "$(cat "{trigger}")"; rm -f "{trigger}"; }}; done'
-    script = f'({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
+    keep = f'printf %s "$ATERM_SESSION_TOKEN" > "{args.log}.token"'
+    script = f'{keep}; ({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
     # `aterm open` finds a daemon on its own socket only through this variable (COI-3559).
     env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
     reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "argv": ["/bin/sh", "-c", script], "env": env, "rows": 24, "cols": 80})
     if reply.get("type") != "spawned":
         raise SystemExit(f"spawn refused: {reply}")
     print(f"seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
+def widget(args: argparse.Namespace) -> int:
+    """Save a push widget as the stub seat, or set the data of the one already saved."""
+    send, _ = talk(args.socket)
+    token = Path(f"{args.log}.token").read_text()
+    kept = Path(f"{args.log}.widget")
+    if not kept.exists():
+        blocks = [{"type": "stat", "label": "Open", "value": "{count}"}, {"type": "progress", "label": "Reviewed", "value": "{done}", "of": "{count}"}]
+        definition = {"format": "treehouse.widget.v1", "title": "CI pull requests", "source": {"kind": "push"}, "blocks": blocks}
+        saved = send({"type": "widget_save", "token": token, "definition": definition})
+        if saved.get("type") != "widget_saved":
+            raise SystemExit(f"widget save refused: {saved}")
+        kept.write_text(saved["widget_id"])
+    reply = send({"type": "widget_data", "token": token, "widget_id": kept.read_text(), "widget_data": {"count": int(args.count), "done": 2}})
+    if reply.get("type") != "widget_data_set":
+        raise SystemExit(f"widget data refused: {reply}")
+    print(f"widget {kept.read_text()} has count {args.count}")
     return 0
 
 
@@ -180,7 +200,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("widget", widget, ["log", "count"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")
