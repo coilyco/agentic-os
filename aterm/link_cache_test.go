@@ -145,7 +145,7 @@ func TestLinkCacheStopsAskingWhenTurnedAwayForVolume(t *testing.T) {
 	}
 	settleLinks(t, links)
 	refused := server.requests.Load()
-	for range 5 {
+	for range 4 {
 		forward(time.Minute)
 		got := links.resolve([]string{"ABC-1", "ABC-404", "ABC-500"})
 		if got[0].State != linkOK || got[1].State != linkUnavailable {
@@ -154,7 +154,7 @@ func TestLinkCacheStopsAskingWhenTurnedAwayForVolume(t *testing.T) {
 		settleLinks(t, links)
 	}
 	if more := server.requests.Load() - refused; more != 0 {
-		t.Fatalf("nothing goes out inside Retry-After, not %d requests", more)
+		t.Fatalf("nothing goes out inside the pause, not %d requests", more)
 	}
 	server.limited.Store(false)
 	forward(6 * time.Minute)
@@ -171,14 +171,14 @@ func TestLinkCachePausesOnARateLimitSaidInTheReply(t *testing.T) {
 	links := testLinks(t, linksConfig(t, server.url, nil))
 	links.resolve([]string{"ABC-429"})
 	for range 3 {
-		forward(3 * time.Minute)
+		forward(90 * time.Second)
 		links.resolve([]string{"ABC-1", "ABC-429"})
 		settleLinks(t, links)
 	}
 	if server.calls.Load() != 1 {
-		t.Fatalf("the source is left alone for the 600 s it asked, not %d calls", server.calls.Load())
+		t.Fatalf("the source is left alone, not %d calls", server.calls.Load())
 	}
-	forward(2 * time.Minute)
+	forward(time.Minute)
 	if got := links.resolve([]string{"ABC-1"})[0]; got.State != linkOK {
 		t.Fatalf("and asked again after: %+v", got)
 	}
@@ -204,6 +204,58 @@ func TestLinkCacheLogsARefusedReply(t *testing.T) {
 	defer mu.Unlock()
 	if got := said.String(); !strings.Contains(got, "refused ABC-500") || strings.Contains(got, "ABC-404") {
 		t.Fatalf("a failure is logged and a missing issue is not: %q", got)
+	}
+}
+
+// Asked to wait an hour, it waits five minutes, sends one call, then doubles.
+func TestLinkCacheProbesAPauseWithOneCall(t *testing.T) {
+	forward := linkClock(t)
+	server := newMeteredIssues(t)
+	var said strings.Builder
+	var mu sync.Mutex
+	links, err := loadLinks(linksConfig(t, server.url, nil), func(format string, args ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		fmt.Fprintf(&said, format+"\n", args...)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(links.close)
+	ask := func() []linkResult {
+		got := links.resolve([]string{"ABC-1", "ABC-9", "ABC-404"})
+		settleLinks(t, links)
+		return got
+	}
+	links.resolve([]string{"ABC-9"})
+	server.retryAfter = 3600
+	server.limited.Store(true)
+	ask()
+	for _, pause := range []time.Duration{5 * time.Minute, 10 * time.Minute, 15 * time.Minute, 15 * time.Minute} {
+		before := server.requests.Load()
+		forward(pause - time.Minute)
+		ask()
+		if more := server.requests.Load() - before; more != 0 {
+			t.Fatalf("inside a %s pause: %d requests", pause, more)
+		}
+		forward(time.Minute + time.Second)
+		ask()
+		if more := server.requests.Load() - before; more != 1 {
+			t.Fatalf("after a %s pause, one probe for three due refs, not %d requests", pause, more)
+		}
+	}
+	server.limited.Store(false)
+	forward(16 * time.Minute)
+	ask()
+	if got := ask(); got[0].State != linkOK || got[2].State != linkNotFound {
+		t.Fatalf("every ref is asked once the probe is answered: %+v", got)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, want := range []string{"turned away again", "probe after a pause: answered"} {
+		if !strings.Contains(said.String(), want) {
+			t.Errorf("no %q in %q", want, said.String())
+		}
 	}
 }
 

@@ -32,10 +32,11 @@ var (
 	linkKeep       = 24 * time.Hour   // and past this one is not shown at all
 	linkBackoff    = 30 * time.Second // the wait after a failure, doubling with each more
 	linkBackoffMax = 15 * time.Minute
-	linkPauseMax   = time.Hour // the longest a connector's Retry-After is believed
-	linkSaveAfter  = 5 * time.Second
-	linkReport     = 10 * time.Minute
-	linkNow        = time.Now
+	// Not the whole Retry-After: Linear says an hour while its budget refills all along.
+	linkPauseMax  = 5 * time.Minute
+	linkSaveAfter = 5 * time.Second
+	linkReport    = 10 * time.Minute
+	linkNow       = time.Now
 )
 
 func backoff(failures int) time.Duration {
@@ -138,7 +139,11 @@ func (r *linkResolver) pause(source *linkSource, asked time.Duration, says strin
 		return
 	}
 	source.strikes++
-	wait := max(backoff(source.strikes), asked)
+	// Refused again, a source waits twice as long, up to linkBackoffMax.
+	for i := 1; i < source.strikes && asked > 0 && asked < linkBackoffMax; i++ {
+		asked *= 2
+	}
+	wait := min(max(backoff(source.strikes), asked), linkBackoffMax)
 	source.pausedUntil, source.pausedSays = now.Add(wait), says
 	r.logf("links: %s is %s, no calls for %s", source.config.Source, says, wait)
 	r.dirty()
@@ -150,9 +155,9 @@ func (r *linkResolver) report() {
 	if linkNow().Sub(r.reported) < linkReport {
 		return
 	}
-	r.logf("links: since %s, %d refs asked and %d calls to the connector",
-		r.reported.UTC().Format(time.RFC3339), r.asked, r.called)
-	r.reported, r.asked, r.called = linkNow(), 0, 0
+	r.logf("links: since %s, %d refs asked and %d calls to the connector, %d turned away for volume",
+		r.reported.UTC().Format(time.RFC3339), r.asked, r.called, r.refused)
+	r.reported, r.asked, r.called, r.refused = linkNow(), 0, 0, 0
 }
 
 type linkStored struct {
@@ -200,7 +205,14 @@ func (r *linkResolver) keep(path string) {
 	for _, source := range r.sources {
 		name := source.config.Source
 		if stored.Sources[name] == source.mark() {
-			same[name], source.pausedUntil, source.pausedSays = true, stored.Paused[name], linkUnavailable
+			same[name], source.pausedSays = true, linkUnavailable
+			// An older build could leave a pause far longer than any set here.
+			if until := stored.Paused[name]; linkNow().Before(until) {
+				if longest := linkNow().Add(linkBackoffMax); until.After(longest) {
+					until = longest
+				}
+				source.pausedUntil, source.strikes = until, 1
+			}
 		}
 	}
 	// Oldest first in, so the most recently asked ends at the front.
