@@ -38,6 +38,7 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "autoMode.allow",
         "hooks.PreToolUse",
         "hooks.PostToolUse",
+        "hooks.PostToolUseFailure",
         "env.CLAUDE_CODE_SHELL_PREFIX",
     }
     assert MODULE.merge_base_settings(settings) == []
@@ -310,6 +311,17 @@ def test_the_secret_guard_is_wired_on_both_events_once() -> None:
         [group] = settings["hooks"][event]
         assert group["matcher"] == "Bash"
         assert Path(group["hooks"][0]["command"]).is_file()
+
+
+def test_the_lockout_counter_is_wired_once_on_playwright_failures() -> None:
+    settings: dict = {}
+
+    assert "hooks.PostToolUseFailure" in MODULE.merge_base_settings(settings)
+    assert MODULE.merge_browser_lockout_hook(settings) is False
+
+    [group] = settings["hooks"]["PostToolUseFailure"]
+    assert group["matcher"] == "mcp__playwright.*"
+    assert Path(group["hooks"][0]["command"]).is_file()
 
 
 def test_the_shell_prefix_is_set_once_and_leaves_another_tools_prefix() -> None:
