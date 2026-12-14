@@ -31,6 +31,8 @@ type nativeLaunchSpec struct {
 	EnvUnset     []string          `json:"env_unset"`
 	// ClaudeAIConnectors is absent from an older agent-compose, which reads as no grant.
 	ClaudeAIConnectors []nativeSpecConnector `json:"claude_ai_connectors"`
+	// DeniedTools: tool names the role removes, Claude only.
+	DeniedTools []string `json:"denied_tools"`
 }
 
 func nativeLaunchSpecEnabled() bool {
@@ -219,6 +221,10 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 			}
 		}
 		flags = append(flags, "--settings", settings)
+	}
+	// Outside --settings, so a caller's own cannot drop it.
+	if len(spec.DeniedTools) > 0 {
+		flags = append(flags, "--disallowedTools="+strings.Join(spec.DeniedTools, ","))
 	}
 	return flags, nil
 }

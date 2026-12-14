@@ -1,4 +1,4 @@
-# Triage board artifact
+# Triage board page
 
 The breadth surface. One page carrying every issue in the resolved pool, with
 the reading already done and a disposition already recommended, so the human
@@ -8,8 +8,7 @@ spends attention only on the rows where the recommendation is wrong.
 issues is unreadable and unactionable, and it makes the human re-derive the
 per-issue call the pass already made.
 
-Load the `artifact-design` skill before writing the page. Load
-`artifact-capabilities` before declaring any capability on it.
+Write one self-contained HTML file and put it up with Treehouse `host_page`.
 
 ## What the page must carry
 
@@ -25,14 +24,9 @@ Load the `artifact-design` skill before writing the page. Load
 
 ## State
 
-Per-viewer `localStorage` is the right default for a board. The marks are one
-person's working state on one pass, they do not need to survive for anyone else,
-and the deliverable is the hand-back block rather than the page.
-
-Use the `artifact` capability instead when the answers must survive for the
-agent to read back without the human copying anything. That is the consult-queue
-shape, and the trade is described in
-[consult-queue-artifact](consult-queue-artifact.md).
+The page runs sandboxed with no `localStorage`, so keep the marks with
+`treehouse.store.set`. The hand-back block still renders them as text. See
+[consult-queue-page](consult-queue-page.md) for reading the store back.
 
 ## What kills a board
 

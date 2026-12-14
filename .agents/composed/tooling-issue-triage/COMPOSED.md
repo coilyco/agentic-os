@@ -1,6 +1,6 @@
 ---
 name: tooling-issue-triage
-description: Ground-level issue triage as one loop - scope and count the pool, tier it on three axes, publish a triage-board artifact for breadth, drain the blocking forks through batched AskUserQuestion rounds, write answers back, then decompose what survives into tracer-bullet slices. Triggers - triage, prioritize, backlog burn-down, priority/P0-P3, autonomy, role labels, consult queue, ask the human, triage board, decompose, make tickets, issue counts.
+description: Ground-level issue triage as one loop - scope and count the pool, tier it on three axes, host a triage-board page for breadth, drain the blocking forks through batched ask_choice rounds, write answers back, then decompose what survives into tracer-bullet slices. Triggers - triage, prioritize, backlog burn-down, priority/P0-P3, autonomy, role labels, consult queue, ask the human, triage board, decompose, make tickets, issue counts.
 ---
 
 # Issue triage
@@ -19,24 +19,24 @@ to spend it anywhere else.
 
 ## The two surfaces, and which one a decision goes to
 
-**An artifact carries breadth. AskUserQuestion carries depth.** They are not two
+**A page carries breadth. A question card carries depth.** They are not two
 renderings of the same thing, and picking wrong is the main way a triage pass
 wastes the human.
 
-- **Triage board (artifact).** Many rows, cheap per row. Every open issue in the
+- **Triage board (Treehouse page).** Many rows, cheap per row. Every open issue in the
   pool gets a line with its gist, the evidence read, and a recommended
   disposition already selected. The human skims, overrides the few that are
   wrong, and hands back the deltas. Cost per issue approaches zero, which is the
   only property that keeps pace with the filing rate. Spec:
-  [triage-board-artifact](references/triage-board-artifact.md).
-- **AskUserQuestion.** Up to four genuine forks per round, each with its options
+  [triage-board-page](references/triage-board-page.md).
+- **`ask_choice`.** Up to four genuine forks per round, each with its options
   closed and a recommendation first. Use it for a call that blocks work and that
   a recommendation cannot make on the human's behalf. Loop, option design, and
-  failure modes: [askuserquestion-flow](references/askuserquestion-flow.md).
-- **Consult queue (artifact).** The overflow for depth. When a fork needs more
+  failure modes: [question-flow](references/question-flow.md).
+- **Consult queue (Treehouse page).** The overflow for depth. When a fork needs more
   context than four option labels can hold, or when more than four are ready at
   once, render them as a page instead and let the human answer asynchronously.
-  Spec: [consult-queue-artifact](references/consult-queue-artifact.md).
+  Spec: [consult-queue-page](references/consult-queue-page.md).
 
 The routing rule: **if a recommendation would be right most of the time, it
 belongs on the board, not in a question.** A question you would answer the same
@@ -60,7 +60,7 @@ way yourself is theatre, and it costs a round you do not get back.
    [assignment-method](references/assignment-method.md),
    [automation-mode-axis](references/automation-mode-axis.md),
    [readiness-axis](references/readiness-axis.md).
-4. **Publish the board.** One artifact, every issue in the pool, disposition
+4. **Host the board.** One page, every issue in the pool, disposition
    pre-recommended. This is the deliverable of the read, and it replaces
    reporting the triage in prose.
 5. **Ask the forks.** Batch them, cluster by decision rather than by issue, and

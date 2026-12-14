@@ -44,11 +44,11 @@ them. Then ask whether the granularity is right, whether the dependencies are
 correct, whether anything should merge or split further, and whether the
 autonomy ceilings are right.
 
-**Ask this as a batched AskUserQuestion round rather than in prose**, or render
+**Ask this as a batched `ask_choice` round rather than in prose**, or render
 the slice list as a board when it runs long. The routing rule from the
 entrypoint holds here: a recommendation that would be right most of the time
 belongs on a board, not in a question. See
-[triage-board-artifact](triage-board-artifact.md).
+[triage-board-page](triage-board-page.md).
 
 Iterate until the breakdown is approved.
 
