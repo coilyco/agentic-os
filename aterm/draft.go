@@ -89,6 +89,7 @@ func (s *screen) cursorAtInput(row int) bool {
 // unsentDraft is what the seat's prompt holds of a person's. A claude box that can be
 // read is believed over the key count, which drifts. Caller holds mu.
 func (s *ptySession) unsentDraft() draftKind {
+	s.readBack()
 	if s.seat == "claude" && s.scr != nil {
 		if text, shell, ok := s.scr.claudeInput(s.draft > 0); ok {
 			switch {
@@ -111,7 +112,7 @@ func (s *ptySession) unsentDraft() draftKind {
 
 // mayHoldDraft is for what would submit or discard a draft outright, a close, clear or
 // exit: either reading holds. Caller holds mu.
-func (s *ptySession) mayHoldDraft() bool { return s.draft > 0 || s.unsentDraft() != draftNone }
+func (s *ptySession) mayHoldDraft() bool { return s.unsentDraft() != draftNone || s.draft > 0 }
 
 // noteLeftover remembers text that was typed and may not have been taken. A delivery
 // that succeeded leaves nothing behind.
