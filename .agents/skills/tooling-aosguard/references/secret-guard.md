@@ -16,6 +16,8 @@ is a Claude hook on the Bash tool, wired on both events.
   GitHub, AWS, Anthropic and JWT token shapes.
 * **Use instead** - `[ -n "$NAME" ] && echo set`, `compgen -e` for names, and
   `printenv NAME` for a plain setting.
+* **`env | cut -d= -f1` is refused too**, on purpose. `cut` passes a line with no
+  `=` through whole, so a multi-line value's later lines would print.
 
 ## What it does not stop
 
@@ -31,8 +33,9 @@ This stops an accident, not a seat that means to print a secret. It fails open.
 ## Rollout
 
 `apply-base-claude-settings.py` wires it beside the [login guard](login-guard.md),
-and infrastructure's `claude-hooks` role runs that on a host. The pod has no such
-converge, so its managed settings in deploy name the script.
+which infrastructure runs from `treehouse-linux` on server-class seat hosts and
+from `claude-hooks` on the others. The pod has neither, so its managed settings
+in deploy name the script.
 
 ## Tests
 

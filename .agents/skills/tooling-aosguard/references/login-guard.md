@@ -17,8 +17,8 @@ screens, the dev Mock host, or the emulator lane.
 
 `apply-base-claude-settings.py` registers the hook in `~/.claude/settings.json`,
 beside the attribution hook and repointing a copy wired from another checkout. The
-`claude-hooks` role in infrastructure runs it, as for the other settings guardrails.
-A host is guarded once that role has converged it. Until then the doctrine is the
+infrastructure runs it from `treehouse-linux` on server-class seat hosts and from
+`claude-hooks` on the others. A host is guarded once its role has converged it. Until then the doctrine is the
 only layer.
 
 ## What it decides
