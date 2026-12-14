@@ -26,6 +26,22 @@ export function defaultSideTab(role: string, facts: TabFacts = { browser: true, 
   return tab === "browser" && !facts.browser ? fallback : tab;
 }
 
+export interface PanelTab {
+  id: SideTab;
+  label: string;
+  badge: string;
+}
+
+/** The views in order, for the rail and a phone's menu. Files needs a shared file. */
+export function panelTabs(seat: { files: number; unseen: number; views: number; browserLive: boolean; shellLive: boolean; current: SideTab }): PanelTab[] {
+  return [
+    ...(seat.files > 0 || seat.current === "files" ? [{ id: "files" as const, label: "Files", badge: seat.unseen ? String(seat.unseen) : "" }] : []),
+    { id: "views", label: "Views", badge: seat.views ? String(seat.views) : "" },
+    { id: "browser", label: "Browser", badge: seat.browserLive ? "live" : "" },
+    { id: "terminal", label: "Terminal", badge: seat.shellLive ? "live" : "" },
+  ];
+}
+
 export function isSideTab(value: unknown): value is SideTab {
   return typeof value === "string" && (SIDE_TABS as readonly string[]).includes(value);
 }

@@ -562,6 +562,9 @@
 
   /* Shrunk to icons (COI-4717): a column of seats, each named to a screen reader and on hover, and nothing moves. */
   .sidebar[data-mode="icons"] { width: 68px; padding: 8px 6px; align-items: stretch; scrollbar-width: none; }
+  /* Full height, under the build stamp's row (COI-4717). */
+  .sidebar:is([data-mode="wide"], [data-mode="icons"]) { margin-top: calc(-1 * var(--top-clear)); padding-top: calc(16px + var(--top-clear)); }
+  .sidebar[data-mode="icons"] { padding-top: calc(8px + var(--top-clear)); }
   .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions) { display: none; }
   .sidebar[data-mode="icons"] :is(.shrink, .rail-button) { align-self: center; flex: none; }
   .sidebar[data-mode="icons"] .shrink { margin: 0 auto 4px; }

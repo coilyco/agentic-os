@@ -35,24 +35,25 @@ The split handle is a window splitter. Drag, Left and Right (Shift for larger st
 
 Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar, on phone and desktop.
 
-* **The button** - one 44px square at the seat view's top right (`SidebarToggle`, `#side-toggle`): the desktop header's right end, the phone bar's right end, the landscape rail. Its name says open or close. `seat-sidebar.svelte.ts` holds the open seat's state, so the button can live in the bar while the panel lives in the seat.
+* **A phone's button** - one 44px square at the right end of the seat bar and on the landscape rail (`SidebarToggle`, `#side-toggle`). Its name says open or close. `seat-sidebar.svelte.ts` holds the open seat's state, so the button can live in the bar while the panel lives in the seat.
+* **A wider screen's rail** (`SideRail`, COI-4717) - over 720px, a 68px column at the right edge, full height, with a button per view, Find and More at its foot, and an expander that names them row for row. The panel and the names come out to its left, so no button moves. Pressing the view already showing closes the panel. Below 1000px the panel is a drawer over the seat from the rail's edge. Escape puts away the names, then the panel.
 * **Inside, above the tabs** (`SeatSettings`) - View (the five choices), Find, Pin, Reload connectors while it is offered, Close while the seat is fully idle (a phone asks in its sheet), and Send feedback. Find and Send feedback put a phone's sheet away first, since it covers what they open.
-* **Outside, nothing of it** - the header keeps the creature, name, activity, role, context and state. The phone bar keeps the seat switcher. Below 1000px there is no strip: the sheet is out of sight until the button raises it, up to the seat bar. Over a seat, Send feedback leaves the left sidebar and the phone menu, which keep it on the host pages.
+* **The top band is empty** - it keeps its height for canopy styling, with a heading only a screen reader hears. The left sidebar already names the seat. The phone bar keeps the seat switcher. On a phone there is no strip: the sheet is out of sight until the button raises it, up to the seat bar. Over a seat, Send feedback leaves the left sidebar and the phone menu, which keep it on the host pages.
 * **The action row is a grid** (COI-4153) - View, Find, Pin and Reload connectors share the sidebar's width in equal columns, two across at the panel's own width with an odd last button spanning, and one row once the panel is dragged to about 520px. Close and Send feedback take the whole row, so every outer edge lines up. The open View menu, a note and the reload question are left out of the count. Checked by the `settings-row` journey.
-* **Keyboard** - Enter on the button opens it and moves focus to View. Escape from the settings or the reading tabs closes it, and focus returns to the button.
+* **Keyboard** - Enter on a phone's button opens the sheet and moves focus to its view menu. Enter on a rail button moves focus to the panel's heading. Escape closes it, and focus returns to the button.
 * **Checked by** `src/journeys/side-panel.dom.test.ts`. Layout at 320px is looked at by hand.
 
 ## When the tabs do not fit (COI-3865)
 
-* **A badge sits on its tab's corner** at every width, a count as a small bubble and "live" as a dot still in the accessible name, so the four usual tabs fit the panel's own 360px and a 320px phone.
-* **One menu button picks the tab** at every width, never a row of tabs (COI-4144, which finished COI-4088). The button names the tab showing with its badge, and its menu lists every tab with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open.
-* **One green rule per section** - the 2px rule is the picker row's own, edge to edge under the menu button and the close button, for every tab (COI-4152). The shell's vertical padding sits on xterm's own element, the one FitAddon subtracts, so the first row clears the pane header by 12px at every size (COI-4148).
+* **A badge sits on its icon's corner** on the rail, a count as a small bubble and "live" as a dot still in the accessible name. A phone's view menu shows the same badge on each row.
+* **Never a row of tabs** (COI-4144) - a phone's one button names the view showing, and its menu lists every view with its badge as 44px rows. Arrows, Home and End move, Enter picks, Escape puts the menu away and leaves the panel open. A wider screen's head only names the view the rail picked.
+* **One green rule per section** - the 2px rule is the head row's own, edge to edge under the name and the close button, for every view (COI-4152). The shell's vertical padding sits on xterm's own element, the one FitAddon subtracts, so the first row clears the pane header by 12px at every size (COI-4148).
 
 ## Closing the panel and its page (COI-3820)
 
-Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the seat, only the header's Side panel button closed it.
+Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the seat, only one button in the header closed it then.
 
-* **Close** - beside the seat, an X beside the view button, a 44px target named Close the side panel, which returns focus to the seat sidebar button. A phone's sheet has no X: that button closes it, and so does Close the sidebar in the view menu, since an alert can cover the bar (COI-4473).
+* **Close** - on a wider screen, an X in the panel's head, a 44px target named Close the side panel, which returns focus to the view's rail button. A phone's sheet has no X: its bar button closes it, and so does Close the sidebar in the view menu, since an alert can cover the bar (COI-4473).
 * **A phone's header is the view's name alone** (COI-4473, Kai's pick). The view menu also holds Find in output, More for the seat, End the shell while one is live, and Close the sidebar. The shell's own title row shows only for a `!` line, and the Ctrl hint never shows on a touch screen.
 * **Escape** - closes the panel beside the seat as it puts the sheet away, from the settings, the tabs and the Views and Files tabs. The shell and a driven page keep Escape (`escapeAnswered` in `sheet.ts`).
 * **Kept per seat** - `aterm.side-open.v2` holds each seat's choice, the newest 100. A seat with none falls back to the device-wide `aterm.side-open.v1`. A sheet starts put away on every load, as before.

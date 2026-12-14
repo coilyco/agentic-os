@@ -1,6 +1,7 @@
-// COI-3238 item 2: the side panel opens put away, one control opens and closes it and the
-// choice is kept. COI-3820: a visible close, Escape on a desktop, closed per seat across
-// reloads, and the Browser tab can close its page. Widths and 44px targets are layout.
+// COI-3238 item 2: the side panel opens put away, one control opens and closes it
+// and the choice is kept, a desktop's control being the rail's button (COI-4717).
+// COI-3820: a visible close, Escape on a desktop, closed per seat across reloads,
+// and the Browser tab can close its page. Widths and 44px targets are layout.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, openSideTab, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
 
@@ -8,7 +9,9 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const imp = SEATS.imp.id;
-const toggle = () => document.querySelector<HTMLElement>("#side-toggle");
+const rail = () => document.querySelector<HTMLElement>("nav.rail");
+/** The rail's button for the view this seat is on. */
+const toggle = () => document.querySelector<HTMLElement>("[data-rail-current]");
 const panel = () => document.querySelector<HTMLElement>("aside.panel");
 const close = () => screen.queryByRole("button", { name: "Close the side panel" });
 const closePage = () => screen.queryByRole("button", { name: "Close page" });
@@ -23,17 +26,17 @@ it("opens put away, and one control opens and closes it", async () => {
   await open();
   await pause(300);
   expect(screen.queryByRole("tabpanel", { name: /Views|Browser|Terminal/ }), "open before anyone asked").toBeNull();
-  expect(toggle()!.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle()!.getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(toggle()!);
-  await until(() => toggle()!.getAttribute("aria-expanded") === "true", "the header button to show it open");
+  await until(() => toggle()!.getAttribute("aria-pressed") === "true", "the rail button to show it open");
   await until(close, "a close at the panel's top edge");
   fireEvent.click(close()!);
   await until(() => !panel(), "the panel to go");
-  expect(toggle()!.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle()!.getAttribute("aria-pressed")).toBe("false");
   expect(document.activeElement, "focus goes back to the button that opens it").toBe(toggle());
 });
 
-it("closes on Escape from the tab strip on a desktop", async () => {
+it("closes on Escape from the panel's heading on a desktop", async () => {
   await open();
   await openSideTab(bed, "Views");
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -120,24 +123,50 @@ it("offers no Close page on a host without browser-close", async () => {
   expect(closePage()).toBeNull();
 });
 
-// COI-4717: a desktop's row holds the picker, Find, More and Close. A phone's holds only
-// the picker, and the rest are items of its menu (COI-4473).
+// COI-4717: a desktop's head only names the view, Find and More being on the rail.
+// A phone's head holds only the picker, the rest its menu's items (COI-4473).
 it.each(["desktop", "phone"] as const)("keeps one row, and Escape closes More before the panel, on a %s", async (device) => {
   await open(device);
   const own = await bed.sidebar();
   const row = () => [...own.querySelector<HTMLElement>(".head")!.querySelectorAll("button")].map((each) => each.id || each.getAttribute("aria-label"));
-  expect(row()).toEqual(device === "phone" ? ["side-switch"] : ["side-switch", "Find in output", `More for ${SEATS.imp.name}`, "Close the side panel"]);
-  expect(within(own).queryByRole("button", { name: /^View: / }), "View waits under More").toBeNull();
+  expect(row()).toEqual(device === "phone" ? ["side-switch"] : ["Close the side panel"]);
+  expect(screen.queryByRole("button", { name: /^View: / }), "View waits under More").toBeNull();
   const menu = await bed.seatMenu();
   for (const name of [/^View: /, /Pin to the top/, /Duplicate this seat/, /Send feedback/]) within(menu).getByRole("button", { name });
   expect(menu.textContent).toContain("Context");
   const pin = within(menu).getByRole("button", { name: /Pin to the top/ });
   pin.focus();
   fireEvent.keyDown(pin, { key: "Escape" });
-  await until(() => !within(own).queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu to go");
+  await until(() => !screen.queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu to go");
   expect(panel(), "the panel stays").toBeTruthy();
-  const back = device === "phone" ? own.querySelector("#side-switch") : within(own).getByRole("button", { name: `More for ${SEATS.imp.name}` });
+  const back = device === "phone" ? own.querySelector("#side-switch") : within(rail()!).getByRole("button", { name: `More for ${SEATS.imp.name}` });
   expect(document.activeElement, "focus goes back to what opened it").toBe(back);
+});
+
+it("closes the panel on the rail button that is already showing, and switches on another", async () => {
+  await open();
+  await openSideTab(bed, "Views");
+  fireEvent.click(within(rail()!).getByRole("button", { name: /^Browser/ }));
+  await until(() => document.querySelector("#side-panel")?.getAttribute("data-tab") === "browser", "the other view");
+  fireEvent.click(within(rail()!).getByRole("button", { name: /^Browser/ }));
+  await until(() => !panel(), "the panel to close");
+});
+
+it("names the views beside the rail, and Escape there puts away only the names", async () => {
+  await open();
+  const expander = within(rail()!).getByRole("button", { name: "Show panel names" });
+  fireEvent.click(expander);
+  const names = await until(() => screen.queryByRole("group", { name: "Panel names" }), "the names");
+  expect(within(names).getAllByRole("button").map((each) => each.textContent?.trim())).toEqual(["Views", "Browser", "Terminal", "Find in output", `More for ${SEATS.imp.name}`]);
+  expect(document.activeElement, "the keyboard starts in the list").toBe(within(names).getByRole("button", { name: "Views" }));
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await until(() => !screen.queryByRole("group", { name: "Panel names" }), "the names to go");
+  expect(document.activeElement, "focus goes back to the expander").toBe(expander);
+  expect(screen.queryByRole("heading", { name: SEATS.imp.name, level: 1 }), "still on the seat").not.toBeNull();
+  fireEvent.click(expander);
+  fireEvent.click(within(await until(() => screen.queryByRole("group", { name: "Panel names" }), "the names again")).getByRole("button", { name: "Views" }));
+  await until(() => document.querySelector("#side-panel")?.getAttribute("data-tab") === "views", "the named panel");
+  expect(screen.queryByRole("group", { name: "Panel names" }), "picking one puts the names away").toBeNull();
 });
 
 it("ends the shell from a phone's menu", async () => {
@@ -152,6 +181,7 @@ it("ends the shell from a phone's menu", async () => {
 
 it("puts More away on a tap elsewhere in the panel", async () => {
   await open();
+  await bed.sidebar();
   const own = await bed.seatMenu();
   fireEvent.pointerDown(panel()!.querySelector("#side-panel")!);
   await until(() => !document.querySelector(".seat-menu"), "the menu to go");
