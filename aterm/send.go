@@ -167,6 +167,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(seatLimitEnv),
 			},
 			&cli.StringSliceFlag{
+				Name:    "seat-roles",
+				Usage:   "the only roles this host runs seats of, any role when unset",
+				Sources: cli.EnvVars(seatRolesEnv),
+			},
+			&cli.StringSliceFlag{
 				Name:    "seat-env",
 				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
 				Sources: cli.EnvVars(seatEnvNamesEnv),
@@ -211,6 +216,10 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			seatRoles, err := parseSeatRoles(cmd.StringSlice("seat-roles"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			return runDaemon(daemonOptions{
 				Placement:          placement,
 				PeerPorts:          peerPorts,
@@ -233,6 +242,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				SeatLimit:          int(cmd.Int("seat-limit")),
+				SeatRoles:          seatRoles,
 				SeatEnv:            cmd.StringSlice("seat-env"),
 				ImageBudget:        cmd.Int64("image-budget"),
 				PtySize:            ptySize,

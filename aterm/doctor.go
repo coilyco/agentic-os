@@ -429,6 +429,9 @@ func checkDaemon(report *doctorReport) bool {
 	}
 	report.add("daemon", daemonStatus(c, len(reply.Sessions)), "%s", daemonDetail(c, socket, len(reply.Sessions)))
 	status, detail := seatsLine(len(reply.Sessions), reply.SeatLimit)
+	if len(reply.SeatRoles) > 0 {
+		detail += ", runs only " + strings.Join(reply.SeatRoles, ", ")
+	}
 	report.add("seats", status, "%s", detail)
 	return true
 }

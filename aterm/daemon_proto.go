@@ -309,6 +309,8 @@ type frame struct {
 	Placement *int `json:"placement,omitempty"`
 	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
 	SeatLimit int `json:"seat_limit,omitempty"`
+	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
+	SeatRoles []string `json:"seat_roles,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
 	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.

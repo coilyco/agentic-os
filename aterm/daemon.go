@@ -41,6 +41,7 @@ type daemon struct {
 	placement *int
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
+	seatRoles []string
 	// seatEnv is set once at start. See daemon_seatenv.go.
 	seatEnv []string
 	seatMu  sync.Mutex
@@ -277,6 +278,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
+	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
+	SeatRoles []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
 	// ImageBudget is the bytes of uploads one seat keeps, 0 for the default.
@@ -407,7 +410,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	}
 	d.clientDir = options.ClientDir
 	d.placement = options.Placement
-	d.seatLimit = options.SeatLimit
+	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.seatEnv = options.SeatEnv
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
@@ -737,7 +740,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return withExit(exitUsage, errors.New("a label belongs to a terminal spawn, and a seat is named by its role and identity"))
 			}
 			d.seatMu.Lock()
-			if err = d.seatRoom(); err == nil {
+			if err = d.seatRoom(message.Role); err == nil {
 				s, err = d.spawn(message)
 			}
 			d.seatMu.Unlock()
@@ -910,7 +913,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "list":
 		views := d.views()
 		d.noteSeen(d.callerSession(cl, message.Token), views)
-		reply := frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit}
+		reply := frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 		if message.Mesh {
 			reply.Remote = d.remoteSeats()
 		}
@@ -924,7 +927,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if !safeRoleSlug(message.Role) || (message.Seat != "" && !isNativeHarness(message.Seat)) {
 			return withExit(exitUsage, fmt.Errorf("launch needs a role slug and, optionally, a native seat"))
 		}
-		if err := d.seatRoom(); err != nil {
+		if err := d.seatRoom(message.Role); err != nil {
 			return err
 		}
 		if err := d.launch(message.Role, message.Seat); err != nil {
