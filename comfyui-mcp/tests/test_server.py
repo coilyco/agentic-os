@@ -29,6 +29,7 @@ class FakeComfy(BaseHTTPRequestHandler):
     finished = True
     submitted: list[dict] = []
     inputs = ["face.png"]
+    loaded: dict[str, int] = {}
 
     def log_message(self, *args):
         pass
@@ -44,6 +45,12 @@ class FakeComfy(BaseHTTPRequestHandler):
         if self.path == "/object_info/LoadImage":
             spec = {"image": [self.inputs, {"image_upload": True}]}
             self._send(json.dumps({"LoadImage": {"input": {"required": spec}}}).encode())
+        elif self.path == "/api/ps":
+            models = [{"name": n, "size_vram": v} for n, v in self.loaded.items()]
+            self._send(json.dumps({"models": models}).encode())
+        elif self.path == "/system_stats":
+            device = {"vram_total": 24e9, "vram_free": 8e9, "torch_vram_total": 2e9}
+            self._send(json.dumps({"devices": [device]}).encode())
         elif self.path == "/models/checkpoints":
             self._send(json.dumps(["base.safetensors"]).encode())
         elif self.path.startswith("/history/"):
@@ -87,7 +94,7 @@ def fake():
     httpd.shutdown()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def mcp(fake):
     return server.build(comfy.Comfy(f"http://127.0.0.1:{fake}", poll=0.01))
 
@@ -189,6 +196,25 @@ def test_an_oversized_upload_is_refused_before_it_is_decoded(mcp, monkeypatch):
     monkeypatch.setattr(comfy, "MAX_UPLOAD_BYTES", 16)
     with pytest.raises(Exception, match="over 16 bytes"):
         call(mcp, "upload_image", filename="ref.png", image_base64=GOOD)
+
+
+def test_gpu_status_reads_the_card_and_ollama_and_unloads_nothing(fake):
+    FakeComfy.loaded, FakeComfy.submitted = {"chat:9b": 6_500_000_000}, []
+    base = f"http://127.0.0.1:{fake}"
+    said = json.loads(call(server.build(comfy.Comfy(base), ollama_url=base), "gpu_status")[0].text)
+    assert (said["vram_total_gb"], said["vram_free_gb"]) == (24, 8)
+    assert said["ollama_models_gb"] == {"chat:9b": 6.5}
+    assert FakeComfy.submitted == [] and FakeComfy.loaded == {"chat:9b": 6_500_000_000}
+
+
+def test_a_slow_face_run_says_what_the_card_had_even_with_ollama_silent(fake, monkeypatch):
+    FakeComfy.finished = False
+    monkeypatch.setattr(server, "WAIT_SECONDS", 0.05)
+    base = f"http://127.0.0.1:{fake}"
+    mcp = server.build(comfy.Comfy(base, poll=0.01), ollama_url="http://127.0.0.1:9")
+    content = call(mcp, "generate_with_face", prompt="p", face_image="face.png")
+    said = json.loads(content[0].text)["gpu_before_run"]
+    assert said["vram_free_gb"] == 8 and said["ollama_models_gb"] == "did not answer"
 
 
 @pytest.mark.parametrize(
