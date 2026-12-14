@@ -248,6 +248,7 @@
   }
   const rail = $derived(panelTabs({
     files: shared.length,
+    docs: app.connection?.seatFiles !== undefined,
     unseen: unseenMedia(session.id),
     views: viewsFor(session.id).length,
     browserLive: app.browsers[session.id]?.state === "live",

@@ -34,6 +34,17 @@ COI-4979 asks that anything wider be named and decided first, because this puts 
 * **Refusals** - `session_unknown`, `no_file`, `too_large`, `not_text`, `secret` and `passkey_required`, as `reason`.
 * **Seam** - `aterm/seat_files.go`.
 
+## In the client
+
+A **Docs** tab in the side panel (COI-4979), on a host listing `seat-files`.
+
+* **One checkout** - its `AGENTS.md` opens at once. Several are listed, and nothing is read until one is picked.
+* **What it names** - the file, then `<host> // <repo> // <branch>`. The host is the name of the connection.
+* **Current** - every open asks again, and **Read it again** repeats the ask. The client keeps no copy.
+* **Front matter** - drawn as a code block, so its indentation stays.
+* **Refusals** - said in place, with **Try again**. A locked phone's file opens itself once unlocked.
+* **Seams** - `src/lib/seat-files.ts`, `src/components/SeatDocs.svelte`.
+
 ## Not covered
 
 A repo no live seat has checked out cannot be opened.
