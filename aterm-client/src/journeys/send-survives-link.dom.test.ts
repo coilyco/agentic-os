@@ -204,6 +204,28 @@ it("a send whose receipt the link lost is not confirmed, and its Retry types it 
   expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
 }, 40_000);
 
+// COI-4828: "reconnecting" is held back over a quick redial, so the link reads live.
+it("a Retry tapped the moment it can be tapped sends", async () => {
+  await toSeat(true);
+  bed.mock.withholdReceipts(true);
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => bed.mock.composes.length === 1, "the daemon to take it");
+  let tapped = false;
+  const tap = new MutationObserver(() => {
+    const retry = sendingRow() && within(sendingRow()!).queryByRole("button", { name: "Retry" });
+    if (tapped || !retry || (retry as HTMLButtonElement).disabled) return;
+    tapped = true;
+    bed.mock.withholdReceipts(false);
+    fireEvent.click(retry);
+  });
+  tap.observe(document.body, { subtree: true, childList: true, attributes: true });
+  await slow(() => tapped, "a Retry that can be tapped");
+  tap.disconnect();
+  await slow(() => sendIds().length === 2, "the tap to reach the daemon");
+  expect(sendIds()[1], "the retry changed the send id").toBe(sendIds()[0]);
+}, 40_000);
+
 it("a held send says why, and one the host cannot type is retried as a new send", async () => {
   await toSeat(true);
   bed.mock.receiptState("held", "this-seat has an unsent draft");
