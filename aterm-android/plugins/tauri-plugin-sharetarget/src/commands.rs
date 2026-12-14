@@ -2,7 +2,7 @@ use tauri::{AppHandle, Runtime, command};
 
 use crate::ShareTargetExt;
 use crate::error::Result;
-use crate::models::{Piece, Shared};
+use crate::models::{Piece, ShareRequest, Shared};
 
 // The Kotlin side waits for the files to be copied, so this runs off the main thread.
 #[command]
@@ -18,4 +18,9 @@ pub(crate) async fn read<R: Runtime>(app: AppHandle<R>, id: String, offset: u64,
 #[command]
 pub(crate) async fn release<R: Runtime>(app: AppHandle<R>, ids: Vec<String>) -> Result<()> {
   app.sharetarget().release(&ids)
+}
+
+#[command]
+pub(crate) async fn share<R: Runtime>(app: AppHandle<R>, url: String, title: String) -> Result<()> {
+  app.sharetarget().share(ShareRequest { url, title })
 }

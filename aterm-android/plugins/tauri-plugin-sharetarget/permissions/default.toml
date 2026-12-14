@@ -1,5 +1,5 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Lets the aterm window take and read what Android's Share menu handed the app."
-permissions = ["allow-take", "allow-read", "allow-release"]
+description = "Lets the aterm window take and read what Android's Share menu handed the app, and share a page's address out."
+permissions = ["allow-take", "allow-read", "allow-release", "allow-share"]

@@ -13,8 +13,7 @@ that owns the protocol and the PTYs.
 
 Svelte 5, TypeScript, and Vite, with xterm.js for terminals. `src/lib/` holds the
 state, the roster decoder, and the mock host. `src/components/` and `src/panels/`
-hold the surface. The design reference is the treehouse host app flows canvas linked
-from `teable:coilyco/agentic-os#8220`.
+hold the surface. Design reference: `teable:coilyco/agentic-os#8220`.
 
 ## Boundaries
 
@@ -54,6 +53,7 @@ than editing it by hand.
 
 * [windows.md](references/windows.md) - the Windows app.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
+* [seat-files.md](references/seat-files.md) - reading a seat's docs.
 * [features.md](references/features.md) - shipped.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
@@ -99,6 +99,7 @@ than editing it by hand.
 * [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
 * [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): files, caps, guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
+* [page-open.md](references/page-open.md) - open or share a page.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
 * [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
 * [terminal-split.md](references/terminal-split.md) - the Terminal tab, the split, and the side panel's default tab by role.

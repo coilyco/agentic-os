@@ -29,6 +29,13 @@ pub struct Skipped {
   pub reason: Reason,
 }
 
+/// `share`. One web address for Android's share sheet, and the name it goes out under.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct ShareRequest {
+  pub url: String,
+  pub title: String,
+}
+
 /// `take`. Everything the Share menu handed the app since the last take, then forgotten.
 /// `text` is words or a link from the sender, for the words box.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]

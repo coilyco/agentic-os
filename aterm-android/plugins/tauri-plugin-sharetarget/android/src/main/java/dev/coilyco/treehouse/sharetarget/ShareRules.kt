@@ -67,6 +67,9 @@ object ShareRules {
         }
     }
 
+    /** Only a web address goes out to the share sheet. */
+    fun isWebAddress(url: String): Boolean = url.startsWith("https://") || url.startsWith("http://")
+
     /** Words for the box. A browser shares a page's address, titled by the subject. */
     fun sharedText(text: CharSequence?, subject: CharSequence? = null): String? {
         val words = text?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null

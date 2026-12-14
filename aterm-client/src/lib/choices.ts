@@ -13,6 +13,9 @@ export interface ChoiceOption {
   number?: number;
   /** The text of the preview box beside the list, on the option it shows (COI-4044). */
   preview?: string;
+  /** An ask's own preview. The card shows it on a press, with no harness to redraw. */
+  held?: string;
+  recommended?: boolean;
 }
 
 export interface Choice {
@@ -29,6 +32,8 @@ export interface Choice {
   waiting?: boolean;
   /** The dialog takes a note on `n`, which a question with previews offers. */
   notes?: boolean;
+  /** "2 of 4", on a seat's multi-question ask. */
+  step?: string;
 }
 
 const CURSOR = "❯";
@@ -377,9 +382,10 @@ export const CANCEL = ["\x1b"];
 
 /** An `ask_choice` from the daemon, in the card's shape. "Other" becomes a typed row. */
 export function choiceFromAsk(ask: Ask): Choice {
-  const options = ask.options.map((option) => ({ label: option.label, description: option.description, freeText: false }));
+  const options: ChoiceOption[] = ask.options.map((option) => ({ label: option.label, description: option.description, freeText: false, ...(option.preview ? { held: option.preview } : {}), ...(option.recommended ? { recommended: true } : {}) }));
   if (ask.allowOther) options.push({ label: "Type something.", description: "", freeText: true });
-  return { header: ask.header, question: ask.question, options, cursor: 0, cancellable: true, multi: ask.multi };
+  const step = ask.total && ask.total > 1 ? { step: `${ask.position} of ${ask.total}` } : {};
+  return { header: ask.header, question: ask.question, options, cursor: 0, cancellable: true, multi: ask.multi, ...step };
 }
 
 /** Card picks as the daemon wants them: its own options, with "Other" as text only. */

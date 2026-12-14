@@ -20,6 +20,8 @@ It is `aterm-android/plugins/tauri-plugin-sharetarget`. Its manifest adds `SEND`
 
 The send itself goes as the composer's does (COI-4415): one `compose` frame where the host lists it ([compose.md](compose.md)), else the paste then Enter.
 
+**The plugin also sends.** `share` hands an address to the system share sheet, for a page's [More menu](page-open.md).
+
 ## Checked and not checked
 
 * **Checked in the test bed** against the mock daemon with the app's bridge faked: a video in pieces byte for byte, the size cap, a seat on a second host, an image-only host, Discard.

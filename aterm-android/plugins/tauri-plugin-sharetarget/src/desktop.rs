@@ -2,8 +2,8 @@ use std::marker::PhantomData;
 
 use tauri::{AppHandle, Runtime, plugin::PluginApi};
 
-use crate::error::Result;
-use crate::models::{Piece, Shared};
+use crate::error::{Error, Result};
+use crate::models::{Piece, ShareRequest, Shared};
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
   _app: &AppHandle<R>,
@@ -26,5 +26,10 @@ impl<R: Runtime> ShareTarget<R> {
 
   pub fn release(&self, _ids: &[String]) -> Result<()> {
     Ok(())
+  }
+
+  /// The page offers Share only on Android, so this answers a stray call in words.
+  pub fn share(&self, _request: ShareRequest) -> Result<()> {
+    Err(Error { code: "unsupported".into(), message: "Sharing is only on Android.".into() })
   }
 }

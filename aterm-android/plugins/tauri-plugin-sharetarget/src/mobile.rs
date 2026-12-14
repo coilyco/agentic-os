@@ -5,7 +5,7 @@ use tauri::{
 };
 
 use crate::error::Result;
-use crate::models::{Piece, Shared};
+use crate::models::{Piece, ShareRequest, Shared};
 
 const ANDROID_PACKAGE: &str = "dev.coilyco.treehouse.sharetarget";
 
@@ -43,5 +43,9 @@ impl<R: Runtime> ShareTarget<R> {
 
   pub fn release(&self, ids: &[String]) -> Result<()> {
     Ok(self.0.run_mobile_plugin("release", ReleaseArgs { ids })?)
+  }
+
+  pub fn share(&self, request: ShareRequest) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("share", request)?)
   }
 }

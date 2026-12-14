@@ -34,6 +34,12 @@ class ReleaseArgs {
     var ids: Array<String>? = null
 }
 
+@InvokeArg
+class ShareArgs {
+    lateinit var url: String
+    var title: String = ""
+}
+
 /** What one Share intent held once copied: the answer to the page's `take`. */
 private class Held(val files: List<JSObject>, val skipped: List<JSObject>, val text: String?)
 
@@ -152,6 +158,28 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
     private fun skip(name: String, reason: String) = JSObject().apply {
         put("name", name)
         put("reason", reason)
+    }
+
+    /** The way out: opens Android's share sheet on one web address (COI-4965). */
+    @Command
+    fun share(invoke: Invoke) {
+        try {
+            val args = invoke.parseArgs(ShareArgs::class.java)
+            if (!ShareRules.isWebAddress(args.url)) {
+                invoke.reject("Only a web address can be shared.", "not_web")
+                return
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, args.url)
+                putExtra(Intent.EXTRA_SUBJECT, args.title)
+                putExtra(Intent.EXTRA_TITLE, args.title)
+            }
+            activity.startActivity(Intent.createChooser(send, null))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "unexpected failure", "other", e)
+        }
     }
 
     private fun held(id: String?): File? = if (ShareRules.isId(id)) File(folder, id!!).takeIf { it.isFile } else null
