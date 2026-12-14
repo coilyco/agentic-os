@@ -109,6 +109,11 @@ const PEER_TURN: TranscriptItem[] = [
 export class MockHost implements HostConnection {
   readonly canLaunch = true;
   readonly readsHarness = true;
+  readonly cancelTimer = async (timerId: string): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    this.sessions = this.sessions.map((each) => (each.timers ? { ...each, timers: each.timers.filter((timer) => timer.id !== timerId) } : each));
+    this.emit({ type: "sessions", sessions: this.sessions });
+  };
   readonly canReopen: boolean;
   readonly canDismiss: boolean;
   private dead: DeadSeat[] = [];
@@ -195,7 +200,7 @@ export class MockHost implements HostConnection {
   private roles = parseRoster(rosterJson);
   // Real-shaped names: one role on two harnesses, and a degraded start.
   private sessions: Session[] = [
-    { ...session("frontend-eng-imp-dragonfly-dj99", "frontend-eng", "claude", "Imp-Dragonfly", "idle", 0, { tokens: 84_200, source: "claude" }), harness: { mode: "bypassPermissions", model: "claude-sonnet-5-5", effort: "high" } },
+    { ...session("frontend-eng-imp-dragonfly-dj99", "frontend-eng", "claude", "Imp-Dragonfly", "idle", 0, { tokens: 84_200, source: "claude" }), harness: { mode: "bypassPermissions", model: "claude-sonnet-5-5", effort: "high" }, timers: [{ id: "timer-1a2b3c4d", due: Date.now() + 26 * 60_000, note: "merge the client pull request if CI is green, then tell prod-director" }, { id: "timer-5e6f7a8b", due: Date.now() + 19 * 3_600_000, note: "read the overnight error count" }] },
     session("eng-platform-beetle-ox-gd85", "eng-platform", "codex", "Beetle-Ox", "working", 0, { tokens: 116_857, window: 258_400, source: "codex" }),
     session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }),
     { ...session("sysadmin-senior-turtle-ox-gj84", "sysadmin-senior", "goose", "Turtle-Ox", "idle", 0, { tokens: 4_260, window: 1_000_000, source: "proxy" }), degraded: ["host-converge", "telemetry"] },
