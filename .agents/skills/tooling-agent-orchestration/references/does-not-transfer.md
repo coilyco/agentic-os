@@ -1,6 +1,6 @@
 # What does not transfer
 
-The guarantees Ward and o2r enforced that nothing in the current surface enforces. Each of these used to be a property of the system and becomes a property of whoever remembers to do it, once Ward's runtime is out of the hot paths.
+The guarantees Ward and o2r enforced that nothing in the current surface enforces. Each of these used to be a property of the system and becomes a property of whoever remembers to do it, now that Ward's runtime is retired.
 
 Read this before describing any harness tool as a replacement for a Ward verb.
 

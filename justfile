@@ -1,12 +1,9 @@
 # Per-repo task manifest. Run `just` (or `just --list`) to see every verb.
 #
-# Recipes take trailing arguments directly, e.g. `just aos-role-question cloud eng-platform`,
-# where the retired form routed through `ward exec <verb> -- args`.
+# Recipes take trailing arguments directly, e.g. `just aos-role-question cloud eng-platform`.
 #
 # One line of comment per recipe on purpose: just reads only the LAST comment
 # line above a recipe, so a wrapped description silently truncates to its tail.
-#
-# `ward exec` is retired, and so is the `.ward/ward.yaml` that outlived it.
 
 set positional-arguments
 
@@ -17,7 +14,7 @@ pnpm := if `command -v pnpm || true` != "" { "pnpm" } else { "corepack pnpm" }
 default:
     @just --list --unsorted
 
-# Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive ward and umbra's Go port build against. See docs/build-output-is-not-content.md.
+# Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive umbra's Go port builds against. See docs/build-output-is-not-content.md.
 agent-id *ARGS:
     @uv run python -m agentic_os.agent_id "$@"
 
@@ -196,7 +193,7 @@ aterm-conn-watch *ARGS:
 
 # Build the aterm web client's production bundle into aterm-client/dist/. An app build (VITE_ATERM_APP set) gets the accounts, broker and pages addresses unless it sets them, empty to opt out.
 aterm-client-build *ARGS:
-    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}"; fi && {{pnpm}} run build "$@"
+    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}" VITE_TREEHOUSE_PAGE_LINK="${VITE_TREEHOUSE_PAGE_LINK-https://treehouse.coilyco.dev/}"; fi && {{pnpm}} run build "$@"
 
 # Test the web research MCP server, without a browser. See docs/web-mcp.md.
 web-mcp-test *ARGS:
@@ -351,7 +348,7 @@ apply-shell-links *ARGS:
 audit-pre-commit-coverage *ARGS:
     @uv run python scripts/audit-pre-commit-coverage.py "$@"
 
-# Lint ~/.aws/config (or $AWS_CONFIG_FILE) for the [profile default] trap the AWS SDK silently ignores, which surfaces later as a cryptic NoRegion from SSM/S3. No-op when the file is absent. A machine-env check, not repo content, so it is ward-fenced rather than a commit-path hook.
+# Lint ~/.aws/config (or $AWS_CONFIG_FILE) for the [profile default] trap the AWS SDK silently ignores, which surfaces later as a cryptic NoRegion from SSM/S3. No-op when the file is absent. A machine-env check, not repo content, so it is an on-demand verb rather than a commit-path hook.
 aws-config *ARGS:
     @uv run python -m agentic_os.pre_commit.check_aws_config "$@"
 
@@ -427,7 +424,7 @@ release *ARGS:
 repo-test-gate *ARGS:
     @bash scripts/ci/repo-test-gate.sh "$@"
 
-# Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is ward-fenced rather than a commit-path hook. See docs/aos-cli.md.
+# Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is an on-demand verb rather than a commit-path hook. See docs/aos-cli.md.
 ssm-path *ARGS:
     @uv run python -m agentic_os.pre_commit.check_ssm_path "$@"
 
@@ -447,6 +444,6 @@ sync-actions-secrets *ARGS:
 test *ARGS:
     @uv run pytest "$@"
 
-# On Windows, update every installed app from the Flight Deck Scoop bucket. Ward self-updates through its audited path; pass -- -WhatIf to preview.
+# On Windows, update every installed app from the Flight Deck Scoop bucket. Pass -- -WhatIf to preview.
 update-flight-deck-scoop *ARGS:
     @pwsh -NoProfile -File scripts/update-flight-deck-scoop.ps1 "$@"

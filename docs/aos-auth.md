@@ -104,7 +104,7 @@ the report passes `--auth=false`.
 
 `--auth=false` remains available for deliberate unauthenticated commands and
 omits authentication environment variables as well as file staging. The
-`aos-standalone-composition-smoke` Ward verb uses it with `codex --version`, so
+`just aos-standalone-composition-smoke` verb uses it with `codex --version`, so
 that smoke proves composition and harness startup only.
 
 `just aos-role-question cloud design` uses the default authenticated

@@ -32,7 +32,7 @@ integration layers end to end, never a horizontal slice of one layer.
 
 Tag each slice with its autonomy ceiling from
 [automation-mode-axis](automation-mode-axis.md) rather than a private HITL/AFK
-vocabulary, so a slice enters the same dispatch gate as everything else. Prefer
+vocabulary, so a slice carries the same ceiling as everything else. Prefer
 `autonomy/headless` where the work genuinely supports it, and fail closed to
 `autonomy/async-consult` when unsure.
 

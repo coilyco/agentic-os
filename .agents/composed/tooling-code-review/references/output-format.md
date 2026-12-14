@@ -12,7 +12,7 @@ findings:
     line: <line or n/a>
     problem: <what is wrong>
     impact: <why it matters>
-conclusion: <short paragraph fit for a final WARD-OUTCOME comment>
+conclusion: <short paragraph fit for the final report>
 ```
 
 Rules:

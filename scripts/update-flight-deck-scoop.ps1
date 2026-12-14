@@ -64,19 +64,11 @@ if ($appNames.Count -eq 0) {
 
 Write-Output "Flight Deck Scoop apps: $($appNames -join ', ')"
 
-if ("ward" -in $appNames) {
-    if (-not (Get-Command ward -ErrorAction SilentlyContinue)) {
-        throw "ward is installed through Scoop but is not available on PATH"
-    }
-    if ($PSCmdlet.ShouldProcess("ward", "Run the audited self-upgrade")) {
-        Invoke-CheckedCommand ward @("upgrade")
-    }
-}
-
 if ($PSCmdlet.ShouldProcess("Scoop and its buckets", "Refresh")) {
     Invoke-CheckedCommand scoop @("update")
 }
 
+# The ward manifest left the bucket, so a leftover install has nothing to update to.
 $scoopApps = @($appNames | Where-Object { $_ -ne "ward" })
 if (
     $scoopApps.Count -gt 0 -and

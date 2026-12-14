@@ -22,7 +22,7 @@ Public hosts and work laptops import this base only; personal machines may compo
 
 Route every dev command through the [`justfile`](justfile): `just <verb> <args>`, not bare `make`/`uv`/`python`/`npm`/`cargo`/`dotnet`. Bare `just` lists every verb; add new ones there before invoking them.
 
-**Operator verbs** (aws/ssm, tailscale, kubectl, ...) live in **aosguard**, as `aosguard ops <area> ...` from the full dev-base image - enumerate with `aosguard ops <area> describe`/`--help`, never guess a verb name. Ward retains fixed workflow policy; repo dev commands are the justfile's. `coily ops` and `ward ops` are retired spellings, and `aosguard ops forgejo` retired with Forgejo on 2026-11-01.
+**Operator verbs** (aws/ssm, tailscale, kubectl, ...) live in **aosguard**, as `aosguard ops <area> ...` from the full dev-base image - enumerate with `aosguard ops <area> describe`/`--help`, never guess a verb name. Repo dev commands are the justfile's. `coily ops` and `ward ops` are retired spellings, and `aosguard ops forgejo` retired with Forgejo on 2026-11-01.
 
 **Model transport** goes through Agent Proxy - Ollama and LiteLLM are backends behind it, so use its OpenAI-compatible surface rather than either directly. A direct evaluation sends the frozen request through Agent Proxy without a harness; a harness evaluation still routes transport through it. Backend-direct calls are limited to Agent Proxy implementation, parity testing, or named incident isolation.
 
@@ -44,7 +44,7 @@ Keep every artifact public-safe: messages, chat, code, commits, PRs, public text
 
 ### Authoring vs rollout
 
-Anything that fits as a pre-commit validation is **authored** here (the `agentic_os/check_*.py` validator plus its `.pre-commit-hooks.yaml` entry); its **fleet rollout** lives in infrastructure/ansible, never here. Same split for any fleet-wide mutation: the tool is authored in its home repo, ansible rolls it out. Install-time mass mutation never belongs in `ward setup` or a brew post-install - homebrew installs the binary and stops, ansible converges the fleet.
+Anything that fits as a pre-commit validation is **authored** here (the `agentic_os/check_*.py` validator plus its `.pre-commit-hooks.yaml` entry); its **fleet rollout** lives in infrastructure/ansible, never here. Same split for any fleet-wide mutation: the tool is authored in its home repo, ansible rolls it out. Install-time mass mutation never belongs in a tool's setup verb or a brew post-install - homebrew installs the binary and stops, ansible converges the fleet.
 
 The **trigger** for a rollout is a push, not a hand-run publish, keeping it in agent scope. A dev-base graph rebuild (a Dockerfile, entrypoint, or pinned-`ARG` edit): author it, push to main, and CI publishes as a consequence of the landed commit. So "needs the image republished" is **in** scope (author, push, let CI publish), not a NO-GO wall - that's reserved for a deliverable that cannot reduce to a push. Mechanics: [docs/dev-base-image.md](docs/dev-base-image.md).
 
@@ -54,11 +54,11 @@ The **trigger** for a rollout is a push, not a hand-run publish, keeping it in a
 
 **Corollary** - a reference-implementation repo authors zero config a shipped tool consumes at runtime. Fleet config belongs in the tool's build-time authoring layer, compiled and embedded; the reference repo may hold a clearly-marked reference copy as documentation, never a thing the tool fetches.
 
-**Deployment boundary (aos#778).** AOS owns agent-compose inputs, harness selection, deployment identity, and standalone AOSguard policy; Ward owns fixed workflows and its broker. AOS ships no Ward role-policy, KDL bundle, or `.ward/` directory - the last of it carried catalog metadata nothing read, and is deleted. Full reasoning and the schema kept as a record: [docs/ward-specs.md](docs/ward-specs.md).
+**Deployment boundary (aos#778).** AOS owns agent-compose inputs, harness selection, deployment identity, and standalone AOSguard policy. AOS ships no role-policy or KDL bundle. Full reasoning and the schema kept as a record: [docs/ward-specs.md](docs/ward-specs.md).
 
-The layer gradient, lowest first: umbra, then Ward, then aos, then infra.
+The layer gradient, lowest first: umbra, then aos, then infra.
 
-Config splits on three axes, each a distinct owner: **permission/surface** (AOSguard specs and Ward's fixed broker), **deployment tuning** (identity, model, endpoint, attribution, roster defaults - AOS and agent-compose launch inputs), and **operator-local preference** (per-host, hand-edited, not embedded, parsed from a local source). One parser may serve two sources, and the axes stay distinct owners regardless.
+Config splits on three axes, each a distinct owner: **permission/surface** (AOSguard specs), **deployment tuning** (identity, model, endpoint, attribution, roster defaults - AOS and agent-compose launch inputs), and **operator-local preference** (per-host, hand-edited, not embedded, parsed from a local source). One parser may serve two sources, and the axes stay distinct owners regardless.
 
 ### Ship for any user, not the operator
 
@@ -104,7 +104,7 @@ The fleet runs one lane, and it authorizes the agent end to end. Pushing straigh
 * `gh api repos/<owner>/<repo>/pulls/<number> --jq .head.sha` - use the full SHA, because a short one matches no run and returns `[]`.
 * `gh run list --repo <owner>/<repo> --commit <sha> --limit 100 --json workflowName,status,conclusion` - green is at least one run, every run `completed`, and every conclusion `success`, `skipped`, or `neutral`.
 * An empty list is not green, because runs take a moment to register. If none ever appear, confirm that no workflow triggers on the pull request before merging.
-* `gh run view` and `gh run watch` still work. Their annotations 403 is the same limit, not a failed run.
+* `gh run view` works, and its annotations 403 is the same limit. Every seat shares one API quota, so poll at 60s or slower (`gh run watch --interval 60`, its default is 3s) and back off on a rate-limit 403 or 429. `coding-core-git` ships `scripts/wait-ci.py` for this.
 
 ### Who you are talking to
 

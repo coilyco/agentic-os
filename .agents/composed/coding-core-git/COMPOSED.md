@@ -1,13 +1,13 @@
 ---
 name: coding-core-git
-description: Git + GitHub umbrella. Hard rule - never use gh api graphql without double-confirming, REST is default. Owns the full PR lifecycle (branch, commit, open, monitor CI, auto-fix, merge) and routes to ward-passthrough and git-workflow siblings.
+description: Git + GitHub umbrella. Hard rule - never use gh api graphql without double-confirming, REST is default. Owns the full PR lifecycle (branch, commit, open, monitor CI, auto-fix, merge) and routes to the git-workflow sibling.
 seed:
   kind: always
 ---
 
 # coding-core-git
 
-Umbrella skill for any work that touches git or GitHub. Owns the broad keyword surface, carries the hard rules that apply to every GitHub touch, holds the full pull-request lifecycle inline, and routes to the focused siblings for ward passthrough and the `coilysiren/*` commit rules.
+Umbrella skill for any work that touches git or GitHub. Owns the broad keyword surface, carries the hard rules that apply to every GitHub touch, holds the full pull-request lifecycle inline, and routes to the focused sibling for the `coilysiren/*` commit rules.
 
 ## Triggers
 
@@ -30,7 +30,7 @@ Each step shows the `gh` way first, then the `git` + `curl` fallback for machine
 - [Branch creation and commits](references/branch-and-commit.md) - naming conventions and Conventional Commits messages.
 - [Conventional Commits](references/conventional-commits.md) - the encouraged commit-message house style (no longer hook-enforced).
 - [Pushing and creating a PR](references/push-and-create-pr.md) - push the branch, open the PR with gh or curl.
-- [Monitoring CI status](references/monitoring-ci.md) - one-shot checks, watch mode, and a curl polling loop.
+- [Monitoring CI status](references/monitoring-ci.md) - one-shot checks and the shared wait helper.
 - [Auto-fixing CI failures](references/auto-fixing-ci.md) - diagnose, fix, push, recheck. Cap at 3 attempts before asking.
 - [CI failure patterns](references/ci-failure-patterns.md) and [build-infra failures](references/ci-build-infra-failures.md) - the failure-pattern catalog.
 - [CI decision tree](references/ci-decision-tree.md) and [CI troubleshooting](references/ci-troubleshooting.md) - the auto-fix decision tree.
@@ -44,7 +44,6 @@ Each step shows the `gh` way first, then the `git` + `curl` fallback for machine
 
 ## Routing
 
-- **Ward passthrough for `gh`** (audit-log binding, scope routing) - `ward-ops-gh-meta` (in ward).
 - **Git workflow for `coilysiren/*` repos** (commit-to-main default, every-commit-closes-an-issue rule, readonly exceptions) - `coding-core-git-workflow`.
 
 ## See also

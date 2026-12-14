@@ -34,6 +34,13 @@ class ShareRulesTest {
     }
 
     @Test
+    fun onlyAWebAddressIsSharedOut() {
+        assertTrue(ShareRules.isWebAddress("https://example.test/?page=pg_a"))
+        assertFalse(ShareRules.isWebAddress("content://settings/secure"))
+        assertFalse(ShareRules.isWebAddress("file:///data/data/app/key"))
+    }
+
+    @Test
     fun sharedWordsAreKeptOnlyWhenThereAreSome() {
         assertNull(ShareRules.sharedText(null))
         assertNull(ShareRules.sharedText("   "))

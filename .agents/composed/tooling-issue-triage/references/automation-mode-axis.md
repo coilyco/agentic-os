@@ -4,7 +4,7 @@ A second, orthogonal axis beside `priority/*`. Tier answers "how much does this 
 
 ## The four values
 
-Read the first three as a **ceiling** - the highest agent autonomy the task supports. The gate runs an issue at a surface no higher than its label.
+Read the first three as a **ceiling** - the highest agent autonomy the task supports. A surface runs an issue no higher than its label.
 
 - **`autonomy/headless`** - the agent can perform the work on its own, from open issue to merged change, with no human in the loop. Self-contained code/docs/config work, clear enough to act on now, no pending design decision, no credentials or access the agent lacks, no destructive or externally-visible production step. The auto-burndown queue.
 - **`autonomy/live-collab`** - the agent and the human need to work together in realtime. A design choice to make jointly, a destructive step to approve as it happens, or verification only a person can perform. The agent can start and work alongside, but the human has to actually be there.
@@ -27,5 +27,5 @@ Unlike the tier, autonomy cannot come from a percentile cut - it is a per-issue 
 
 ## The dispatch gate
 
-The enforcing half is a ceiling gate at the shared dispatch chokepoint, and
-renaming these labels breaks it silently. See [dispatch-gate](dispatch-gate.md).
+No code enforces the ceiling, so the dispatching seat applies it. See
+[dispatch-gate](dispatch-gate.md).

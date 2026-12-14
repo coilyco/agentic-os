@@ -38,7 +38,7 @@ catalog, files, manifest, or selection trace, so the boundary is about context
 load and role focus rather than routing hints.
 
 `.agents/roles.kdl` grants knowledge only, never commands, credentials, network
-access, mounts, or runtime permissions. Ward remains the authority layer.
+access, mounts, or runtime permissions.
 
 ## Validation
 
@@ -101,9 +101,8 @@ or Systems Administrator owns verification, implementation, validation, and
 landing. Developer Advocate owns routine member interaction, and human stewards
 retain moderation.
 
-Composition grants knowledge only. Ward's fixed workflow and the separately
-selected AOSguard surface still control tools, credentials, and write
-authority. Role composition is the current coarse gate for skill authoring,
+Composition grants knowledge only, never tools, credentials, or write authority.
+Operator permissions come from the separately selected AOSguard surface. Role composition is the current coarse gate for skill authoring,
 refined by
 agent-compose#70
 and

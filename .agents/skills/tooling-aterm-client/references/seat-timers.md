@@ -14,6 +14,10 @@ The session token arms a timer, so a seat arms only its own. A seat cancels its 
 
 `treehouse agents` shows each seat's count and next due time, so read it before a reload. `agents --json` and the daemon's `list` carry each timer's `id`, `due` and first line.
 
+## In the client
+
+The seat sidebar's More menu lists the seat's pending timers, soonest first, with how far off each is, its clock time and its first line (COI-4970). Cancel asks once, then sends `timer_cancel`, behind the same unlock as typing on a brokered device. A read-only connection lists them with no Cancel. A host without the `seat-timers` feature shows no section.
+
 ## What the seat reads
 
 The daemon types it like any message, so it waits behind a card or an unsent draft:

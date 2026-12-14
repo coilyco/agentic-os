@@ -75,7 +75,7 @@ it("raises a sheet on a phone with a close in its menu, and keeps it put away af
   await openSideTab(bed, "Views");
   await until(() => panel()?.getAttribute("data-open") === "true", "the sheet to rise");
   fireEvent.click(panel()!.querySelector("#side-switch")!);
-  fireEvent.click(await until(() => screen.queryByRole("menuitem", { name: "Close the sidebar" }), "the menu's close"));
+  fireEvent.click(await until(() => screen.queryByRole("button", { name: "Close the sidebar" }), "the menu's close"));
   await until(() => panel()?.getAttribute("data-open") === "false", "the sheet to go down");
   await bed.reopenSeat(SEATS.imp);
   await until(panel, "the panel");
@@ -137,7 +137,7 @@ it.each(["desktop", "phone"] as const)("keeps one row, and Escape closes More be
   const pin = within(menu).getByRole("button", { name: /Pin to the top/ });
   pin.focus();
   fireEvent.keyDown(pin, { key: "Escape" });
-  await until(() => !screen.queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu to go");
+  await until(() => !menu.isConnected, "the menu to go");
   expect(panel(), "the panel stays").toBeTruthy();
   const back = device === "phone" ? own.querySelector("#side-switch") : within(rail()!).getByRole("button", { name: `More for ${SEATS.imp.name}` });
   expect(document.activeElement, "focus goes back to what opened it").toBe(back);
@@ -169,12 +169,23 @@ it("names the views beside the rail, and Escape there puts away only the names",
   expect(screen.queryByRole("group", { name: "Panel names" }), "picking one puts the names away").toBeNull();
 });
 
+it("holds every seat action in a phone's one menu, with no More inside it", async () => {
+  await open("phone");
+  await openSideTab(bed, "Views");
+  fireEvent.click(panel()!.querySelector("#side-switch")!);
+  const menu = await until(() => screen.queryByRole("group", { name: "Sidebar menu" }), "the menu");
+  await until(() => within(menu).queryByRole("button", { name: /^View: / }), "the view row");
+  for (const name of ["Find in output", /Pin to the top/, /Duplicate this seat/, /Send feedback/, "Close the sidebar"]) within(menu).getByRole("button", { name });
+  expect(within(menu).queryByRole("button", { name: /^More for / })).toBeNull();
+  expect(menu.textContent).toContain("Context");
+});
+
 it("ends the shell from a phone's menu", async () => {
   await open("phone");
   await openSideTab(bed, "Terminal");
   await until(() => document.querySelector(".pane .xterm"), "the shell the tab starts");
   fireEvent.click(panel()!.querySelector("#side-switch")!);
-  fireEvent.click(await until(() => screen.queryByRole("menuitem", { name: "End the shell" }), "the item"));
+  fireEvent.click(await until(() => screen.queryByRole("button", { name: "End the shell" }), "the item"));
   await until(() => screen.queryByRole("button", { name: /^Open (a new )?terminal$/ }), "the offer of another shell");
   expect(document.activeElement?.id).toBe("side-switch");
 });

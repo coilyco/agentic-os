@@ -214,7 +214,7 @@
     backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
-  const ask = $derived(asksOf(session.id)[0]);
+  const ask = $derived(asksOf(session.id).find((each) => each.id === app.askShown[session.id]) ?? asksOf(session.id)[0]);
   // Workers' questions routed through this seat. A pointer is no dialog, so the composer stays free.
   const pointers = $derived(pointersOn(session.id));
   // Opens on what the role looks at beside its seat, unless Kai picked another tab for it before.
@@ -616,11 +616,12 @@
 
 <svelte:window onkeydown={(event) => { findKey(event); escapeKey(event); }} />
 
-{#snippet alsoWaiting()}<AlsoWaiting sessionId={session.id} />{/snippet}
+{#snippet alsoWaiting()}<AlsoWaiting sessionId={session.id} {sheet} />{/snippet}
 
 <!-- One card for a seat's question: over the terminal below the split, pinned atop the side panel beside it (COI-3865). -->
 {#snippet askCard(ask: Ask)}
   {@const asked = choiceFromAsk(ask)}
+  {#key ask.id}
   <ChoiceCard
     {sheet}
     also={alsoWaiting}
@@ -643,6 +644,11 @@
       app.connection?.cancelAsk(ask.id);
     }}
   />
+  {/key}
+{/snippet}
+
+{#snippet menuRows(done: () => void)}
+  <SeatSettings {session} {phone} inline sheet={!split} onleave={leaveSheet} ondone={done} />
 {/snippet}
 
 {#snippet seatActions()}
@@ -816,7 +822,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={phone ? seatActions : undefined} rail={!phone} {slide} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
+      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={phone ? seatActions : undefined} rail={!phone} {slide} onfind={() => seatSettings?.find()} seatRows={phone ? menuRows : undefined} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
   <!-- A phone has no width for a column of buttons: its one button in the seat bar raises the sheet. -->
