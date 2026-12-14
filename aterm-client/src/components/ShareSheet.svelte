@@ -7,7 +7,7 @@
   import { chipLabel, formatSize } from "../lib/images";
   import { listSeats } from "../lib/daemon-host";
   import { replyAge } from "../lib/last-reply";
-  import { nameSeats } from "../lib/sessions";
+  import { nameSeats, sessionCode } from "../lib/sessions";
   import type { Session } from "../lib/protocol";
   import { checkShares, discard, share } from "../lib/share.svelte";
   import { hostsToAsk, missingHosts, rankSeats, seatKey, type SeatChoice } from "../lib/share-seats";
@@ -223,8 +223,6 @@
     <h2 id="share-title">Send to a seat</h2>
     {#if blocker}<p class="refusal" role="alert">{blocker}</p>{/if}
     {#each refusals as line (line)}<p class="refusal" role="alert">{line}</p>{/each}
-    <!-- Up here so a failed send is seen without scrolling past the seats. -->
-    {#if note}<p class="refusal" role="alert">{note}</p>{/if}
     {#if seat && !app.typing.allowed}<Unlock />{/if}
     {#if files.length}
       <ul class="chips" aria-label="Attachments to send">
@@ -254,7 +252,8 @@
           <label class="seat">
             <input type="radio" name="share-seat" value={seatKey(one.hostId, one.session.id)} checked={chosenKey === seatKey(one.hostId, one.session.id)} onchange={() => choose(one)} />
             <span class="seat-name">{one.session.identity}</span>
-            <span class="seat-role">{[one.session.role, one.hostLabel, replyAge(one.session.lastReplyAt, now)].filter(Boolean).join(" // ")}</span>
+            <!-- The harness and code tell two seats of one name apart. -->
+            <span class="seat-role">{[one.session.role, `${one.session.seat} ${sessionCode(one.session)}`.trim(), one.hostLabel, replyAge(one.session.lastReplyAt, now)].filter(Boolean).join(" // ")}</span>
           </label>
         {/each}
       </fieldset>
@@ -268,26 +267,30 @@
     {/each}
     <label for="share-words">Words to go with it, if any</label>
     <textarea id="share-words" bind:value={text} rows="3" disabled={phase === "sending"}></textarea>
-    <div class="status" role="status" aria-live="polite">{#if phase === "sending"}{uploadLine(progress)}{:else if info}{info}{/if}</div>
-    {#if phase === "sending" && progress && progress.bytes > 0}
-      <progress max={progress.bytes} value={progress.sent} aria-label={`Uploading ${progress.name}`}></progress>
-    {/if}
-    <div class="actions">
-      {#if phase === "sending"}
-        <button class="button" type="button" onclick={() => cancel?.abort()}>Cancel upload</button>
-      {:else}
-        <button class="button" type="button" onclick={discard}>Discard</button>
+    <!-- Sticky, so progress and a failure are seen wherever the seats are scrolled. -->
+    <div class="foot">
+      {#if note}<p class="refusal" role="alert">{note}</p>{/if}
+      <div class="status" role="status" aria-live="polite">{#if phase === "sending"}{uploadLine(progress)}{:else if info}{info}{/if}</div>
+      {#if phase === "sending" && progress && progress.bytes > 0}
+        <progress max={progress.bytes} value={progress.sent} aria-label={`Uploading ${progress.name}`}></progress>
       {/if}
-      <button class="button primary" type="submit" disabled={!ready}>{phase === "sending" ? "Sending" : chosen ? `Send to ${chosen.session.identity}` : "Pick a seat"}</button>
+      <div class="actions">
+        {#if phase === "sending"}
+          <button class="button" type="button" onclick={() => cancel?.abort()}>Cancel upload</button>
+        {:else}
+          <button class="button" type="button" onclick={discard}>Discard</button>
+        {/if}
+        <button class="button primary" type="submit" disabled={!ready}>{phase === "sending" ? "Sending" : chosen ? `Send to ${chosen.session.identity}` : "Pick a seat"}</button>
+      </div>
     </div>
   </form>
 </dialog>
 
 <style>
   /* COI-3741: its own screen, edge to edge, with nothing of the seat behind it. */
-  .sheet { margin: 0; padding: var(--top-clear) 0 var(--bottom-clear); border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
+  .sheet { margin: 0; padding: var(--top-clear) 0 0; border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
   .sheet::backdrop { background: var(--ground); }
-  .body { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-width: 560px; margin: 0 auto; }
+  .body { display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 0; max-width: 560px; min-height: 100%; margin: 0 auto; box-sizing: border-box; }
   h2 { margin: 0; font: 600 20px/1.2 var(--font-display); }
   label { font-size: 15px; color: var(--text); }
   .plain { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-soft); }
@@ -303,16 +306,18 @@
   .chip-remove::after { content: ""; position: absolute; inset: -8px; }
   .seats { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .seats legend { padding: 0 0 6px; font-size: 15px; }
-  .seat { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px solid var(--control-line); border-radius: 10px; }
+  .seat { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px solid var(--control-line); border-radius: 10px; }
   .seat:has(input:checked) { border-color: var(--brand); }
   .seat:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .seat input { grid-row: span 2; }
   .seat-name { font-weight: 600; overflow-wrap: anywhere; }
-  .seat-role { margin-left: auto; min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; text-align: right; }
-  .status { min-height: 1.4em; font-size: 14px; color: var(--text-soft); }
+  .seat-role { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .status { font-size: 14px; line-height: 1.4; color: var(--text-soft); overflow-wrap: anywhere; }
   progress { width: 100%; height: 8px; accent-color: var(--brand); }
   .refusal { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--danger-fill); color: var(--danger-text); font-size: 14px; line-height: 1.4; }
-  /* Send stays in view while the seats and words scroll under it. */
-  .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 0 2px; background: var(--surface); }
+  /* Send stays in view while the seats and words scroll under it, to the screen's edge. */
+  .foot { position: sticky; bottom: 0; margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 var(--bottom-clear); background: var(--ground); }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
   .button:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (max-width: 720px) {
     .actions .button { flex: 1; justify-content: center; }
