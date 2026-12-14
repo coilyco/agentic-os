@@ -127,7 +127,7 @@
   }
 
   // The box beside Answer is about 150px on a phone, so its hint has to be short there.
-  const placeholder = $derived(narrow ? "Your own answer" : "Type or dictate your own answer");
+  const placeholder = $derived(narrow ? "Your own answer" : "Type your own answer");
 
   // A field taken out of the page fires no blur worth believing, so only a field still there was left on purpose.
   function leave(event: FocusEvent): void {

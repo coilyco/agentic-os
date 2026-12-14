@@ -37,14 +37,8 @@ async function sendPicture(): Promise<void> {
   fireEvent.click(send());
 }
 
-/** Brings the last send back: ArrowUp at a desk, the Recent sends list on a phone. */
-async function recall(device: Device): Promise<void> {
-  if (device === "desktop") return void fireEvent.keyDown(field(), { key: "ArrowUp" });
-  fireEvent.click(await until(() => screen.queryByRole("button", { name: "Recent sends" }), "Recent sends"));
-  const list = await until(() => screen.queryByRole("list", { name: "Recent sends" }), "the list");
-  await until(() => list.textContent?.includes("1 image"), "the picture in the list");
-  fireEvent.click(within(list).getAllByRole("button")[0]!);
-}
+/** Brings the last send back. A phone needs a hardware keyboard for this. */
+const recall = (): boolean => fireEvent.keyDown(field(), { key: "ArrowUp" });
 
 it.each(["desktop", "phone"] as const)("shows a picture-only send as pending, resolves it, and recalls the picture, on a %s", async (device) => {
   await start(device);
@@ -57,7 +51,7 @@ it.each(["desktop", "phone"] as const)("shows a picture-only send as pending, re
   expect(document.querySelectorAll('[data-row="p2"]')).toHaveLength(1);
 
   // The seat did not take it: the picture is still in the history, and comes back.
-  await recall(device);
+  recall();
   await until(chip, "the picture back in the field");
   expect(field().value).toBe("");
   await until(() => !send().disabled, "Send to be on with a picture to send");
@@ -72,10 +66,9 @@ it.each(["desktop", "phone"] as const)("keeps the picture in the history after t
   await until(() => document.querySelector("#composer-input"), "the composer");
   // The history reads back from storage after the mount, so wait on it, not on the clock.
   await until(() => {
-    if (device === "desktop") fireEvent.keyDown(field(), { key: "ArrowUp" });
-    return device === "phone" || chip();
+    recall();
+    return chip();
   }, "the history");
-  if (device === "phone") await recall(device);
   await until(chip, "the picture back in the field");
 });
 

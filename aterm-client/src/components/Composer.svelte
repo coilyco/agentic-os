@@ -5,9 +5,8 @@
   import { backCloses } from "../lib/back.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { restoreRefused } from "../lib/drafts";
-  import { replyAge } from "../lib/last-reply";
   import { draftKey } from "../lib/draft-store";
-  import { clearSends, jumpTo, newer, NOT_WALKING, older, onFirstLine, onLastLine, recentSends, recordSend, type Entry, type Walk } from "../lib/send-history";
+  import { newer, NOT_WALKING, older, onFirstLine, onLastLine, recentSends, recordSend, type Entry, type Walk } from "../lib/send-history";
   import { keepOnly, loadSendImages, saveSendImages } from "../lib/history-images";
   import { ESCAPE, HOLD_MS, INTERRUPT, showStop } from "../lib/stop";
   import { findMention, insertMention, mentionMatches } from "../lib/mentions";
@@ -22,7 +21,6 @@
   import { seatHint, startsWithBang } from "../lib/bang";
   import type { Place } from "../lib/build";
   import { typingNotice, type Typing } from "../lib/typing";
-  import { anchorAt, dictationAvailable, placeSpeech, startDictation, type Anchor, type Session as Dictation } from "../lib/dictation";
   import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
   import { enterSends } from "../lib/enter-sends.svelte";
   import { deliver, uploadAll } from "../lib/share-send";
@@ -87,7 +85,6 @@ import { flushHeld, later } from "../lib/send-outbox";
   const historyKey = $derived(draftKey(hostId, session.id));
   let sends = $state<Entry[]>(untrack(() => recentSends(draftKey(hostId, session.id))));
   let walk = $state<Walk>(NOT_WALKING);
-  let historyOpen = $state(false);
   // Chips hold the files until Send. Nothing goes to the host for an image that is never sent.
   let chips = $state<{ id: number; file: File; url: string }[]>([]);
   let nextChip = 0;
@@ -201,54 +198,6 @@ import { flushHeld, later } from "../lib/send-outbox";
       for (const chip of chips) URL.revokeObjectURL(chip.url);
     };
   });
-  // The mic shows only where the app has a speech recognizer. Speech lands in the draft at the caret and stays editable until Send (COI-3460).
-  let canDictate = $state(false);
-  let dictating = $state(false);
-  let dictation: Dictation | null = null;
-  let dictAnchor: Anchor = { before: "", after: "" };
-  // Typing mid-dictation takes the keyboard's side: the words so far stay and later speech is dropped.
-  let dictDetached = false;
-  void dictationAvailable().then((ready) => (canDictate = ready));
-  onMount(() => () => void dictation?.cancel());
-
-  function speech(words: string): void {
-    if (dictDetached) return;
-    const placed = placeSpeech(dictAnchor, words);
-    text = placed.text;
-    caret = placed.caret;
-    void tick().then(() => field?.setSelectionRange(placed.caret, placed.caret));
-  }
-
-  async function toggleDictation(): Promise<void> {
-    if (dictating) {
-      status = "Finishing what you said.";
-      await dictation?.stop();
-      return;
-    }
-    const from = field?.selectionStart ?? text.length;
-    dictAnchor = anchorAt(text, from, field?.selectionEnd ?? from);
-    dictDetached = false;
-    imageNote = "";
-    status = "";
-    try {
-      dictating = true;
-      dictation = await startDictation({
-        onText: (words) => speech(words),
-        onEnd: (note) => {
-          dictating = false;
-          dictation = null;
-          status = note ?? "Dictation finished. Edit the text, then send.";
-          if (note) imageNote = note;
-          void tick().then(() => field?.focus());
-        },
-      });
-      status = "Listening. Tap the mic again to stop.";
-    } catch (error) {
-      dictating = false;
-      imageNote = error instanceof Error ? error.message : "Dictation would not start.";
-    }
-  }
-
   const HELD_NOTE = $derived(enterOnly ? "Not sent. The seat is waiting on Enter, and your message stays here until you press Continue." : "Not sent. A question is waiting for your answer, and your message stays here until you answer it.");
 
   const mention = $derived(findMention(text, caret));
@@ -284,7 +233,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   const count = $derived(mention ? matches.length : tag ? tagged.length : emojis.length);
   const open = $derived(token !== null && count > 0 && dismissedAt !== token.start);
   // Where a "!" draft runs, while it starts with one and no list is over the field (COI-3802).
-  const bang = $derived(startsWithBang(text) && !open && !historyOpen ? seatHint(session.seat, session.identity) : "");
+  const bang = $derived(startsWithBang(text) && !open ? seatHint(session.seat, session.identity) : "");
   const current = $derived(Math.min(active, Math.max(count - 1, 0)));
   // Every host's seats overflow the list, so it follows the arrow keys.
   $effect(() => {
@@ -461,7 +410,6 @@ import { flushHeld, later } from "../lib/send-outbox";
     }
     walk = NOT_WALKING;
     stashed = [];
-    historyOpen = false;
     if (offline) {
       status = "Not sent. The host is reconnecting, and your message stays here.";
       return;
@@ -469,11 +417,6 @@ import { flushHeld, later } from "../lib/send-outbox";
     if (dialogOpen) {
       status = HELD_NOTE;
       return;
-    }
-    // Speech that lands after a send would bring the sent text back, so a send ends the session first.
-    if (dictating) {
-      dictDetached = true;
-      void dictation?.cancel();
     }
     // The seat on screen may change while an upload is out, and this message still belongs to the one it was written for.
     const target = session;
@@ -584,10 +527,6 @@ import { flushHeld, later } from "../lib/send-outbox";
   }
 
   function typed(): void {
-    if (dictating) {
-      dictDetached = true;
-      void dictation?.stop();
-    }
     syncCaret();
     active = 0;
     dismissedAt = null;
@@ -704,25 +643,9 @@ import { flushHeld, later } from "../lib/send-outbox";
     return true;
   }
 
-  const imageWords = (count: number): string => (count === 1 ? "1 image" : `${count} images`);
-
-  async function recall(at: number): Promise<void> {
-    const next = jumpTo(sends, walk, text, at);
-    if (!next) return;
-    historyOpen = false;
-    await show(next, "An earlier send, in the field to edit and send again.");
-    field?.focus();
-  }
-
-  async function backToDraft(): Promise<void> {
-    const next = newer(sends, { ...walk, at: 0 });
-    historyOpen = false;
-    if (next) await show(next, "Back to your draft.");
-    field?.focus();
-  }
-
   function keydown(event: KeyboardEvent): void {
-    if (event.isComposing) return;
+    // WebKit ends a composition before the keydown that confirmed it, and marks it only with 229.
+    if (event.isComposing || event.keyCode === 229) return;
     if (open && token) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -742,11 +665,6 @@ import { flushHeld, later } from "../lib/send-outbox";
     }
     if ((event.key === "ArrowUp" || event.key === "ArrowDown") && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && step(event.key === "ArrowUp")) {
       event.preventDefault();
-      return;
-    }
-    if (event.key === "Escape" && historyOpen) {
-      event.preventDefault();
-      historyOpen = false;
       return;
     }
     // On touch the return key is for a newline and the Send button sends, unless the device setting says otherwise.
@@ -818,34 +736,11 @@ import { flushHeld, later } from "../lib/send-outbox";
   {#if dialogOpen && (text.trim() || chips.length)}
     <p class="hold" role="status">{enterOnly ? "The seat is waiting on Enter. Press Continue, then send. Your message stays here." : "A question is waiting. Answer it, then send. Your message stays here."}</p>
   {/if}
-  {#if canDictate}
-    <!-- Same box as Add image. The field keeps focus on a press, so the keyboard stays and the layout holds still. -->
-    <button class="add-image mic" class:listening={dictating} type="button" aria-label={dictating ? "Stop dictating" : "Dictate"} aria-pressed={dictating} title={dictating ? "Stop dictating" : "Dictate"} disabled={offline || uploading !== null} onmousedown={keepFocus} onclick={() => void toggleDictation()}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-    </button>
-  {/if}
   {#if connection.images}
     <!-- The button is the way a phone adds an image, and the way to one with no clipboard image. -->
     <input bind:this={picker} hidden type="file" accept={pickerAccept(inAndroidApp())} multiple onchange={picked} />
     <button class="add-image" type="button" aria-label="Add image" title="Add image" disabled={uploading !== null || resizing || offline} onmousedown={keepFocus} onclick={() => picker?.click()}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="10" r="1.6" fill="currentColor" /><path d="M4.5 17.5l4.5-4.5 3.5 3.5 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
-    </button>
-  {/if}
-  {#if historyOpen && sends.length > 0}
-    <ul class="mentions history" id="composer-history" use:backCloses={() => (historyOpen = false)} aria-label="Recent sends">
-      {#if walk.at >= 0}
-        <li><button type="button" class="pick back" onmousedown={keepFocus} onclick={() => void backToDraft()}>Back to your draft</button></li>
-      {/if}
-      {#each sends as entry, index (entry.at)}
-        <li><button type="button" class="pick" onmousedown={keepFocus} onclick={() => void recall(index)}><span class="words">{entry.text || imageWords(entry.images ?? 0)}{#if entry.text && entry.images} <span class="role">// {imageWords(entry.images)}</span>{/if}</span><span class="role">{replyAge(entry.at, Date.now())}</span></button></li>
-      {/each}
-      <li><button type="button" class="pick clear" onmousedown={keepFocus} onclick={() => { clearSends(historyKey); void keepOnly(historyKey, []); sends = []; walk = NOT_WALKING; historyOpen = false; status = "Cleared this seat's recent sends."; }}>Clear recent sends</button></li>
-    </ul>
-  {/if}
-  {#if touch && sends.length > 0}
-    <!-- A phone has no arrow keys. Same box as Add image, and the field keeps focus on a press so the keyboard stays. -->
-    <button class="add-image" type="button" aria-label="Recent sends" aria-expanded={historyOpen} aria-controls="composer-history" title="Recent sends" onmousedown={keepFocus} onclick={() => (historyOpen = !historyOpen)}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.7h3.7M12 8v4.3l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
   {/if}
   <div class="field" data-working={ringing}>
@@ -929,7 +824,7 @@ import { flushHeld, later } from "../lib/send-outbox";
       aria-describedby={[ringing && "composer-working", bang && "composer-bang"].filter(Boolean).join(" ") || undefined}
       aria-activedescendant={open ? `mention-${current}` : undefined}
       rows="1"
-      placeholder={narrow || reading ? `Message ${session.identity}` : `Type or dictate to ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session, :name adds an emoji.${connection.images ? " Paste or drop an image to attach it." : ""}`}
+      placeholder={narrow || reading ? `Message ${session.identity}` : `Message ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session, :name adds an emoji.${connection.images ? " Paste or drop an image to attach it." : ""}`}
       autocomplete="off"
       spellcheck="true"
     ></textarea>
@@ -971,7 +866,6 @@ import { flushHeld, later } from "../lib/send-outbox";
   .composer.dropping { outline: 2px dashed var(--brand); outline-offset: -4px; }
   .add-image { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--control-line); border-radius: 10px; background: var(--terminal); color: var(--text-soft); cursor: pointer; }
   .add-image:hover:not(:disabled) { color: var(--text); border-color: var(--brand); }
-  .add-image.listening, .add-image.listening:hover:not(:disabled) { color: var(--brand-ink); background: var(--brand); border-color: var(--brand); }
   .add-image:focus-visible, .chip-remove:focus-visible, .chip-open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip-open { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
   .attachments { flex: 0 0 100%; min-width: 0; }
@@ -1014,13 +908,6 @@ import { flushHeld, later } from "../lib/send-outbox";
   .mention { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--text-soft); }
   .mention.active { background: var(--brand); color: var(--brand-ink); }
   .who { font-weight: 600; }
-  .history { padding: 4px; }
-  .pick { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-soft); font: 14px/1.35 var(--font-body); text-align: left; cursor: pointer; }
-  .pick:hover, .pick:focus-visible { background: var(--hover); color: var(--text); outline: none; }
-  .pick .words { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; }
-  .pick .role { flex: none; }
-  .pick.back { color: var(--brand); font-weight: 600; }
-  .pick.clear { color: var(--muted); font-size: 13px; }
   .role { font-size: 13px; color: var(--muted); }
   .name { flex-basis: 100%; font: 13px/1.3 var(--font-mono); overflow-wrap: anywhere; }
   .host { font-size: 13px; }
@@ -1065,7 +952,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   /* A narrow window keeps a clear strip under this row, and the moss grows down into it. */
   @media (max-width: 1000px) { form.composer > :global(.moss) { bottom: calc(-1 * var(--strip, 0px)); } }
   /* A slight green in the field and its buttons, lifted off the moss. */
-  form.composer textarea, form.composer .add-image:not(.listening) { background: color-mix(in srgb, #6f9a34 10%, var(--terminal)); box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
+  form.composer textarea, form.composer .add-image { background: color-mix(in srgb, #6f9a34 10%, var(--terminal)); box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
   /* The brand green is lost on moss, so focus is drawn in the text colour. */
   form.composer textarea:focus-visible, form.composer .add-image:focus-visible, form.composer > :global(.button:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
   form.composer > :global(.button) { box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
@@ -1074,6 +961,5 @@ import { flushHeld, later } from "../lib/send-outbox";
   form.composer button.add-image:disabled { opacity: 1; color: var(--muted); }
   form.composer .attachments, form.composer .hold { padding: 6px 10px; border-radius: 8px; background: var(--surface); }
   .chip { animation: chip-in 150ms var(--ease-arrive); }
-  .history { animation: rise-in 150ms var(--ease-arrive); }
   @keyframes chip-in { from { opacity: 0; scale: 0.85; } }
 </style>

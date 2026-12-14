@@ -192,7 +192,6 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-devicekey",
- "tauri-plugin-dictation",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-push",
@@ -4268,16 +4267,6 @@ dependencies = [
  "tauri-plugin",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "tauri-plugin-dictation"
-version = "0.1.0"
-dependencies = [
- "serde",
- "tauri",
- "tauri-plugin",
- "thiserror 2.0.21",
 ]
 
 [[package]]
