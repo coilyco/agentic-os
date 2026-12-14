@@ -1,5 +1,7 @@
 //! The desktop window: opens on this machine's daemon, with its director seat kept live.
 //! Why and how: tooling-aterm-client/references/desktop.md.
+// A Windows machine runs no daemon, so the director helpers go unused there.
+#![cfg_attr(windows, allow(dead_code))]
 
 use std::{process::Command, thread::sleep, time::Duration};
 
@@ -66,13 +68,19 @@ fn ensure_director() -> Option<Seat> {
 pub fn open(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
   // The director is kept live for the overview to list. No seat is opened on it, and the
   // page seeds nothing: the client names its own host at build time (COI-3476).
+  #[cfg(not(windows))]
   ensure_director();
   #[cfg(target_os = "macos")]
   crate::mac_notify::install(app.handle());
   let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
     .title("Treehouse")
-    .inner_size(1280.0, 860.0)
-    .build()?;
+    .inner_size(1280.0, 860.0);
+  // Accounts and the broker allow the https app origin. Dropped files stay the page's.
+  #[cfg(windows)]
+  let window = window.use_https_scheme(true).disable_drag_drop_handler();
+  let window = window.build()?;
+  #[cfg(windows)]
+  crate::win::update_at_launch(app.handle().clone());
   allow_swipe_navigation(&window)?;
   Ok(())
 }

@@ -2,10 +2,18 @@
 mod desktop;
 #[cfg(target_os = "macos")]
 mod mac_notify;
+#[cfg(windows)]
+mod win;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  let builder = tauri::Builder::default()
+  let builder = tauri::Builder::default();
+  // First, so a second launch hands its arguments over before anything else starts.
+  #[cfg(windows)]
+  let builder = builder
+    .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| win::second_launch(app, &args)))
+    .plugin(tauri_plugin_updater::Builder::new().build());
+  let builder = builder
     .plugin(tauri_plugin_devicekey::init())
     .plugin(tauri_plugin_dictation::init())
     .plugin(tauri_plugin_speak::init())

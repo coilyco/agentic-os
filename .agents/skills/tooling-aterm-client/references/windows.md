@@ -1,0 +1,22 @@
+# Treehouse for Windows
+
+The same Tauri project as [the Mac app](desktop.md) and the Android app, built for x86_64 Windows with a per-user NSIS installer (COI-4740). There is no daemon on a Windows machine, so it reaches seats by signing in at accounts and going through the [broker](treehouse-broker.md).
+
+**Installer** - `Treehouse-setup.exe` on the [`treehouse-windows` release](https://github.com/coilyco/agentic-os/releases/tag/treehouse-windows). It is not code signed, so SmartScreen warns on a first install.
+
+## What differs from the Mac
+
+* **Sign-in** - the plugin opens the default browser. The return, `dev.coilyco.treehouse:/signin`, is a URL scheme the installer registers (`src-tauri/windows/hooks.nsh`). Windows starts the app again with the address, and the single-instance plugin hands it to the running one. A closed app reads it from its own arguments at start.
+* **Not kept** - the sign-in is not stored on Windows, so each launch signs in again ([kept-session.md](kept-session.md)).
+* **No seat is opened** - the Mac keeps a director live on its own daemon. Windows has none.
+* **The origin** is `https://tauri.localhost`, as on Android, so accounts and the broker need no change. `desktop.rs` asks for it, since a window built in code defaults to `http`.
+
+## Build and update
+
+The [`treehouse-windows` workflow](../../../../.github/workflows/treehouse-windows.yml) builds on a GitHub-hosted Windows runner, since the repository is public. A push to main publishes. The version is the newest `aterm-android` tag's major.minor with the run number as the patch.
+
+The app checks `latest.json` on that release **at launch only** and installs in passive mode, which restarts it. An install ends the app, and a running app would lose its sign-in. An update is verified against the public key in `tauri.windows.conf.json`, and the private half is the `TAURI_SIGNING_PRIVATE_KEY` Actions secret. Jev picked the Tauri updater over a scheduled download and a local build (p=0.90).
+
+## Not checked
+
+Nothing here has run on a Windows machine yet: the install, the scheme, the sign-in and an update.
