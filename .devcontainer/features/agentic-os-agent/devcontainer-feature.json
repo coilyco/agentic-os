@@ -6,22 +6,12 @@
   "options": {
     "aosVersion": {
       "type": "string",
-      "default": "0.477.0",
+      "default": "0.870.0",
       "description": "aos release whose bundle carries aos, aosguard, their skill and the shim sources."
     },
     "aosReleaseBase": {
       "type": "string",
       "default": "https://github.com/coilyco/agentic-os/releases/download",
-      "description": "Release download root, on GitHub."
-    },
-    "agentComposeVersion": {
-      "type": "string",
-      "default": "2.219.0",
-      "description": "agent-compose release to install."
-    },
-    "agentComposeReleaseBase": {
-      "type": "string",
-      "default": "https://github.com/coilyco/agent-compose/releases/download",
       "description": "Release download root, on GitHub."
     },
     "claudeVersion": {
