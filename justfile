@@ -236,6 +236,10 @@ aterm-client-install-dir:
     @just aterm-client-build
     @dir="${ATERM_CLIENT_DIR:?set ATERM_CLIENT_DIR, the daemon serves its embedded client unless it is set}"; mkdir -p "$dir" && rsync -a --delete aterm-client/dist/ "$dir/" && echo "installed to $dir"
 
+# Build the home screen's wording script into the homewidgets plugin, after the client install. See references/widgets.md.
+aterm-android-words:
+    @cd aterm-client && {{pnpm}} exec vite build --config vite.words.config.ts
+
 # Install the aterm Android app's Tauri CLI from its frozen pnpm-lock.yaml. See docs/aterm-android.md.
 aterm-android-install *ARGS:
     @cd aterm-android && {{pnpm}} install --frozen-lockfile "$@"

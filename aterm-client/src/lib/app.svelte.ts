@@ -880,7 +880,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "pins_merge_refused") merging = false;
     else if (event.type === "widgets") {
       app.widgets = event.widgets;
-      void syncHomeWidgets(host.id, event.widgets);
+      void syncHomeWidgets(host.id, event.widgets, connection.widgetsUrl);
     }
     else if (event.type === "widget_refused") app.notice = event.text;
     else if (event.type === "pin_refused") {

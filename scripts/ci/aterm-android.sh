@@ -125,6 +125,7 @@ build() {
   cd "$repo_root"
   just aterm-client-install
   VITE_ATERM_APP=1 just aterm-client-build
+  just aterm-android-words
   just aterm-android-install
   cargo metadata --locked --format-version 1 --filter-platform "$RUST_TARGET" \
     --manifest-path "$android_dir/src-tauri/Cargo.toml" >/dev/null || fail "Cargo.lock is missing or stale, run just aterm-android-lock"
@@ -328,6 +329,7 @@ build_debug() {
   cd "$repo_root"
   just aterm-client-install
   VITE_ATERM_APP=1 just aterm-client-build
+  just aterm-android-words
   just aterm-android-install
   rustup target add "$rust_target"
   rm -rf "$android_dir/src-tauri/gen/android"
@@ -345,6 +347,7 @@ build_debug() {
   printf '%s\n' "$badging" | grep -q "^native-code: '$native'$" || fail "native code is not $native only"
   printf '%s\n' "$badging" | grep -q "^application-debuggable" || fail "the APK is not debuggable"
   check_icon "$found"
+  unzip -l "$found" | grep -q ' assets/home-words.js$' || fail "the APK has no home-words.js, so a closed app could not word its widgets"
   # wry builds the DevTools call only with debug_assertions or its devtools feature.
   unzip -p "$found" "lib/$native/*.so" | strings -a | grep -q 'setWebContentsDebuggingEnabled' \
     || fail "the debug APK's native library has no WebView DevTools call, so the emulator verbs cannot drive it"

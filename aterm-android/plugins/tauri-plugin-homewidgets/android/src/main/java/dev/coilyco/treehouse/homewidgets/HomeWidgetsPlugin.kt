@@ -17,6 +17,7 @@ import org.json.JSONException
 class SyncArgs {
     var host: String? = null
     var tiles: String? = null
+    var read: String? = null
 }
 
 @InvokeArg
@@ -35,7 +36,10 @@ class HomeWidgetsPlugin(private val activity: Activity) : Plugin(activity) {
         } catch (e: JSONException) {
             return invoke.reject("The widgets were not a list.", "bad_data", e)
         }
+        HomeStore.readAt(activity, args.host ?: "", args.read ?: "")
         HomeWidgetProvider.redraw(activity)
+        // An app update or a force stop drops the job, so opening Treehouse asks again.
+        if (HomeStore.shownHosts(activity).isNotEmpty()) HomeRefresh.keepUp(activity)
         invoke.resolve()
     }
 

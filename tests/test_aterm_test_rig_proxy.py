@@ -243,6 +243,7 @@ def test_only_the_session_socket_and_reach_are_served(rig) -> None:
     assert "403" in status(request(relay_port, "GET / HTTP/1.1", upgrade=False))
     assert "403" in status(request(relay_port, "POST / HTTP/1.1", upgrade=True))
     assert "200" in status(request(relay_port, "GET /_aterm/reach HTTP/1.1", upgrade=False))
+    assert "403" not in status(request(relay_port, "GET /widgets HTTP/1.1", upgrade=False))
     assert "403" in status(request(relay_port, "GET / HTTP/1.1", origin="https://evil.example"))
 
 

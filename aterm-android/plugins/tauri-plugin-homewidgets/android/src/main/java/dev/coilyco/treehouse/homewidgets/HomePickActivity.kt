@@ -20,13 +20,14 @@ class HomePickActivity : Activity() {
         setContentView(R.layout.hw_pick)
         val tiles = HomeStore.all(this).sortedBy { it.title.lowercase() }
         val note = findViewById<TextView>(R.id.hw_note)
-        note.setText(if (tiles.isEmpty()) R.string.hw_none else R.string.hw_while_open)
+        note.setText(if (tiles.isEmpty()) R.string.hw_none else R.string.hw_how_often)
         val list = findViewById<ListView>(R.id.hw_list)
         list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, tiles.map { it.title })
         list.setOnItemClickListener { _, _, position, _ ->
             val tile = tiles[position]
             HomeStore.show(this, slot, tile.host, tile.id)
             HomeDraw.draw(this, manager, slot)
+            HomeRefresh.keepUp(this)
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, slot))
             finish()
         }

@@ -20,10 +20,13 @@ import subprocess
 import sys
 import time
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 APP = "dev.coilyco.treehouse"
+ZONE = "America/Los_Angeles"
 HERE = Path(__file__).resolve().parent
 PNG_NAME = "ci-seed.png"
 # The composer's chip for the first picked image, and its Send button (frontend-eng).
@@ -511,6 +514,8 @@ class Journey:
         raise Fail(f"the home screen never showed {words!r}, ui.xml has what it did show")
 
     def widget_reaches_the_app(self) -> None:
+        # Not UTC, so a widget worded away from the page shows whether it knows the zone.
+        adb("shell", "cmd", "alarm", "set-timezone", ZONE)
         page = self.page
         assert page
         self.seat_widget(3)
@@ -547,6 +552,40 @@ class Journey:
             time.sleep(5)
             adb("shell", "input", "keyevent", "3")
             self.home_shows("2 of 7", 20)
+
+    def widget_refreshes_with_app_closed(self) -> None:
+        adb("shell", "input", "keyevent", "3")
+        time.sleep(2)
+        # Kills the background process and keeps its jobs, which force-stop would not.
+        adb("shell", "am", "kill", APP)
+        time.sleep(2)
+        if adb("shell", "pidof", APP, check=False).stdout.strip():
+            raise Fail("the app is still running, so this would not show a closed refresh")
+        self.page = None
+        before = datetime.now(ZoneInfo(ZONE))
+        self.seat_widget(11)
+        after = datetime.now(ZoneInfo(ZONE))
+        time.sleep(3)
+        if 'text="2 of 11"' in self.ui_xml():
+            raise Fail("the home screen changed before Refresh, so the app was not closed")
+        if not self.tap_node(lambda n: n.get("text") == "Refresh", 10):
+            raise Fail("no Refresh on the home widget, ui.xml has what there was")
+        self.home_shows("2 of 11", 60)
+        stamps = [f"as of {t:%b} {t.day} {t:%H:%M}" for t in (before, after)]
+        if not any(f'text="{stamp}"' in self.ui_xml() for stamp in stamps):
+            raise Fail(f"the refreshed widget does not say {stamps[0]!r}, so it lost the time zone")
+
+    def widget_says_when_it_cannot_refresh(self) -> None:
+        """The daemon is gone by now: the old number stays up and says it is old."""
+        adb("shell", "input", "keyevent", "3")
+        if not self.tap_node(lambda n: n.get("text") == "Refresh", 10):
+            raise Fail("no Refresh on the home widget, ui.xml has what there was")
+        deadline = time.monotonic() + 60
+        while "// not refreshed" not in self.ui_xml():
+            if time.monotonic() > deadline:
+                raise Fail("an unreachable daemon left the widget saying nothing about it")
+            time.sleep(2)
+        self.home_shows("2 of 11", 5)
 
     def journey_c_daemon_down(self) -> None:
         """Evidence only: the failure copy is the client's to specify (COI-3485)."""
@@ -606,12 +645,17 @@ class Journey:
             self.step("widget-reaches-the-app", self.widget_reaches_the_app)
             self.step("widget-pins-to-home", self.widget_pins_to_home)
             self.step("widget-takes-new-data", self.widget_takes_new_data)
+            self.step("widget-refreshes-closed", self.widget_refreshes_with_app_closed)
             print("journey W: passed")
         except SystemExit:
             # Only warns: the launcher's dialog is new ground. Screenshots are kept.
             print("::warning::journey W failed, see its FAILED screenshot (COI-4940)")
         self.recover()
         self.step("journey-c-daemon-down", self.journey_c_daemon_down)
+        try:
+            self.step("widget-cannot-refresh", self.widget_says_when_it_cannot_refresh)
+        except SystemExit:
+            print("::warning::journey W could not show the unreachable state (COI-4940)")
         self.evidence()
 
 

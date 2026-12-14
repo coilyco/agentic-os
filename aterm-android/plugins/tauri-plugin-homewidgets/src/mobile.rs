@@ -21,6 +21,7 @@ pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
 struct SyncArgs<'a> {
   host: &'a str,
   tiles: &'a str,
+  read: &'a str,
 }
 
 #[derive(Serialize)]
@@ -33,8 +34,8 @@ struct PinArgs<'a> {
 pub struct HomeWidgets<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> HomeWidgets<R> {
-  pub fn sync(&self, host: &str, tiles: &str) -> Result<()> {
-    Ok(self.0.run_mobile_plugin("sync", SyncArgs { host, tiles })?)
+  pub fn sync(&self, host: &str, tiles: &str, read: &str) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("sync", SyncArgs { host, tiles, read })?)
   }
 
   pub fn pin(&self, host: &str, id: &str) -> Result<Pinned> {
