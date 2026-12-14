@@ -351,9 +351,9 @@ class Journey:
         assert page
         if "Nothing left to carry up" in page.text():
             raise Fail(f"the sheet took nothing from {uri}. page text: {page.text()[:500]!r}")
-        page.js("(()=>{const t=document.querySelector('[role=dialog] textarea,[role=dialog] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
+        page.js("(()=>{const t=document.querySelector('dialog[open] textarea,dialog[open] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
         if "Pick a seat" in page.text():
-            page.tap("()=>document.querySelector('[role=dialog] input[type=radio]')")
+            page.tap("()=>document.querySelector('dialog[open] input[type=radio]')")
         page.tap(by_text("Send to ", "button"))
         self.shot(f"sheet-sent-{name}")
         self.daemon_got_the_bytes(name)
