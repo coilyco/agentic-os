@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 const newSeat = () => document.querySelector("h1")?.textContent?.includes("New-Seat") || null;
-const own = async () => within(await bed.sidebar()).getByRole("button", { name: "Duplicate this seat" }) as HTMLButtonElement;
+const own = async () => within(await bed.seatMenu()).getByRole("button", { name: "Duplicate this seat" }) as HTMLButtonElement;
 
 it.each(["desktop", "phone"] as const)("starts another seat of the same role and harness from inside it, and lands on it, on a %s", async (device) => {
   bed = await startBed({ device });

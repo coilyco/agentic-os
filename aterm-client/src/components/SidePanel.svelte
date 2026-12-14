@@ -33,7 +33,7 @@
     onpopout,
     onclosepreview,
     question,
-    settings,
+    actions,
   }: {
     session: Session;
     messages: PeerMessage[];
@@ -59,8 +59,8 @@
     onclosepreview: () => void;
     /** A seat's question, pinned above the tab content so a file stays in view under it (COI-3865). */
     question?: Snippet;
-    /** The seat's own settings, above everything else in it (COI-4088). */
-    settings?: Snippet;
+    /** The seat's own Find and More, in the picker's row (COI-4088, COI-4717). */
+    actions?: Snippet;
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
@@ -93,7 +93,7 @@
     if (event.key !== "Escape" || event.defaultPrevented) return;
     // A question that cannot be cancelled keeps its Escape, and the panel stays.
     if ((event.target as HTMLElement).closest(".question")) return;
-    const inStrip = (event.target as HTMLElement).closest(".head, .settings") !== null;
+    const inStrip = (event.target as HTMLElement).closest(".head") !== null;
     if (!narrow && onclose && escapeAnswered(tab, inStrip)) {
       event.preventDefault();
       onclose();
@@ -168,7 +168,6 @@
   aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
   onkeydown={escape}
 >
-  {#if settings}{@render settings()}{/if}
   {#if question}
     <div class="question">{@render question()}</div>
   {/if}
@@ -191,6 +190,7 @@
         </div>
       {/if}
     </div>
+    {#if actions}{@render actions()}{/if}
     {#if narrow && open}
       <button type="button" class="hide" aria-label="Close the side panel" title="Close the side panel" aria-controls="side-panel" onclick={hide}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>

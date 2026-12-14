@@ -24,7 +24,7 @@ it("opens a Focus seat in Focus on a cold start", async () => {
   bed.mock.setTranscript(imp, transcript);
   await bed.openSeat(SEATS.imp);
   await bed.reopenSeat(SEATS.imp);
-  await until(async () => (await bed.sidebar()) && screen.queryByRole("button", { name: "View: Focus. Change the view" }), "the Focus view");
+  await until(async () => (await bed.seatMenu()) && screen.queryByRole("button", { name: "View: Focus. Change the view" }), "the Focus view");
   await bed.closeSidebar();
   await until(() => feed()?.textContent?.includes("The stripe was placed by row number."), "the transcript");
   expect(document.querySelector(".rawscreen")?.getAttribute("aria-hidden")).toBe("true");

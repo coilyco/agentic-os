@@ -29,7 +29,7 @@ it("names no launch origin on a row or in a seat's header", async () => {
 it("says once, above the five, that a host with no transcript shows only its screen", async () => {
   bed = await startBed({ sessions: [imp] as never });
   await bed.openSeat(SEATS.imp);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   fireEvent.click(await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button"));
   const menu = await screen.findByRole("menu", { name: "View" });
   expect(within(menu).getAllByText(/This host sends no transcript/)).toHaveLength(1);

@@ -125,6 +125,8 @@ export interface Bed {
   /** The seat sidebar, opened. */
   sidebar(): Promise<HTMLElement>;
   closeSidebar(): Promise<void>;
+  /** The sidebar with More open, where every seat control but Find sits (COI-4717). */
+  seatMenu(): Promise<HTMLElement>;
   /** Take one of the five views from the sidebar's View picker, by its name's start. */
   pickView(name: string): Promise<void>;
   /** Reload, then open the seat again: a launch rests on the overview, not on a seat. */
@@ -255,12 +257,18 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       if (toggle().getAttribute("aria-expanded") !== "true") click(toggle());
       return until(() => document.querySelector<HTMLElement>("aside.panel"), "the seat sidebar");
     },
+    async seatMenu() {
+      const panel = await bed.sidebar();
+      const more = await until(() => within(panel).queryByRole("button", { name: /^More for / }), "the More button");
+      if (more.getAttribute("aria-expanded") !== "true") click(more);
+      return until(() => within(panel).queryByRole("group", { name: /^More for / }), "the seat's menu");
+    },
     async closeSidebar() {
       if (device === "phone" && toggle().getAttribute("aria-expanded") === "true") click(toggle());
     },
     async pickView(name) {
-      const panel = await bed.sidebar();
-      click(await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button"));
+      const own = await bed.seatMenu();
+      click(await until(() => within(own).queryByRole("button", { name: /^View: / }), "the View button"));
       const menu = await until(() => screen.queryByRole("menu", { name: "View" }), "the view menu");
       click(within(menu).getByRole("menuitemradio", { name: new RegExp(`^${name}\\b`) }));
       await bed.closeSidebar();

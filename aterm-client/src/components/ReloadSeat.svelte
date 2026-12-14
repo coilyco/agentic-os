@@ -3,7 +3,6 @@
   import { backCloses } from "../lib/back.svelte";
   import { app, reloadable, reloadSeatNow } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
-  import { tip } from "../lib/tip";
 
   // Reload connectors for an idle seat (COI-3787). One tap asks, a second restarts it on its own conversation.
   let { session }: { session: Session } = $props();
@@ -20,7 +19,7 @@
     <button type="button" onclick={() => (asking = false)}>Keep</button>
   </span>
 {:else if offered}
-  <button type="button" class="icon-button outlined" aria-label={`Reload connectors for ${session.identity}`} use:tip={"Reload connectors"} onclick={() => (asking = true)}><Icon name="connectors" /></button>
+  <button type="button" class="seat-row" aria-label={`Reload connectors for ${session.identity}`} onclick={() => (asking = true)}><Icon name="connectors" />Reload connectors</button>
 {/if}
 {#if last}<p class="note" class:refused={last.state === "refused"} role="status">{last.text}</p>{/if}
 

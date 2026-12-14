@@ -36,7 +36,7 @@ async function open(device: "desktop" | "phone", mode: Clip) {
 
 // The desktop opens on the terminal. Focus is the view that reads the transcript.
 async function pickFocus(): Promise<void> {
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   fireEvent.click(await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button"));
   const menu = await until(() => screen.queryByRole("menu", { name: "View" }), "the view menu");
   fireEvent.click(within(menu).getByRole("menuitemradio", { name: /^Focus\b/ }));

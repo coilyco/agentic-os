@@ -72,7 +72,7 @@ it("a seat opens in the view chosen in Settings, and keeps its own pick", async 
   fireEvent.click(within(page).getByRole("button", { name: "Back" }));
   fireEvent.click(await until(() => bed.entry(SEATS.beetle), "Beetle-Ox"));
   await until(() => document.querySelector("#composer-input"), "the composer");
-  const view = async () => (await within(await bed.sidebar()).findByRole("button", { name: /^View: / })).getAttribute("aria-label");
+  const view = async () => (await within(await bed.seatMenu()).findByRole("button", { name: /^View: / })).getAttribute("aria-label");
   expect(await view(), "the seat opens in the chosen view").toBe("View: Default. Change the view");
   await bed.pickView("Focus");
   await bed.reopenSeat(SEATS.beetle);
