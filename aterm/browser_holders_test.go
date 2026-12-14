@@ -81,3 +81,36 @@ func TestBrowserHoldersSaysWhenNoLiveSeatHoldsTheProfileOrThereIsNone(t *testing
 		}
 	}
 }
+
+func TestBrowserHoldersListsAHeldSlotAndLeavesOutAFreeOne(t *testing.T) {
+	configs := t.TempDir()
+	t.Setenv(playwrightConfigEnv, configs)
+	dir := heldProfile(t, configs, "frontend-eng", 0)
+	for slot, pid := range map[string]int{"-slot2": os.Getpid(), "-slot3": 0} {
+		if err := os.MkdirAll(dir+slot, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if pid != 0 {
+			if err := os.Symlink(fmt.Sprintf("some-host-%d", pid), filepath.Join(dir+slot, "SingletonLock")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The wrapper's own lock file sits beside each slot.
+		if err := os.WriteFile(dir+slot+".lock", nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	profiles := roleProfiles([]string{"frontend-eng"}, nil, nil, nil)
+
+	labels := []string{}
+	for _, profile := range profiles {
+		labels = append(labels, profile.role)
+	}
+	if want := []string{"frontend-eng", "frontend-eng-slot2"}; !slices.Equal(labels, want) {
+		t.Fatalf("listed %v, want %v", labels, want)
+	}
+	if profiles[0].pid != 0 || profiles[1].pid != os.Getpid() {
+		t.Fatalf("pids %d and %d", profiles[0].pid, profiles[1].pid)
+	}
+}
