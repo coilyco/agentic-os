@@ -15,7 +15,7 @@ import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
@@ -206,6 +206,8 @@ export function toAsk(view: AskView): Ask {
 
 interface Frame {
   type: string;
+  /** The reply to `discord_channels` (COI-4811). */
+  channels?: DiscordChannel[];
   /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
   daemon_id?: string;
   /** The linked hosts' seats, on a `list` that set `mesh`. `to` is `name@host`. */
@@ -924,6 +926,11 @@ export class DaemonHost implements HostConnection {
   }
 
   private linkChannel: LinkChannel | undefined;
+
+  async discordChannels(): Promise<DiscordChannel[]> {
+    if (!this.features.has("discord-channels")) return [];
+    return (await this.exchange({ type: "discord_channels" })).channels ?? [];
+  }
 
   private linksFrom(frame: Frame): LinkChannel | undefined {
     const patterns = decodePatterns(frame.link_patterns);
@@ -1646,6 +1653,7 @@ export class DaemonHost implements HostConnection {
       case "logins":
       case "approvals":
       case "link_resolve":
+      case "discord_channels":
       case "approval_options":
       case "approval_settled":
       case "passkey_asserted":

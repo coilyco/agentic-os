@@ -440,7 +440,17 @@ export interface LinkedSeat {
   state: string;
 }
 
+/** A Discord channel the daemon lists. `name` has no `#`. */
+export interface DiscordChannel {
+  id: string;
+  name: string;
+  server: string;
+  url: string;
+}
+
 export interface HostConnection {
+  /** Every connected server's channels. None from a daemon with no Discord source. */
+  discordChannels?(): Promise<DiscordChannel[]>;
   /** Seats on linked hosts, asked on demand. A daemon with no mesh answers none. */
   linkedSeats?(): Promise<LinkedSeat[]>;
   readonly canLaunch: boolean;
