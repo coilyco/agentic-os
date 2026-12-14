@@ -4,7 +4,7 @@ import { COMPOSE_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
-import { ScreenTails } from "./screen-tail";
+import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
@@ -651,7 +651,7 @@ export class DaemonHost implements HostConnection {
   private arrived = new Map<string, { since: number; frames: number; bytes: number }>();
   // What each opened seat's terminal drew, so a reopen asks only for the rest.
   private tails = new ScreenTails();
-  private heldDraws = new Map<string, Uint8Array>();
+  private heldDraws = new Map<string, Run[]>();
   private busy = new Set<string>();
   // When each seat's view arrived. Its `quiet_seconds` and `state_seconds` count back
   // from there, so a seat a delta left out keeps its own clock (COI-4030).
@@ -1239,16 +1239,23 @@ export class DaemonHost implements HostConnection {
     this.tails.keep(sessionId, this.runOf(sessionId));
     const held = this.tails.resume(sessionId);
     if (!held) return {};
-    this.heldDraws.set(sessionId, held.bytes);
+    this.heldDraws.set(sessionId, held.runs);
     return { offset: held.end };
   }
 
   // Drawn at once, a new xterm parsed them at 80x24, before the host's `size` (COI-3839).
   private drawHeld(sessionId: string): void {
-    const bytes = this.heldDraws.get(sessionId);
-    if (!bytes) return;
+    const runs = this.heldDraws.get(sessionId);
+    if (!runs) return;
     this.heldDraws.delete(sessionId);
-    this.emit({ type: "output", sessionId, data: bytes });
+    // Each run at its own size, then the host's, unless it was all at the host's.
+    const now = this.tails.sizeOf(sessionId);
+    const resized = now !== undefined && runs.some((run) => run.size && !sameSize(run.size, now));
+    for (const run of runs) {
+      if (resized && run.size) this.emit({ type: "size", sessionId, ...run.size });
+      this.emit({ type: "output", sessionId, data: run.data });
+    }
+    if (resized) this.emit({ type: "size", sessionId, ...now });
   }
 
   private runOf = (name: string): string => {
@@ -1777,7 +1784,10 @@ export class DaemonHost implements HostConnection {
         this.setTyping(parseTyping(frame.typing));
         return;
       case "size":
-        if (frame.session && frame.rows && frame.cols) this.emit({ type: "size", sessionId: frame.session, rows: frame.rows, cols: frame.cols });
+        if (frame.session && frame.rows && frame.cols) {
+          this.tails.sized(frame.session, frame.rows, frame.cols);
+          this.emit({ type: "size", sessionId: frame.session, rows: frame.rows, cols: frame.cols });
+        }
         if (frame.session) this.drawHeld(frame.session);
         return;
       case "attached":

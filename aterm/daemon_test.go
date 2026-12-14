@@ -576,8 +576,9 @@ func TestReplayDropsWhatATerminalWouldAnswer(t *testing.T) {
 	}
 	kept := []string{"hello ", "\x1b[31mred\x1b[0m", "\x1b[?2004h", "\x1b[2J", "\x1b[8;24;80t", "\x1b]0;title\x07", " world"}
 	history := strings.Join(kept[:3], "") + strings.Join(queries, "") + strings.Join(kept[3:], "")
-	if got, want := string(withoutQueries([]byte(history))), strings.Join(kept, ""); got != want {
-		t.Fatalf("replay =\n%q\nwant\n%q", got, want)
+	clean := string(withoutQueries([]byte(history)))
+	if got, want := strings.ReplaceAll(clean, "\x00", ""), strings.Join(kept, ""); got != want || len(clean) != len(history) {
+		t.Fatalf("replay, %d bytes of %d =\n%q\nwant\n%q", len(clean), len(history), got, want)
 	}
 }
 
