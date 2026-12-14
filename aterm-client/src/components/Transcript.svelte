@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { IN_APP } from "../lib/build";
+  import { pullToReload, type Pull } from "../lib/pull-reload";
+  import { reloadHere } from "../lib/reload";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
@@ -48,6 +51,7 @@
   let cursor = "";
   // Sent back to ask for the page before the first item held.
   let older = $state<string | undefined>();
+  let pull = $state<Pull>("");
   let loadingOlder = $state(false);
   let phase = $state<"loading" | "ready">("loading");
   let stale = $state(false);
@@ -450,7 +454,8 @@
   {#if phase !== "loading" && rows.length === 0 && sending.length === 0}
     <EmptyCanopy fill line="Quiet up here. No messages yet." detail="View, in the seat's sidebar, shows its own screen as Raw." />
   {/if}
-  <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1">
+  <p class="pull" role="status">{pull === "release" ? "Release to reload" : pull === "pull" ? "Pull to reload" : ""}</p>
+  <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1" use:pullToReload={{ enabled: IN_APP && !older, reload: reloadHere, onPull: (state) => (pull = state) }}>
     {#if older}
       <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
     {/if}
@@ -547,6 +552,8 @@
   .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); --search-room: 0px; --stale-room: 0px; --stale-lift: 44px; }
   /* --line reads fainter on the lighter dark ground, so borders here step up (COI-4782). */
   :global(:root:not([data-theme="light"])) .transcript { --line: var(--control-line); }
+  .pull { position: absolute; z-index: 1; top: 8px; left: 50%; translate: -50%; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--surface); color: var(--text-soft); font-size: 13px; pointer-events: none; }
+  .pull:empty { display: none; }
   .transcript.silent { --stale-room: 88px; }
   .reading { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   /* Positioned, so the hidden words in a message header stay inside this scroll box. Without
