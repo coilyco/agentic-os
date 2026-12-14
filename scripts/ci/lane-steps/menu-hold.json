@@ -1,0 +1,169 @@
+{
+  "name": "menu hold: a typed message never reaches an open multi-select menu in the app (COI-3689)",
+  "start": "seat",
+  "menu": "claude-2.1.341-44-multi-select",
+  "steps": [
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Menu.'))h.click();return h?h.getAttribute('aria-label'):'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Menu.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Menu'));if(t)t.click();return t?'tapped':'no tab'})()",
+      "save": "switch"
+    },
+    {
+      "op": "wait",
+      "pattern": "Pick any",
+      "timeout": 30
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "menu-input",
+      "empty": true,
+      "name": "nothing typed before the message"
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "a message while the menu is open"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "assert",
+      "js": "[...document.querySelectorAll('form.composer button')].some(b=>b.disabled&&b.textContent.includes('Waits for answer'))",
+      "message": "the send button waits for the menu"
+    },
+    {
+      "op": "shot",
+      "name": "card-up-send-held"
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "66"
+      ]
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap-text",
+      "text": "Waits for answer",
+      "within": "form.composer button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "menu-input",
+      "empty": true,
+      "name": "Enter and a tap on Send, with the card up"
+    },
+    {
+      "op": "assert",
+      "js": "document.querySelector('#composer-input').value.startsWith('a message while the menu is open')",
+      "message": "the words stay in the box"
+    },
+    {
+      "op": "tap-text",
+      "text": "Apple",
+      "within": "button"
+    },
+    {
+      "op": "tap-text",
+      "text": "Next",
+      "within": "button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "menu-input",
+      "contains": "\r",
+      "lacks": "a message",
+      "name": "the card's own keys arrive, the message does not"
+    },
+    {
+      "op": "shot",
+      "name": "after-answer"
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "66"
+      ]
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap-text",
+      "text": "Waits for answer",
+      "within": "form.composer button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "menu-input",
+      "lacks": "a message",
+      "name": "Enter and a tap again, with the menu still on screen"
+    },
+    {
+      "op": "assert",
+      "js": "document.querySelector('#composer-input').value.startsWith('a message while the menu is open')",
+      "message": "the words are still in the box"
+    },
+    {
+      "op": "shot",
+      "name": "still-held"
+    }
+  ]
+}
