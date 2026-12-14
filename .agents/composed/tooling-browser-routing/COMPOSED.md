@@ -26,6 +26,10 @@ retries while a purpose-built Playwright surface is available.
 
 ## Recovery
 
+`Browser is already in use` means another process holds the profile, so a retry
+fails the same way. Run `treehouse browser holders <role>` to see which seat holds
+it, since when, and whether it is idle, then ask that seat for it.
+
 The Node-backed JavaScript runtime is only the transport for the in-app Browser
 or browser-extension plugin. Do not use it to import standalone Playwright or
 to improvise a browser.
