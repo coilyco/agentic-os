@@ -36,7 +36,7 @@ receives its own config inside `.claude` instead of a view of the host file.
 ## Folder trust
 
 Trust is keyed by absolute project path and every session mints a fresh one, so
-the launcher pre-accepts the paths it just created before the harness starts.
+the launcher pre-accepts its new paths before the harness starts.
 
 Each path is seeded raw and symlink-resolved, as macOS resolves `/var` to
 `/private/var` and the harness records either. Writers resolve the link before
@@ -44,8 +44,8 @@ an atomic rename, so the session keeps its link, not a copy.
 
 Every live claude rewrites the shared config, and a write that straddles the
 seed erases it, so a guard repairs it for 20s past the exec. The
-external-imports approval needs the readable imports to be exactly the two
-approved base files (COI-3343). A failed seed never blocks a launch.
+external-imports approval needs exactly the two approved base files (COI-3343),
+under `~/projects` or `PROJECTS_ROOT`. A failed seed never blocks a launch.
 
 ## Credentials
 
