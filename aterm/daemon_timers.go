@@ -294,7 +294,7 @@ func timerMessage(t seatTimer, now time.Time) string {
 	head := fmt.Sprintf("Your own timer, armed %s, due %s.",
 		t.Created.UTC().Format(time.RFC3339), t.Due.UTC().Format(time.RFC3339))
 	if late := now.Sub(t.Due); late > time.Minute {
-		head += fmt.Sprintf(" It is %s late, so check its window has not passed.", late.Round(time.Second))
+		head += fmt.Sprintf(" It fired %s after it was due, so check its window has not passed.", late.Round(time.Second))
 	}
 	return envelope("treehouse", t.ID, head+"\n"+t.Prompt)
 }
@@ -327,7 +327,7 @@ func (d *daemon) fireTimers(now time.Time) {
 			continue
 		}
 		p := &pendingSend{
-			msg:   peerMessage{ID: t.ID, From: "treehouse timer", Target: s.name, Accepted: now.UTC()},
+			msg:   peerMessage{ID: t.ID, From: "treehouse timer", Target: s.name, Accepted: now.UTC(), SentAt: t.Due.UTC()},
 			text:  timerMessage(t, now),
 			shown: cleanLine(t.Prompt, maxNotifyBody),
 			done:  make(chan struct{}),

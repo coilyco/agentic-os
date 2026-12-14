@@ -218,7 +218,7 @@ func TestMessageIsNotDeliveredWhileTheSeatHasNotReadItsInput(t *testing.T) {
 		t.Fatalf("state = %+v, want delivered once the seat catches up", state)
 	}
 	target.drain(300 * time.Millisecond)
-	if !strings.Contains(target.output.String(), "SUBMITTED [from eng-platform Beetle-Ox] do the thing") {
+	if !strings.Contains(undated(target.output.String()), "SUBMITTED [from eng-platform Beetle-Ox] do the thing") {
 		t.Fatal("delivered was reported before the seat took the Enter")
 	}
 }
@@ -318,7 +318,7 @@ func TestEnterWaitsForACardThatOpenedAfterThePaste(t *testing.T) {
 		t.Fatalf("state = %+v, want delivered once the card closed", state)
 	}
 	target.drain(300 * time.Millisecond)
-	out := target.output.String()
+	out := undated(target.output.String())
 	if strings.Contains(out, "ENTER_IN_CARD") {
 		t.Fatalf("an Enter reached the open card:\n%q", out)
 	}

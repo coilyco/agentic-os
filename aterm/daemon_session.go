@@ -1128,7 +1128,7 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	queued := p.snapshot()
 	// Kept before the sender hears queued. The inbox's own save carries the queue.
 	if !p.human {
-		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC()})
+		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC(), SentAt: queued.sentAt()})
 	}
 	p.setState("queued", "")
 	s.nudge()
@@ -1396,6 +1396,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
+	if !next.human {
+		next.restamp(time.Now())
+	}
 	s.saveMail()
 	defer s.saveMail()
 	typed := time.Now()

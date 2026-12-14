@@ -88,7 +88,7 @@ func feedbackSeat(t *testing.T, d *daemon) func(want string) {
 	return func(want string) {
 		t.Helper()
 		deadline := time.Now().Add(10 * time.Second)
-		for !strings.Contains(seen.String(), want) {
+		for !strings.Contains(undated(seen.String()), want) {
 			if time.Now().After(deadline) {
 				t.Fatalf("the seat never received %q:\n%q", want, seen.String())
 			}
