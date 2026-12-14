@@ -2,6 +2,7 @@
 // The client only reads it. See the transcript reference in the aterm-client skill.
 import { isSend, sendTarget } from "./direction";
 import { parseShown, type Shown } from "./media";
+import { pageShown, type PageShown } from "./page-shown";
 
 export type Level = "focus" | "default" | "verbose";
 export const LEVELS: readonly Level[] = ["focus", "default", "verbose"];
@@ -229,7 +230,7 @@ export type Row =
   | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
   | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; sentAt?: number; late?: boolean; cut: boolean }
   | { key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean }
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; send?: { to?: string } };
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; page?: PageShown; send?: { to?: string } };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
@@ -308,6 +309,7 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
       const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
       // A file the step shared shows at every level, Focus included.
       const shared = parseShown(item.tool.output);
+      const page = pageShown(item.tool);
       rows.push({
         key: item.id,
         kind: "tool",
@@ -319,6 +321,7 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         cut: item.tool.truncated === true,
         ...(item.at ? { at: item.at } : {}),
         ...(shared ? { shown: shared } : {}),
+        ...(page ? { page } : {}),
         // A send to another seat says where it went, once its receipt is in (COI-4168).
         ...(isSend(item.tool) ? { send: { ...(sendTarget(item.tool) ? { to: sendTarget(item.tool) } : {}) } } : {}),
       });

@@ -21,6 +21,7 @@
   import SidePanel from "../components/SidePanel.svelte";
   import SplitHandle from "../components/SplitHandle.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
+  import { pageRef } from "../lib/page-ref.svelte";
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
@@ -284,6 +285,13 @@
   function leaveSheet(): void {
     if (!split) raised = false;
   }
+  // Backing out of a page lands on the transcript, not on the sheet it may have been opened from.
+  let closes = untrack(() => pageRef.closes);
+  $effect(() => {
+    if (pageRef.closes === closes) return;
+    closes = pageRef.closes;
+    untrack(leaveSheet);
+  });
   // A question waiting sits at the foot of the terminal, which a raised sheet would cover.
   $effect(() => {
     if (dialogOpen) raised = false;

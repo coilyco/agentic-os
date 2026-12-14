@@ -6,6 +6,7 @@
   import { app, closeHostedPage } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
+  import { focusComposer } from "../lib/page-ref.svelte";
   import { PAGE_SANDBOX } from "../lib/treehouse-pages";
 
   // A page from the Treehouse pages host (COI-3773), framed from its signed URL. Scripts run on an
@@ -25,7 +26,7 @@
   let back = $state<HTMLButtonElement>();
   let returnTo: Element | null = null;
 
-  // Focus moves in on open. On close it returns to the row that opened the page, or to where it was.
+  // Focus moves in on open. On close it goes to the message box, else the row that opened the page, else where it was.
   const shown = $derived(open?.page ?? null);
   $effect(() => {
     const page = shown;
@@ -35,6 +36,7 @@
     // After a tick, since the shell behind is inert until the reader is gone.
     return () =>
       void tick().then(() => {
+        if (app.hostedPages.open === null && focusComposer()) return;
         const row = document.querySelector<HTMLElement>(`[data-page="${page}"]`);
         if (row) row.focus();
         else if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();

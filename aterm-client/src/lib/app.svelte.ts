@@ -48,6 +48,7 @@ import { treehouseConfig } from "./treehouse";
 import { Refusal, TYPING_OPEN, type Typing, needsPasskey } from "./typing";
 import { offer, pageLabel, type OpenedPage } from "./pages";
 import { loadSeen, saveSeen, withSeen } from "./page-news";
+import { forgetPageRef, notePageClosed } from "./page-ref.svelte";
 import { isClaudeSignIn } from "./sign-in-pages";
 import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
@@ -315,6 +316,8 @@ export function openPage(id: string): void {
 }
 
 export function closePage(): void {
+  const shown = app.pageOpen ? app.artifacts[app.pageOpen] : undefined;
+  if (shown) notePageClosed({ page: shown.id, title: shown.title, session: app.selectedSession });
   app.pageOpen = null;
 }
 
@@ -1602,6 +1605,7 @@ function endSignIn(message: string): void {
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
+  forgetPageRef();
   Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "", restored: false });
 }
 
@@ -1909,7 +1913,8 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
   try {
     const view = await pagesClient.view(page, options);
     if (app.hostedPages.opening !== page) return;
-    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
+    const held = app.hostedPages.open?.page === page ? app.hostedPages.open.title : undefined;
+    app.hostedPages.open = { page, title: entry?.title ?? held ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
     // So a browser reload comes back to this page.
     keepPage(page);
     if (entry) dismissPageNews([entry]);
@@ -1932,6 +1937,9 @@ export function dismissPageNews(entries: readonly PageEntry[]): void {
 }
 
 export function closeHostedPage(): void {
+  const open = app.hostedPages.open;
+  const title = app.hostedPages.list.find((each) => each.page === open?.page)?.title ?? open?.title;
+  if (open && title) notePageClosed({ page: open.page, title, session: app.selectedSession });
   dropPage();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
