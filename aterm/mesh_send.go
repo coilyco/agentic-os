@@ -85,10 +85,17 @@ func (d *daemon) meshSeats(target string) []meshSeat {
 	return seats
 }
 
-// remoteSeats asks every linked host for its seats. One that does not answer is absent.
-func (d *daemon) remoteSeats() []meshSeat {
+// meshPeer is one linked host's answer to a list: its seats and placement weight.
+type meshPeer struct {
+	host   string
+	weight int
+	seats  []meshSeat
+}
+
+// meshPeers asks every linked host for its seats. One that does not answer is absent.
+func (d *daemon) meshPeers() []meshPeer {
 	links := d.mesh.links()
-	found := make([][]meshSeat, len(links))
+	found := make([]*meshPeer, len(links))
 	var group sync.WaitGroup
 	for index, link := range links {
 		group.Add(1)
@@ -98,6 +105,11 @@ func (d *daemon) remoteSeats() []meshSeat {
 			if err != nil {
 				return
 			}
+			// A daemon that predates placement sends no weight and counts as 1.
+			peer := &meshPeer{host: link.host, weight: 1}
+			if reply.Placement != nil {
+				peer.weight = min(max(*reply.Placement, 0), maxPlacement)
+			}
 			for _, seat := range reply.Remote {
 				if !safeWord(seat.Name) || !safeRoleSlug(seat.Role) || !safeIdentity(seat.Identity) || (seat.Seat != "" && !safeWord(seat.Seat)) {
 					continue
@@ -106,12 +118,28 @@ func (d *daemon) remoteSeats() []meshSeat {
 				if seat.State != "" && !safeWord(seat.State) {
 					seat.State = ""
 				}
-				found[index] = append(found[index], seat)
+				peer.seats = append(peer.seats, seat)
 			}
+			found[index] = peer
 		}()
 	}
 	group.Wait()
-	return slices.Concat(found...)
+	peers := []meshPeer{}
+	for _, peer := range found {
+		if peer != nil {
+			peers = append(peers, *peer)
+		}
+	}
+	return peers
+}
+
+// remoteSeats is every seat on every linked host that answers.
+func (d *daemon) remoteSeats() []meshSeat {
+	var seats []meshSeat
+	for _, peer := range d.meshPeers() {
+		seats = append(seats, peer.seats...)
+	}
+	return seats
 }
 
 // matchRemote applies resolve's tiers across every linked host's seats.
@@ -169,6 +197,18 @@ func (d *daemon) sendRemote(c *conn, message frame, sender *ptySession, target, 
 	if link == nil {
 		return d.noLink(host)
 	}
+	go func() {
+		defer d.guard("mesh send")
+		if _, err := d.relaySend(c, message, sender, target, link); err != nil {
+			_ = c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err)})
+		}
+	}()
+	return nil
+}
+
+// relaySend hands one send over link and answers the sender with what the peer said. On
+// failure it answers nothing, and refused says the peer itself turned it down.
+func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target string, link *meshLink) (refused bool, err error) {
 	id := randomID(6)
 	key := link.host + "/" + id
 	d.mesh.owe(key, owedReceipt{sender: sender, notifyIdle: message.NotifyIdle, expires: time.Now().Add(owedFor),
@@ -180,28 +220,24 @@ func (d *daemon) sendRemote(c *conn, message frame, sender *ptySession, target, 
 	request := frame{Type: meshSend, SendID: id, Role: sender.role, Identity: sender.identity, Target: target,
 		Body: message.Body, Launch: message.Launch, New: message.New, Seat: message.Seat,
 		Wait: message.Wait, NotifyIdle: message.NotifyIdle}
-	go func() {
-		defer d.guard("mesh send")
-		reply, err := link.call(request, limit)
-		if err == nil && reply.Message == nil {
-			err = fmt.Errorf("%s answered without a message state", link.host)
-		}
-		if err != nil {
-			d.mesh.settle(key)
-			_ = c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err)})
-			return
-		}
-		state := peerState(*reply.Message, link.host)
-		state.ID, state.From, state.Target = id, sender.role+" "+sender.identity, target+"@"+link.host
-		state.Accepted = time.Now().UTC()
-		if finalState(state.State) && (!message.NotifyIdle || state.State == "failed") {
-			d.mesh.settle(key)
-		}
-		_ = c.write(frame{Type: "sent", ID: message.ID, Message: &state})
-		shown, cut := bodyHead(message.Body)
-		d.broadcastMessage(state, shown, cut)
-	}()
-	return nil
+	reply, err := link.call(request, limit)
+	if err == nil && reply.Message == nil {
+		err = fmt.Errorf("%s answered without a message state", link.host)
+	}
+	if err != nil {
+		d.mesh.settle(key)
+		return reply.Error != "", err
+	}
+	state := peerState(*reply.Message, link.host)
+	state.ID, state.From, state.Target = id, sender.role+" "+sender.identity, target+"@"+link.host
+	state.Accepted = time.Now().UTC()
+	if finalState(state.State) && (!message.NotifyIdle || state.State == "failed") {
+		d.mesh.settle(key)
+	}
+	_ = c.write(frame{Type: "sent", ID: message.ID, Message: &state})
+	shown, cut := bodyHead(message.Body)
+	d.broadcastMessage(state, shown, cut)
+	return false, nil
 }
 
 // peerState is a peer's account of a message, held to known states and safe words.
