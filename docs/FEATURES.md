@@ -11,6 +11,7 @@ Major shipped capabilities, not files.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - privacy grants survive upgrades.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md), in Tauri.
 - [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, or [hosts one with answers and a reply box](../.agents/skills/tooling-aterm-client/references/page-store.md).
+- [Link previews](../.agents/skills/tooling-aterm-client/references/link-preview.md) - the daemon fetches a card for a web address you sent.
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treehouse login` from a phone.
 - [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for frontend-eng.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.

@@ -1,6 +1,6 @@
 # The treehouse host daemon
 
-`treehouse daemon` routes every session [`treehouse`](aterm.md) opens.
+`treehouse daemon` routes every [`treehouse`](aterm.md) session.
 
 ## What the daemon owns
 
@@ -14,7 +14,7 @@
 
 **A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` (feature `terminal-label`, up to 256 bytes) is opaque. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 
-**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `treehouse drop`, for `clear`'s callers.
+**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `treehouse drop`.
 
 **A holder owns each session's terminal**, so a daemon crash leaves sessions running ([holders](aterm-bundles.md#daemon-internals-launch-holders-and-sentry)).
 
@@ -24,9 +24,9 @@
 
 **The daemon stamps the sender** from the token `send` presents, and types `[from <role> <identity>] <body>`, `<identity>@<host>` [across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A goose seat also gets a line saying to answer by `send_message`.
 
-**A body cannot forge an envelope**: a line opening `[from ` gets a leading `\`.
+**No forged envelopes**: a line opening `[from ` gets a leading `\`.
 
-**Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens it and holds the message up to three minutes. `--new` opens another. A seat dying first says why.
+**Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens it and holds the message up to three minutes. `--new` opens another. A dying seat says why.
 
 **Keys never wait** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` (typing, card, unsent draft), `delivered` or `failed`.
 
@@ -48,17 +48,17 @@
 * `status` (with `lines`), `clear`, `close` and `reload` (optional `force`), each with a `target`, answer `status`, `cleared`, `closed` (exit `code`) and `reloaded`. `claim` with a `session` base answers `claimed`, a free pool name held two minutes. `peek` holds none.
 * Seat frames: `image_upload` [saves an image](../.agents/skills/tooling-aterm-client/references/image-upload.md), `open_url` [opens a page](../.agents/skills/tooling-aterm-client/references/open-url.md), `artifact_add`/`artifact_focus` [pages](../.agents/skills/tooling-aterm-client/references/artifacts.md), `media_show`/`media_focus` [show a file](../.agents/skills/tooling-aterm-client/references/media-daemon.md), `feedback` [keeps a report](../.agents/skills/tooling-aterm-client/references/feedback.md).
 * `inbox` returns the caller's messages by `token` and marks them read, `all` adding read ones. Capped at 200, [kept over restarts](../.agents/skills/tooling-aterm-client/references/dead-seats.md).
-* `list` answers `sessions`, each with `state`, `quiet_seconds`, `last_reply` and `context` ([the meter](../.agents/skills/tooling-aterm-client/references/context-meter.md)). `subscribe` to `sessions` pushes each roster change, and `message` events carry each state change and, to a typing client, [the body](../.agents/skills/tooling-aterm-client/references/message-text.md). A stalled one drops in 5s.
+* `list` answers `sessions`, each with `state`, `quiet_seconds`, `last_reply` and `context` ([the meter](../.agents/skills/tooling-aterm-client/references/context-meter.md)). `subscribe` to `sessions` pushes each roster change, and `message` events carry each state change and, to a typing client, [the body](../.agents/skills/tooling-aterm-client/references/message-text.md). A stalled one drops at 5s.
 * `welcome` carries an enrolled daemon's accounts `daemon_id`, and to a websocket adds `typing-guard`, `passkey` and `typing` `{allowed, reason, passkey}`, `passkey` `enrolled` or `unenrolled`. A refusal's `error` carries `reason`: `session_descendant`, `peer_unread` or `passkey_required`.
 * `passkey_*` frames: [the ceremonies](../.agents/skills/tooling-aterm-client/references/passkey.md#frames).
 * `resume` (a feature too) [carries an unlock across a redial](../.agents/skills/tooling-aterm-client/references/resume.md).
 * `conn_log` (feature `conn-log`) [logs a client's drops](../.agents/skills/tooling-aterm-client/references/conn-log.md) beside every close.
 * `push_*` serves [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md).
-* `discord_channels` [lists channels](../.agents/skills/tooling-aterm-client/references/discord-channels.md).
-* `hosts` lists tailnet daemons that answered ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).
-* `roster` answers `aterm.roster.v1`, the launchable roles `treehouse --list --json` prints. `launch` with a `role` and `seat` opens it headless.
-* `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker, pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard as Kai's input.
+* `discord_channels` [lists channels](../.agents/skills/tooling-aterm-client/references/discord-channels.md). `link_preview` [reads a card](../.agents/skills/tooling-aterm-client/references/link-preview.md).
+* `hosts` lists tailnet daemons ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).
+* `roster` answers `aterm.roster.v1`, the launchable roles `treehouse --list --json` prints. `launch` with `role` and `seat` opens headless.
+* `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker, pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard.
 
-**Browsers get the embedded client and a websocket at `/`.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, same port. `tailscale whois` admits a peer, never the request. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
+**Browsers get the embedded client and a websocket at `/`.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, same port. `tailscale whois` admits peers, not requests. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.
 
-**Before a restart**, run `just aterm-restart-guard`.
+Before a restart, run `just aterm-restart-guard`.
