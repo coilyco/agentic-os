@@ -1,5 +1,5 @@
 {
-  "hosted": ["ubuntu-24.04", "ubuntu-latest"],
+  "hosted": ["ubuntu-24.04", "ubuntu-latest", "windows-latest"],
   "forgejo_to_github": {
     "docker": "ubuntu-24.04",
     "docker-build": "ubuntu-24.04",
