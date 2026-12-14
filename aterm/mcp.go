@@ -47,9 +47,11 @@ type mcpBackend struct {
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, page string, waiting, standing bool) (frame, error)
 	pageStore func(frame) (frame, error)
-	ask       func(choiceAsk) (choiceAnswer, error)
-	inbox     func(all bool) ([]inboxMessage, error)
-	notify    func(title, body, page string) (notifyResult, error)
+	// widget saves, fills, lists and removes this host's widgets as the seat.
+	widget func(frame) (frame, error)
+	ask    func(choiceAsk) (choiceAnswer, error)
+	inbox  func(all bool) ([]inboxMessage, error)
+	notify func(title, body, page string) (notifyResult, error)
 }
 
 var liveBackend = mcpBackend{
@@ -75,6 +77,7 @@ var liveBackend = mcpBackend{
 	page:        pageCall,
 	hostPage:    hostPage,
 	pageStore:   pageStoreCall,
+	widget:      widgetRequest,
 	ask:         askChoice,
 	inbox:       readInbox,
 	notify:      notifyKai,
@@ -591,6 +594,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		return textResult(fmt.Sprintf("stored, rev %d", reply.Rev), false)
 	})
 
+	addWidgetTools(server, backend)
 	return server
 }
 
