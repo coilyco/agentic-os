@@ -77,3 +77,10 @@ def test_no_apk_job_for_an_android_change_fails_after_the_grace(tmp_path: Path) 
 def test_a_sibling_script_that_is_not_the_android_build_does_not_match(tmp_path: Path) -> None:
     done = _run(tmp_path, ["scripts/ci/aterm-android-lane.sh.md", "scripts/ci/aterm_android_lane.py"], ["failure"])
     assert done.returncode == 0
+
+
+def test_an_android_path_early_in_a_long_file_list_is_still_seen(tmp_path: Path) -> None:
+    """Far past one pipe buffer, where a `grep -q` reader that leaves early breaks the writer."""
+    files = ["aterm-android/Cargo.toml", *(f"docs/page-{n:05}.md" for n in range(20000))]
+    done = _run(tmp_path, files, ["failure"])
+    assert done.returncode == 1 and "does not merge" in done.stdout
