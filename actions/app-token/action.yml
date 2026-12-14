@@ -26,6 +26,14 @@ inputs:
     description: "Set to write when the token pushes commits that change .github/workflows files, which contents:write alone is refused."
     required: false
     default: ""
+  contents:
+    description: "The token's contents permission. Empty asks for none."
+    required: false
+    default: write
+  actions:
+    description: "Set to read to list another repository's Actions runs. Empty asks for none."
+    required: false
+    default: ""
 
 outputs:
   token:
@@ -47,6 +55,7 @@ runs:
         private-key: ${{ steps.key.outputs.pem }}
         owner: ${{ inputs.owner }}
         repositories: ${{ inputs.repositories }}
-        permission-contents: write
+        permission-contents: ${{ inputs.contents }}
+        permission-actions: ${{ inputs.actions }}
         permission-metadata: read
         permission-workflows: ${{ inputs.workflows }}
