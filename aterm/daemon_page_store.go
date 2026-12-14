@@ -139,7 +139,7 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 		return withReason(reasonNoArtifact, fmt.Errorf("%q is not a hosted page id", id))
 	}
 	entry := &artifactEntry{
-		artifactView: artifactView{Origin: originTreehouse, Title: message.Title, Standing: message.Standing, HTML: source},
+		artifactView: artifactView{Origin: originTreehouse, Title: message.Title, Standing: message.Standing, HTML: source, UpdatedAt: pageStamp(time.Now())},
 		Owner:        s.name, Started: s.started,
 	}
 	if message.Waiting != nil {
@@ -177,6 +177,7 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	d.apps.emit(frame{Type: "artifact", Session: entry.Owner, Artifact: &entry.artifactView})
 	d.logf("%s hosted page %s, shown to %d clients", s.name, id, len(d.apps.watchers))
 	if entry.Waiting && (earlier == nil || !earlier.Waiting) {
+		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
 	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers)})

@@ -40,7 +40,7 @@ func TestAMessageQueuedOnAnEndedSeatFails(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 	s.watch()
-	<-s.done
+	receive(t, s.done, "session end")
 	p := waitingSend(d)
 	s.enqueue(p)
 	wantFailed(t, p)
@@ -60,7 +60,7 @@ func TestASeatThatExitsAsItSpawnsFailsItsMessageAndFreesItsName(t *testing.T) {
 			t.Fatalf("round %d: %v", round, err)
 		}
 		wantFailed(t, p)
-		<-s.forgotten
+		receive(t, s.forgotten, "forgotten session")
 		if d.session(s.name) != nil {
 			t.Fatalf("round %d: the daemon still holds the name of an ended seat", round)
 		}

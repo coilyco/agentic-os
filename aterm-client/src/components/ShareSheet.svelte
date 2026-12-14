@@ -6,7 +6,10 @@
   import { chipLabel } from "../lib/images";
   import { checkShares, discard, share } from "../lib/share.svelte";
   import { later } from "../lib/send-outbox";
-  import { sendToSeat } from "../lib/share-send";
+  import { deliver, sendToSeat } from "../lib/share-send";
+  import { newSendId } from "../lib/compose";
+  import { notePending } from "../lib/pending-sends.svelte";
+  import { rememberSent } from "../lib/sent-images";
   import { cacheKey } from "../lib/transcript-cache";
   import { typingNotice } from "../lib/typing";
 
@@ -105,19 +108,23 @@
       const prepared = await prepareScreenshots(files, 0, channel);
       if (prepared.ready.length < files.length) throw new Error(prepared.refusal ?? "A screenshot could not be made small enough.");
       if (prepared.info) info = prepared.info;
-      const line = await sendToSeat(
-        channel,
-        {
-          input: (id, data) => connection.input(id, data),
-          later: (run, ms, final) => later(cacheKey(app.selectedHostId ?? "", target.id), run, ms, () => connection.canType !== false, final),
-        },
-        { id: target.id, seat: target.seat, paste: target.paste },
-        text,
-        prepared.ready,
-        (done, total) => (progress = { done, total }),
-      );
-      // The host may have started reconnecting while the images went up, and then the paste was lost with the socket.
-      if (reconnecting()) throw new Error("The host is reconnecting, so the seat may not have it.");
+      const key = cacheKey(app.selectedHostId ?? "", target.id);
+      const io = {
+        input: (id: string, data: string) => connection.input(id, data),
+        later: (run: () => void, ms: number, final?: boolean) => later(key, run, ms, () => connection.canType !== false, final),
+      };
+      const to = { id: target.id, seat: target.seat, paste: target.paste };
+      // Sent as the composer sends (COI-4415): one `compose` frame where the host takes it, and
+      // an entry in the seat's transcript that says what became of it.
+      const hand = (words: string, paths: string[]) => {
+        // The link may have gone while the images went up. Nothing has left yet.
+        if (reconnecting()) throw new Error("The host is reconnecting, so nothing was sent.");
+        const sendId = connection.canCompose && connection.compose ? newSendId() : undefined;
+        notePending(key, words, Date.now(), paths.length, paths, sendId);
+        if (sendId) connection.compose?.(to.id, words, paths, sendId);
+        else deliver(io, to, words, paths);
+      };
+      const line = await sendToSeat(channel, io, to, text, prepared.ready, (done, total) => (progress = { done, total }), hand, rememberSent);
       const id = target.id;
       discard();
       selectSession(id);

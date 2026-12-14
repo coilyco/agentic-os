@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ import (
 )
 
 const (
-	// The only relying party. A page on another origin cannot assert, so the
+	// The only relying party. A page outside its domain cannot assert, so the
 	// daemon-served client on the tailnet name stays read-only. See docs/aterm-daemon.md.
 	passkeyRPID   = "coilyco.dev"
 	passkeyOrigin = "https://coilyco.dev"
@@ -61,6 +62,22 @@ type passkeyStore struct {
 
 	// follow is a file another daemon published, which makes this store read-only. COI-3542
 	follow, followed string
+}
+
+// passkeyOrigins is the built-in origin plus each allowed hosted page the relying party
+// covers, so a client moved to a subdomain keeps its passkeys (COI-4799).
+func passkeyOrigins(allowed []string) []string {
+	origins := []string{passkeyOrigin}
+	for _, origin := range allowed {
+		page, err := url.Parse(origin)
+		if err != nil || page.Scheme != "https" || origin == passkeyOrigin {
+			continue
+		}
+		if host := page.Hostname(); host == passkeyRPID || strings.HasSuffix(host, "."+passkeyRPID) {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
 }
 
 // newPasskeyStore loads path when set. An empty path keeps credentials in memory only.

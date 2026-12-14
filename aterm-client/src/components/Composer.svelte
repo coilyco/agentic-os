@@ -361,11 +361,53 @@ import { flushHeld, later } from "../lib/send-outbox";
     void tick().then(() => field?.focus());
   }
 
+  // The field is read only while images upload, so words pasted then wait and land after (COI-3461).
+  let waiting = $state("");
+  $effect(() => {
+    if (uploading !== null || !waiting) return;
+    untrack(() => {
+      text += waiting;
+      waiting = "";
+    });
+  });
+
   function pasted(event: ClipboardEvent): void {
     const images = pastedImages(event.clipboardData);
-    if (images.length === 0) return;
+    const words = event.clipboardData?.getData("text/plain") ?? "";
+    if (images.length > 0) {
+      event.preventDefault();
+      void addFiles(images);
+    } else if (uploading !== null && words) {
+      event.preventDefault();
+      waiting += words;
+      status = "Pasted words are waiting. They go in the box when the images are up.";
+    }
+  }
+
+  // A paste with nowhere to go, after a click on the transcript or a button moved focus, lands in
+  // the message box rather than being dropped (COI-3461). Dictation tools type by pasting.
+  async function strayPaste(event: ClipboardEvent): Promise<void> {
+    if (!field || event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), .xterm")) return;
+    if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+    const images = pastedImages(event.clipboardData);
+    const words = (event.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n");
+    if (images.length === 0 && !words) return;
     event.preventDefault();
-    void addFiles(images);
+    if (images.length > 0 || uploading !== null) {
+      pasted(event);
+      field.focus();
+      return;
+    }
+    const from = field.selectionStart;
+    const to = field.selectionEnd;
+    text = text.slice(0, from) + words + text.slice(to);
+    status = "Pasted into the message box.";
+    await tick();
+    field.focus();
+    field.setSelectionRange(from + words.length, from + words.length);
+    typed();
   }
 
   function carriesFiles(event: DragEvent): boolean {
@@ -714,6 +756,8 @@ import { flushHeld, later } from "../lib/send-outbox";
     }
   }
 </script>
+
+<svelte:window onpaste={strayPaste} />
 
 <p class="visually-hidden" role="status">{unlocked}</p>
 {#if !typing.allowed}

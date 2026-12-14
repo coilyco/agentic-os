@@ -105,17 +105,31 @@ func (s *ptySession) continued(b byte) {
 
 func (s *ptySession) clearDraft() {
 	s.draft, s.keys.tail, s.keys.partial, s.keys.lost = 0, nil, nil, false
-	s.keys.recalled, s.keys.searching = false, false
+	s.keys.recalled, s.keys.searching, s.keys.kept = false, false, false
 }
 
 // enterOrCancel is Enter or Ctrl+C. In a history search either may only close it
-// and leave a line in the box.
+// and leave a line in the box, and so may either at a popup or dialog (COI-4637).
 func (s *ptySession) enterOrCancel() {
-	if s.keys.searching {
+	switch {
+	case s.keys.searching:
 		s.keys.searching = false
-		return
+	case s.mayNotSend():
+		// What a completion puts in the box was never typed, so no delete counts it.
+		s.keys.kept, s.keys.lost = true, true
+	default:
+		s.clearDraft()
 	}
-	s.clearDraft()
+}
+
+// popupMarks are the characters that open a popup, or lead a line codex refuses.
+const popupMarks = "@$/"
+
+// mayNotSend is whether a popup or dialog may take this Enter. Only a box that has
+// been read empty can release the count again, so no other is held this way.
+func (s *ptySession) mayNotSend() bool {
+	return s.draft > 0 && s.keys.boxRead &&
+		(s.keys.lost || strings.ContainsAny(string(s.keys.tail), popupMarks))
 }
 
 // recall counts a line the box may have brought back as a draft of unknown length.

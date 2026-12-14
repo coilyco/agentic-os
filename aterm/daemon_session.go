@@ -224,6 +224,10 @@ type keyState struct {
 	// recalled is a draft no key typed, searching an open history search.
 	recalled  bool
 	searching bool
+	// kept is a count an Enter did not zero, boxRead that the empty box has been read
+	// on this seat. See draft_box.go.
+	kept    bool
+	boxRead bool
 }
 
 // startPTYSession starts a holder for the spawn and attaches to it. The
@@ -247,6 +251,7 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		token = randomID(24)
 		env, suffix = d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token)), token[:6]
 	}
+	env = withSessionOrigin(env, message.Origin)
 	spec := frame{
 		Type: "spawn", Session: name, Role: message.Role, Identity: message.Identity, Seat: message.Seat,
 		Kind: message.Kind, Argv: message.Argv, Env: env, Cwd: message.Cwd,
@@ -380,6 +385,20 @@ func (s *ptySession) writePTY(data []byte) error {
 		return errors.New("the session has no holder")
 	}
 	return s.holder.write(frame{Type: "input", Data: data})
+}
+
+// withSessionOrigin marks a headless spawn, and drops a mark inherited from one.
+func withSessionOrigin(environ []string, origin string) []string {
+	kept := make([]string, 0, len(environ)+1)
+	for _, entry := range environ {
+		if key, _, _ := strings.Cut(entry, "="); key != sessionOriginEnv {
+			kept = append(kept, entry)
+		}
+	}
+	if origin == originHeadless {
+		kept = append(kept, sessionOriginEnv+"="+originHeadless)
+	}
+	return kept
 }
 
 // sessionEnv replaces, so a window opened from inside a session cannot carry its token.
@@ -800,7 +819,7 @@ func (s *ptySession) typeInput(data []byte) error {
 	// Keys at a card answer the card and never reach the box.
 	if atCard && (s.draft > counted || s.followed()) {
 		s.draft, s.keys.tail, s.keys.lost = counted, before.tail, before.lost
-		s.keys.recalled, s.keys.searching = before.recalled, before.searching
+		s.keys.recalled, s.keys.searching, s.keys.kept = before.recalled, before.searching, before.kept
 	}
 	s.draftShown = s.unsentDraft() != draftNone
 	flipped := drafting != s.draftShown
@@ -1185,6 +1204,9 @@ func (s *ptySession) holdReason(now time.Time) string {
 // draftHold is why the box cannot take a message whoever sends it. Caller holds mu.
 func (s *ptySession) draftHold() string {
 	if s.unsentDraft() == draftText {
+		if s.keys.kept {
+			return s.name + " may still hold text an Enter did not send, until its box is empty"
+		}
 		if s.keys.recalled {
 			return s.name + " may hold a recalled line, until Enter or Ctrl+C there"
 		}

@@ -41,6 +41,8 @@ type daemon struct {
 	placement *int
 	// links resolves transcript refs, nil with no connector configured.
 	links *linkResolver
+	// discord lists channels for `#` completion, nil with no connector configured.
+	discord *discordSource
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatRoles []string
@@ -50,6 +52,7 @@ type daemon struct {
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
+	dismissals dismissalStore
 	github     *githubBroker
 	sessions   map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
@@ -290,6 +293,8 @@ type daemonOptions struct {
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
 	LinksFile string
+	// DiscordFile names the Discord connector, empty for none (COI-4811).
+	DiscordFile string
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -397,6 +402,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.pins.load(filepath.Join(filepath.Dir(d.ledgerDir), pinsFile)); err != nil {
 			logf("pins start empty: %v", err)
 		}
+		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
+			logf("no page starts dismissed: %v", err)
+		}
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
@@ -421,6 +429,14 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 		d.links = links
 		defer links.close()
+	}
+	if options.DiscordFile != "" {
+		discord, err := loadDiscord(options.DiscordFile, logf)
+		if err != nil {
+			logf("no Discord channel list: %v", err)
+		}
+		d.discord = discord
+		defer discord.close()
 	}
 	d.placement = options.Placement
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
@@ -648,11 +664,11 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	socket = hello.Socket
 	if hello.Format != daemonFormat {
 		c.markCause("it speaks format " + clip(hello.Format))
-		_ = c.write(frame{Type: "welcome", Format: daemonFormat, Error: "unsupported format " + hello.Format})
+		_ = c.write(frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Error: "unsupported format " + hello.Format})
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -682,6 +698,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}
 	if d.links != nil {
 		welcome.Features, welcome.LinkPatterns = append(welcome.Features, linkResolveFeature), d.links.patterns
+	}
+	if d.discord != nil {
+		welcome.Features = append(welcome.Features, discordChannelsFeature)
 	}
 	if offer := d.users.Challenge(cl); offer != nil {
 		welcome.Features, welcome.Unlock = append(welcome.Features, unlockTokenFeature), offer
@@ -899,6 +918,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.transcript(cl, message)
 	case "link_resolve":
 		return d.resolveLinks(cl, message)
+	case "discord_channels":
+		return d.discordChannels(cl, message)
 	case "transcript_search":
 		return d.startSearch(cl, message)
 	case "last_reply":
@@ -985,6 +1006,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.hostNameFrame(cl, message)
 	case "pin", "pins_merge":
 		return d.pinFrame(cl, message)
+	case "page_dismiss", "page_dismissals_merge":
+		return d.dismissalFrame(cl, message)
 	case "github_token":
 		return d.githubToken(cl, message)
 	case "whoami":
@@ -1022,6 +1045,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		}
 		pins := d.pins.snapshot()
 		if err := cl.c.write(frame{Type: "pins", Pins: &pins}); err != nil {
+			return err
+		}
+		dismissals := d.dismissals.snapshot()
+		if err := cl.c.write(frame{Type: "page_dismissals", Dismissals: &dismissals}); err != nil {
 			return err
 		}
 		for _, ask := range d.pendingAsks() {

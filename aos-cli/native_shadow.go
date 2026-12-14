@@ -327,6 +327,9 @@ func prependNativeShimPath(sessionHome string) error {
 	if info, err := os.Stat(shims); err != nil || !info.IsDir() {
 		return nil
 	}
+	if err := exportClaudeShimEnv(shims); err != nil {
+		return err
+	}
 	path := os.Getenv("PATH")
 	for _, entry := range filepath.SplitList(path) {
 		if entry == shims {
@@ -337,6 +340,20 @@ func prependNativeShimPath(sessionHome string) error {
 		shims += string(os.PathListSeparator) + path
 	}
 	return os.Setenv("PATH", shims)
+}
+
+// exportClaudeShimEnv points Claude Code at the installer's env file, without
+// which its `find` shell function outranks the guard. An operator's own value stays.
+func exportClaudeShimEnv(shims string) error {
+	if os.Getenv("CLAUDE_ENV_FILE") != "" {
+		return nil
+	}
+	// Resolved, so a nested seat keeps it after this session's home is reaped.
+	envFile, err := filepath.EvalSymlinks(filepath.Join(shims, "claude-env.sh"))
+	if err != nil {
+		return nil
+	}
+	return os.Setenv("CLAUDE_ENV_FILE", envFile)
 }
 
 // exportNativeSessionTemp points TMPDIR inside the session root, where the fs guard
@@ -2171,6 +2188,11 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 		} else if seeded {
 			runtime.Progress.Note("seeded %s with the host login", nativeClaudeSeatsDir(runtime.Home))
 		}
+	}
+	// A config this directory already holds is never relinked to the host's (COI-4749).
+	own := filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
+	if err := seedNativeClaudeTokenOnboarding(own); err != nil {
+		fmt.Fprintf(runtime.Stderr, "aos: shared Claude onboarding not seeded: %v\n", err)
 	}
 	seat, err := stageNativeClaudeSeat(sessionRoot, sessionHome)
 	if err != nil {

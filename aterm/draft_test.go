@@ -156,6 +156,25 @@ func TestOnlyTheDaemonsOwnLeftoverDoesNotHold(t *testing.T) {
 	}
 }
 
+// COI-4816: a launch must know that no person is at its terminal, and a windowed
+// one opened from a headless seat must not inherit the mark.
+func TestOnlyAHeadlessSpawnIsMarkedUnattended(t *testing.T) {
+	mark := sessionOriginEnv + "=" + originHeadless
+	inherited := []string{"HOME=/h", mark}
+	for origin, want := range map[string]int{originHeadless: 1, originWindow: 0, "": 0} {
+		got := withSessionOrigin(inherited, origin)
+		count := 0
+		for _, entry := range got {
+			if entry == mark {
+				count++
+			}
+		}
+		if count != want || !slices.Contains(got, "HOME=/h") {
+			t.Errorf("origin %q: %q, want %d mark(s)", origin, got, want)
+		}
+	}
+}
+
 func TestASeatIsNamedATerminalOnlyWhenItsLauncherNamedNone(t *testing.T) {
 	got := sessionEnv([]string{"HOME=/h"}, "s", "tok")
 	for _, want := range []string{"TERM=xterm-256color", "COLORTERM=truecolor"} {

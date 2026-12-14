@@ -208,6 +208,8 @@ interface Frame {
   type: string;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
+  /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
+  daemon_id?: string;
   /** The linked hosts' seats, on a `list` that set `mesh`. `to` is `name@host`. */
   remote?: { to: string; host: string; role: string; identity: string; state?: string }[];
   id?: string;
@@ -2072,12 +2074,13 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void): Promise<number> {
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void, onDaemon?: (id: string | undefined) => void): Promise<number> {
   // The welcome names the kind, so a host not attached still shows one.
   const welcomed = (frame: Frame): void => {
     onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
     onPlacement?.(placementOf(frame));
     onSeatLimit?.(seatLimitOf(frame));
+    onDaemon?.(typeof frame.daemon_id === "string" && frame.daemon_id ? frame.daemon_id : undefined);
   };
   return askList(url, {}, timeoutMs, welcomed).then((frame) => frame.sessions?.length ?? 0);
 }

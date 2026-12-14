@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { machineRows, routeOf } from "../lib/machine-rows";
   import { onMount } from "svelte";
   import Wordmark from "./Wordmark.svelte";
   import CloseNote from "./CloseNote.svelte";
@@ -9,8 +10,7 @@
   import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { pageRows } from "../lib/artifact-pages";
+  import { app, askLineFor, openByPerson, openConfiguration, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
@@ -21,6 +21,7 @@
 
   // Where the app rests (COI-3518): every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
+  const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
   // Shared with keyboard paging, so the two orders never drift (COI-3946).
   const view = $derived(seatsOverview());
   const needs = $derived(view.needs);
@@ -29,7 +30,6 @@
   const context = $derived(view.context);
   const groups = $derived(view.groups);
   const running = $derived(splitSessions(app.sessions).running.length);
-  const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -84,20 +84,21 @@
   <header>
     <div class="who">
       <h1 id="overview-title">Seats</h1>
-      <p class="host">{host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
+      <p class="host">{machine?.label ?? host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
       <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
       <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
     </div>
+    {#if machine?.also.length}<p class="host also">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
   </header>
 
   {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
 
   <SeatSearch />
 
-  {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="overview-pages" />{/if}
+  <PagesList headingId="overview-pages" />
 
   {#if groups.length === 0 && split.hidden.length === 0}
     <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />
@@ -134,7 +135,8 @@
   {#if split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
-  <HostedPagesList compact />
+  <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
+  {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
 </section>
 
 <style>
@@ -143,6 +145,7 @@
   .who { flex: 1 1 120px; min-width: 0; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .also { flex-basis: 100%; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }
   .entry { flex: none; font-size: 14px; }
   .entries { flex: none; margin-left: auto; display: flex; gap: 8px; }

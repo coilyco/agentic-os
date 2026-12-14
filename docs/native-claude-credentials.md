@@ -55,7 +55,7 @@ it cannot carry a launch, never over a usable one (`#7234`, `#7258`): usable
 means a token to present, unlapsed or backed by a live refresh token, and `aos
 _native-shadow --credential` calls a stamped file with neither token **hollow**.
 Container launches under `--auth` read that file. A role launch with
-`CLAUDE_CODE_OAUTH_TOKEN` set also marks onboarding complete, never the bypass warning (COI-4758).
+`CLAUDE_CODE_OAUTH_TOKEN` set also marks onboarding complete, in the host and seats configs, never the bypass warning (COI-4758, COI-4749).
 
 ## Reaping older sessions
 
@@ -74,7 +74,7 @@ Keychain paths are macOS only; Linux keeps the login in the file.
 Back to [features-agents.md](features-agents.md).
 
 The fleet guardrails that live in `~/.claude/settings.json`. Both are authored
-here and converged by the `claude-hooks` ansible role in `infrastructure`, per
+here and converged by `infrastructure`'s `claude-hooks` role (`treehouse-linux` on seat hosts), per
 the authoring-vs-rollout rule in [AGENTS.md](../AGENTS.md).
 
 ## Fleet permission rules
@@ -87,7 +87,7 @@ One shut, two open:
 
 The live-infrastructure CLI denies (`gcloud`, `kubectl`, `helm`, `terraform`,
 `gsutil`, `mongosh`, `mongo`) are **retired**, Kai's call 2026-09-14: a deny
-matched the command string, missing `just <verb>` while blocking the direct call. A per-role launch `--settings` deny that brought bare `kubectl` and `helm` back (`teable:coilyco/agentic-os#8282`) was removed too.
+matched the command string, missing `just <verb>` while blocking the direct call. A per-role launch `--settings` deny that brought bare `kubectl` and `helm` back (`teable:coilyco/agentic-os#8282`) was removed too. So are bare `gh:*` and `ssh:*` (COI-4774): a deny holds in bypass mode, and they stopped a seat host opening its own pull request.
 
 * **Harness memory directory** - `Edit` against
   `**/.claude/projects/**/memory/**`, one rule that binds Write, Edit,

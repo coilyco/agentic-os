@@ -71,6 +71,19 @@ def test_permission_rules_append_without_touching_sibling_permission_keys() -> N
     assert "Edit(**/.claude/projects/**/memory/**)" in permissions["deny"]
 
 
+def test_an_old_lockdown_stops_blocking_the_pr_lane_and_ssh() -> None:
+    """A deny beats an allow and survives bypass mode, so these strand a seat."""
+    settings = {"permissions": {"deny": ["Bash(gh:*)", "Bash(ssh:*)", "Bash(kubectl:*)"]}}
+
+    MODULE.merge_base_settings(settings)
+
+    deny = settings["permissions"]["deny"]
+    assert "Bash(gh:*)" not in deny
+    assert "Bash(ssh:*)" not in deny
+    assert "Bash(kubectl:*)" in deny
+    assert "Bash(ssh kai@kai-server:*)" in settings["permissions"]["allow"]
+
+
 def test_a_retired_deny_is_removed_from_a_converged_host() -> None:
     """Dropping a rule from the base list only stops re-adding it. Retiring is
     what clears it from every host that already has it."""

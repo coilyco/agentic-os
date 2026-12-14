@@ -167,8 +167,8 @@ func TestPushWaitingDropsASubscriptionThePushServiceForgot(t *testing.T) {
 		return http.StatusCreated, nil
 	}
 	d.local().pushWaiting(waitPayload(waitEvent{Kind: "done", Session: "a", Identity: "Beetle-Ox"}, ""))
-	<-done
-	<-done
+	receive(t, done, "push")
+	receive(t, done, "push")
 	for range 100 {
 		if len(store.list()) == 1 {
 			break

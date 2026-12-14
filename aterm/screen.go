@@ -374,6 +374,26 @@ func (s *screen) insertCells(n int) {
 	clear(line[s.col : s.col+n])
 }
 
+// cell is the rune drawn at a position, a space where nothing is, or off the screen.
+func (s *screen) cell(row, col int) rune {
+	if row < 0 || row >= s.rows || col < 0 || col >= s.cols {
+		return ' '
+	}
+	if r := s.cells[row][col]; r != blank && r != tail {
+		return r &^ (faintCell | colorCell)
+	}
+	return ' '
+}
+
+// span is the trimmed text of a row from one column to another, both included.
+func (s *screen) span(row, from, to int) string {
+	var text strings.Builder
+	for col := from; col <= to; col++ {
+		text.WriteRune(s.cell(row, col))
+	}
+	return strings.TrimSpace(text.String())
+}
+
 // text is the screen as lines, trailing blanks trimmed and trailing empty
 // lines dropped.
 func (s *screen) text() []string { return s.lines(true) }

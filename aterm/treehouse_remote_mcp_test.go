@@ -70,7 +70,7 @@ func (r *brokeredRig) call(t *testing.T, ws *websocket.Conn, id, token, tool, to
 func TestARemoteMCPCallDrivesAnOpenedSeat(t *testing.T) {
 	r, ws := remoteRig(t, "scientist-evie", "scratch-seat")
 	scratch := scratchSeat(t, r.d)
-	hello := <-r.b.hellos
+	hello := receive(t, r.b.hellos, "broker hello")
 	if !slices.Contains(hello.Features, remoteMCPFeature) {
 		t.Fatalf("the hello should offer %s: %v", remoteMCPFeature, hello.Features)
 	}

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { IN_APP } from "./lib/build";
+  import { RELOAD_EVENT, reloadHere } from "./lib/reload";
+  import { isReloadKey } from "./lib/reload-key";
   import Attention from "./components/Attention.svelte";
   import BuildStamp from "./components/BuildStamp.svelte";
   import FeedbackSheet from "./components/FeedbackSheet.svelte";
@@ -44,6 +47,26 @@
   const labelledBy = $derived(
     session ? `tab-session-${session.id}` : role ? `tab-role-${role.slug}` : app.selectedHostId ? `tab-host-${app.selectedHostId}` : undefined,
   );
+
+  // The app window has no browser reload, so it answers the key and the native menu itself.
+  $effect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (!IN_APP || !isReloadKey(event)) return;
+      event.preventDefault();
+      reloadHere();
+    };
+    // Marked handled, so a menu can tell a live client from one that never loaded.
+    const asked = (event: Event) => {
+      event.preventDefault();
+      reloadHere();
+    };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener(RELOAD_EVENT, asked);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener(RELOAD_EVENT, asked);
+    };
+  });
 </script>
 
 <Attention />

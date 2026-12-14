@@ -10,6 +10,7 @@
   import Wordmark from "../components/Wordmark.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
   import { app, closeSettings, removeHost } from "../lib/app.svelte";
+  import { KEEP_CHOICES, pageMemory, setKeepEndedHours } from "../lib/page-dismissals.svelte";
   import { THEME_CHOICES } from "../lib/theme";
   import { setThemeChoice, theme } from "../lib/theme.svelte";
   import { loadViewDefault, storeViewDefault, type ViewDefault } from "../lib/seat-view";
@@ -38,7 +39,7 @@
     storeWrapDefault(next);
   }
   // Arrows move between the stops as a radio group does, and focus follows.
-  function arrow<T extends string>(event: KeyboardEvent, list: { value: T }[], current: T, set: (next: T) => void): void {
+  function arrow<T extends string | number>(event: KeyboardEvent, list: readonly { value: T }[], current: T, set: (next: T) => void): void {
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
@@ -119,6 +120,16 @@
       <p class="hint">Kept on the host, not on this device, so every device that reaches it sees the same kind.</p>
     </section>
   {/if}
+
+  <section class="group" aria-labelledby="keep-label">
+    <h2 id="keep-label">Keep pages from ended seats</h2>
+    <div class="stops" role="radiogroup" aria-labelledby="keep-label" tabindex="-1" onkeydown={(event) => arrow<number>(event, KEEP_CHOICES, pageMemory.keepEndedHours, setKeepEndedHours)}>
+      {#each KEEP_CHOICES as each (each.value)}
+        <button type="button" role="radio" aria-checked={pageMemory.keepEndedHours === each.value} tabindex={pageMemory.keepEndedHours === each.value ? 0 : -1} onclick={() => setKeepEndedHours(each.value)}>{each.label}</button>
+      {/each}
+    </div>
+    <p class="hint">How long a page stays in "Pages for you" after its seat ends. A page still waiting on you stays. Nothing is deleted.</p>
+  </section>
 
   <section class="group" aria-labelledby="hosts-label">
     <h2 id="hosts-label">Hosts on this device</h2>

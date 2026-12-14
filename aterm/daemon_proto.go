@@ -24,6 +24,8 @@ const (
 	daemonSocketEnv = "ATERM_DAEMON_SOCKET"
 	sessionTokenEnv = "ATERM_SESSION_TOKEN"
 	sessionNameEnv  = "ATERM_SESSION"
+	// Tells a launch that no person is at its terminal. Absent for a windowed one.
+	sessionOriginEnv = "ATERM_SESSION_ORIGIN"
 	// Terminal output is bursty, and a JSON line carries it base64, so the
 	// scanner's ceiling sits well above one read of the PTY.
 	maxFrame = 4 << 20
@@ -44,6 +46,8 @@ type frame struct {
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
+	// discord_channels answers. It points, so an empty list is still sent.
+	Channels *[]discordChannel `json:"channels,omitempty"`
 
 	// spawn
 	Role     string   `json:"role,omitempty"`
@@ -115,9 +119,14 @@ type frame struct {
 	Pages   []pageItem `json:"pages,omitempty"`
 	Waiting *bool      `json:"waiting,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
-	Pinned    *bool   `json:"pinned,omitempty"`
-	Pins      *pinSet `json:"pins,omitempty"`
-	SeatEnded *bool   `json:"seat_ended,omitempty"`
+	Pinned *bool   `json:"pinned,omitempty"`
+	Pins   *pinSet `json:"pins,omitempty"`
+	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
+	Dismissed  *bool            `json:"dismissed,omitempty"`
+	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
+	// EndedAt is when a page's seat ended, on an artifact_update that says it has.
+	EndedAt   string `json:"ended_at,omitempty"`
+	SeatEnded *bool  `json:"seat_ended,omitempty"`
 	// Page answer stores (daemon_page_store.go): Rev and Entries answer a read, with Full
 	// set when they are the whole store, and a write carries Key, Value and IfRev.
 	Rev        int64           `json:"rev,omitempty"`
@@ -309,6 +318,8 @@ type frame struct {
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.
 	HostKind string `json:"host_kind,omitempty"`
+	// DaemonID is this daemon's Treehouse identity, on a welcome. See daemonID.
+	DaemonID string `json:"daemon_id,omitempty"`
 	// Placement is this host's weight for a seat started with no host, on a welcome.
 	// A pointer, since 0 means never and absent means a daemon that predates it.
 	Placement *int `json:"placement,omitempty"`

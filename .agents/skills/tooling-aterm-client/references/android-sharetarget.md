@@ -10,7 +10,7 @@ Android's Share menu lists the app for images (COI-3485). A person opens a scree
 
 **A failed `take` is silent.** An app built before the plugin rejects the call too, and a sheet that opened on every launch would be worse than a share that needs repeating. The Kotlin side catches each item's read error and reports it as a skipped item, so only an internal failure rejects.
 
-**The sheet's send path is its own** (`share-send.ts`), a copy of the composer's upload then paste sequence, so it did not touch `Composer.svelte` while another change held it. They should become one function.
+**The sheet's upload is shared with the composer** (`share-send.ts`), and it sends the way the composer does (COI-4415): one `compose` frame where the host lists it ([compose.md](compose.md)), else the paste then Enter. The seat's transcript then shows Not confirmed, Held or Not delivered, with Retry.
 
 ## Checked and not checked
 

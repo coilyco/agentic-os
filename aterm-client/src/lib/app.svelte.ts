@@ -17,7 +17,9 @@ import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
+import { dropPage, keepPage } from "./page-link";
 import type { MachineKind } from "./machine-kind";
+import { noteSeatEnded } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
 import { askerLine, pointerSeatOf } from "./relay";
@@ -167,7 +169,7 @@ export const app = $state({
     list: [] as PageEntry[],
     listed: false,
     listError: "",
-    open: null as { page: string; title: string; url: string; expires: number; load: number } | null,
+    open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string } | null,
     opening: "",
     openError: "",
   },
@@ -482,12 +484,13 @@ export async function checkHost(host: Host): Promise<void> {
   const kind = (seen: MachineKind | undefined) => (host.machineKind = seen);
   const weight = (seen: number | undefined) => (host.placement = seen);
   const limit = (seen: number | undefined) => (host.seatLimit = seen);
+  const daemon = (id: string | undefined) => (host.daemonId = id);
   // Both paths at once, the daemon's own listener preferred, since same-LAN drops were
   // cut in Serve (COI-3981). A slow link waits on neither (COI-4031, COI-4033).
   const direct = directCandidate(host.address);
   try {
-    const serve = probe(host.address, undefined, kind, weight, limit);
-    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight, limit), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
+    const serve = probe(host.address, undefined, kind, weight, limit, daemon);
+    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight, limit, daemon), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
     host.dial = picked.path === "direct" && direct ? direct : undefined;
     host.status = { kind: "online", sessionCount: picked.value };
     host.answered = true;
@@ -533,7 +536,7 @@ function stopWatching(host: Host): void {
  * Attaches the host if it was the one picked. */
 async function recheckHost(host: Host): Promise<boolean> {
   try {
-    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit)) };
+    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit), (id) => (host.daemonId = id)) };
   } catch {
     return false;
   }
@@ -823,10 +826,14 @@ function attach(host: Host, connection: HostConnection): void {
     }
     else if (event.type === "ask") app.asks[event.ask.id] = event.ask;
     else if (event.type === "asked") delete app.asks[event.id];
-    else if (event.type === "artifact") app.artifacts[event.artifact.id] = event.artifact;
+    else if (event.type === "artifact") {
+      app.artifacts[event.artifact.id] = event.artifact;
+      noteSeatEnded(event.artifact.id, event.artifact.seatEnded);
+    }
     else if (event.type === "artifact_update") {
       const page = app.artifacts[event.id];
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded });
+      if (event.seatEnded !== undefined) noteSeatEnded(event.id, event.seatEnded);
     }
     else if (event.type === "artifact_closed") {
       delete app.artifacts[event.id];
@@ -1836,6 +1843,9 @@ async function refreshHostedPageList(): Promise<void> {
   try {
     app.hostedPages.list = await pagesClient.list();
     app.hostedPages.listed = true;
+    // A page opened from a link had no list entry, so its first sighting is the baseline.
+    const open = app.hostedPages.open;
+    if (open && !open.updated) open.updated = app.hostedPages.list.find((each) => each.page === open.page)?.updated;
     app.hostedPages.listError = "";
   } catch (error) {
     if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
@@ -1856,7 +1866,9 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
   try {
     const view = await pagesClient.view(page, options);
     if (app.hostedPages.opening !== page) return;
-    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1 };
+    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
+    // So a browser reload comes back to this page.
+    keepPage(page);
     if (entry) dismissPageNews([entry]);
   } catch (error) {
     if (app.hostedPages.opening !== page) return;
@@ -1877,6 +1889,7 @@ export function dismissPageNews(entries: readonly PageEntry[]): void {
 }
 
 export function closeHostedPage(): void {
+  dropPage();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
   app.hostedPages.openError = "";
@@ -1900,7 +1913,7 @@ export async function refreshCounts(): Promise<void> {
     await Promise.all(
       others.map(async (host) => {
         try {
-          const count = await probe(host.dial ?? host.address);
+          const count = await probe(host.dial ?? host.address, undefined, undefined, undefined, undefined, (id) => (host.daemonId = id));
           if (host.status.kind === "online" && host.id !== app.attachedHostId) host.status = { kind: "online", sessionCount: count };
         } catch {
           // Gone quiet since it last answered, so the usual check says so.

@@ -38,6 +38,14 @@ describe.each(themes)("the $name theme's text tokens", ({ tokens }) => {
   it.each(texts.flatMap((text) => grounds.map((ground) => [text, ground])))("%s reads on %s at 4.5:1", (text, ground) => {
     expect(contrast(tokenHex(tokens, text!), tokenHex(tokens, ground!)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
   });
+  it("reads plain dim terminal text at 4.5:1 and still below full strength (COI-4793)", () => {
+    const share = Number(/span\.xterm-dim \{ color: color-mix\(in srgb, var\(--text-soft\) (\d+)%, var\(--terminal\)\)/.exec(css)![1]) / 100;
+    const [ink, ground] = [tokenHex(tokens, "--text-soft"), tokenHex(tokens, "--terminal")];
+    const channelAt = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+    const dim = `#${[1, 3, 5].map((at) => Math.round(channelAt(ink, at) * share + channelAt(ground, at) * (1 - share)).toString(16).padStart(2, "0")).join("")}`;
+    expect(share).toBeLessThan(1);
+    expect(contrast(dim, ground)).toBeGreaterThanOrEqual(4.5);
+  });
   it("reads the button's ink on its green at 4.5:1", () => {
     expect(contrast(tokenHex(tokens, "--brand-ink"), tokenHex(tokens, "--treehouse"))).toBeGreaterThanOrEqual(4.5);
   });
