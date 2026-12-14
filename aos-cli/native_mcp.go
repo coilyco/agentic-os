@@ -43,14 +43,21 @@ type nativeMCPResult struct {
 }
 
 type nativeMCPServer struct {
-	Command string            `json:"command"`
-	Args    []string          `json:"args"`
-	Env     map[string]string `json:"env"`
-	Cwd     string            `json:"cwd"`
-	URL     string            `json:"url"`
-	BaseURL string            `json:"baseUrl"`
-	Headers map[string]string `json:"headers"`
-	Codex   nativeCodexPolicy `json:"x-codex"`
+	Command string             `json:"command"`
+	Args    []string           `json:"args"`
+	Env     map[string]string  `json:"env"`
+	Cwd     string             `json:"cwd"`
+	URL     string             `json:"url"`
+	BaseURL string             `json:"baseUrl"`
+	Headers map[string]string  `json:"headers"`
+	Codex   nativeCodexPolicy  `json:"x-codex"`
+	Claude  nativeClaudePolicy `json:"x-claude"`
+}
+
+type nativeClaudePolicy struct {
+	// ToolTimeoutSec bounds one tool call. Unset, Claude gives an HTTP server
+	// 60s to start answering, which a slow tool never does (COI-1947).
+	ToolTimeoutSec int `json:"toolTimeoutSec"`
 }
 
 type nativeCodexPolicy struct {
@@ -348,7 +355,7 @@ func nativeClaudeServer(config nativeMCPServer, home string, lookup environmentL
 		if headers, _ := nativeClaudeHeaders(config, home, lookup); len(headers) > 0 {
 			output["headers"] = headers
 		}
-		return output
+		return withNativeClaudeTimeout(output, config)
 	}
 	output := map[string]any{
 		"command": expandNativeHomePath(config.Command, home),
@@ -361,6 +368,14 @@ func nativeClaudeServer(config nativeMCPServer, home string, lookup environmentL
 	}
 	if strings.TrimSpace(config.Cwd) != "" {
 		output["cwd"] = expandNativeHomePath(config.Cwd, home)
+	}
+	return withNativeClaudeTimeout(output, config)
+}
+
+// withNativeClaudeTimeout writes Claude's per-server `timeout`, in milliseconds.
+func withNativeClaudeTimeout(output map[string]any, config nativeMCPServer) map[string]any {
+	if config.Claude.ToolTimeoutSec > 0 {
+		output["timeout"] = config.Claude.ToolTimeoutSec * 1000
 	}
 	return output
 }
