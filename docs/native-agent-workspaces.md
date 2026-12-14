@@ -109,7 +109,7 @@ The shadow sweep takes a session's temp only after the session ends, so a launch
 * **Idle** - nothing written for an hour. `AOS_BUILD_TRIM_IDLE` takes a duration.
 * **Over budget** - past 5 GiB together, the least recently written first. `AOS_BUILD_TRIM_BUDGET_GB` sets it. One written in the last ten minutes stays.
 
-`0` turns a rule off. Removals are logged to `build-trim.log` beside the leases. Keep nothing you hand to a person inside a target directory. The same pass reports the root's size, for the [session size mark](../.agents/skills/tooling-aterm-client/references/seat-limit.md#session-size-mark).
+`0` turns a rule off. Removals are logged to `build-trim.log` beside the leases. Keep nothing you hand to a person inside a target directory.
 
 ## Local state
 

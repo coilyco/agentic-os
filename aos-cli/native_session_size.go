@@ -13,7 +13,7 @@ import (
 )
 
 // Each guard pass tells the treehouse daemon what the session root holds, and the daemon
-// warns past its host's mark. docs/native-agent-workspaces.md (COI-4808).
+// warns. .agents/skills/tooling-aterm-client/references/seat-limit.md
 const (
 	// nativeSeatTokenEnv is set in a treehouse seat, the only kind there is one to tell.
 	nativeSeatTokenEnv    = "ATERM_SESSION_TOKEN"
