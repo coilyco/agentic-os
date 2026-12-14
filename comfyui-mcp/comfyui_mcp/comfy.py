@@ -20,7 +20,8 @@ REPLY_IMAGE_BYTES = 700_000
 MAX_IMAGES = 4
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
 UPLOAD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.(?i:png|jpg|jpeg|webp)")
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+# Base64 of this fits the MCP SDK's 4 MiB request body. Past that a call is a bare 413.
+MAX_UPLOAD_BYTES = 3_000_000
 MAX_UPLOAD_PIXELS = 40_000_000
 
 

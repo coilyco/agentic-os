@@ -104,7 +104,7 @@ ComfyUI on another host and a client that shares no filesystem with it. It adds:
 - **A loopback port for ComfyUI** - `comfy-cli` reads a server's node list only over loopback, so a remote address fails a run with a bare tool error.
 - **Pictures, not paths** - `generate_image` and `fetch_outputs` return JPEG image content, under 1 MB a reply. `generate_image` builds a `CheckpointLoaderSimple` graph, which SDXL checkpoints load, and hands back a `prompt_id` for a run over 45 seconds.
 - **A face from a photo** - `generate_with_face` runs FLUX.1-dev with PuLID-Flux and an optional LoRA on a reference image in ComfyUI's input directory.
-- **An upload** - `upload_image` writes a base64 PNG, JPEG or WebP (8 MB and 40 megapixels at most) into that directory, and overwrites only on request. An LLM client writes the bytes into the call itself, so it suits downscaled references. Full-size photos go in through ComfyUI's web UI or its `/upload/image`.
+- **An upload** - `upload_image` writes a base64 PNG, JPEG or WebP (3 MB and 40 megapixels at most, since the MCP SDK refuses a request body over 4 MiB) into that directory, and overwrites only on request. An LLM client writes the bytes into the call itself, so it suits downscaled references. Full-size photos go in through ComfyUI's web UI or its `/upload/image`.
 
 It reads `COMFYUI_MCP_UPSTREAM` (`host:port`, required), `COMFYUI_MCP_CHECKPOINT` (the
 default checkpoint, else the first installed), `COMFYUI_MCP_LISTEN_HOST` (loopback) and
