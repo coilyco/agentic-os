@@ -6,6 +6,7 @@ import json
 import socket
 import threading
 import urllib.request
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import anyio
@@ -27,6 +28,7 @@ class FakeComfy(BaseHTTPRequestHandler):
     png = _png(1536, 1536)
     finished = True
     submitted: list[dict] = []
+    inputs = ["face.png"]
 
     def log_message(self, *args):
         pass
@@ -40,7 +42,7 @@ class FakeComfy(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/object_info/LoadImage":
-            spec = {"image": [["face.png"], {"image_upload": True}]}
+            spec = {"image": [self.inputs, {"image_upload": True}]}
             self._send(json.dumps({"LoadImage": {"input": {"required": spec}}}).encode())
         elif self.path == "/models/checkpoints":
             self._send(json.dumps(["base.safetensors"]).encode())
@@ -60,7 +62,19 @@ class FakeComfy(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        raw = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path == "/upload/image":
+            header = f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode()
+            form = {
+                part.get_param("name", header="content-disposition"): part
+                for part in BytesParser().parsebytes(header + raw).get_payload()
+            }
+            type(self).uploaded = {
+                name: part.get_payload(decode=True) for name, part in form.items()
+            } | {"filename": form["image"].get_filename()}
+            self._send(json.dumps({"name": form["image"].get_filename()}).encode())
+            return
+        body = json.loads(raw)
         type(self).submitted.append(body["prompt"])
         self._send(json.dumps({"prompt_id": "11111111-2222-3333-4444-555555555555"}).encode())
 
@@ -126,6 +140,55 @@ def test_a_face_run_wires_the_reference_and_the_lora_through_pulid(mcp):
     call(mcp, "generate_with_face", prompt="plain", face_image="face.png")
     graph = FakeComfy.submitted[-1]
     assert "lora" not in graph and graph["identity"]["inputs"]["model"] == ["unet", 0]
+
+
+def test_an_upload_lands_byte_for_byte_in_the_input_directory(mcp):
+    photo = _png(64, 48)
+    sent = "data:image/png;base64," + base64.encodebytes(photo).decode()
+    content = call(mcp, "upload_image", filename="ref_1.png", image_base64=sent)
+    assert json.loads(content[0].text) == {
+        "name": "ref_1.png",
+        "bytes": len(photo),
+        "width": 64,
+        "height": 48,
+    }
+    assert FakeComfy.uploaded == {
+        "type": b"input",
+        "overwrite": b"false",
+        "image": photo,
+        "filename": "ref_1.png",
+    }
+    call(mcp, "upload_image", filename="face.png", image_base64=sent, overwrite=True)
+    assert FakeComfy.uploaded["overwrite"] == b"true"
+
+
+GOOD = base64.b64encode(_png(32, 32)).decode()
+
+
+@pytest.mark.parametrize(
+    "filename, payload, said",
+    [
+        ("../escape.png", GOOD, "starts with a letter or digit"),
+        ('a".png', GOOD, "starts with a letter or digit"),
+        ("ref.gif", GOOD, "starts with a letter or digit"),
+        ("ref.jpg", GOOD, "says JPEG and the bytes are PNG"),
+        ("ref.png", "not base64!", "not valid base64"),
+        ("ref.png", GOOD[:80], "does not decode to a whole image"),
+        ("face.png", GOOD, "already there"),
+    ],
+)
+def test_a_bad_upload_is_refused_and_never_sent(mcp, filename, payload, said):
+    FakeComfy.uploaded = None
+    with pytest.raises(Exception, match=said) as refused:
+        call(mcp, "upload_image", filename=filename, image_base64=payload)
+    assert payload[:40] not in str(refused.value)
+    assert FakeComfy.uploaded is None
+
+
+def test_an_oversized_upload_is_refused_before_it_is_decoded(mcp, monkeypatch):
+    monkeypatch.setattr(comfy, "MAX_UPLOAD_BYTES", 16)
+    with pytest.raises(Exception, match="over 16 bytes"):
+        call(mcp, "upload_image", filename="ref.png", image_base64=GOOD)
 
 
 @pytest.mark.parametrize(

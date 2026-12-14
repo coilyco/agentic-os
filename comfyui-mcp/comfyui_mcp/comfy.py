@@ -1,9 +1,11 @@
-"""The few ComfyUI HTTP calls behind the two tools that return pictures."""
+"""The few ComfyUI HTTP calls behind the tools this server adds or replaces."""
 
 from __future__ import annotations
 
+import base64
 import io
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -17,6 +19,9 @@ from PIL import Image as Picture
 REPLY_IMAGE_BYTES = 700_000
 MAX_IMAGES = 4
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
+UPLOAD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.(?i:png|jpg|jpeg|webp)")
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_UPLOAD_PIXELS = 40_000_000
 
 
 class ComfyError(RuntimeError):
@@ -28,9 +33,15 @@ class Comfy:
     base: str
     poll: float = 1.0
 
-    def _open(self, path: str, body: dict | None = None, timeout: float = 60) -> bytes:
-        data = None if body is None else json.dumps(body).encode()
-        headers = {"Content-Type": "application/json"} if data else {}
+    def _open(
+        self,
+        path: str,
+        body: dict | bytes | None = None,
+        timeout: float = 60,
+        content_type: str = "application/json",
+    ) -> bytes:
+        data = json.dumps(body).encode() if isinstance(body, dict) else body
+        headers = {"Content-Type": content_type} if data else {}
         request = urllib.request.Request(self.base + path, data=data, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -49,6 +60,24 @@ class Comfy:
         spec = json.loads(self._open("/object_info/LoadImage"))["LoadImage"]["input"]["required"]
         first, *rest = spec["image"]
         return first if isinstance(first, list) else rest[0].get("options", [])
+
+    def upload(self, name: str, data: bytes, overwrite: bool) -> str:
+        """Put data in ComfyUI's input directory, and return the name it was stored under.
+
+        name goes into a header unescaped, so the caller has to have checked it.
+        """
+        boundary = uuid.uuid4().hex
+        parts = [
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n{value}\r\n'
+            for field, value in (("type", "input"), ("overwrite", str(overwrite).lower()))
+        ]
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n"
+        )
+        body = "".join(parts).encode() + data + f"\r\n--{boundary}--\r\n".encode()
+        kind = f"multipart/form-data; boundary={boundary}"
+        return json.loads(self._open("/upload/image", body, content_type=kind))["name"]
 
     def submit(self, graph: dict) -> str:
         reply = json.loads(self._open("/prompt", {"prompt": graph, "client_id": uuid.uuid4().hex}))
@@ -83,6 +112,42 @@ class Comfy:
     def view(self, file: dict) -> bytes:
         query = {key: file.get(key, "") for key in ("filename", "subfolder", "type")}
         return self._open("/view?" + urllib.parse.urlencode(query))
+
+
+def decode_picture(name: str, encoded: str) -> tuple[bytes, int, int]:
+    """encoded as image bytes that match name's extension, with their width and height.
+
+    No refusal quotes the payload, since a refusal can reach logs and it may be a photo.
+    """
+    if not UPLOAD_NAME.fullmatch(name):
+        raise ComfyError(
+            "filename is letters, digits, '_', '-' or '.', starts with a letter or digit, "
+            "and ends in .png, .jpg, .jpeg or .webp"
+        )
+    if encoded.startswith("data:"):
+        encoded = encoded.partition(",")[2]
+    encoded = "".join(encoded.split())
+    if len(encoded) > MAX_UPLOAD_BYTES * 4 // 3 + 4:
+        raise ComfyError(f"the image is over {MAX_UPLOAD_BYTES} bytes. Send a smaller copy")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise ComfyError("image_base64 is not valid base64") from None
+    wanted = {"png": "PNG", "webp": "WEBP"}.get(name.rsplit(".", 1)[1].lower(), "JPEG")
+    try:
+        with Picture.open(io.BytesIO(data)) as picture:
+            found, (width, height) = picture.format, picture.size
+            if width * height > MAX_UPLOAD_PIXELS:
+                raise ComfyError(f"the image is over {MAX_UPLOAD_PIXELS} pixels")
+            # A full decode, so a cut-off payload is refused here and not in a later run.
+            picture.load()
+    except ComfyError:
+        raise
+    except Exception:
+        raise ComfyError("image_base64 does not decode to a whole image") from None
+    if found != wanted:
+        raise ComfyError(f"{name!r} says {wanted} and the bytes are {found}")
+    return data, width, height
 
 
 def _node(kind: str, **inputs: object) -> dict:
