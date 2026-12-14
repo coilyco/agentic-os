@@ -1054,8 +1054,8 @@ import { flushHeld, later } from "../lib/send-outbox";
   .composer[data-reading="true"] { gap: 8px; padding: 4px max(8px, var(--safe-right)) 4px max(8px, var(--safe-left)); }
   /* Three line heights in all, padding included: 2 to 3 rows on Kai's Pixel, since a scrolled field shows its padding as text (COI-3371). */
   .composer[data-reading="true"] textarea { min-height: 44px; max-height: min(calc(3lh + 2px), 40vh); padding: 9px 12px; font-size: 15px; }
-  /* The strip is moss (COI-4120): the top padding holds its ragged edge, so nothing covers the seat above. */
-  form.composer { z-index: 1; border-top: 0; padding-top: 30px; }
+  /* Moss (COI-4120): the top padding holds its ragged edge, which sits on the seat's own ground. */
+  form.composer { z-index: 1; border-top: 0; padding-top: 30px; background: var(--terminal); }
   /* z 1 traps the lists under the transcript's z 4, so an open one lifts the strip (COI-4787). */
   form.composer:has(.mentions) { z-index: 5; }
   @media (max-width: 720px) { form.composer { padding-top: 24px; } }
