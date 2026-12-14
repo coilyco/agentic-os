@@ -33,6 +33,8 @@ type savedMail struct {
 	// Composed keeps the ids of settled composer sends, so a retry after a restart is
 	// still recognised (daemon_compose.go).
 	Composed []keptCompose `json:"composed,omitempty"`
+	// Typed dates composer sends in the transcript (composer_sent.go).
+	Typed []typedSend `json:"typed,omitempty"`
 }
 
 // savedSend is a message not yet final. Typing marks one the daemon was writing,
@@ -78,7 +80,7 @@ func saveSend(p *pendingSend) savedSend {
 // writeMail replaces path whole, or removes it when there is nothing to keep. It
 // holds message bodies, so only the owner may read it.
 func writeMail(path string, mail savedMail) error {
-	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 {
+	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -125,6 +127,7 @@ func (s *ptySession) writeMailLocked() {
 	}
 	s.mu.Lock()
 	queue := slices.Clone(s.pending)
+	typed := slices.Clone(s.composerSends)
 	sending, parked := s.sending, s.parked
 	var before int
 	if parked != nil {
@@ -132,7 +135,7 @@ func (s *ptySession) writeMailLocked() {
 		queue = append([]*pendingSend{parked.p}, queue...)
 	}
 	s.mu.Unlock()
-	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all(), Composed: s.d.composedFor(s.name)}
+	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all(), Composed: s.d.composedFor(s.name), Typed: typed}
 	for _, p := range queue {
 		saved := saveSend(p)
 		if finalState(saved.Msg.State) || saved.Msg.From == feedbackFrom {
@@ -254,6 +257,9 @@ func (d *daemon) restoreSession(s *ptySession) []*pendingSend {
 	if err == nil && mail.Started.Equal(s.started) {
 		s.inbox.load(mail.Inbox)
 		d.restoreComposed(s.name, mail.Composed)
+		s.mu.Lock()
+		s.composerSends = mail.Typed
+		s.mu.Unlock()
 		now := time.Now()
 		for _, saved := range mail.Pending {
 			p := d.restoreSend(saved)
