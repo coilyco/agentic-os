@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -200,6 +201,8 @@ def main() -> int:
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("name the server command after --")
+    # Windows finds `npx.cmd` only through PATHEXT, which subprocess does not read.
+    command = [shutil.which(command[0]) or command[0], *command[1:]]
 
     # A browser reached over CDP belongs to someone else, so it is left alone.
     profile = config_profile(command)
