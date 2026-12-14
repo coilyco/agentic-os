@@ -85,13 +85,13 @@
     <div class="who">
       <h1 id="overview-title">Seats</h1>
       <p class="host">{machine?.label ?? host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
-      {#if machine?.also.length}<p class="host">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
       <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
       <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
     </div>
+    {#if machine?.also.length}<p class="host also">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
   </header>
 
   {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
@@ -145,6 +145,7 @@
   .who { flex: 1 1 120px; min-width: 0; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .also { flex-basis: 100%; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }
   .entry { flex: none; font-size: 14px; }
   .entries { flex: none; margin-left: auto; display: flex; gap: 8px; }
