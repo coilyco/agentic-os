@@ -126,6 +126,7 @@ func newLocalUsers(host userHost) *localUsers {
 func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 	u := newLocalUsers(host)
 	u.name = options.Treehouse.Name
+	origins := passkeyOrigins(options.AllowOrigins)
 	var err error
 	if options.PasskeysFrom != "" {
 		from := options.PasskeysFrom
@@ -133,13 +134,13 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 			from = followedSSMPath()
 			go followSSM(name, from, refreshFollowed(name, from), host.logf)
 		}
-		if u.passkeys, err = newFollowingStore(from, passkeyRPID, []string{passkeyOrigin}); err != nil {
+		if u.passkeys, err = newFollowingStore(from, passkeyRPID, origins); err != nil {
 			host.logf("cannot follow passkeys from %s, so no remote device can type: %v", options.PasskeysFrom, err)
 			u.passkeys = defaultPasskeys()
 		} else {
 			host.logf("following the passkeys published in %s, read-only", options.PasskeysFrom)
 		}
-	} else if u.passkeys, err = newPasskeyStore(passkeyStatePath(), passkeyRPID, []string{passkeyOrigin}); err != nil {
+	} else if u.passkeys, err = newPasskeyStore(passkeyStatePath(), passkeyRPID, origins); err != nil {
 		host.logf("no stored passkeys, so no remote device can type: %v", err)
 		u.passkeys = defaultPasskeys()
 	}

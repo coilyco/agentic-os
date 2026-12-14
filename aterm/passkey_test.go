@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -391,5 +392,41 @@ func TestLockedRemoteDeviceCannotSpawnCloseSendClaimOrAsk(t *testing.T) {
 	reply, err := device.request(frame{Type: "claim", Session: "scientist-evie", Peek: true})
 	if err != nil || reply.Type != "claimed" {
 		t.Fatalf("an unlocked device may claim a name: %+v, %v", reply, err)
+	}
+}
+
+// A client moved to a subdomain of the relying party keeps its passkeys, and only
+// when the daemon is told to admit that page. See COI-4799.
+func TestAnAllowedSubdomainPageAssertsAnExistingPasskey(t *testing.T) {
+	const moved = "https://app.coilyco.dev"
+	// Opening reads stored state, so none of it may be this machine's.
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv(stateDirEnv, filepath.Join(t.TempDir(), "sessions"))
+	d := openLocalUsers(userHost{logf: t.Logf}, daemonOptions{AllowOrigins: []string{
+		moved, "http://plain.coilyco.dev", "https://notcoilyco.dev", "https://coilyco.dev.evil.example", appOrigin,
+	}})
+	if got, want := d.passkeys.rp.Config.RPOrigins, []string{passkeyOrigin, moved}; !slices.Equal(got, want) {
+		t.Fatalf("passkey origins = %v, want %v", got, want)
+	}
+	store, key := d.passkeys, newSoftKey(t)
+	store.path = ""
+	creation, session, err := store.beginEnroll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, _ := json.Marshal(creation)
+	if err := store.finishEnroll(*session, key.register(options)); err != nil {
+		t.Fatalf("enroll on the built-in origin: %v", err)
+	}
+	for origin, allowed := range map[string]bool{moved: true, "https://other.coilyco.dev": false} {
+		key.origin = origin
+		assertion, session, err := store.beginAssert()
+		if err != nil {
+			t.Fatal(err)
+		}
+		options, _ := json.Marshal(assertion)
+		if err := store.finishAssert(*session, key.assert(options)); (err == nil) != allowed {
+			t.Fatalf("assertion from %s: err = %v, want allowed = %v", origin, err, allowed)
+		}
 	}
 }
