@@ -1,6 +1,6 @@
 ---
 name: tooling-code-review
-description: Code review for ward's in-container review agent. Use when asked to review a filesystem diff, do adversarial review, same-family review, non-iterative review, or a ward review gate. Triggers - code review, review this diff, diff review, adversarial review, same-family review, non-iterative review, filesystem diff review.
+description: One-pass adversarial code review of a filesystem change set. Use when asked to review a filesystem diff, do adversarial review, same-family review, or non-iterative review. Triggers - code review, review this diff, diff review, adversarial review, same-family review, non-iterative review, filesystem diff review.
 ---
 
 # Code Review
@@ -47,4 +47,4 @@ Return one compact result in the format in [`references/output-format.md`](refer
 
 ## Conclusion-ready summary
 
-Include a short paragraph the worker can lift into its final `WARD-OUTCOME` comment. It should say what landed, whether the review passed or blocked, and the most important reason.
+Include a short paragraph the worker can lift into its final report. It should say what landed, whether the review passed or blocked, and the most important reason.

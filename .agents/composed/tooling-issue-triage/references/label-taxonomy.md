@@ -125,12 +125,12 @@ An epic is not an autonomy ceiling and does not belong on that scale. It is in t
 
 ## Renaming these labels is a breaking change
 
-Anything that matches on the label **string** breaks silently on a rename. The dispatch gate is the load-bearing case (see [automation-mode-axis](automation-mode-axis.md)), but doc-content tests and triage scripts match too.
+Anything that matches on the label **string** breaks silently on a rename. Doc-content tests and triage scripts match on it (see [automation-mode-axis](automation-mode-axis.md)).
 
 The failure mode is the dangerous kind: nothing errors. Every issue stops matching, everything falls to the fail-closed default, and the burndown queue quietly empties while looking healthy. Change the labels, the matchers, and these docs in one batch.
 
 That warning is load-bearing for `priority/*` and `autonomy/*`, which are matched
-by string in a dispatch gate, a doc-content test, two AGENTS files, a worklog,
+by string in a doc-content test, two AGENTS files, a worklog,
 and a migration script. It does not reach `role/*`, which the 2026-08-25 rename
 established is matched nowhere outside this page. Check before assuming which
 case you are in, because the two carry very different costs.

@@ -16,6 +16,9 @@
   import type { MediaItem } from "../lib/media";
   import { toBody } from "../lib/to-body";
   import MediaViewer from "./MediaViewer.svelte";
+  import Icon from "./Icon.svelte";
+  import { forgetPageRef, pageRef } from "../lib/page-ref.svelte";
+  import { withPageRef } from "../lib/page-shown";
   import Unlock from "./Unlock.svelte";
   import BangHint from "./BangHint.svelte";
   import { seatHint, startsWithBang } from "../lib/bang";
@@ -70,6 +73,8 @@ import { flushHeld, later } from "../lib/send-outbox";
     hostId?: string;
   } = $props();
 
+  // The page backed out of, which this send is about (COI-4957).
+  const about = $derived(pageRef.current && (pageRef.current.session ?? session.id) === session.id ? pageRef.current : null);
   let text = $state(untrack(() => draft));
   // Saving waits for the saved words, so an empty box at mount never clears their mirror (COI-3619).
   let wordsRead = $state(!untrack(() => saveddraft));
@@ -452,7 +457,12 @@ import { flushHeld, later } from "../lib/send-outbox";
     }
     if (!typed && paths.length === 0) return;
     // The seat reads which channel each `#name` is. History keeps what was typed (COI-4508).
-    const said = withChannelRefs(typed, channels, meantById);
+    let said = withChannelRefs(typed, channels, meantById);
+    const referred = about ? withPageRef(said, about.title) : null;
+    if (referred !== null) {
+      said = referred;
+      forgetPageRef();
+    }
     // Before the first byte leaves, so it shows in the transcript on the next frame.
     // A host with `compose` types it itself, so one frame is the whole send (COI-4414).
     const sendId = connection.canCompose && connection.compose ? newSendId() : undefined;
@@ -700,6 +710,12 @@ import { flushHeld, later } from "../lib/send-outbox";
   ondrop={dropped}
 >
   <Moss seed={spotSeed(10)} />
+  {#if about}
+    <div class="about">
+      <span class="about-words" id="composer-about">re: {about.title}</span>
+      <button type="button" class="about-remove" aria-label={`Remove the reference to ${about.title}`} onmousedown={keepFocus} onclick={() => { forgetPageRef(); field?.focus(); }}><Icon name="close" /></button>
+    </div>
+  {/if}
   {#if uploading || resizing || imageNote || imageInfo || chips.length}
     <div class="attachments">
       {#if uploading}
@@ -821,7 +837,7 @@ import { flushHeld, later } from "../lib/send-outbox";
       enterkeyhint={returnSends ? "send" : "enter"}
       aria-autocomplete="list"
       aria-controls={open ? "composer-mentions" : undefined}
-      aria-describedby={[ringing && "composer-working", bang && "composer-bang"].filter(Boolean).join(" ") || undefined}
+      aria-describedby={[about && "composer-about", ringing && "composer-working", bang && "composer-bang"].filter(Boolean).join(" ") || undefined}
       aria-activedescendant={open ? `mention-${current}` : undefined}
       rows="1"
       placeholder={narrow || reading ? `Message ${session.identity}` : `Message ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session, :name adds an emoji.${connection.images ? " Paste or drop an image to attach it." : ""}`}
@@ -869,6 +885,10 @@ import { flushHeld, later } from "../lib/send-outbox";
   .add-image:focus-visible, .chip-remove:focus-visible, .chip-open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip-open { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
   .attachments { flex: 0 0 100%; min-width: 0; }
+  .about { flex: 0 0 100%; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 0 0 10px; border-radius: 8px; background: var(--surface); color: var(--text-soft); font-size: 13px; }
+  .about-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .about-remove { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); cursor: pointer; }
+  .about-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .hold { flex: 0 0 100%; margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
   .image-note { margin: 0 0 8px; font-size: 14px; line-height: 1.4; color: var(--text-soft); }
   .image-note.warn { color: var(--warn-text); }

@@ -29,7 +29,7 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
   `.pre-commit-config.yaml`. dev-base pre-warmed hook environments. A hosted
   runner has no such cache, so the first run builds the Go and Rust hooks.
 
-## Agent and warded containers: the devcontainer spec
+## Agent containers: the devcontainer spec
 
 [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) builds on
 `mcr.microsoft.com/devcontainers/base:ubuntu-24.04` (272 MB compressed, amd64

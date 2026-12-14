@@ -15,7 +15,7 @@ const HERE = import.meta.dirname;
 const { WebSocketServer } = createRequire(`${HERE}/mock`)("ws") as typeof import("ws");
 const ROSTER = join(HERE, "..", "lib", "fixtures", "roster.json");
 /** What the real daemon offers on a loopback page, so the client takes its real paths. */
-const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify", "harness"];
+const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify", "harness", "seat-timers"];
 
 /** A session as the daemon lists it, plus the scene that draws its screen. */
 export interface SessionSpec {
@@ -30,6 +30,9 @@ export interface SessionSpec {
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
   harness?: { mode?: string; model?: string; effort?: string };
+  timers?: { id: string; due: string; note: string }[];
+  /** The daemon refuses a timer cancel with this text. */
+  refuse_timer_cancel?: string;
   last_reply?: string;
   /** What a `last_reply` returns: the whole text, its age, and whether it was cut. */
   last_reply_text?: string;
@@ -421,6 +424,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           const entry = storePut(page, String(frame.key), frame.value, "person");
           send(socket, { type: "page_stored", id: frame.id, artifact_id: page, rev: entry.rev });
           return;
+        }
+        case "timer_cancel": {
+          const seat = [...live.values()].find(({ spec }) => spec.timers?.some((timer) => timer.id === frame.target));
+          if (!seat) return void send(socket, { type: "error", id: frame.id, code: 2, error: `no timer "${String(frame.target)}" is pending` });
+          if (seat.spec.refuse_timer_cancel) return void send(socket, { type: "error", id: frame.id, code: 2, error: seat.spec.refuse_timer_cancel });
+          seat.spec.timers = seat.spec.timers!.filter((timer) => timer.id !== frame.target);
+          broadcast(sessionsFrame());
+          return void send(socket, { type: "timer_cancelled", id: frame.id, text: `${String(frame.target)} cancelled` });
         }
         case "page_reply": {
           const page = String(frame.artifact_id);

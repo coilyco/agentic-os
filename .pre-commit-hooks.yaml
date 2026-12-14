@@ -34,14 +34,14 @@
 # Intentionally NOT hooks. See docs/release.md for the
 # authoring-vs-rollout split behind these CLI-only validators.
 # Three authored validators are CLI/on-demand tools, not commit-path hooks, and
-# ship as ward verbs instead (umbra/ward fenced). Wiring them here would
+# ship as `just` verbs instead. Wiring them here would
 # need new file-discovery logic the issue forbids, and would falsely flag every
 # consumer as missing until a fleet rollout caught up:
-#   - check_ssm_path     -> ward ssm-path     (validates paths passed as args,
+#   - check_ssm_path     -> just ssm-path     (validates paths passed as args,
 #                           no repo-file trigger; no-arg invocation is an error)
-#   - check_aws_config   -> ward aws-config   (lints the ~/.aws/config machine
+#   - check_aws_config   -> just aws-config   (lints the ~/.aws/config machine
 #                           file, not repo content)
-#   - check_context_budget -> ward context-budget (on-demand by design; see
+#   - check_context_budget -> just context-budget (on-demand by design; see
 #                           docs/context-budget.md)
 #   - link_liveness      -> check-link-liveness (fetches every outbound URL,
 #                           so it needs the network a commit hook must not)

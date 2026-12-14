@@ -7,6 +7,7 @@ import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
 import { toHarness } from "./harness-state";
+import { toTimers } from "./seat-timers";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
 import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
@@ -32,6 +33,7 @@ import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typin
 import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
 import { pinsFrom, type Pins } from "./pins";
+import { decodeWidgets } from "./widgets";
 import type { PageStoreChannel, PageStoreEntry } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
 
@@ -128,6 +130,7 @@ interface SessionView {
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
   harness?: { mode?: string; model?: string; effort?: string };
+  timers?: { id?: string; due?: string; note?: string }[];
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
   limit?: { until?: string; over?: boolean };
   last_reply?: string;
@@ -268,6 +271,7 @@ interface Frame {
   terminals?: TerminalView[];
   dead?: DeadSeatView[];
   pins?: unknown;
+  widgets?: unknown;
   ask_id?: string;
   state?: string;
   typing?: unknown;
@@ -496,6 +500,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
     ...(view.harness ? { harness: toHarness(view.harness) } : {}),
+    ...(view.timers ? { timers: toTimers(view.timers) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
@@ -586,6 +591,7 @@ export class DaemonHost implements HostConnection {
   private closes = new Map<string, string>();
   /** Pin writes waiting on the daemon, so a refusal is said rather than dropped. */
   private pinWrites = new Map<string, "pin" | "merge">();
+  private widgetWrites = new Set<string>();
   private reopens = new Map<string, string>();
   private dismisses = new Map<string, string>();
   private reloads = new Map<string, string>();
@@ -641,7 +647,7 @@ export class DaemonHost implements HostConnection {
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
   private confirmAskedAt?: number;
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; widgets?: HostEvent } = {};
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private sessionViews: SessionView[] = [];
@@ -851,6 +857,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.terminals) tell(this.last.terminals);
     if (this.last.deadSeats) tell(this.last.deadSeats);
     if (this.last.pins) tell(this.last.pins);
+    if (this.last.widgets) tell(this.last.widgets);
     if (this.last.dismissals) tell(this.last.dismissals);
     return () => this.listeners.delete(listener);
   }
@@ -1203,6 +1210,13 @@ export class DaemonHost implements HostConnection {
     return this.features.has("harness");
   }
 
+  get cancelTimer(): ((timerId: string) => Promise<void>) | undefined {
+    if (!this.features.has("seat-timers")) return undefined;
+    return async (timerId) => {
+      await this.exchange({ type: "timer_cancel", target: timerId });
+    };
+  }
+
   get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
     if (!this.features.has(PAGE_REPLY_FEATURE)) return undefined;
     return async (artifactId, text) => {
@@ -1418,6 +1432,14 @@ export class DaemonHost implements HostConnection {
     this.pinWrites.set(this.request({ type: "pins_merge", pins: { pinned: pins.pinned, unpinned: pins.unpinned } }), "merge");
   }
 
+  get hasWidgets(): boolean {
+    return this.features.has("widgets");
+  }
+
+  removeWidget(widgetId: string): void {
+    this.widgetWrites.add(this.request({ type: "widget_remove", widget_id: widgetId }));
+  }
+
   dismissPage(pageId: string, dismissed: boolean): void {
     this.dismissWrites.set(this.request({ type: "page_dismiss", page_id: pageId, dismissed }), pageId);
   }
@@ -1596,6 +1618,11 @@ export class DaemonHost implements HostConnection {
         this.last.deviceKey = { type: "device_key", available: this.features.has("device-key") };
         this.emit(this.last.deviceKey);
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
+        // A daemon rolled back below `widgets` sends no set to replace the last one.
+        if (!this.features.has("widgets") && this.last.widgets) {
+          this.last.widgets = undefined;
+          this.emit({ type: "widgets", widgets: [] });
+        }
         this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
@@ -1651,6 +1678,12 @@ export class DaemonHost implements HostConnection {
         if (frame.id) this.pinWrites.delete(frame.id);
         this.last.pins = { type: "pins", pins: pinsFrom(frame.pins) };
         this.emit(this.last.pins);
+        return;
+      case "widgets":
+        // A set answers every removal in flight: the daemon sends no id with it.
+        this.widgetWrites.clear();
+        this.last.widgets = { type: "widgets", widgets: decodeWidgets(frame.widgets) };
+        this.emit(this.last.widgets);
         return;
       case "page_dismissals": {
         const own = frame.id ? this.dismissWrites.get(frame.id) : undefined;
@@ -1729,6 +1762,7 @@ export class DaemonHost implements HostConnection {
       case "page_store":
       case "page_stored":
       case "page_replied":
+      case "timer_cancelled":
       case "device_enrolled":
       case "device_assert_challenge":
       case "device_asserted":
@@ -1891,6 +1925,10 @@ export class DaemonHost implements HostConnection {
           this.pinWrites.delete(frame.id);
           // A refused merge says nothing: it is sent again on the next connection.
           this.emit(pinWrite === "pin" ? { type: "pin_refused", text: refused ? typingNotice(refused) : `Not pinned. ${frame.error ?? "The daemon would not change the pin."}` } : { type: "pins_merge_refused" });
+          return;
+        }
+        if (frame.id && this.widgetWrites.delete(frame.id)) {
+          this.emit({ type: "widget_refused", text: refused ? typingNotice(refused) : `Not removed. ${frame.error ?? "The daemon would not remove the widget."}` });
           return;
         }
         const closing = frame.id ? this.closes.get(frame.id) : undefined;

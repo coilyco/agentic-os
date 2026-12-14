@@ -15,6 +15,7 @@ import type { Activity } from "./seat-activity";
 import type { InputKind, SharedBrowser } from "./screencast";
 import type { ListedTerminal } from "./terminals";
 import type { Pins } from "./pins";
+import type { Widget } from "./widgets";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 import type { LinkChannel } from "./link-refs";
@@ -85,6 +86,13 @@ export interface HarnessSettings {
   effort?: string;
 }
 
+/** A wake the daemon holds for a seat. `note` is the first line of what it will read. */
+export interface SeatTimer {
+  id: string;
+  due: number;
+  note: string;
+}
+
 export interface Session {
   id: string;
   role: string;
@@ -106,6 +114,8 @@ export interface Session {
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
   harness?: HarnessSettings;
+  /** Pending timers, soonest first. */
+  timers?: SeatTimer[];
   /** When that reply ended, in ms. Absent from a daemon without `last-reply`. */
   lastReplyAt?: number;
   /** When it last wrote, in ms. Absent from a daemon that predates `quiet_seconds`. */
@@ -311,6 +321,9 @@ export type HostEvent =
   | { type: "pins"; pins: Pins }
   | { type: "pin_refused"; text: string }
   | { type: "pins_merge_refused" }
+  /** Every widget this daemon holds (its `widgets` feature, COI-4938). */
+  | { type: "widgets"; widgets: Widget[] }
+  | { type: "widget_refused"; text: string }
   | { type: "terminal_opened"; label: string; id: string }
   | { type: "terminal_exit"; id: string; code: number }
   | { type: "terminal_refused"; label: string; text: string };
@@ -509,9 +522,11 @@ export interface HostConnection {
   readonly feedback?: FeedbackChannel;
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
-  /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   /** The host reads each seat's mode, model and effort (COI-4108). */
   readonly readsHarness?: boolean;
+  /** Present when the host keeps seat timers. Rejects in the host's words. */
+  readonly cancelTimer?: (timerId: string) => Promise<void>;
+  /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
@@ -524,6 +539,10 @@ export interface HostConnection {
   setPin?(session: string, pinned: boolean): void;
   /** Moves this device's local pins to the daemon once. The daemon's own choices win. */
   mergePins?(pins: Pins): void;
+  /** The daemon lists `widgets`, so its set is the one on screen. */
+  readonly hasWidgets?: boolean;
+  /** Deletes a widget on the daemon, for every device. Answered by a `widgets` event. */
+  removeWidget?(id: string): void;
   /** Dismisses or restores a page for all this daemon's clients (`page-dismissals`). */
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */

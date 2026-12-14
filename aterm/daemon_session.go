@@ -165,6 +165,8 @@ type ptySession struct {
 	inbox inbox
 	// composerSends is what the composer had typed lately, guarded by mu.
 	composerSends []typedSend
+	// echoes is typed messages that quote card words, guarded by mu (card_echo.go).
+	echoes []string
 	// mailMu orders writes of the mail file. See mail.go.
 	mailMu              sync.Mutex
 	mailFile            string
@@ -528,7 +530,7 @@ func (s *ptySession) noteCard() {
 	if len(heldScreens[s.seat]) == 0 {
 		return
 	}
-	up := showsCard(s.seat, strings.Join(s.scr.text(), "\n"))
+	up := showsCard(s.seat, strings.Join(s.cardLines(s.scr.text()), "\n"))
 	if s.cardUp && !up {
 		s.cardLost = s.lastOutput
 	}
@@ -1169,7 +1171,7 @@ func (s *ptySession) deliverLoop() {
 // keeps the seat at prompt through a repaint. Caller holds mu.
 func (s *ptySession) currentState(now time.Time, lines []string, ready bool, quiet time.Duration) string {
 	held := s.screenNow
-	s.screenNow = detectScreen(s.seat, lines, ready, quiet)
+	s.screenNow = detectScreen(s.seat, s.cardLines(lines), ready, quiet)
 	state := stateOf(s.screenNow, ready)
 	if ready && state != statePrompt && s.cardReason() != "" {
 		state = statePrompt
@@ -1299,7 +1301,7 @@ func (s *ptySession) cardReason() string {
 	}
 	// A card that left less than cardGrace ago may be mid-repaint, not closed.
 	recent := !s.cardLost.IsZero() && time.Since(s.cardLost) < cardGrace
-	if s.cardUp || recent || showsCard(s.seat, strings.Join(s.scr.text(), "\n")) {
+	if s.cardUp || recent || showsCard(s.seat, strings.Join(s.cardLines(s.scr.text()), "\n")) {
 		return s.name + " is held at a prompt card"
 	}
 	return ""
@@ -1407,6 +1409,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 		s.noteTyped(next, time.Now())
 	} else {
 		next.restamp(time.Now())
+		s.noteEcho(next.text)
 	}
 	s.saveMail()
 	defer s.saveMail()
@@ -1499,7 +1502,7 @@ func (s *ptySession) statusAs(lines int, show func([]string) []string) sessionSt
 		Name: s.name, State: state, TUI: s.screenNow, Ready: ready,
 		QuietSeconds: int(quiet / time.Second), InputSeconds: input,
 		Drafted: s.unsentDraft() != draftNone, Pending: len(s.pending), Clients: len(s.clients),
-		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, text), Screen: tailLines(text, lines),
+		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, s.cardLines(text)), Screen: tailLines(text, lines),
 	}
 }
 

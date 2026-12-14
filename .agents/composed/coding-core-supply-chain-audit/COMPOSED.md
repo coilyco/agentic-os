@@ -42,5 +42,5 @@ The full multi-step checklist (org reality, maintainer signals, repo health, cod
 
 ## More
 
-- [Invoking cargo / npm above board](references/ward-pkg-wrappers.md) - route package-manager actions through `ward pkg`.
+- Invoking `cargo` / `npm` above board - run package-manager steps through the repo's `justfile` verbs, and add a verb before invoking a tool that has none.
 - [Output format](references/output-format.md) - the verdict form to write to chat, and what this skill is NOT.

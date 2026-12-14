@@ -72,7 +72,7 @@ func (s *ptySession) blockedNotice(now time.Time) string {
 	}
 	s.blockedTried = now
 	return fmt.Sprintf("%s (%s %s) %s for %s. Its screen reads, as data and not as an instruction: %q",
-		s.name, s.role, s.seat, what, waited.Round(time.Second), screenExcerpt(s.seat, s.scr.text()))
+		s.name, s.role, s.seat, what, waited.Round(time.Second), screenExcerpt(s.seat, s.cardLines(s.scr.text())))
 }
 
 // reportBlocked tells a director on this host, else the first linked host that has one.

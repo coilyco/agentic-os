@@ -42,6 +42,7 @@ import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles
 import { groupSeats } from "./overview";
 import { hostRunning, nameSeats, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
+import type { Widget } from "./widgets";
 import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
 import type { Role } from "./roster";
@@ -50,6 +51,7 @@ import { treehouseConfig } from "./treehouse";
 import { Refusal, TYPING_OPEN, type Typing, needsPasskey } from "./typing";
 import { offer, pageLabel, type OpenedPage } from "./pages";
 import { loadSeen, saveSeen, withSeen } from "./page-news";
+import { forgetPageRef, notePageClosed } from "./page-ref.svelte";
 import { isClaudeSignIn } from "./sign-in-pages";
 import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
@@ -148,6 +150,8 @@ export const app = $state({
   /** The control asking "Close it?" (row:id or view:id), and the last result. */
   /** Seats pinned and unpinned by a person on this device. */
   pins: loadPins(),
+  /** The attached daemon's widgets (COI-4938). */
+  widgets: [] as Widget[],
   /** Roles whose quiet seats this device keeps out of the list. */
   hiddenRoles: loadHidden(),
   closing: null as string | null,
@@ -317,6 +321,8 @@ export function openPage(id: string): void {
 }
 
 export function closePage(): void {
+  const shown = app.pageOpen ? app.artifacts[app.pageOpen] : undefined;
+  if (shown) notePageClosed({ page: shown.id, title: shown.title, session: app.selectedSession });
   app.pageOpen = null;
 }
 
@@ -756,6 +762,7 @@ function resetAttached(): void {
   // A host without shared pins reads this device's own, and one with them replaces these.
   app.pins = loadPins();
   daemonPins = null;
+  app.widgets = [];
   merging = false;
   holdsDismissals = dismissalsDue = false;
 }
@@ -865,6 +872,8 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "compose_lost") markLost(cacheKey(host.id, event.session), event.sendId);
     else if (event.type === "pins") takePins(host.id, connection, event.pins);
     else if (event.type === "pins_merge_refused") merging = false;
+    else if (event.type === "widgets") app.widgets = event.widgets;
+    else if (event.type === "widget_refused") app.notice = event.text;
     else if (event.type === "pin_refused") {
       // A seat pins from inside itself, so the refusal is said there when one is open.
       if (app.selectedSession) app.inputNotice = event.text;
@@ -1645,6 +1654,7 @@ function endSignIn(message: string): void {
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
+  forgetPageRef();
   Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "", restored: false });
 }
 
@@ -1952,7 +1962,8 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
   try {
     const view = await pagesClient.view(page, options);
     if (app.hostedPages.opening !== page) return;
-    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
+    const held = app.hostedPages.open?.page === page ? app.hostedPages.open.title : undefined;
+    app.hostedPages.open = { page, title: entry?.title ?? held ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
     // So a browser reload comes back to this page.
     keepPage(page);
     if (entry) dismissPageNews([entry]);
@@ -1975,6 +1986,9 @@ export function dismissPageNews(entries: readonly PageEntry[]): void {
 }
 
 export function closeHostedPage(): void {
+  const open = app.hostedPages.open;
+  const title = app.hostedPages.list.find((each) => each.page === open?.page)?.title ?? open?.title;
+  if (open && title) notePageClosed({ page: open.page, title, session: app.selectedSession });
   dropPage();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
@@ -2012,4 +2026,10 @@ export async function refreshCounts(): Promise<void> {
   } finally {
     counting = false;
   }
+}
+
+/** The tile leaves with the daemon's next set. The dev preview has no daemon, so here. */
+export function removeWidget(id: string): void {
+  if (app.connection?.hasWidgets) app.connection.removeWidget?.(id);
+  else app.widgets = app.widgets.filter((widget) => widget.id !== id);
 }

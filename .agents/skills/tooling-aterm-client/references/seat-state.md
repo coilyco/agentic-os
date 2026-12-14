@@ -56,6 +56,10 @@ Daemon fields the seat rows and the pinned reply read (COI-3289, COI-3303, COI-3
 
 Beside `state`, each session view carries `tui`, one detector's reading (`aterm/screenstate.go`). `choice`, `permission`, `mcp_menu`, `resume_picker` and `login` hold the seat for a person, so `state` reads `prompt` and a message waits. `busy` is recent output or the harness's spinner. `idle` needs the harness's own empty input box, and a screen no signature matches reads `unknown`, never a guess, which stays `idle` in `state`. Each harness carries its own signatures, tried in order, and a sign-in screen reads before the seat is ready. A claude screen ending in the live input box holds no dialog, since a dialog replaces the box, so dialog words a reply, a draft or tool output shows match nothing (COI-4426). Claude's are tested against real 2.1.332 screens in `aterm/testdata/claude-screens`, named by state. The client's choice card and menu card follow `tui` ([choices](choices.md)).
 
+**Quoted card words (COI-4927).** A message the daemon types can quote a card, and a seat with no input box on screen read that as its own card. The detector now discounts a stamped message that shows whole, matched with spaces and borders ignored (`aterm/card_echo.go`). A session keeps the last 8 that quote card words, over a restart.
+
+It errs toward holding, since a missed card lets Enter answer it. A quote still holds the seat when it is scrolled part way off, redrawn by the harness, or typed by Kai, whose words are unstamped.
+
 ## Blocked seat (COI-4764)
 
 A director seat hears about a seat waiting on a person, so it does not sit unseen.

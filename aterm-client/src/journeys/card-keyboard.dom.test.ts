@@ -108,3 +108,18 @@ it("a desktop's question is the card over the seat, as before", async () => {
   expect(question()).toBeNull();
   expect(within(card()!).queryByRole("button", { name: "Minimize" })).toBeNull();
 });
+
+it("names another waiting seat on the sheet, and goes to its question", async () => {
+  bed = await startBed({ device: "phone" });
+  await bed.openSeat(SEATS.imp);
+  const ask = (id: string, session: string, words: string) =>
+    bed.mock.push({ type: "ask", ask: { id, session, header: "h", question: words, options: [{ label: "Yes", description: "" }], allow_other: false, multi: false } });
+  ask("one", SEATS.imp.id, "Restart now?");
+  await until(question, "the sheet");
+  expect(within(question()!).queryByRole("button", { name: /waiting/ }), "alone, no button").toBeNull();
+  ask("two", SEATS.beetle.id, "Merge now?");
+  const also = await until(() => within(question()!).queryByRole("button", { name: `${SEATS.beetle.name} is waiting too` }), "the other asker");
+  fireEvent.click(also);
+  await until(() => question()?.textContent?.includes("Merge now?"), "its question, full screen");
+  expect(within(question()!).getByRole("button", { name: `${SEATS.imp.name} is waiting too` })).toBeTruthy();
+});
