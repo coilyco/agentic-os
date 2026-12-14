@@ -8,8 +8,10 @@
   /* Every surface colour is a token here, and the build reads --ground and --plate. */
   --ground: #1f1307;
   --plate: #1f1307;
-  --terminal: #271a0c;
-  --terminal-veil: #271a0cdd;
+  /* The transcript is the lit room. --frame is the darker sidebar wall (COI-4782). */
+  --terminal: #352513;
+  --terminal-veil: #352513dd;
+  --frame: #140c04;
   --surface: #2e1f11;
   --hover: #332314;
   --raised: #2b1d0f;
@@ -49,7 +51,7 @@
   --danger-fill: #2a1419;
   --danger-line: #5a3a41;
   /* The harness's palette on the --terminal ground. No chrome reads one. */
-  --ansi-black: #271a0c;
+  --ansi-black: #352513;
   --ansi-red: #ee7769;
   --ansi-green: #7ccf8a;
   --ansi-yellow: #e2b95a;
@@ -95,6 +97,7 @@
   --ground: #f3ebe1;
   --terminal: #fbf7f1;
   --terminal-veil: #fbf7f1dd;
+  --frame: #ebe2d6;
   --surface: #ebe2d6;
   --hover: #e5dacb;
   --raised: #f6efe5;

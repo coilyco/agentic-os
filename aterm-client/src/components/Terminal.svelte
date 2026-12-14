@@ -68,8 +68,8 @@
 
   let host: HTMLDivElement;
   let term: Terminal | undefined;
-  // xterm paints in hex, so it reads the tokens as they stand and is told again when the theme moves.
-  const terminalTheme = () => ({ background: resolveColour("var(--terminal)"), foreground: resolveColour("var(--text-soft)"), cursor: resolveColour(accent), selectionBackground: `${resolveColour(accent)}55`, ...ansiTheme() });
+  // xterm paints in hex, so it reads the tokens at its own box (a panel retunes them) and again when the theme moves.
+  const terminalTheme = () => ({ background: resolveColour("var(--terminal)", host), foreground: resolveColour("var(--text-soft)", host), cursor: resolveColour(accent, host), selectionBackground: `${resolveColour(accent, host)}55`, ...ansiTheme(host) });
   $effect(() => {
     void theme.resolved;
     if (term) term.options.theme = terminalTheme();

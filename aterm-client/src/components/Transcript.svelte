@@ -545,6 +545,8 @@
 
 <style>
   .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); --search-room: 0px; --stale-room: 0px; --stale-lift: 44px; }
+  /* --line reads fainter on the lighter dark ground, so borders here step up (COI-4782). */
+  :global(:root:not([data-theme="light"])) .transcript { --line: var(--control-line); }
   .transcript.silent { --stale-room: 88px; }
   .reading { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   /* Positioned, so the hidden words in a message header stay inside this scroll box. Without
