@@ -1,16 +1,16 @@
 <script lang="ts">
   import { backCloses } from "../lib/back.svelte";
   import { onMount, untrack } from "svelte";
-  import { app, reconnecting, selectHost, selectSession } from "../lib/app.svelte";
+  import { app, reconnecting, refreshCounts, selectHost, selectSession } from "../lib/app.svelte";
   import { budgetRefusal, isImageType, prepare, refusalFor, uploadLine, type Channels, type Progress } from "../lib/attach";
   import { canSend } from "../lib/feedback";
   import { chipLabel, formatSize } from "../lib/images";
-  import { listSeats } from "../lib/daemon-host";
   import { replyAge } from "../lib/last-reply";
-  import { nameSeats, sessionCode } from "../lib/sessions";
-  import type { Session } from "../lib/protocol";
+  import { machineRows } from "../lib/machine-rows";
+  import { otherSeats } from "../lib/machine-seats";
+  import { sessionCode } from "../lib/sessions";
   import { checkShares, discard, share } from "../lib/share.svelte";
-  import { hostsToAsk, missingHosts, rankSeats, seatKey, type SeatChoice } from "../lib/share-seats";
+  import { missingSeats, rankSeats, seatKey, type SeatChoice } from "../lib/share-seats";
   import { later } from "../lib/send-outbox";
   import { deliver, rememberPicture, sendToSeat } from "../lib/share-send";
   import { newSendId } from "../lib/compose";
@@ -29,10 +29,6 @@
   let phase = $state<"editing" | "sending">("editing");
   let progress = $state.raw<Progress | null>(null);
   let cancel: AbortController | null = null;
-  // Seats of hosts this page is not attached to, asked for while the sheet is up.
-  let others = $state.raw<Record<string, Session[]>>({});
-  let failed = $state.raw<ReadonlySet<string>>(new Set());
-  const asked = new Set<string>();
   let now = $state(Date.now());
 
   const files = $derived(share.pending?.files ?? []);
@@ -40,15 +36,16 @@
   const welcomed = $derived(app.terminalSupport !== "unknown");
   const channels = $derived<Channels>(welcomed && app.connection ? { images: app.connection.images, files: app.connection.files } : {});
   const attached = $derived(app.hosts.find((host) => host.id === app.attachedHostId));
-  const elsewhere = $derived(hostsToAsk(app.hosts, app.attachedHostId));
+  const rows = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId));
+  const groups = $derived(otherSeats(rows, app.attachedHostId));
   const seats = $derived(
     rankSeats([
-      // Just after a switch the attached list is still on its way, so the last answer stands in.
-      ...(attached ? [{ host: attached, sessions: app.sessions.length || !others[attached.id] ? app.sessions : others[attached.id]! }] : []),
-      ...elsewhere.flatMap((host) => (others[host.id] ? [{ host, sessions: others[host.id]! }] : [])),
+      // Just after a switch the live list is still on its way, so the last one listed stands in.
+      ...(attached ? [{ host: attached, label: rows.find((row) => row.ids.includes(attached.id))?.label ?? attached.label, sessions: app.sessions.length ? app.sessions : (attached.seats ?? []) }] : []),
+      ...groups,
     ]),
   );
-  const missing = $derived(missingHosts(app.hosts, app.attachedHostId, failed));
+  const missing = $derived(missingSeats(rows, groups, app.attachedHostId));
   const chosenKey = $derived(chosen ? seatKey(chosen.hostId, chosen.session.id) : "");
   // Only a seat on the attached host can be sent to, once that host has welcomed and listed it.
   const seat = $derived(chosen && chosen.hostId === app.attachedHostId && welcomed ? app.sessions.find((session) => session.id === chosen!.session.id) : undefined);
@@ -91,22 +88,11 @@
     });
   });
 
+  // Other machines' lists are refreshed on a slow clock, so a share asks for them now.
   $effect(() => {
-    if (!share.open) {
-      asked.clear();
-      others = {};
-      failed = new Set();
-      return;
-    }
+    if (!share.open) return;
     now = Date.now();
-    for (const host of elsewhere) {
-      if (asked.has(host.id)) continue;
-      asked.add(host.id);
-      listSeats(host.dial ?? host.address).then(
-        (list) => (others = { ...others, [host.id]: nameSeats(list) }),
-        () => (failed = new Set([...failed, host.id])),
-      );
-    }
+    untrack(() => void refreshCounts());
   });
 
   // The seat on screen is the likely one, and a lone seat on this host leaves no choice to
@@ -138,15 +124,8 @@
     chosen = one;
     note = "";
     info = "";
-    if (one.hostId !== app.attachedHostId) openHost(one.hostId);
-  }
-
-  function openHost(hostId: string): void {
-    const host = app.hosts.find((each) => each.id === hostId);
-    if (!host) return;
-    // The host being left keeps its rows while it is asked again.
-    if (attached) others = { ...others, [attached.id]: app.sessions };
-    selectHost(host);
+    const host = app.hosts.find((each) => each.id === one.hostId);
+    if (host && one.hostId !== app.attachedHostId) selectHost(host);
   }
 
   function remove(index: number): void {
@@ -258,12 +237,8 @@
         {/each}
       </fieldset>
     {/if}
-    {#each missing as one (one.host.id)}
-      {#if one.why === "open"}
-        <button class="button" type="button" disabled={phase === "sending"} onclick={() => openHost(one.host.id)}>Show seats on {one.host.label}</button>
-      {:else}
-        <p class="plain" role="status">{one.why === "checking" ? `Still asking ${one.host.label} for its seats.` : `${one.host.label} is not answering, so its seats are not listed.`}</p>
-      {/if}
+    {#each missing as one (one.label)}
+      <p class="plain" role="status">{one.why === "checking" ? `Still asking ${one.label} for its seats.` : `${one.label} is not answering, so its seats are not listed.`}</p>
     {/each}
     <label for="share-words">Words to go with it, if any</label>
     <textarea id="share-words" bind:value={text} rows="3" disabled={phase === "sending"}></textarea>

@@ -2159,15 +2159,6 @@ export function seatLimitOf(frame: Frame): number | undefined {
   return typeof frame.seat_limit === "number" && Number.isInteger(frame.seat_limit) && frame.seat_limit > 0 ? frame.seat_limit : undefined;
 }
 
-/** A host's live seats over a short socket, for a picker that reads hosts it is not
- * attached to (COI-4928). */
-export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<Session[]> {
-  return askList(url, {}, timeoutMs).then((frame) => {
-    const at = Date.now();
-    return (frame.sessions ?? []).map((view) => toSession(view, false, quietSince(view.quiet_seconds, at, undefined), at));
-  });
-}
-
 /** One list on its own socket, closed once answered. It gets the dial's budget: at 1s
  * latency the round trip takes over 4s (COI-3989). */
 function askList(url: string, list: Record<string, unknown>, timeoutMs: number, onWelcome?: (frame: Frame) => void): Promise<Frame> {
