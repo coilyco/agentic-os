@@ -1,0 +1,32 @@
+# Build the COI-4492 describe spike APK. Nothing is released, the APK is an artifact.
+name: aterm-android-describe-spike
+
+on:
+  pull_request:
+    paths:
+      - "aterm-android-spike/**"
+      - "scripts/ci/aterm-android-describe-spike.sh"
+      - ".github/workflows/aterm-android-describe-spike.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aterm-android-describe-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the debug APK
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android-describe-spike.sh" "$GITHUB_WORKSPACE/treehouse-describe-spike.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: treehouse-describe-spike
+          path: treehouse-describe-spike.apk
+          retention-days: 90
+          if-no-files-found: error
