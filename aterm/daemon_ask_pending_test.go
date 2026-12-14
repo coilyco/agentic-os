@@ -62,6 +62,18 @@ func soon(t *testing.T, what string, done func() bool) {
 	}
 }
 
+// unseenAsk is the next question this client has not had. A subscribe that races
+// an ask sends it twice, which a client merges by id.
+func unseenAsk(t *testing.T, c *conn, seen map[string]bool) *choiceAsk {
+	t.Helper()
+	for {
+		if ask := nextFrame(t, c, "ask").Ask; !seen[ask.ID] {
+			seen[ask.ID] = true
+			return ask
+		}
+	}
+}
+
 // lateAnswers is what the daemon has armed to type into a seat.
 func lateAnswers(d *daemon) []seatTimer {
 	var out []seatTimer
@@ -137,12 +149,13 @@ func TestAMultiQuestionCallShowsItsPositionAndAnswersAllAtOnce(t *testing.T) {
 	if err := asker.write(frame{Type: "ask", ID: "q", Token: token, Asks: []choiceAsk{colors, second}}); err != nil {
 		t.Fatal(err)
 	}
-	first := nextFrame(t, client, "ask").Ask
+	seen := map[string]bool{}
+	first := unseenAsk(t, client, seen)
 	if first.Position != 1 || first.Total != 2 {
 		t.Fatalf("first of two: %+v", first)
 	}
 	answerWith(t, d, first.ID, 0)
-	next := nextFrame(t, client, "ask").Ask
+	next := unseenAsk(t, client, seen)
 	if next.Position != 2 || next.Total != 2 || next.Question != "Which size?" {
 		t.Fatalf("second of two: %+v", next)
 	}
@@ -261,8 +274,9 @@ func TestTheSeatsCallReturnsBothAnswersAndAGivenUpCallIsTypedInstead(t *testing.
 		}
 		got <- answer
 	}()
+	seen := map[string]bool{}
 	for _, pick := range []int{0, 1} {
-		id := nextFrame(t, client, "ask").Ask.ID
+		id := unseenAsk(t, client, seen).ID
 		if err := client.write(frame{Type: "answer", ID: "a", AskID: id, Picks: []int{pick}}); err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +292,7 @@ func TestTheSeatsCallReturnsBothAnswersAndAGivenUpCallIsTypedInstead(t *testing.
 		_, err := askChoice(ctx, []choiceAsk{colors})
 		failed <- err
 	}()
-	id := nextFrame(t, client, "ask").Ask.ID
+	id := unseenAsk(t, client, seen).ID
 	giveUp()
 	if err := receive(t, failed, "the call ending"); err == nil {
 		t.Fatal("a cancelled call should end with an error")
