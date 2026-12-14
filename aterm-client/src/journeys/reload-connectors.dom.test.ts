@@ -9,7 +9,7 @@ afterEach(() => bed.stop());
 it("asks first, reloads the seat by its ref, and says it is back", async () => {
   bed = await startBed();
   await bed.openSeat(SEATS.imp);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   const name = `Reload connectors for ${SEATS.imp.name}`;
   const reload = () => within(panel).queryByRole("button", { name });
   expect(reload(), "a seat the daemon has not read idle offers no reload").toBeNull();

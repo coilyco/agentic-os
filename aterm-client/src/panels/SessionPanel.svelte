@@ -9,7 +9,6 @@
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
-  import SeatInfo from "../components/SeatInfo.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import SidebarToggle from "../components/SidebarToggle.svelte";
   import Composer from "../components/Composer.svelte";
@@ -246,7 +245,7 @@
     const opening = split ? !sideOpen : !raised;
     if (split) toggleSide();
     else raised = opening;
-    if (opening) void tick().then(() => document.querySelector<HTMLElement>("aside.panel .settings button")?.focus());
+    if (opening) void tick().then(() => document.querySelector<HTMLElement>("aside.panel #side-switch")?.focus());
   }
   const sidebarOpen = $derived(split ? sideOpen : raised);
   $effect(() => {
@@ -586,9 +585,8 @@
   />
 {/snippet}
 
-{#snippet seatSettings()}
+{#snippet seatActions()}
   <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
-  <SeatInfo {session} />
 {/snippet}
 
 {#snippet sideQuestion()}
@@ -767,7 +765,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
+      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={seatActions} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
 </section>

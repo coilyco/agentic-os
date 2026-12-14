@@ -38,7 +38,7 @@ async function viewIs(name: string | RegExp): Promise<void> {
   const want = typeof name === "string" ? new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : name;
   let label = "";
   for (let tries = 0; tries < 12; tries++) {
-    const panel = await bed.sidebar();
+    const panel = await bed.seatMenu();
     const button = await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button");
     label = button.getAttribute("aria-label") ?? "";
     await bed.closeSidebar();
@@ -51,7 +51,7 @@ async function viewIs(name: string | RegExp): Promise<void> {
 it("shows all five views in one dropdown, says why the levels are off with no transcript, and Escape goes back", async () => {
   bed = await startBed({ device: "phone", feedback: true, version: "aos-v0.578.0" });
   await bed.openSeat(SEATS.imp);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   expect(within(panel).getByRole("button", { name: "Send feedback" }), "Send feedback beside it").toBeTruthy();
   const button = await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button");
   expect(button.textContent?.replace(/\s+/g, " ").trim(), "names the section and the view").toBe("View Raw unwrapped");

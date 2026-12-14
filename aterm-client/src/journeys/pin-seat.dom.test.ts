@@ -10,7 +10,7 @@ const first = () => bed.listed()[0];
 // A row is only the way into a seat, so a pin is set from inside it (COI-4050).
 const pinIn = async (seat: Seat) => {
   await bed.switchSeat(seat);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   return until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), `the pin in ${seat.name}'s sidebar`);
 };
 const rowOf = (identity: string) => [...document.querySelectorAll<HTMLElement>('[id^="tab-session-"]')].find((each) => each.textContent?.includes(identity));
@@ -39,7 +39,7 @@ it.each(["desktop", "phone"] as const)("leads the list with a pinned seat, after
 
 it("pins and unpins the open seat from its sidebar, and its row says pinned", async () => {
   await start();
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   const own = () => within(panel).getByRole("button", { name: "Pin to the top" });
   fireEvent.click(own());
   await expect.poll(() => own().getAttribute("aria-pressed")).toBe("true");

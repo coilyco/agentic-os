@@ -23,7 +23,7 @@
 {:else if offered && where === "row"}
   <button type="button" class="icon-button close" aria-label={`Close ${session.identity}`} use:tip={`Close ${session.identity}`} onclick={() => (app.closing = key)}><Icon name="close" /></button>
 {:else if offered}
-  <button type="button" class="close" aria-label={`Close ${session.identity}`} onclick={() => (app.closing = key)}>Close</button>
+  <button type="button" class="seat-row close" onclick={() => (app.closing = key)}><Icon name="close" />Close {session.identity}</button>
 {/if}
 
 <style>

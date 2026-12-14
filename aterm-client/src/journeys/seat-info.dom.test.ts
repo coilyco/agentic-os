@@ -10,7 +10,7 @@ it("has no state or token chip in the header, and Info shows the count live", as
   bed = await startBed();
   await bed.openSeat(SEATS.imp);
   expect(document.querySelectorAll("header .state, header .context, nav .switcher .state"), "a chip says working, idle or a token count").toHaveLength(0);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   const block = await until(() => within(panel).queryByRole("region", { name: `${SEATS.imp.name} info` }), "the Info block");
   expect(block.textContent).toContain("Context");
   expect(block.textContent).toMatch(/\d+k? tokens/);

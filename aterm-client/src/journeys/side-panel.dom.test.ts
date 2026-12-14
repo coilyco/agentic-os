@@ -118,3 +118,31 @@ it("offers no Close page on a host without browser-close", async () => {
   await until(() => screen.queryByRole("button", { name: "Take control" }), "Take control");
   expect(closePage()).toBeNull();
 });
+
+// COI-4717: one row holds the picker, Find, More and Close. The rest is under More.
+it.each(["desktop", "phone"] as const)("keeps one row, and Escape closes More before the panel, on a %s", async (device) => {
+  await open(device);
+  const own = await bed.sidebar();
+  const row = () => [...own.querySelector<HTMLElement>(".head")!.querySelectorAll("button")].map((each) => each.id || each.getAttribute("aria-label"));
+  expect(row()).toEqual(["side-switch", "Find in output", `More for ${SEATS.imp.name}`, "Close the side panel"]);
+  expect(within(own).queryByRole("button", { name: /^View: / }), "View waits under More").toBeNull();
+  const more = within(own).getByRole("button", { name: `More for ${SEATS.imp.name}` });
+  fireEvent.click(more);
+  const menu = await until(() => within(own).queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu");
+  for (const name of [/^View: /, /Pin to the top/, /Duplicate this seat/, /Send feedback/]) within(menu).getByRole("button", { name });
+  expect(menu.textContent).toContain("Context");
+  const pin = within(menu).getByRole("button", { name: /Pin to the top/ });
+  pin.focus();
+  fireEvent.keyDown(pin, { key: "Escape" });
+  await until(() => !within(own).queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu to go");
+  expect(panel(), "the panel stays").toBeTruthy();
+  expect(document.activeElement, "focus goes back to More").toBe(more);
+});
+
+it("puts More away on a tap elsewhere in the panel", async () => {
+  await open();
+  const own = await bed.seatMenu();
+  fireEvent.pointerDown(panel()!.querySelector("#side-panel")!);
+  await until(() => !document.querySelector(".seat-menu"), "the menu to go");
+  expect(own, "the menu had opened").toBeTruthy();
+});

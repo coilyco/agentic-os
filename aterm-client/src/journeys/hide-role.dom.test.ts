@@ -75,7 +75,7 @@ it("keeps a pinned seat of a hidden role in the list", async () => {
   bed = await startBed({ sessions: SESSIONS });
   await bed.openSeat(SEATS.imp);
   await bed.switchSeat({ id: "eng-platform-e03", name: "Eng-3" } as never);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   fireEvent.click(await until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), "Pin"));
   await hideEngineers();
   await until(() => note("11 seats are hidden."), "the count of hidden seats");

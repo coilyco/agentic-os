@@ -90,7 +90,7 @@ it("gives a fully idle seat the same Close in its own view, on a desktop", async
   await overview();
   fireEvent.click(await until(() => screen.queryAllByRole("tab", { name: /Calm-Ox/ })[0], "Calm-Ox's tab"));
   await screen.findByRole("heading", { name: "Calm-Ox", level: 1 });
-  const own = within(await bed.sidebar()).getByRole("button", { name: "Close Calm-Ox" });
+  const own = within(await bed.seatMenu()).getByRole("button", { name: "Close Calm-Ox" });
   fireEvent.click(own);
   fireEvent.click(await screen.findByRole("button", { name: "Close it" }));
   await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
@@ -103,7 +103,7 @@ async function phoneSheet(name: string): Promise<HTMLElement> {
   fireEvent.click(await until(() => [...document.querySelectorAll<HTMLElement>("li.row button")].find((each) => each.textContent?.includes(name) && !/^Close/.test(each.getAttribute("aria-label") ?? "")), `${name}'s way in`));
   await screen.findByRole("heading", { name, level: 1 });
   expect(within(document.querySelector("header")!).queryByRole("button", { name: /^Close/ }), "a Close row under the header").toBeNull();
-  fireEvent.click(within(await bed.sidebar()).getByRole("button", { name: `Close ${name}` }));
+  fireEvent.click(within(await bed.seatMenu()).getByRole("button", { name: `Close ${name}` }));
   return until(() => screen.queryByRole("dialog", { name: `Close ${name}?` }), "the sheet");
 }
 
@@ -114,7 +114,7 @@ it("asks in a sheet with Keep first in the seat sidebar, on a phone", async () =
   fireEvent.click(document.activeElement!);
   await until(() => !screen.queryByRole("dialog", { name: "Close Calm-Ox?" }) || null, "the sheet to go");
   expect(bed.mock.closes, "Keep closes nothing").toEqual([]);
-  fireEvent.click(within(await bed.sidebar()).getByRole("button", { name: "Close Calm-Ox" }));
+  fireEvent.click(within(await bed.seatMenu()).getByRole("button", { name: "Close Calm-Ox" }));
   const again = await until(() => screen.queryByRole("dialog", { name: "Close Calm-Ox?" }), "the sheet");
   fireEvent.click(within(again).getByRole("button", { name: "Close" }));
   await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);

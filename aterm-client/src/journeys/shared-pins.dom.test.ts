@@ -28,7 +28,7 @@ const pinnedNames = () => pinnedRows().map((row) => row.textContent ?? "");
 /** A pin is set from inside a seat: its sidebar holds the toggle (COI-4050). */
 async function pinOf(seat: Seat): Promise<HTMLElement> {
   await bed.switchSeat(seat);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   return until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), `the pin in ${seat.name}'s sidebar`);
 }
 const overview = async () => {

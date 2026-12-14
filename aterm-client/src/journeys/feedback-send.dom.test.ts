@@ -8,7 +8,7 @@ afterEach(() => bed.stop());
 const DEVICES: Device[] = ["desktop", "phone"];
 // Over a seat the entry is in the seat sidebar on every width (COI-4088).
 async function entry(): Promise<HTMLElement> {
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   return within(panel).getByRole("button", { name: /Send feedback/ });
 }
 const dialog = () => document.querySelector<HTMLElement>("dialog")!;
