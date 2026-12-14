@@ -13,6 +13,7 @@
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
   import { takeJump } from "../lib/search-jump.svelte";
   import SentImages from "./SentImages.svelte";
+  import When from "./When.svelte";
   import TranscriptMedia from "./TranscriptMedia.svelte";
   import InlineView from "./InlineView.svelte";
   import { pairViews } from "../lib/inline-views";
@@ -23,7 +24,7 @@
   import { HUMAN, resolveSeat, seatParty, type Party } from "../lib/direction";
   import type { TranscriptChannel } from "../lib/protocol";
   import { linkTarget } from "../lib/terminal-extras";
-  import { mergeItems, rowsFor, TranscriptRefused, type Level, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
+  import { mergeItems, rowsFor, TranscriptRefused, type Level, type Row, type TranscriptItem, type TranscriptMatch } from "../lib/transcript";
   import { cacheKey, catchUp, loadSnapshot, markerRow, MAX_ITEMS, saveSnapshot } from "../lib/transcript-cache";
   import { recordShown } from "../lib/conn-log";
   import { cancelPending, landedFor, pendingFor, putBack, readPast, retrySend, settlePending, shownText, waitingSince } from "../lib/pending-sends.svelte";
@@ -104,6 +105,8 @@
   const sending = $derived(pendingFor(key));
   const markerKey = $derived(markerRow(items, rows.map((row) => row.key), newFrom));
   const age = $derived(replyAge(updatedAt, now));
+  // The keyboard gets one stop for the times, on the newest, and it swaps them all.
+  const timed = $derived(rows.findLast((row) => row.at !== undefined)?.key);
   // A working seat queues a message and writes it only when it takes it, minutes later at
   // times. So an entry asks to be dismissed only once the seat has stopped without it (COI-3690).
   const QUIET_MS = 5000;
@@ -441,6 +444,12 @@
   }
 </script>
 
+{#snippet when(row: Row)}
+  {#if row.at !== undefined}
+    <When at={row.at} sentAt={row.kind === "peer" ? row.sentAt : undefined} late={row.kind === "peer" && row.late} tap stop={row.key === timed} />
+  {/if}
+{/snippet}
+
 {#snippet linked(source: string)}
   {#if app.connection?.links}<LinkRows {source} channel={app.connection.links} unlocked={app.typing.allowed} onopen={open} />{/if}
 {/snippet}
@@ -473,10 +482,10 @@
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{@render linked(sent.words)}{@render previewed(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><div class="head"><Direction from={HUMAN} to={self} {colorOf} />{@render when(row)}</div>{#if sent.words}<Markdown source={sent.words} onlink={open} />{@render linked(sent.words)}{@render previewed(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
       {:else if row.kind === "shell"}
         <div class="turn me shell" data-row={row.key}>
-          <span class="who">You, in the shell</span>
+          <div class="head"><span class="who">You, in the shell</span>{@render when(row)}</div>
           {#if row.command !== undefined}<p class="cmd"><span class="bang" aria-hidden="true">!</span><code>{row.command}</code></p>{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
           {#if row.errors.length}<span class="who">stderr</span><pre>{row.errors.join("\n")}</pre>{/if}
@@ -485,15 +494,15 @@
         </div>
       {:else if row.kind === "peer"}
         <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
-          <Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />
+          <div class="head"><Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />{@render when(row)}</div>
           <Markdown source={row.text} onlink={open} />{@render linked(row.text)}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
         </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}><Direction from={self} to={HUMAN} {colorOf} /><Markdown source={row.text} onlink={open} />{@render linked(row.text)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
+        <div class="turn" data-row={row.key}><div class="head"><Direction from={self} to={HUMAN} {colorOf} />{@render when(row)}</div><Markdown source={row.text} onlink={open} />{@render linked(row.text)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
-          {#if row.send}<Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{/if}
-          <p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>
+          {#if row.send}<div class="head"><Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{@render when(row)}</div>{/if}
+          <div class="head top"><p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>{#if !row.send}{@render when(row)}{/if}</div>
           {#if row.shown}<TranscriptMedia shown={row.shown} at={row.at} {sessionId} onopen={onmedia} />{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
           {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
@@ -501,12 +510,12 @@
           {#if appsHere.get(row.key)}<InlineView view={appsHere.get(row.key)!} />{/if}
         </div>
       {:else}
-        <p class="note" data-row={row.key}>{row.text}</p>
+        <div class="head top" data-row={row.key}><p class="note">{row.text}</p>{@render when(row)}</div>
       {/if}
     {/each}
     {#each sending as send (send.id)}
       <div class="turn me sending" data-row={`sending-${send.id}`} data-state={shownState(send.state)}>
-        <Direction from={HUMAN} to={self} {colorOf} />{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
+        <div class="head"><Direction from={HUMAN} to={self} {colorOf} /><When at={send.at} tap /></div>{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>
@@ -570,6 +579,10 @@
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
   /* Another seat's message: its own colour down the side and a faint ground, apart from Kai's brand line (COI-4091). */
   .turn.from-seat { border-left: 3px solid var(--sender); padding: 6px 10px; border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--sender) 10%, transparent); color: var(--text); }
+  /* Who on the left and when on the right, the time dropping a line before it squeezes a name. */
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
+  .head.top { flex-wrap: nowrap; align-items: baseline; }
+  .head.top > p { flex: 1 1 auto; min-width: 0; }
   .who { display: block; font: 600 11px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .plain { margin: 2px 0 0; white-space: pre-wrap; }
   /* Kai's own shell line: her words in mono, and the output under it as a step's is (COI-4149). */

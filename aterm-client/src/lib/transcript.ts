@@ -33,6 +33,9 @@ export interface TranscriptItem {
   text?: string;
   /** Epoch milliseconds, when the harness wrote it. */
   at?: number;
+  /** Peer items: when it was sent, and the daemon's late mark (COI-4919). */
+  sentAt?: number;
+  late?: boolean;
   model?: string;
   /** For a reply: the turn ended on it. */
   complete?: boolean;
@@ -142,6 +145,8 @@ export function decodeItem(raw: unknown): TranscriptItem | null {
     kind,
     ...(str(item.text) ? { text: kind === "prompt" ? unwrapPasted(str(item.text) as string) : str(item.text) } : {}),
     ...(stamp(item.at) !== undefined ? { at: stamp(item.at) } : {}),
+    ...(stamp(item.sent_at) !== undefined ? { sentAt: stamp(item.sent_at) } : {}),
+    ...(item.late === true ? { late: true } : {}),
     ...(str(item.model) ? { model: str(item.model) } : {}),
     ...(typeof item.complete === "boolean" ? { complete: item.complete } : {}),
     ...(item.truncated === true ? { truncated: true } : {}),
@@ -195,8 +200,9 @@ export function mergeItems(held: readonly TranscriptItem[], next: readonly Trans
   return out;
 }
 
-// The daemon's stamp on what another seat typed in, `[from <role> <identity>]`.
-const STAMP = /^\[from (\S+) ([^\]\n]+)\]\s*/;
+// The daemon's stamp on what another seat typed in, `[from <role> <identity>]`, which
+// may go on to say when it was sent after a comma (COI-4919).
+const STAMP = /^\[from (\S+) ([^\]\n,]+)(?:,[^\]\n]*)?\]\s*/;
 
 /** Another seat's message: who sent it, and its words without the stamp (COI-4091). */
 export function peerMessage(item: TranscriptItem): { from?: { role: string; identity: string }; text: string } {
@@ -221,7 +227,7 @@ export function withoutThinking(text: string): string {
 /** A row the view draws. */
 export type Row =
   | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
-  | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean }
+  | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; sentAt?: number; late?: boolean; cut: boolean }
   | { key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean }
   | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; send?: { to?: string } };
 
@@ -264,7 +270,7 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
     if (item.kind === "peer") {
       turn += 1;
       const message = peerMessage(item);
-      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}) });
+      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}), ...(item.sentAt ? { sentAt: item.sentAt } : {}), ...(item.late ? { late: true } : {}) });
     } else if (item.kind === "prompt" && item.text && parseBash(item.text)) {
       const bash = parseBash(item.text) as Bash;
       const last = rows.at(-1);
@@ -317,7 +323,7 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         ...(isSend(item.tool) ? { send: { ...(sendTarget(item.tool) ? { to: sendTarget(item.tool) } : {}) } } : {}),
       });
     } else if (item.kind === "note" && level !== "focus" && item.text) {
-      rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true });
+      rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}) });
     }
   }
   return rows;
