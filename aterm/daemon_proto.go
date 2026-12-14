@@ -309,6 +309,8 @@ type frame struct {
 	Hosts []hostView `json:"hosts,omitempty"`
 	// HostKind is this host's kind, on a welcome and a host_kind frame. Kind is taken.
 	HostKind string `json:"host_kind,omitempty"`
+	// DaemonID is this daemon's Treehouse identity, on a welcome. See daemonID.
+	DaemonID string `json:"daemon_id,omitempty"`
 	// Placement is this host's weight for a seat started with no host, on a welcome.
 	// A pointer, since 0 means never and absent means a daemon that predates it.
 	Placement *int `json:"placement,omitempty"`

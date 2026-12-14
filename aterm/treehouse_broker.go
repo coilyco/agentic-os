@@ -501,6 +501,15 @@ type treehouseOptions struct {
 
 func (o treehouseOptions) on() bool { return o.Broker != "" || o.Accounts != "" || o.Dir != "" }
 
+// daemonID is the Treehouse identity accounts lists, empty with no broker path. Every
+// welcome carries it, so a client can tell that two routes reach one daemon (COI-4802).
+func (d *daemon) daemonID() string {
+	if link := d.treehouse.Load(); link != nil {
+		return link.identity.ID
+	}
+	return ""
+}
+
 // startTreehouse brings up the brokered path when configured. A fault costs the brokered
 // path only, never the daemon or its local listeners.
 func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
