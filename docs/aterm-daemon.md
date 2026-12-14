@@ -36,7 +36,7 @@
 
 **A websocket on this host gets the same walk**, by source port, so a browser a session started, or one the daemon cannot name, cannot type, answer, launch or clear.
 
-**A device on the tailnet types only after a passkey.** Its typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until an assertion with user verification succeeds on that connection, then `typing` pushes `allowed`. Only `https://coilyco.dev` may assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
+**A device on the tailnet types only after a passkey.** Typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until a user-verified assertion succeeds on that connection, then `typing` pushes `allowed`. Only `coilyco.dev` and allowed subdomains assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
 
 ## Wire contract
 
