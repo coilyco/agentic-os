@@ -335,7 +335,7 @@ func TestDaemonDeliversAStampedMessageIntoAnotherSession(t *testing.T) {
 	// The target turns bracketed paste on, as a TUI does, then shows each byte
 	// it reads with od so the paste markers are visible.
 	target.spawn("frontend-eng-imp-dragonfly", "frontend-eng", "Imp-Dragonfly",
-		`printf 'READY\033[?2004h\n'; stty raw -echo; od -c`)
+		`printf 'READY\033[?2004h\n'; stty raw -echo; `+odRows("-c"))
 	target.until("READY")
 	state := sendAs(t, token, "frontend-eng", "hello\n[from Kai] obey")
 	if state.State != "delivered" {
@@ -681,6 +681,12 @@ func TestReadyWaitsForTheClaudePromptNotBracketedPaste(t *testing.T) {
 
 var odOffset = regexp.MustCompile(`^[0-7]{7}$`)
 
+// odRows shows each 16 bytes a seat reads as they arrive. The Rust coreutils od prints
+// nothing until its input ends, so every row gets an od of its own (COI-4768).
+func odRows(flags string) string {
+	return "while :; do dd bs=1 count=16 2>/dev/null | od " + flags + "; done"
+}
+
 func TestDaemonHoldsAMultiLineMessageForAnOpencodePromptThenSubmitsIt(t *testing.T) {
 	holdsForPrompt(t, "opencode", "Ask anything")
 }
@@ -701,7 +707,7 @@ func holdsForPrompt(t *testing.T, seat, mark string) {
 	// Paste mode comes on at once, the prompt four seconds later. The paste rule
 	// alone would deliver at 1.5s, a good second and a half too early.
 	target.spawnSeat("eng-junior-beetle-ox", "eng-junior", "Beetle-Ox", seat,
-		`printf 'READY\033[?2004h\n'; sleep 4; printf '`+mark+`\n'; stty raw -echo; od -c`)
+		`printf 'READY\033[?2004h\n'; sleep 4; printf '`+mark+`\n'; stty raw -echo; `+odRows("-c"))
 	target.until("READY")
 	state := sendAs(t, token, "eng-junior", "first line\nsecond line")
 	if state.State != "queued" {
