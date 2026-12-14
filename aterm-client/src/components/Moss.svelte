@@ -14,12 +14,11 @@
       frame = 0;
       if (!box || !canvas) return;
       const { clientWidth: width, clientHeight: height } = box;
-      // Grown ahead, so a field gaining a line shows moss already drawn.
-      if (width === painted.width && height <= painted.height) return;
-      painted = { width, height: Math.ceil(height / 128) * 128 };
+      // Grown ahead, so a new line or a dragged window edge shows moss already drawn.
+      if (width <= painted.width && height <= painted.height) return;
+      painted = { width: Math.max(painted.width, Math.ceil(width / 160) * 160), height: Math.max(painted.height, Math.ceil(height / 64) * 64) };
       const style = getComputedStyle(box);
-      const read = (name: string) => style.getPropertyValue(`--moss-${name}`).trim();
-      const colors: MossPalette = { deep: read("deep"), stem: read("stem"), leaf: read("leaf"), tip: read("tip"), bright: read("bright") };
+      const colors = [0, 1, 2, 3, 4, 5].map((n) => style.getPropertyValue(`--moss-${n}`).trim()) as unknown as MossPalette;
       paintMoss(canvas, painted.width, painted.height, seed, colors, window.devicePixelRatio || 1);
     };
     const later = () => (frame ||= requestAnimationFrame(paint));
@@ -42,7 +41,9 @@
 <span class="moss" aria-hidden="true" bind:this={box}><canvas bind:this={canvas}></canvas></span>
 
 <style>
-  .moss { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; --moss-deep: #111d0a; --moss-stem: #2b4418; --moss-leaf: #47701f; --moss-tip: #78a52c; --moss-bright: #a9ce45; }
-  :global(:root[data-theme="light"]) .moss { --moss-deep: #2e481b; --moss-stem: #4a6d27; --moss-leaf: #6b9632; --moss-tip: #97bf42; --moss-bright: #c9e366; }
+  /* The six greens of Kai's pick, dimmed for dark. */
+  .moss { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; --moss-0: #112709; --moss-1: #214a18; --moss-2: #325a1f; --moss-3: #3f7225; --moss-4: #4a7b2a; --moss-5: #749d3e; }
+  :global(:root[data-theme="light"]) .moss { --moss-0: #163412; --moss-1: #2d6420; --moss-2: #447a2a; --moss-3: #569a32; --moss-4: #62a338; --moss-5: #9dd353; }
+  .moss::after { content: ""; position: absolute; inset: auto 0 0; height: 18px; background: linear-gradient(transparent, color-mix(in srgb, var(--moss-0) 80%, transparent)); }
   canvas { display: block; }
 </style>

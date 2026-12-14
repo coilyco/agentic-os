@@ -935,9 +935,13 @@ import { flushHeld, later } from "../lib/send-outbox";
   /* Three line heights in all, padding included: 2 to 3 rows on Kai's Pixel, since a scrolled field shows its padding as text (COI-3371). */
   .composer[data-reading="true"] textarea { min-height: 44px; max-height: min(calc(3lh + 2px), 40vh); padding: 9px 12px; font-size: 15px; }
   /* The strip is moss (COI-4120): the top padding holds its ragged edge, so nothing covers the seat above. */
-  form.composer { z-index: 1; border-top: 0; padding-top: 22px; }
-  @media (max-width: 720px) { form.composer { padding-top: 17px; } }
+  form.composer { z-index: 1; border-top: 0; padding-top: 30px; }
+  @media (max-width: 720px) { form.composer { padding-top: 24px; } }
   form.composer[data-reading="true"] { padding-top: 14px; }
+  /* A sideways phone or a raised keyboard has no height to give the rise. */
+  @media (max-height: 560px) { form.composer { padding-top: 10px; } }
+  /* A narrow window keeps a clear strip under this row, and the moss grows down into it. */
+  @media (max-width: 1000px) { form.composer > :global(.moss) { bottom: calc(-1 * var(--strip, 0px)); } }
   /* A slight green in the field and its buttons, lifted off the moss. */
   form.composer textarea, form.composer .add-image:not(.listening) { background: color-mix(in srgb, #6f9a34 10%, var(--terminal)); box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
   /* The brand green is lost on moss, so focus is drawn in the text colour. */

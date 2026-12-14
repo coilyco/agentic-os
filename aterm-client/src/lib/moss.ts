@@ -1,31 +1,26 @@
-// Haircap moss (COI-4120): upright stems with a star of needles at each tip, dark
-// underneath and lime on top, laid out from a seed so every load grows the same moss.
+// Haircap moss (COI-4120): small star rosettes heaped in rounded clumps, lime on each
+// crown and dark in the creases, laid out from a seed so every load grows the same moss.
 
-export interface Strand {
+export interface Star {
   x: number;
-  /** Where the stem leaves the ground. The tip is `height` above it. */
-  base: number;
-  height: number;
-  lean: number;
-  /** 0 in shadow to 1 in light, shared by neighbours so the moss reads as clumps. */
-  light: number;
-  star: number;
-  spokes: number;
+  y: number;
+  r: number;
   turn: number;
+  spokes: number;
+  /** Which of the six greens, 0 the darkest. */
+  tone: number;
+  /** Shows the dark stem under it. */
+  stem: boolean;
 }
 
-export interface MossPalette {
-  deep: string;
-  stem: string;
-  leaf: string;
-  tip: string;
-  bright: string;
-}
+/** Six flat greens, darkest first. */
+export type MossPalette = readonly [string, string, string, string, string, string];
 
-/** The ragged edge: how far below the canvas top the first row is rooted. */
-export const ROOT = 21;
-const COLUMN = 8;
-const ROW = 8;
+/** Above this the edge is ragged and the terminal shows through. Below it is solid. */
+export const ROOT = 28;
+const COLUMN = 34;
+const ROW = 20;
+const REACH = 4;
 
 /** A number in 0..1 that depends only on where it is asked for, never on how often. */
 function at(seed: number, a: number, b: number): number {
@@ -44,29 +39,48 @@ function noise(seed: number, x: number, y: number): number {
   return mix(mix(at(seed, left, top), at(seed, left + 1, top), u), mix(at(seed, left, top + 1), at(seed, left + 1, top + 1), u), v);
 }
 
-/** Back to front, each row over the last one's feet. A larger box only adds strands. */
-export function mossStrands(width: number, height: number, seed: number): Strand[] {
-  const strands: Strand[] = [];
-  for (let row = 0; ROOT + row * ROW - 18 < height; row++) {
-    for (let column = 0; column * COLUMN < width + COLUMN; column++) {
-      const pick = (n: number) => at(seed + n, column, row);
-      const mound = noise(seed + 9, (column * COLUMN) / 46, (row * ROW) / 34);
-      const base = ROOT + row * ROW + (pick(2) - 0.5) * 7;
-      const star = 3 + pick(6) * 2.4;
-      strands.push({
-        x: column * COLUMN + (row % 2) * (COLUMN / 2) + (pick(1) - 0.5) * 8,
-        base,
-        // Held under the canvas top, so the ragged edge is never cut flat.
-        height: Math.min(base - star, 7 + mound * 11 + pick(3) * 5),
-        lean: (pick(4) - 0.5) * 7,
-        light: Math.min(1, Math.max(0, mound * 1.7 - 0.4 + (pick(5) - 0.5) * 0.4)),
-        star,
-        spokes: 6 + Math.floor(pick(7) * 3),
-        turn: pick(8) * Math.PI,
-      });
+/** How high in its clump a star sits to take each lighter green, lit or shaded. */
+// The next row covers each clump's lower part, so the shade starts above its middle.
+const LIT = [-0.35, -0.05, 0.25, 0.55];
+const SHADED = [-0.3, 0.15, 0.65];
+
+/** Clumps back to front, each darkest star first. A larger box only adds stars. */
+export function mossStars(width: number, height: number, seed: number): Star[] {
+  const stars: Star[] = [];
+  for (let row = 0; row * ROW < height; row++) {
+    for (let column = -1; column * COLUMN < width + COLUMN; column++) {
+      const pick = (n: number, i = 0) => at(seed + n + i * 31, column, row);
+      const rx = 18 + pick(1) * 15;
+      const ry = rx * 0.78;
+      const cx = column * COLUMN + (row % 2) * (COLUMN / 2) + (pick(2) - 0.5) * 24;
+      const mound = Math.min(1, Math.max(0, (noise(seed + 9, cx / 52, row / 2) - 0.5) * 2 + 0.5));
+      // Measured from the clump's own crown, so no star is cut by the top.
+      const loose = row === 0 ? pick(3) * 3 : (pick(3) - 0.35) * 20;
+      const cy = ry + REACH + row * ROW + mound * 15 + loose;
+      // Whole patches catch the light together.
+      const lit = noise(seed + 5, cx / 75, row / 3.5) + (pick(4) - 0.5) * 0.5 > 0.4;
+      const [steps, floor] = lit ? [LIT, 1] : [SHADED, 0];
+      // The top row is thicker, so no pinholes show along the edge.
+      const thick = row === 0 ? 2.3 : 3.6;
+      const clump: Star[] = [];
+      for (let i = 0; i < Math.round((rx * ry) / thick); i++) {
+        const [angle, far] = [pick(5, i) * Math.PI * 2, Math.sqrt(pick(6, i))];
+        const dy = Math.sin(angle) * far;
+        const up = -dy + (pick(7, i) - 0.5) * 0.5;
+        clump.push({
+          x: cx + Math.cos(angle) * far * rx,
+          y: cy + dy * ry,
+          r: 2.7 + pick(8, i) * 1.5,
+          turn: pick(9, i) * Math.PI,
+          spokes: 5 + Math.floor(pick(10, i) * 2),
+          tone: floor + steps.filter((step) => up > step).length,
+          stem: row === 0 && pick(11, i) < 0.05,
+        });
+      }
+      stars.push(...clump.sort((a, b) => a.tone - b.tone));
     }
   }
-  return strands;
+  return stars;
 }
 
 /** Draws the moss into a canvas sized to the box it was asked for. */
@@ -79,37 +93,35 @@ export function paintMoss(canvas: HTMLCanvasElement, width: number, height: numb
   if (!ctx) return;
   ctx.scale(scale, scale);
   ctx.lineCap = "round";
-  // The ground under the stems, its top kept below the first row's tips.
-  ctx.fillStyle = colors.deep;
-  ctx.beginPath();
-  ctx.moveTo(0, height);
-  for (let x = 0; x <= width + 8; x += 8) ctx.lineTo(x, ROOT - 3 - noise(seed + 3, x / 30, 0) * 5);
-  ctx.lineTo(width, height);
-  ctx.fill();
-  const line = (color: string, thick: number, x1: number, y1: number, x2: number, y2: number) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = thick;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+  ctx.fillStyle = colors[1];
+  ctx.fillRect(0, ROOT, width, height - ROOT);
+  // One path per run of a colour, so thousands of stars take a few hundred strokes.
+  let tone = -1;
+  const flush = () => {
+    if (tone < 0) return;
+    ctx.strokeStyle = colors[tone]!;
     ctx.stroke();
   };
-  for (const s of mossStrands(width, height, seed)) {
-    const [tx, ty] = [s.x + s.lean, s.base - s.height];
-    line(colors.stem, 1.5, s.x, s.base, tx, ty);
-    // Needles up the stem.
-    for (const along of [0.35, 0.65]) {
-      const [x, y] = [s.x + s.lean * along, s.base - s.height * along];
-      line(colors.stem, 1, x, y, x - 3.5, y - 3.5);
-      line(colors.leaf, 1, x, y, x + 3.5, y - 3.5);
+  for (const s of mossStars(width, height, seed)) {
+    if (s.tone !== tone || s.stem) {
+      flush();
+      if (s.stem) {
+        ctx.strokeStyle = colors[0];
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + 1, s.y + 7);
+        ctx.stroke();
+      }
+      tone = s.tone;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
     }
-    // The star: seen at a slant, so it is flatter than it is wide.
-    const top = s.light > 0.62 ? colors.bright : s.light > 0.25 ? colors.tip : colors.leaf;
     for (let spoke = 0; spoke < s.spokes; spoke++) {
       const angle = s.turn + (spoke * Math.PI * 2) / s.spokes;
-      const [dx, dy] = [Math.cos(angle) * s.star, Math.sin(angle) * s.star * 0.65];
-      line(colors.leaf, 1.2, tx, ty + 1.5, tx + dx, ty + 1.5 + dy);
-      line(top, 0.9, tx, ty, tx + dx * 0.9, ty + dy * 0.9 - 0.5);
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + Math.cos(angle) * s.r, s.y + Math.sin(angle) * s.r * 0.85);
     }
   }
+  flush();
 }
