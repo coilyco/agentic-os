@@ -114,14 +114,15 @@ func TestAMessageReachesASeatThatOnlyQuotesADialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := filepath.Join(t.TempDir(), "quoting.txt")
-	text := strings.Join(append(quoted(string(raw)), idleBox(t)...), "\r\n")
-	if err := os.WriteFile(screen, []byte(text+"\r\n"), 0o600); err != nil {
+	if err := os.WriteFile(screen, []byte(strings.Join(quoted(string(raw)), "\r\n")+"\r\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	token, _, target := spawnPair(t, `printf 'READY\033[?2004h\n\033[2J\033[H'; cat `+screen+`; exec cat`)
-	target.until("bypass permissions on")
-	if state := sendAs(t, token, "scientist", "ping"); state.State == "held" {
-		t.Fatalf("state = %s %q, want it typed", state.State, state.Reason)
+	if err := os.WriteFile(screen+".box", []byte(strings.Join(idleBox(t), "\r\n")+"\r\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
+	token, _, target := spawnPair(t, `printf 'READY\033[?2004h\n\033[2J\033[H'; cat `+screen+`; sleep 0.3; cat `+screen+`.box; exec cat`)
+	target.until("bypass permissions on")
+	// A repaint read in two parts holds the send for cardGrace, so only the typing counts.
+	sendAs(t, token, "scientist", "ping")
 	target.until("[from eng-platform Beetle-Ox] ping")
 }

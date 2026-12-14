@@ -151,6 +151,9 @@ func seedNativeClaudeTrustChanged(configPath string, projects []string, external
 // a live claude's write that straddles ours erases it silently (COI-3343).
 var nativeClaudeSeedChecks = []time.Duration{150 * time.Millisecond, 350 * time.Millisecond, time.Second}
 
+// nativeClaudeSeedSleep is where a test puts the other claude's write.
+var nativeClaudeSeedSleep = time.Sleep
+
 // nativeSeedResult is whether the first write had work, how many checks found the seed
 // erased, and whether the last was clean.
 type nativeSeedResult struct {
@@ -168,7 +171,7 @@ func ensureNativeClaudeTrust(configPath string, projects []string, external bool
 	}
 	result.Wrote, result.Clean = wrote, true
 	for _, wait := range checks {
-		time.Sleep(wait)
+		nativeClaudeSeedSleep(wait)
 		repaired, err := seedNativeClaudeTrustChanged(configPath, projects, external)
 		if err != nil {
 			return result, err
