@@ -17,13 +17,14 @@ retries while a purpose-built Playwright surface is available.
 2. For generic coding-agent browser work, use Playwright CLI only when the
    harness already exposes its installed skill and a governed command surface.
    Do not install or bootstrap it ad hoc during an unrelated task.
-3. Otherwise use the Playwright MCP server for your own role,
-   `playwright_<role>` where the MCP inventory carries one per role. It is the
-   default for localhost, local development, screenshots, and page inspection.
-   Its profile keeps cookies, logins, and tabs across restarts, so it is not a
-   clean context. Never use another role's server.
-4. There is no hosted or shared fallback. When no Playwright server for your role
-   is connected, report that as the blocker.
+3. Otherwise use the Playwright MCP server connected to this seat. It is the
+   default for localhost, local development, screenshots, and page inspection,
+   though a server hosted away from the seat cannot reach the seat's localhost.
+   Where the MCP inventory carries one per role, use `playwright_<role>` for your
+   own role and never another's. A per-role profile keeps cookies, logins, and
+   tabs across restarts, so it is not a clean context.
+4. There is no second server to fall back to. When yours is missing or fails,
+   report that as the blocker.
 
 ## Recovery
 
@@ -42,7 +43,7 @@ troubleshooting check, then stop retrying and continue with the selection order
 above. Do not reset the runtime, repeat browser discovery, or abandon the task
 before trying an available Playwright surface.
 
-If your role's server fails once for any other reason, report the concrete
+If the Playwright server fails once for any other reason, report the concrete
 blocker instead of going back to the unavailable browser transport.
 
 ## CLI admission
