@@ -872,7 +872,7 @@
     .overlay > :global(.card) { margin-inline: 0; border-inline-width: 0; border-radius: 0; }
   }
   /* After the phone rules, whose heights it replaces. */
-  .overlay[data-sheet="true"] { position: fixed; z-index: 50; top: 0; bottom: auto; height: 100%; max-height: none; justify-content: flex-start; padding: var(--top-clear) var(--safe-right) max(var(--safe-bottom), 8px) var(--safe-left); background: var(--raised); box-sizing: border-box; }
+  .overlay[data-sheet="true"] { position: fixed; z-index: 50; top: 0; bottom: auto; height: 100%; max-height: none; justify-content: flex-start; padding: var(--top-clear) var(--safe-right) var(--bottom-clear) var(--safe-left); background: var(--raised); box-sizing: border-box; }
   /* With a file shown above it, the question still scrolls inside the screen. */
   .overlay[data-sheet="true"][data-glance] > :global(.card) { flex-shrink: 1; }
   @media (max-width: 1000px) {
