@@ -1,7 +1,7 @@
 // COI-3485: an image shared from Android's Share menu. The plugin is faked at
 // `window.__TAURI__` and answers `take` once, like the real one.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, PIXEL, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, pause, PIXEL, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -113,4 +113,55 @@ it("a launch with nothing shared opens no sheet", async () => {
   (window as unknown as { __TAURI__: object }).__TAURI__ = { core: { invoke: async () => ({ images: [], skipped: [], text: null }) } };
   await bed.openSeat(SEATS.imp);
   expect(sheet()).toBeNull();
+});
+
+// COI-4415: the sheet sends as the composer does, so a link lost at Send is seen.
+const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sending-"]');
+const imp = SEATS.imp.id;
+
+async function shareWords(words: string): Promise<HTMLElement> {
+  const open = await shared({ images: [png], skipped: [], text: words }, { device: "phone", images: true, compose: true, transcript: true });
+  bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
+  await pickImp(open);
+  return open;
+}
+const press = async (open: HTMLElement) => fireEvent.click(await sendTo(open, `Send to ${SEATS.imp.name}`));
+
+it("sends the picture and words as one compose frame, never a paste and a timed Enter", async () => {
+  const open = await shareWords("look at this crash");
+  await press(open);
+  await until(() => bed.mock.composes.length === 1, "the compose frame");
+  expect(bed.mock.composes[0]).toMatchObject({ session: imp, body: "look at this crash" });
+  expect(bed.mock.composes[0]!.paths).toHaveLength(1);
+  expect(bed.mock.heard, "nothing went as raw input").not.toContain("input");
+});
+
+it("a share the link lost says so in the transcript, and Retry types it once", async () => {
+  const open = await shareWords("are you there");
+  // The daemon reads the frame and types it, then the link dies before the receipt.
+  bed.mock.withholdReceipts(true);
+  const dialled = bed.mock.dialCount();
+  await press(open);
+  await until(() => bed.mock.composes.length === 1, "the daemon to take it");
+  await until(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state", 25_000);
+  expect(sendingRow()?.textContent).toContain("Not confirmed");
+  bed.mock.withholdReceipts(false);
+  // A tap before the redial is refused (COI-4828), so wait for the new link.
+  await until(() => bed.mock.dialCount() > dialled, "the redial", 25_000);
+  await pause(500);
+  const retry = await until(() => within(sendingRow()!).queryByRole<HTMLButtonElement>("button", { name: "Retry" })?.matches(":enabled") && within(sendingRow()!).getByRole("button", { name: "Retry" }), "a Retry button that takes a tap", 25_000);
+  fireEvent.click(retry);
+  await until(() => bed.mock.composeFrames.length === 2 && sendingRow()?.dataset.state === "pending", "the receipt for the retry", 25_000);
+  expect(bed.mock.composeFrames[1], "the retry changed the send id").toBe(bed.mock.composeFrames[0]);
+  expect(bed.mock.composes, "the daemon took it as new twice").toHaveLength(1);
+}, 60_000);
+
+it("a link that drops right after Send leaves it sent, once", async () => {
+  const open = await shareWords("ship the stripe fix");
+  await press(open);
+  await until(() => bed.mock.composes.length === 1, "the daemon to take it");
+  bed.mock.dropClients();
+  await until(() => !sheet(), "the sheet to go");
+  expect(bed.mock.composes).toHaveLength(1);
+  expect(bed.mock.typed(imp).filter((frame) => frame.includes("ship the stripe fix"))).toHaveLength(1);
 });

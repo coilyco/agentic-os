@@ -53,7 +53,8 @@ export async function uploadAll(
   return paths;
 }
 
-/** Uploads all files before the seat gets anything. Rejects in words. */
+/** Uploads all files before the seat gets anything. Rejects in words. `hand` replaces the
+ * paste, for a host that types a whole send itself. */
 export async function sendToSeat(
   channel: Pick<ImageChannel, "upload">,
   io: SendIo,
@@ -61,8 +62,10 @@ export async function sendToSeat(
   words: string,
   files: readonly File[],
   progress: (done: number, total: number) => void = () => {},
+  hand: (words: string, paths: string[]) => void = (typed, paths) => deliver(io, target, typed, paths),
+  uploaded: (path: string, file: File) => void = () => {},
 ): Promise<string | null> {
-  const paths = await uploadAll(channel, target.id, files, progress);
-  deliver(io, target, words.trim(), paths);
+  const paths = await uploadAll(channel, target.id, files, progress, uploaded);
+  hand(words.trim(), paths);
   return (paths.length && attachNote(target.seat)) || null;
 }
