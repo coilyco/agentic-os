@@ -197,7 +197,7 @@ button { cursor: pointer; }
 .xterm .xterm-rows span.xterm-fg-15.xterm-dim { color: var(--ansi-bright-white); }
 
 /* Arrivals. `translate` and `scale` leave an element's own `transform` alone, and
-   neither changes a box, so a terminal near one never refits. Leaving is instant. */
+   neither changes a box, so a terminal near one never refits. Exits: see motion.md. */
 :root { --ease-arrive: cubic-bezier(0.2, 0, 0, 1); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; translate: 0 8px; } }
