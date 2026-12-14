@@ -185,4 +185,5 @@
   @media (max-width: 720px) {
     .actions .button { flex: 1; justify-content: center; }
   }
+  .sheet[open] { animation: rise-in 200ms var(--ease-arrive); }
 </style>

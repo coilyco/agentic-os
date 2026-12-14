@@ -195,4 +195,5 @@
   .address { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   code { font-family: var(--font-mono); user-select: all; }
   iframe { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
+  .reader { animation: swell-in 200ms var(--ease-arrive); }
 </style>

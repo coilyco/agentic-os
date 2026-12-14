@@ -142,4 +142,5 @@
   iframe[hidden] { display: none; }
   .fullscreen iframe { flex: 1; }
   .text { margin: 0; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; color: var(--text-soft); border-top: 1px solid var(--line); }
+  .view.fullscreen { animation: swell-in 200ms var(--ease-arrive); }
 </style>

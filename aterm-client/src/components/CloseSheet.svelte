@@ -1,5 +1,8 @@
 <script lang="ts">
   import { backCloses } from "../lib/back.svelte";
+  import { moveMs } from "../lib/motion";
+  import { cubicIn } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
   import { tick } from "svelte";
   import { app, closeAnyway, closeSeatNow, dismissCloseNote } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
@@ -29,8 +32,8 @@
 </script>
 
 {#if open}
-  <div class="scrim" role="presentation" onclick={hide}></div>
-  <div class="sheet" use:backCloses={hide} role="dialog" aria-modal="true" aria-labelledby="close-sheet-title" tabindex="-1" onkeydown={(event) => event.key === "Escape" && hide()}>
+  <div class="scrim" role="presentation" onclick={hide} out:fade={{ duration: moveMs(180) }}></div>
+  <div class="sheet" out:fly={{ y: "100%", opacity: 1, duration: moveMs(180), easing: cubicIn }} use:backCloses={hide} role="dialog" aria-modal="true" aria-labelledby="close-sheet-title" tabindex="-1" onkeydown={(event) => event.key === "Escape" && hide()}>
     <h2 id="close-sheet-title">Close {session.identity}?</h2>
     {#if sent && app.closeNote}
       <p class="note" role="alert">{app.closeNote}</p>
@@ -65,4 +68,6 @@
   .keep { background: var(--surface-2, var(--surface)); border-color: var(--brand); }
   .danger { border-color: var(--danger); color: var(--danger-text); }
   button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .scrim { animation: fade-in 200ms var(--ease-arrive); }
+  .sheet { animation: sheet-up 240ms var(--ease-arrive); }
 </style>

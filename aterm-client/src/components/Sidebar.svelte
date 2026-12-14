@@ -3,6 +3,7 @@
   import { onMount, tick } from "svelte";
   import { canopy } from "../lib/theme.svelte";
   import { loadSidebarIcons, storeSidebarIcons } from "../lib/sidebar-icons";
+  import { fadeInNew, slideFrom } from "../lib/motion";
   import Icon from "./Icon.svelte";
   import Creature from "./Creature.svelte";
   import Wordmark from "./Wordmark.svelte";
@@ -114,6 +115,11 @@
   // It stays full with no host to pick seats from, and while a close the daemon answered waits.
   const icons = $derived(shrunk && !narrow && !reading && !!app.attachedHostId && !app.closeNote);
   function setShrunk(next: boolean): void {
+    const main = nav?.parentElement?.querySelector<HTMLElement>(":scope > main");
+    if (main) {
+      const from = main.getBoundingClientRect().left;
+      void tick().then(() => slideFrom(main, from));
+    }
     shrunk = next;
     storeSidebarIcons(next);
     hover = null;
@@ -316,7 +322,7 @@
   <CloseNote />
   {#if hiddenCount}
     <p class="waiting" role="status">{hiddenCount} {hiddenCount === 1 ? "seat is" : "seats are"} hidden.</p>
-    <div class="note-actions"><button type="button" onclick={showAllRoles}>Show them</button></div>
+    <div class="note-actions"><button type="button" onclick={() => { fadeInNew(nav, '[role="tab"]'); showAllRoles(); }}>Show them</button></div>
   {/if}
   {#if live.running.length === 0 && hiddenCount === 0}
     <p class="waiting">{narrow ? "No one up here yet." : "No one up here yet. Start a seat below."}</p>
@@ -622,4 +628,5 @@
   .sidebar[data-mode="reading"] :is(.who, .chevron, .elsewhere .word) { display: none; }
   .sidebar[data-mode="reading"] .elsewhere { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; text-align: center; border-radius: 9px; background: var(--warn); color: var(--ground); }
   .sidebar[data-mode="reading"] .menu[data-flow="sheet"] { position: fixed; top: var(--top-clear); bottom: 0; left: calc(var(--safe-left) + 52px); right: 0; max-height: none; overflow-y: auto; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) 8px; background: var(--ground); }
+  .menu[data-flow="sheet"] { animation: drop-in 180ms var(--ease-arrive); }
 </style>

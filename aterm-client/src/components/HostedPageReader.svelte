@@ -121,4 +121,6 @@
   .more { position: relative; }
   .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 1; min-width: 160px; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); }
   .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 14px var(--font-body); text-align: left; }
+  .reader { animation: swell-in 200ms var(--ease-arrive); }
+  .menu { transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
 </style>

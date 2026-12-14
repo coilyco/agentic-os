@@ -35,4 +35,5 @@
   ul { margin: 0; padding-left: 18px; color: var(--text-soft); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
   .outcome { min-height: 0; color: var(--muted); font-size: 14px; }
   .outcome:empty { display: none; }
+  .install { animation: rise-in 220ms var(--ease-arrive); }
 </style>

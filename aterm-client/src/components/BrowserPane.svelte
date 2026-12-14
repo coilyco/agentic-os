@@ -384,4 +384,5 @@
   .stage:not(.driving) { cursor: pointer; }
   .stage img { width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
   .stage .empty { padding: 16px; }
+  .confirm { animation: fade-in 150ms var(--ease-arrive); }
 </style>

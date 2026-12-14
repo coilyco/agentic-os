@@ -67,4 +67,5 @@
   @media (max-width: 720px) {
     .region { top: calc(var(--top-clear) + 64px); left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); width: auto; align-items: center; }
   }
+  .card { animation: edge-in 220ms var(--ease-arrive); }
 </style>

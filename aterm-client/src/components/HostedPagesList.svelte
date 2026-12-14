@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeInNew } from "../lib/motion";
   import { app, openHostedPage, refreshHostedPages, signIn, signInThroughBrowser } from "../lib/app.svelte";
   import Vine from "./Vine.svelte";
 
@@ -46,7 +47,7 @@
         {/each}
       </ul>
       {#if listed.length < pages.list.length}
-        <button class="button" type="button" onclick={() => (all = true)}>Show all {pages.list.length} pages</button>
+        <button class="button" type="button" onclick={(event) => { fadeInNew(event.currentTarget.parentElement, "li"); all = true; }}>Show all {pages.list.length} pages</button>
       {/if}
     {/if}
   </section>

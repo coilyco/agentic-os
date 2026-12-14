@@ -54,4 +54,5 @@
     .body { padding: 10px 12px 8px; }
     .actions { padding: 0 12px 10px; gap: 6px; }
   }
+  .card { animation: lift-in 200ms var(--ease-arrive); }
 </style>

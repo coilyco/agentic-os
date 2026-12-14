@@ -282,4 +282,5 @@
   .viewer[data-docked="true"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .empty { margin: 0; padding-top: 12px; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   .note { flex: none; margin: 0; min-height: 22px; padding: 0 12px 24px; font: 400 12px var(--font-body); color: var(--muted); }
+  .viewer[data-docked="false"] { animation: swell-in 200ms var(--ease-arrive); }
 </style>

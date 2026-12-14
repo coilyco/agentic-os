@@ -92,4 +92,5 @@
   .hint.error { color: var(--danger-text); }
   .rename-open { align-self: flex-start; }
   button:disabled { opacity: 0.6; cursor: progress; }
+  .rename { animation: fade-in 150ms var(--ease-arrive); }
 </style>

@@ -34,4 +34,5 @@
   .yes { border-color: var(--danger); color: var(--danger-text); }
   /* The question takes its own line inside the row. */
   .ask.row { flex: 1 0 100%; justify-content: flex-end; padding: 0 8px 8px; }
+  .ask { animation: fade-in 150ms var(--ease-arrive); }
 </style>

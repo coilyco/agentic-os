@@ -97,4 +97,5 @@
     .body { padding: 10px 12px; gap: 8px; }
     .actions { padding: 0 12px 10px; }
   }
+  .card { animation: lift-in 200ms var(--ease-arrive); }
 </style>

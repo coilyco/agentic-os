@@ -72,4 +72,5 @@
     .extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .count { display: none; }
   }
+  .link.shown > :global(*) { animation: fade-in 180ms var(--ease-arrive); }
 </style>

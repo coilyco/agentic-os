@@ -112,4 +112,5 @@
   .text { margin: 0; font: 14px/1.5 var(--font-body); overflow-wrap: anywhere; }
   .text:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  .sheet { animation: rise-in 180ms var(--ease-arrive); }
 </style>
