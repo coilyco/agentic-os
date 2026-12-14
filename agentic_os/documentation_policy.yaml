@@ -7,13 +7,10 @@ repos:
   agent-compose:
     band: large
     guides: true
-    excludes: # evaluations/<run>/ holds dated evaluation records moved in from housecast, one per file
+    excludes:
     - testdata/contracts/**
     - testdata/handmade-bundle/**
     - seed/roster/data/**
-    - evaluations/**
-    size_excludes:
-    - evaluations/**
   agent-proxy:
     band: large
   agentic-os:
@@ -32,7 +29,6 @@ repos:
     - mcp-servers/**
     - scripts/README.md
     - docs/FEATURES.md
-    - evaluations/** # evaluation records, moved in from housecast
     - config/roster/data/** # overlay role bodies, which agent-compose loads from exactly this path
     size_excludes:
     - data/
@@ -67,12 +63,6 @@ repos:
     band: small
   homebrew-tap:
     band: small # one Formula per tool, a rendered formula tree with no prose to cap (COI-3033)
-  housecast:
-    band: small
-    excludes:
-    - evaluations/**
-    size_excludes:
-    - evaluations/**
   inbox:
     band: small # the private issue inbox for cross-repository work intake (COI-3214)
   infrastructure:

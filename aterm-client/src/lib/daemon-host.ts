@@ -15,11 +15,12 @@ import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
 import { parseFrom } from "./messages";
 import type { ToolResult, View, ViewCsp } from "./mcp-apps";
 import { FeedbackRefused, feedbackRefusal } from "./feedback";
-import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
+import { fileRefusal, IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
+import { CANCELLED, type Source } from "./attach";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
@@ -262,6 +263,10 @@ interface Frame {
   offset?: number;
   size?: number;
   eof?: boolean;
+  /** Names a partial file on `file_uploaded`, and the welcome's cap for one. */
+  upload_id?: string;
+  file_max_bytes?: unknown;
+  file_budget_bytes?: unknown;
   sessions?: SessionView[];
   /** Seats that ended, by name, on a `sessions_delta` (COI-3992). */
   removed?: string[];
@@ -379,6 +384,11 @@ const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 const IMAGE_UPLOAD_FEATURE = "image-upload";
 /** And this when it answers `image_thumb`, a sent image read back (COI-3800). */
 const IMAGE_THUMB_FEATURE = "image-thumb";
+/** `welcome.features` names this when the daemon takes any file in pieces (COI-4928). */
+const FILE_UPLOAD_FEATURE = "file-upload";
+/** Raw bytes a piece, the most the daemon's contract takes in one frame. */
+export const FILE_CHUNK_BYTES = 1_000_000;
+
 /** `welcome.features` names this on a durable host that keeps page stores (COI-3759). */
 export const PAGE_STORE_FEATURE = "page-store";
 /** And this when it takes a `page_reply`, the reply box on a hosted page (COI-4786). */
@@ -915,6 +925,47 @@ export class DaemonHost implements HostConnection {
       return new Blob([bytes as BlobPart], { type: sniffType(bytes) });
     },
   };
+
+  /** Only a welcome listing `file-upload` and naming its cap takes any file. */
+  get files(): FileChannel | undefined {
+    const cap = this.fileMaxBytes;
+    if (!this.features.has(FILE_UPLOAD_FEATURE) || cap === undefined) return undefined;
+    return { maxBytes: cap, budgetBytes: this.fileBudgetBytes, upload: (sessionId, source, progress, signal) => this.uploadFile(sessionId, source, progress, signal) };
+  }
+
+  private fileMaxBytes: number | undefined;
+  private fileBudgetBytes: number | undefined;
+  private fileIds = new Set<string>();
+
+  // One piece out at a time, so typing is never stuck behind more than one.
+  private async uploadFile(sessionId: string, source: Source, progress: (sent: number) => void, signal?: AbortSignal): Promise<string> {
+    const name = source.name || "file";
+    let uploadId: string | undefined;
+    let offset = 0;
+    // A partial nobody will finish is dropped, whatever stopped it.
+    const drop = (): void => void (uploadId && this.open && this.request({ type: "file_upload", upload_id: uploadId, abort: true }));
+    const stopped = (words: string): Error => (drop(), new Error(words));
+    for (;;) {
+      if (signal?.aborted) throw stopped(CANCELLED);
+      const want = Math.min(FILE_CHUNK_BYTES, source.size - offset);
+      const piece = new Uint8Array(await source.slice(offset, offset + want).arrayBuffer());
+      if (piece.length !== want) throw stopped(`${name} changed or could not be read while it uploaded.`);
+      const first = uploadId === undefined ? { name, size: source.size } : { upload_id: uploadId };
+      const reply = await this.exchange({ type: "file_upload", session: sessionId, ...first, offset, data: encodeBytes(piece) }, this.fileIds).catch((error: unknown) => {
+        drop();
+        throw error;
+      });
+      if (reply.offset !== offset + want && !(want === 0 && reply.path)) throw stopped(`The host lost part of ${name}. Send it again.`);
+      offset += want;
+      uploadId = reply.upload_id;
+      progress(offset);
+      if (offset >= source.size) {
+        if (!reply.path) throw new Error(`The host took ${name} but named no file for it.`);
+        return reply.path;
+      }
+      if (!uploadId) throw new Error(`The host named no upload for ${name}.`);
+    }
+  }
 
   /** Only a welcome listing `feedback` keeps a note and screenshots as a record. */
   get feedback(): FeedbackChannel | undefined {
@@ -1636,6 +1687,8 @@ export class DaemonHost implements HostConnection {
         this.browser = frame.features?.includes(BROWSER_FEATURE) ? this.browserChannel(frame.features) : undefined;
         this.setTyping(parseTyping(frame.typing));
         this.features = new Set(frame.features ?? []);
+        this.fileMaxBytes = typeof frame.file_max_bytes === "number" && frame.file_max_bytes > 0 ? frame.file_max_bytes : undefined;
+        this.fileBudgetBytes = typeof frame.file_budget_bytes === "number" && frame.file_budget_bytes > 0 ? frame.file_budget_bytes : undefined;
         this.linkChannel = this.linksFrom(frame);
         this.focusRefused = false;
         if (this.features.has(CONN_LOG_FEATURE)) this.postConnLog();
@@ -1770,6 +1823,7 @@ export class DaemonHost implements HostConnection {
       case "seat_file":
       case "media_data":
       case "image_uploaded":
+      case "file_uploaded":
       case "image_thumb":
       case "feedback_image_saved":
       case "feedback_saved":
@@ -2013,6 +2067,11 @@ export class DaemonHost implements HostConnection {
         if (call && frame.id) {
           this.calls.delete(frame.id);
           const imageWords = refused ? null : imageRefusal(frame.reason);
+          const fileWords = frame.id && this.fileIds.delete(frame.id) && !refused ? fileRefusal(frame.reason, this.fileMaxBytes) : null;
+          if (fileWords) {
+            call.reject(new Error(fileWords));
+            return;
+          }
           if (frame.id && this.pageStoreIds.delete(frame.id)) call.reject(new PageStoreRefused(typeof frame.reason === "string" ? frame.reason : "refused", pageStoreWords(frame), frame.retry_after));
           else if (frame.id && this.feedbackIds.delete(frame.id)) call.reject(new FeedbackRefused(feedbackRefusal(frame.reason) ?? frame.error ?? "The host refused the feedback.", typeof frame.reason === "string" ? frame.reason : undefined));
           else if (frame.id && this.transcriptIds.delete(frame.id) && typeof frame.reason === "string" && Object.hasOwn(REFUSALS, frame.reason)) call.reject(new TranscriptRefused(frame.reason));

@@ -171,6 +171,9 @@ export interface Mock {
   receiptState(state: "queued" | "held" | "failed", reason?: string): void;
   /** Every `enroll_code` a `device_enroll_begin` carried. The live code is `abcd2345`. */
   enrollCodes: string[];
+  /** Each file taken whole over `file_upload`, and each partial one aborted. */
+  fileUploads: { session: string; name: string; bytes: Buffer }[];
+  fileAborts: string[];
   /** Each `image_upload` taken: the seat, and the bytes sent. */
   uploads: { session: string; bytes: Buffer }[];
   /** The daemon refuses every `image_upload` with this reason, until set back to null. */
@@ -258,7 +261,7 @@ export interface MockRepo {
   files: Record<string, string>;
 }
 
-export type MockOptions = { dismissals?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
+export type MockOptions = { dismissals?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -284,6 +287,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   // Sends by id, so a repeat is told from a new one the way the daemon does (COI-4411).
   const composed = new Map<string, { body: string; state: string }>();
   const composes: Mock["composes"] = [];
+  const partial = new Map<string, { name: string; size: number; pieces: Buffer[]; held: number }>();
   const composeFrames: string[] = [];
   let withholding = false;
   let receipt: "queued" | "held" | "failed" = "queued";
@@ -306,7 +310,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -419,7 +423,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (options.lock) {
             send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.compose ? ["compose"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.previews ? ["link-preview"] : []), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.links ? { link_patterns: options.links.patterns } : {}) });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.previews ? ["link-preview"] : []), ...(options.images ? ["image-upload"] : []), ...(options.files ? ["file-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.files ? { file_max_bytes: options.files } : {}), ...(options.fileBudget ? { file_budget_bytes: options.fileBudget } : {}), ...(options.links ? { link_patterns: options.links.patterns } : {}) });
             unlocked.add(socket);
           }
           return;
@@ -728,6 +732,36 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           const path = `/tmp/aterm/images/${seat.spec.name}-1/upload-${mock.uploads.length}.png`;
           held.set(path, mock.uploads.at(-1)!.bytes);
           send(socket, { type: "image_uploaded", id: frame.id, session: frame.session, path });
+          return;
+        }
+        // COI-4928's contract: pieces in order, a path on the last one.
+        case "file_upload": {
+          const known = partial.get(String(frame.upload_id ?? ""));
+          if (frame.abort) {
+            if (known) mock.fileAborts.push(known.name);
+            partial.delete(String(frame.upload_id));
+            send(socket, { type: "file_uploaded", id: frame.id, upload_id: frame.upload_id, offset: 0 });
+            return;
+          }
+          if (!seat) return;
+          const refuse = (reason: string) => send(socket, { type: "error", id: frame.id, code: 6, error: "refused", reason });
+          if (uploadRefusal) return refuse(uploadRefusal);
+          if (!known && frame.upload_id) return refuse("upload_unknown");
+          const uploadId = known ? String(frame.upload_id) : `up-${partial.size + mock.fileUploads.length + 1}`;
+          const file = known ?? { name: String(frame.name), size: Number(frame.size), pieces: [] as Buffer[], held: 0 };
+          if (file.size > (options.files ?? 0)) return refuse("too_large");
+          if (Number(frame.offset) !== file.held) return refuse("bad_offset");
+          const piece = Buffer.from(String(frame.data ?? ""), "base64");
+          file.pieces.push(piece);
+          file.held += piece.length;
+          partial.set(uploadId, file);
+          let path: string | undefined;
+          if (file.held === file.size) {
+            partial.delete(uploadId);
+            mock.fileUploads.push({ session: seat.spec.name, name: file.name, bytes: Buffer.concat(file.pieces) });
+            path = `/tmp/aterm/images/${seat.spec.name}-1/${mock.fileUploads.length}-${file.name.replace(/[^A-Za-z0-9._-]+/g, "-")}`;
+          }
+          send(socket, { type: "file_uploaded", id: frame.id, session: frame.session, upload_id: uploadId, offset: file.held, ...(path ? { path } : {}) });
           return;
         }
         // The daemon's rule: only a file directly in the seat's directory. No scaling.
@@ -1048,6 +1082,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     resumes: mock.resumes,
     enrollCodes: mock.enrollCodes,
     uploads: mock.uploads,
+    fileUploads: mock.fileUploads,
+    fileAborts: mock.fileAborts,
     thumbReads: mock.thumbReads,
     attachCalls: mock.attachCalls,
     setSeatFiles: (session, repos) => void seatRepos.set(session, repos),

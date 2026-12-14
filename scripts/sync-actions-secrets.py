@@ -35,9 +35,6 @@ CODESIGN_SECRETS = {
     "TREEHOUSE_CODESIGN_CERT_PEM": "/coilysiren/codesign/aterm-cert",
     "TREEHOUSE_CODESIGN_KEY_PEM": "/coilysiren/codesign/aterm-key",
 }
-# housecast's PyPI train, read by its publish workflow.
-PYPI_SECRETS = {"PYPI_TOKEN": "/coilysiren/pypi/token"}
-
 # owner/repo -> secret name -> SSM parameter (see SSM.md in agentic-os-kai).
 # Workflows mint installation tokens from the App id and key (COI-2936, docs/aos-cli.md).
 APP_SECRETS = {
@@ -52,7 +49,6 @@ MAPPING: dict[str, dict[str, str]] = {
     slug("umbra"): {**APP_SECRETS, **TANGLED_SECRETS},
     slug("agent-compose"): {**APP_SECRETS, **TANGLED_SECRETS},
     slug("mcp-beaver"): dict(TANGLED_SECRETS),
-    slug("housecast"): dict(PYPI_SECRETS),
 }
 
 
@@ -101,7 +97,7 @@ WORKFLOW_REPOS = tuple(
         "agent-compose", "agent-proxy", "agentic-os", "agentic-os-hardware",
         "agentic-os-kai", "agentic-os-xxx", "big-type", "bluesky-mcp", "deploy",
         "eco-app", "eco-mods", "eco-ops", "enshrouded", "factorio-mods",
-        "factory-game-v3", "galaxy-gen", "homebrew-tap", "housecast",
+        "factory-game-v3", "galaxy-gen", "homebrew-tap",
         "infrastructure", "lore", "lunch-money-k8s", "mcp-beaver",
         "node-stats-mcp", "scoop-bucket", "sentry-bridge", "sirens-echo",
         "ssm-app", "steam-ops", "tally", "umbra", "voice-corpus", "website",

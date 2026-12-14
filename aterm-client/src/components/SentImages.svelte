@@ -3,11 +3,13 @@
   import MediaViewer from "./MediaViewer.svelte";
   import type { MediaItem } from "../lib/media";
   import type { ImageChannel, MediaChannel } from "../lib/protocol";
-  import { fileName, hostThumb, localCopy } from "../lib/sent-images";
+  import { isImagePath } from "../lib/images";
+  import { fileName, hostThumb, localCopy, sentName } from "../lib/sent-images";
   import { toBody } from "../lib/to-body";
   import Vine from "./Vine.svelte";
 
-  // The pictures of one sent message: this device's copy at once, else the host's thumbnail (COI-3800).
+  // The attachments of one sent message. A picture shows from this device's copy at once, else the
+  // host's thumbnail (COI-3800). Any other file shows its name, since the host serves only pictures back.
   let { paths, sessionId, channel }: { paths: string[]; sessionId: string; channel: ImageChannel | undefined } = $props();
 
   type Shown = { url?: string; error?: string };
@@ -19,8 +21,11 @@
     return url;
   };
 
+  const pictures = $derived(paths.filter(isImagePath));
+  const files = $derived(paths.filter((path) => !isImagePath(path)));
+
   $effect(() => {
-    for (const path of paths) {
+    for (const path of pictures) {
       if (shown[path]) continue;
       const mine = localCopy(path);
       if (mine) {
@@ -44,12 +49,13 @@
     for (const url of made) URL.revokeObjectURL(url);
   });
 
-  const count = $derived(paths.length);
+  const count = $derived(pictures.length);
+  const listName = $derived(files.length === 0 ? (count === 1 ? "Image you sent" : `${count} images you sent`) : paths.length === 1 ? "File you sent" : `${paths.length} attachments you sent`);
   const nth = (at: number) => (count > 1 ? ` ${at + 1} of ${count}` : "");
 
   // Full size is this device's copy when it has one, and the host's whole file otherwise.
   let viewing = $state<string | undefined>();
-  const items = $derived<MediaItem[]>(paths.map((path) => ({ id: path, session: sessionId, name: fileName(path), mime: "image/*", kind: "image", size: localCopy(path)?.size ?? 0 })));
+  const items = $derived<MediaItem[]>(pictures.map((path) => ({ id: path, session: sessionId, name: fileName(path), mime: "image/*", kind: "image", size: localCopy(path)?.size ?? 0 })));
   const full: MediaChannel = {
     read: async (item) => {
       const mine = localCopy(item.id);
@@ -60,8 +66,11 @@
   };
 </script>
 
-<ul class="sent-images" aria-label={count === 1 ? "Image you sent" : `${count} images you sent`}>
-  {#each paths as path, at (path)}
+<ul class="sent-images" aria-label={listName}>
+  {#each files as path (path)}
+    <li class="file">{sentName(path)}</li>
+  {/each}
+  {#each pictures as path, at (path)}
     {@const one = shown[path]}
     <li>
       {#if one?.url}
@@ -86,6 +95,7 @@
 <style>
   .sent-images { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   li { min-width: 0; max-width: 100%; }
+  .file { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font: 400 13px var(--font-body); overflow-wrap: anywhere; }
   /* Fixed pixels, not a percentage: a percentage cap inside a shrink-to-fit button leaves the button at the picture's natural width. */
   .thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; cursor: zoom-in; min-width: 44px; min-height: 44px; line-height: 0; }
   .thumb:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

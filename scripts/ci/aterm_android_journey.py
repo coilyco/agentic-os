@@ -208,7 +208,8 @@ class Journey:
     def open_picker(self) -> None:
         page = self.page
         assert page
-        page.tap("()=>document.querySelector('[aria-label=\"Add image\"]')")
+        # "Attach file" on a host that takes any file, "Add image" on an older one.
+        page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             # Android 13 and later answers GET_CONTENT for images with its Photo Picker.
@@ -354,9 +355,9 @@ class Journey:
         assert page
         if "Nothing left to carry up" in page.text():
             raise Fail(f"the sheet took nothing from {uri}. page text: {page.text()[:500]!r}")
-        page.js("(()=>{const t=document.querySelector('[role=dialog] textarea,[role=dialog] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
+        page.js("(()=>{const t=document.querySelector('dialog[open] textarea,dialog[open] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
         if "Pick a seat" in page.text():
-            page.tap("()=>document.querySelector('[role=dialog] input[type=radio]')")
+            page.tap("()=>document.querySelector('dialog[open] input[type=radio]')")
         page.tap(by_text("Send to ", "button"))
         self.shot(f"sheet-sent-{name}")
         self.daemon_got_the_bytes(name)

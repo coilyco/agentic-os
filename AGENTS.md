@@ -24,9 +24,7 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 **Operator verbs** (aws/ssm, tailscale, kubectl, ...) live in **aosguard**, as `aosguard ops <area> ...` from the full dev-base image - enumerate with `aosguard ops <area> describe`/`--help`, never guess a verb name. Repo dev commands are the justfile's. `coily ops` and `ward ops` are retired spellings, and `aosguard ops forgejo` retired with Forgejo on 2026-11-01.
 
-**Model transport** goes through Agent Proxy - Ollama and LiteLLM are backends behind it, so use its OpenAI-compatible surface rather than either directly. A direct evaluation sends the frozen request through Agent Proxy without a harness; a harness evaluation still routes transport through it. Backend-direct calls are limited to Agent Proxy implementation, parity testing, or named incident isolation.
-
-**Public cloud evaluation approval.** Repository behavior evaluations are pre-authorized to send public-safe tracked role bundles, evaluation prompts, rubrics, and model responses to **any third-party inference provider** for inference and independent review, routed through Agent Proxy like every other backend. No vendor is named on purpose, and the provider may be one whose terms permit training on submitted data. The authorization excludes secrets, credentials, private overlays, customer data, unpublished personal information, raw operational payloads, and **the graded layer of an evaluation**, meaning critiques, evidence spans, and the derived failure taxonomy (inbox#429). It covers evaluation transport only, never publication or any other external action.
+**Model transport** goes through Agent Proxy - Ollama and LiteLLM are backends behind it, so use its OpenAI-compatible surface rather than either directly. Backend-direct calls are limited to Agent Proxy implementation, parity testing, or named incident isolation.
 
 ## Validation
 
