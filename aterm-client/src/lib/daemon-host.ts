@@ -15,7 +15,7 @@ import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
@@ -206,6 +206,8 @@ export function toAsk(view: AskView): Ask {
 
 interface Frame {
   type: string;
+  /** The linked hosts' seats, on a `list` that set `mesh`. `to` is `name@host`. */
+  remote?: { to: string; host: string; role: string; identity: string; state?: string }[];
   id?: string;
   format?: string;
   /** The daemon's build, on its welcome. */
@@ -658,6 +660,10 @@ export class DaemonHost implements HostConnection {
   /** True on a connection the broker routes, which the daemon starts locked. */
   get brokered(): boolean {
     return this.via !== undefined;
+  }
+
+  linkedSeats(): Promise<LinkedSeat[]> {
+    return this.via ? this.via.dial().then(listLinked) : listLinked(this.url);
   }
 
   private connect(): void {
@@ -2014,9 +2020,9 @@ export function seatLimitOf(frame: Frame): number | undefined {
   return typeof frame.seat_limit === "number" && Number.isInteger(frame.seat_limit) && frame.seat_limit > 0 ? frame.seat_limit : undefined;
 }
 
-/** One round trip to learn whether a daemon answers and how many sessions it holds.
- * It gets the dial's budget: at 1s latency the round trip takes over 4s (COI-3989). */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void): Promise<number> {
+/** One list on its own socket, closed once answered. It gets the dial's budget: at 1s
+ * latency the round trip takes over 4s (COI-3989). */
+function askList(url: string, list: Record<string, unknown>, timeoutMs: number, onWelcome?: (frame: Frame) => void): Promise<Frame> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
@@ -2024,7 +2030,7 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onK
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
     let settled = false;
     let failed = false;
-    function finish(result: number | Error): void {
+    function finish(result: Frame | Error): void {
       // Closing a socket still connecting can raise `error`, which calls this again.
       if (settled) return;
       settled = true;
@@ -2043,21 +2049,35 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onK
     // a round trip (COI-4033).
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" }));
-      socket.send(JSON.stringify({ type: "list", id: "probe" }));
+      socket.send(JSON.stringify({ type: "list", id: "probe", ...list }));
     });
     socket.addEventListener("error", () => finish(new Error("no answer")));
     socket.addEventListener("message", (event) => {
       const frame = JSON.parse(String(event.data)) as Frame;
       if (frame.type === "welcome") {
         if (frame.error) finish(new Error(frame.error));
-        // The welcome names the kind, so a host not attached still shows one.
-        else {
-          onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
-          onPlacement?.(placementOf(frame));
-          onSeatLimit?.(seatLimitOf(frame));
-        }
-      } else if (frame.type === "sessions") finish(frame.sessions?.length ?? 0);
+        else onWelcome?.(frame);
+      } else if (frame.type === "sessions") finish(frame);
       else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
     });
   });
+}
+
+/** One round trip to learn whether a daemon answers and how many sessions it holds. */
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void): Promise<number> {
+  // The welcome names the kind, so a host not attached still shows one.
+  const welcomed = (frame: Frame): void => {
+    onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
+    onPlacement?.(placementOf(frame));
+    onSeatLimit?.(seatLimitOf(frame));
+  };
+  return askList(url, {}, timeoutMs, welcomed).then((frame) => frame.sessions?.length ?? 0);
+}
+
+// Its own short socket: the daemon answers one socket's frames in order, and a list that
+// waits on a slow peer would hold up the typing queued behind it.
+function listLinked(url: string): Promise<LinkedSeat[]> {
+  return askList(url, { mesh: true }, DIAL_TIMEOUT_MS).then((frame) =>
+    (frame.remote ?? []).map((seat) => ({ id: seat.to, host: seat.host, role: seat.role, identity: seat.identity, state: seat.state ?? "" })),
+  );
 }
