@@ -50,6 +50,8 @@ describe("status, worst state first", () => {
     const refused = { failed_at: iso(NOW), error: "not_allowed" };
     expect(words(refused)).toBe("Not allowed to update // as of 14:45");
     expect(words({ ...refused, data: undefined, data_at: undefined })).toBe("Not allowed to update // no data yet");
+    expect(words({ failed_at: iso(NOW), error: "off" })).toBe("Updates are off on this host // as of 14:45");
+    expect(words({ failed_at: iso(NOW), error: "constructor" })).toBe("Could not update // as of 14:45");
   });
 
   it("stops a pushed widget with its seat, and not one the daemon reads itself", () => {

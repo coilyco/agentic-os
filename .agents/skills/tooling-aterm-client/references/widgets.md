@@ -29,7 +29,7 @@ At most 8 blocks. An unknown type is skipped, and a widget with none left says i
 ## The line under a tile, worst first
 
 1. `This widget needs a newer Treehouse`
-2. `Could not update // no data yet`, or `Not allowed to update` in place of `Could not update` when the daemon's `error` is `not_allowed`
+2. `Could not update // no data yet`. In place of `Could not update`, the daemon's `error` `not_allowed` reads `Not allowed to update`, and `off` reads `Updates are off on this host`
 3. `Seat ended // no data arrived`
 4. `Waiting for first data`
 5. `Could not update // as of 14:05`
