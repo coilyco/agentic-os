@@ -97,6 +97,15 @@ The fleet runs one lane, and it authorizes the agent end to end. Pushing straigh
 * **NEVER merge on `pull-request` or `remote-branch-only`.** Those two stop where they stop, and the director merge lane carries a `pull-request` from there.
 <!-- END managed by agentic-os/scripts/apply-git-workflow.py -->
 
+### Judge green from Actions runs
+
+**Never decide a merge from `gh pr checks`, `statusCheckRollup`, or `commits/<sha>/check-runs`.** The seat GitHub token is a fine-grained PAT, and GitHub offers no Checks permission on one, so on a private repo all three answer `403 Resource not accessible by personal access token`. Read the Actions runs instead:
+
+* `gh api repos/<owner>/<repo>/pulls/<number> --jq .head.sha` - use the full SHA, because a short one matches no run and returns `[]`.
+* `gh run list --repo <owner>/<repo> --commit <sha> --limit 100 --json workflowName,status,conclusion` - green is at least one run, every run `completed`, and every conclusion `success`, `skipped`, or `neutral`.
+* An empty list is not green, because runs take a moment to register. If none ever appear, confirm that no workflow triggers on the pull request before merging.
+* `gh run view` and `gh run watch` still work. Their annotations 403 is the same limit, not a failed run.
+
 ### Who you are talking to
 
 Rules here use two nouns for people: **the human** (whoever is in front of the agent this session, no authority claim implied) and **peer** (a non-human counterparty). Sentences about Kai's portfolio, repos, or preferences name Kai regardless of who is driving; every ask/accept/decide/confirm is about the human unless the sentence is one of those.
