@@ -19,14 +19,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
-    from seat_secret_guard import redact, refusal, secret_values
+    from seat_secret_guard import fetch_mode, redact, refusal, secret_values
 except Exception as broken:  # noqa: BLE001 - a broken guard fails open
     LOAD_ERROR = broken
 
     def secret_values(*_: object):
         raise LOAD_ERROR
 
-    redact = refusal = secret_values
+    fetch_mode = redact = refusal = secret_values
 
 SNAPSHOT_SHELL = re.compile(r"/shell-snapshots/snapshot-(bash|zsh)-")
 CHUNK = 1 << 16
@@ -65,14 +65,14 @@ def write_launcher(folder: Path) -> Path:
 class Stream:
     """One of the command's outputs: a private file it writes, and where its lines go."""
 
-    def __init__(self, sink: int) -> None:
+    def __init__(self, sink: int, mode: str) -> None:
         handle, name = tempfile.mkstemp(prefix="seat-shell-")
         os.close(handle)
         # A file, not a pipe: a background child then holds nothing open.
         self.writer = os.open(name, os.O_WRONLY | os.O_APPEND)
         self.reader = os.open(name, os.O_RDONLY)
         os.unlink(name)
-        self.sink, self.offset, self.held = sink, 0, b""
+        self.sink, self.mode, self.offset, self.held = sink, mode, 0, b""
 
     def pump(self, values: list[str], final: bool) -> None:
         if os.fstat(self.reader).st_size < self.offset:
@@ -82,16 +82,16 @@ class Stream:
             self.held += chunk
             self._send_lines(values)
         if final:
-            self._send(_clean(self.held, values))
+            self._send(_clean(self.held, values, self.mode))
             self.held = b""
 
     def _send_lines(self, values: list[str]) -> None:
         cut = self.held.rfind(b"\n") + 1
         if cut:
-            self._send(_clean(self.held[:cut], values))
+            self._send(_clean(self.held[:cut], values, self.mode))
             self.held = self.held[cut:]
         elif len(self.held) > LINE_CAP:
-            cleaned = _clean(self.held, values)
+            cleaned = _clean(self.held, values, self.mode)
             self._send(cleaned[:-HOLD])
             self.held = cleaned[-HOLD:]
 
@@ -103,9 +103,9 @@ class Stream:
             pass  # the reader left, and the command still has to finish
 
 
-def _clean(data: bytes, values: list[str]) -> bytes:
+def _clean(data: bytes, values: list[str], mode: str) -> bytes:
     text = data.decode("utf-8", "surrogateescape")  # binary output survives the round trip
-    return redact(text, values).encode("utf-8", "surrogateescape")
+    return redact(text, values, mode).encode("utf-8", "surrogateescape")
 
 
 def _plain(run: list[str]) -> None:
@@ -117,12 +117,15 @@ def _plain(run: list[str]) -> None:
 
 def run_redacted(run: list[str]) -> int:
     try:
-        values = secret_values()
-        out = Stream(1)
-        err = out if os.path.samestat(os.fstat(1), os.fstat(2)) else Stream(2)
+        values, mode = secret_values(), fetch_mode(run[2])
+        out = Stream(1, mode)
+        err = out if os.path.samestat(os.fstat(1), os.fstat(2)) else Stream(2, mode)
     except Exception as error:  # noqa: BLE001 - a broken guard fails open
         print(f"seat_redact_shell: ran the command unredacted: {error}", file=sys.stderr, flush=True)
         _plain(run)
+    if mode == "all":
+        note = "output hidden, this call decrypts an SSM parameter (see secret-guard.md)"
+        print(f"seat_redact_shell: {note}", file=sys.stderr, flush=True)
     child = subprocess.Popen(run, stdout=out.writer, stderr=err.writer, close_fds=False)
     for number in FORWARDED:
         signal.signal(number, lambda received, _frame: child.send_signal(received))
