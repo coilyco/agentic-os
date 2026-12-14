@@ -78,7 +78,7 @@ func (t *delivery) enter() error {
 // cardShown is whether a card is on screen now. Unlike cardReason it has no grace,
 // which would hide text typed as a card closes. Caller holds mu.
 func (s *ptySession) cardShown() bool {
-	return s.scr != nil && (s.cardUp || showsCard(s.seat, strings.Join(s.scr.text(), "\n")))
+	return s.scr != nil && (s.cardUp || showsCard(s.seat, strings.Join(s.cardLines(s.scr.text()), "\n")))
 }
 
 // cancelKey names an Escape or Ctrl-C in one input frame, nothing else a person typed.
