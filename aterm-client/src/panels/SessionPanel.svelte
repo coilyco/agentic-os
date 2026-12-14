@@ -613,7 +613,7 @@
       {/if}
     </div>
     {#if !phone}
-      <span class="role">{[role.displayName, session.seat, sessionCode(session)].filter(Boolean).join(" // ")}</span>
+      <span class="role">{[role.displayName, session.seat, session.given ? "" : sessionCode(session)].filter(Boolean).join(" // ")}</span>
     {/if}
     <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
     {#if !phone}<SidebarToggle />{/if}

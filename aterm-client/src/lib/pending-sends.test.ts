@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelPending, markDropped, markLost, noteReceipt, notePending, retrySend, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
+import { cancelPending, landedFor, markDropped, markLost, noteReceipt, notePending, retrySend, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
 import { decodeItem, type TranscriptItem, unwrapPasted } from "./transcript";
 
 const prompt = (id: string, text: string, at?: number): TranscriptItem => ({ id, kind: "prompt", text, ...(at === undefined ? {} : { at }) });
 
 describe("pending sends", () => {
+  it("says when a send that waited landed, and nothing for one taken at once", () => {
+    const sentAt = Date.now() - 4 * 60_000;
+    notePending("late", "the about page", sentAt);
+    notePending("late", "and the photo");
+    settlePending("late", [prompt("p1", "the about page", sentAt + 3 * 60_000), prompt("p2", "and the photo")], true);
+    expect(landedFor("late", "p1")).toEqual({ at: sentAt + 3 * 60_000, waited: 3 * 60_000 });
+    expect(landedFor("late", "p2")).toBeUndefined();
+  });
+
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

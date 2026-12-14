@@ -35,7 +35,7 @@ import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles";
 import { groupSeats } from "./overview";
-import { hostRunning, orderSessions, splitSessions } from "./sessions";
+import { hostRunning, nameSeats, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
 import { flipPin, isPinned, loadPins, markMerged, mergedHosts, storePins, type Pins } from "./pins";
 import type { ResumeState } from "./resume";
@@ -779,7 +779,7 @@ function attach(host: Host, connection: HostConnection): void {
     }
     else if (event.type === "sessions") {
       app.unseen = nextUnseen(app.sessions, event.sessions, viewingSession(), app.unseen);
-      app.sessions = event.sessions;
+      app.sessions = nameSeats(event.sessions);
       sessionsIn = true;
       const arrived = launching ? newSeatFor(launching, event.sessions, Date.now()) : null;
       if (arrived) {
@@ -1206,7 +1206,7 @@ export function colorOf(slug: string): string {
 
 /** Messages to or from one session. A target may name its role, identity, or session. */
 export function messagesFor(session: Session): PeerMessage[] {
-  const names = [session.role, session.identity, session.id];
+  const names = [session.role, session.given ?? session.identity, session.id];
   // A delivered message names its session, so a sibling instance does not claim it.
   const inbound = (message: PeerMessage) => (message.session ? message.session === session.id : names.includes(message.target));
   return app.messages.filter((message) => message.from.role === session.role || inbound(message));

@@ -229,7 +229,7 @@
 {#snippet seatTab(session: Session, group: Session[])}
   {@const role = roleFor(session, app.roles)}
   {@const selected = app.selectedSession === session.id}
-  {@const code = sessionCode(session)}
+  {@const code = session.given ? "" : sessionCode(session)}
   {@const asking = askLineFor(session.id)}
   {@const stop = group.some((each) => each.id === app.selectedSession) ? selected : session === group[0]}
   {@const pinned = pinnedNow(session)}

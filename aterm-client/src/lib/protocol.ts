@@ -76,6 +76,8 @@ export interface Session {
   role: string;
   seat: string;
   identity: string;
+  /** The daemon's own name, set when `identity` carries an ordinal (COI-4736). */
+  given?: string;
   state: SessionState;
   pending: number;
   drafting: boolean;

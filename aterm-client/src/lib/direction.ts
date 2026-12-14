@@ -11,6 +11,7 @@ export interface Listed {
   id: string;
   role: string;
   identity: string;
+  given?: string;
 }
 
 /** The part of a tool step that says where a send went. */
@@ -48,7 +49,7 @@ export function isSend(step: { name: string; class: string; summary: string; ful
 
 /** A seat named by session, identity, or role, the ways `send` takes a target. */
 export function resolveSeat(target: string, listed: readonly Listed[]): Party {
-  const found = listed.find((one) => one.id === target) ?? listed.find((one) => one.identity === target);
+  const found = listed.find((one) => one.id === target) ?? listed.find((one) => one.identity === target) ?? listed.find((one) => one.given === target);
   const byRole = found ? undefined : listed.filter((one) => one.role === target);
   const one = found ?? (byRole?.length === 1 ? byRole[0] : undefined);
   return one ? { kind: "seat", role: one.role, name: one.identity, known: true } : { kind: "seat", role: "", name: target, known: false };
