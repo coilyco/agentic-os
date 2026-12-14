@@ -6,6 +6,6 @@ A throwaway Android app that answers one question for COI-4492 before anything g
 
 **It is its own app** (`dev.coilyco.treehouse.spike.describe`), in `aterm-android-spike/` and outside `aterm-android/`, so it never starts a Treehouse release. It needs Android 13 or later, and the two Gemini Nano engines need a locked bootloader.
 
-**Build** - the `describe-spike` workflow, on a PR that touches it or on dispatch, through `scripts/ci/describe-spike-apk.sh`. Neither name starts `aterm-android`, since those paths trigger the release. The APK is the `treehouse-describe-spike` artifact. It is debug signed with a key made on the runner, so a newer build installs only after uninstalling the old one.
+**Build** - the `describe-spike` workflow, on a PR that touches it or on dispatch, through `scripts/ci/describe-spike-apk.sh`. Neither name starts `aterm-android`, since those paths run the Treehouse release build. The APK is the `treehouse-describe-spike` artifact. It is debug signed with a key made on the runner, so a newer build installs only after uninstalling the old one.
 
 **Delete the folder, the script, the workflow and this page** when the record is decided.
