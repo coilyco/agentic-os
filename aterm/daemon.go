@@ -43,6 +43,8 @@ type daemon struct {
 	links *linkResolver
 	// discord lists channels for `#` completion, nil with no connector configured.
 	discord *discordSource
+	// previews reads web addresses' cards, nil when turned off.
+	previews *previewer
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatRoles []string
@@ -300,6 +302,9 @@ type daemonOptions struct {
 	LinksFile string
 	// DiscordFile names the Discord connector, empty for none (COI-4811).
 	DiscordFile string
+	// LinkPreviews fetches cards for web addresses, never from LinkPreviewSkip (COI-4809).
+	LinkPreviews    bool
+	LinkPreviewSkip []string
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -442,6 +447,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 		d.discord = discord
 		defer discord.close()
+	}
+	if options.LinkPreviews {
+		d.previews = newPreviewer(options.LinkPreviewSkip, previewNet{})
 	}
 	d.placement = options.Placement
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
@@ -708,6 +716,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	if d.discord != nil {
 		welcome.Features = append(welcome.Features, discordChannelsFeature)
 	}
+	if d.previews != nil {
+		welcome.Features = append(welcome.Features, linkPreviewFeature)
+	}
 	if offer := d.users.Challenge(cl); offer != nil {
 		welcome.Features, welcome.Unlock = append(welcome.Features, unlockTokenFeature), offer
 	}
@@ -926,6 +937,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.resolveLinks(cl, message)
 	case "discord_channels":
 		return d.discordChannels(cl, message)
+	case "link_preview":
+		return d.previewLink(cl, message)
 	case "transcript_search":
 		return d.startSearch(cl, message)
 	case "last_reply":

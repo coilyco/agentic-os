@@ -165,6 +165,17 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "file naming the connector that lists Discord channels, else ~/.config/aterm/discord.json. off reads none",
 				Sources: cli.EnvVars(discordConfigEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "link-previews",
+				Value:   true,
+				Usage:   "read a card for a web address in a message the operator sent. false fetches nothing",
+				Sources: cli.EnvVars(linkPreviewsEnv),
+			},
+			&cli.StringSliceFlag{
+				Name:    "link-preview-skip",
+				Usage:   "domain never fetched for a preview, its subdomains too",
+				Sources: cli.EnvVars(linkPreviewSkipEnv),
+			},
 			&cli.StringFlag{
 				Name:    "resume-window",
 				Value:   resumeUntilCloseWord,
@@ -253,6 +264,8 @@ func newDaemonCommand() *cli.Command {
 				ClientDir:          cmd.String("client-dir"),
 				LinksFile:          linksFile(cmd.String("links-config")),
 				DiscordFile:        connectorFile(cmd.String("discord-config"), "discord.json"),
+				LinkPreviews:       cmd.Bool("link-previews"),
+				LinkPreviewSkip:    cmd.StringSlice("link-preview-skip"),
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),
