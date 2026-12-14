@@ -93,8 +93,13 @@ export function paintMoss(canvas: HTMLCanvasElement, width: number, height: numb
   if (!ctx) return;
   ctx.scale(scale, scale);
   ctx.lineCap = "round";
-  ctx.fillStyle = colors[1];
-  ctx.fillRect(0, ROOT, width, height - ROOT);
+  // Ragged, so the solid ground never shows as a ruled line between two low clumps.
+  ctx.fillStyle = colors[2];
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  for (let x = 0; x <= width + 4; x += 4) ctx.lineTo(x, ROOT + at(seed + 3, x / 4, 0) * 7);
+  ctx.lineTo(width, height);
+  ctx.fill();
   // One path per run of a colour, so thousands of stars take a few hundred strokes.
   let tone = -1;
   const flush = () => {
