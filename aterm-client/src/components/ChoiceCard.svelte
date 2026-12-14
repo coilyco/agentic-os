@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
   import { backCloses } from "../lib/back.svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
   import { progressText, type TabReading } from "../lib/dialog-tabs";
   import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice, echoIndex } from "../lib/choices";
 
-  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false, also = "", onalso }: {
+  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false, also }: {
     choice: Choice;
     identity: string;
     /** The card's working state, held by its parent so a rebuilt card keeps its text box and draft. */
@@ -33,9 +33,8 @@
     lockedLabel?: string;
     /** The card has a phone's whole screen, and Minimize puts it back to a bar. */
     sheet?: boolean;
-    /** Who else is waiting, shown on the sheet since it covers the banner. */
-    also?: string;
-    onalso?: () => void;
+    /** Drawn under the asker line on a sheet, which covers the seat banner. */
+    also?: Snippet;
   } = $props();
 
   let card: HTMLElement;
@@ -183,7 +182,7 @@
       <span>{identity} {choice.waiting ? "is waiting on Enter" : "is asking"}{#if choice.header}<span class="chip">{choice.header}</span>{/if}{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
       {#if foldable}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
-  {#if sheet && also}<button type="button" class="also" onclick={onalso}>{also}</button>{/if}
+  {#if sheet}{@render also?.()}{/if}
   <h2 id="choice-question" class:peek={folded}>{choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")}</h2>
   {#if !folded}
   {#if hidden}<p class="notice" role="note">{notice}{stuck ? " The highlight is up there too." : ""}</p>{/if}
@@ -293,8 +292,6 @@
   .asker { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); }
   .fold { flex: none; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); letter-spacing: 0; text-transform: none; }
   .fold:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .also { flex: none; align-self: flex-start; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  .also:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .tabs { display: flex; flex-direction: column; gap: 6px; }
   .progress { margin: 0; font-size: 12px; color: var(--muted); }
   .tabrow { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
