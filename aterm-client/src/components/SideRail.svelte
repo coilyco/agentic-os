@@ -70,7 +70,7 @@
 
 <!-- Escape is heard here only because the keys it answers come from controls inside the rail. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<nav class="rail" aria-label={`${identity}'s panels`} onkeydown={escape}>
+<nav class="rail bark" aria-label={`${identity}'s panels`} onkeydown={escape}>
   <button type="button" class="icon-button expand" bind:this={expander} aria-expanded={names} aria-controls={names ? "rail-names" : undefined} aria-label={names ? "Hide panel names" : "Show panel names"} use:tip={names ? "" : "Panel names"} onclick={toggleNames}>
     <Icon name={names ? "next" : "prev"} />
   </button>
@@ -82,7 +82,7 @@
   <span class="foot"></span>
   {@render actions()}
   {#if names}
-    <div id="rail-names" class="names" bind:this={list} role="group" aria-label="Panel names" use:backCloses={() => (names = false)}>
+    <div id="rail-names" class="names bark" bind:this={list} role="group" aria-label="Panel names" use:backCloses={() => (names = false)}>
       <p class="heading" aria-hidden="true">Panels</p>
       {#each tabs as each (each.id)}
         <button type="button" aria-current={open && current === each.id ? "true" : undefined} onclick={() => choose(() => onpick(each.id))}>
@@ -97,7 +97,7 @@
 </nav>
 
 <style>
-  .rail { --ground: var(--frame); position: relative; z-index: 6; flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: calc(8px + var(--top-clear)) 0 calc(8px + var(--bottom-clear)); background: var(--ground); border-left: 1px solid var(--line); }
+  .rail { --ground: var(--frame); position: relative; z-index: 6; flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: calc(8px + var(--top-clear)) 0 calc(8px + var(--bottom-clear)); background-color: var(--ground); border-left: 1px solid var(--line); }
   .rail > button { flex: none; width: 44px; height: 44px; }
   .view { position: relative; }
   .view[aria-pressed="true"] { color: var(--text); background: var(--selected); box-shadow: inset 0 -3px 0 var(--brand); }
@@ -105,7 +105,7 @@
   .badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--line); color: var(--text); font: 600 11px/16px var(--font-body); }
   .badge[data-live="true"] { min-width: 8px; width: 8px; height: 8px; top: 6px; right: 6px; padding: 0; background: var(--ok); }
   /* Row for row beside the buttons: the same top, the same height and the same gap. */
-  .names { position: absolute; top: 0; bottom: 0; right: 100%; box-sizing: border-box; width: 200px; display: flex; flex-direction: column; gap: 4px; padding: calc(8px + var(--top-clear)) 8px calc(8px + var(--bottom-clear)); overflow-y: auto; background: var(--frame); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / 0.4); }
+  .names { position: absolute; top: 0; bottom: 0; right: 100%; box-sizing: border-box; width: 200px; display: flex; flex-direction: column; gap: 4px; padding: calc(8px + var(--top-clear)) 8px calc(8px + var(--bottom-clear)); overflow-y: auto; background-color: var(--frame); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / 0.4); }
   .heading { flex: none; height: 44px; margin: 0; padding: 0 10px; display: flex; align-items: center; font: 600 13px var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   .names button { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: 600 14px var(--font-body); text-align: left; white-space: nowrap; overflow: hidden; }
   .names button:hover { background: var(--hover); }

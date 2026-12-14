@@ -377,7 +377,7 @@
 
 <!-- Escape is heard here only because the keys it answers come from controls inside the menu. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<nav bind:this={nav} class="sidebar" aria-label="Hosts and sessions" data-link={app.link.state} data-mode={reading ? "reading" : narrow ? "narrow" : icons ? "icons" : "wide"} onkeydown={escape}>
+<nav bind:this={nav} class="sidebar bark" aria-label="Hosts and sessions" data-link={app.link.state} data-mode={reading ? "reading" : narrow ? "narrow" : icons ? "icons" : "wide"} onkeydown={escape}>
   {#if narrow || reading}
     <!-- With the overview on screen it is the seat list, so the bar does not list them twice. -->
     {#if onScreen || (app.attachedHostId && !overviewShown())}
@@ -458,7 +458,7 @@
 
 
 <style>
-  .sidebar { --ground: var(--frame); background: var(--ground); width: 280px; flex: none; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  .sidebar { --ground: var(--frame); background-color: var(--ground); width: 280px; flex: none; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .feedback { margin-top: 14px; padding: 0 2px; }
   /* The footer sits at the bottom, where the Alerts block used to push it. */
   .foot { margin-top: auto; padding-top: 14px; }
@@ -558,6 +558,8 @@
   .sidebar[data-mode="icons"] { width: 68px; padding: 8px 6px; align-items: stretch; scrollbar-width: none; }
   /* Full height, under the build stamp's row (COI-4717). */
   .sidebar:is([data-mode="wide"], [data-mode="icons"]) { margin-top: calc(-1 * var(--top-clear)); padding-top: calc(16px + var(--top-clear)); }
+  /* A phone has no sidebar, and half a screen of bark reads as a fault. */
+  .sidebar[data-mode="narrow"] { background-image: none; }
   .sidebar[data-mode="icons"] { padding-top: calc(8px + var(--top-clear)); }
   .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions) { display: none; }
   .sidebar[data-mode="icons"] :is(.shrink, .rail-button) { align-self: center; flex: none; }
