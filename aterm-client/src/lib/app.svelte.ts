@@ -9,7 +9,7 @@ import { bridge } from "./device-key";
 import { type AttentionSettings, loadAttention, storeAttention } from "./attention";
 import { chime, unlock, watchBlocked } from "./chime";
 import { brokeredFor } from "./brokered";
-import { accountPath, machineNamed, type AccountPath } from "./account-path";
+import { accountPath, machineFor, type AccountPath } from "./account-path";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { nativeTokenStore } from "./kept-session";
 import { nativeCore } from "./native-notify";
@@ -1411,7 +1411,7 @@ export function accountPathNow(): AccountPath {
   });
 }
 
-type Through = { name: string; session: string | null };
+type Through = { name: string; daemonId?: string | null; session: string | null };
 
 function peekThrough(): Through | null {
   try {
@@ -1436,7 +1436,7 @@ export async function unlockThroughAccount(): Promise<void> {
   const path = accountPathNow();
   if (path.kind !== "reopen") return;
   try {
-    hopStore().setItem(THROUGH_KEY, JSON.stringify({ name: path.name, session: app.selectedSession, at: Date.now() }));
+    hopStore().setItem(THROUGH_KEY, JSON.stringify({ name: path.name, daemonId: path.daemonId, session: app.selectedSession, at: Date.now() }));
   } catch {
     // Storage can be off. A hop then lands signed in and the press is made again.
   }
@@ -1451,7 +1451,7 @@ function followThrough(): void {
   const wanted = peekThrough();
   if (!wanted || app.accounts.status !== "signed-in" || app.accounts.restored) return;
   dropThrough();
-  const machine = machineNamed(app.hosts, wanted.name);
+  const machine = machineFor(app.hosts, wanted.name, wanted.daemonId ?? null);
   if (machine?.status.kind !== "online") return;
   const drafts = app.drafts;
   selectHost(machine);

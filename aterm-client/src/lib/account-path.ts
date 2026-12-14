@@ -5,9 +5,9 @@ import type { Host } from "./protocol";
 export type AccountPath =
   | { kind: "none" }
   /** One button. The machine is null until the account's list is in. */
-  | { kind: "reopen"; name: string; machine: Host | null }
-  | { kind: "offline"; name: string }
-  | { kind: "unlisted"; name: string };
+  | { kind: "reopen"; name: string; daemonId: string | null; machine: Host | null }
+  | { kind: "offline"; name: string; daemonId: string | null }
+  | { kind: "unlisted"; name: string; daemonId: string | null };
 
 interface Standing {
   configured: boolean;
@@ -28,12 +28,21 @@ export function machineNamed(hosts: readonly Host[], name: string): Host | null 
   return found.length === 1 ? found[0]! : null;
 }
 
+/** The account's row for a direct connection, by daemon id, since a pod enrolls under a
+ *  name its tailnet address lacks (COI-4827). With no id, matched by short name. */
+export function machineFor(hosts: readonly Host[], name: string, daemonId: string | null): Host | null {
+  if (daemonId) return hosts.find((host) => host.brokered?.daemonId === daemonId) ?? null;
+  return machineNamed(hosts, name);
+}
+
 export function accountPath(standing: Standing): AccountPath {
   if (!standing.configured || standing.brokered || !standing.locked) return { kind: "none" };
-  const name = standing.hosts.find((host) => host.id === standing.attachedHostId)?.label;
-  if (!name) return { kind: "none" };
-  if (!standing.signedIn || !standing.listed) return { kind: "reopen", name, machine: null };
-  const machine = machineNamed(standing.hosts, name);
-  if (!machine) return { kind: "unlisted", name };
-  return machine.status.kind === "online" ? { kind: "reopen", name, machine } : { kind: "offline", name };
+  const attached = standing.hosts.find((host) => host.id === standing.attachedHostId);
+  if (!attached?.label) return { kind: "none" };
+  const name = attached.label;
+  const daemonId = attached.daemonId ?? null;
+  if (!standing.signedIn || !standing.listed) return { kind: "reopen", name, daemonId, machine: null };
+  const machine = machineFor(standing.hosts, name, daemonId);
+  if (!machine) return { kind: "unlisted", name, daemonId };
+  return machine.status.kind === "online" ? { kind: "reopen", name, daemonId, machine } : { kind: "offline", name, daemonId };
 }
