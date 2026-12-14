@@ -18,6 +18,13 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 
 The loopback daemon accepts the webview's `tauri://localhost` origin, since its origin check reads the host and not the scheme. **A tailnet or Serve-fronted daemon accepts it by exact match**, because that check demands https for every other origin, and a pod behind Serve refused it until COI-3645. **A second target is a saved host**, typed in the host panel and kept on the device, so a cloud target needs no rebuild (COI-3469). Discovery, the broker and a `wss` host work as in any app build.
 
+## Reload
+
+On the Mac, View > Reload (Cmd+R) fires a cancelable `treehouse:reload` window event
+(COI-4800). A client that answers it re-reads the open page view, or itself when none is
+open. A window whose client never loaded is reloaded by the shell. On Windows, Ctrl+R is
+WebView2's own. No Windows menu binds it, which would take it from shell history search.
+
 ## Commands
 
 **A seat does not run the install or the login swap.** The umbra fs guard refuses a write under `~/Applications`, and a login item is Kai's. The infrastructure `treehouse-mac` role does both, and `just mac-converge apply` in infrastructure runs it outside the session with the real `HOME` (COI-3234). It rebuilds when a path in its `treehouse_mac_trees` setting changed on main, which includes `scripts/treehouse-mac.sh`, or when a newer `aterm-android` release tag exists, and prints `login: changed` or `login: unchanged`.
