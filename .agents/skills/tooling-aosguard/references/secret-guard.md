@@ -41,6 +41,7 @@ replaces it at all (COI-4860). So both run shell calls through this script:
   are redacted, failed ones too. Hooks and MCP server starts pass through.
 * **Goose** - `GOOSE_SHELL` names the same launcher, which also applies the
   refusals above. Its file is named `bash`, since goose tells the model the name.
+  `aos` sets it for goose seats where the launcher is installed.
 * **A missing script or `python3`** runs the command plain.
 
 ## What it does not stop
@@ -56,7 +57,8 @@ Accepted by prod-director on 2026-12-14 (COI-4860). The backstop is doctrine:
 * **Telemetry** of a successful call, which Claude's docs say captures output
   before the hook runs.
 
-**Goose outside the pod** is redacted only where `GOOSE_SHELL` is set.
+**Goose outside the pod** is redacted when `aos` launched it on a host that has the
+launcher. A `goose` started by hand is not.
 This stops an accident, not a seat that means to print a secret. It fails open.
 
 ## Rollout
