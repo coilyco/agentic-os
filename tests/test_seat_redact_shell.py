@@ -127,3 +127,15 @@ def test_the_launcher_still_runs_commands_when_the_script_is_gone(tmp_path: Path
 def test_a_zsh_snapshot_call_runs_under_zsh(tmp_path: Path) -> None:
     done = run("source /x/shell-snapshots/snapshot-zsh-1.sh 2>/dev/null || true\necho ${ZSH_VERSION:+zsh}")
     assert done.stdout == "zsh\n"
+
+
+def test_a_broken_guard_module_does_not_stop_the_shell(tmp_path: Path) -> None:
+    # The shell follows a live checkout, so one bad edit must not stop every seat.
+    copy = tmp_path / "scripts"
+    copy.mkdir()
+    shutil.copy(SCRIPT, copy / SCRIPT.name)
+    (copy / "seat_secret_guard.py").write_text("raise RuntimeError('broken')\n")
+    shell = launcher(tmp_path / "bin", copy / SCRIPT.name)
+    for argv in (("-c", "echo ok; exit 4"), (BASH_CALL + "echo ok; exit 4",)):
+        done = call(shell, *argv)
+        assert (done.returncode, done.stdout) == (4, "ok\n"), argv

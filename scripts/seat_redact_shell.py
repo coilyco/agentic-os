@@ -17,7 +17,16 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from seat_secret_guard import redact, refusal, secret_values  # noqa: E402
+
+try:
+    from seat_secret_guard import redact, refusal, secret_values
+except Exception as broken:  # noqa: BLE001 - a broken guard fails open
+    LOAD_ERROR = broken
+
+    def secret_values(*_: object):
+        raise LOAD_ERROR
+
+    redact = refusal = secret_values
 
 SNAPSHOT_SHELL = re.compile(r"/shell-snapshots/snapshot-(bash|zsh)-")
 CHUNK = 1 << 16
