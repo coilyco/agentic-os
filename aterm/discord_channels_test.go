@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -118,6 +119,18 @@ func TestOnlyTheServersTheUserNamesAreListed(t *testing.T) {
 	channels, err := testDiscord(t, map[string]any{"url": fake.serve(t), "servers": []string{"20"}}).channels()
 	if err != nil || !slices.Equal(channelNames(channels), []string{"beta/news"}) {
 		t.Fatalf("channels = %v, %v", channelNames(channels), err)
+	}
+}
+
+// A value that is no server id once matched nothing and served an empty list (COI-4829).
+func TestAServerThatIsNotADiscordIDTurnsTheFeatureOff(t *testing.T) {
+	path := discordConfigFile(t, map[string]any{"url": "https://mcp.example.test/mcp", "servers": []string{"AQICAHnotAnId+/=="}})
+	source, err := loadDiscord(path, t.Logf)
+	if err == nil || source != nil {
+		t.Fatalf("source = %v, err = %v", source, err)
+	}
+	if strings.Contains(err.Error(), "AQICAH") {
+		t.Fatalf("the error echoes the value: %v", err)
 	}
 }
 
