@@ -25,6 +25,10 @@ p256 = { version = "0.14", features = ["ecdsa", "getrandom"] }
 security-framework = "3"
 sha2 = "0.10"
 
+# The kept sign-in rests in Windows Credential Manager. Already in the tree through tauri.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
 [build-dependencies]
 tauri-plugin = { version = "=2.7.1", features = ["build"] }
 

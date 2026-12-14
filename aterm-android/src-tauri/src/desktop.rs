@@ -80,7 +80,7 @@ pub fn open(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
   let window = window.use_https_scheme(true).disable_drag_drop_handler();
   let window = window.build()?;
   #[cfg(windows)]
-  crate::win::update_at_launch(app.handle().clone());
+  crate::win::keep_current(app.handle().clone());
   allow_swipe_navigation(&window)?;
   Ok(())
 }

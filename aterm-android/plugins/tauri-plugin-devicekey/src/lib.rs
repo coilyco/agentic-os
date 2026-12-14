@@ -17,6 +17,8 @@ mod mac;
 #[cfg(mobile)]
 mod mobile;
 mod models;
+#[cfg(windows)]
+mod windows;
 
 #[cfg(desktop)]
 use desktop::DeviceKey;

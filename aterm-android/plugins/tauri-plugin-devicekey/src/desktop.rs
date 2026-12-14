@@ -14,6 +14,8 @@ use crate::{
   core::{Core, Vault},
   mac,
 };
+#[cfg(windows)]
+use crate::windows;
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
   _app: &AppHandle<R>,
@@ -23,7 +25,7 @@ pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
 }
 
 /// A Mac holds a software key behind Touch ID (`core.rs`), other desktops answer
-/// unsupported. `fn() -> R` keeps it Send and Sync, which `manage` demands.
+/// unsupported. Windows still keeps the sign-in. `fn() -> R` keeps it Send and Sync.
 pub struct DeviceKey<R: Runtime> {
   #[cfg(target_os = "macos")]
   core: Core,
@@ -103,7 +105,26 @@ impl<R: Runtime> DeviceKey<R> {
     Ok(())
   }
 
-  // No secure store here, so the app signs in on each launch as before.
+}
+
+#[cfg(windows)]
+impl<R: Runtime> DeviceKey<R> {
+  pub fn session_read(&self) -> Result<Session> {
+    Ok(Session { value: windows::read(windows::SESSION_TARGET)? })
+  }
+
+  pub fn session_write(&self, value: String) -> Result<()> {
+    windows::write(windows::SESSION_TARGET, &value)
+  }
+
+  pub fn session_clear(&self) -> Result<()> {
+    windows::delete(windows::SESSION_TARGET)
+  }
+}
+
+// No secure store here, so the app signs in on each launch.
+#[cfg(not(any(target_os = "macos", windows)))]
+impl<R: Runtime> DeviceKey<R> {
   pub fn session_read(&self) -> Result<Session> {
     Ok(Session { value: None })
   }

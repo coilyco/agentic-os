@@ -1,6 +1,6 @@
 # The kept sign-in
 
-The Mac and Android apps stay signed in across launches and page links (COI-4667). A browser page does not yet.
+The Mac, Windows and Android apps stay signed in across launches and page links (COI-4667). A browser page does not yet.
 
 ## What happens
 
@@ -17,6 +17,7 @@ The Mac and Android apps stay signed in across launches and page links (COI-4667
 
 * **Mac** - a login keychain password item, service `dev.coilyco.treehouse.session`, readable without a prompt by the app that made it, as [the device key](mac-devicekey.md) is.
 * **Android** - AES-GCM under an AndroidKeyStore key, ciphertext in the app's preferences. A restored backup has no key and reads as signed out.
+* **Windows** - a Credential Manager generic credential, `dev.coilyco.treehouse.session`, read without a prompt by this user. Any process running as them can read it too. Jev picked it over the `keyring` crate and a DPAPI file (p=0.57, a mild lean).
 * **Other desktops** - nothing is stored, so they sign in on each launch.
 
 ## Not yet
