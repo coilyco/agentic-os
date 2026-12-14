@@ -40,12 +40,12 @@ export function hexOfComputed(painted: string): string | undefined {
   return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Any CSS colour, `var(--token)` included, as #rrggbb for hex-only painters. */
-export function resolveColour(value: string): string {
+/** Any CSS colour or token as #rrggbb for hex-only painters, read at `at`. */
+export function resolveColour(value: string, at?: Element): string {
   if (typeof document === "undefined") return value;
   const probe = document.createElement("span");
   probe.style.color = value;
-  document.documentElement.append(probe);
+  (at ?? document.documentElement).append(probe);
   const painted = getComputedStyle(probe).color;
   probe.remove();
   return hexOfComputed(painted) ?? value;
@@ -54,11 +54,11 @@ export function resolveColour(value: string): string {
 const ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"] as const;
 
 /** The 16 ANSI colours from the --ansi-* tokens, in the names xterm's theme takes. */
-export function ansiTheme(): Record<string, string> {
+export function ansiTheme(at?: Element): Record<string, string> {
   const theme: Record<string, string> = {};
   for (const name of ANSI) {
-    theme[name] = resolveColour(`var(--ansi-${name})`);
-    theme[`bright${name[0]!.toUpperCase()}${name.slice(1)}`] = resolveColour(`var(--ansi-bright-${name})`);
+    theme[name] = resolveColour(`var(--ansi-${name})`, at);
+    theme[`bright${name[0]!.toUpperCase()}${name.slice(1)}`] = resolveColour(`var(--ansi-bright-${name})`, at);
   }
   return theme;
 }

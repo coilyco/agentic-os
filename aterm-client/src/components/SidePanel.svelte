@@ -239,6 +239,8 @@
 
 <style>
   .panel { --ground: var(--frame); background: var(--ground); display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
+  /* The shell in here is wall too. Dark only: seven light inks drop under AA on --frame (COI-4782). */
+  :global(:root:not([data-theme="light"])) .panel { --terminal: var(--frame); --terminal-veil: color-mix(in srgb, var(--frame) 87%, transparent); --ansi-black: var(--frame); }
   /* The rule is the row's, edge to edge under the picker and the close button, for every section the picker opens (COI-4152). */
   .head { position: relative; display: flex; align-items: flex-end; box-shadow: inset 0 -2px 0 var(--brand); }
   .switch { position: relative; flex: 1; min-width: 0; display: flex; padding: 8px 8px 0; }
