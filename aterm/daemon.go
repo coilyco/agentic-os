@@ -704,7 +704,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -1425,6 +1425,8 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 			From:     from,
 			Target:   message.Target,
 			Accepted: time.Now().UTC(),
+			Urgent:   message.Urgent,
+			Deadline: message.Deadline,
 		},
 		text:       envelope(sender.role, sender.identity, message.Body),
 		replyTo:    sender.identity,

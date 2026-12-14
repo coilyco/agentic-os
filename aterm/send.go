@@ -323,6 +323,8 @@ func newSendCommand() *cli.Command {
 			&cli.StringFlag{Name: "seat", Usage: "the harness --launch or --new opens, the role's own when absent"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
+			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
+			&cli.StringFlag{Name: "deadline", Usage: "when the message stops being useful (15m, 16:31Z, or a full time), which alerts like --urgent"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
 		},
@@ -341,8 +343,13 @@ func newSendCommand() *cli.Command {
 				body = string(raw)
 			}
 			wait := cmd.Duration("wait")
+			deadline, err := parseDeadline(cmd.String("deadline"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			state, err := sendMessage(args[0], body, sendOptions{Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
-				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat")})
+				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat"),
+				Urgent: cmd.Bool("urgent"), Deadline: deadline})
 			if err != nil {
 				return err
 			}
@@ -367,6 +374,21 @@ type sendOptions struct {
 	Wait                      time.Duration
 	// Seat is the harness a launch opens, empty for the role's own.
 	Seat string
+	// Urgent and Deadline alert the operator while the target waits at a card.
+	Urgent   bool
+	Deadline *time.Time
+}
+
+// parseDeadline reads a deadline as a timer reads its due time, nil for none.
+func parseDeadline(text string) (*time.Time, error) {
+	if text == "" {
+		return nil, nil
+	}
+	at, err := parseDue(time.Now(), text)
+	if err != nil {
+		return nil, fmt.Errorf("deadline: %w", err)
+	}
+	return &at, nil
 }
 
 // sendMessage is the one path both front doors take, the CLI and the MCP
@@ -412,8 +434,13 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --notify-idle and would send no notice. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if (opts.Urgent || opts.Deadline != nil) && !slices.Contains(c.features, sendAlertFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates urgent sends and would alert nobody. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
-		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat})
+		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat,
+		Urgent: opts.Urgent, Deadline: opts.Deadline})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)

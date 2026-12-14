@@ -5,15 +5,15 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside one. [Host daemons](aterm-daemon.md) outlive restarts, [hold seat timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside. [Host daemons](aterm-daemon.md) outlive restarts, [hold seat timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live, [alert on mail stuck at a card](../.agents/skills/tooling-aterm-client/references/seat-state.md#mail-queued-behind-a-card-coi-4917) and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a mic and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - privacy grants survive upgrades.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md), in Tauri.
 - [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, or [hosts one with answers and a reply box](../.agents/skills/tooling-aterm-client/references/page-store.md).
-- [Link previews](../.agents/skills/tooling-aterm-client/references/link-preview.md) - the daemon fetches a card for a web address you sent.
+- [Link previews](../.agents/skills/tooling-aterm-client/references/link-preview.md) - a card for a web address you sent.
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treehouse login` from a phone.
-- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for frontend-eng.
+- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
 - [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition
@@ -24,25 +24,24 @@ Major shipped capabilities, not files.
   [Shadow lifecycle](native-shadow.md) verbs reap and [recover](../.agents/skills/tooling-aterm-client/references/dead-seats.md) them.
   A [session size mark](../.agents/skills/tooling-aterm-client/references/seat-limit.md#session-size-mark) warns.
 - [Fail-closed launch provenance](native-session-start.md) - native startup
-  fetches each policy source, verifies the digest Agent Compose sealed into the
-  repository plan, regenerates once on a mismatch, and stops before any worktree
-  exists otherwise.
+  verifies each policy source against the digest Agent Compose sealed into the
+  plan, regenerates once on a mismatch, else stops before any worktree exists.
 - [Toolchain update gate](native-session-start.md) - startup blocks daily on a
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
-  personality, and deployed roles of the Agent Compose v3 roster, via the AOS provider contract.
+  personality, and deployed roles of the Agent Compose v3 roster.
 - [Agent tool evaluation](../.agents/skills/tooling-agent-tool-evaluation/SKILL.md) - cross-harness tool evals.
 - [Role-composed skills](role-composed-skills.md) - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
   kubeconfig](aos-connectivity.md), and [check-ins](aos-issue-flow.md).
-- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to the resident repository
-  declaring it, reports how far that checkout trails its upstream, and `--handoff` prints the
-  absolute-path line to run outside a session shadow.
+- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its resident repository,
+  reports how far that checkout trails upstream, and `--handoff` prints the
+  line to run outside a session shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
   `git`, filesystem, role-gated `ssh` and transcript-secret guards on seats.
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
-- [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
+- [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
