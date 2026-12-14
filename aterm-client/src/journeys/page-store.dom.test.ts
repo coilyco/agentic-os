@@ -52,3 +52,49 @@ it("an unlock that lapses says answers are not saved, and the reader offers Unlo
   within(open).getByRole("button", { name: "Go to the host page" });
   expect(bed.mock.storeOf(ID)).toEqual({});
 });
+
+// COI-4786: a page with no form of its own still takes free text.
+const BARE = "<!doctype html><p>Nothing to fill in.</p>";
+
+async function openBare() {
+  bed = await startBed({ artifacts: true, pageStore: true });
+  await bed.reload();
+  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  bed.mock.addArtifact(SEATS.beetle.id, hosted({ html: BARE }));
+  fireEvent.click(await until(() => screen.queryByRole("button", { name: /^Launch date, from / }), "the Launch date row"));
+  return until(reader, "the reader");
+}
+
+const box = (open: HTMLElement) => within(open).getByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to / });
+
+it("a bare hosted page gets one reply box outside its frame, and what is sent is kept", async () => {
+  const open = await openBare();
+  const field = box(open);
+  expect(frame()!.getAttribute("srcdoc"), "the box is the host's, not the page's").not.toContain("<textarea");
+  const send = within(open).getByRole<HTMLButtonElement>("button", { name: "Send" });
+  expect(send.disabled, "nothing to send yet").toBe(true);
+  await fireEvent.input(field, { target: { value: "  ship it on Friday\nnot before  " } });
+  fireEvent.click(send);
+  await until(() => open.textContent?.includes("Sent to "), "the sent line");
+  expect(Object.values(bed.mock.storeOf(ID))).toEqual(["ship it on Friday\nnot before"]);
+  expect(field.value).toBe("");
+});
+
+it("a draft survives closing the reader", async () => {
+  const open = await openBare();
+  await fireEvent.input(box(open), { target: { value: "half a thought" } });
+  fireEvent.click(within(open).getByRole("button", { name: "Back" }));
+  await until(() => !reader(), "the reader closed");
+  fireEvent.click(screen.getByRole("button", { name: /^Launch date, from / }));
+  expect(box(await until(reader, "the reader again")).value).toBe("half a thought");
+});
+
+it("a lapsed unlock stops Send and keeps the words", async () => {
+  const open = await openBare();
+  await fireEvent.input(box(open), { target: { value: "keep me" } });
+  bed.mock.lockAll();
+  await until(() => open.textContent?.includes("This device is locked"), "the locked note");
+  expect(within(open).getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+  expect(box(open).value).toBe("keep me");
+  expect(bed.mock.storeOf(ID)).toEqual({});
+});

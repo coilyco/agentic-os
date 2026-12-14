@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import PageReply from "./PageReply.svelte";
   import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
@@ -17,6 +18,8 @@
   let frame = $state<HTMLIFrameElement>();
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
+  // Kept while offline, so the box and its draft do not vanish with the socket.
+  const reply = $derived(row?.hosted ? app.connection?.pageReply : undefined);
 
   // One bridge per hosted page, so a store read for one page never answers another.
   const bridge = $derived(page && row?.hosted ? bridgeFor(page.id) : null);
@@ -89,7 +92,7 @@
   function keys(event: KeyboardEvent): void {
     if (event.key !== "Tab" || !dialog) return;
     // The page behind stays out of the tab order while this is open.
-    const items = [...dialog.querySelectorAll<HTMLElement>("button, iframe, [href]")].filter((item) => !item.hasAttribute("disabled"));
+    const items = [...dialog.querySelectorAll<HTMLElement>("button, iframe, textarea, [href]")].filter((item) => !item.hasAttribute("disabled"));
     const first = items[0];
     const last = items[items.length - 1];
     if (!first || !last) return;
@@ -139,6 +142,11 @@
         <iframe bind:this={frame} title={row.title} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
+      {/if}
+      {#if reply}
+        {#key page.id}
+          <PageReply page={page.id} from={row.from} disabled={offline || locked} send={(text) => reply(page.id, text)} onlocked={() => (refusedLocked = true)} />
+        {/key}
       {/if}
     {:else}
       <p class="note" role="status">

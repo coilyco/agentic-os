@@ -1,0 +1,85 @@
+<script lang="ts" module>
+  // Kept by page, so closing the reader or losing the socket does not eat the words.
+  const drafts = new Map<string, string>();
+</script>
+
+<script lang="ts">
+  import { PageStoreRefused } from "../lib/page-bridge";
+
+  // The reply box under every hosted page (COI-4786). It sits outside the page's frame,
+  // so nothing the page runs can type here or send as the person.
+  let {
+    page,
+    from,
+    disabled,
+    send,
+    onlocked,
+  }: {
+    page: string;
+    from: string;
+    disabled: boolean;
+    send: (text: string) => Promise<{ delivered: boolean }>;
+    onlocked: () => void;
+  } = $props();
+
+  // The caller keys this component by page, so `page` is read once.
+  // svelte-ignore state_referenced_locally
+  let text = $state(drafts.get(page) ?? "");
+  let sending = $state(false);
+  let status = $state("");
+  let failed = $state("");
+  const ready = $derived(!disabled && !sending && text.trim() !== "");
+
+  $effect(() => {
+    if (text) drafts.set(page, text);
+    else drafts.delete(page);
+  });
+
+  async function submit(event?: Event): Promise<void> {
+    event?.preventDefault();
+    if (!ready) return;
+    sending = true;
+    status = "";
+    failed = "";
+    const sent = text;
+    try {
+      const { delivered } = await send(sent.trim());
+      if (text === sent) text = "";
+      status = delivered ? `Sent to ${from}.` : `Kept with the page. ${from} has ended, so no seat got it now.`;
+    } catch (error) {
+      if (error instanceof PageStoreRefused && error.reason === "locked") onlocked();
+      failed = `Not sent. ${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      sending = false;
+    }
+  }
+
+  // Enter alone is a new line, which a phone keyboard needs.
+  function keys(event: KeyboardEvent): void {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit(event);
+  }
+</script>
+
+<form class="reply" onsubmit={submit}>
+  <div class="row">
+    <textarea rows="2" bind:value={text} onkeydown={keys} aria-label={`Reply to ${from}`} placeholder={`Reply to ${from}`}></textarea>
+    <button type="submit" class="button primary" disabled={!ready}>{sending ? "Sending" : "Send"}</button>
+  </div>
+  {#if failed}
+    <p class="warn" role="alert">{failed}</p>
+  {:else if status}
+    <p class="note" role="status">{status}</p>
+  {/if}
+</form>
+
+<style>
+  .reply { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; align-items: flex-end; gap: 8px; }
+  /* 16px keeps a phone from zooming in on focus. */
+  textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 30vh; resize: vertical; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--text); background: transparent; border: 1px solid var(--control-line); border-radius: 10px; }
+  textarea:focus-visible { outline: none; border-color: var(--brand); }
+  button { min-width: 64px; min-height: 44px; justify-content: center; }
+  button:disabled { opacity: 0.6; }
+  .note { margin: 0; font-size: 13px; color: var(--muted); }
+  .warn { margin: 0; font-size: 14px; color: var(--warn-text); }
+</style>
