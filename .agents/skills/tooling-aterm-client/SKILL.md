@@ -54,6 +54,7 @@ than editing it by hand.
 
 * [windows.md](references/windows.md) - the Windows app.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
+* [seat-files.md](references/seat-files.md) - reading a seat's docs.
 * [features.md](references/features.md) - shipped.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
