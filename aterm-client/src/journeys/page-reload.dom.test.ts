@@ -40,3 +40,11 @@ it("keeps a Reload behind More in the app, and Escape closes that first", async 
   await until(() => !within(reader).queryByRole("menu"), "the menu to close");
   expect(screen.queryByRole("dialog", { name: "Plan" }), "the page stays").not.toBeNull();
 });
+
+it("answers a menu's reload event, so the menu knows the client heard it", async () => {
+  bed = await startBed();
+  await bed.load();
+  await openPage();
+  const { RELOAD_EVENT } = await import("../lib/reload");
+  await until(() => !window.dispatchEvent(new Event(RELOAD_EVENT, { cancelable: true })), "the event to be handled");
+});

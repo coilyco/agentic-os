@@ -55,11 +55,16 @@
       event.preventDefault();
       reloadHere();
     };
+    // Marked handled, so a menu can tell a live client from one that never loaded.
+    const asked = (event: Event) => {
+      event.preventDefault();
+      reloadHere();
+    };
     window.addEventListener("keydown", key, true);
-    window.addEventListener(RELOAD_EVENT, reloadHere);
+    window.addEventListener(RELOAD_EVENT, asked);
     return () => {
       window.removeEventListener("keydown", key, true);
-      window.removeEventListener(RELOAD_EVENT, reloadHere);
+      window.removeEventListener(RELOAD_EVENT, asked);
     };
   });
 </script>
