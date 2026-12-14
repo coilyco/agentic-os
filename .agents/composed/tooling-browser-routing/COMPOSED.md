@@ -17,18 +17,21 @@ retries while a purpose-built Playwright surface is available.
 2. For generic coding-agent browser work, use Playwright CLI only when the
    harness already exposes its installed skill and a governed command surface.
    Do not install or bootstrap it ad hoc during an unrelated task.
-3. Otherwise use `playwright_local`. It is the default for localhost, local
-   development, screenshots, page inspection, and isolated browser work.
-4. Use `playwright_k3s` when the task needs its durable shared browser context,
-   or as the fallback for a non-local target when `playwright_local` is
-   unavailable. Its callers share tabs, cookies, and page state, so never treat
-   it as isolated.
+3. Otherwise use the Playwright MCP server connected to this seat. It is the
+   default for localhost, local development, screenshots, and page inspection,
+   though a server hosted away from the seat cannot reach the seat's localhost.
+   Where the MCP inventory carries one per role, use `playwright_<role>` for your
+   own role and never another's. A per-role profile keeps cookies, logins, and
+   tabs across restarts, so it is not a clean context.
+4. There is no second server to fall back to. When yours is missing or fails,
+   report that as the blocker.
 
 ## Recovery
 
-`Browser is already in use` means another process holds the profile, so a retry
-fails the same way. Run `treehouse browser holders <role>` to see which seat holds
-it, since when, and whether it is idle, then ask that seat for it.
+`Browser is already in use` means another process holds the profile, usually a
+second seat of your role, so a retry fails the same way. On a treehouse host, run
+`treehouse browser holders <role>` to see which seat holds it, since when, and
+whether it is idle, then ask that seat to run `browser_close`.
 
 The Node-backed JavaScript runtime is only the transport for the in-app Browser
 or browser-extension plugin. Do not use it to import standalone Playwright or
@@ -40,11 +43,8 @@ troubleshooting check, then stop retrying and continue with the selection order
 above. Do not reset the runtime, repeat browser discovery, or abandon the task
 before trying an available Playwright surface.
 
-If `playwright_local` fails once, use `playwright_k3s` only when the target is
-reachable from the hosted environment. A hosted browser cannot stand in for a
-service bound to the calling host's localhost. If the hosted surface fails and
-the target is reachable locally, return to `playwright_local` once. Report the
-concrete blocker after those bounded attempts.
+If the Playwright server fails once for any other reason, report the concrete
+blocker instead of going back to the unavailable browser transport.
 
 ## CLI admission
 
