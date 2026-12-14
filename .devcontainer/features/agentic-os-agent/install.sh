@@ -54,14 +54,17 @@ build_shims() {
 }
 
 install_agent_compose() {
-  local asset="agent-compose-linux-$arch" data
-  fetch_listed "$AGENTCOMPOSERELEASEBASE/v$AGENTCOMPOSEVERSION" "$asset"
-  install -m 0755 "$work/$asset" /usr/local/bin/agent-compose
+  local asset="agent-compose-linux-$arch" src="$feature_dir/agent-compose" name
+  for name in "$asset" agent-compose-roster.tar.gz agent-compose-bundles.tar.gz; do
+    [ -f "$src/$name" ] \
+      || { echo "$name is missing, initializeCommand fetches it: docs/dev-container.md" >&2; exit 1; }
+    (cd "$src" && grep "[[:space:]]${name}\$" "$feature_dir/agent-compose.pin" | sha256sum -c -)
+  done
+  install -m 0755 "$src/$asset" /usr/local/bin/agent-compose
   ln -sf agent-compose /usr/local/bin/acompose
   install -d /usr/local/share/agent-compose
-  for data in agent-compose-roster.tar.gz agent-compose-bundles.tar.gz; do
-    fetch_listed "$AGENTCOMPOSERELEASEBASE/v$AGENTCOMPOSEVERSION" "$data"
-    tar -xzf "$work/$data" -C /usr/local/share/agent-compose
+  for name in agent-compose-roster.tar.gz agent-compose-bundles.tar.gz; do
+    tar -xzf "$src/$name" -C /usr/local/share/agent-compose
   done
   agent-compose version
 }

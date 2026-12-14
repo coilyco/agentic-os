@@ -1,0 +1,5 @@
+# agent-compose 2.236.0. CI and the dev container both read this pin, docs/dev-container.md.
+5e552ae9df41cb69e686b5e1f0bdcd0fbc9fd14b3e3131fd935a5ea638ede2df  agent-compose-roster.tar.gz
+21cb660ae016affb16de14b3be5d5d10a9bc8cd44dcfb7a7198a40474a4971c0  agent-compose-bundles.tar.gz
+0efd6d22248e44ce333b62897e5d1faca9c28ee48438b0bb1b7f584424a4aeb5  agent-compose-linux-amd64
+e54ef5951053653d686f2e66371abd75ed16b4187f562344a7c288d2076af70f  agent-compose-linux-arm64
