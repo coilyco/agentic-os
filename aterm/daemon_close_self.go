@@ -64,15 +64,7 @@ func closeUnpushed(s *ptySession, force bool) error {
 	if force {
 		return nil
 	}
-	s.mu.Lock()
-	cwd := s.cwd
-	s.mu.Unlock()
-	// The harness works in its shadow, while the launch directory is often the shared
-	// projects root, so the live directory says which checkouts are the seat's.
-	if live := liveCwd(s.pid); live != "" {
-		cwd = live
-	}
-	work := unpushedWork(cwd)
+	work := unpushedWork(s.workingDir())
 	if work == "" {
 		return nil
 	}
