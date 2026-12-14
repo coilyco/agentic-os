@@ -106,8 +106,9 @@
   header { display: flex; align-items: center; gap: 10px; }
   h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .failure { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--danger-text); background: var(--danger-fill); }
-  /* The page draws its own ground. White is what an unstyled page expects. */
-  iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: #fff; }
+  /* No fill of our own: a page on the dark scheme draws light text, and the engine paints
+     white behind a light page itself (COI-4859). */
+  iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: transparent; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.6; cursor: progress; }
   /* The chip would squeeze the title to a few letters, so on a narrow screen it drops a row. */

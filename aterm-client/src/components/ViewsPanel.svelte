@@ -84,7 +84,7 @@
   .docked .from { margin: 0; font-size: 12px; color: var(--muted); }
   .docked button:not(.icon-button) { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   .docked button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: transparent; }
   .empty { margin: 0; color: var(--muted); font-size: 13px; }
   .retry { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font-size: 12px; }
 </style>
