@@ -58,6 +58,8 @@ type nativeUpdateGate struct {
 	// TTY reports whether a person is present to answer. Split from Stdin so a
 	// test can drive the interactive branch without a pty.
 	TTY bool
+	// Headless is a daemon-spawned seat: a PTY, and no person behind it.
+	Headless bool
 }
 
 func defaultNativeUpdateGate() nativeUpdateGate {
@@ -66,6 +68,8 @@ func defaultNativeUpdateGate() nativeUpdateGate {
 		Apply: brewUpgrade,
 		Stdin: os.Stdin,
 		TTY:   isTerminal(os.Stdin),
+
+		Headless: os.Getenv(atermSessionOriginEnv) == "headless",
 	}
 }
 
@@ -117,6 +121,11 @@ func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpd
 		// drift would recreate the defect this gate exists to catch.
 		fmt.Fprintf(runtime.Stderr, "%s\naos: warning: %s is set, launching on the stale toolchain\n",
 			message, nativeSkipUpdateGateEnv)
+		return nil
+	}
+	if gate.Headless {
+		// Asking would hang the seat and every launch behind the lock (COI-4816).
+		fmt.Fprintf(runtime.Stderr, "%s\naos: warning: headless seat, launching on the stale toolchain\n", message)
 		return nil
 	}
 	if !gate.TTY {

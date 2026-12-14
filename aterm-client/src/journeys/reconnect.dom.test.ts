@@ -77,15 +77,20 @@ it("tests a link that died while the page was away, when it comes back", async (
 
 it("drops a dial that hangs for a fresh one when the page comes back", async () => {
   const before = await attached();
+  const dialled = bed.mock.dialCount();
   bed.mock.dials("hang");
   bed.mock.dropClients();
-  // The redial goes out and is never answered.
-  await advanceUntil(3 * 1000);
+  expect(await advanceUntil(3 * 1000, () => bed.mock.dialCount() > dialled), "no redial went out").toBe(true);
+  const hung = bed.mock.dialCount();
   bed.mock.dials("ok");
+  // A wake leaves a dial that has only just gone out alone.
+  await advanceUntil(2 * 1000);
   visibility("hidden");
   visibility("visible");
-  // Well under the ten seconds a hung dial waits before it gives up by itself.
-  expect(await advanceUntil(4 * 1000, () => attaches() > before), "a dial already out blocked the one the return asked for").toBe(true);
+  // Well under the ten seconds a hung dial waits before it gives up by itself. Only the
+  // dial is timed: the attach after it takes as long as a loaded runner takes.
+  expect(await advanceUntil(4 * 1000, () => bed.mock.dialCount() > hung), "a dial already out blocked the one the return asked for").toBe(true);
+  await until(() => attaches() > before, "the attach on the fresh dial");
 }, 30_000);
 
 it("attaches on its own when a daemon unreachable at load comes up", async () => {

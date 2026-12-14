@@ -149,7 +149,8 @@ func TestAResumedSeatsFirstInputNamesTheLoss(t *testing.T) {
 		asked = []string{old, successor, harness}
 		return "Old shadow /tmp/gone: gone.", nil
 	}
-	script := `printf 'Try "\r\033[2K'; printf 'UP\033[?2004h\n'; cat`
+	// No terminal echo, which cat's copy would otherwise land in the middle of.
+	script := `stty -echo; printf 'Try "\r\033[2K'; printf 'UP\033[?2004h\n'; cat`
 	s, err := d.spawn(frame{
 		Session: "frontend-eng-sprite", Role: "frontend-eng", Identity: "Sprite", Seat: "claude",
 		Argv: []string{"/bin/sh", "-c", script, "_native-shadow", "--session-id", "cd34", "--", "--resume", restartConversation},

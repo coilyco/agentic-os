@@ -83,7 +83,7 @@ func TestAskReachesClientsStampedAndReturnsThePick(t *testing.T) {
 	if settled := nextFrame(t, client, "asked"); settled.AskID != shown.ID || settled.State != "answered" {
 		t.Fatalf("every client should hear it settle: %+v", settled)
 	}
-	reply := <-replies
+	reply := receive(t, replies, "reply")
 	if reply.Type != "answered" || reply.Answer.State != "answered" || strings.Join(reply.Answer.Labels, ",") != "green" {
 		t.Fatalf("the asker should get the pick back: %+v %+v", reply, reply.Answer)
 	}

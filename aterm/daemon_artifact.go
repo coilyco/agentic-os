@@ -48,6 +48,9 @@ type artifactView struct {
 	HTML      string `json:"html"`
 	SeatEnded bool   `json:"seat_ended,omitempty"`
 	StoreRev  int64  `json:"store_rev,omitempty"`
+	// UpdatedAt is when the page was added or last replaced, EndedAt when its seat ended.
+	UpdatedAt string `json:"updated_at,omitempty"`
+	EndedAt   string `json:"ended_at,omitempty"`
 }
 
 // artifactEntry is a view plus who posted it. Owner and Started name one seat
@@ -57,6 +60,9 @@ type artifactEntry struct {
 	Owner   string    `json:"owner"`
 	Started time.Time `json:"started"`
 }
+
+// pageStamp writes a page time as clients read it.
+func pageStamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
 // artifactID reads the id out of an address, or takes the argument as an id.
 func artifactID(ref string) string {
@@ -172,7 +178,7 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 		return err
 	}
 	entry := &artifactEntry{
-		artifactView: artifactView{ID: match[1], Origin: originClaude, URL: message.URL, Title: message.Title, Standing: message.Standing, HTML: source},
+		artifactView: artifactView{ID: match[1], Origin: originClaude, URL: message.URL, Title: message.Title, Standing: message.Standing, HTML: source, UpdatedAt: pageStamp(time.Now())},
 		Owner:        s.name, Started: s.started,
 	}
 	if message.Waiting != nil {
@@ -204,6 +210,7 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 	}
 	d.logf("%s posted an artifact, shown to %d clients", s.name, len(d.apps.watchers))
 	if entry.Waiting && (earlier == nil || !earlier.Waiting) {
+		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
 	return cl.c.write(frame{Type: "artifact_added", ID: message.ID, Session: s.name, ArtifactID: entry.ID, Delivered: len(d.apps.watchers)})
@@ -267,6 +274,7 @@ func (d *daemon) artifactChange(cl *client, message frame) error {
 	d.persistArtifact(entry)
 	d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: id, Waiting: message.Waiting})
 	if entry.Waiting && !wasWaiting {
+		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
 	return cl.c.write(frame{Type: "artifact_waiting", ID: message.ID, ArtifactID: id, Waiting: message.Waiting})
@@ -317,9 +325,9 @@ func (d *daemon) endArtifacts(s *ptySession) {
 			d.dropArtifactLocked(entry)
 			continue
 		}
-		entry.SeatEnded = true
+		entry.SeatEnded, entry.EndedAt = true, pageStamp(time.Now())
 		d.persistArtifact(entry)
-		d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: entry.ID, SeatEnded: &ended})
+		d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: entry.ID, SeatEnded: &ended, EndedAt: entry.EndedAt})
 	}
 }
 
@@ -398,11 +406,19 @@ func (d *daemon) restoreArtifacts() {
 		live := d.sessions[entry.Owner]
 		d.mu.Unlock()
 		owned := live != nil && live.started.Equal(entry.Started)
+		// A page kept by an older daemon has no times, so its file's age stands in.
+		stamped := false
+		if info, err := os.Stat(file); err == nil && entry.UpdatedAt == "" {
+			entry.UpdatedAt, stamped = pageStamp(info.ModTime()), true
+		}
 		switch {
 		case owned:
-			entry.SeatEnded = false
+			entry.SeatEnded, entry.EndedAt = false, ""
 		case entry.Standing:
 			entry.SeatEnded = true
+			if entry.EndedAt == "" {
+				entry.EndedAt, stamped = pageStamp(time.Now()), true
+			}
 		default:
 			_ = os.Remove(file)
 			if hosted {
@@ -417,5 +433,8 @@ func (d *daemon) restoreArtifacts() {
 			d.apps.artifacts = map[string]*artifactEntry{}
 		}
 		d.apps.artifacts[entry.ID] = &entry
+		if stamped {
+			d.persistArtifact(&entry)
+		}
 	}
 }
