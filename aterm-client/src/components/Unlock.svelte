@@ -1,17 +1,21 @@
 <script lang="ts">
-  import { app } from "../lib/app.svelte";
+  import { accountPathNow, app } from "../lib/app.svelte";
   import AccountUnlock from "./AccountUnlock.svelte";
   import DeviceKeyUnlock from "./DeviceKeyUnlock.svelte";
   import PasskeyUnlock from "./PasskeyUnlock.svelte";
 
-  // The app unlocks with the phone's key, and the hosted page with a passkey. Neither offers the other's.
+  // The account leads where it can open this machine. The app's own key and the page's passkey follow.
   let { always = false }: { always?: boolean } = $props();
+  const fallback = $derived(accountPathNow().kind === "reopen");
 </script>
 
 {#if app.brokered}
   <AccountUnlock />
-{:else if app.deviceKeyAvailable}
-  <DeviceKeyUnlock {always} />
 {:else}
-  <PasskeyUnlock {always} />
+  <AccountUnlock />
+  {#if app.deviceKeyAvailable}
+    <DeviceKeyUnlock {always} {fallback} />
+  {:else}
+    <PasskeyUnlock {always} {fallback} />
+  {/if}
 {/if}

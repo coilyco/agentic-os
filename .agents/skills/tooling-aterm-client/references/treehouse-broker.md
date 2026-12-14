@@ -38,6 +38,7 @@ The page side is in `aterm-client/` (COI-3392), replayed from coilyco/treehouse-
 * **Unlock** - `session` first, then the passkey method only on a 403 `forbidden`. The passkey method cannot run in an app, whose origin is outside the RP ID.
 * **The session** is held in memory, and an app also [keeps it](kept-session.md) across launches. A sign-in that accounts ends sends the page back to the card.
 * **Sign in from an app or the web** - the system-browser hop, in [system-browser.md](system-browser.md).
+* **From a locked direct connection** (COI-4762) - the daemon offers the account unlock on brokered channels only, so **Unlock with your account** signs in if needed and reopens the machine of the same name through the broker, keeping the seat and drafts. Two machines of one name, or none, leave the code path. Jev picked this over a daemon change that offers the unlock on direct connections (p=0.99). A brokered channel takes no push or resume frames.
 * **Not replayed here** - `accounts.test.ts`, `broker.test.ts` and `handoff.test.ts` hold the client to the contract schemas in treehouse-servers, so they run there, and so does the testbed against the real accounts and broker (`just testbed`). The cutover (COI-2924) brings them back.
 
 ## Not built yet

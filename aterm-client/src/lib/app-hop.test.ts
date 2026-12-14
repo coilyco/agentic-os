@@ -338,3 +338,50 @@ describe("the app with a stored sign-in (COI-4667)", () => {
     expect(app.accounts).toMatchObject({ status: "signed-in", restored: true, error: "that sign-in code is not valid" });
   });
 });
+
+describe("Unlock with your account, from a locked direct connection (COI-4762)", () => {
+  async function locked(mod: Awaited<ReturnType<typeof boot>>) {
+    const direct = { id: "found:kai-server", label: "kai-server", address: "kai-server.example.ts.net:1", kind: "daemon" as const, status: { kind: "online" as const, sessionCount: 1 } };
+    mod.app.hosts = [direct, ...mod.app.hosts];
+    Object.assign(mod.app, { attachedHostId: direct.id, selectedSession: "frontend-eng-imp", drafts: { "frontend-eng-imp": "half a reply" }, typing: { allowed: false, reason: "passkey_required" } });
+    expect(mod.accountPathNow()).toMatchObject({ kind: "reopen", name: "kai-server" });
+    return mod;
+  }
+  const finish = async (mod: Awaited<ReturnType<typeof boot>>) => {
+    const state = new URL(script.opened.at(-1)!).searchParams.get("state");
+    script.returned!(`dev.coilyco.treehouse:/signin?code=${"D".repeat(43)}&state=${state}`);
+    await vi.advanceTimersByTimeAsync(0);
+    return mod;
+  };
+
+  it("signs in, then reopens the machine through the account with the seat and draft kept", async () => {
+    script.inApp = true;
+    const mod = await locked(await boot());
+    await mod.unlockThroughAccount();
+    expect(script.opened).toHaveLength(1);
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("broker:dmn_01HZX3KA4B8N");
+    expect(mod.app).toMatchObject({ selectedSession: "frontend-eng-imp", drafts: { "frontend-eng-imp": "half a reply" } });
+    expect(stored.has("treehouse.unlock-through.v1")).toBe(false);
+  });
+
+  it("asks a stored sign-in for the passkey first, and moves only once it is given", async () => {
+    Object.assign(script, { inApp: true, kept: true });
+    const mod = await locked(await boot());
+    await mod.unlockThroughAccount();
+    await mod.refreshMachines();
+    expect(mod.app.attachedHostId).toBe("found:kai-server");
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("broker:dmn_01HZX3KA4B8N");
+  });
+
+  it("stays where it is when the person gives up, then and at the next sign-in", async () => {
+    script.inApp = true;
+    const mod = await locked(await boot());
+    await mod.unlockThroughAccount();
+    mod.cancelSignIn();
+    await mod.signInThroughBrowser();
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("found:kai-server");
+  });
+});

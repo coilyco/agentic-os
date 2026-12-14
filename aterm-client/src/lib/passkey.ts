@@ -3,7 +3,7 @@
 import { deviceWords } from "./device-words";
 
 /** The daemon spends an enrollment code when it begins, so a later failure loses it. */
-export const CODE_SPENT = "That code is used up. Run `aterm passkey enroll` again for a new one.";
+export const CODE_SPENT = "That code is used up. Run `treehouse passkey enroll` again for a new one.";
 
 /** A failure already in words for the person, from the browser or the options. */
 export class PasskeyError extends Error {}

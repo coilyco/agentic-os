@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addHost, app, checkHost, overviewShown, placeNow, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
+  import { addHost, app, checkHost, overviewShown, noticePlace, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
   import AccountPanel from "../components/AccountPanel.svelte";
   import HostedPagesList from "../components/HostedPagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
@@ -138,7 +138,7 @@
   {#if host?.id === app.attachedHostId}
     <!-- The passkey section is here whatever the lock says, so enrollment never depends on a lock that failed to show. -->
     {#if !app.typing.allowed}
-      <p class="lede" role="status"><strong>Read only.</strong> {typingNotice(app.typing, placeNow())}</p>
+      <p class="lede" role="status"><strong>Read only.</strong> {typingNotice(app.typing, noticePlace())}</p>
     {:else if (CAN_PASSKEY && app.passkeyAvailable) || app.deviceKeyAvailable || app.brokered}
       <p class="lede" role="status">Typing is on for this device.</p>
     {/if}

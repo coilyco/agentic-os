@@ -1,6 +1,6 @@
 <script lang="ts">
   import Creature from "../components/Creature.svelte";
-  import { app, failedLaunchOf, placeNow, reconnecting, openByPerson, startAnywhere } from "../lib/app.svelte";
+  import { app, failedLaunchOf, noticePlace, reconnecting, openByPerson, startAnywhere } from "../lib/app.svelte";
   import type { Role } from "../lib/roster";
   import { sessionCode } from "../lib/sessions";
   import Unlock from "../components/Unlock.svelte";
@@ -56,11 +56,11 @@
         </button>
       {/each}
     </div>
-    <p class="launch-state" data-state={launch?.state ?? "idle"} role="status">{app.typing.allowed ? (place ? "" : (launch?.text ?? "")) : `Read only. ${typingNotice(app.typing, placeNow())}`}</p>
+    <p class="launch-state" data-state={launch?.state ?? "idle"} role="status">{app.typing.allowed ? (place ? "" : (launch?.text ?? "")) : `Read only. ${typingNotice(app.typing, noticePlace())}`}</p>
     <Unlock />
   {:else if app.connection}
     <p class="howto">Not running. Launching from this window is not wired to the daemon yet, so start it on the host:</p>
-    <pre class="mono">aterm {role.slug}</pre>
+    <pre class="mono">treehouse {role.slug}</pre>
   {/if}
 </section>
 

@@ -9,7 +9,8 @@
   import { deviceWords } from "../lib/device-words";
 
   // `always` is the host page, where enrollment stays reachable when nothing is locked.
-  let { always = false }: { always?: boolean } = $props();
+  // `fallback` is under the account's button, so nothing here leads or opens itself.
+  let { always = false, fallback = false }: { always?: boolean; fallback?: boolean } = $props();
 
   const channel = $derived(app.connection?.deviceKey);
   const hostName = $derived(app.hosts.find((host) => host.id === app.attachedHostId)?.label ?? "the host");
@@ -63,19 +64,15 @@
       <p class="steps" role="status">{resumeNotice(app.resume)}</p>
     {/if}
     {#if offer.unlock && app.resume !== "resuming"}
-      <button class="button primary" type="button" disabled={busy} onclick={() => run(() => channel!.assert())}>
+      <button class="button" class:primary={!fallback} type="button" disabled={busy} onclick={() => run(() => channel!.assert())}>
         {busy ? `Waiting for ${words.waiting}` : `Unlock with ${words.biometric}`}
       </button>
       <p class="hint">{words.asks}</p>
     {/if}
     {#if offer.enroll}
-      <details open={offer.enrollOpen}>
-        <summary>{offer.unlock ? "No key yet? Set one up with a code" : "Set up a key with a code"}</summary>
-        <ol class="steps">
-          <li>On {hostName}, open a terminal that no agent session started.</li>
-          <li>Run <code>aterm passkey enroll</code>.</li>
-          <li>Enter the code it prints.</li>
-        </ol>
+      <details open={!fallback && offer.enrollOpen}>
+        <summary>{fallback ? "Set up a key with a code instead" : offer.unlock ? "No key yet? Set one up with a code" : "Set up a key with a code"}</summary>
+        <p class="steps">Enter a code from <code>treehouse passkey enroll</code> for {hostName}.</p>
         <form class="row" onsubmit={enroll}>
           <EnrollCodeField id="key-code" bind:value={code} disabled={busy} />
           <button class="button primary" type="submit" disabled={busy || !enrollCodeComplete(code)}>{busy ? `Waiting for your ${words.device}` : "Set up key"}</button>
@@ -91,7 +88,6 @@
 <style>
   .unlock { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 12px; }
   .steps { margin: 0; color: var(--text-soft); }
-  ol.steps { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
   code { font-family: var(--font-mono); font-size: 0.92em; color: var(--text); }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   details { align-self: stretch; }

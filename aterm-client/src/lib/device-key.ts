@@ -113,7 +113,7 @@ export function deviceKeyFailure(error: unknown, words: DeviceWords = deviceWord
 }
 
 /** The failure after the daemon spent a code, so the person knows to ask for another. */
-export const KEY_CODE_SPENT = "That code is used up. Run `aterm passkey enroll` again for a new one.";
+export const KEY_CODE_SPENT = "That code is used up. Run `treehouse passkey enroll` again for a new one.";
 
 async function call(invoke: Invoke, command: string, args?: Record<string, unknown>): Promise<unknown> {
   try {
