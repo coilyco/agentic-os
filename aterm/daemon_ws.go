@@ -92,6 +92,10 @@ func (d *daemon) handler(policy accessPolicy) http.Handler {
 			serveReach(w, r, policy)
 			return
 		}
+		if r.URL.Path == widgetsPath {
+			d.serveWidgets(w, r)
+			return
+		}
 		if r.URL.Path == meshPath {
 			d.acceptMesh(w, r, policy)
 			return
