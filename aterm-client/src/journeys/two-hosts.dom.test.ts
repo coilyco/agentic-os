@@ -29,6 +29,9 @@ it("keeps each host's own count on its row, whichever host is selected", async (
   localStorage.setItem("aterm.hosts.v1", JSON.stringify([{ label: "server", address: server.address }]));
   await bed.load();
   fireEvent.click(await bed.host());
+  // The hosts are in Start a seat, which shuts once a host is open.
+  await until(() => document.querySelector('[id^="tab-session-"]'), "this Mac's seats");
+  await bed.unfold();
   await reads("server", 1);
   // The probe's count shows first, then the attached host's own list replaces it.
   await pause(500);

@@ -29,7 +29,7 @@ const SESSIONS = [
 const overview = async (options: Parameters<typeof startBed>[0]) => {
   bed = await startBed(options);
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 };
 const card = (identity: string) =>

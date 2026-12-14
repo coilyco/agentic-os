@@ -39,7 +39,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   bed = await startBed({ device, sessions: ROSTER });
   localStorage.setItem("aterm.pins.v1", JSON.stringify({ pinned: ["eng-platform-pbsy0001", "eng-platform-pask0001"], unpinned: [] }));
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const overview = await screen.findByRole("region", { name: "Seats" });
   const headings = () => within(overview).queryAllByRole("heading", { level: 2 }).map((each) => each.textContent ?? "");
   await until(() => /^Pinned/.test(headings()[0] ?? ""), "Pinned to lead");
