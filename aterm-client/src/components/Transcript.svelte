@@ -446,7 +446,7 @@
 
 {#snippet when(row: Row)}
   {#if row.at !== undefined}
-    <When at={row.at} sentAt={row.kind === "peer" ? row.sentAt : undefined} late={row.kind === "peer" && row.late} tap stop={row.key === timed} />
+    <When at={row.at} sentAt={"sentAt" in row ? row.sentAt : undefined} late={"late" in row && row.late} tap stop={row.key === timed} />
   {/if}
 {/snippet}
 
