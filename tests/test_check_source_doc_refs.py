@@ -146,3 +146,33 @@ def test_a_dead_guide_reference_fails(monkeypatch, tmp_path: Path, capsys) -> No
 
     assert _run(monkeypatch, repo) == 1
     assert "guides/missing.md" in capsys.readouterr().err
+
+
+def test_line_citation_of_a_repo_file_needs_a_commit(
+    monkeypatch, tmp_path: Path, capsys
+) -> None:
+    repo = _repo(tmp_path)
+    _write(repo, "cmd/daemon.go", "package main\n")
+    _write(repo, "docs/design.md", "* `daemon.go:604` resolves the token.\n")
+    _write(repo, "cmd/tool.py", "# Mirrors cmd/daemon.go:12.\n")
+    _git(repo, "add", "-A")
+
+    assert _run(monkeypatch, repo) == 1
+    err = capsys.readouterr().err
+    assert "docs/design.md:1: line citation daemon.go:604" in err
+    assert "cmd/tool.py:1: line citation cmd/daemon.go:12" in err
+
+
+def test_line_citations_that_pass(monkeypatch, tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _write(repo, "cmd/daemon.go", "package main\n")
+    _write(
+        repo,
+        "docs/design.md",
+        "* `daemon.go:604` at `acc46357` resolves the token.\n"
+        "* Upstream `vendor/server.go:9` and `other-repo:cmd/daemon.go:9`.\n"
+        "```text\ncmd/daemon.go:45:1: unused variable\n```\n",
+    )
+    _git(repo, "add", "-A")
+
+    assert _run(monkeypatch, repo) == 0

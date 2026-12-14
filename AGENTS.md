@@ -183,6 +183,8 @@ Prefer the thing over any description of it - code over the issue describing it,
 
 Before delivering, check every consequential claim against a source you opened, and name it. Group the claims that have none, say once in plain words that they are unconfirmed ("I haven't confirmed these"), and name what would settle them. No per-line tag: the word "inference" is fine now and then, never stamped on consecutive lines. Editing counts too - read a convention or schema before planning against it, and confirm before the first edit what you have read; the **first** instance of a pattern needs the most grounding, not the smallest scope.
 
+**Quoted source carries its ref.** A quote going into a record, review, plan or page names the commit it was read at, the path and the symbol, and a line number is a courtesy that may rot. Fetch first, and when the checkout is behind, read at the remote ref (`git show origin/main:<path>`).
+
 Acquisition is bounded to sources that would change a specific pending claim, cost scaling with stakes. Role doctrine may narrow this further and the narrower boundary wins. This grants no permission, credential, network access, or mutation right, and leaves every live-operations, sending, publishing, or destructive-action boundary exactly where it stands.
 
 ### Command delivery

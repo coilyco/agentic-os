@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate documentation paths mentioned from source comments."""
+"""Validate documentation paths and line citations in comments and markdown."""
 from __future__ import annotations
 
 import argparse
@@ -81,6 +81,16 @@ DOC_REF_RE = re.compile(
     rf"(?P<anchor>#[A-Za-z0-9_.-]+)?(?![\w/-])"
 )
 
+# A line number moves as the repo does, so citing a file of this repo by line
+# names the commit it was read at (COI-1545). `repo:path` cites another repo.
+CITED_EXTS = "|".join(
+    sorted(ext[1:] for ext in {*LINE_COMMENT_PREFIXES, *BLOCK_COMMENT_EXTS, ".md", ".svelte"})
+)
+LINE_CITE_RE = re.compile(
+    rf"(?<![\w./:-])(?P<path>[\w.][\w./-]*\.(?:{CITED_EXTS})):(?P<line>\d+)"
+)
+COMMIT_RE = re.compile(r"(?<![\w-])(?=[0-9a-f]*\d)[0-9a-f]{7,40}(?![\w-])")
+
 
 def _git(args: list[str]) -> str:
     try:
@@ -106,6 +116,10 @@ def _should_skip(rel: Path, excludes: list[str]) -> bool:
     return not is_repo_content(rel, REPO_ROOT) or is_excluded(rel, excludes)
 
 
+def _is_scanned(rel: Path) -> bool:
+    return rel.suffix == ".md" or _is_source_file(rel)
+
+
 def _is_source_file(rel: Path) -> bool:
     if rel.suffix in LINE_COMMENT_PREFIXES or rel.suffix in BLOCK_COMMENT_EXTS:
         return True
@@ -120,7 +134,7 @@ def iter_source_files(roots: list[Path]) -> list[Path]:
         rel = _rel_or_none(path)
         if rel is None or not path.is_file():
             return
-        if _should_skip(rel, excludes) or not _is_source_file(rel):
+        if _should_skip(rel, excludes) or not _is_scanned(rel):
             return
         out.append(rel)
 
@@ -149,7 +163,7 @@ def tracked_source_files(paths: list[str]) -> list[Path]:
         if not entry:
             continue
         rel = Path(entry)
-        if _should_skip(rel, excludes) or not _is_source_file(rel):
+        if _should_skip(rel, excludes) or not _is_scanned(rel):
             continue
         if (REPO_ROOT / rel).is_file():
             out.append(rel)
@@ -197,13 +211,47 @@ def _format_target(path: Path) -> str:
     return rel.as_posix() if rel is not None else str(path)
 
 
-def check_file(rel: Path) -> list[str]:
+def _prose_lines(text: str):
+    """Yield the numbered markdown lines that sit outside fenced blocks."""
+    fence = ""
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        opener = re.match(r"\s*(`{3,}|~{3,})", line)
+        if fence:
+            if opener and opener[1].startswith(fence):
+                fence = ""
+        elif opener:
+            fence = opener[1]
+        else:
+            yield line_no, line
+
+
+def _bare_citations(rel: Path, line_no: int, text: str, tracked: set[str]) -> list[str]:
+    if COMMIT_RE.search(text):
+        return []
+    violations: list[str] = []
+    for match in LINE_CITE_RE.finditer(text):
+        cited = re.sub(r"^(?:\.{1,2}/)+", "", match.group("path"))
+        if cited in tracked or any(name.endswith(f"/{cited}") for name in tracked):
+            violations.append(
+                f"{rel.as_posix()}:{line_no}: line citation {match.group(0)} names no commit. "
+                "Name the symbol, or add the commit it was read at"
+            )
+    return violations
+
+
+def check_file(rel: Path, tracked: set[str]) -> list[str]:
     path = REPO_ROOT / rel
     violations: list[str] = []
-    for line_no, line in enumerate(path.read_text(errors="replace").splitlines(), start=1):
+    text = path.read_text(errors="replace")
+    if path.suffix == ".md":
+        for line_no, line in _prose_lines(text):
+            violations.extend(_bare_citations(rel, line_no, line, tracked))
+        return violations
+    for line_no, line in enumerate(text.splitlines(), start=1):
         comment = _comment_text(line, path.suffix, path.name)
         if comment is None:
             continue
+        violations.extend(_bare_citations(rel, line_no, comment, tracked))
         for match in DOC_REF_RE.finditer(comment):
             ref = match.group("path")
             candidates = _candidate_paths(rel, ref)
@@ -231,18 +279,19 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="check-source-doc-refs",
-        description="Find dead documentation paths referenced from source comments.",
+        description="Find dead documentation paths and line citations with no commit.",
     )
     parser.add_argument(
         "paths",
         nargs="*",
-        help="Optional source files or directories to scan. Defaults to tracked files.",
+        help="Optional source or markdown files or directories. Defaults to tracked files.",
     )
     ns = parser.parse_args(argv[1:])
 
     violations: list[str] = []
+    tracked = set(filter(None, _git(["ls-files", "-z"]).split("\0")))
     for rel in tracked_source_files(ns.paths):
-        violations.extend(check_file(rel))
+        violations.extend(check_file(rel, tracked))
 
     if not violations:
         print("source-doc-refs check: OK")

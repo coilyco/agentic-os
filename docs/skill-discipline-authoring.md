@@ -91,8 +91,8 @@ repo root is a hard violation rather than a skip, while an internal `../` link
 is existence-checked like any other. External URLs, anchors, and placeholders
 are skipped, and directory skipping mirrors `documentation-layout`.
 
-**source-doc-refs** validates documentation paths in tracked source comments,
-including both skill entrypoint forms, root pointers, and bare basenames.
+**source-doc-refs** validates documentation paths in source comments (skill entrypoints, root pointers, bare basenames).
+It fails a `path:line` citing a tracked file with no commit on the line, in comments or markdown outside fences.
 
 **catalog-trifecta** enforces the entrypoint set of `README.md`, `AGENTS.md`,
 and `docs/FEATURES.md`, each carrying `## See also` and linking the others.
