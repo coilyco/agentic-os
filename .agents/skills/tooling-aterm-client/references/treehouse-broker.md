@@ -6,6 +6,8 @@ The daemon can dial the Treehouse broker and serve each client the broker attach
 
 `treehouse daemon --treehouse-broker <wss address> --treehouse-accounts <https address> --treehouse-dir <dir>`, or `ATERM_TREEHOUSE_BROKER`, `ATERM_TREEHOUSE_ACCOUNTS`, `ATERM_TREEHOUSE_DIR`. The directory holds `daemon.key` (P-256 PEM, mode 0600, refused otherwise) and `daemon.cert` (the accounts-signed certificate). A missing or invalid piece logs why and leaves the brokered path off. The accounts address is the issuer every token must name.
 
+A daemon started inside a seat on a socket other than the host's reads no broker, directory or provisioning secret from the environment, so a test daemon cannot take this host's link. Flags still work (COI-4851).
+
 ## How a channel unlocks
 
 * **Open** - the broker sends `chan.open` for the daemon's owner account. A channel for another account is turned away, and at most 8 are open.

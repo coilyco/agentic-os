@@ -156,11 +156,11 @@ func (d *daemon) withDaemonSocket(environ []string) []string {
 	}
 	kept := make([]string, 0, len(environ)+1)
 	for _, entry := range environ {
-		if key, _, _ := strings.Cut(entry, "="); key != daemonSocketEnv {
+		if key, _, _ := strings.Cut(entry, "="); key != daemonSocketEnv && key != daemonHostSocketEnv {
 			kept = append(kept, entry)
 		}
 	}
-	return append(kept, daemonSocketEnv+"="+d.socket)
+	return append(kept, daemonSocketEnv+"="+d.socket, daemonHostSocketEnv+"="+d.socket)
 }
 
 // withOpenShims sets BROWSER and leads PATH with the shims, so a seat's page-opening
