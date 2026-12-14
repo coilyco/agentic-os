@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -134,22 +135,67 @@ func checkoutWork(ctx context.Context, repo string) string {
 // defaultRefs are where a merged branch's content lands, the first one present used.
 var defaultRefs = []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/github/main", "refs/remotes/origin/master"}
 
-// landed says every file HEAD changed since it left the default branch already reads
-// the same there, as after a squash merge. No net change, or no default branch, is not.
+// landedTries bounds the merges, so a branch that never landed cannot stall a close.
+const landedTries = 3
+
+// landed says main holds all HEAD changed, now or in an earlier commit (COI-4824), as
+// aos-cli's native_branch_landed.go asks. No net change, or no default branch, is not.
 func landed(ctx context.Context, repo string) bool {
 	for _, ref := range defaultRefs {
 		if gitOutput(ctx, repo, "rev-parse", "--verify", "--quiet", ref) == "" {
 			continue
 		}
 		base := gitOutput(ctx, repo, "merge-base", "HEAD", ref)
-		files := gitOutput(ctx, repo, "diff", "--name-only", base, "HEAD")
+		files := gitOutput(ctx, repo, "diff", "--name-only", "--no-renames", base, "HEAD")
 		if base == "" || files == "" {
 			return false
 		}
-		args := append([]string{"diff", "--quiet", ref, "HEAD", "--"}, strings.Split(files, "\n")...)
-		return exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...).Run() == nil
+		if addsNothing(ctx, repo, ref) {
+			return true
+		}
+		for index, commit := range touching(ctx, repo, base+".."+ref, strings.Split(files, "\n")) {
+			if index == landedTries {
+				break
+			}
+			if addsNothing(ctx, repo, commit) {
+				return true
+			}
+		}
+		return false
 	}
 	return false
+}
+
+// addsNothing says a merge of HEAD into commit keeps its tree. A conflict does not.
+func addsNothing(ctx context.Context, repo, commit string) bool {
+	tree := gitOutput(ctx, repo, "rev-parse", commit+"^{tree}")
+	merged, _, _ := strings.Cut(gitOutput(ctx, repo, "merge-tree", "--write-tree", commit, "HEAD"), "\n")
+	return tree != "" && merged == tree
+}
+
+// touching lists span's commits that changed any of files, most first, then
+// oldest, which puts a squash of the branch at the front.
+func touching(ctx context.Context, repo, span string, files []string) []string {
+	wanted := map[string]bool{}
+	for _, file := range files {
+		wanted[file] = true
+	}
+	history := gitOutput(ctx, repo, "log", "--first-parent", "--reverse", "--no-renames", "--name-only", "--format=%x00%H", span)
+	var commits []string
+	count := map[string]int{}
+	for _, entry := range strings.Split(history, "\x00") {
+		lines := strings.Split(strings.TrimSpace(entry), "\n")
+		for _, path := range lines[1:] {
+			if wanted[path] {
+				count[lines[0]]++
+			}
+		}
+		if count[lines[0]] > 0 {
+			commits = append(commits, lines[0])
+		}
+	}
+	slices.SortStableFunc(commits, func(a, b string) int { return count[b] - count[a] })
+	return commits
 }
 
 func gitOutput(ctx context.Context, repo string, args ...string) string {
