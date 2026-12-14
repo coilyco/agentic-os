@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -188,6 +189,22 @@ func (d *daemon) replayWidgets(c *conn) error {
 	defer d.widgets.push.Unlock()
 	views := d.widgetViews(nil)
 	return c.write(frame{Type: "widgets", Widgets: &views})
+}
+
+const widgetsPath = "/widgets"
+
+// serveWidgets is the `widgets` frame for a device with no session socket, such as a
+// phone's background refresh. No CORS header, so no other site's page reads it.
+func (d *daemon) serveWidgets(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	views := d.widgetViews(nil)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(frame{Type: "widgets", Widgets: &views})
 }
 
 // endWidgets tells clients that an ending seat's widgets have no owner now.

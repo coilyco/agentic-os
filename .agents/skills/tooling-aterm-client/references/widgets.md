@@ -53,6 +53,7 @@ To see every tile state without a daemon, run the dev server with `?widgets=fixt
 `widgets.json` sits beside `pins.json`, at most 16 a host, and a widget outlives its seat.
 
 * **Seat verbs** - `treehouse widget save|data|list|remove`, or MCP `save_widget`, `set_widget_data`, `list_widgets`, `remove_widget`.
+* **GET /widgets** answers the `widgets` frame as JSON, for a device with no socket. Every listener admits it as it admits the socket, with no unlock and no CORS header.
 * **Ownership** - the seat that last wrote it, while live. After that any seat may, and the writer takes it over.
 * **Frames** - welcome feature `widgets`. `widgets` follows a `subscribe` to `sessions`, empty included, and every change. A client sends `widget_remove` with `id` and `widget_id`, under the typing guard.
 * **Caps** - definition 8 KiB, data one JSON object of 64 KiB, 200 characters a string. A live session token in either is refused.
