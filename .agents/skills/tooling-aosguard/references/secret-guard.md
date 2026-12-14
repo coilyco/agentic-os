@@ -23,6 +23,15 @@ transcript (COI-4854, COI-4855). Two pieces guard the shell tool:
 * **`env | cut -d= -f1` is refused too**, on purpose. `cut` passes a line with no
   `=` through whole, so a multi-line value's later lines would print.
 
+## A parameter the command fetches
+
+The value of an SSM parameter is in no variable and may have no token shape.
+
+* **`ssm get-parameter*`** - the `Value` field is masked, in JSON and text output.
+* **With `--with-decryption`** - every output line of the call is masked, since a
+  `--query` prints the bare value. AWS error lines and the exit status remain.
+  Fetch and use the value in one call, and read the result in a later one.
+
 ## The shell
 
 Claude replaces a tool's output only after success, and goose has no hook that
@@ -36,15 +45,18 @@ replaces it at all (COI-4860). So both run shell calls through this script:
 
 ## What it does not stop
 
-* **Codex seats**, and **goose seats outside the pod**, where nothing sets
-  `GOOSE_SHELL`.
+Accepted by prod-director on 2026-12-14 (COI-4860). The backstop is doctrine:
+**never echo a decrypted value.**
+
+* **Codex seats**, parked until one is planned (COI-4893).
+* **A value the command fetches itself** with no token shape, other than the SSM
+  calls above: a file read, another secret store, `boto3`, or a fetch inside a script.
 * **Tools other than the shell**, such as a file read of a token file.
-* **A value the command fetches itself**, from a file or SSM, unless it has one of
-  those shapes.
 * **Changed values** - encoded, split or reversed output matches nothing.
 * **Telemetry** of a successful call, which Claude's docs say captures output
   before the hook runs.
 
+**Goose outside the pod** is redacted only where `GOOSE_SHELL` is set.
 This stops an accident, not a seat that means to print a secret. It fails open.
 
 ## Rollout
