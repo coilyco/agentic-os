@@ -515,11 +515,11 @@ export interface HostConnection {
   readonly feedback?: FeedbackChannel;
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
-  /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   /** The host reads each seat's mode, model and effort (COI-4108). */
   readonly readsHarness?: boolean;
   /** Present when the host keeps seat timers. Rejects in the host's words. */
   readonly cancelTimer?: (timerId: string) => Promise<void>;
+  /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
