@@ -140,7 +140,7 @@ func TestIdleZeroNeverExits(t *testing.T) {
 	}()
 	t.Cleanup(func() {
 		close(stop)
-		<-stopped
+		receive(t, stopped, "stop")
 	})
 	time.Sleep(2500 * time.Millisecond)
 	raw, err := net.Dial("unix", socket)

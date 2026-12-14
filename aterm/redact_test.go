@@ -41,7 +41,8 @@ func TestMeshReadsAStatusOnTheOtherHostRedacted(t *testing.T) {
 	if err := manager.c.write(frame{Type: "input", Session: "prod-manager-cozy", Data: []byte("planted " + fakeLinear + " here\r")}); err != nil {
 		t.Fatal(err)
 	}
-	manager.until("here")
+	// cat's copy, not the terminal's echo, which redaction takes whole after TOKEN=.
+	manager.until("here\r\nplanted " + fakeLinear + " here")
 
 	status := func(host *meshHost, target string) (string, error) {
 		reply, err := host.client(t).c.request(frame{Type: "status", ID: randomID(4), Token: directorToken, Target: target, Lines: 40})
