@@ -210,8 +210,14 @@ func newDaemonCommand() *cli.Command {
 			&cli.Int64Flag{
 				Name:    "image-budget",
 				Value:   defaultImageBudget,
-				Usage:   fmt.Sprintf("bytes of uploaded images one seat keeps, the oldest removed to make room, at least %d", minImageBudget),
+				Usage:   fmt.Sprintf("bytes of uploads one seat keeps, the oldest removed to make room, at least %d", minImageBudget),
 				Sources: cli.EnvVars(imageBudgetEnv),
+			},
+			&cli.Int64Flag{
+				Name:    "file-max-bytes",
+				Value:   defaultFileMax,
+				Usage:   "bytes one uploaded file holds, never more than --image-budget",
+				Sources: cli.EnvVars(fileMaxEnv),
 			},
 			&cli.StringFlag{
 				Name:    "pty-size",
@@ -237,6 +243,9 @@ func newDaemonCommand() *cli.Command {
 			}
 			if cmd.Int64("image-budget") < minImageBudget {
 				return withExit(exitUsage, fmt.Errorf("--image-budget is a count of bytes, at least %d", minImageBudget))
+			}
+			if cmd.Int64("file-max-bytes") < 1 {
+				return withExit(exitUsage, fmt.Errorf("--file-max-bytes is a count of bytes, at least 1"))
 			}
 			ptySize, err := parseSizePolicy(cmd.String("pty-size"))
 			if err != nil {
@@ -287,6 +296,7 @@ func newDaemonCommand() *cli.Command {
 				SeatEnv:            cmd.StringSlice("seat-env"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
+				FileMax:            cmd.Int64("file-max-bytes"),
 				PtySize:            ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
