@@ -93,6 +93,8 @@ export const app = $state({
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
+  // The link is down, even while the banner holds back saying so (COI-4828).
+  linkDown: false,
   link: { state: "live" } as Link,
   /** A returning daemon is a newer build than this page, so a reload brings it. */
   newerBuild: false,
@@ -709,6 +711,7 @@ function resetAttached(): void {
   app.connection?.close();
   clearTimeout(restoredTimer);
   app.link = { state: "live" };
+  app.linkDown = false;
   app.newerBuild = false;
   app.brokered = false;
   app.typing = TYPING_OPEN;
@@ -917,6 +920,7 @@ function attach(host: Host, connection: HostConnection): void {
       else if (event.state === "starting" || launching?.role !== event.role) launching = beginLaunch(event.role, app.sessions, Date.now());
     }
     else if (event.type === "reconnecting") {
+      app.linkDown = true;
       const link: Link = { state: "reconnecting", attempt: event.attempt, retryAt: event.retryAt };
       if (quiet) quiet.held = link;
       else if (app.link.state === "live" || app.link.state === "restored") {
@@ -929,6 +933,7 @@ function attach(host: Host, connection: HostConnection): void {
       else app.link = { state: "resting" };
     }
     else if (event.type === "reconnected") {
+      app.linkDown = false;
       app.resume = null;
       // The new connection re-sends pending asks. The old ones belong to a dead daemon.
       app.asks = {};

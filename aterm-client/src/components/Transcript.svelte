@@ -141,7 +141,7 @@
       sent.paths,
     );
   }
-  const canRetry = $derived(app.typing.allowed && !reconnecting());
+  const canRetry = $derived(app.typing.allowed && !reconnecting() && !app.linkDown);
 
   // What the person sees, from its start to its end, for the daemon log (COI-3996).
   const hostAddress = () => app.hosts.find((one) => one.id === app.attachedHostId)?.address;
