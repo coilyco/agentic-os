@@ -346,7 +346,7 @@ func TestTCPPeerPIDsNamesThisProcessForItsOwnSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	server := <-accepted
+	server := receive(t, accepted, "accepted socket")
 	defer server.Close()
 	pids, err := tcpPeerPIDs(server.RemoteAddr(), server.LocalAddr())
 	if err != nil {

@@ -380,7 +380,7 @@ func TestServeTailnetWhenUpBindsAgainWhenHandshakesFail(t *testing.T) {
 		t.Fatalf("a healthy listener was rebound, %d binds", binds.Load())
 	}
 	close(done)
-	<-finished
+	receive(t, finished, "listener stop")
 }
 
 func TestServeTailnetWhenUpBindsAgainWhenServeEnds(t *testing.T) {
@@ -407,7 +407,7 @@ func TestServeTailnetWhenUpBindsAgainWhenServeEnds(t *testing.T) {
 		t.Fatalf("a Serve that returned was not replaced, %d binds", binds.Load())
 	}
 	close(done)
-	<-finished
+	receive(t, finished, "listener stop")
 }
 
 // tailnetTestCert is a self-signed certificate for the fake tailnet name, so a

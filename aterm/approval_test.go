@@ -243,5 +243,5 @@ func TestSubscribedClientsHearAnApprovalOpenAndSettle(t *testing.T) {
 	if settled := nextFrame(t, watcher, "approvals"); len(settled.Approvals) != 0 {
 		t.Fatalf("a settled approval should leave an empty list: %+v", settled.Approvals)
 	}
-	<-minted
+	receive(t, minted, "minted approval")
 }
