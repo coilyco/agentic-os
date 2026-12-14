@@ -74,7 +74,7 @@ Keychain paths are macOS only; Linux keeps the login in the file.
 Back to [features-agents.md](features-agents.md).
 
 The fleet guardrails that live in `~/.claude/settings.json`. Both are authored
-here and converged by the `claude-hooks` ansible role in `infrastructure`, per
+here and converged by `infrastructure`'s `claude-hooks` role (`treehouse-linux` on seat hosts), per
 the authoring-vs-rollout rule in [AGENTS.md](../AGENTS.md).
 
 ## Fleet permission rules
