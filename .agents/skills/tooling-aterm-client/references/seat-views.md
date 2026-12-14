@@ -35,7 +35,7 @@ A seat opens on the transcript this device last read, then catches up. The measu
 
 ## Refs under a message (COI-4509)
 
-A prompt, a reply and a peer message list the refs they name under their words, three rows and an "N more" button. A row shows the ref, the title, then status and assignee, and opens its address. Without an answer it says why: looking, locked, not found, no access, or no answer. The patterns and answers come from `LinkChannel` (`link-refs.ts`), which **no host provides yet** (COI-4760 is the daemon half), so nothing shows today. An answer is shared across messages and asked again after a minute. Answers with one `source` and `key` share a row, a ref inside a longer one is dropped, and only an `https` address opens. The raw screen has no rows.
+A prompt, a reply and a peer message list the refs they name under their words, three rows and an "N more" button. A row shows the ref, the title, then status and assignee, and opens its address. Without an answer it says why: looking, locked, not found, no access, or no answer. The patterns and answers come from the daemon's `link_resolve` ([link-resolve.md](link-resolve.md)), so a host with no connector shows no rows. An answer is shared across messages and asked again after a minute. Answers with one `source` and `key` share a row, a ref inside a longer one is dropped, and only an `https` address opens. The raw screen has no rows.
 
 ## A message just sent (COI-3690)
 
