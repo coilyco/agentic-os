@@ -6,7 +6,7 @@ Android's Share menu lists the app for images (COI-3485). A person opens a scree
 
 **The plugin is `aterm-android/plugins/tauri-plugin-sharetarget`, beside the device key's.** Its Android manifest adds `SEND` and `SEND_MULTIPLE` for `image/*` to `MainActivity`, and the manifest merger matches the entry by name. `MainActivity` is `singleTask`, so a share to a running app arrives in `onNewIntent`. Kotlin reads each file the moment the intent arrives, because the sender's grant to read it ends with the task, and holds it until the page calls `take`, which hands over everything waiting and forgets it. The page polls `take` at launch and each time it becomes visible, so no event channel exists. A desktop build has no Share menu, and `take` answers empty.
 
-**The plugin passes any `image/*` through, and the client alone decides what a seat reads.** `images.ts` keeps the one list (PNG, JPEG, GIF, WebP), and a HEIC shared from another app is named in the sheet. The plugin reads at most 25 MB per item and four items, and the client shrinks a still over the host's limit the way the composer does.
+**The plugin passes any `image/*` through, and the client alone decides what a seat reads.** `images.ts` keeps the one list (PNG, JPEG, GIF, WebP), and a HEIC shared from another app is named in the sheet. The plugin reads at most 25 MB per item and ten items, and the client shrinks a still over the host's limit the way the composer does.
 
 **A failed `take` is silent.** An app built before the plugin rejects the call too, and a sheet that opened on every launch would be worse than a share that needs repeating. The Kotlin side catches each item's read error and reports it as a skipped item, so only an internal failure rejects.
 
