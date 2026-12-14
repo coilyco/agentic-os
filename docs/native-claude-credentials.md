@@ -87,7 +87,7 @@ One shut, two open:
 
 The live-infrastructure CLI denies (`gcloud`, `kubectl`, `helm`, `terraform`,
 `gsutil`, `mongosh`, `mongo`) are **retired**, Kai's call 2026-09-14: a deny
-matched the command string, missing `just <verb>` while blocking the direct call. A per-role deny on bare `kubectl` and `helm` went the same way. COI-2006 binds the credential instead: a role that does not own `modify-live-backend` gets a read-only `KUBECONFIG` (`aos-cli/claude_ui_kube.go`). So are bare `gh:*` and `ssh:*` (COI-4774): a deny holds in bypass mode, and they stopped a seat host opening its own pull request.
+matched the command string, missing `just <verb>` while blocking the direct call. A per-role deny on bare `kubectl` and `helm` went the same way. COI-2006 binds the credential instead: a role that does not own `modify-live-backend` gets a read-only `KUBECONFIG` (`aos-cli/claude_ui_kube.go`), so the old lockdown's `kubectl:*` is retired with them. So are bare `gh:*` and `ssh:*` (COI-4774): a deny holds in bypass mode, and they stopped a seat host opening its own pull request.
 
 * **Harness memory directory** - `Edit` against
   `**/.claude/projects/**/memory/**`, one rule that binds Write, Edit,

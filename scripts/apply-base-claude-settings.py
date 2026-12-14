@@ -67,6 +67,8 @@ RETIRED_DENIED_PERMISSIONS = [
     # opening its own pull request, and ssh deny beats the ssh allows below.
     "Bash(gh:*)",
     "Bash(ssh:*)",
+    # The credential holds non-sysadmin roles to reads now (COI-2006).
+    "Bash(kubectl:*)",
 ]
 
 # Prefix matches, so these bind only when the host is the first argument.
