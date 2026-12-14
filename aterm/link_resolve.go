@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -17,6 +18,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -29,7 +31,6 @@ const (
 	linkSourceLinear   = "linear"
 	linkBatch          = 20
 	linkParallel       = 4
-	linkCacheMax       = 1000
 
 	linkOK          = "ok"
 	linkNotFound    = "not_found"
@@ -40,11 +41,8 @@ const (
 	reasonTooManyRefs   = "too_many_refs"
 )
 
-// Variables so a test need not wait them out.
-var (
-	linkFresh = 30 * time.Second
-	linkWait  = 10 * time.Second
-)
+// A variable so a test need not wait it out.
+var linkWait = 10 * time.Second
 
 var (
 	linearURLKey  = regexp.MustCompile(`/issue/([A-Za-z][A-Za-z0-9_]*-[0-9]+)(?:[/?#]|$)`)
@@ -90,13 +88,12 @@ type linkSource struct {
 	whole  []*regexp.Regexp
 	mu     sync.Mutex
 	up     *upstream
-}
-
-// linkLookup is one issue's answer, or the call for it still in flight.
-type linkLookup struct {
-	done   chan struct{}
-	result linkResult
-	at     time.Time
+	// The Retry-After of a 429 the transport saw, plus one.
+	throttled atomic.Int64
+	// These are under the resolver's mu.
+	pausedUntil time.Time
+	pausedSays  string
+	strikes     int
 }
 
 type linkResolver struct {
@@ -104,8 +101,14 @@ type linkResolver struct {
 	patterns []linkPattern
 	logf     func(string, ...any)
 	slots    chan struct{}
-	mu       sync.Mutex
-	cache    map[string]*linkLookup
+
+	mu            sync.Mutex
+	cache         *linkCache
+	path          string // the snapshot, empty for none
+	saving        *time.Timer
+	saveMu        sync.Mutex
+	reported      time.Time
+	asked, called int
 }
 
 // linksFile is the flag, else links.json beside daemon.env. The word off gives none.
@@ -148,7 +151,7 @@ func loadLinks(path string, logf func(string, ...any)) (*linkResolver, error) {
 	if err := decoder.Decode(&file); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	resolver := &linkResolver{logf: logf, slots: make(chan struct{}, linkParallel), cache: map[string]*linkLookup{}}
+	resolver := &linkResolver{logf: logf, slots: make(chan struct{}, linkParallel), cache: newLinkCache(), reported: linkNow()}
 	for _, config := range file.Sources {
 		if config.Source != linkSourceLinear {
 			return nil, fmt.Errorf("%s: source %q is not one this daemon reads, only %q", path, config.Source, linkSourceLinear)
@@ -212,7 +215,8 @@ func (r *linkResolver) match(ref string) (*linkSource, string, bool) {
 	return nil, "", false
 }
 
-// resolve answers every ref in order. One still out after linkWait is unavailable.
+// resolve answers every ref in order. A held answer is given at once, stale or not. A
+// ref with none waits on its call, and is unavailable past linkWait.
 func (r *linkResolver) resolve(refs []string) []linkResult {
 	ctx, cancel := context.WithTimeout(context.Background(), linkWait)
 	defer cancel()
@@ -224,15 +228,16 @@ func (r *linkResolver) resolve(refs []string) []linkResult {
 			results[i] = linkResult{Ref: ref, State: linkNotFound}
 			continue
 		}
-		lookup := r.lookup(source, key)
+		result, flight, entry := r.lookup(source, key)
 		waiting.Add(1)
 		go func() {
 			defer waiting.Done()
-			result := linkResult{Source: source.config.Source, Key: key, State: linkUnavailable}
-			select {
-			case <-lookup.done:
-				result = lookup.result
-			case <-ctx.Done():
+			if flight != nil {
+				select {
+				case <-flight:
+					result = r.held(source, key, entry)
+				case <-ctx.Done():
+				}
 			}
 			result.Ref = ref
 			if result.URL == "" {
@@ -245,91 +250,160 @@ func (r *linkResolver) resolve(refs []string) []linkResult {
 	return results
 }
 
-// lookup is one issue's cached or in-flight answer, calling again for a stale one.
-func (r *linkResolver) lookup(source *linkSource, key string) *linkLookup {
-	at := source.config.Source + " " + key
+// lookup is the answer to give now, starting a call when the entry is due one and none
+// is out. The channel is set when there is nothing to show until that call ends.
+func (r *linkResolver) lookup(source *linkSource, key string) (linkResult, chan struct{}, *linkEntry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if held := r.cache[at]; held != nil && held.current() {
+	r.asked++
+	r.report()
+	entry := r.cache.entry(source.config.Source + " " + key)
+	now := linkNow()
+	paused := now.Before(source.pausedUntil)
+	if entry.flight == nil && !paused && !now.Before(entry.next) {
+		entry.flight = make(chan struct{})
+		go r.fetch(source, key, entry, entry.flight)
+	}
+	if held, ok := entry.answer(now); ok {
+		return held, nil, entry
+	}
+	none := linkResult{Source: source.config.Source, Key: key, State: linkUnavailable}
+	if paused {
+		none.State = source.pausedSays
+	}
+	return none, entry.flight, entry
+}
+
+// held is an entry's answer once its call has ended.
+func (r *linkResolver) held(source *linkSource, key string, entry *linkEntry) linkResult {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if held, ok := entry.answer(linkNow()); ok {
 		return held
 	}
-	if len(r.cache) >= linkCacheMax {
-		for name, held := range r.cache {
-			if !held.current() {
-				delete(r.cache, name)
-			}
-		}
+	none := linkResult{Source: source.config.Source, Key: key, State: linkUnavailable}
+	if linkNow().Before(source.pausedUntil) {
+		none.State = source.pausedSays
 	}
-	lookup := &linkLookup{done: make(chan struct{})}
-	r.cache[at] = lookup
-	go r.fetch(source, key, lookup)
-	return lookup
+	return none
 }
 
-// current is in flight, or answered within linkFresh by a connector that did answer.
-func (l *linkLookup) current() bool {
-	select {
-	case <-l.done:
-		return l.result.State != linkUnavailable && time.Since(l.at) < linkFresh
-	default:
-		return true
-	}
-}
-
-func (r *linkResolver) fetch(source *linkSource, key string, lookup *linkLookup) {
+// fetch makes one call and files its outcome. A failure never replaces a good answer.
+func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, flight chan struct{}) {
+	defer func() {
+		r.mu.Lock()
+		entry.flight = nil
+		r.mu.Unlock()
+		close(flight)
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), linkWait)
 	defer cancel()
-	result := linkResult{Source: source.config.Source, Key: key, State: linkUnavailable}
 	select {
 	case r.slots <- struct{}{}:
-		result = source.linear(ctx, key, r.logf)
-		<-r.slots
+		defer func() { <-r.slots }()
 	case <-ctx.Done():
+		return
 	}
-	lookup.result, lookup.at = result, time.Now()
-	close(lookup.done)
+	r.mu.Lock()
+	// A call queued ahead of this one may have been turned away since.
+	paused := linkNow().Before(source.pausedUntil)
+	if !paused {
+		r.called++
+	}
+	r.mu.Unlock()
+	if paused {
+		return
+	}
+	source.throttled.Store(0)
+	result, miss := source.linear(ctx, key, r.logf)
+	asked, limited := rateLimit(miss.said)
+	if seen := source.throttled.Swap(0); seen > 0 && result.State == linkUnavailable {
+		asked, limited = max(asked, time.Duration(seen-1)*time.Second), true
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch {
+	case limited:
+		r.pause(source, asked, linkUnavailable)
+	case miss.down:
+		r.pause(source, 0, result.State)
+	case result.State == linkUnavailable:
+		entry.failures++
+		entry.next = linkNow().Add(backoff(entry.failures))
+	case result.State == linkNoAccess:
+		// Shown in place of a title the sign-in may no longer see, and backed off.
+		entry.failures++
+		entry.result, entry.answered = result, linkNow()
+		entry.next = linkNow().Add(backoff(entry.failures))
+		r.dirty()
+	default:
+		entry.result, entry.answered, entry.failures = result, linkNow(), 0
+		entry.next = linkNow().Add(linkFresh)
+		source.strikes = 0
+		r.dirty()
+	}
+}
+
+// linkMiss is what a failed call said, and whether the connector never opened.
+type linkMiss struct {
+	said string
+	down bool
 }
 
 // linear asks Linear's MCP server for one issue, once more if a held session had died.
-func (s *linkSource) linear(ctx context.Context, key string, logf func(string, ...any)) linkResult {
+// A call turned away for volume is not repeated, since each try is charged.
+func (s *linkSource) linear(ctx context.Context, key string, logf func(string, ...any)) (linkResult, linkMiss) {
 	result := linkResult{Source: s.config.Source, Key: key, State: linkUnavailable}
 	for range 2 {
 		up, held, err := s.session(ctx, logf)
 		if err != nil {
 			logf("links: %s did not connect: %v", s.config.Source, err)
 			result.State = failedState(err.Error())
-			return result
+			return result, linkMiss{said: err.Error(), down: true}
 		}
 		reply, err := up.session.CallTool(ctx, &mcp.CallToolParams{Name: "get_issue", Arguments: map[string]any{"id": key}})
 		if err != nil {
-			s.drop(up)
-			if held && ctx.Err() == nil {
-				continue
+			// A session turned away for volume is kept: closing and reopening are charged too.
+			if _, limited := rateLimit(err.Error()); !limited && s.throttled.Load() == 0 {
+				s.drop(up)
+				if held && ctx.Err() == nil {
+					continue
+				}
 			}
 			logf("links: %s did not answer for %s: %v", s.config.Source, key, err)
 			result.State = failedState(err.Error())
-			return result
+			return result, linkMiss{said: err.Error()}
 		}
-		return linearIssue(result, reply, logf)
+		answer := linearIssue(result, reply, logf)
+		if reply.IsError {
+			return answer, linkMiss{said: replyText(reply)}
+		}
+		return answer, linkMiss{}
 	}
-	return result
+	return result, linkMiss{}
 }
 
-func linearIssue(result linkResult, reply *mcp.CallToolResult, logf func(string, ...any)) linkResult {
+func replyText(reply *mcp.CallToolResult) string {
 	var text strings.Builder
 	for _, content := range reply.Content {
 		if part, ok := content.(*mcp.TextContent); ok {
 			text.WriteString(part.Text)
 		}
 	}
+	return text.String()
+}
+
+func linearIssue(result linkResult, reply *mcp.CallToolResult, logf func(string, ...any)) linkResult {
+	text := replyText(reply)
 	if reply.IsError {
-		result.State = failedState(text.String())
+		result.State = failedState(text)
 		return result
 	}
 	var issue struct {
 		ID, Title, URL, Status, StatusType, Assignee string
 	}
-	if err := json.Unmarshal([]byte(text.String()), &issue); err != nil || issue.Title == "" {
+	if err := json.Unmarshal([]byte(text), &issue); err != nil || issue.Title == "" {
 		logf("links: %s answered %s in a shape this daemon does not read", result.Source, result.Key)
 		return result
 	}
@@ -363,7 +437,7 @@ func failedState(said string) string {
 
 // openConnector opens a connector from one of the user's files, its headers expanded
 // from the environment and its Authorization printed by authorizationCommand.
-func openConnector(ctx context.Context, spec gatewaySpec, authorizationCommand []string, logf func(string, ...any)) (*upstream, error) {
+func openConnector(ctx context.Context, spec gatewaySpec, authorizationCommand []string, logf func(string, ...any), wrap ...func(http.RoundTripper) http.RoundTripper) (*upstream, error) {
 	headers := map[string]string{}
 	for name, value := range spec.Headers {
 		headers[name] = os.ExpandEnv(value)
@@ -379,7 +453,7 @@ func openConnector(ctx context.Context, spec gatewaySpec, authorizationCommand [
 		headers["Authorization"] = strings.TrimSpace(string(printed))
 	}
 	spec.Headers = headers
-	return openUpstream(spec, logf, &relay{logf: logf})
+	return openUpstream(spec, logf, &relay{logf: logf}, wrap...)
 }
 
 // session is the held connection, or a new one. held says it was already open.
@@ -389,7 +463,9 @@ func (s *linkSource) session(ctx context.Context, logf func(string, ...any)) (*u
 	if s.up != nil && s.up.alive() {
 		return s.up, true, nil
 	}
-	up, err := openConnector(ctx, s.config.gatewaySpec, s.config.AuthorizationCommand, logf)
+	up, err := openConnector(ctx, s.config.gatewaySpec, s.config.AuthorizationCommand, logf, func(next http.RoundTripper) http.RoundTripper {
+		return throttleTransport{next: next, seen: &s.throttled}
+	})
 	if err != nil {
 		return nil, false, err
 	}
@@ -410,6 +486,12 @@ func (r *linkResolver) close() {
 	if r == nil {
 		return
 	}
+	r.mu.Lock()
+	if r.saving != nil {
+		r.saving.Stop()
+	}
+	r.mu.Unlock()
+	r.save()
 	for _, source := range r.sources {
 		source.mu.Lock()
 		if source.up != nil {
