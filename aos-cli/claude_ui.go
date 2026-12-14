@@ -40,6 +40,12 @@ type claudeUISnapshot struct {
 	RoleOrder     []string                       `json:"role_order"`
 	Roles         map[string]claudeUIRole        `json:"roles"`
 	Personalities map[string]claudeUIPersonality `json:"personalities"`
+	Boundaries    map[string]claudeUIBoundary    `json:"boundaries"`
+}
+
+type claudeUIBoundary struct {
+	Owner    string   `json:"owner"`
+	CoOwners []string `json:"co_owners"`
 }
 
 type claudeUIRole struct {
@@ -78,6 +84,7 @@ type claudeUISettings struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
 	} `json:"subagentStatusLine"`
+	Env map[string]string `json:"env,omitempty"`
 }
 
 type claudeUIBundle struct {
@@ -87,7 +94,7 @@ type claudeUIBundle struct {
 	Settings claudeUISettings `json:"settings"`
 }
 
-func buildClaudeUI(snapshot claudeUISnapshot, roleName, spinnerMode string) (claudeUIBundle, error) {
+func buildClaudeUI(snapshot claudeUISnapshot, roleName, spinnerMode, home string) (claudeUIBundle, error) {
 	role, ok := snapshot.Roles[roleName]
 	if !ok {
 		return claudeUIBundle{}, fmt.Errorf("unknown role %q", roleName)
@@ -129,6 +136,7 @@ func buildClaudeUI(snapshot claudeUISnapshot, roleName, spinnerMode string) (cla
 	bundle.Settings.SpinnerTips.Tips = claudeUITips(role)
 	bundle.Settings.SubagentStatusLine.Type = "command"
 	bundle.Settings.SubagentStatusLine.Command = claudeUISubagentStatusLine
+	bundle.Settings.Env = claudeUIEnv(snapshot, roleName, home)
 	return bundle, nil
 }
 
@@ -298,7 +306,7 @@ func runClaudeUI(ctx context.Context, cmd *cli.Command) error {
 	}
 	bundles := make([]claudeUIBundle, 0, len(roles))
 	for _, role := range roles {
-		bundle, err := buildClaudeUI(snapshot, role, cmd.String("spinner-mode"))
+		bundle, err := buildClaudeUI(snapshot, role, cmd.String("spinner-mode"), claudeUIOperatorHome())
 		if err != nil {
 			return err
 		}

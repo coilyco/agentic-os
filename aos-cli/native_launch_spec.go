@@ -208,7 +208,7 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 		flags = append(flags, "--name", spec.SeatName)
 	}
 	if !nativeSpecArgsCarry(args, "--settings") {
-		settings, err := writeNativeClaudeSettings(ctx, spec, role)
+		settings, err := writeNativeClaudeSettings(ctx, spec, role, inventoryHome)
 		if err != nil {
 			return nil, err
 		}
@@ -245,12 +245,12 @@ func nativeSpecArgsCarry(args []string, flag string) bool {
 
 // writeNativeClaudeSettings renders the role's settings fragment and installs
 // its theme where CLAUDE_CONFIG_DIR points, so `custom:aos-<role>` resolves.
-func writeNativeClaudeSettings(ctx context.Context, spec nativeLaunchSpec, role string) (string, error) {
+func writeNativeClaudeSettings(ctx context.Context, spec nativeLaunchSpec, role, hostHome string) (string, error) {
 	snapshot, err := loadClaudeUISnapshot(ctx)
 	if err != nil {
 		return "", err
 	}
-	bundle, err := buildClaudeUI(snapshot, role, "")
+	bundle, err := buildClaudeUI(snapshot, role, "", hostHome)
 	if err != nil {
 		return "", err
 	}
