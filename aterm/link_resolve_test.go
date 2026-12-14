@@ -38,6 +38,8 @@ func fakeIssues(t *testing.T, calls *atomic.Int32, authorized string) *httptest.
 			return say(false, string(issue))
 		case "ABC-403":
 			return say(true, `{"error":"forbidden","message":"You do not have access","status":403}`)
+		case "ABC-429":
+			return say(true, `{"error":"rate_limited","message":"Rate limited. Retry after 600 seconds","retryAfter":600}`)
 		case "ABC-500":
 			return say(true, `{"error":"internal","status":500}`)
 		}
@@ -127,8 +129,8 @@ func TestLinkResolveAnswersEveryState(t *testing.T) {
 		t.Errorf("a bare ref and its URL are one call, so 5 calls, not %d", calls.Load())
 	}
 	links.resolve([]string{"ABC-1", "ABC-404", "ABC-403", "ABC-500"})
-	if calls.Load() != 6 {
-		t.Errorf("answers are cached and unavailable is not, so 6 calls, not %d", calls.Load())
+	if calls.Load() != 5 {
+		t.Errorf("answers are cached and a failure backs off, so 5 calls, not %d", calls.Load())
 	}
 }
 

@@ -440,6 +440,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 			logf("refs in a transcript stay plain text: %v", err)
 		}
 		d.links = links
+		if d.ledgerDir != "" {
+			links.keep(filepath.Join(filepath.Dir(d.ledgerDir), linkStoreFile))
+		}
 		defer links.close()
 	}
 	if options.DiscordFile != "" {
