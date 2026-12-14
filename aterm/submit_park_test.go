@@ -70,7 +70,7 @@ func TestParkedMessageFailsWhenAPersonTypesIntoTheBox(t *testing.T) {
 		_ = target.c.write(frame{Type: "input", Session: "eng-junior-beetle-ox", Data: []byte("hold on")})
 	}()
 	state := sendWaiting(t, token, "eng-junior", "do the thing", 30)
-	<-typed
+	receive(t, typed, "typed input")
 	if state.State != "failed" || !strings.Contains(state.Reason, "someone typed") {
 		t.Fatalf("state = %+v, want failed because a person typed into the box", state)
 	}

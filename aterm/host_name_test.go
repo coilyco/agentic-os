@@ -34,11 +34,21 @@ func TestARenameOnTheHostReachesAccountsTheCertificateAndTheBroker(t *testing.T)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// The broker hears a certificate only over a session the link already holds.
+	waitFor(t, "the broker session", 10*time.Second, func() bool {
+		link.mu.Lock()
+		defer link.mu.Unlock()
+		return link.cur != nil
+	})
 
 	if got, err := link.hostName(ctx, ""); err != nil || got != "test" {
 		t.Fatalf("read: %q, %v", got, err)
 	}
-	<-r.b.certs // a read reissues too, and the broker is told
+	select { // a read reissues too, and the broker is told
+	case <-r.b.certs:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the broker never heard of the reissued certificate")
+	}
 	got, err := link.hostName(ctx, "kai-server")
 	if err != nil || got != "kai-server" {
 		t.Fatalf("set: %q, %v", got, err)

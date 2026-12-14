@@ -172,7 +172,7 @@ func TestLaunchChromiumRemovesAThrowawayProfileAndReleasesAClaimWhenItFailsToSta
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-link.exited
+	receive(t, link.exited, "browser exit")
 	waitFor(t, "the browser record to go", 5*time.Second, func() bool {
 		records, _ := filepath.Glob(filepath.Join(dir, pidsDirName, "*"))
 		return len(records) == 0
@@ -264,7 +264,7 @@ func TestLaunchChromiumKeepsWhatTheBrowserWroteToStderr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-link.exited
+	receive(t, link.exited, "browser exit")
 	waitFor(t, "stderr to be read", 5*time.Second, func() bool {
 		return strings.Contains(link.stderr(), "cannot reach the keyring")
 	})
