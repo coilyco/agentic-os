@@ -1,6 +1,6 @@
 # Label taxonomy: three scoped axes
 
-Every triage label is a `prefix/value` pair, and on Forgejo a prefixed group was exclusive when declared so, which moved "exactly one per issue" from a convention agents must remember into a property the tracker enforced. Forgejo retired on 2026-11-01 (COI-2931), so which tracker enforces it now is open.
+Every triage label is a `prefix/value` pair, and on Forgejo a prefixed group was exclusive when declared so, which moved "exactly one per issue" from a convention agents must remember into a property the tracker enforced. Forgejo retired on 2026-11-01 (COI-2931). The tracker is now Linear, where priority is its own field, `autonomy` is a label group and each seat is a flat `role:<slug>` label, so the spellings below are the record.
 
 | axis | exclusive | values |
 | --- | --- | --- |

@@ -6,80 +6,11 @@ the output.
 
 ## Get the authoritative count first
 
-**Retired with Forgejo on 2026-11-01 (COI-2931).** The two endpoints, token, and base URL below are how the pool was counted on Forgejo. The tracker is now Linear (team `COI`) and its counting call is not written here yet, so the gate stands and the mechanics below are the record.
+The tracker is Linear (team `COI`), and `list_issues` returns no total. A count is the number of rows collected after following `cursor` until `hasNextPage` is false, so the first page is never the count.
 
-Two endpoints return a total and they are backed by different sources:
-
-- **Per-repo** `GET /api/v1/repos/{owner}/{repo}/issues?type=issues&state=open` - the `X-Total-Count` response header is a **direct DB query**. Authoritative. Sum this for accounting.
-- **Cross-repo** `GET /api/v1/repos/issues/search?type=issues&state=open&owner={org}` - the `X-Total-Count` is served from Forgejo's **async issue indexer** (bleve by default), updated off a queue. Convenient for one org-wide number, eventually consistent.
-
-Get the header with `curl -sD -`, because a `HEAD` or `curl -I` drops it:
-
-```bash
-TOKEN=$(aosguard ops aws ssm get-parameter --name /forgejo/coilyco-ops/read-token --with-decryption --query Parameter.Value --output text)
-BASE=https://forgejo.coilysiren.me/api/v1
-gettotal() { curl -sD - -o /dev/null -H "Authorization: token $TOKEN" "$1" | awk 'tolower($1)=="x-total-count:"{print $2}' | tr -d '\r'; }
-
-# authoritative per-repo open-issue count
-gettotal "$BASE/repos/coilyco/agentic-os-kai/issues?type=issues&state=open&limit=1"
-
-# sum across an org
-sum=0
-for r in $(curl -s -H "Authorization: token $TOKEN" "$BASE/orgs/coilyco/repos?limit=100" | jq -r '.[].name'); do
-  sum=$((sum + $(gettotal "$BASE/repos/coilyco/$r/issues?type=issues&state=open&limit=1")))
-done
-echo "$sum"
-```
-
-### It is indexer lag, not a per-repo offset
-
-The 2026-05-29 burn-down saw the search total drift from the per-repo sum
-(search said agentic-os-kai 374 against per-repo 373, and after closing 366
-issues the search totals were off by tens). The original read, "search inflates
-by about 1 per repo", is wrong. The mechanism is **indexer eventual
-consistency**: the search index lags the DB, and the gap is widest right after a
-bulk mutation, which is exactly when a burn-down reads it. It is not a fixed
-offset, and waiting for the indexer to settle makes the search total converge
-back to the DB.
-
-Re-measured 2026-06-04 on Forgejo 15.0.2+gitea-1.22.0 with the indexer settled,
-the two agreed exactly in every state (open 385, closed 525, all 910). The
-upstream-bug suspicions from the original report were both ruled out: `type=pulls`
-is counted separately rather than folded into `type=issues`, and pinned rows are
-not double-counted. There is no Forgejo bug to file. The durable rule is only
-that per-repo is DB-direct and cannot lag.
-
-### The mandate covers every enumeration, not just the triage pass
-
-The count gate is easy to read as a rule about the main fan-out. It is not. It
-binds on **any** question of the form "which issues carry X", including the
-quick ad-hoc scan you run to check your own work.
-
-Measured twice in the 2026-09-01 session, both times by the author of this
-page. The opening fleet count returned **739** against an authoritative **776**,
-caught because the gate was applied. A later scan for one label returned
-**21** against an authoritative **34**, not caught, because the gate was
-skipped on a query that felt too small to need it. Acting on that number
-relabelled 21 issues and silently left 13.
-
-Both failures have the same shape: a page request fails, the loop reads the
-empty result as the end of the collection, and the shortfall is invisible
-because nothing declared what the total should have been.
-
-### Filter server-side, and count the filter
-
-Do not page a repository's whole issue list and filter by label in your own
-code. Ask the API for the filtered set and read its total:
-
-```bash
-gettotal "$BASE/repos/$OWNER/$REPO/issues?type=issues&state=open&labels=priority%2FP4&limit=1"
-```
-
-The `labels=` filter takes URL-encoded label names, and the `X-Total-Count` on
-that request is DB-direct for the filtered set exactly as it is for the whole
-one. That turns a coverage problem into a single number, which is the only form
-that can be checked. **Verify a bulk write by re-reading that number, not by
-re-running the scan that produced the worklist.**
+- **The mandate covers every enumeration**, including a quick ad-hoc scan of your own work. A page request that fails reads as the end of the collection, and nothing declares what the total should have been.
+- **Filter server-side** by label, state or project, then page the filtered set to its end.
+- **Verify a bulk write** by re-reading the filtered count, not by re-running the scan that produced the worklist.
 
 ## The count mandate
 
@@ -97,9 +28,9 @@ hard coverage gate, baked into the prompt verbatim:
 
 ## Spawn pattern
 
-- **Count in the parent, first.** One header request per repo, cheap. Never delegate counting to the same agent that might under-fetch, because the mandate has to come from outside the agent being held to it.
+- **Count in the parent, first.** Page each pool to its end once. Never delegate counting to the same agent that might under-fetch, because the mandate has to come from outside the agent being held to it.
 - **One worker per repository, each carrying its own N.** Never a shared "go triage everything" prompt. A global mandate gives no per-repo check, which is exactly how the first pass drifted.
-- **Real page size.** Pass `state=open&limit=50` and require paging until the accumulated count hits N, not until a page looks short.
+- **Real page size.** Require paging until the accumulated count hits N, not until a page looks short.
 
 ## Verification gate
 
@@ -148,4 +79,3 @@ issues costs the whole pass.
 ## See also
 
 - [global-fleet-scope](global-fleet-scope.md) - the fleet inventory, distribution accounting, and completion rules for a whole-fleet pass.
-- `/forgejo/coilyco-ops/read-token` in SSM - the scoped read PAT these calls used, retired with Forgejo (COI-2931).
