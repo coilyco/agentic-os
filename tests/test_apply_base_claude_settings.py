@@ -82,7 +82,7 @@ def test_an_old_lockdown_stops_blocking_the_pr_lane_and_ssh() -> None:
     deny = settings["permissions"]["deny"]
     assert "Bash(gh:*)" not in deny
     assert "Bash(ssh:*)" not in deny
-    assert "Bash(kubectl:*)" in deny
+    assert "Bash(kubectl:*)" not in deny
     assert "Bash(ssh kai@kai-server:*)" in settings["permissions"]["allow"]
 
 
