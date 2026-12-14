@@ -14,7 +14,7 @@ The composer and the Android share sheet take any file: a video, a PDF, a zip, t
 ## Two routes on the wire
 
 * **A picture that fits** (PNG, JPEG, GIF or WebP under the image cap) goes as `image_upload`, so a harness can attach it ([image-upload.md](image-upload.md)). A still picture over the cap is shrunk first.
-* **Everything else** goes as `file_upload`, in pieces of at most 1,000,000 bytes, one out at a time so typing is never stuck behind a video. The welcome lists `file-upload`, `file_max_bytes` and `file_budget_bytes`, and a client without the feature never sends the frame. The daemon half is COI-4930.
+* **Everything else** goes as `file_upload`, in pieces of at most 1,000,000 bytes, one out at a time so typing is never stuck behind a video. The welcome lists `file-upload`, `file_max_bytes` and `file_budget_bytes`, and a client without the feature never sends the frame. Frames and refusals: [file-upload.md](file-upload.md).
 
 A message names a picture `[Attached image: /path]` and any other file `[Attached file: /path]`. Only a picture's path is pasted alone first, since that paste is what a harness turns into an attachment. A retry starts the upload over, so nothing resumes across a redial.
 

@@ -1,6 +1,8 @@
 # Handing a seat an image
 
-A browser, possibly on a phone, cannot put a file where a seat on the host can read it, so the [host daemon](../../../../docs/aterm-daemon.md) takes the bytes and writes the file. The client then types the path into the seat with `input`. A file that is not a picture goes by the sibling `file_upload` ([attachments.md](attachments.md)). Jev chose this shape over a clipboard bridge and terminal graphics, which no harness reads from stdin (COI-3239).
+A browser, possibly on a phone, cannot put a file where a seat on the host can read it, so the [host daemon](../../../../docs/aterm-daemon.md) takes the bytes and writes the file. The client then types the path into the seat with `input`. Jev chose this shape over a clipboard bridge and terminal graphics, which no harness reads from stdin (COI-3239).
+
+Anything that is not an image, or is over one frame, goes by [`file_upload`](file-upload.md).
 
 **`image_upload` carries a `session` and base64 `data`, and `image_uploaded` answers with an absolute `path`.** The `id` is echoed. The welcome feature is `image-upload`, offered only by a daemon that has the build, so a client checks it before sending megabytes.
 
@@ -20,7 +22,7 @@ A browser, possibly on a phone, cannot put a file where a seat on the host can r
 
 ## The words name the path too
 
-**A send is the lone path paste, then one paste of the words that begins with `[Attached image: /absolute/path.png]` (COI-3496).** Several images read `[Attached image 1 of 2: ...]` and so on, in one line. The first paste is what attaches, and a busy seat can take the words before it has turned that paste into an attachment, so the attachment then rides in with the next message. Naming the path in the words means a seat opens the file whatever the harness does with the first paste, including a harness with no attachment support. An image sent with no words still gets the prefix as its words, so the message always ends with it. The prefix is `attachedPrefix` in `images.ts`, and the test bed's `image-send` journey pins it for an idle and a busy seat.
+**A send is the lone path paste (pictures only), then one paste of the words that begins with `[Attached image: /absolute/path.png]` (COI-3496).** Several images read `[Attached image 1 of 2: ...]` and so on, in one line. A path that is no image reads `[Attached file: ...]`. The first paste is what attaches, and a busy seat can take the words before it has turned that paste into an attachment, so the attachment then rides in with the next message. Naming the path in the words means a seat opens the file whatever the harness does with the first paste, including a harness with no attachment support. An image sent with no words still gets the prefix as its words, so the message always ends with it. The prefix is `attachedPrefix` in `images.ts`, and the test bed's `image-send` journey pins it for an idle and a busy seat.
 
 **A native seat can read the file at that path.** Checked 2026-11-09 from a native claude seat as the same user: the images root beside the socket is traversable and a stored PNG's first bytes read as `89 50 4e 47`. A harness that sandboxes reads to its working directory is the case this does not cover.
 

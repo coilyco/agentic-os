@@ -212,8 +212,8 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 				continue
 			}
 			item := transcriptItem{ID: entry.UUID, Kind: transcriptKindPrompt, At: entry.Timestamp, pos: line.pos}
-			if from, body, ok := peerOf(text); ok {
-				item.Kind, item.From, text = transcriptKindPeer, &from, body
+			if body, ok := item.takeStamp(text); ok {
+				text = body
 				node.peer = true
 			}
 			item.setText(text)
@@ -233,8 +233,8 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 				item.Kind, item.From, text = transcriptKindPeer, &from, firstNonEmpty(origin.Body, text)
 				node.peer = true
 			case origin.Kind == "human":
-				if from, body, ok := peerOf(text); ok {
-					item.Kind, item.From, text = transcriptKindPeer, &from, body
+				if body, ok := item.takeStamp(text); ok {
+					text = body
 					node.peer = true
 				}
 			default:

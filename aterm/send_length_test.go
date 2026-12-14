@@ -18,6 +18,9 @@ func longLine(n int) string {
 	return strings.TrimRight(line.String()[:n-len("END")], " ") + "END"
 }
 
+// freshStamp is the width of the time a just-sent message is typed with.
+const freshStamp = ", sent 00:00Z, <1m ago"
+
 // COI-2383: daemon, holder and PTY write a long line whole to a target that reads late.
 // The harness's own paste handling is outside this test.
 func TestDaemonDeliversALongSingleLineWhole(t *testing.T) {
@@ -37,7 +40,7 @@ func TestDaemonDeliversALongSingleLineWhole(t *testing.T) {
 			name := fmt.Sprintf("frontend-eng-imp-dragonfly-%d", size)
 			target := dialTest(t)
 			target.spawn(name, "frontend-eng", "Imp-Dragonfly", fmt.Sprintf(
-				`printf 'READY\033[?2004h\n'; stty raw -echo; sleep 1; head -c %d > %s; echo DONE`, len(want), got))
+				`printf 'READY\033[?2004h\n'; stty raw -echo; sleep 1; head -c %d > %s; echo DONE`, len(want)+len(freshStamp), got))
 			target.until("READY")
 			if state := sendAs(t, token, name, body); state.State != "delivered" {
 				t.Fatalf("state = %+v, want delivered", state)
@@ -47,7 +50,7 @@ func TestDaemonDeliversALongSingleLineWhole(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read back: %v", err)
 			}
-			if string(read) != want {
+			if undated(string(read)) != want {
 				t.Fatalf("the target read %d bytes, want %d, ending %q", len(read), len(want), string(read[max(0, len(read)-40):]))
 			}
 		})
@@ -66,7 +69,7 @@ func TestSendRefusesAMessageOverTheLimitByNameAndCarriesOneAtIt(t *testing.T) {
 	got := filepath.Join(t.TempDir(), "read.bin")
 	target := dialTest(t)
 	target.spawn("frontend-eng-imp-dragonfly", "frontend-eng", "Imp-Dragonfly", fmt.Sprintf(
-		`printf 'READY\033[?2004h\n'; stty raw -echo; sleep 1; head -c %d > %s; echo DONE`, len(want), got))
+		`printf 'READY\033[?2004h\n'; stty raw -echo; sleep 1; head -c %d > %s; echo DONE`, len(want)+len(freshStamp), got))
 	target.until("READY")
 
 	for _, size := range []int{maxSendBody + 1, 3 << 20} {
@@ -85,7 +88,7 @@ func TestSendRefusesAMessageOverTheLimitByNameAndCarriesOneAtIt(t *testing.T) {
 	}
 	target.until("DONE")
 	read, err := os.ReadFile(got)
-	if err != nil || string(read) != want {
+	if err != nil || undated(string(read)) != want {
 		t.Fatalf("the target read %d bytes of %d, err %v", len(read), len(want), err)
 	}
 }

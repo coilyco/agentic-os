@@ -94,6 +94,8 @@ type ptySession struct {
 	// directory is gone so a late upload cannot recreate it. See daemon_image.go.
 	imageMu      sync.Mutex
 	imagesClosed bool
+	// uploads are the files still arriving, by upload id. imageMu guards them.
+	uploads map[string]*partialUpload
 
 	// mediaMu guards the seat's kept files, which are copies in its own directory. See
 	// daemon_media.go. showMu guards shown, the times it asked to show one.
@@ -1128,7 +1130,7 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	queued := p.snapshot()
 	// Kept before the sender hears queued. The inbox's own save carries the queue.
 	if !p.human {
-		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC()})
+		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC(), SentAt: queued.sentAt()})
 	}
 	p.setState("queued", "")
 	s.nudge()
@@ -1396,6 +1398,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
+	if !next.human {
+		next.restamp(time.Now())
+	}
 	s.saveMail()
 	defer s.saveMail()
 	typed := time.Now()

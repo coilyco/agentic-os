@@ -98,18 +98,21 @@ type transcriptTool struct {
 // transcriptItem is one entry. For is the peer item this one answers, and Shared says
 // that peer landed inside a running turn, so the item may also continue the earlier one.
 type transcriptItem struct {
-	ID        string          `json:"id"`
-	Kind      string          `json:"kind"`
-	Text      string          `json:"text,omitempty"`
-	TextBytes int             `json:"text_bytes,omitempty"`
-	Truncated bool            `json:"truncated,omitempty"`
-	At        string          `json:"at,omitempty"`
-	Model     string          `json:"model,omitempty"`
-	Complete  *bool           `json:"complete,omitempty"`
-	From      *transcriptFrom `json:"from,omitempty"`
-	For       string          `json:"for,omitempty"`
-	Shared    bool            `json:"shared,omitempty"`
-	Tool      *transcriptTool `json:"tool,omitempty"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Text      string `json:"text,omitempty"`
+	TextBytes int    `json:"text_bytes,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	At        string `json:"at,omitempty"`
+	// SentAt and Late are a peer item's, absent where its stamp carried no time.
+	SentAt   string          `json:"sent_at,omitempty"`
+	Late     bool            `json:"late,omitempty"`
+	Model    string          `json:"model,omitempty"`
+	Complete *bool           `json:"complete,omitempty"`
+	From     *transcriptFrom `json:"from,omitempty"`
+	For      string          `json:"for,omitempty"`
+	Shared   bool            `json:"shared,omitempty"`
+	Tool     *transcriptTool `json:"tool,omitempty"`
 
 	// pos orders a file reader's items: the byte offset of the line that began the item.
 	pos int64
@@ -177,15 +180,19 @@ func (tool *transcriptTool) setOutput(output string) {
 }
 
 // peerStamp reads the line aterm stamps on every message from another seat.
-var peerStamp = regexp.MustCompile(`^\[from ([A-Za-z0-9._-]+) ([^\]\n]+)\] ?`)
+var peerStamp = regexp.MustCompile(`^\[from ([A-Za-z0-9._-]+) ([^\]\n]+?)(?:, sent (` + sentPattern + `), ` + agePattern + `(, late)?)?\] ?`)
 
-// peerOf says whether typed text carries the peer stamp, and who from and what body.
-func peerOf(text string) (transcriptFrom, string, bool) {
+// takeStamp makes item a peer item if text carries the peer stamp, and returns the
+// body without it. At must already be set, since it dates a stamp that names no day.
+func (item *transcriptItem) takeStamp(text string) (string, bool) {
 	match := peerStamp.FindStringSubmatch(text)
 	if match == nil {
-		return transcriptFrom{}, "", false
+		return text, false
 	}
-	return transcriptFrom{Role: match[1], Identity: strings.TrimSpace(match[2])}, text[len(match[0]):], true
+	item.Kind = transcriptKindPeer
+	item.From = &transcriptFrom{Role: match[1], Identity: strings.TrimSpace(match[2])}
+	item.SentAt, item.Late = stampedSent(match[3], item.At), match[4] != ""
+	return text[len(match[0]):], true
 }
 
 // seatNamed resolves a session name such as prod-director-griffin-goose to its role and

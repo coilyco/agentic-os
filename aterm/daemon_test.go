@@ -251,6 +251,12 @@ func dialTest(t *testing.T) *testClient {
 	return &testClient{t: t, c: c}
 }
 
+var freshTime = regexp.MustCompile(`, sent \d\d:\d\dZ, <1m ago`)
+
+// undated takes the time of a just-sent message back out of what a seat read, so a
+// test names the line by sender and body. An older age is left, to be asserted.
+func undated(read string) string { return freshTime.ReplaceAllString(read, "") }
+
 // until reads frames until the session's output holds want, or fails.
 func (tc *testClient) until(want string) {
 	tc.t.Helper()
@@ -261,7 +267,7 @@ func (tc *testClient) until(want string) {
 func (tc *testClient) untilMatch(label string, done func(output string) bool) {
 	tc.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
-	for !done(tc.output.String()) {
+	for !done(undated(tc.output.String())) {
 		if time.Now().After(deadline) {
 			tc.t.Fatalf("output never held %q:\n%q", label, tc.output.String())
 		}
@@ -349,7 +355,9 @@ func TestDaemonDeliversAStampedMessageIntoAnotherSession(t *testing.T) {
 		t.Fatalf("pad: %v", err)
 	}
 	target.until(`\r`)
-	seen := strings.Join(strings.Fields(target.output.String()), "")
+	// od's row offsets are dropped, so a match may span two rows.
+	offset := regexp.MustCompile(`^\d{7}$`)
+	seen := strings.Join(slices.DeleteFunc(strings.Fields(target.output.String()), offset.MatchString), "")
 	for _, want := range []string{`033[200~[from`, `h e l l o`, `\n\[from`, `033[201~`, `\r`} {
 		if !strings.Contains(seen, strings.ReplaceAll(want, " ", "")) {
 			t.Fatalf("the target read no %q:\n%s", want, target.output.String())

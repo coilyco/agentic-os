@@ -1,12 +1,11 @@
-# Consult queue artifact
+# Consult queue page
 
-The depth surface, and the overflow for AskUserQuestion. Use it when a fork
+The depth surface, and the overflow for `ask_choice`. Use it when a fork
 needs more context than four option labels can hold, or when more than four are
 ready at once, or when the human should answer asynchronously rather than in the
 live turn.
 
-Load the `artifact-design` skill before writing the page, and
-`artifact-capabilities` before declaring the `artifact` capability on it.
+Write one self-contained HTML file and put it up with Treehouse `host_page`.
 
 ## What the page must carry
 
@@ -23,17 +22,12 @@ Load the `artifact-design` skill before writing the page, and
 
 This page persists its own answers, which is what separates it from a board.
 
-Keep the state in an embedded `<script type="application/json">` block. On save,
-clone the document, empty the render mount, replace the state block, and publish
-the rebuilt document through the `artifact` capability. **Rebuild from source
-plus state, never from the live DOM**, or typed input gets serialized back as
-markup.
-
-Handle three outcomes explicitly:
-
-- **No capability.** A read-only view cannot save. Say so in the rail rather than failing silently on submit.
-- **Conflict.** Someone saved first. Reload to their version rather than overwriting it.
-- **Any other failure.** Render the answers as a copyable JSON block so the round is not lost.
+Save each row with `await treehouse.store.set(key, value)` as it is answered, and
+restore from `treehouse.store.list()` on load. The owner's answers arrive as a
+`read_messages` line naming the changed keys, and `read_page_store` returns them.
+A refused write rejects with its reason, so show it, and render the answers as a
+copyable JSON block so the round is not lost. A host that is not durable refuses
+`host_page`: `publish_page` there, with a hand-back block in place of the store.
 
 ## The page is not the record
 
@@ -45,4 +39,4 @@ or only in chat is gone.
 
 Then relabel. An issue whose blocking decision has landed is no longer
 `autonomy/async-consult`. Say which condition was discharged. See
-[askuserquestion-flow](askuserquestion-flow.md).
+[question-flow](question-flow.md).

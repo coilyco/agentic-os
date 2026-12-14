@@ -31,6 +31,8 @@ Setup, after `brew install --cask karabiner-elements`:
 - `install-session-name.py` - idempotently wire the provider composer as Claude
   Code's status line and `docker/dev-base/session-name.sh` as its SessionStart
   hook, repointing a host still wired to the retired `agent-name.sh`.
+- `seat_browser_lockout.py` - Playwright failure hook counting the times a seat
+  finds its profile held, and the report over that count.
 - `seat_secret_guard.py` - Bash hook on both events keeping secret environment
   values out of a transcript.
 - `seat_login_guard.py` - PreToolUse Bash hook refusing a seat's `claude` launch

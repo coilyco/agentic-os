@@ -36,6 +36,8 @@ type meshSeat struct {
 	Identity string `json:"identity"`
 	Seat     string `json:"seat"`
 	State    string `json:"state,omitempty"`
+	// Ref is what a seat's close or drop over the mesh is checked against.
+	Ref string `json:"ref,omitempty"`
 }
 
 // remoteSender is a sender on another host, told over whatever link to it is up then.
@@ -79,7 +81,7 @@ func (d *daemon) meshSeats(target string) []meshSeat {
 	seats := []meshSeat{}
 	for _, view := range d.views() {
 		if target == "" || wanted[view.Name] {
-			seats = append(seats, meshSeat{Name: view.Name, Role: view.Role, Identity: view.Identity, Seat: view.Seat, State: view.State})
+			seats = append(seats, meshSeat{Name: view.Name, Role: view.Role, Identity: view.Identity, Seat: view.Seat, State: view.State, Ref: view.Ref})
 		}
 	}
 	return seats
@@ -111,6 +113,9 @@ func (d *daemon) meshPeers() []meshPeer {
 				peer.weight = min(max(*reply.Placement, 0), maxPlacement)
 			}
 			for _, seat := range reply.Remote {
+				if seat.Ref != "" && !safeWord(seat.Ref) {
+					continue
+				}
 				if !safeWord(seat.Name) || !safeRoleSlug(seat.Role) || !safeIdentity(seat.Identity) || (seat.Seat != "" && !safeWord(seat.Seat)) {
 					continue
 				}
@@ -236,6 +241,7 @@ func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target st
 	state.Urgent, state.Deadline = message.Urgent, message.Deadline
 	state.ID, state.From, state.Target = id, sender.role+" "+sender.identity, target+"@"+link.host
 	state.Accepted = time.Now().UTC()
+	state.SentAt = state.Accepted
 	if finalState(state.State) && (!message.NotifyIdle || state.State == "failed") {
 		d.mesh.settle(key)
 	}
@@ -306,6 +312,7 @@ func (d *daemon) meshNotice(link *meshLink, message frame) {
 		deliverReceipt(owed.sender, state)
 		heard := state
 		heard.From, heard.Target, heard.Accepted = owed.from, owed.target, owed.accepted
+		heard.SentAt = owed.accepted
 		d.broadcastMessage(heard, "", false)
 	case eventIdle, eventEnded, eventExpired, eventPrompt:
 		if !owed.notifyIdle {

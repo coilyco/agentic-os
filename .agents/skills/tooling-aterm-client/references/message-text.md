@@ -8,3 +8,18 @@ A `message` event is one state change of a peer message, and it carries the body
 * **No text, no reason** - an old daemon, a refused client and a body-less event look the same, so the client says only that the host did not send the text.
 * **Seam** - `broadcastMessage` in `aterm/daemon.go` builds the per-client frame, and `bodyHead` in `aterm/send_limit.go` owns the cut.
 * **One process read** - the typing check walks the process table, and a state change fires on the delivery path under the PTY write lock. `descender` reads the table once per event for all subscribers, so do not call `typingRefusal` per subscriber there.
+
+## Send time and age
+
+A message can wait hours behind a card, and read as current when it lands (COI-4919). So every stamp says when it was sent and how old it is:
+
+```
+[from game-dev Resolute Whale@ser8, sent 15:35Z, 4h40m ago, late] the build is green
+```
+
+* **When it is written** - as the line is typed, not when it was sent. A held message is redated at each try, and `read_messages` dates it as of the read.
+* **`late`** - more than 5 minutes old, `lateAfter` in `aterm/age.go`. Recheck what the message says before acting on it.
+* **Form** - UTC to the minute, with the date only when it was sent on another day. Age is `<1m`, `12m`, `4h40m` or `1d4h`.
+* **Whose clock** - the receiving daemon's. Across hosts it is the arrival, since a sending daemon does not queue. A timer counts from when it was due, feedback from when the report was kept.
+* **Fields** - `sent_at` (RFC3339) on `message` and `sent` frames and on inbox entries. A [transcript](transcript.md) `peer` item carries `sent_at` and `late`, read off the stamp.
+* **Not covered** - Kai's composer sends stay unstamped, since that is how a seat knows they are hers. Claude's own cross-session messages never pass through the daemon.

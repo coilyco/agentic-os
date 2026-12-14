@@ -104,6 +104,8 @@ type daemon struct {
 	imageRoot string
 	// imageBudget is the most bytes of uploads one seat keeps. See daemon_image.go.
 	imageBudget int64
+	// fileMax is the most bytes one uploaded file holds. See daemon_file_upload.go.
+	fileMax int64
 	// mediaRoot holds each seat's shared files, beside the socket like imageRoot. Empty
 	// means this daemon keeps none and does not offer media.
 	mediaRoot string
@@ -200,6 +202,7 @@ type daemon struct {
 func newDaemon(logf func(string, ...any)) *daemon {
 	d := &daemon{
 		imageBudget: defaultImageBudget,
+		fileMax:     defaultFileMax,
 		sessions:    map[string]*ptySession{},
 		terminals:   map[string]*ptySession{},
 		tokens:      map[string]*ptySession{},
@@ -299,6 +302,8 @@ type daemonOptions struct {
 	SessionWarnGB int
 	// ImageBudget is the bytes of uploads one seat keeps, 0 for the default.
 	ImageBudget int64
+	// FileMax is the bytes one uploaded file holds, 0 for the default.
+	FileMax int64
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
@@ -471,6 +476,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
+	}
+	if options.FileMax > 0 {
+		d.fileMax = options.FileMax
 	}
 	d.sizePolicy = options.PtySize
 	d.discovery.port = func() string { return options.TailnetPort }
@@ -715,10 +723,11 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, pushFeature)
 	}
 	if !d.mesh.off {
-		welcome.Features = append(welcome.Features, meshFeature)
+		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature)
 	}
 	if d.imageRoot != "" {
-		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature)
+		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)
+		welcome.FileMaxBytes, welcome.FileBudgetBytes = d.fileCap(), d.imageBudget
 	}
 	if d.mediaRoot != "" {
 		welcome.Features = append(welcome.Features, mediaFeature, mediaFocusFeature)
@@ -894,6 +903,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return nil
 	case "image_upload":
 		return d.uploadImage(cl, message)
+	case "file_upload":
+		return d.uploadFile(cl, message)
 	case "image_thumb":
 		return d.imageThumb(cl, message)
 	case "feedback_image":
@@ -1010,6 +1021,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		reply := frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 		if message.Mesh {
 			reply.Remote = d.remoteSeats()
+			d.noteSeenRemote(d.callerSession(cl, message.Token), reply.Remote)
 		}
 		return cl.c.write(reply)
 	case "launch":
@@ -1522,6 +1534,9 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if message.Self {
 		return d.closeSelf(cl, message)
 	}
+	if relayed, err := d.relayEnd(cl, &message, meshClose); relayed || err != nil {
+		return err
+	}
 	if shell := d.terminal(message.Target); shell != nil {
 		return d.closeTerminal(cl, message, shell)
 	}
@@ -1540,34 +1555,42 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if d.clientDescendsFrom(cl, map[int]bool{s.pid: true}) {
 		return withExit(exitUsage, fmt.Errorf("this caller runs inside %s, so closing it would end the caller too", s.name))
 	}
-	if err := closeHeld(s); err != nil {
-		return err
-	}
-	if err := closeUnpushed(s, message.Force); err != nil {
-		return err
-	}
 	by := "a client outside every session"
 	if caller != nil {
 		by = caller.name
 	}
+	code, err := d.endSession(s, message.Force, by)
+	if err != nil {
+		return err
+	}
+	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code})
+}
+
+// endSession closes s for by under every close hold, and reports its exit code.
+func (d *daemon) endSession(s *ptySession, force bool, by string) (int, error) {
+	if err := closeHeld(s); err != nil {
+		return 0, err
+	}
+	if err := closeUnpushed(s, force); err != nil {
+		return 0, err
+	}
 	d.logf("closing session %s (pid %d) for %s", s.name, s.pid, by)
 	if err := endUnlessHeld(s, endedByClose); err != nil {
-		return err
+		return 0, err
 	}
 	select {
 	case <-s.done:
 	default:
-		return fmt.Errorf("%s (pid %d) did not end after SIGKILL", s.name, s.pid)
+		return 0, fmt.Errorf("%s (pid %d) did not end after SIGKILL", s.name, s.pid)
 	}
 	select {
 	case <-s.forgotten:
 	case <-time.After(forgetGrace):
-		return fmt.Errorf("%s ended but the daemon still holds its name", s.name)
+		return 0, fmt.Errorf("%s ended but the daemon still holds its name", s.name)
 	}
 	s.mu.Lock()
-	code := s.exitCode
-	s.mu.Unlock()
-	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code})
+	defer s.mu.Unlock()
+	return s.exitCode, nil
 }
 
 // clearCommands is the line each harness reads as "start over", typed unstamped.
@@ -1920,6 +1943,7 @@ func (p *pendingSend) setState(state, reason string) {
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
 	snapshot := p.msg
+	snapshot.SentAt = snapshot.sentAt()
 	p.mu.Unlock()
 	if finalState(state) {
 		p.once.Do(func() { close(p.done) })
@@ -1941,7 +1965,9 @@ func (p *pendingSend) setState(state, reason string) {
 func (p *pendingSend) snapshot() peerMessage {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.msg
+	snapshot := p.msg
+	snapshot.SentAt = snapshot.sentAt()
+	return snapshot
 }
 
 func randomID(size int) string {
