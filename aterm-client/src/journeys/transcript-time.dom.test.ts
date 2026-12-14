@@ -16,7 +16,7 @@ it.each(["desktop", "phone"] as const)("on a %s: each entry says when, and a lat
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   bed = await startBed({ device, transcript: true });
   bed.mock.setTranscript(imp, [
-    { id: "p1", kind: "prompt", text: "Is the frame fixed?", at: ago(180) },
+    { id: "p1", kind: "prompt", text: "Is the frame fixed?", at: ago(180), sent_at: ago(240), late: true },
     { id: "x1", kind: "peer", text: "Yes, it is.", from: { role: "eng-platform", identity: "Beetle-Ox" }, at: ago(4), sent_at: ago(284), late: true },
     { id: "t1", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran the check", ok: true }, at: ago(3) },
     { id: "r1", kind: "reply", text: "Fixed.", complete: true, at: ago(1) },
@@ -32,15 +32,15 @@ it.each(["desktop", "phone"] as const)("on a %s: each entry says when, and a lat
   expect(buttons()[0]!.title, "a hover gives the whole time").toMatch(/2\d{3}/);
 
   const late = feed.querySelectorAll(".late");
-  expect(late, "only the daemon's late one is marked").toHaveLength(1);
-  expect(late[0]!.textContent).toBe("Delivered 4h late");
+  // A composer send and a peer message are marked alike (COI-4922).
+  expect([...late].map((each) => each.textContent), "only the daemon's late ones are marked").toEqual(["Delivered 1h late", "Delivered 4h late"]);
 
   vi.advanceTimersByTime(60_000);
   await until(() => words().at(-1) === "2m ago", "the time to move on");
 
   buttons().at(-1)!.click();
   await until(() => words().every((each) => !each!.endsWith("ago")), "every time as a clock");
-  expect(late[0]!.textContent, "a phone gets the send time without a hover").toMatch(/^Late, sent /);
+  for (const mark of late) expect(mark.textContent, "a phone gets the send time without a hover").toMatch(/^Late, sent /);
   buttons()[0]!.click();
   await until(() => words().at(-1) === "2m ago", "back to relative");
 });
