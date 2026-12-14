@@ -1,6 +1,8 @@
 #[cfg(desktop)]
 mod desktop;
 #[cfg(target_os = "macos")]
+mod mac_menu;
+#[cfg(target_os = "macos")]
 mod mac_notify;
 #[cfg(windows)]
 mod win;
@@ -30,6 +32,8 @@ pub fn run() {
     mac_notify::mac_notification_ask,
     mac_notify::mac_notification_post
   ]);
+  #[cfg(target_os = "macos")]
+  let builder = builder.menu(mac_menu::build).on_menu_event(mac_menu::clicked);
   // The desktop config declares no window, so the window opens here with its seed.
   #[cfg(desktop)]
   let builder = builder.setup(desktop::open);

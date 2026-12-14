@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { IN_APP } from "../lib/build";
+  import { pullToReload, type Pull } from "../lib/pull-reload";
+  import { reloadHere } from "../lib/reload";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
@@ -48,6 +51,7 @@
   let cursor = "";
   // Sent back to ask for the page before the first item held.
   let older = $state<string | undefined>();
+  let pull = $state<Pull>("");
   let loadingOlder = $state(false);
   let phase = $state<"loading" | "ready">("loading");
   let stale = $state(false);
@@ -450,7 +454,8 @@
   {#if phase !== "loading" && rows.length === 0 && sending.length === 0}
     <EmptyCanopy fill line="Quiet up here. No messages yet." detail="View, in the seat's sidebar, shows its own screen as Raw." />
   {/if}
-  <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1">
+  <p class="pull" role="status">{pull === "release" ? "Release to reload" : pull === "pull" ? "Pull to reload" : ""}</p>
+  <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1" use:pullToReload={{ enabled: IN_APP && !older, reload: reloadHere, onPull: (state) => (pull = state) }}>
     {#if older}
       <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
     {/if}
@@ -547,11 +552,13 @@
   .transcript { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; min-height: 0; background: var(--terminal); color: var(--text-soft); --search-room: 0px; --stale-room: 0px; --stale-lift: 44px; }
   /* --line reads fainter on the lighter dark ground, so borders here step up (COI-4782). */
   :global(:root:not([data-theme="light"])) .transcript { --line: var(--control-line); }
+  .pull { position: absolute; z-index: 1; top: 8px; left: 50%; translate: -50%; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--surface); color: var(--text-soft); font-size: 13px; pointer-events: none; }
+  .pull:empty { display: none; }
   .transcript.silent { --stale-room: 88px; }
   .reading { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   /* Positioned, so the hidden words in a message header stay inside this scroll box. Without
      it they make the whole seat as tall as the transcript, and movable (COI-4361). */
-  .feed { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--chip-room, 0px) + var(--search-room) + var(--stale-room)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+  .feed { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px calc(12px + var(--search-room) + var(--stale-room)); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
   .feed > :first-child { margin-top: auto; }
   .turn { min-width: 0; overflow-wrap: anywhere; font: 400 15px/1.5 var(--font-body); }
   .turn.me { border-left: 3px solid var(--brand); padding-left: 10px; color: var(--text); }
@@ -585,15 +592,15 @@
   .earlier { flex: none; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
   .earlier:disabled { opacity: 0.6; }
   .earlier:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .jump { position: absolute; right: 12px; bottom: calc(8px + var(--chip-room, 0px)); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
+  .jump { position: absolute; right: 12px; bottom: calc(8px); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
   .jump:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* A phone has no Find in its bar, so search sits bottom right, clear of the screen's Wrap and Aa corner. */
-  .open-search { display: none; position: absolute; right: 12px; bottom: calc(8px + var(--chip-room, 0px)); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .open-search { display: none; position: absolute; right: 12px; bottom: calc(8px); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .open-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* One slot above the search button, on a desktop too, so it never sits by the composer. */
-  .stale { position: absolute; right: 12px; bottom: calc(var(--stale-lift) + var(--chip-room, 0px)); width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
+  .stale { position: absolute; right: 12px; bottom: calc(var(--stale-lift)); width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
   .stale:focus-visible, .retry:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .stale-note { position: absolute; right: 64px; bottom: calc(var(--stale-lift) + var(--chip-room, 0px)); z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .stale-note { position: absolute; right: 64px; bottom: calc(var(--stale-lift)); z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .stale-note p { margin: 0; font: 600 14px var(--font-body); }
   .stale-note .when { margin-top: 4px; font-weight: 400; font-size: 13px; color: var(--muted); }
   .retry { margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }

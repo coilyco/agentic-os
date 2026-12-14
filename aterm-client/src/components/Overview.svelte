@@ -9,8 +9,7 @@
   import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { pageRows } from "../lib/artifact-pages";
+  import { app, askLineFor, openByPerson, openConfiguration, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
@@ -29,7 +28,6 @@
   const context = $derived(view.context);
   const groups = $derived(view.groups);
   const running = $derived(splitSessions(app.sessions).running.length);
-  const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -97,7 +95,7 @@
 
   <SeatSearch />
 
-  {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="overview-pages" />{/if}
+  <PagesList headingId="overview-pages" />
 
   {#if groups.length === 0 && split.hidden.length === 0}
     <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />
@@ -134,7 +132,8 @@
   {#if split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
-  <HostedPagesList compact />
+  <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
+  {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
 </section>
 
 <style>

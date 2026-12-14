@@ -4,7 +4,7 @@ A seat's images, video and other files open in a viewer over the seat (COI-3458)
 
 ## What a person sees
 
-* **A chip** above the composer while the seat has shared anything: `<seat> shared 3 files, 2 new` and a View button, a 44px row. Several frames in a row are one chip and a sequence, never a run of lines in the terminal.
+* **A chip** in a slim row above the composer while the seat has shared anything: the newest file's picture and a count, with the unseen number. A tap opens Files. Its x, or Escape, hides it until the next new file and deletes nothing (COI-4789). Several frames in a row are one chip and a sequence.
 * **A viewer** over the whole screen. An image is fitted to the screen and a Rotate button turns it in quarters, since the first camera frame came out upside down. A video plays from its own controls. Previous and Next step through the sequence, with `2 of 8` in the header, and the view follows the newest frame until the person steps back.
 * **Anything else** (a PDF, a G-code file, an archive) gets a card with its name and size and a Download button. The file is read only when Download is pressed, in 2 MB chunks.
 * **A file the host no longer has** says so in words, with Try again. It keeps the newest 32 a seat shares.

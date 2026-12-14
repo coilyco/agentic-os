@@ -3,13 +3,24 @@
   import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
-  import { app, closeHostedPage, openHostedPage } from "../lib/app.svelte";
+  import { app, closeHostedPage } from "../lib/app.svelte";
+  import { IN_APP } from "../lib/build";
+  import { reloadHere } from "../lib/reload";
   import { PAGE_SANDBOX } from "../lib/treehouse-pages";
 
   // A page from the Treehouse pages host (COI-3773), framed from its signed URL. Scripts run on an
   // opaque origin and nothing else, and no referrer carries the signed URL out of it.
   const open = $derived(app.hostedPages.open);
   const reloading = $derived(open !== null && app.hostedPages.opening === open.page);
+  // Published over while it was open, as the page list now says (COI-4800).
+  const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
+  let menu = $state(false);
+  let more = $state<HTMLButtonElement>();
+  function reload(): void {
+    menu = false;
+    reloadHere();
+    back?.focus();
+  }
   let dialog = $state<HTMLDivElement>();
   let back = $state<HTMLButtonElement>();
   let returnTo: Element | null = null;
@@ -33,7 +44,10 @@
   function escape(event: KeyboardEvent): void {
     if (event.key !== "Escape" || open === null) return;
     event.preventDefault();
-    closeHostedPage();
+    if (menu) {
+      menu = false;
+      more?.focus();
+    } else closeHostedPage();
   }
 
   function keys(event: KeyboardEvent): void {
@@ -60,7 +74,20 @@
     <header>
       <button type="button" class="button primary square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closeHostedPage}><Icon name="back" /></button>
       <h2 id="hosted-title">{open.title}</h2>
-      <button type="button" class="button primary" onclick={() => openHostedPage(open.page, { fresh: true })} disabled={reloading}>{reloading ? "Reloading" : "Reload"}</button>
+      <span role="status">
+        {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
+      </span>
+      {#if IN_APP}
+        <div class="more">
+          <button type="button" class="icon-button" bind:this={more} aria-label="More" aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="more" /></button>
+          {#if menu}
+            <div class="menu" role="menu" aria-label="Page" use:backCloses={() => (menu = false)}>
+              <!-- svelte-ignore a11y_autofocus -->
+              <button type="button" role="menuitem" autofocus onclick={reload}>Reload</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
     </header>
     {#if app.hostedPages.openError}
       <p class="failure" role="alert">{app.hostedPages.openError}</p>
@@ -83,4 +110,14 @@
   iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: #fff; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.6; cursor: progress; }
+  /* The chip would squeeze the title to a few letters, so on a narrow screen it drops a row. */
+  @media (max-width: 480px) {
+    header { flex-wrap: wrap; }
+    header [role="status"]:has(button) { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; }
+  }
+  .updated { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font: 13px var(--font-body); white-space: nowrap; }
+  .updated:focus-visible, .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .more { position: relative; }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 1; min-width: 160px; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); }
+  .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 14px var(--font-body); text-align: left; }
 </style>

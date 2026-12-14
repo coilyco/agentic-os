@@ -14,9 +14,6 @@
   // A view the transcript shows under its step is not shown here as well (COI-3854).
   const views = $derived(viewsFor(session.id).filter((view) => !isInline(session.id, view.id)));
   const inTranscript = $derived(viewsFor(session.id).length - views.length);
-  // Every seat's pages, not just this one's: they are for Kai, wherever she is.
-  const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
-
   // AppView holds AppBridge and its peers (ext-apps, the MCP SDK, zod), which outweigh the rest of
   // the client, so it loads when a view first exists. The two empty states never pay for it.
   const appView = $derived(views.length > 0 ? import("./AppView.svelte") : undefined);
@@ -55,7 +52,8 @@
       {/if}
     </section>
   {/if}
-  {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="views-pages" />{/if}
+  <!-- Every seat's pages, not just this one's: they are for Kai, wherever she is. -->
+  <PagesList headingId="views-pages" />
   {#if !app.connection?.views}
     <p class="empty">This host doesn't forward MCP App views yet. Once its daemon does, a tool that returns a view opens it here, next to the terminal.</p>
   {:else if !appView && inTranscript > 0}

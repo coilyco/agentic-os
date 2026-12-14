@@ -9,6 +9,8 @@
   import CloseNote from "./CloseNote.svelte";
   import ConfigurationLink from "./ConfigurationLink.svelte";
   import SettingsLink from "./SettingsLink.svelte";
+  import ReloadLink from "./ReloadLink.svelte";
+  import { IN_APP } from "../lib/build";
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
   import SeatPreview from "./SeatPreview.svelte";
@@ -417,6 +419,7 @@
           <ConfigurationLink onopen={closeMenu} />
           <SettingsLink onopen={closeMenu} />
         {/if}
+        {#if IN_APP}<ReloadLink />{/if}
         {#if onScreen || !overviewShown()}<Wordmark />{/if}
       </div>
     {/if}
