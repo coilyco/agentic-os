@@ -207,7 +207,7 @@ func (s *ptySession) openUploadLocked(root string, budget, sizeCap int64, messag
 		return uploadError(err)
 	}
 	for len(s.uploads) >= maxOpenUploads {
-		s.dropOldestUploadLocked()
+		s.dropUploadLocked(s.oldestUploadLocked())
 		taken.dropped++
 	}
 	evicted, dropped, err := s.makeRoomLocked(dir, budget, message.Size)
@@ -239,14 +239,35 @@ func (s *ptySession) openUploadLocked(root string, budget, sizeCap int64, messag
 }
 
 // makeRoomLocked keeps the seat inside its budget with incoming more bytes on the
-// way, counting what each unfinished upload declared. The oldest make room.
+// way, counting what each unfinished upload declared. The oldest of either goes first.
 func (s *ptySession) makeRoomLocked(dir string, budget, incoming int64) (evicted, dropped int, err error) {
-	for len(s.uploads) > 0 && s.reservedLocked()+incoming > budget {
-		s.dropOldestUploadLocked()
-		dropped++
+	held, err := finishedFiles(dir)
+	if err != nil {
+		return 0, 0, err
 	}
-	evicted, err = evictOldestImages(dir, budget-incoming-s.reservedLocked())
-	return evicted, dropped, err
+	total := incoming + s.reservedLocked()
+	for _, info := range held {
+		total += info.Size()
+	}
+	for total > budget {
+		id := s.oldestUploadLocked()
+		switch {
+		case id != "" && (len(held) == 0 || s.uploads[id].wrote.Before(held[0].ModTime())):
+			total -= s.uploads[id].size
+			s.dropUploadLocked(id)
+			dropped++
+		case len(held) > 0:
+			if err := os.Remove(filepath.Join(dir, held[0].Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return evicted, dropped, err
+			}
+			total -= held[0].Size()
+			held = held[1:]
+			evicted++
+		default:
+			return evicted, dropped, nil
+		}
+	}
+	return evicted, dropped, nil
 }
 
 func (s *ptySession) reservedLocked() int64 {
@@ -257,14 +278,15 @@ func (s *ptySession) reservedLocked() int64 {
 	return total
 }
 
-func (s *ptySession) dropOldestUploadLocked() {
+// oldestUploadLocked is the upload written to longest ago, empty when none is open.
+func (s *ptySession) oldestUploadLocked() string {
 	oldest := ""
 	for id, upload := range s.uploads {
 		if oldest == "" || upload.wrote.Before(s.uploads[oldest].wrote) {
 			oldest = id
 		}
 	}
-	s.dropUploadLocked(oldest)
+	return oldest
 }
 
 func (s *ptySession) dropUploadLocked(id string) {

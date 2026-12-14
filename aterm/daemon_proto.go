@@ -92,11 +92,13 @@ type frame struct {
 	// image_thumb reads back.
 	Path string `json:"path,omitempty"`
 	// file_upload: UploadID names one arriving file after its first piece, Name and
-	// Size (below) are read from that piece, Abort drops it. FileMaxBytes is welcome's.
+	// Size (below) are read from that piece, Abort drops it. The byte counts are welcome's.
 	UploadID     string `json:"upload_id,omitempty"`
 	Name         string `json:"name,omitempty"`
 	Abort        bool   `json:"abort,omitempty"`
 	FileMaxBytes int64  `json:"file_max_bytes,omitempty"`
+	// FileBudgetBytes is what one seat keeps, so what one message can hold.
+	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.

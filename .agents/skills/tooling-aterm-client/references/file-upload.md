@@ -1,6 +1,6 @@
 # Handing a seat any file
 
-A video, a PDF or a zip does not fit the one frame of [`image_upload`](image-upload.md), so the daemon takes it in pieces (COI-4930). The client then names the path in a [compose](compose.md). The welcome feature is `file-upload`, and `file_max_bytes` beside it is the most one file holds. A client states the cap from that field and keeps no number of its own.
+A video, a PDF or a zip does not fit the one frame of [`image_upload`](image-upload.md), so the daemon takes it in pieces (COI-4930). The client then names the path in a [compose](compose.md). The welcome feature is `file-upload`, and `file_max_bytes` beside it is the most one file holds. A client states the cap from that field and keeps no number of its own. `file_budget_bytes` is what one seat keeps in all.
 
 ## The frames
 
@@ -32,7 +32,7 @@ A video, a PDF or a zip does not fit the one frame of [`image_upload`](image-upl
 
 The cap is 100,000,000 bytes unless `--file-max-bytes` or `ATERM_FILE_MAX_BYTES` (in `daemon.env`) says otherwise, and never more than the seat's `--image-budget`. A host with a small budget states the smaller number.
 
-**An unfinished upload counts its whole declared size against the budget**, and the oldest make room, partials by last write and then finished files. A seat also holds at most 32 unfinished uploads. So several large files in one message can pass the budget (256 MiB by default), which removes the earliest, and compose then refuses its path.
+**An unfinished upload counts its whole declared size against the budget**, and the oldest of either makes room, a partial aged from its last write. A seat also holds at most 32 unfinished uploads. So several large files in one message can pass the budget (256 MiB by default), which removes the earliest, and compose then refuses its path. A client refuses such a message before uploading, from `file_budget_bytes`.
 
 **Names, paths and bytes reach no log.** The daemon logs the seat and the size.
 

@@ -150,41 +150,27 @@ func (s *ptySession) uploadDir(root string) (string, error) {
 	return dir, ensureSocketDir(dir)
 }
 
-// evictOldestImages removes dir's oldest finished files, by modification time,
-// until what is left takes at most room bytes. Partials are counted by the caller.
-func evictOldestImages(dir string, room int64) (int, error) {
+// finishedFiles is dir's uploaded files, oldest first by modification time.
+func finishedFiles(dir string) ([]fs.FileInfo, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var held []fs.FileInfo
-	var total int64
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		if info.Mode().IsRegular() && !strings.HasPrefix(info.Name(), uploadPartPrefix) {
 			held = append(held, info)
-			total += info.Size()
 		}
 	}
 	slices.SortFunc(held, func(a, b fs.FileInfo) int { return a.ModTime().Compare(b.ModTime()) })
-	evicted := 0
-	for _, info := range held {
-		if total <= room {
-			break
-		}
-		if err := os.Remove(filepath.Join(dir, info.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return evicted, err
-		}
-		total -= info.Size()
-		evicted++
-	}
-	return evicted, nil
+	return held, nil
 }
 
 // dropImages removes the session's directory and refuses later uploads to it.

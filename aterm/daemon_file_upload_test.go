@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (r *imageRig) piece(id, name string, size, offset int, data []byte) (frame, error) {
@@ -252,8 +253,8 @@ func TestWelcomeStatesTheFileCap(t *testing.T) {
 	r.d.fileMax = 12345
 	c := pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}})
 	welcome := nextFrame(t, c, "welcome")
-	if !slices.Contains(welcome.Features, fileUploadFeature) || welcome.FileMaxBytes != 12345 {
-		t.Fatalf("welcome should offer %s with its cap: %v, %d", fileUploadFeature, welcome.Features, welcome.FileMaxBytes)
+	if !slices.Contains(welcome.Features, fileUploadFeature) || welcome.FileMaxBytes != 12345 || welcome.FileBudgetBytes != defaultImageBudget {
+		t.Fatalf("welcome should offer %s with its cap and budget: %v, %d, %d", fileUploadFeature, welcome.Features, welcome.FileMaxBytes, welcome.FileBudgetBytes)
 	}
 }
 
@@ -262,5 +263,26 @@ func TestFilePieceFitsAFrame(t *testing.T) {
 	encoded, err := json.Marshal(frame{Type: "file_upload", ID: randomID(6), Session: strings.Repeat("a", 200), UploadID: randomID(imageRandomNameBytes), Name: strings.Repeat("\u00e9", 1000), Size: defaultFileMax, Offset: defaultFileMax, Data: make([]byte, 1_000_000)})
 	if err != nil || len(encoded) > maxFrame {
 		t.Fatalf("a full piece is %d bytes and maxFrame is %d: %v", len(encoded), maxFrame, err)
+	}
+}
+
+// A partial nobody is writing to ages out before files finished after it.
+func TestAnAbandonedPartialGoesBeforeNewerFiles(t *testing.T) {
+	r := newImageRig(t)
+	r.d.imageBudget = 100
+	abandoned, err := r.piece("", "abandoned", 40, 0, []byte("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	first := r.sendFile(t, "first", bytes.Repeat([]byte("f"), 50), 50)
+	second := r.sendFile(t, "second", bytes.Repeat([]byte("s"), 50), 50)
+	for _, path := range []string{first.Path, second.Path} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("both files fit the budget and should stay: %v", err)
+		}
+	}
+	if reply, err := r.piece(abandoned.UploadID, "", 0, 1, []byte("x")); err == nil || reply.Reason != reasonUploadUnknown {
+		t.Fatalf("the abandoned partial should be gone: %+v, %v", reply, err)
 	}
 }

@@ -727,7 +727,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}
 	if d.imageRoot != "" {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)
-		welcome.FileMaxBytes = d.fileCap()
+		welcome.FileMaxBytes, welcome.FileBudgetBytes = d.fileCap(), d.imageBudget
 	}
 	if d.mediaRoot != "" {
 		welcome.Features = append(welcome.Features, mediaFeature, mediaFocusFeature)
