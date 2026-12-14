@@ -5,7 +5,7 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside one. [Host daemons](aterm-daemon.md) outlive restarts, [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside one. [Host daemons](aterm-daemon.md) outlive restarts, [hold seat timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a mic and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - privacy grants survive upgrades.
@@ -71,12 +71,11 @@ Major shipped capabilities, not files.
 - [TLS trust-store fallback](../.agents/skills/tooling-aosguard/references/tls-trust-store.md) -
   operator verbs and repo modules load a system CA bundle when the interpreter
   ships without one.
-  Verification is never weakened.
 - [Narrative guides shelf](documentation-bands.md) - `guides/*.md` as a second
   documentation type beside `docs/*.md`, for end-to-end walkthroughs.
 - [Centrally ratified documentation exclusions](ratifying-an-exclusion.md) -
   a `documentation-layout` exclusion applies only when the repo's own config and
-  agentic-os both name it. An unratified pattern fails the hook by name.
+  agentic-os both name it.
 - [Canonical agent-id generator](build-output-is-not-content.md) - short lowercase agent IDs.
 - Skill mounts - `aos skills mount`.
 

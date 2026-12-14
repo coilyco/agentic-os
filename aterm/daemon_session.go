@@ -198,6 +198,9 @@ type ptySession struct {
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
 	activityAt time.Time
+	// conversation is the harness conversation this seat holds, empty when unknown.
+	// A timer follows it across a relaunch. See daemon_timers.go.
+	conversation string
 }
 
 // keyState carries a partly read escape sequence across input chunks.

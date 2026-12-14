@@ -58,6 +58,7 @@ type daemon struct {
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
+	timers     timerStore
 	dismissals dismissalStore
 	github     *githubBroker
 	sessions   map[string]*ptySession
@@ -369,6 +370,12 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	}
 	d.loadRetired(time.Now())
 	pruneLedger(d.ledgerDir, time.Now())
+	// Before the holders are adopted, whose kept mail may carry a due timer.
+	if d.ledgerDir != "" {
+		if err := d.timers.load(filepath.Join(filepath.Dir(d.ledgerDir), timersFile)); err != nil {
+			logf("seat timers: %v", err)
+		}
+	}
 	logf("serving %s as pid %d, build %s", socket, os.Getpid(), version)
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
@@ -397,6 +404,8 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	if n := d.unadopted.Load(); n > 0 {
 		logf("%d holder(s) could not be adopted, so no seat is marked dead until a restart", n)
 	}
+	d.loadConversations()
+	go d.watchTimers(contextDone, timerEvery)
 	d.sweepDead()
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
@@ -531,6 +540,8 @@ func (d *daemon) watchIdle(listener net.Listener, idle time.Duration) {
 		d.mu.Lock()
 		quiet := idle > 0 && len(d.sessions) == 0 && len(d.terminals) == 0 && d.conns == 0 && time.Since(d.lastActive) > idle
 		d.mu.Unlock()
+		// A pending timer has nobody else to fire it.
+		quiet = quiet && d.timers.count() == 0
 		if quiet {
 			d.logf("idle for %s with no session, exiting", idle)
 			_ = listener.Close()
@@ -693,7 +704,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -966,6 +977,12 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.clearSession(cl, message)
 	case "drop":
 		return d.dropSession(cl, message)
+	case "timer_add":
+		return d.addTimer(cl, message)
+	case "timer_list":
+		return d.listTimers(cl, message)
+	case "timer_cancel":
+		return d.cancelTimer(cl, message)
 	case "activity":
 		return d.activity(cl, message)
 	case sessionSizeFrame:
@@ -1161,6 +1178,7 @@ func (d *daemon) views() []sessionView {
 		views = append(views, s.view())
 	}
 	sort.Slice(views, func(i, j int) bool { return views[i].Name < views[j].Name })
+	d.attachTimers(views)
 	return views
 }
 
@@ -1279,6 +1297,9 @@ func (d *daemon) endedCode(name string) (endedSession, bool) {
 // recordSession writes the session's ledger record, logging a failure. A child
 // that already exited gets its end stamp here, since markEnded ran first.
 func (d *daemon) recordSession(s *ptySession, message frame) {
+	s.mu.Lock()
+	s.conversation = harnessConversation(message.Seat, message.Argv)
+	s.mu.Unlock()
 	if d.ledgerDir == "" {
 		return
 	}
@@ -1906,6 +1927,9 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	if finalState(state) {
 		p.sendReceipt()
+	}
+	if state == "delivered" && p.d != nil {
+		p.d.timerDone(snapshot.ID)
 	}
 	if changed && state == "delivered" && p.notifyIdle {
 		p.watchIdle()

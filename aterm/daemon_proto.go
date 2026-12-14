@@ -42,6 +42,10 @@ type frame struct {
 	Features []string `json:"features,omitempty"`
 	Session  string   `json:"session,omitempty"`
 
+	// Due is when a timer_add fires, and Timers what the timer frames answer.
+	Due    *time.Time  `json:"due,omitempty"`
+	Timers []timerView `json:"timers,omitempty"`
+
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
@@ -408,6 +412,8 @@ type sessionView struct {
 	// both absent when unread. See references/seat-state.md.
 	Notices []noticeView `json:"notices,omitempty"`
 	Harness *harnessView `json:"harness,omitempty"`
+	// Timers are the seat's pending daemon timers, soonest first (COI-4886).
+	Timers []timerView `json:"timers,omitempty"`
 }
 
 // terminalView is one plain terminal as a client sees it. Cwd is where the shell
