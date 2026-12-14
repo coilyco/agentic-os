@@ -376,6 +376,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.sweepDead()
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
+	go d.watchBlocked(contextDone, blockedEvery)
 	if d.finishShadow != nil {
 		go d.watchShadows(contextDone, snapshotEvery(logf), shadowSnapshot)
 	}

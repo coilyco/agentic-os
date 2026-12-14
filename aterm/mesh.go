@@ -578,6 +578,8 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return frame{Remote: d.meshSeats(""), Placement: d.placementPointer()}, true
 	case meshStatus:
 		return d.meshRead(message), true
+	case meshBlocked:
+		return d.meshBlockedNotice(link, message), true
 	case meshEvent:
 		d.meshNotice(link, message)
 		return frame{}, false
