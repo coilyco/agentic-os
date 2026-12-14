@@ -4,6 +4,7 @@
   import HostedPagesList from "../components/HostedPagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
   import { CAN_PASSKEY, EXTERNAL } from "../lib/build";
+  import { machineRows, routeOf } from "../lib/machine-rows";
   import type { Host } from "../lib/protocol";
   import { typingNotice } from "../lib/typing";
   import { splitSessions } from "../lib/sessions";
@@ -16,6 +17,7 @@
   import Vine from "../components/Vine.svelte";
 
   const host = $derived(selectedHost());
+  const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
   // A machine the broker lists as offline is not a fault, and has its own words when picked.
   const silent = $derived(app.hosts.filter((candidate) => candidate.status.kind === "unreachable" && !candidate.brokered));
   const running = $derived(splitSessions(app.sessions).running.length);
@@ -112,7 +114,8 @@
       <button class="button remove" onclick={() => keep(host)}>Save {host.label} to this device</button>
     {/if}
   {:else}
-    <h1>{host.label}</h1>
+    <h1>{machine?.label ?? host.label}</h1>
+    {#if machine?.also.length}<p class="hint">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
     {#if host.brokered}{#key host.id}<HostName {host} />{/key}{/if}
     <MachineKindPicker {host} />
     {#if reconnecting() && host.id === app.attachedHostId}

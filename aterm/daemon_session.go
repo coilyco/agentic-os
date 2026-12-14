@@ -251,6 +251,7 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		token = randomID(24)
 		env, suffix = d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token)), token[:6]
 	}
+	env = withSessionOrigin(env, message.Origin)
 	spec := frame{
 		Type: "spawn", Session: name, Role: message.Role, Identity: message.Identity, Seat: message.Seat,
 		Kind: message.Kind, Argv: message.Argv, Env: env, Cwd: message.Cwd,
@@ -384,6 +385,20 @@ func (s *ptySession) writePTY(data []byte) error {
 		return errors.New("the session has no holder")
 	}
 	return s.holder.write(frame{Type: "input", Data: data})
+}
+
+// withSessionOrigin marks a headless spawn, and drops a mark inherited from one.
+func withSessionOrigin(environ []string, origin string) []string {
+	kept := make([]string, 0, len(environ)+1)
+	for _, entry := range environ {
+		if key, _, _ := strings.Cut(entry, "="); key != sessionOriginEnv {
+			kept = append(kept, entry)
+		}
+	}
+	if origin == originHeadless {
+		kept = append(kept, sessionOriginEnv+"="+originHeadless)
+	}
+	return kept
 }
 
 // sessionEnv replaces, so a window opened from inside a session cannot carry its token.
