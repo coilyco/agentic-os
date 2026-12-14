@@ -82,7 +82,6 @@ than editing it by hand.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, the one-time ask, and what a tap does.
-* [android-dictation.md](references/android-dictation.md) - the composer's mic on Android and why that engine.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
 * [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
 * [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet and the plugin.
@@ -97,7 +96,7 @@ than editing it by hand.
 * [views-and-browser.md](references/views-and-browser.md) - MCP Apps views and the shared browser.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
 * [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
-* [image-upload.md](references/image-upload.md) - the `image_upload` frame: a pasted image becomes a file on the host, where it lives, the cap, and the guards.
+* [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): where files live, the caps, and the guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
 * [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
@@ -107,5 +106,5 @@ than editing it by hand.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
 * [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
-* [running.md](references/running.md) - alt-tab use and running it.
+* [widgets.md](references/widgets.md) - a seat's widget format and tile words.
 * [slack-adapter.md](references/slack-adapter.md) - the Slack client design, frozen 2026-10-02.

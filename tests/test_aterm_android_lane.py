@@ -154,13 +154,6 @@ def test_a_round_number_reaches_fill_and_the_value_wait(tmp_path: Path) -> None:
     assert lane.op_wait_value({"selector": "#composer-input", "pattern": "draft number $i$", "timeout": 1}) == "draft number 3"
 
 
-def test_the_vosk_recognizer_names_its_missing_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    lane_mod, lane = _lane(tmp_path, FakePage())
-    monkeypatch.delenv("ATERM_VOSK_MODEL", raising=False)
-    with pytest.raises(lane_mod.J.Fail, match="no Vosk model"):
-        lane.op_recognizer({"service": "vosk"})
-
-
 def test_menu_input_passes_a_menu_that_got_only_its_cards_keys(tmp_path: Path) -> None:
     _, lane = _lane(tmp_path, FakePage())
     (tmp_path / "menu-input.bin").write_bytes(b"\r\x1b[B\r")

@@ -12,9 +12,6 @@ SEAT=emulator-seat
 out="${ATERM_EMULATOR_OUT:-$repo_root/aterm-emulator-out}"
 # A unix socket path caps near 100 bytes, which a runner's workspace path can exceed.
 state="${ATERM_EMULATOR_STATE:-/tmp/aterm-emulator}"
-# The virtual mic: the emulator's gRPC injectAudio, on this port (COI-3591).
-grpc_port=8554
-
 fail() {
   echo "::error::$*" >&2
   exit 1
@@ -57,7 +54,7 @@ avd() {
   yes | sdkmanager --licenses >/dev/null || true
   sdkmanager "emulator" "$IMAGE"
   echo no | avdmanager create avd --force --name "$AVD" --package "$IMAGE" --device pixel_6
-  # The 2 GB default let lmkd kill system apps once the Vosk model loaded (COI-3591).
+  # The 2 GB default let lmkd kill system apps (COI-3591).
   local config="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$AVD.avd/config.ini"
   sed -i '/^hw.ramSize/d' "$config"
   echo "hw.ramSize=4096" >>"$config"
@@ -66,45 +63,11 @@ avd() {
   emulator -list-avds | grep -qx "$AVD" || fail "emulator does not list $AVD, AVD home is $ANDROID_AVD_HOME"
 }
 
-# audio: a spoken phrase, as a stream the emulator's gRPC injectAudio feeds its mic.
-# PulseAudio never started under the emulator (`Could not init pa`). gRPC avoids it.
-audio() {
-  mkdir -p "$out/bin"
-  sudo apt-get update -qq
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends espeak-ng sox
-  GOBIN="$out/bin" go install github.com/fullstorydev/grpcurl/cmd/grpcurl@v1.9.1
-  local phrase="${ATERM_LANE_PHRASE:-hello world this is a test}"
-  espeak-ng -s 130 -w "$out/speech-raw.wav" "$phrase"
-  sox "$out/speech-raw.wav" -r 16000 -c 1 -b 16 "$out/speech.wav"
-  # Voice variants for the Vosk step file to compare.
-  espeak-ng -s 100 -g 8 -w "$out/speech-raw2.wav" "$phrase"
-  sox "$out/speech-raw2.wav" -r 16000 -c 1 -b 16 "$out/speech-2.wav"
-  espeak-ng -v en-us+f3 -s 105 -p 55 -g 6 -w "$out/speech-raw3.wav" "$phrase"
-  sox "$out/speech-raw3.wav" -r 16000 -c 1 -b 16 "$out/speech-3.wav"
-  python3 -I "$repo_root/scripts/ci/aterm_audio_stream.py" "$out/speech.wav" "$out/speech.jsonl"
-  vosk_model
-}
-
-# vosk_model: the debug build's offline recognizer reads this model. Pinned by hash, so a
-# changed download fails the job. Apache-2.0, from the vosk-api authors (alphacephei).
-vosk_model() {
-  local zip="$out/vosk-model.zip" sha=30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
-  curl -fsSL --retry 3 -o "$zip" https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
-  [ "$(sha256sum "$zip" | cut -d' ' -f1)" = "$sha" ] || fail "the Vosk model download does not match its pinned hash"
-  rm -rf "$out/vosk-model" "$out/vosk-unpacked"
-  unzip -q "$zip" -d "$out/vosk-unpacked"
-  mv "$out/vosk-unpacked"/* "$out/vosk-model"
-  rm -rf "$out/vosk-unpacked" "$zip"
-}
-
 boot() {
   use_sdk
   mkdir -p "$out"
   adb start-server
-  # With a phrase to inject, keep audio and open the gRPC port. Otherwise none.
-  local sound=(-no-audio)
-  [ -s "$out/speech.jsonl" ] && sound=(-grpc "$grpc_port")
-  nohup emulator -avd "$AVD" -no-window "${sound[@]}" -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on >"$out/emulator.log" 2>&1 &
+  nohup emulator -avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on >"$out/emulator.log" 2>&1 &
   local emu_pid=$! waited=0
   # Every wait is bounded and checks the emulator is alive, so a dead one fails fast.
   until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
@@ -139,17 +102,9 @@ daemon() {
   python3 -I "$repo_root/scripts/ci/aterm_android_seat.py" start "$state/d.sock" "$SEAT" "$state/seat.log"
 }
 
-# speech_env: where the phrase and grpcurl are, for the journey scripts, once `audio` ran.
-speech_env() {
-  [ -s "$out/speech.jsonl" ] || return 0
-  export ATERM_SPEECH_JSONL="$out/speech.jsonl" ATERM_GRPCURL="$out/bin/grpcurl" ATERM_GRPC_PORT="$grpc_port"
-  if [ -d "$out/vosk-model/am" ]; then export ATERM_VOSK_MODEL="$out/vosk-model" ATERM_SPEECH_WAV="$out/speech.wav"; fi
-}
-
 journey() {
   use_sdk
   local apk="${1:?usage: journey APK}"
-  speech_env
   python3 -I "$repo_root/scripts/ci/aterm_android_journey.py" --apk "$apk" --out "$out/screens" \
     --socket "$state/d.sock" --seat "$SEAT" --seat-log "$state/seat.log" --refuse-file "$state/refuse-upload"
 }
@@ -179,7 +134,6 @@ lane() {
   # An older ref has no step file of its own, so the lane's own copy is the fallback.
   if [ ! -f "$steps" ] && [ -f "$repo_root/${steps#"$app"/}" ]; then steps="$repo_root/${steps#"$app"/}"; fi
   [ -f "$steps" ] || fail "no step file at $steps, in the ref or in the lane's own checkout"
-  speech_env
   python3 -I "$repo_root/scripts/ci/aterm_android_lane.py" --apk "$apk" --out "$out/screens" --steps "$steps" \
     --socket "$state/d.sock" --seat "$SEAT" --seat-log "$state/seat.log" --refuse-file "$state/refuse-upload"
 }
@@ -196,6 +150,6 @@ collect() {
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
 case "$cmd" in
-  kvm | avd | audio | boot | daemon | journey | apk | lane | collect) "$cmd" "$@" ;;
-  *) fail "usage: aterm-android-emulator.sh kvm | avd | audio | boot | daemon | journey APK | apk DEST | lane APK STEPS | collect" ;;
+  kvm | avd | boot | daemon | journey | apk | lane | collect) "$cmd" "$@" ;;
+  *) fail "usage: aterm-android-emulator.sh kvm | avd | boot | daemon | journey APK | apk DEST | lane APK STEPS | collect" ;;
 esac

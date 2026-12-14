@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { backCloses } from "../lib/back.svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
   import { progressText, type TabReading } from "../lib/dialog-tabs";
   import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice, echoIndex } from "../lib/choices";
 
-  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only" }: {
+  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false }: {
     choice: Choice;
     identity: string;
     /** The card's working state, held by its parent so a rebuilt card keeps its text box and draft. */
@@ -30,10 +31,12 @@
     cancelLocked?: boolean;
     /** What the chip says while locked. A link that is down is not a read-only connection. */
     lockedLabel?: string;
+    /** The card has a phone's whole screen, and Minimize puts it back to a bar. */
+    sheet?: boolean;
   } = $props();
 
   let card: HTMLElement;
-  // On a phone the card can fold to a bar, so the output behind it can be read.
+  // On a phone the card can be minimized to a bar, so what is behind it can be read.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
     const query = matchMedia("(max-width: 720px)");
@@ -41,7 +44,9 @@
     query.addEventListener("change", read);
     return () => query.removeEventListener("change", read);
   });
-  const folded = $derived(memo.collapsed && narrow);
+  // A phone on its side is wide, and still gets the sheet and its way out.
+  const foldable = $derived(narrow || sheet || memo.collapsed);
+  const folded = $derived(memo.collapsed && foldable);
   const progress = $derived(tabs ? progressText(tabs) : "");
   let lastFocus = 0;
   $effect(() => {
@@ -127,7 +132,7 @@
   }
 
   // The box beside Answer is about 150px on a phone, so its hint has to be short there.
-  const placeholder = $derived(narrow ? "Your own answer" : "Type or dictate your own answer");
+  const placeholder = $derived(narrow ? "Your own answer" : "Type your own answer");
 
   // A field taken out of the page fires no blur worth believing, so only a field still there was left on purpose.
   function leave(event: FocusEvent): void {
@@ -169,11 +174,11 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="card" class:folded aria-labelledby="choice-question" data-writing={memo.writing !== -1} bind:this={card} onmousedown={holdComposer}>
+<section class="card" class:folded aria-labelledby="choice-question" data-writing={memo.writing !== -1} bind:this={card} onmousedown={holdComposer} use:backCloses={sheet && (() => (memo.collapsed = true))}>
   <div class="body">
     <p class="asker">
       <span>{identity} {choice.waiting ? "is waiting on Enter" : "is asking"}{#if choice.header}<span class="chip">{choice.header}</span>{/if}{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
-      {#if narrow}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Hide question"}</button>{/if}
+      {#if foldable}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
   <h2 id="choice-question" class:peek={folded}>{choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")}</h2>
   {#if !folded}
@@ -350,6 +355,13 @@
     .actions { padding: 0 12px 10px; }
     .body:has(+ .actions:not(:empty)) { padding-bottom: 8px; }
   }
+  /* A phone's sheet (COI-4955): the whole screen, nothing cut short, Answer and Cancel pinned. */
+  :global([data-sheet="true"]) .card { flex: 1 1 auto; margin: 0; border: 0; border-radius: 0; }
+  :global([data-sheet="true"]) h2:not(.peek), :global([data-sheet="true"]) .description { display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: unset; }
+  /* The way out stays on screen when the typed-in box scrolls the card. */
+  :global([data-sheet="true"]) .asker { position: sticky; top: -14px; z-index: 1; margin-block: -14px -4px; padding-block: 8px 4px; background: var(--raised); }
+  :global([data-sheet="true"]) .write { scroll-margin-block: 8px; }
+  :global([data-sheet="true"]) .write input { scroll-margin-block: 8px; }
   .card { animation: lift-in 200ms var(--ease-arrive); }
   .note input, .preview { animation: fade-in 150ms var(--ease-arrive); }
 </style>

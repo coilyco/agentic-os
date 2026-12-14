@@ -10,7 +10,7 @@ The [treehouse web client](../../../../aterm-client/README.md) wrapped as an And
 
 **A throwaway spike for on-device image descriptions is a separate app ([android-describe-spike.md](android-describe-spike.md)).**
 
-**The app registers four plugins, the [device key](android-devicekey.md), [dictation](android-dictation.md), the [share target](android-sharetarget.md) the official [opener](android-opener.md) the [system browser](system-browser.md) for sign-in and [push](android-push.md), and no IPC commands of its own. `csp` is null like the web build.** `withGlobalTauri` exposes the plugins to the page, and the one capability grants the `main` window `devicekey:default`, `dictation:default`, `sharetarget:default` and `opener:allow-open-url` for web addresses, and nothing else, so the page otherwise talks to the daemon over its own websocket. Tauri is pinned at 2.12.1. GHSA-7gmj-67g7-phm9 (CVE-2026-42184, origin confusion that lets a remote page invoke local-only IPC on Android) is fixed from 2.11.1.
+**The app registers these plugins: the [device key](android-devicekey.md), the [share target](android-sharetarget.md) the official [opener](android-opener.md) the [system browser](system-browser.md) for sign-in and [push](android-push.md), and no IPC commands of its own. `csp` is null like the web build.** `withGlobalTauri` exposes the plugins to the page, and the one capability grants the `main` window `devicekey:default`, `sharetarget:default` and `opener:allow-open-url` for web addresses, and nothing else, so the page otherwise talks to the daemon over its own websocket. Tauri is pinned at 2.12.1. GHSA-7gmj-67g7-phm9 (CVE-2026-42184, origin confusion that lets a remote page invoke local-only IPC on Android) is fixed from 2.11.1.
 
 **Android's Back goes up one level, and a new overlay must register for it ([android-back.md](android-back.md)).**
 
@@ -53,7 +53,6 @@ The scripted steps are [`scripts/ci/aterm-android.sh`](../../../../scripts/ci/at
 * An APK installed and opened on a phone.
 * Add image's picker on a real phone. **In the app the file input has no `accept`, so Android opens its file browser and not the Photo Picker (COI-3739).** On the Android 16 emulator a Photo Picker pick could not be read even at once (`picker_get_content`, MediaProvider answered `EFAULT`) and Send said "Not sent", while the file browser's pick read and sent. The lane's `image-pick-app` steps prove the app path. A picker that keeps the photo grid needs a native read, which is plugin work. No run on a phone is observed yet.
 * The share target: the merged manifest filters, Treehouse in the Share menu, and the sheet on a phone ([android-sharetarget.md](android-sharetarget.md)).
-* Dictation on a phone: the mic prompt, Google's recognizer, and a sentence into the composer ([android-dictation.md](android-dictation.md)).
 * Whether Android System WebView honours `interactive-widget=resizes-content` for the keyboard.
 * Gradle and Maven dependencies are not hash-verified. Tauri's generated project pulls the Android Gradle plugin and AndroidX from Google Maven and Maven Central with no dependency verification metadata.
 
