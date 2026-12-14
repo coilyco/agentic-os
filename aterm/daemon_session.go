@@ -643,7 +643,7 @@ func (s *ptySession) askToExit() bool {
 		return false
 	}
 	s.mu.Lock()
-	drafted := s.mayHoldDraft()
+	drafted := s.boxTouched()
 	s.mu.Unlock()
 	if drafted || s.view().State != stateIdle {
 		return false
@@ -967,9 +967,12 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 			keys.str = b == ']' || b == 'P' || b == '_' || b == '^' || b == 'X'
 			if !keys.csi && !keys.ss3 && !keys.str {
 				keys.escs, edited = 0, true // an Alt chord
-				if b == 0x7f {
+				switch {
+				case b == 0x7f:
 					s.wordDelete(true)
-				} else {
+				case b == '\r' && s.draft > 0:
+					s.typed('\n') // Alt+Enter, a newline in the draft
+				default:
 					s.loseCursor()
 				}
 			}
@@ -977,7 +980,7 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 			keys.escape, keys.escCounted = true, false
 		case keys.inPaste:
 			switch {
-			case s.followed() && b >= 0x80 && b < 0xc0:
+			case b >= 0x80 && b < 0xc0:
 				s.continued(b)
 			case b == '\r':
 				s.typed('\n')
@@ -1083,7 +1086,7 @@ func (s *ptySession) csiKey(params []byte) bool {
 	case mods&^shift == 0 && code >= 0x20 && code != 0x7f && (code < 0xe000 || code > 0xf8ff):
 		// Text sent as a key, under the report-all-keys flag.
 		s.typed(rune(code))
-	case code == 13 && mods == shift:
+	case code == 13 && (mods == shift || mods == alt && s.draft > 0):
 		s.typed('\n') // a newline in the draft, not a send
 	case !bare:
 		s.loseCursor()

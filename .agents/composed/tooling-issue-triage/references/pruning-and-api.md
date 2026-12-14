@@ -12,9 +12,5 @@
 
 ## Running it over an API - lessons
 
-- **Route writes through ward - it resolves the canonical repo path for you.** The hazard: after a repo transfer or rename the old path 301-redirects, and most HTTP clients follow the redirect on GET (reads succeed) but convert POST/PATCH/DELETE to GET and drop the body - the write silently no-ops and returns 200, looking like success. ward now canonicalizes the repo path before every write, so this is handled when you go through it. Only when you bypass ward and hit the API raw do you still need to fetch the repo first, read its post-redirect canonical name, and issue every write against that.
-- **Give fan-out triage agents a hard coverage mandate.** Per-repo agents reliably under-paginate and stop at roughly half a repo's issues. Hand each one its exact open count (the total-count response header) and require it to retrieve all N or fail.
-- **Count from the per-repo issues endpoint, not a cross-repo search.** Cross-repo issue-search totals can over-count (e.g. counting moved/duplicate rows). The per-repo issues endpoint's total-count header is the trustworthy number for ratio math.
-- **If your issue CLI lacks label add/remove verbs** (only label-definition CRUD), set per-issue labels via the API until those verbs exist.
-- **An exclusive label group swaps in one call.** Adding `autonomy/headless` to an issue carrying `autonomy/async-consult` removes the old value by itself, so no paired remove is needed. A non-exclusive group like `role/*` does need the pair.
-- **Removing a label took its numeric id, not its name.** The retired `aosguard ops forgejo issue-label remove` verb read its identifier as the label id, so a name returned success and removed nothing. The lesson outlives the verb (retired with Forgejo on 2026-11-01, COI-2931): list the labels again rather than trusting an exit code.
+- **Give fan-out triage agents a hard coverage mandate.** Workers reliably under-paginate and stop at roughly half a pool. Hand each one its exact open count and require it to retrieve all N or fail ([coverage-and-counts](coverage-and-counts.md)).
+- **Read a write back before reporting it.** `save_issue` with `labels` replaces the whole label set, so add and remove with `addLabels` and `removeLabels`.

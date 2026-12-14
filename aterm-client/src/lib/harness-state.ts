@@ -1,0 +1,19 @@
+import type { HarnessSettings } from "./protocol";
+
+// A seat's permission mode, model and effort (COI-4108). The daemon reads them off the
+// harness, see references/seat-state.md.
+
+export function toHarness(view: { mode?: unknown; model?: unknown; effort?: unknown }): HarnessSettings {
+  const read = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
+  const mode = read(view.mode), model = read(view.model), effort = read(view.effort);
+  return { ...(mode ? { mode } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
+}
+
+/** The three settings Claude Code shows, each "unknown" where the daemon read none. */
+export function harnessRows(settings: HarnessSettings | undefined): { label: string; value: string }[] {
+  return [
+    { label: "Permission mode", value: settings?.mode ?? "unknown" },
+    { label: "Model", value: settings?.model ?? "unknown" },
+    { label: "Effort", value: settings?.effort ?? "unknown" },
+  ];
+}

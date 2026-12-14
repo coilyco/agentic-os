@@ -225,11 +225,16 @@ export function withoutThinking(text: string): string {
   return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
 }
 
+/** When a row's words were sent, where the daemon says, and its late mark. */
+type Sent = { sentAt?: number; late?: boolean };
+
+const sentOf = (item: Sent): Sent => ({ ...(item.sentAt ? { sentAt: item.sentAt } : {}), ...(item.late ? { late: true } : {}) });
+
 /** A row the view draws. */
 export type Row =
-  | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
-  | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; sentAt?: number; late?: boolean; cut: boolean }
-  | { key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean }
+  | ({ key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean } & Sent)
+  | ({ key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean } & Sent)
+  | ({ key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean } & Sent)
   | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; page?: PageShown; send?: { to?: string } };
 
 /** Lines of a result Default shows before saying how many more there are. */
@@ -271,7 +276,7 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
     if (item.kind === "peer") {
       turn += 1;
       const message = peerMessage(item);
-      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}), ...(item.sentAt ? { sentAt: item.sentAt } : {}), ...(item.late ? { late: true } : {}) });
+      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}), ...sentOf(item) });
     } else if (item.kind === "prompt" && item.text && parseBash(item.text)) {
       const bash = parseBash(item.text) as Bash;
       const last = rows.at(-1);
@@ -292,13 +297,14 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         hidden: lines.hidden + errors.hidden,
         cut: item.truncated === true || into?.cut === true,
         ...(at ? { at } : {}),
+        ...sentOf(into ?? item),
       };
       if (bash.stdout !== undefined || bash.stderr !== undefined) answered.add(row.key);
       if (into) rows[rows.length - 1] = row;
       else rows.push(row);
     } else if (item.kind === "prompt") {
       turn += 1;
-      if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}) });
+      if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}), ...sentOf(item) });
     } else if (item.kind === "reply") {
       const text = replyText(item, level);
       if (!text) continue;
