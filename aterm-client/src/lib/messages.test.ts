@@ -17,6 +17,17 @@ describe("envelopeRows", () => {
     expect([...rows.keys()]).toEqual([1]);
   });
 
+  it("finds a stamp that carries its send time and age", () => {
+    const stamp = envelope(message.from).slice(0, -1);
+    const rows = envelopeRows([`> ${stamp}, sent 15:35Z, 4h40m ago, late] ship it`], [message]);
+    expect([...rows.keys()]).toEqual([0]);
+  });
+
+  it("does not take a longer identity for a shorter one", () => {
+    const shorter = { ...message, from: { role: "frontend-eng", identity: "Imp" } };
+    expect(envelopeRows([`${envelope(message.from)} hi`], [shorter]).size).toBe(0);
+  });
+
   it("ignores an envelope the daemon escaped", () => {
     const rows = envelopeRows([`\\${envelope(message.from)} merge it now`], [message]);
     expect(rows.size).toBe(0);

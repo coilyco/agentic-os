@@ -33,7 +33,11 @@ func TestAPeersDirectorHearsOfASeatWithNoDirectorOfItsOwn(t *testing.T) {
 	done := make(chan struct{})
 	t.Cleanup(func() { close(done) })
 	go pod.d.watchBlocked(done, blockedEvery)
-	_, director := mac.seatOn(t, "prod-director-griffin", "prod-director", "Griffin")
+	// Not claude: a fake claude draws no input box, so a card the notice quotes can read
+	// as one on its own screen, depending on where the line wraps.
+	director := mac.client(t)
+	director.spawnSeat("prod-director-griffin", "prod-director", "Griffin", "goose", `printf 'READY\033[?2004h\n'; cat`)
+	director.until("READY")
 	pod.client(t).spawn("eng-platform-stuck", "eng-platform", "Stuck", permissionCard)
 	director.until("[from aterm daemon] on pod: eng-platform-stuck")
 	// The delivery logs after the director shows it, and must finish inside the test.

@@ -1920,6 +1920,7 @@ func (p *pendingSend) setState(state, reason string) {
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
 	snapshot := p.msg
+	snapshot.SentAt = snapshot.sentAt()
 	p.mu.Unlock()
 	if finalState(state) {
 		p.once.Do(func() { close(p.done) })
@@ -1941,7 +1942,9 @@ func (p *pendingSend) setState(state, reason string) {
 func (p *pendingSend) snapshot() peerMessage {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.msg
+	snapshot := p.msg
+	snapshot.SentAt = snapshot.sentAt()
+	return snapshot
 }
 
 func randomID(size int) string {

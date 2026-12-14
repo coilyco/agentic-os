@@ -360,12 +360,15 @@ func (d *daemon) handFeedback(report *feedbackReport, launch bool) {
 		delete(d.feedback.inflight, report.ID)
 		d.feedback.mu.Unlock()
 	}
+	// Zero if unreadable, which dates the message from now.
+	kept, _ := time.Parse(time.RFC3339Nano, report.Received)
 	pending := &pendingSend{
 		msg: peerMessage{
 			ID:       randomID(6),
 			From:     feedbackFrom,
 			Target:   feedbackRole,
 			Accepted: time.Now().UTC(),
+			SentAt:   kept,
 		},
 		text:   envelope("aterm", "feedback", feedbackBody(dir, report)),
 		target: feedbackRole,

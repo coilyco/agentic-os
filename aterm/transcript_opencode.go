@@ -196,8 +196,8 @@ func opencodeItems(rows []opencodePartRow, assistants []opencodeAssistant) ([]tr
 				continue
 			}
 			item := transcriptItem{ID: row.Message, Kind: transcriptKindPrompt, At: at}
-			if from, body, ok := peerOf(text); ok {
-				item.Kind, item.From, text = transcriptKindPeer, &from, body
+			if body, ok := item.takeStamp(text); ok {
+				text = body
 				peers[row.Message] = true
 				shared[row.Message] = opencodeQueued(row.Created, assistants)
 			}

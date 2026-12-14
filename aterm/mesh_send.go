@@ -236,6 +236,7 @@ func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target st
 	state.Urgent, state.Deadline = message.Urgent, message.Deadline
 	state.ID, state.From, state.Target = id, sender.role+" "+sender.identity, target+"@"+link.host
 	state.Accepted = time.Now().UTC()
+	state.SentAt = state.Accepted
 	if finalState(state.State) && (!message.NotifyIdle || state.State == "failed") {
 		d.mesh.settle(key)
 	}
@@ -306,6 +307,7 @@ func (d *daemon) meshNotice(link *meshLink, message frame) {
 		deliverReceipt(owed.sender, state)
 		heard := state
 		heard.From, heard.Target, heard.Accepted = owed.from, owed.target, owed.accepted
+		heard.SentAt = owed.accepted
 		d.broadcastMessage(heard, "", false)
 	case eventIdle, eventEnded, eventExpired, eventPrompt:
 		if !owed.notifyIdle {

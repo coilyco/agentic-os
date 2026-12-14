@@ -19,11 +19,11 @@ The session token arms a timer, so a seat arms only its own. A seat cancels its 
 The daemon types it like any message, so it waits behind a card or an unsent draft:
 
 ```
-[from treehouse timer-1a2b3c4d] Your own timer, armed 2026-12-14T12:00:00Z, due 2026-12-14T17:31:00Z.
+[from treehouse timer-1a2b3c4d, sent 17:31Z, <1m ago] Your own timer, armed 2026-12-14T12:00:00Z, due 2026-12-14T17:31:00Z.
 merge eco-ops#165 if CI is green
 ```
 
-It is your own note coming back, not Kai and not a peer. More than a minute late, the line says how late, so check the window has not passed before acting.
+It is your own note coming back, not Kai and not a peer. Its [age](message-text.md#send-time-and-age) counts from when it was due. More than a minute late, the body says so too, so check the window has not passed before acting.
 
 ## What it survives
 

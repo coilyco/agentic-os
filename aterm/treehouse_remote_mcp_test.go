@@ -170,7 +170,7 @@ func scratchSeat(t *testing.T, d *daemon) *ptySession {
 
 func holds(s *ptySession, want string) bool {
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if strings.Contains(strings.Join(s.status(24).Screen, "\n"), want) {
+		if strings.Contains(undated(strings.Join(s.status(24).Screen, "\n")), want) {
 			return true
 		}
 	}
