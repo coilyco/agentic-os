@@ -237,6 +237,11 @@ func TestStageUsesTheTerminalAClientOpenedForTheSeat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
+	// The daemon answers spawned first and attaches the client just after.
+	waitFor(t, "the opener to attach", 10*time.Second, func() bool {
+		terminals := h.terminals()
+		return len(terminals) == 1 && terminals[0].Clients == 1
+	})
 	reply := h.stage(h.token, frame{Body: "echo viewed-$((3+4))"})
 	if reply.State != stageStaged || reply.Opened || reply.Session != spawned.Session || reply.Viewers != 1 {
 		t.Fatalf("the client's own terminal is reused and seen: %+v", reply)

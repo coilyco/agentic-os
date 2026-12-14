@@ -170,6 +170,7 @@ func TestWebsocketCarriesTheSameFramesAndAnswersTheRoster(t *testing.T) {
 	d.mu.Lock()
 	d.sessions[s.name] = s
 	d.mu.Unlock()
+	s.watch()
 	t.Cleanup(s.end)
 	client.send(frame{Type: "attach", ID: "a", Session: "scientist-evie", Replay: true, Rows: 24, Cols: 80})
 	var output strings.Builder
@@ -211,6 +212,7 @@ func wsSession(t *testing.T, d *daemon, under bool) {
 	d.mu.Lock()
 	d.sessions[s.name] = s
 	d.mu.Unlock()
+	s.watch()
 	t.Cleanup(s.end)
 	parent := 1
 	if under {
