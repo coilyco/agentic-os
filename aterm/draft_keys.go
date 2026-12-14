@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -75,6 +76,16 @@ func gooseRub(tail []rune, alt bool) int {
 // followed is whether this seat's keys are the only reading of its box, and known well
 // enough to be followed.
 func (s *ptySession) followed() bool { return wordRubs[s.seat] != nil }
+
+// countsWords is whether the key count says the box holds more than whitespace. A
+// moved cursor or a recalled line leaves the tail unable to say, so those count.
+func (s *ptySession) countsWords() bool {
+	if s.draft == 0 {
+		return false
+	}
+	known := !s.keys.lost && len(s.keys.tail) == s.draft
+	return !known || slices.ContainsFunc(s.keys.tail, func(r rune) bool { return !unicode.IsSpace(r) })
+}
 
 // typed counts one character a person typed.
 func (s *ptySession) typed(r rune) {
