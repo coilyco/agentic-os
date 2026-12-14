@@ -11,53 +11,26 @@ const exe = join(process.env.LOCALAPPDATA, "Treehouse", "Treehouse.exe");
 console.log("installed", setup);
 console.log(execFileSync("reg", ["query", "HKCU\\Software\\Classes\\dev.coilyco.treehouse\\shell\\open\\command"]).toString());
 
-const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222", RUST_BACKTRACE: "1" };
-const app = spawn(exe, [], { env, stdio: "inherit" });
+const app = spawn(exe, [], { env: { ...process.env, RUST_BACKTRACE: "1" }, stdio: "inherit" });
 let exited = null;
 app.on("exit", (code) => (exited = code));
 await sleep(30000);
 console.log("alive after 30s:", exited === null, exited ?? "");
 
-const pages = await (await fetch("http://127.0.0.1:9222/json")).json();
-const page = pages.find((each) => each.type === "page");
-console.log("page:", page.url, "//", page.title);
-const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((open) => (socket.onopen = open));
-let id = 0;
-const call = (method, params) =>
-  new Promise((done) => {
-    const mine = ++id;
-    const hear = (event) => {
-      const reply = JSON.parse(event.data);
-      if (reply.id !== mine) return;
-      socket.removeEventListener("message", hear);
-      done(reply.result);
-    };
-    socket.addEventListener("message", hear);
-    socket.send(JSON.stringify({ id: mine, method, params }));
-  });
-const run = async (expression) => (await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }));
-const show = async (label, expression) => {
-  const reply = await run(expression);
-  console.log(label, JSON.stringify(reply.exceptionDetails?.exception?.description ?? reply.result.value));
+const ps = (script) => execFileSync("powershell", ["-NoProfile", "-Command", script]).toString().trim();
+console.log("window:", ps("Get-Process Treehouse | ForEach-Object { '' + $_.MainWindowTitle + ' // responding ' + $_.Responding }"));
+console.log("webview processes:", ps("(Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object CommandLine -match 'dev.coilyco.treehouse').Count"));
+const shot = (name) => {
+  const file = join(out, name);
+  ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('${file}')`);
+  console.log("screenshot", name);
 };
+shot("first-run.png");
 
-await show("origin:", "location.origin");
-await show("screen text:", "document.body.innerText");
-const invoke = (command, args = {}) => `window.__TAURI__.core.invoke(${JSON.stringify(command)}, ${JSON.stringify(args)})`;
-await show("write:", invoke("plugin:devicekey|session_write", { value: "smoke-value" }));
-await show("read back:", invoke("plugin:devicekey|session_read"));
-await show("clear:", invoke("plugin:devicekey|session_clear"));
-
-const second = spawn(exe, ["dev.coilyco.treehouse:/signin?code=smoke&state=smoke"], { env, stdio: "inherit" });
-let secondExit = null;
-second.on("exit", (code) => (secondExit = code));
+// Through the registry, as the browser hands the sign-in back.
+ps("Start-Process 'dev.coilyco.treehouse:/signin?code=smoke&state=smoke'");
 await sleep(8000);
-console.log("second launch exited:", secondExit, "first alive:", exited === null);
-await show("return handed over:", invoke("plugin:systembrowser|take_return"));
-
-const shot = await call("Page.captureScreenshot", { format: "png" });
-writeFileSync(join(out, "first-run.png"), Buffer.from(shot.data, "base64"));
-socket.close();
+console.log("after the return: first alive", exited === null, "// Treehouse processes", ps("@(Get-Process Treehouse).Count"));
+shot("after-return.png");
 app.kill();
 process.exit(0);
