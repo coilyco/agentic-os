@@ -86,7 +86,7 @@ func seatDetail(seat rosterSeat) string {
 
 // sessionCompletionTimeout bounds the daemon read, because `request` waits for
 // a reply with no deadline and a stuck daemon would otherwise hold the shell.
-const sessionCompletionTimeout = 750 * time.Millisecond
+var sessionCompletionTimeout = 750 * time.Millisecond
 
 // completeSessionName offers the live sessions the daemon holds, the list
 // `treehouse agents` prints, for the commands whose first argument names one.

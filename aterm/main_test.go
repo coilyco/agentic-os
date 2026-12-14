@@ -7,7 +7,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
+
+// testRepaintGapEnv widens repaintGap in a daemon a test starts.
+const testRepaintGapEnv = "ATERM_TEST_REPAINT_GAP"
 
 // A holder or daemon the tests start is this test binary run again with the
 // verb, since os.Executable is what the daemon launches.
@@ -18,6 +22,9 @@ func TestMain(m *testing.M) {
 	touchIDProbe = func() error { return nil }
 	if home := os.Getenv(testHomeEnv); home != "" {
 		useTestHome(home)
+	}
+	if gap, err := time.ParseDuration(os.Getenv(testRepaintGapEnv)); err == nil {
+		repaintGap = gap
 	}
 	if len(os.Args) > 1 && (os.Args[1] == holdCommand || os.Args[1] == "daemon") {
 		main()

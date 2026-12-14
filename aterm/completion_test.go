@@ -240,6 +240,10 @@ func completeThrough(t *testing.T, args ...string) (string, error) {
 // list, the one `aterm agents` prints, with no new verb on the daemon.
 func TestEverySessionCommandCompletesTheLiveSessions(t *testing.T) {
 	testDaemon(t)
+	// The shell's 750ms budget is not under test here, and a loaded host misses it.
+	prev := sessionCompletionTimeout
+	t.Cleanup(func() { sessionCompletionTimeout = prev })
+	sessionCompletionTimeout = time.Minute
 	headlessSession(t, "eng-platform", "Beetle-Ox", "dj89")
 	headlessSession(t, "scientist", "Evie", "cd12")
 	for deadline := time.Now().Add(5 * time.Second); len(liveSessionViews(time.Second)) < 2; time.Sleep(50 * time.Millisecond) {
