@@ -2159,7 +2159,8 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 	if err != nil {
 		return "", err
 	}
-	if created {
+	// Linux has no Keychain to take the file, so a missing one is refilled (COI-4755).
+	if created || nativeClaudeSeatsGOOS == "linux" {
 		seeded, err := seedNativeClaudeSeatsCredential(runtime.Home, runtime.Now)
 		if err != nil {
 			fmt.Fprintf(runtime.Stderr, "aos: shared Claude login not seeded: %v\n", err)
@@ -2620,6 +2621,9 @@ var nativeSerializedIdentities = map[string]bool{
 	"coilyco-gaming/eco-mods": true,
 	"coilyco-gaming/eco-ops":  true,
 }
+
+// nativeClaudeSeatsGOOS decides whether a launch refills the shared Claude login.
+var nativeClaudeSeatsGOOS = runtime.GOOS
 
 // nativeSerializedGOOS scopes the exemption to the tower running the editor.
 // A variable so the test reaches both branches from either platform.
