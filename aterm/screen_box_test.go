@@ -138,6 +138,8 @@ func TestSwitchingSeatsWritesNothingIntoAnInputBox(t *testing.T) {
 // COI-4430: a restarted daemon rebuilds the screen from recent output only, so it asks
 // the program to draw it all again.
 func TestAnAdoptedSeatIsAskedToRepaint(t *testing.T) {
+	// The shell reads the size between sleeps, which takes over 200ms on a loaded host.
+	t.Setenv(testRepaintGapEnv, "3s")
 	rig := newHoldRig(t)
 	rig.startDaemon()
 	mailSeat(t, "goose-evie", "goose", "Evie", `trap 'echo SIZE=$(stty size)' WINCH; printf 'READY\n'; while :; do sleep 0.1; done`)

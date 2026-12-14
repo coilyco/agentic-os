@@ -13,6 +13,8 @@ import (
 func nextFrame(t *testing.T, c *conn, want ...string) frame {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
+	// Cleared, or a later request on c fails on this wait's leftover deadline.
+	defer func() { _ = c.raw.SetReadDeadline(time.Time{}) }()
 	for {
 		_ = c.raw.SetReadDeadline(deadline)
 		message, err := c.read()

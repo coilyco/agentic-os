@@ -148,35 +148,46 @@ func TestTailnetWebsocketOriginRefusalIsLogged(t *testing.T) {
 func TestTailnetAdmitsADeviceTaggedAfterItWasRefused(t *testing.T) {
 	prev := whoisRefusedTTL
 	t.Cleanup(func() { whoisRefusedTTL = prev })
-	whoisRefusedTTL = 50 * time.Millisecond
 
 	var calls atomic.Int32
 	var tagged atomic.Bool
-	base, client, _ := tailnetServer(t, func(string) (tailnetPeer, error) {
-		calls.Add(1)
-		if tagged.Load() {
-			return peerWith("tagged-devices", "tag:physical"), nil
+	// A fresh server per half, because a verdict's expiry is fixed when it is stored.
+	refusingServer := func(ttl time.Duration) func() int {
+		whoisRefusedTTL = ttl
+		tagged.Store(false)
+		calls.Store(0)
+		base, client, _ := tailnetServer(t, func(string) (tailnetPeer, error) {
+			calls.Add(1)
+			if tagged.Load() {
+				return peerWith("tagged-devices", "tag:physical"), nil
+			}
+			return peerWith("guest@example.com"), nil
+		})
+		return func() int {
+			t.Helper()
+			response, err := client.Get(base + "/")
+			if err != nil {
+				t.Fatal(err)
+			}
+			response.Body.Close()
+			return response.StatusCode
 		}
-		return peerWith("guest@example.com"), nil
-	})
-	status := func() int {
-		t.Helper()
-		response, err := client.Get(base + "/")
-		if err != nil {
-			t.Fatal(err)
-		}
-		response.Body.Close()
-		return response.StatusCode
 	}
 
+	status := refusingServer(time.Hour)
 	if got := status(); got != http.StatusForbidden {
 		t.Fatalf("an untagged guest read as %d", got)
 	}
 	if got := status(); got != http.StatusForbidden || calls.Load() != 1 {
 		t.Fatalf("a burst of refusals made %d whois calls and read %d, want one call", calls.Load(), got)
 	}
+
+	status = refusingServer(time.Millisecond)
+	if got := status(); got != http.StatusForbidden {
+		t.Fatalf("an untagged guest read as %d", got)
+	}
 	tagged.Store(true)
-	time.Sleep(80 * time.Millisecond)
+	time.Sleep(10 * time.Millisecond)
 	if got := status(); got != http.StatusOK {
 		t.Fatalf("a device tagged after its refusal still read %d", got)
 	}
