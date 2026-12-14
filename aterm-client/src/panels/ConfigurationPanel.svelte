@@ -67,4 +67,5 @@
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .who span { font-size: 14px; }
   small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .configuration { animation: side-in 200ms var(--ease-arrive); }
 </style>

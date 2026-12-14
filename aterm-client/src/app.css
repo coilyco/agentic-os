@@ -197,6 +197,30 @@ button { cursor: pointer; }
 .xterm .xterm-rows span.xterm-fg-14.xterm-dim { color: var(--ansi-bright-cyan); }
 .xterm .xterm-rows span.xterm-fg-15.xterm-dim { color: var(--ansi-bright-white); }
 
+/* Arrivals. `translate` and `scale` leave an element's own `transform` alone, and
+   neither changes a box, so a terminal near one never refits. Exits: see motion.md. */
+:root { --ease-arrive: cubic-bezier(0.2, 0, 0, 1); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes lift-in { from { opacity: 0; translate: 0 12px; } }
+@keyframes drop-in { from { opacity: 0; translate: 0 -8px; } }
+/* From the left, since a start past the right edge flashes a scrollbar. */
+@keyframes side-in { from { opacity: 0; translate: -16px 0; } }
+@keyframes edge-in { from { opacity: 0; translate: 16px 0; } }
+@keyframes pop-in { from { opacity: 0; scale: 0.96; } }
+@keyframes swell-in { from { opacity: 0; scale: 0.98; } }
+@keyframes sheet-up { from { translate: 0 100%; } }
+@keyframes bar-down { from { translate: 0 -100%; } }
+
+details[open] > :not(summary) { animation: drop-in 200ms var(--ease-arrive); }
+
+/* A seat's column or main, sliding (lib/motion.ts). The clip ends the spread at the
+   final right edge, so a widening sidebar leaves no gap. */
+[data-sliding] { position: relative; z-index: 8; background: var(--ground); box-shadow: 0 0 0 100vw var(--ground); }
+[data-slides][data-sliding] { box-shadow: 0 0 0 100vw var(--terminal); }
+main:has([data-sliding]) { position: relative; z-index: 8; overflow: visible; }
+.shell:has([data-sliding]) { overflow: clip; }
+
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; }
+  *, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; }
 }

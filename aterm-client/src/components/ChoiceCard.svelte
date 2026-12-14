@@ -350,4 +350,6 @@
     .actions { padding: 0 12px 10px; }
     .body:has(+ .actions:not(:empty)) { padding-bottom: 8px; }
   }
+  .card { animation: lift-in 200ms var(--ease-arrive); }
+  .note input, .preview { animation: fade-in 150ms var(--ease-arrive); }
 </style>

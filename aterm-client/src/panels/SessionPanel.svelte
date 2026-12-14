@@ -634,7 +634,7 @@
 
 <section class="session" style:--accent={role.color}>
   <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} class:railed={!phone} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
-    <div class="work">
+    <div class="work" data-slides>
       <LinkBanner />
       {#if app.placement?.session === session.id}
         <!-- A seat started with no host picked names the host it landed on (COI-4101). -->

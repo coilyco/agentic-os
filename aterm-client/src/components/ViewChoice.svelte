@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeInView } from "../lib/motion";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { CHOICES, choiceLabel, choiceShort, type ViewPick } from "../lib/seat-view";
@@ -55,6 +56,8 @@
   }
 
   function choose(choice: ViewPick): void {
+    // The transcript mounts for Focus. The screen is always there, so it is named outright.
+    if (choice !== current) fadeInView(choice);
     viewChoice.pick?.(choice);
     if (!onpicked) return hide();
     open = false;
@@ -140,4 +143,5 @@
   .detail { font-size: 13px; line-height: 1.35; color: var(--muted); }
   .why { margin: 4px 8px 6px; font-size: 14px; color: var(--text-soft); }
   [role="menuitemradio"]:disabled { opacity: 0.55; cursor: not-allowed; }
+  .menu { transform-origin: top; animation: pop-in 150ms var(--ease-arrive); }
 </style>

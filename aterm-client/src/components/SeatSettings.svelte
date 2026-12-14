@@ -124,4 +124,5 @@
   .seat-menu :global(.info:not(:last-child)) { border-bottom: 1px solid var(--line); }
   .seat-menu :global(.ask) { padding: 6px 10px; }
   .seat-menu :global(.note) { flex: none; padding: 0 10px 6px; }
+  .seat-menu { transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
 </style>

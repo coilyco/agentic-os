@@ -1073,4 +1073,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   form.composer > :global(.button:disabled) { opacity: 1; background: var(--surface); border-color: var(--control-line); color: var(--muted); }
   form.composer button.add-image:disabled { opacity: 1; color: var(--muted); }
   form.composer .attachments, form.composer .hold { padding: 6px 10px; border-radius: 8px; background: var(--surface); }
+  .chip { animation: chip-in 150ms var(--ease-arrive); }
+  .history { animation: rise-in 150ms var(--ease-arrive); }
+  @keyframes chip-in { from { opacity: 0; scale: 0.85; } }
 </style>

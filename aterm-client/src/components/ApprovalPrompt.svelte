@@ -116,4 +116,5 @@
   button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.6; }
   .settled { position: fixed; z-index: 80; left: 50%; bottom: calc(var(--bottom-clear) + 16px); transform: translateX(-50%); max-width: calc(100vw - 32px); margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--text); font-size: 15px; }
+  .card { animation: lift-in 220ms var(--ease-arrive); }
 </style>

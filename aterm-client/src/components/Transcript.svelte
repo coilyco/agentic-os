@@ -622,4 +622,5 @@
   .turn :global(p) { margin: 0 0 8px; }
   .turn :global(p:last-child) { margin-bottom: 0; }
   .turn :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .jump { animation: rise-in 150ms var(--ease-arrive); }
 </style>

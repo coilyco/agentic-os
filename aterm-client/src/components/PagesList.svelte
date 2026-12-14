@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeInNew } from "../lib/motion";
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
   import { app, dismissPageNews, dismissPages, openHostedPage, openPage, refreshHostedPages, restorePage } from "../lib/app.svelte";
@@ -72,7 +73,7 @@
           <button type="button" class="tool" onclick={clearEnded}>Clear all ended ({ended.length})</button>
         {/if}
         {#if hidden.length || onDismissed}
-          <button type="button" class="tool" aria-pressed={onDismissed} onclick={() => (onDismissed = !onDismissed)}>Dismissed ({hidden.length})</button>
+          <button type="button" class="tool" aria-pressed={onDismissed} onclick={(event) => { fadeInNew(event.currentTarget.closest("section"), "li"); onDismissed = !onDismissed; }}>Dismissed ({hidden.length})</button>
         {/if}
       </div>
     </div>

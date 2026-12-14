@@ -87,4 +87,5 @@
   iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: transparent; }
   .empty { margin: 0; color: var(--muted); font-size: 13px; }
   .retry { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font-size: 12px; }
+  .docked { animation: rise-in 180ms var(--ease-arrive); }
 </style>

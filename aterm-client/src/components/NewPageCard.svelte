@@ -36,4 +36,5 @@
   .open { min-height: 44px; justify-content: center; text-align: center; overflow-wrap: anywhere; }
   .more { display: flex; justify-content: flex-end; align-items: center; gap: 8px; color: var(--text-soft); font-size: 13px; }
   .more :global(.button) { min-height: 44px; }
+  .card { animation: edge-in 220ms var(--ease-arrive); }
 </style>

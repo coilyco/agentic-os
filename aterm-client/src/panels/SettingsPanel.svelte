@@ -181,4 +181,5 @@
   li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   .who { display: flex; flex-direction: column; min-width: 0; }
   .address { color: var(--muted); font: 12px var(--font-mono); overflow-wrap: anywhere; }
+  .settings { animation: side-in 200ms var(--ease-arrive); }
 </style>

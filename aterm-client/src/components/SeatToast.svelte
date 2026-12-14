@@ -161,4 +161,5 @@
   .region[data-reading="true"] .toast { min-height: 0; padding: 0 0 0 4px; gap: 6px; border: 1px solid var(--brand); border-radius: 12px; }
   .region[data-reading="true"] .text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+  .toast { animation: bar-down 220ms var(--ease-arrive); }
 </style>
