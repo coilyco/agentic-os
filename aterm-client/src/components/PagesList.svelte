@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
-  import { app, dismissPageNews, openHostedPage, openPage, refreshHostedPages } from "../lib/app.svelte";
-  import { dismissRows, pageMemory, restoreRow } from "../lib/page-dismissals.svelte";
+  import { app, dismissPageNews, dismissPages, openHostedPage, openPage, refreshHostedPages, restorePage } from "../lib/app.svelte";
+  import { pageMemory } from "../lib/page-dismissals.svelte";
   import { agoText, listRows, whyHidden, type ListRow } from "../lib/page-list";
   import { tip } from "../lib/tip";
 
@@ -45,9 +45,9 @@
   }
 
   function put(row: ListRow, index: number): void {
-    if (onDismissed) restoreRow(row);
+    if (onDismissed) restorePage(row);
     else {
-      dismissRows([row]);
+      dismissPages([row]);
       // Put away here is put away on the "new page" card too.
       dismissPageNews(app.hostedPages.list.filter((entry) => entry.page === row.id));
     }
@@ -57,7 +57,7 @@
 
   function clearEnded(): void {
     const count = ended.length;
-    dismissRows(ended);
+    dismissPages(ended);
     said = `Dismissed ${count} ${count === 1 ? "page" : "pages"} from ended seats.`;
     void focusRow(0);
   }

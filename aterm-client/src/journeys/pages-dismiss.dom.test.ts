@@ -1,7 +1,7 @@
 // COI-4790: a page can be dismissed, an ended seat's page leaves by itself, and published
-// pages share the list. Keeping that across devices is the daemon's half (COI-4804).
+// pages share the list. A daemon that holds dismissals shares them (COI-4804).
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -90,4 +90,81 @@ it("a published page is in Pages for you with its age, and can be dismissed", as
   fireEvent.click(button("Dismiss Balance sweep"));
   await until(() => !rowOf("Balance sweep"), "it to leave");
   expect(screen.queryByRole("region", { name: "New pages for you" }), "no card for a dismissed page").toBeNull();
+});
+
+const shared = async (): Promise<void> => {
+  bed = await startBed({ artifacts: true, dismissals: true });
+  await bed.reload();
+  await toOverview();
+};
+const held = (id: string) => bed.mock.dismissalsNow().find((each) => each.page_id === id);
+
+it("a dismissal and a restore reach the daemon, and another device's show here", async () => {
+  await shared();
+  await add("desk", "Desk");
+  await add("board", "Board");
+  await until(() => rowOf("Desk") && rowOf("Board"), "both rows");
+
+  fireEvent.click(button("Dismiss Desk"));
+  await until(() => held("desk")?.dismissed === true, "the daemon to hear it");
+
+  bed.mock.decidePage("board", true);
+  await until(() => !rowOf("Board"), "the other device's dismissal to show");
+  bed.mock.decidePage("board", false);
+  await until(() => rowOf("Board"), "its restore to show");
+
+  fireEvent.click(button("Dismissed (1)"));
+  fireEvent.click(await until(() => within(list()!).queryByRole("button", { name: "Restore Desk" }), "Desk under Dismissed"));
+  await until(() => held("desk")?.dismissed === false, "the daemon to hear the restore");
+});
+
+it("this device's own dismissals go over when it attaches again", async () => {
+  await shared();
+  await add("desk", "Desk");
+  await until(() => rowOf("Desk"), "the row");
+  fireEvent.click(button("Dismiss Desk"));
+  await until(() => held("desk"), "the daemon to hear it");
+
+  bed.mock.forgetDismissals();
+  await bed.reload();
+  await toOverview();
+  await until(() => held("desk")?.dismissed === true, "the merge on attach");
+});
+
+// A phone attaches read only, and a write is refused until its key unlocks it.
+it("a locked device hands its dismissals over once unlocked, not before", async () => {
+  (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
+    core: { invoke: async (command: string) => (!command.startsWith("plugin:devicekey|") ? null : command.endsWith("status") ? { enrolled: true, key_id: "k1", biometric: "ready" } : { key_id: "k1", signature: "SIG" }) },
+  };
+  bed = await startBed({ device: "phone", lock: true, artifacts: true, dismissals: true });
+  const { dismissRows } = await import("../lib/page-dismissals.svelte");
+  dismissRows([{ id: "desk", waiting: false, changed: null }]);
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const unlock = await until(() => screen.queryByRole("button", { name: "Unlock with fingerprint" }), "the lock");
+  await pause(200);
+  expect(held("desk"), "a locked device wrote").toBeUndefined();
+
+  fireEvent.click(unlock);
+  await until(() => held("desk")?.dismissed === true, "the handover after the unlock");
+  delete (window as unknown as { __TAURI__?: object }).__TAURI__;
+});
+
+it("a page replaced since it was dismissed comes back, by the daemon's times", async () => {
+  await shared();
+  await add("desk", "Desk", { updated_at: new Date(Date.now() - 60_000).toISOString() });
+  await until(() => rowOf("Desk"), "the row");
+  fireEvent.click(button("Dismiss Desk"));
+  await until(() => !rowOf("Desk"), "Desk to leave");
+
+  await add("desk", "Desk", { updated_at: new Date(Date.now() + 60_000).toISOString() });
+  await until(() => rowOf("Desk"), "the replaced page back");
+});
+
+it("an ended seat's page leaves by the daemon's end time, on a device that just met it", async () => {
+  await shared();
+  await add("old", "Old", { seat_ended: true, ended_at: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+  await add("fresh", "Fresh", { seat_ended: true, ended_at: new Date().toISOString() });
+  await until(() => rowOf("Fresh"), "the fresh row");
+  expect(rowOf("Old")).toBeNull();
 });

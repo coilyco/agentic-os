@@ -16,7 +16,7 @@ import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
 import type { BrowserState, Driver, FrameMetadata, InputKind, SharedBrowser } from "./screencast";
@@ -302,7 +302,7 @@ interface Frame {
   metadata?: Record<string, number>;
   view?: ViewFrame;
   view_id?: string;
-  artifact?: { id: string; origin?: string; title?: string; url?: string; html?: string; standing?: boolean; waiting?: boolean; seat_ended?: boolean; store_rev?: number };
+  artifact?: { id: string; origin?: string; title?: string; url?: string; html?: string; standing?: boolean; waiting?: boolean; seat_ended?: boolean; store_rev?: number; updated_at?: string; ended_at?: string };
   artifact_id?: string;
   rev?: number;
   entries?: unknown;
@@ -312,6 +312,9 @@ interface Frame {
   delivered?: number;
   waiting?: boolean;
   seat_ended?: boolean;
+  ended_at?: string;
+  /** `page_dismissals`, the daemon's whole set (COI-4804). */
+  dismissals?: unknown;
   tool_result?: ToolResult;
   cancelled?: string;
   result?: unknown;
@@ -550,6 +553,20 @@ export function terminalRefusal(reason: unknown, error: string | undefined): str
   return error ?? "The host would not open a terminal.";
 }
 
+/** A frame's RFC3339 time under `key`, or nothing where it is absent or unreadable. */
+function timeOf<K extends string>(key: K, text: string | undefined): Partial<Record<K, number>> {
+  const at = Date.parse(text ?? "");
+  return Number.isNaN(at) ? {} : ({ [key]: at } as Record<K, number>);
+}
+
+function toDecisions(raw: unknown): PageDecision[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as { page_id?: unknown; at?: unknown; dismissed?: unknown }[]).flatMap((each) => {
+    const at = Date.parse(String(each?.at ?? ""));
+    return typeof each?.page_id === "string" && !Number.isNaN(at) ? [{ pageId: each.page_id, at, dismissed: each.dismissed === true }] : [];
+  });
+}
+
 export class DaemonHost implements HostConnection {
   readonly canLaunch = true;
   readonly terminals: TerminalChannel = {
@@ -618,7 +635,9 @@ export class DaemonHost implements HostConnection {
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
   private confirmAskedAt?: number;
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent } = {};
+  // A write awaiting its answer: the page it decided on, or "" for a merge.
+  private dismissWrites = new Map<string, string>();
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof. Memory only, replaced on every use.
   private resumeToken: string | undefined;
@@ -825,6 +844,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.terminals) tell(this.last.terminals);
     if (this.last.deadSeats) tell(this.last.deadSeats);
     if (this.last.pins) tell(this.last.pins);
+    if (this.last.dismissals) tell(this.last.dismissals);
     return () => this.listeners.delete(listener);
   }
 
@@ -1380,6 +1400,15 @@ export class DaemonHost implements HostConnection {
     this.pinWrites.set(this.request({ type: "pins_merge", pins: { pinned: pins.pinned, unpinned: pins.unpinned } }), "merge");
   }
 
+  dismissPage(pageId: string, dismissed: boolean): void {
+    this.dismissWrites.set(this.request({ type: "page_dismiss", page_id: pageId, dismissed }), pageId);
+  }
+
+  mergeDismissals(decisions: PageDecision[]): void {
+    const dismissals = decisions.map((each) => ({ page_id: each.pageId, at: new Date(each.at).toISOString(), dismissed: each.dismissed }));
+    this.dismissWrites.set(this.request({ type: "page_dismissals_merge", dismissals }), "");
+  }
+
   reloadSeat(session: string, ref: string): void {
     this.reloads.set(this.request({ type: "reload", target: `${session}@${ref}` }), session);
   }
@@ -1551,7 +1580,7 @@ export class DaemonHost implements HostConnection {
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
         this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
-        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
+        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
@@ -1605,6 +1634,14 @@ export class DaemonHost implements HostConnection {
         this.last.pins = { type: "pins", pins: pinsFrom(frame.pins) };
         this.emit(this.last.pins);
         return;
+      case "page_dismissals": {
+        const own = frame.id ? this.dismissWrites.get(frame.id) : undefined;
+        if (frame.id) this.dismissWrites.delete(frame.id);
+        const dismissals = toDecisions(frame.dismissals);
+        this.last.dismissals = { type: "page_dismissals", dismissals };
+        this.emit({ type: "page_dismissals", dismissals, ...(own ? { own } : {}) });
+        return;
+      }
       case "spawned": {
         const label = frame.id ? this.pendingOpens.get(frame.id) : undefined;
         if (label === undefined || !frame.session) return;
@@ -1631,12 +1668,12 @@ export class DaemonHost implements HostConnection {
           const page = frame.artifact;
           this.emit({
             type: "artifact",
-            artifact: { id: page.id, session: frame.session, title: page.title ?? "", origin: page.origin === "treehouse" ? "treehouse" : "claude.ai", url: page.url ?? "", html: page.html ?? "", standing: page.standing === true, waiting: page.waiting === true, seatEnded: page.seat_ended === true },
+            artifact: { id: page.id, session: frame.session, title: page.title ?? "", origin: page.origin === "treehouse" ? "treehouse" : "claude.ai", url: page.url ?? "", html: page.html ?? "", standing: page.standing === true, waiting: page.waiting === true, seatEnded: page.seat_ended === true, ...timeOf("updatedAt", page.updated_at), ...timeOf("endedAt", page.ended_at) },
           });
         }
         return;
       case "artifact_update":
-        if (frame.artifact_id) this.emit({ type: "artifact_update", id: frame.artifact_id, ...(frame.waiting === undefined ? {} : { waiting: frame.waiting }), ...(frame.seat_ended === undefined ? {} : { seatEnded: frame.seat_ended }) });
+        if (frame.artifact_id) this.emit({ type: "artifact_update", id: frame.artifact_id, ...(frame.waiting === undefined ? {} : { waiting: frame.waiting }), ...(frame.seat_ended === undefined ? {} : { seatEnded: frame.seat_ended }), ...timeOf("endedAt", frame.ended_at) });
         return;
       case "page_store_changed":
         if (frame.artifact_id && typeof frame.rev === "number") this.emit({ type: "page_store_changed", id: frame.artifact_id, rev: frame.rev, entries: storeEntries(frame.entries) });
@@ -1826,6 +1863,8 @@ export class DaemonHost implements HostConnection {
         const refused = refusalOf(frame);
         if (frame.reason === "unlock_refused" && this.channel) this.channel.refusals += 1;
         this.setTyping(refused);
+        // A refused dismissal goes over again at the next unlock, so nothing is said.
+        if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
         const pinWrite = frame.id ? this.pinWrites.get(frame.id) : undefined;
         if (pinWrite && frame.id) {
           this.pinWrites.delete(frame.id);
