@@ -129,7 +129,7 @@
   {:else if !repos}
     <p class="note" role="status">Looking for {identity}'s files</p>
   {:else if repos.length === 0}
-    <p class="note">{identity} has no AGENTS.md, README.md or docs in a checkout on {host}.</p>
+    <p class="note">{identity} has no AGENTS.md in a checkout on {host}.</p>
     <button type="button" class="button quiet" onclick={() => void load()}>Look again</button>
   {:else}
     <p class="note">{identity}'s checkouts on {host}</p>

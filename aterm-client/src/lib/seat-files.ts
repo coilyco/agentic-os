@@ -1,4 +1,4 @@
-// A seat's AGENTS.md, README.md and docs, read by the host at each ask (COI-4979).
+// A seat's AGENTS.md, read by the host at each ask (COI-4979).
 
 export const SEAT_FILES_FEATURE = "seat-files";
 export const AGENTS_FILE = "AGENTS.md";

@@ -18,16 +18,16 @@ import (
 	"unicode/utf8"
 )
 
-// A client reads a few named text files of a seat's checkouts, and nothing else. The
-// whole access is in references/seat-files.md (COI-5021): widening it is a decision.
+// A client reads the AGENTS.md of a seat's checkouts, and nothing else. The whole
+// access is in references/seat-files.md (COI-5021): widening it is a decision.
 
 const (
 	// seatFilesFeature is how a client knows the daemon answers `seat_files`.
 	seatFilesFeature = "seat-files"
 	maxSeatFile      = 256 << 10
-	// maxSeatDocs is the most docs/*.md files one checkout lists.
-	maxSeatDocs     = 200
-	seatFilesBudget = 5 * time.Second
+	seatFilesBudget  = 5 * time.Second
+	// seatDoc is the whole allowlist: this file at a checkout's root (COI-5029).
+	seatDoc = "AGENTS.md"
 
 	reasonNoFile     = "no_file"
 	reasonSecretFile = "secret"
@@ -47,16 +47,6 @@ type seatFile struct {
 	Path      string `json:"path"`
 	Size      int64  `json:"size"`
 	UpdatedAt string `json:"updated_at"`
-}
-
-// servableFile is the allowlist: AGENTS.md and README.md at the root, and docs/*.md
-// one level down, with no dotfile.
-func servableFile(path string) bool {
-	if path == "AGENTS.md" || path == "README.md" {
-		return true
-	}
-	name, ok := strings.CutPrefix(path, "docs/")
-	return ok && strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, ".") && !strings.ContainsAny(name, "/\\\x00")
 }
 
 // workingDir is where the seat's harness works now. It launches in the shared projects
@@ -131,14 +121,9 @@ func seatRepos(ctx context.Context, cwd, projects string) []seatRepo {
 	return repos
 }
 
-// regularFile stats path inside root, refusing a symlink at either step, since one
-// could name a file the allowlist does not.
+// regularFile stats path inside root, refusing a symlink, since one could name a
+// file the allowlist does not.
 func regularFile(root *os.Root, path string) (os.FileInfo, bool) {
-	if strings.HasPrefix(path, "docs/") {
-		if docs, err := root.Lstat("docs"); err != nil || !docs.IsDir() {
-			return nil, false
-		}
-	}
 	info, err := root.Lstat(path)
 	return info, err == nil && info.Mode().IsRegular()
 }
@@ -149,32 +134,17 @@ func listSeatFiles(dir string) []seatFile {
 		return nil
 	}
 	defer root.Close()
-	paths := []string{"AGENTS.md", "README.md"}
-	if info, err := root.Lstat("docs"); err == nil && info.IsDir() {
-		if docs, err := root.Open("docs"); err == nil {
-			names, _ := docs.Readdirnames(-1)
-			_ = docs.Close()
-			slices.Sort(names)
-			for _, name := range names {
-				if path := "docs/" + name; servableFile(path) && len(paths) < maxSeatDocs+2 {
-					paths = append(paths, path)
-				}
-			}
-		}
+	info, ok := regularFile(root, seatDoc)
+	if !ok {
+		return nil
 	}
-	var files []seatFile
-	for _, path := range paths {
-		if info, ok := regularFile(root, path); ok {
-			files = append(files, seatFile{Path: path, Size: info.Size(), UpdatedAt: info.ModTime().UTC().Format(time.RFC3339)})
-		}
-	}
-	return files
+	return []seatFile{{Path: seatDoc, Size: info.Size(), UpdatedAt: info.ModTime().UTC().Format(time.RFC3339)}}
 }
 
 // readSeatFile reads one allowed file of the checkout at dir, as it is now.
 func readSeatFile(dir, path string) ([]byte, os.FileInfo, error) {
 	gone := withReason(reasonNoFile, fmt.Errorf("no readable file %q", path))
-	if !servableFile(path) {
+	if path != seatDoc {
 		return nil, nil, gone
 	}
 	root, err := os.OpenRoot(dir)

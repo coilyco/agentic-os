@@ -36,18 +36,17 @@ func paths(files []seatFile) []string {
 	return got
 }
 
-func TestOnlyTheNamedFilesAreServable(t *testing.T) {
-	for _, path := range []string{"AGENTS.md", "README.md", "docs/a.md", "docs/FEATURES.md"} {
-		if !servableFile(path) {
-			t.Errorf("%q should be readable", path)
-		}
+func TestOnlyAgentsMdIsReadable(t *testing.T) {
+	dir := checkout(t, map[string]string{"AGENTS.md": "rules", "README.md": "r", "CLAUDE.md": "c", "docs/a.md": "d", ".env": "KEY=1"})
+	if got := paths(listSeatFiles(dir)); !slices.Equal(got, []string{"AGENTS.md"}) {
+		t.Fatalf("listed %q", got)
 	}
 	for _, path := range []string{
-		"", "CLAUDE.md", "agents.md", "main.go", ".env", "docs", "docs/", "docs/a.txt", "docs/.hidden.md", "docs/sub/a.md",
-		"docs/../.env", "docs/..md", "../AGENTS.md", "./AGENTS.md", "/etc/passwd", "docs\\a.md", "docs/a\\..\\b.md", "docs/a.md\x00",
+		"", "README.md", "CLAUDE.md", "agents.md", "docs/a.md", ".env", "./AGENTS.md", "../widgets/AGENTS.md",
+		"docs/../AGENTS.md", "AGENTS.md\x00", "/etc/passwd",
 	} {
-		if servableFile(path) {
-			t.Errorf("%q should be refused", path)
+		if data, _, err := readSeatFile(dir, path); reasonFor(err) != reasonNoFile {
+			t.Errorf("%q read %q (%v), want %s", path, data, err, reasonNoFile)
 		}
 	}
 }
@@ -57,48 +56,34 @@ func TestASymlinkNeverReadsPastTheAllowlist(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("private"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dir := checkout(t, map[string]string{".env": "KEY=1", "docs/real.md": "real"})
-	for link, target := range map[string]string{"AGENTS.md": outside, "README.md": ".env", "docs/out.md": outside, "docs/env.md": "../.env"} {
-		if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
+	for _, target := range []string{outside, ".env"} {
+		dir := checkout(t, map[string]string{".env": "KEY=1"})
+		if err := os.Symlink(target, filepath.Join(dir, "AGENTS.md")); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if got := paths(listSeatFiles(dir)); !slices.Equal(got, []string{"docs/real.md"}) {
-		t.Fatalf("listed %q, want only the real file", got)
-	}
-	for _, path := range []string{"AGENTS.md", "README.md", "docs/out.md", "docs/env.md"} {
-		if data, _, err := readSeatFile(dir, path); reasonFor(err) != reasonNoFile {
-			t.Errorf("%s read %q (%v), want %s", path, data, err, reasonNoFile)
+		if got := listSeatFiles(dir); len(got) != 0 {
+			t.Fatalf("listed %+v for a link to %s", got, target)
 		}
-	}
-	// The directory itself pointing elsewhere.
-	linked := checkout(t, nil)
-	if err := os.Symlink(filepath.Dir(outside), filepath.Join(linked, "docs")); err != nil {
-		t.Fatal(err)
-	}
-	if got := listSeatFiles(linked); len(got) != 0 {
-		t.Fatalf("listed %+v through a linked docs", got)
-	}
-	if _, _, err := readSeatFile(linked, "docs/outside.md"); reasonFor(err) != reasonNoFile {
-		t.Fatalf("read through a linked docs: %v", err)
+		if data, _, err := readSeatFile(dir, "AGENTS.md"); reasonFor(err) != reasonNoFile {
+			t.Errorf("a link to %s read %q (%v), want %s", target, data, err, reasonNoFile)
+		}
 	}
 }
 
 func TestAFileThatIsTooBigOrNotTextOrAKeyIsRefused(t *testing.T) {
-	dir := checkout(t, map[string]string{
-		"docs/big.md": strings.Repeat("a", maxSeatFile+1), "docs/full.md": strings.Repeat("a", maxSeatFile),
-		"docs/binary.md": "a\x00b", "docs/latin.md": "\xff\xfe",
-		"docs/key.md": "-----BEGIN OPENSSH PRIVATE KEY-----\nabc",
-	})
-	for path, want := range map[string]string{
-		"docs/big.md": reasonTooLarge, "docs/binary.md": reasonNotText, "docs/latin.md": reasonNotText, "docs/key.md": reasonSecretFile,
+	for want, body := range map[string]string{
+		reasonTooLarge: strings.Repeat("a", maxSeatFile+1), reasonNotText: "a\x00b",
+		reasonSecretFile: "-----BEGIN OPENSSH PRIVATE KEY-----\nabc",
 	} {
-		if _, _, err := readSeatFile(dir, path); reasonFor(err) != want {
-			t.Errorf("%s: %v, want %s", path, err, want)
+		if _, _, err := readSeatFile(checkout(t, map[string]string{"AGENTS.md": body}), "AGENTS.md"); reasonFor(err) != want {
+			t.Errorf("%v, want %s", err, want)
 		}
 	}
-	if data, _, err := readSeatFile(dir, "docs/full.md"); err != nil || len(data) != maxSeatFile {
-		t.Fatalf("exactly the cap should read: %d bytes, %v", len(data), err)
+	for _, body := range []string{"\xff\xfe", strings.Repeat("a", maxSeatFile)} {
+		data, _, err := readSeatFile(checkout(t, map[string]string{"AGENTS.md": body}), "AGENTS.md")
+		if valid := len(body) == maxSeatFile; valid != (err == nil && len(data) == maxSeatFile) || (!valid && reasonFor(err) != reasonNotText) {
+			t.Errorf("%d bytes: read %d, %v", len(body), len(data), err)
+		}
 	}
 }
 
@@ -115,7 +100,7 @@ func TestOnlyAnIssuedTokenIsBlanked(t *testing.T) {
 
 func TestAClientListsAndReadsASeatsCheckout(t *testing.T) {
 	testDaemon(t)
-	dir := checkout(t, map[string]string{"AGENTS.md": "# Agents\n", "docs/a.md": "one", "main.go": "package main"})
+	dir := checkout(t, map[string]string{"AGENTS.md": "# Agents\n", "README.md": "readme", "docs/a.md": "one"})
 	client := dialTest(t)
 	if _, err := client.c.request(frame{
 		Type: "spawn", Session: "eng-platform-reader", Role: "eng-platform", Identity: "Reader", Seat: "claude",
@@ -129,7 +114,7 @@ func TestAClientListsAndReadsASeatsCheckout(t *testing.T) {
 		t.Fatalf("seat_files = %+v, %v", listed.Repos, err)
 	}
 	repo := listed.Repos[0]
-	if repo.Repo != "acme/widgets" || repo.Branch != "main" || !slices.Equal(paths(repo.Files), []string{"AGENTS.md", "docs/a.md"}) {
+	if repo.Repo != "acme/widgets" || repo.Branch != "main" || !slices.Equal(paths(repo.Files), []string{"AGENTS.md"}) {
 		t.Fatalf("repo = %+v", repo)
 	}
 	read, err := ask.c.request(frame{Type: "seat_file", Session: "eng-platform-reader", Repo: "acme/widgets", Path: "AGENTS.md"})
@@ -144,7 +129,8 @@ func TestAClientListsAndReadsASeatsCheckout(t *testing.T) {
 		t.Fatalf("reread = %q, %v", again.Text, err)
 	}
 	for _, message := range []frame{
-		{Type: "seat_file", Session: "eng-platform-reader", Repo: "acme/widgets", Path: "main.go"},
+		{Type: "seat_file", Session: "eng-platform-reader", Repo: "acme/widgets", Path: "README.md"},
+		{Type: "seat_file", Session: "eng-platform-reader", Repo: "acme/widgets", Path: "docs/a.md"},
 		{Type: "seat_file", Session: "eng-platform-reader", Repo: "../acme/widgets", Path: "AGENTS.md"},
 		{Type: "seat_file", Session: "eng-platform-reader", Repo: dir, Path: "AGENTS.md"},
 	} {
