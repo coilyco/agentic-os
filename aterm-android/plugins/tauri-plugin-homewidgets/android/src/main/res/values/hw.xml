@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hw_name">Treehouse widget</string>
+    <string name="hw_description">Something a seat keeps up to date for you.</string>
+    <string name="hw_pick">Choose a widget</string>
+    <string name="hw_none">No widgets yet. Ask a seat for one, then open Treehouse once.</string>
+    <string name="hw_while_open">Widgets update while Treehouse is open.</string>
+    <string name="hw_gone">Widget removed</string>
+    <string name="hw_gone_hint">Touch and hold to take it off your home screen.</string>
+    <string name="hw_nothing">Nothing to list</string>
+    <string name="hw_more">+%1$d more</string>
+    <string name="hw_of">%1$s of %2$s</string>
+    <!-- The app's own dark tokens (app.css), since a widget cannot read them. -->
+    <color name="hw_plate">#1f1307</color>
+    <color name="hw_text">#f9f4f0</color>
+    <color name="hw_muted">#b4a99e</color>
+    <color name="hw_warn">#ffc98a</color>
+    <color name="hw_brand">#66dd8a</color>
+</resources>

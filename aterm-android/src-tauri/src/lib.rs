@@ -20,6 +20,7 @@ pub fn run() {
     .plugin(tauri_plugin_speak::init())
     .plugin(tauri_plugin_sharetarget::init())
     .plugin(tauri_plugin_savefile::init())
+    .plugin(tauri_plugin_homewidgets::init())
     .plugin(tauri_plugin_systembrowser::init())
     .plugin(tauri_plugin_push::init())
     .plugin(tauri_plugin_opener::init())
