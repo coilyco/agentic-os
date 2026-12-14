@@ -56,6 +56,15 @@ Daemon fields the seat rows and the pinned reply read (COI-3289, COI-3303, COI-3
 
 Beside `state`, each session view carries `tui`, one detector's reading (`aterm/screenstate.go`). `choice`, `permission`, `mcp_menu`, `resume_picker` and `login` hold the seat for a person, so `state` reads `prompt` and a message waits. `busy` is recent output or the harness's spinner. `idle` needs the harness's own empty input box, and a screen no signature matches reads `unknown`, never a guess, which stays `idle` in `state`. Each harness carries its own signatures, tried in order, and a sign-in screen reads before the seat is ready. A claude screen ending in the live input box holds no dialog, since a dialog replaces the box, so dialog words a reply, a draft or tool output shows match nothing (COI-4426). Claude's are tested against real 2.1.332 screens in `aterm/testdata/claude-screens`, named by state. The client's choice card and menu card follow `tui` ([choices](choices.md)).
 
+## Blocked seat (COI-4764)
+
+A director seat hears about a seat waiting on a person, so it does not sit unseen.
+
+* **What counts.** A choice, permission, MCP menu, resume picker or sign-in screen held 45 seconds, or no input box 3 minutes after launch. A director's own seat never counts, nor one typed into just now.
+* **Who hears.** A director on the same host, else the first linked host that has one. It hears once for each wait, and with no director up the daemon tries again each minute.
+* **What it says.** One `[from aterm daemon]` line with the seat, the kind and the prompt's words, quoted and capped as data.
+* **Goose.** Its approval menu now reads as `permission`, so a queued message is held instead of typed into it.
+
 ## Reload connectors (COI-3787)
 
 `reload` (feature `reload`, `treehouse reload <seat>`, Reload connectors in the seat's header) restarts a seat on its own conversation, as `treehouse resume` would, under the identity it had. It refuses a seat whose `tui` is not `idle` unless forced, and one holding Kai's draft, her recent typing, messages, or no conversation to resume even when forced, so nothing ends that cannot come back. It then waits up to 90s for `tui` to read `idle` and says which it saw. Claude reads its claude.ai connectors at start, so one added since reaches the seat. The daemon cannot see a tool list, and the reply says so.

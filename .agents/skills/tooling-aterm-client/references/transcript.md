@@ -70,6 +70,10 @@ An `error` frame with a `reason`, and the client falls back to the screen on any
 
 `transcript_search` finds a phrase anywhere in the same files and hands back a `before` cursor per match. [transcript-search.md](transcript-search.md) (COI-3797).
 
+## Refs
+
+`link_resolve` turns a ref in a reply into its live title and status. [link-resolve.md](link-resolve.md) (COI-4760).
+
 ## Changing it
 
 Run `UPDATE_GOLDEN=1 go test -run Transcript ./aterm` to rewrite the goldens, and read the diff. The fixtures are real file structure with text, paths and ids replaced, because this repository is public.

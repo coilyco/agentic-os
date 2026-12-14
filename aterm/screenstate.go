@@ -70,6 +70,10 @@ var heldScreens = map[string][]screenSignature{
 		signature(screenPermission, `(?i)would you like to (run|make|allow)`),
 		signature(screenPermission, `(?i)yes, proceed`),
 	},
+	// cliclack marks a waiting prompt ◆ and an answered one ◇, which stays on screen.
+	"goose": {
+		signature(screenPermission, `(?m)^◆\s+(Goose would like to call|Do you allow this tool call)`),
+	},
 	"opencode": {
 		signature(screenPermission, `(?i)permission required`),
 		signature(screenPermission, `(?i)allow once`),
