@@ -119,7 +119,7 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	}
 	write := func(env map[string]string) (map[string]map[string]any, string) {
 		t.Helper()
-		selection := selectMCPScope(servers, "eng-platform")
+		selection := selectMCPScope(servers, "eng-platform", "claude")
 		selection.lookup = func(name string) (string, bool) { value, ok := env[name]; return value, ok }
 		path, err := selection.writeClaudeConfig(t.TempDir(), t.TempDir())
 		if err != nil {

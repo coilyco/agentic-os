@@ -52,6 +52,9 @@ type nativeMCPServer struct {
 	Headers map[string]string  `json:"headers"`
 	Codex   nativeCodexPolicy  `json:"x-codex"`
 	Claude  nativeClaudePolicy `json:"x-claude"`
+	AOS     struct {
+		Harnesses []string `json:"harnesses"`
+	} `json:"x-aos"`
 }
 
 type nativeClaudePolicy struct {
@@ -194,6 +197,9 @@ func loadNativeMCPInventory(path string) (nativeMCPInventory, error) {
 				name,
 			)
 		}
+		if err := validateMCPHarnesses(name, config.AOS.Harnesses); err != nil {
+			return nativeMCPInventory{}, fmt.Errorf("native MCP: %w", err)
+		}
 		mode := strings.TrimSpace(config.Codex.DefaultToolsApprovalMode)
 		if !validNativeCodexApprovalMode(mode) {
 			return nativeMCPInventory{}, fmt.Errorf(
@@ -287,7 +293,9 @@ func renderNativeClaude(
 	}
 	desired := map[string]any{}
 	for name, config := range servers {
-		desired[name] = nativeClaudeServer(config, home, lookup)
+		if mcpOfferedTo(config.AOS.Harnesses, "claude") {
+			desired[name] = nativeClaudeServer(config, home, lookup)
+		}
 	}
 	mcpRaw, err := json.Marshal(desired)
 	if err != nil {
@@ -406,6 +414,9 @@ func nativeCodexBlock(servers map[string]nativeMCPServer, home string) string {
 	output.WriteString("# Do not edit this managed block by hand.\n\n")
 	for _, name := range sortedNativeKeys(servers) {
 		config := servers[name]
+		if !mcpOfferedTo(config.AOS.Harnesses, "codex") {
+			continue
+		}
 		fmt.Fprintf(&output, "[mcp_servers.%s]\n", strconv.Quote(name))
 		if endpoint := config.endpoint(); strings.TrimSpace(endpoint) != "" {
 			fmt.Fprintf(
