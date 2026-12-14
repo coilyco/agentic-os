@@ -31,7 +31,6 @@ roles {
 
     role scientist {
         composed-skill design-system
-        composed-skill "tooling-eval-*"
         composed-skill "coding-*"
     }
 
