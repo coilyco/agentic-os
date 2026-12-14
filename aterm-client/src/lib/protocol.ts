@@ -82,6 +82,13 @@ export interface HarnessSettings {
   effort?: string;
 }
 
+/** A wake the daemon holds for a seat. `note` is the first line of what it will read. */
+export interface SeatTimer {
+  id: string;
+  due: number;
+  note: string;
+}
+
 export interface Session {
   id: string;
   role: string;
@@ -103,6 +110,8 @@ export interface Session {
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
   harness?: HarnessSettings;
+  /** Pending timers, soonest first. */
+  timers?: SeatTimer[];
   /** When that reply ended, in ms. Absent from a daemon without `last-reply`. */
   lastReplyAt?: number;
   /** When it last wrote, in ms. Absent from a daemon that predates `quiet_seconds`. */
@@ -509,6 +518,8 @@ export interface HostConnection {
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   /** The host reads each seat's mode, model and effort (COI-4108). */
   readonly readsHarness?: boolean;
+  /** Present when the host keeps seat timers. Rejects in the host's words. */
+  readonly cancelTimer?: (timerId: string) => Promise<void>;
   readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */

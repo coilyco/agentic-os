@@ -7,6 +7,7 @@
   import PinSeat from "./PinSeat.svelte";
   import ReloadSeat from "./ReloadSeat.svelte";
   import SeatInfo from "./SeatInfo.svelte";
+  import SeatTimers from "./SeatTimers.svelte";
   import ViewChoice from "./ViewChoice.svelte";
   import { app, closable, needsKaiIds } from "../lib/app.svelte";
   import { backCloses } from "../lib/back.svelte";
@@ -94,6 +95,7 @@
       <ReloadSeat {session} />
       <FeedbackEntry onopen={() => { hide(); onleave(); }} />
       <SeatInfo {session} />
+      <SeatTimers {session} />
       {#if phone}
         {#if closable(session, needsKai)}
           <button type="button" class="seat-row close" aria-haspopup="dialog" onclick={() => { hide(false); onleave(); app.closing = `sheet:${session.id}`; }}><Icon name="close" />Close {session.identity}</button>
