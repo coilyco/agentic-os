@@ -2,10 +2,11 @@
   import { onDestroy } from "svelte";
   import type { MediaItem } from "../lib/media";
   import type { MediaChannel } from "../lib/protocol";
+  import Icon from "./Icon.svelte";
 
-  // What a seat shared, as one small chip at the transcript's bottom right with a look at the
-  // newest file (COI-3896). It replaced a full-width row above the composer, room a phone needs.
-  let { seat, items, unseen, channel, onopen }: { seat: string; items: MediaItem[]; unseen: number; channel?: MediaChannel; onopen: () => void } = $props();
+  // What a seat shared, as one small chip with a look at the newest file (COI-3896), and a way
+  // to put it away. It has its own slim row above the composer, so it covers no text (COI-4789).
+  let { seat, items, unseen, channel, onopen, ondismiss }: { seat: string; items: MediaItem[]; unseen: number; channel?: MediaChannel; onopen: () => void; ondismiss: (byKeyboard: boolean) => void } = $props();
 
   // A larger image waits for the viewer, as in the transcript.
   const PREVIEW_BYTES = 4_000_000;
@@ -44,9 +45,17 @@
   onDestroy(() => {
     if (url) URL.revokeObjectURL(url);
   });
+
+  // Escape is taken here, or it would also step out to Seats.
+  function escape(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    ondismiss(true);
+  }
 </script>
 
-<button type="button" class="chip" aria-label={label} title={label} onclick={onopen}>
+<div class="shared-files">
+<button type="button" class="chip" aria-label={label} title={label} onclick={onopen} onkeydown={escape}>
   <span class="look" aria-hidden="true">
     {#if url && newest?.kind === "image"}
       <img src={url} alt="" />
@@ -67,10 +76,23 @@
   <span class="count" aria-hidden="true">{count}</span>
   {#if unseen > 0}<span class="new" aria-hidden="true">{unseen > 9 ? "9+" : unseen}</span>{/if}
 </button>
+<button type="button" class="away" aria-label={`Hide ${seat}'s files until the next one`} title="Hide until the next file" onclick={(event) => ondismiss(event.detail === 0)} onkeydown={escape}>
+  <Icon name="close" />
+</button>
+</div>
 
 <style>
-  .chip { position: relative; display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 4px 12px 4px 4px; border: 1px solid var(--control-line); border-radius: 12px; background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 4px 16px var(--shade); cursor: pointer; }
-  .look { width: 40px; height: 40px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--muted); }
+  .shared-files { display: flex; align-items: center; gap: 4px; }
+  .away { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--control-line); border-radius: 12px; background: var(--surface); color: var(--text-soft); cursor: pointer; }
+  .away:hover { border-color: var(--brand); color: var(--text); }
+  .away:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* With a mouse the x waits for the pointer or for focus. A finger has no hover, so it stays. */
+  @media (hover: hover) and (pointer: fine) {
+    .away { opacity: 0; }
+    .shared-files:hover .away, .shared-files:focus-within .away { opacity: 1; }
+  }
+  .chip { position: relative; display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 4px 12px 4px 4px; border: 1px solid var(--control-line); border-radius: 12px; background: var(--surface); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
+  .look { width: 34px; height: 34px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--muted); }
   .look img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .count { font-variant-numeric: tabular-nums; }
   .new { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: var(--brand); color: var(--brand-ink); font: 700 12px/1 var(--font-body); font-variant-numeric: tabular-nums; }

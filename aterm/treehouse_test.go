@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/ecdsa"
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -1161,5 +1163,44 @@ func TestANotifyGoesOnlyToABrokerThatReadsIt(t *testing.T) {
 	link.emit(waitEvent{Kind: "notify", Session: "director-griffin", Title: "t", Body: "b"})
 	if len(logged) != 1 || !strings.Contains(logged[0], "does not read it") {
 		t.Fatalf("logged %q, want one refusal", logged)
+	}
+}
+
+// localWelcomeLine says hello over a direct connection and returns the welcome as sent.
+func localWelcomeLine(t *testing.T, d *daemon, format string) map[string]any {
+	t.Helper()
+	near, far := net.Pipe()
+	t.Cleanup(func() { _ = near.Close() })
+	go d.serve(far)
+	_ = near.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := fmt.Fprintf(near, `{"type":"hello","format":%q}`+"\n", format); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(near).ReadBytes('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	var welcome map[string]any
+	if err := json.Unmarshal(line, &welcome); err != nil || welcome["type"] != "welcome" {
+		t.Fatalf("not a welcome: %s, %v", line, err)
+	}
+	return welcome
+}
+
+// A client merges its routes to one daemon by daemon_id, so a direct connection has to
+// name the same one a brokered channel does, which is the one accounts lists (COI-4802).
+func TestEveryWelcomeNamesAnEnrolledDaemon(t *testing.T) {
+	r := newBrokeredRig(t)
+	if _, welcome := r.openLocked(t, "c1"); welcome.DaemonID != testDaemonID {
+		t.Fatalf("a brokered welcome names %q", welcome.DaemonID)
+	}
+	for _, format := range []string{daemonFormat, "aterm.daemon.v0"} {
+		if got := localWelcomeLine(t, r.d, format)["daemon_id"]; got != testDaemonID {
+			t.Errorf("a direct %s welcome names %v", format, got)
+		}
+	}
+	unenrolled := newDaemon(func(string, ...any) {})
+	if got, sent := localWelcomeLine(t, unenrolled, daemonFormat)["daemon_id"]; sent {
+		t.Errorf("an unenrolled daemon omits daemon_id, sent %v", got)
 	}
 }

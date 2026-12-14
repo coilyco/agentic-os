@@ -1,8 +1,8 @@
-// COI-3896: shared files are a small chip at the transcript's bottom right showing the
-// newest file, not a full-width row above the composer. Where it sits is not checked.
+// COI-3896: shared files are one small chip showing the newest file. COI-4789: it can be
+// put away until the next file, and has its own row, so it covers no transcript text.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
+import { fireEvent, pause, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -21,8 +21,8 @@ it("the chip shows the image itself, and its name counts the file and the new on
   const found = await until(chip, "the chip");
   expect(found.getAttribute("aria-label") ?? found.textContent).toBe("Imp-Dragonfly shared 1 file, 1 new. Open in Files");
   await until(() => found.querySelector("img"), "the newest file's picture");
-  // The chip lives over the transcript, not in the column above the composer.
-  expect(found.closest(".screen")).not.toBeNull();
+  // It is in its own row above the composer, not floating over the transcript.
+  expect(found.closest(".screen")).toBeNull();
 });
 
 it("a zip shows a zip, and the count and new badge follow", async () => {
@@ -46,4 +46,40 @@ it("a tap opens the Files tab on the newest file, and nothing is new after", asy
   expect(docked.textContent).toContain("2 of 2");
   expect(screen.queryByRole("dialog", { name: "Shared by Imp-Dragonfly" }), "not the full-screen viewer").toBeNull();
   expect(chip()?.getAttribute("aria-label") ?? "", "seen, so nothing is new").not.toMatch(/new/);
+});
+
+const away = () => screen.queryByRole("button", { name: "Hide Imp-Dragonfly's files until the next one" });
+const image = (name: string) => ({ name, mime: "image/png", kind: "image" as const, bytes: png });
+
+it("the x puts the chip away without deleting a file, and the next file brings it back", async () => {
+  await start();
+  bed.mock.shareMedia(imp, image("frame1.png"));
+  fireEvent.click(await until(away, "the x"));
+  await until(() => !chip(), "the chip to leave");
+  expect(screen.getByText("Hidden until the next file. The files stay in Files.")).toBeTruthy();
+  const sidebar = await bed.sidebar();
+  fireEvent.click(sidebar.querySelector<HTMLElement>("#side-switch")!);
+  await until(() => screen.queryByRole("menuitemradio", { name: /^Files/ }), "the files, still reachable");
+  bed.mock.shareMedia(imp, image("frame2.png"));
+  await until(() => /shared 2 files/.test(chip()?.getAttribute("aria-label") ?? ""), "back, with both files");
+});
+
+it("Escape on the chip puts it away, stays on the seat, and lands in the message box", async () => {
+  await start();
+  bed.mock.shareMedia(imp, image("frame1.png"));
+  const found = await until(chip, "the chip");
+  found.focus();
+  fireEvent.keyDown(found, { key: "Escape" });
+  await until(() => !chip(), "the chip to leave");
+  await until(() => document.activeElement?.id === "composer-input", "focus in the message box");
+});
+
+it("stays away after the app is reopened", async () => {
+  await start();
+  bed.mock.shareMedia(imp, image("frame1.png"));
+  fireEvent.click(await until(away, "the x"));
+  await bed.reload();
+  await bed.openSeat(SEATS.imp);
+  await pause(300);
+  expect(chip()).toBeNull();
 });
