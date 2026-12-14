@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { moveMs, slideFrom } from "./motion";
+import { fadeInView, moveMs, slideFrom } from "./motion";
 
 const animate = vi.fn(() => ({}) as Animation);
+// A function, since a failing assertion asks `instanceof Element` while printing itself.
+const elements = (prototype: object) => vi.stubGlobal("Element", Object.assign(function () {}, { prototype }));
 const engine = (reduce: boolean) => {
-  vi.stubGlobal("Element", { prototype: { animate } });
+  elements({ animate });
   vi.stubGlobal("matchMedia", () => ({ matches: reduce }));
 };
 const element = (left: number) => ({ dataset: {}, animate, getBoundingClientRect: () => ({ left }) }) as unknown as HTMLElement;
@@ -22,7 +24,7 @@ describe("moveMs", () => {
   });
 
   it("is 0 where the engine cannot animate", () => {
-    vi.stubGlobal("Element", { prototype: {} });
+    elements({});
     expect(moveMs(180)).toBe(0);
   });
 });
@@ -50,5 +52,22 @@ describe("slideFrom", () => {
     engine(false);
     slideFrom(element(68), 68);
     expect(animate).not.toHaveBeenCalled();
+  });
+});
+
+describe("fadeInView", () => {
+  it.each([
+    ["focus", ".transcript-slot .transcript"],
+    ["default", ".transcript-slot .transcript"],
+    ["verbose", ".transcript-slot .transcript"],
+    ["raw-wrapped", ".rawscreen"],
+    ["raw-unwrapped", ".rawscreen"],
+  ])("fades what %s puts on screen", async (choice, shown) => {
+    engine(false);
+    const querySelector = vi.fn(() => ({ animate }));
+    vi.stubGlobal("document", { querySelector });
+    fadeInView(choice);
+    await vi.waitFor(() => expect(animate).toHaveBeenCalled());
+    expect(querySelector).toHaveBeenCalledWith(shown);
   });
 });

@@ -22,12 +22,12 @@ export function slideFrom(element: HTMLElement, from: number): void {
   run.onfinish = run.oncancel = () => delete element.dataset.sliding;
 }
 
-/** Fades in the seat view a press has just picked: the transcript, or else the screen. */
+/** Fades in the seat view a press has just picked: each level is the transcript. */
 export function fadeInView(choice: string): void {
   const duration = moveMs(150);
   if (!duration) return;
   void tick().then(() => {
-    const incoming = document.querySelector<HTMLElement>(choice === "focus" ? ".transcript-slot .transcript" : ".rawscreen");
+    const incoming = document.querySelector<HTMLElement>(choice.startsWith("raw") ? ".rawscreen" : ".transcript-slot .transcript");
     incoming?.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: EASE_ARRIVE });
   });
 }
