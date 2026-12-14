@@ -12,7 +12,7 @@
   import { ESCAPE, HOLD_MS, INTERRUPT, showStop } from "../lib/stop";
   import { findMention, insertMention, mentionMatches } from "../lib/mentions";
   import { emojiMatches, findEmoji, type EmojiMatch } from "../lib/emoji";
-  import type { HostConnection, MediaChannel, Session } from "../lib/protocol";
+  import type { HostConnection, LinkedSeat, MediaChannel, Session } from "../lib/protocol";
   import type { MediaItem } from "../lib/media";
   import { toBody } from "../lib/to-body";
   import MediaViewer from "./MediaViewer.svelte";
@@ -251,7 +251,17 @@ import { flushHeld, later } from "../lib/send-outbox";
   const HELD_NOTE = $derived(enterOnly ? "Not sent. The seat is waiting on Enter, and your message stays here until you press Continue." : "Not sent. A question is waiting for your answer, and your message stays here until you answer it.");
 
   const mention = $derived(findMention(text, caret));
-  const matches = $derived(mention ? mentionMatches(sessions, mention.query) : []);
+  // Other hosts' seats, asked for as each `@` opens (COI-4787).
+  let linked = $state.raw<{ from: unknown; seats: LinkedSeat[] } | null>(null);
+  const mentionStart = $derived(mention?.start ?? null);
+  $effect(() => {
+    const from = connection;
+    if (mentionStart === null) return;
+    from?.linkedSeats?.().then((seats) => (linked = { from, seats }), () => {});
+  });
+  type Offer = { id: string; identity: string; role: string; host?: string };
+  // This host's first, so a late answer never moves the highlighted row.
+  const matches = $derived<Offer[]>(mention ? [...mentionMatches(sessions, mention.query), ...mentionMatches(linked?.from === connection ? linked.seats : [], mention.query)] : []);
   // `:sparkles` and `@seat` share one list over the field and one set of keys (COI-4102).
   const shortcode = $derived(mention ? null : findEmoji(text, caret));
   const emojis = $derived(shortcode ? emojiMatches(shortcode.query) : []);
@@ -261,6 +271,10 @@ import { flushHeld, later } from "../lib/send-outbox";
   // Where a "!" draft runs, while it starts with one and no list is over the field (COI-3802).
   const bang = $derived(startsWithBang(text) && !open && !historyOpen ? seatHint(session.seat, session.identity) : "");
   const current = $derived(Math.min(active, Math.max(count - 1, 0)));
+  // Every host's seats overflow the list, so it follows the arrow keys.
+  $effect(() => {
+    if (open) document.getElementById(`mention-${current}`)?.scrollIntoView?.({ block: "nearest" });
+  });
   const note = $derived(
     !open
       ? status
@@ -523,7 +537,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     if (token) dismissedAt = token.start;
   }
 
-  async function pick(chosen: Session): Promise<void> {
+  async function pick(chosen: Offer): Promise<void> {
     if (!mention) return;
     const next = insertMention(text, mention, chosen.id);
     text = next.text;
@@ -786,6 +800,7 @@ import { flushHeld, later } from "../lib/send-outbox";
           >
             <span class="who">{match.identity}</span>
             <span class="role">{match.role}</span>
+            {#if match.host}<span class="host">on {match.host}</span>{/if}
             <code class="name">{match.id}</code>
           </li>
         {/each}
@@ -908,6 +923,8 @@ import { flushHeld, later } from "../lib/send-outbox";
   .pick.clear { color: var(--muted); font-size: 13px; }
   .role { font-size: 13px; color: var(--muted); }
   .name { flex-basis: 100%; font: 13px/1.3 var(--font-mono); overflow-wrap: anywhere; }
+  .host { font-size: 13px; }
+  .mention.active .host { color: var(--brand-ink); }
   .mention.active .role { color: var(--brand-ink); }
   .mention.emoji { flex-wrap: nowrap; align-items: center; min-height: 44px; padding: 4px 10px; }
   .glyph { flex: none; width: 1.6em; font-size: 22px; line-height: 1; text-align: center; }
@@ -937,6 +954,8 @@ import { flushHeld, later } from "../lib/send-outbox";
   .composer[data-reading="true"] textarea { min-height: 44px; max-height: min(calc(3lh + 2px), 40vh); padding: 9px 12px; font-size: 15px; }
   /* The strip is moss (COI-4120): the top padding holds its ragged edge, so nothing covers the seat above. */
   form.composer { z-index: 1; border-top: 0; padding-top: 30px; }
+  /* z 1 traps the lists under the transcript's z 4, so an open one lifts the strip (COI-4787). */
+  form.composer:has(.mentions) { z-index: 5; }
   @media (max-width: 720px) { form.composer { padding-top: 24px; } }
   form.composer[data-reading="true"] { padding-top: 14px; }
   /* A sideways phone or a raised keyboard has no height to give the rise. */

@@ -7,7 +7,7 @@ import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
-import type { Ask, ContextReading, DeadSeat, HostConnection, FeedbackChannel, HostEvent, ImageChannel, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, HostConnection, FeedbackChannel, HostEvent, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
@@ -301,6 +301,15 @@ export class MockHost implements HostConnection {
   }
 
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
+
+  /** Seats on linked hosts, so `@` shows a list that spans machines. */
+  linkedSeats(): Promise<LinkedSeat[]> {
+    return Promise.resolve([
+      { id: "eng-platform-curious-beetle@build-box", host: "build-box", role: "eng-platform", identity: "Curious Beetle", state: "idle" },
+      { id: "sysadmin-senior-spry-turtle@build-box", host: "build-box", role: "sysadmin-senior", identity: "Spry Turtle", state: "busy" },
+      { id: "sysadmin-senior-warm-turtle@home-server", host: "home-server", role: "sysadmin-senior", identity: "Warm Turtle", state: "idle" },
+    ]);
+  }
 
   subscribe(listener: (event: HostEvent) => void): () => void {
     this.listeners.add(listener);

@@ -1,11 +1,11 @@
 """Refuse the git spellings that skip a hook or rewrite a remote.
 
 The git stub beside this file calls it as `git_guard.py git <args>`. It refuses
-commit -n and --no-verify, push --force and its variants or a +refspec, a
---no-verify on the other hook-running verbs, and a core.hooksPath write. It is a
-script because umbra's metacharacter gate refuses `<` and `(` in any argument of
-a named grant, which fails every attributed commit. Reference: tooling-aosguard
-references/git-shim.md.
+commit -n and --no-verify, push --force and its variants, --mirror or a
++refspec, a --no-verify on the other hook-running verbs, and a core.hooksPath or
+mirror-remote write. It is a script because umbra's metacharacter gate refuses
+`<` and `(` in any argument of a named grant, which fails every attributed
+commit. Reference: tooling-aosguard references/git-shim.md.
 """
 import os
 import shutil
@@ -53,6 +53,8 @@ def hits(sub, args):
                 return "--no-verify"
             if sub == "push" and name.startswith("--forc"):
                 return name
+            if sub == "push" and abbreviates(name, "--mirror", len("--m")):
+                return "--mirror"
             if "=" not in arg and name in long_value:
                 i += 1
         else:
@@ -72,10 +74,16 @@ def hits(sub, args):
     return None
 
 
-def config_write_of_hooks_path(args):
-    """True for `git config core.hooksPath <value>`; a read or an unset is fine."""
+def is_mirror_key(setting):
+    """remote.<name>.mirror makes every push to that remote a forced mirror."""
+    key = setting.split("=", 1)[0].lower()
+    return key.startswith("remote.") and key.endswith(".mirror")
+
+
+def refused_config_write(args):
+    """What a `git config` write would set that no seat may; a read or an unset is fine."""
     if CONFIG_READS.intersection(args):
-        return False
+        return None
     positional, skip = [], False
     for arg in args:
         if skip:
@@ -84,7 +92,15 @@ def config_write_of_hooks_path(args):
             skip = True
         elif not arg.startswith("-"):
             positional.append(arg)
-    return len(positional) >= 2 and "hookspath" in positional[0].lower()
+    if positional[:1] == ["set"]:
+        positional = positional[1:]
+    if len(positional) < 2:
+        return None
+    if "hookspath" in positional[0].lower():
+        return "core.hooksPath"
+    if is_mirror_key(positional[0]) and positional[1].lower() not in ("false", "no", "off", "0"):
+        return positional[0]
+    return None
 
 
 def split_verb(argv):
@@ -105,6 +121,8 @@ def refusal(argv):
             return f"{key} defining an alias"
         if key.startswith("GIT_CONFIG_KEY_") and value.lower().startswith("alias."):
             return f"{key} defining an alias"
+        if key.startswith("GIT_CONFIG_KEY_") and is_mirror_key(value):
+            return f"{key} setting {value}"
     options, sub, args = split_verb(argv)
     for i, opt in enumerate(options):
         if opt in ("-c", "--config-env") or opt.startswith("--config-env="):
@@ -113,10 +131,14 @@ def refusal(argv):
                 return "core.hooksPath on the command line"
             if "alias." in setting:
                 return "an alias defined on the command line"
+            value = options[i + 1] if opt in GLOBAL_VALUE_OPTS and i + 1 < len(options) else opt.partition("=")[2]
+            if is_mirror_key(value):
+                return "a mirror remote set on the command line"
     if sub is None:
         return None
-    if sub == "config" and config_write_of_hooks_path(args):
-        return "a write to core.hooksPath"
+    written = refused_config_write(args) if sub == "config" else None
+    if written:
+        return f"a write to {written}"
     found = hits(sub, args)
     return f"{found} on `{sub}`" if found else None
 

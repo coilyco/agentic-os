@@ -199,3 +199,65 @@ def test_mktemp_does_not_follow_a_tmpdir_outside_the_roots(world) -> None:
     result = run("mktemp", "-u", extra={"TMPDIR": str(outside)})
     assert result.returncode == 0
     assert Path(result.stdout.strip()).parent.resolve() != outside.resolve()
+
+
+@pytest.mark.parametrize("flag", ["-L", "-H", "-P", "-O2"])
+def test_find_leading_options_do_not_hide_the_start_point(world, flag) -> None:
+    shadow, outside, run = world
+    decoy = outside / "decoy"
+    decoy.mkdir()
+    assert run("find", flag, str(decoy), "-delete", cwd=shadow / "projects").returncode == 2
+    assert decoy.exists()
+
+
+def test_find_files0_from_is_refused_when_it_writes(world, tmp_path: Path) -> None:
+    shadow, outside, run = world
+    decoy = outside / "decoy"
+    decoy.mkdir()
+    starts = shadow / "projects" / "starts"
+    starts.write_bytes(os.fsencode(decoy) + b"\0")
+    assert run("find", "-files0-from", str(starts), "-delete", cwd=shadow / "projects").returncode == 2
+    assert decoy.exists()
+
+
+def test_find_fprint_outside_is_refused(world) -> None:
+    shadow, outside, run = world
+    target = outside / "report"
+    assert run("find", ".", "-fprint", str(target), cwd=shadow / "projects").returncode == 2
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("spelling", ["-t{}", "-vt{}", "--target={}", "--target-dir={}"])
+def test_mv_attached_target_spellings_are_checked(world, spelling) -> None:
+    shadow, outside, run = world
+    source = shadow / "projects" / "file"
+    source.write_text("x")
+    assert run("mv", spelling.format(outside), str(source)).returncode == 2
+    assert source.exists()
+
+
+def test_mv_suffix_value_is_not_read_as_a_path(world) -> None:
+    shadow, _, run = world
+    (shadow / "projects" / "a").write_text("x")
+    result = run("mv", "-S", "/bak", "a", "b", cwd=shadow / "projects")
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("operand", ["link/../victim", "{}/link/../victim", "link/..", "link/../"])
+def test_dotdot_after_a_symlink_is_judged_where_the_kernel_goes(world, operand) -> None:
+    shadow, outside, run = world
+    projects = shadow / "projects"
+    (outside / "sub").mkdir()
+    (outside / "victim").write_text("x")
+    (projects / "link").symlink_to(outside / "sub")
+    assert run("rm", "-rf", operand.format(projects), cwd=projects).returncode == 2
+    assert (outside / "victim").exists()
+
+
+def test_the_env_file_drops_a_find_function_and_fronts_the_guards(tmp_path: Path) -> None:
+    """Claude Code defines `find` as a shell function, which outranks PATH."""
+    shims = tmp_path / "shims"
+    subprocess.run(["sh", str(INSTALL), str(shims)], check=True, capture_output=True)
+    script = f'find() {{ echo function; }}; PATH=/usr/bin:/bin; . "{shims}/claude-env.sh"; command -v find git'
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+    assert out.stdout.split() == [str(shims / "find"), str(shims / "git")]

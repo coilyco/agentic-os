@@ -42,6 +42,7 @@
   },
   "containerEnv": {
     "PATH": "/opt/agentic-os/shims:${PATH}",
+    "CLAUDE_ENV_FILE": "/opt/agentic-os/shims/claude-env.sh",
     "AOS_GIT_NAME": "coilyco-ops",
     "AOS_GIT_EMAIL": "coilyco-ops@coilysiren.me",
     "AWS_DEFAULT_REGION": "us-east-1",

@@ -9,6 +9,7 @@ here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 dest=${1:?usage: install.sh <shim-dir>}
 
 mkdir -p "$dest"
+dest=$(CDPATH= cd -- "$dest" && pwd)
 cp "$here/fs_guard.py" "$here/git_guard.py" "$dest/"
 stub() {
     printf '#!/bin/sh\nexec python3 -I "$(dirname "$0")/%s" %s "$@"\n' "$2" "$1" > "$dest/$1"
@@ -22,4 +23,7 @@ if [ "$(uname -s)" = Darwin ]; then
     stub mktemp fs_guard.py
     names="$names mktemp"
 fi
+# Claude Code sources CLAUDE_ENV_FILE before each Bash command. Its shell snapshot
+# defines `find` as a function and may reorder PATH, and either one skips a stub.
+printf 'unset -f find 2>/dev/null || :\nPATH="%s:$PATH"\n' "$dest" > "$dest/claude-env.sh"
 echo "installed guard stubs ($names) into $dest"
