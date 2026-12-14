@@ -23,10 +23,15 @@
   }
 </script>
 
-{#if mine.length > 1}<button type="button" onclick={mineNext}>Next question // {at + 1} of {mine.length}</button>{/if}
-{#if others.length > 0}<button type="button" onclick={seatNext}>{words}</button>{/if}
+{#if mine.length > 1 || others.length > 0}
+  <div class="waiting">
+    {#if mine.length > 1}<button type="button" onclick={mineNext}>Next question // {at + 1} of {mine.length}</button>{/if}
+    {#if others.length > 0}<button type="button" onclick={seatNext}>{words}</button>{/if}
+  </div>
+{/if}
 
 <style>
-  button { flex: none; align-self: flex-start; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
+  .waiting { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  button { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 </style>

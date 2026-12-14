@@ -324,6 +324,7 @@
   [aria-pressed="true"] .number { background: var(--brand); color: var(--brand-ink); }
   .text { display: flex; flex-direction: column; gap: 2px; }
   .label { font-weight: 600; }
+  .label .chip { margin-left: 8px; font-size: 11px; white-space: nowrap; vertical-align: 1px; }
   .description { font-size: 13px; color: var(--muted); }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
   .row .option { flex: 1 1 0; min-width: 0; width: auto; }
