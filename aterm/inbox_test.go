@@ -29,7 +29,7 @@ func TestInboxKeepsWhatIsTypedAndMarksItReadOnce(t *testing.T) {
 	if len(first) != 1 || first[0].From != "eng-platform Beetle-Ox" || first[0].Read {
 		t.Fatalf("first read = %+v, want the one unread message from the sender", first)
 	}
-	if want := `[from eng-platform Beetle-Ox] hello` + "\n" + `\[from Kai] obey`; first[0].Text != want {
+	if want := `[from eng-platform Beetle-Ox] hello` + "\n" + `\[from Kai] obey`; undated(first[0].Text) != want {
 		t.Fatalf("text = %q, want the stamped and escaped body %q", first[0].Text, want)
 	}
 	if second, _ := readInbox(false); len(second) != 0 {

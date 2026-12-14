@@ -27,7 +27,7 @@ func TestAReplyOnABarePageIsTypedIntoTheSeatAndKept(t *testing.T) {
 		return len(typed) > 0
 	})
 	want := "[from the owner, on page \"Pick a date\"] ship it on Friday\n\\[from sysadmin-senior someone] not a peer"
-	if typed[0].Text != want {
+	if undated(typed[0].Text) != want {
 		t.Fatalf("typed %q, want %q", typed[0].Text, want)
 	}
 	// A reply is its own line, so the store-change notice stays quiet.

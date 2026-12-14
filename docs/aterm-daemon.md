@@ -22,11 +22,11 @@
 
 ## `treehouse send`
 
-**The daemon stamps the sender** from the token `send` presents, and types `[from <role> <identity>] <body>`, `<identity>@<host>` [across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A goose seat also gets a line saying to answer by `send_message`.
+**The daemon stamps the sender** from the token `send` presents, and types `[from <role> <identity>, <time>] <body>` ([dated](../.agents/skills/tooling-aterm-client/references/message-text.md)), `<identity>@<host>` [across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). Goose is told to reply by `send_message`.
 
-**No forged envelopes**: a line opening `[from ` gets a leading `\`.
+**No forged stamps**: a line opening `[from ` gets a leading `\`.
 
-**Targets resolve in tiers**: session name, role slug, identity, then harness. The first tier with a match wins, several refuse, named, and none exits 3. `--launch` on a role slug opens it and holds the message up to three minutes. `--new` opens another. A dying seat says why.
+**Targets resolve in tiers**: session name, role slug, identity, harness. The first matching tier wins, several refuse, named, none exits 3. `--launch` on a role slug opens it and holds the message up to three minutes. `--new` opens another. A dying seat says why.
 
 **Keys never wait** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` (typing, card, unsent draft), `delivered` or `failed`.
 
@@ -34,21 +34,21 @@
 
 **A process inside a session cannot type into one.** It walks the connecting pid's parents. It may send, stamped, but type only into a session it spawned.
 
-**A websocket on this host gets the same walk**, by source port, so a browser a session started, or one the daemon cannot name, cannot type, answer, launch or clear.
+**A local websocket gets the same walk**, by source port, so a browser a session started, or an unnamed one, cannot type, answer, launch or clear.
 
-**A device on the tailnet types only after a passkey.** Typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until a user-verified assertion succeeds on that connection, then `typing` pushes `allowed`. Only allowed `coilyco.dev` hosts assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
+**A device on the tailnet types only after a passkey.** Typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until a user-verified assertion passes on that connection, then `typing` pushes `allowed`. Only allowed `coilyco.dev` hosts assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
 
 ## Wire contract
 
-`aterm.daemon.v1` is one JSON object per socket line or websocket text message. Both sides open with `hello` and `welcome`, matching formats. Replies and `error` echo a request's `id`.
+`aterm.daemon.v1` is one JSON object per socket line or websocket text message. Both open with `hello`/`welcome`, matching formats. Replies and `error` echo a request's `id`.
 
 * `spawn`, `attach`, `detach`, `input` and `output` (base64 `data`), `resize`, `exit` with `code`.
 * `send` answers `sent` with the state, waiting 3 seconds, or `wait` up to 120, for delivery unless `launching`. One not yet final earns an inbox receipt, no body. `notify_idle` types one notice when the target next idles, is held or ends.
 * `compose` is one [composer send](../.agents/skills/tooling-aterm-client/references/compose.md), answered `composed`.
 * `status` (with `lines`), `clear`, `close` and `reload` (optional `force`), each with a `target`, answer `status`, `cleared`, `closed` (exit `code`) and `reloaded`. `claim` with a `session` base answers `claimed`, a free pool name held two minutes. `peek` holds none.
-* Seat frames: `image_upload` [saves an image](../.agents/skills/tooling-aterm-client/references/image-upload.md), `open_url` [opens a page](../.agents/skills/tooling-aterm-client/references/open-url.md), `artifact_add`/`artifact_focus` [pages](../.agents/skills/tooling-aterm-client/references/artifacts.md), `media_show`/`media_focus` [show a file](../.agents/skills/tooling-aterm-client/references/media-daemon.md), `feedback` [keeps a report](../.agents/skills/tooling-aterm-client/references/feedback.md).
+* Seat frames: `image_upload`/`file_upload` [save](../.agents/skills/tooling-aterm-client/references/image-upload.md), `open_url` [opens a page](../.agents/skills/tooling-aterm-client/references/open-url.md), `artifact_add`/`artifact_focus` [pages](../.agents/skills/tooling-aterm-client/references/artifacts.md), `media_show`/`media_focus` [show a file](../.agents/skills/tooling-aterm-client/references/media-daemon.md), `feedback` [reports](../.agents/skills/tooling-aterm-client/references/feedback.md).
 * `inbox` returns the caller's messages by `token` and marks them read, `all` adding read ones. Capped at 200, [kept over restarts](../.agents/skills/tooling-aterm-client/references/dead-seats.md).
-* `list` answers `sessions`, each with `state`, `quiet_seconds`, `last_reply` and `context` ([the meter](../.agents/skills/tooling-aterm-client/references/context-meter.md)). `subscribe` to `sessions` pushes each roster change, and `message` events carry each state change and, to a typing client, [the body](../.agents/skills/tooling-aterm-client/references/message-text.md). A stalled one drops at 5s.
+* `list` answers `sessions`, each with `state`, `quiet_seconds`, `last_reply` and `context` ([the meter](../.agents/skills/tooling-aterm-client/references/context-meter.md)). `subscribe` to `sessions` pushes each roster change, and `message` events carry each state change and, to a typing client, [the body](../.agents/skills/tooling-aterm-client/references/message-text.md). A stall drops at 5s.
 * `welcome` carries an enrolled daemon's accounts `daemon_id`, and to a websocket adds `typing-guard`, `passkey` and `typing` `{allowed, reason, passkey}`, `passkey` `enrolled` or `unenrolled`. A refusal's `error` carries `reason`: `session_descendant`, `peer_unread` or `passkey_required`.
 * `passkey_*` frames: [the ceremonies](../.agents/skills/tooling-aterm-client/references/passkey.md#frames).
 * `resume` (a feature too) [carries an unlock across a redial](../.agents/skills/tooling-aterm-client/references/resume.md).
@@ -56,7 +56,7 @@
 * `push_*` serves [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md).
 * `discord_channels` [lists channels](../.agents/skills/tooling-aterm-client/references/discord-channels.md). `link_preview` [reads a card](../.agents/skills/tooling-aterm-client/references/link-preview.md).
 * `hosts` lists tailnet daemons ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).
-* `roster` answers `aterm.roster.v1`, the launchable roles `treehouse --list --json` prints. `launch` with `role` and `seat` opens headless.
+* `roster` answers `aterm.roster.v1`, the roles `treehouse --list --json` prints. `launch` with `role` and `seat` opens headless.
 * `ask` takes a `question`, `options`, `header`, `allow_other`, `multi`, `relay`. MCP `ask_choice` takes up to four `questions`, one card each. The daemon stamps the asker, pushes `ask`. `answer` (`ask_id`, `picks`, `text`) or `cancel_ask` settles it, and `asked` tells clients to drop it. An answer takes the typing guard.
 
 **Browsers get the embedded client and a websocket at `/`.** Loopback is `127.0.0.1:7419`, tailnet HTTPS on its node name, same port. `tailscale whois` admits peers, not requests. [Tailnet access](../.agents/skills/tooling-aterm-client/references/tailnet-access.md) says who, and which pages open a socket.

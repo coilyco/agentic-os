@@ -104,6 +104,8 @@ type daemon struct {
 	imageRoot string
 	// imageBudget is the most bytes of uploads one seat keeps. See daemon_image.go.
 	imageBudget int64
+	// fileMax is the most bytes one uploaded file holds. See daemon_file_upload.go.
+	fileMax int64
 	// mediaRoot holds each seat's shared files, beside the socket like imageRoot. Empty
 	// means this daemon keeps none and does not offer media.
 	mediaRoot string
@@ -200,6 +202,7 @@ type daemon struct {
 func newDaemon(logf func(string, ...any)) *daemon {
 	d := &daemon{
 		imageBudget: defaultImageBudget,
+		fileMax:     defaultFileMax,
 		sessions:    map[string]*ptySession{},
 		terminals:   map[string]*ptySession{},
 		tokens:      map[string]*ptySession{},
@@ -299,6 +302,8 @@ type daemonOptions struct {
 	SessionWarnGB int
 	// ImageBudget is the bytes of uploads one seat keeps, 0 for the default.
 	ImageBudget int64
+	// FileMax is the bytes one uploaded file holds, 0 for the default.
+	FileMax int64
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
@@ -471,6 +476,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
+	}
+	if options.FileMax > 0 {
+		d.fileMax = options.FileMax
 	}
 	d.sizePolicy = options.PtySize
 	d.discovery.port = func() string { return options.TailnetPort }
@@ -718,7 +726,8 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature)
 	}
 	if d.imageRoot != "" {
-		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature)
+		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)
+		welcome.FileMaxBytes, welcome.FileBudgetBytes = d.fileCap(), d.imageBudget
 	}
 	if d.mediaRoot != "" {
 		welcome.Features = append(welcome.Features, mediaFeature, mediaFocusFeature)
@@ -894,6 +903,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return nil
 	case "image_upload":
 		return d.uploadImage(cl, message)
+	case "file_upload":
+		return d.uploadFile(cl, message)
 	case "image_thumb":
 		return d.imageThumb(cl, message)
 	case "feedback_image":
@@ -1932,6 +1943,7 @@ func (p *pendingSend) setState(state, reason string) {
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
 	snapshot := p.msg
+	snapshot.SentAt = snapshot.sentAt()
 	p.mu.Unlock()
 	if finalState(state) {
 		p.once.Do(func() { close(p.done) })
@@ -1953,7 +1965,9 @@ func (p *pendingSend) setState(state, reason string) {
 func (p *pendingSend) snapshot() peerMessage {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.msg
+	snapshot := p.msg
+	snapshot.SentAt = snapshot.sentAt()
+	return snapshot
 }
 
 func randomID(size int) string {

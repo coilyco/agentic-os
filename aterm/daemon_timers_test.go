@@ -124,7 +124,7 @@ func TestATimerFiresIntoTheSeatAfterAReload(t *testing.T) {
 		got, _ = os.ReadFile(typed)
 		return bytes.Contains(got, []byte("merge eco-ops#165"))
 	})
-	if stamp := "[from treehouse " + added.Timers[0].ID + "]"; bytes.Count(got, []byte(stamp)) != 1 {
+	if stamp := "[from treehouse " + added.Timers[0].ID + ", sent "; bytes.Count(got, []byte(stamp)) != 1 {
 		t.Fatalf("want one %s, the seat read %q", stamp, got)
 	}
 }

@@ -2,7 +2,7 @@
 
 A `compose` frame is one composer send, taken in one step (COI-4411). It replaces the client's timed `input` frames (the paste, then Enter 300ms later), which stranded the words unsent when a phone suspended or its link redialed in between. Feature `compose`.
 
-* **Request** - `session`, `body`, `send_id` (8 to 64 of `A-Za-z0-9_-`, chosen by the client for this send) and optional `paths`, images already uploaded to that seat. A path from anywhere else is refused, since it is typed on the client's word.
+* **Request** - `session`, `body`, `send_id` (8 to 64 of `A-Za-z0-9_-`, chosen by the client for this send) and optional `paths`, images or [files](file-upload.md) already uploaded to that seat. A path from anywhere else is refused, since it is typed on the client's word.
 * **Receipt** - `composed` echoes `id` and `send_id`, with the send's `message` state: `queued`, `held` behind a card, `delivered` or `failed`. `message.id` is the `send_id`. Nothing waits for delivery, so the receipt means the daemon holds it.
 * **Settled** - a send not final at the receipt owes that connection one `compose_state` frame when it is. No `message` event and no inbox entry, since it is not peer traffic.
 * **Retry** - the same `send_id` and the same content answers `composed` with `duplicate: true` and the current state, and types nothing. Other content under the id is refused. This is how a redialed client asks where its send stands.

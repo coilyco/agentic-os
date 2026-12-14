@@ -85,11 +85,20 @@ type frame struct {
 	Replay bool `json:"replay,omitempty"`
 	Scales bool `json:"scales,omitempty"`
 
-	// input and output, and the image bytes of an image_upload
+	// input and output, and the bytes of an image_upload or a file_upload piece
 	Data   []byte `json:"data,omitempty"`
 	Offset int64  `json:"offset,omitempty"`
-	// Path is the absolute file an image_uploaded names, and an image_thumb reads back.
+	// Path is the absolute file an image_uploaded or file_uploaded names, and an
+	// image_thumb reads back.
 	Path string `json:"path,omitempty"`
+	// file_upload: UploadID names one arriving file after its first piece, Name and
+	// Size (below) are read from that piece, Abort drops it. The byte counts are welcome's.
+	UploadID     string `json:"upload_id,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Abort        bool   `json:"abort,omitempty"`
+	FileMaxBytes int64  `json:"file_max_bytes,omitempty"`
+	// FileBudgetBytes is what one seat keeps, so what one message can hold.
+	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
@@ -445,6 +454,8 @@ type peerMessage struct {
 	// Urgent and Deadline alert the operator while the target waits at a card.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// SentAt is when the sender sent it, or for a timer when it was due.
+	SentAt time.Time `json:"sent_at,omitzero"`
 	// Text is set by broadcastMessage alone, never on a `sent` reply or receipt.
 	Text    string `json:"text,omitempty"`
 	TextCut bool   `json:"text_cut,omitempty"`

@@ -37,6 +37,12 @@ A seat opens on the transcript this device last read, then catches up. The measu
 
 A prompt, a reply and a peer message list the refs they name under their words, three rows and an "N more" button. A row shows the ref, the title, then status and assignee, and opens its address. Without an answer it says why: looking, locked, not found, no access, or no answer. The patterns and answers come from the daemon's `link_resolve` ([link-resolve.md](link-resolve.md)), so a host with no connector shows no rows. An answer is shared across messages and asked again after a minute. Answers with one `source` and `key` share a row, a ref inside a longer one is dropped, and only an `https` address opens. The raw screen has no rows.
 
+## When each entry was said (COI-4921)
+
+Every entry with a time shows it as `4m ago`, redrawn every 10 seconds by one shared timer (`when.svelte.ts`, `When.svelte`). A hover gives the whole date and time. A tap on any time, which is how a phone asks, swaps them all to clock times and back. The keyboard has one stop, on the newest.
+
+A peer message the daemon marks `late` also carries an amber `Delivered 4h late`, read from `sent_at` and `at`. The daemon owns what counts as late (COI-4919), so the client never decides it. In clock form the mark reads `Late, sent 15:35`. A host that sends neither field gets no mark, and a message from the composer carries neither.
+
 ## A message just sent (COI-3690)
 
 The transcript shows a message only once the harness writes it, and the client polls every 2 seconds, so a message appeared 0.2 to 1.8 seconds after the harness wrote it (12 samples against the mock daemon, 2026-11-17, the poll's phase and nothing else). A real seat's write time and a device's own numbers are not measured.
