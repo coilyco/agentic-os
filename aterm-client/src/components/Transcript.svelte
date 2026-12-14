@@ -3,6 +3,7 @@
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
   import EmptyCanopy from "./EmptyCanopy.svelte";
+  import LinkRows from "./LinkRows.svelte";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
   import { clearMatches, matchRanges, paintMatches } from "../lib/transcript-search";
@@ -435,6 +436,10 @@
   }
 </script>
 
+{#snippet linked(source: string)}
+  {#if app.connection?.links}<LinkRows {source} channel={app.connection.links} onopen={open} />{/if}
+{/snippet}
+
 <section class="transcript" class:searchable={!searching && !!channel.search} class:silent={stale} aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
@@ -457,7 +462,7 @@
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{@render linked(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
       {:else if row.kind === "shell"}
         <div class="turn me shell" data-row={row.key}>
           <span class="who">You, in the shell</span>
@@ -470,10 +475,10 @@
       {:else if row.kind === "peer"}
         <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
           <Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />
-          <Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
+          <Markdown source={row.text} onlink={open} />{@render linked(row.text)}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
         </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}><Direction from={self} to={HUMAN} {colorOf} /><Markdown source={row.text} onlink={open} />{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
+        <div class="turn" data-row={row.key}><Direction from={self} to={HUMAN} {colorOf} /><Markdown source={row.text} onlink={open} />{@render linked(row.text)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
           {#if row.send}<Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{/if}
