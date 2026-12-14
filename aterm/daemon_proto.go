@@ -115,9 +115,14 @@ type frame struct {
 	Pages   []pageItem `json:"pages,omitempty"`
 	Waiting *bool      `json:"waiting,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
-	Pinned    *bool   `json:"pinned,omitempty"`
-	Pins      *pinSet `json:"pins,omitempty"`
-	SeatEnded *bool   `json:"seat_ended,omitempty"`
+	Pinned *bool   `json:"pinned,omitempty"`
+	Pins   *pinSet `json:"pins,omitempty"`
+	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
+	Dismissed  *bool            `json:"dismissed,omitempty"`
+	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
+	// EndedAt is when a page's seat ended, on an artifact_update that says it has.
+	EndedAt   string `json:"ended_at,omitempty"`
+	SeatEnded *bool  `json:"seat_ended,omitempty"`
 	// Page answer stores (daemon_page_store.go): Rev and Entries answer a read, with Full
 	// set when they are the whole store, and a write carries Key, Value and IfRev.
 	Rev        int64           `json:"rev,omitempty"`
