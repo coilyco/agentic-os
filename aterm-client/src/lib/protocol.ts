@@ -16,6 +16,7 @@ import type { ListedTerminal } from "./terminals";
 import type { Pins } from "./pins";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
+import type { LinkChannel } from "./link-refs";
 
 export type HostKind = "daemon" | "mock";
 
@@ -444,6 +445,8 @@ export interface HostConnection {
   readonly push?: PushChannel;
   readonly deviceKey?: DeviceKeyChannel;
   readonly views?: ViewChannel;
+  /** Only a daemon with `link-resolve` will have one. None does yet (COI-4760). */
+  readonly links?: LinkChannel;
   readonly browser?: BrowserChannel;
   readonly terminals?: TerminalChannel;
   readonly images?: ImageChannel;

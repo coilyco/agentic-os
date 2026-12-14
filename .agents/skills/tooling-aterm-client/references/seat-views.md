@@ -33,6 +33,10 @@ A seat opens on the transcript this device last read, then catches up. The measu
 * **The marker** - `New since you were last here` sits above the first item that was not on the kept page, at the first row drawn at this view, and scrolls there. It is set on open only, never for lines that arrive while watching, and clears after 8 seconds with the newest line in view. When the read shares no item with the kept page, the kept page is dropped, since a gap would read as nothing having happened, and everything shown is new.
 * **Journey** - `seat-open-instantly` on a phone, with the mock's `holdTranscript` to hold the host's answer.
 
+## Refs under a message (COI-4509)
+
+A prompt, a reply and a peer message list the refs they name under their words, three rows and an "N more" button. A row shows the ref, the title, then status and assignee, and opens its address. Without an answer it says why: looking, locked, not found, no access, or no answer. The patterns and answers come from `LinkChannel` (`link-refs.ts`), which **no host provides yet** (COI-4760 is the daemon half), so nothing shows today. An answer is shared across messages and asked again after a minute. The raw screen has no rows.
+
 ## A message just sent (COI-3690)
 
 The transcript shows a message only once the harness writes it, and the client polls every 2 seconds, so a message appeared 0.2 to 1.8 seconds after the harness wrote it (12 samples against the mock daemon, 2026-11-17, the poll's phase and nothing else). A real seat's write time and a device's own numbers are not measured.
