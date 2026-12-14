@@ -11,6 +11,11 @@ export function boxToReport(proposed: Box | undefined, panning: boolean, own: Bo
   return panning ? null : own;
 }
 
+/** Under a card a shorter box, such as a phone's keyboard, keeps its rows (COI-4955). */
+export function keepsRows(asked: Box, reported: Box | undefined, covered: boolean): boolean {
+  return covered && reported !== undefined && asked.cols === reported.cols && asked.rows < reported.rows;
+}
+
 // Rows asked beyond the box while a dialog is clipped (COI-3447). See sizing.md.
 export const TALL_STEP = 24;
 export const TALL_MAX = 96;
