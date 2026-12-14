@@ -1621,11 +1621,16 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	}
 	view := s.view()
 	held := s.kaiHold(time.Now())
+	s.mu.Lock()
+	touched := s.boxTouched()
+	s.mu.Unlock()
 	switch {
 	case view.State == statePrompt:
 		return withExit(exitUsage, fmt.Errorf("%s sits on a prompt, and the command would answer it", s.name))
 	case held != "":
 		return withExit(exitUsage, fmt.Errorf("%s holds %s, and the clear command would submit it, so it stays, and --force does not override that", s.name, held))
+	case touched:
+		return withExit(exitUsage, fmt.Errorf("%s has spaces or blank lines in its box, which the clear command would be typed after, so it stays", s.name))
 	case !message.Force && view.Pending > 0:
 		return withExit(exitUsage, fmt.Errorf("%s holds undelivered messages, so it stays unless forced", s.name))
 	case !message.Force && view.State != stateIdle:
