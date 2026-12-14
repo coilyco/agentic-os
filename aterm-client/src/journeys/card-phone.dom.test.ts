@@ -27,10 +27,10 @@ async function shown(device: "desktop" | "phone") {
   return within(await until(card, "the card"));
 }
 
-it("Hide question folds the card to its question, and Show question brings it back", async () => {
+it("Minimize folds the card to its question, and Show question brings it back", async () => {
   const open = await shown("phone");
   expect(open.getByRole("button", { name: /Purple/ })).toBeTruthy();
-  fireEvent.click(open.getByRole("button", { name: "Hide question" }));
+  fireEvent.click(open.getByRole("button", { name: "Minimize" }));
   await until(() => !open.queryByRole("button", { name: /Purple/ }), "the options to fold away");
   open.getByRole("heading", { name: /accent color/ });
   fireEvent.click(open.getByRole("button", { name: "Show question" }));
@@ -39,5 +39,5 @@ it("Hide question folds the card to its question, and Show question brings it ba
 
 it("a desktop card has no fold button", async () => {
   const open = await shown("desktop");
-  expect(open.queryByRole("button", { name: /Hide question/ })).toBeNull();
+  expect(open.queryByRole("button", { name: /Minimize/ })).toBeNull();
 });

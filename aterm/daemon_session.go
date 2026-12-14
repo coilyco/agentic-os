@@ -94,6 +94,8 @@ type ptySession struct {
 	// directory is gone so a late upload cannot recreate it. See daemon_image.go.
 	imageMu      sync.Mutex
 	imagesClosed bool
+	// uploads are the files still arriving, by upload id. imageMu guards them.
+	uploads map[string]*partialUpload
 
 	// mediaMu guards the seat's kept files, which are copies in its own directory. See
 	// daemon_media.go. showMu guards shown, the times it asked to show one.
@@ -161,6 +163,8 @@ type ptySession struct {
 	parked *parkedSend
 	// inbox keeps what enqueue accepted, for a seat that reads over MCP.
 	inbox inbox
+	// composerSends is what the composer had typed lately, guarded by mu.
+	composerSends []typedSend
 	// mailMu orders writes of the mail file. See mail.go.
 	mailMu              sync.Mutex
 	mailFile            string
@@ -1396,7 +1400,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
-	if !next.human {
+	if next.human {
+		s.noteTyped(next, time.Now())
+	} else {
 		next.restamp(time.Now())
 	}
 	s.saveMail()

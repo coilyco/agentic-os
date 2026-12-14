@@ -111,12 +111,6 @@ export function recordSend(key: string, text: string, files: readonly File[] = [
   return { ...(id ? { id } : {}), fresh: count > 0 && !same };
 }
 
-export function clearSends(key: string): void {
-  const next = { ...read(Date.now()) };
-  delete next[key];
-  write(next);
-}
-
 /** Forget what was read, so the next read starts from storage. For tests. */
 export function resetHistoryMemory(): void {
   memory = undefined;
@@ -144,12 +138,6 @@ export function newer(entries: readonly Entry[], walk: Walk): { text: string; wa
   if (walk.at === 0) return { text: walk.draft, walk: NOT_WALKING };
   const entry = entries[walk.at - 1];
   return entry ? { text: entry.text, entry, walk: { at: walk.at - 1, draft: walk.draft } } : null;
-}
-
-/** Any entry by position, for a tap in the list. */
-export function jumpTo(entries: readonly Entry[], walk: Walk, current: string, at: number): { text: string; walk: Walk; entry?: Entry } | null {
-  const entry = entries[at];
-  return entry ? { text: entry.text, entry, walk: { at, draft: walk.at === -1 ? current : walk.draft } } : null;
 }
 
 /** Up recalls from the first line. A wrapped line moves the caret first, as usual. */

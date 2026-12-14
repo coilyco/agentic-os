@@ -18,7 +18,7 @@ import (
 const composeFeature = "compose"
 
 const (
-	// maxComposePaths is the most images one send carries, over the client's own ten.
+	// maxComposePaths is the most files one send carries, over the client's own ten.
 	maxComposePaths = 16
 	// composeStep is the gap between a pasted path and the next paste, as the client had it.
 	composeStep = 200 * time.Millisecond
@@ -130,16 +130,17 @@ func (d *daemon) checkComposePaths(s *ptySession, paths []string) error {
 		return nil
 	}
 	if d.imageRoot == "" {
-		return errors.New("this daemon takes no images")
+		return errors.New("this daemon takes no files")
 	}
 	if len(paths) > maxComposePaths {
-		return withExit(exitUsage, fmt.Errorf("a message carries %d images at most", maxComposePaths))
+		return withExit(exitUsage, fmt.Errorf("a message carries %d files at most", maxComposePaths))
 	}
 	dir := filepath.Join(d.imageRoot, imageDirName(s))
 	for _, path := range paths {
 		info, err := os.Lstat(path)
-		if filepath.Clean(path) != path || filepath.Dir(path) != dir || err != nil || !info.Mode().IsRegular() {
-			return withExit(exitUsage, fmt.Errorf("%q is not an image uploaded to %s", path, s.name))
+		partial := strings.HasPrefix(filepath.Base(path), uploadPartPrefix)
+		if filepath.Clean(path) != path || filepath.Dir(path) != dir || err != nil || !info.Mode().IsRegular() || partial {
+			return withExit(exitUsage, fmt.Errorf("%q is not a file uploaded to %s", path, s.name))
 		}
 	}
 	return nil
@@ -229,6 +230,10 @@ func (s *ptySession) typeSend(t *delivery, p *pendingSend, paste bool) error {
 	return err
 }
 
+// imagePrefixExtensions are the paths the words call an image, the same rule as
+// the client's imagePrefix.
+var imagePrefixExtensions = []string{".png", ".jpg", ".gif", ".webp"}
+
 // shellSyntax is what typedPath escapes, as a terminal does for a dropped file.
 var shellSyntax = regexp.MustCompile(`[ \t'"()\[\]{}&;$!#<>|*?\\]`)
 
@@ -249,7 +254,11 @@ func composedText(body string, paths []string, paste bool) (lead []string, text 
 		if len(paths) > 1 {
 			of = fmt.Sprintf(" %d of %d", index+1, len(paths))
 		}
-		prefix = append(prefix, fmt.Sprintf("[Attached image%s: %s]", of, path))
+		kind := "file"
+		if slices.Contains(imagePrefixExtensions, filepath.Ext(path)) {
+			kind = "image"
+		}
+		prefix = append(prefix, fmt.Sprintf("[Attached %s%s: %s]", kind, of, path))
 	}
 	words := slices.DeleteFunc([]string{strings.Join(prefix, " "), body}, func(part string) bool { return part == "" })
 	return lead, strings.Join(words, " ")
