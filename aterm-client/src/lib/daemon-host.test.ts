@@ -1991,3 +1991,34 @@ describe("seatLimitOf (COI-4110)", () => {
     expect(seatLimitOf({ type: "welcome", seat_limit: 2.5 })).toBeUndefined();
   });
 });
+
+describe("widgets", () => {
+  const set = { type: "widgets", widgets: [{ id: "wg_1", definition: { format: "treehouse.widget.v1", title: "Open", blocks: [{ type: "text", text: "hi" }] }, session: "s" }] };
+  const sets = (events: HostEvent[]) => events.flatMap((event) => (event.type === "widgets" ? [event.widgets.map((widget) => widget.title)] : []));
+  const dial = (features: string[]) => {
+    const dialled = connect();
+    dialled.socket.receive({ type: "welcome", format: "aterm.daemon.v1", features, typing: { allowed: true } });
+    return dialled;
+  };
+
+  it("decodes the daemon's set, replays it, and asks it to remove one", () => {
+    const { host, events, socket } = dial(["widgets"]);
+    socket.receive(set);
+    expect(sets(events)).toEqual([["Open"]]);
+    const late: HostEvent[] = [];
+    host.subscribe((event) => late.push(event));
+    expect(sets(late)).toEqual([["Open"]]);
+    expect(host.hasWidgets).toBe(true);
+    host.removeWidget("wg_1");
+    const sent = socket.sent.map((raw) => JSON.parse(raw)).find((frame) => frame.type === "widget_remove");
+    expect(sent).toMatchObject({ widget_id: "wg_1" });
+    socket.receive({ type: "error", id: sent.id, error: "no such widget", reason: "no_widget" });
+    expect(events).toContainEqual({ type: "widget_refused", text: "Not removed. no such widget" });
+  });
+
+  it("offers none on a daemon without the feature", () => {
+    const { host, events } = dial([]);
+    expect(host.hasWidgets).toBe(false);
+    expect(sets(events)).toEqual([]);
+  });
+});

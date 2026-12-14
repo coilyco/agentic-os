@@ -15,6 +15,7 @@ import type { Activity } from "./seat-activity";
 import type { InputKind, SharedBrowser } from "./screencast";
 import type { ListedTerminal } from "./terminals";
 import type { Pins } from "./pins";
+import type { Widget } from "./widgets";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 import type { LinkChannel } from "./link-refs";
@@ -311,6 +312,9 @@ export type HostEvent =
   | { type: "pins"; pins: Pins }
   | { type: "pin_refused"; text: string }
   | { type: "pins_merge_refused" }
+  /** Every widget this daemon holds (its `widgets` feature, COI-4938). */
+  | { type: "widgets"; widgets: Widget[] }
+  | { type: "widget_refused"; text: string }
   | { type: "terminal_opened"; label: string; id: string }
   | { type: "terminal_exit"; id: string; code: number }
   | { type: "terminal_refused"; label: string; text: string };
@@ -524,6 +528,10 @@ export interface HostConnection {
   setPin?(session: string, pinned: boolean): void;
   /** Moves this device's local pins to the daemon once. The daemon's own choices win. */
   mergePins?(pins: Pins): void;
+  /** The daemon lists `widgets`, so its set is the one on screen. */
+  readonly hasWidgets?: boolean;
+  /** Deletes a widget on the daemon, for every device. Answered by a `widgets` event. */
+  removeWidget?(id: string): void;
   /** Dismisses or restores a page for all this daemon's clients (`page-dismissals`). */
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */

@@ -1,6 +1,6 @@
 # Seat widgets
 
-The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes it in `aterm-client/src/lib/widgets.ts` and the daemon keeps it (COI-4939). Android is COI-4940. The design and the reasons are on COI-4938.
+The owner asks a seat for a widget, and it shows as a tile in the client and on the Android home screen (COI-4938). The client decodes and draws it from `aterm-client/src/lib/widgets.ts`, and the daemon keeps it (COI-4939). Android is COI-4940. The design and the reasons are on COI-4938.
 
 ## Format: `treehouse.widget.v1`
 
@@ -29,7 +29,7 @@ At most 8 blocks. An unknown type is skipped, and a widget with none left says i
 ## The line under a tile, worst first
 
 1. `This widget needs a newer Treehouse`
-2. `Could not update // no data yet`, or `Not allowed to update` in place of `Could not update` when the daemon's `error` is `not_allowed`
+2. `Could not update // no data yet`. In place of `Could not update`, the daemon's `error` `not_allowed` reads `Not allowed to update`, and `off` reads `Updates are off on this host`
 3. `Seat ended // no data arrived`
 4. `Waiting for first data`
 5. `Could not update // as of 14:05`
@@ -38,6 +38,15 @@ At most 8 blocks. An unknown type is skipped, and a widget with none left says i
 8. `as of 14:05`, with the date first when it is not today
 
 A seat's end stops only a `push` widget, since the daemon reads the other two itself. No block draws before first data.
+
+## Tiles
+
+The tiles sit on the overview, between the waiting pages and the seat groups. With no widgets there is no section, and a daemon without the `widgets` welcome feature shows none.
+
+* **Set** - each entry is `{id, definition, data, data_at, failed_at, error, session, seat_ended}`.
+* **Remove** - sent only after the person confirms. A new set answers it, or an `error` echoing `id`.
+
+To see every tile state without a daemon, run the dev server with `?widgets=fixtures` and pick the Mock host. The frames are in `aterm-client/src/testing/widget-frames.ts`.
 
 ## The daemon
 

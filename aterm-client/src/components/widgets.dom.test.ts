@@ -1,0 +1,75 @@
+// COI-4938: the pinned tiles, mounted alone on fixture frames until a daemon sends them.
+import { flushSync, mount, tick, unmount } from "svelte";
+import { screen, within } from "@testing-library/dom";
+import { afterEach, expect, it, vi } from "vitest";
+import Widgets from "./Widgets.svelte";
+import { app } from "../lib/app.svelte";
+import { decodeWidgets } from "../lib/widgets";
+import { widgetFrames } from "../testing/widget-frames";
+
+// Importing the app checks its hosts, which would dial a real daemon.
+vi.hoisted(() => {
+  globalThis.WebSocket = class {
+    addEventListener() {}
+    send() {}
+    close() {}
+  } as never;
+});
+
+let view: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+  if (view) void unmount(view);
+  app.widgets = [];
+  app.connection = null;
+  document.body.innerHTML = "";
+});
+
+function show(frames = widgetFrames(Date.now())): void {
+  app.widgets = decodeWidgets(frames);
+  view = mount(Widgets, { target: document.body });
+  flushSync();
+}
+const tile = (name: string) => within(screen.getByRole("article", { name }));
+const click = (element: HTMLElement) => {
+  element.click();
+  flushSync();
+};
+
+it("draws no section at all when there are no widgets", () => {
+  show([]);
+  expect(screen.queryByRole("heading")).toBeNull();
+});
+
+it("says what each tile has, and what it is missing", () => {
+  show();
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Widgets 4");
+  expect(tile("Disk on the build box").getByText(/Waiting for first data/)).toBeTruthy();
+  expect(tile("Market").getByText(/Not allowed to update/)).toBeTruthy();
+  expect(tile("Open pull requests").getByText("+2 more")).toBeTruthy();
+  expect(tile("Review pass").getByRole("progressbar").getAttribute("aria-valuetext")).toBe("7 of 12");
+});
+
+it("shows someone else's markup as words", () => {
+  show([{ id: "wg_x", definition: { format: "treehouse.widget.v1", title: "<img src=x>", blocks: [{ type: "text", text: "{t}" }] }, data: { t: "<script>alert(1)</script>" }, data_at: new Date().toISOString() }]);
+  expect(document.querySelector("img, script")).toBeNull();
+  expect(screen.getByText("<script>alert(1)</script>")).toBeTruthy();
+});
+
+it("asks before removing, with focus on keeping it, and Escape keeps it", async () => {
+  const removed: string[] = [];
+  app.connection = { hasWidgets: true, removeWidget: (id: string) => removed.push(id) } as never;
+  show();
+  click(screen.getByRole("button", { name: "Remove widget Market" }));
+  await tick();
+  await tick();
+  const keep = tile("Market").getByRole("button", { name: "Keep it" });
+  expect(document.activeElement).toBe(keep);
+  keep.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  flushSync();
+  expect(tile("Market").queryByRole("button", { name: "Keep it" })).toBeNull();
+  click(screen.getByRole("button", { name: "Remove widget Market" }));
+  click(tile("Market").getByRole("button", { name: "Remove it" }));
+  expect(removed).toEqual(["wg_market"]);
+  // The tile waits for the daemon's next set.
+  expect(screen.getByRole("article", { name: "Market" })).toBeTruthy();
+});
