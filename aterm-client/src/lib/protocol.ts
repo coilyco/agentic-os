@@ -445,7 +445,7 @@ export interface HostConnection {
   readonly push?: PushChannel;
   readonly deviceKey?: DeviceKeyChannel;
   readonly views?: ViewChannel;
-  /** Only a daemon with `link-resolve` will have one. None does yet (COI-4760). */
+  /** Only a daemon with a connector configured has one (COI-4760). */
   readonly links?: LinkChannel;
   readonly browser?: BrowserChannel;
   readonly terminals?: TerminalChannel;
