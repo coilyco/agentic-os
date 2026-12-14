@@ -7,9 +7,13 @@ import hashlib
 import importlib.util
 import json
 import socket
+import tempfile
 import threading
 import types
+from collections.abc import Iterator
 from pathlib import Path
+
+import pytest
 
 CI = Path(__file__).resolve().parent.parent / "scripts" / "ci"
 
@@ -70,6 +74,13 @@ def test_the_seeded_png_has_the_signature_the_daemon_reads(tmp_path: Path) -> No
     assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
+@pytest.fixture
+def sock_dir() -> Iterator[Path]:
+    """A unix socket path caps near 108 bytes, and a seat's `tmp_path` is already past it."""
+    with tempfile.TemporaryDirectory(prefix="ad", dir="/tmp") as path:
+        yield Path(path)
+
+
 def _daemon(sock_path: Path, features: list[str]) -> threading.Thread:
     """A stand-in daemon that answers one hello with a welcome listing these features."""
     server = socket.socket(socket.AF_UNIX)
@@ -88,9 +99,9 @@ def _daemon(sock_path: Path, features: list[str]) -> threading.Thread:
     return thread
 
 
-def test_open_facts_say_what_the_daemon_offered_and_whether_an_open_was_asked(tmp_path: Path) -> None:
+def test_open_facts_say_what_the_daemon_offered_and_whether_an_open_was_asked(tmp_path: Path, sock_dir: Path) -> None:
     journey = _load("aterm_android_journey")
-    sock = tmp_path / "d.sock"
+    sock = sock_dir / "d.sock"
     thread = _daemon(sock, ["image-upload", "open-url"])
     (tmp_path / "daemon.log").write_text("x asked to open an address, taken by 1 clients\n")
     me = types.SimpleNamespace(args=argparse.Namespace(socket=str(sock), out=str(tmp_path / "screens")))
@@ -100,9 +111,9 @@ def test_open_facts_say_what_the_daemon_offered_and_whether_an_open_was_asked(tm
     assert "daemon open log: x asked to open an address, taken by 1 clients" in facts
 
 
-def test_open_facts_name_an_open_that_never_reached_the_daemon(tmp_path: Path) -> None:
+def test_open_facts_name_an_open_that_never_reached_the_daemon(tmp_path: Path, sock_dir: Path) -> None:
     journey = _load("aterm_android_journey")
-    sock = tmp_path / "d.sock"
+    sock = sock_dir / "d.sock"
     thread = _daemon(sock, [])
     me = types.SimpleNamespace(args=argparse.Namespace(socket=str(sock), out=str(tmp_path)))
     facts = journey.Journey.open_facts(me)
