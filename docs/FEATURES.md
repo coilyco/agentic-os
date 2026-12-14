@@ -5,7 +5,7 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside. [Host daemons](aterm-daemon.md) outlive restarts, [hold seat timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live, [alert on mail stuck at a card](../.agents/skills/tooling-aterm-client/references/seat-state.md#mail-queued-behind-a-card-coi-4917) and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside. [Host daemons](aterm-daemon.md) outlive restarts, [hold seat timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live, [alert on mail stuck at a card](../.agents/skills/tooling-aterm-client/references/seat-state.md#mail-queued-behind-a-card-coi-4917) and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md), [takes any file](../.agents/skills/tooling-aterm-client/references/attachments.md), and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a mic and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - privacy grants survive upgrades.
@@ -30,7 +30,7 @@ Major shipped capabilities, not files.
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
   personality, and deployed roles of the Agent Compose v3 roster.
-- [Agent tool evaluation](../.agents/skills/tooling-agent-tool-evaluation/SKILL.md) - cross-harness tool evals.
+- [Agent tool evaluation](../.agents/skills/tooling-agent-tool-evaluation/SKILL.md).
 - [Role-composed skills](role-composed-skills.md) - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
@@ -53,8 +53,7 @@ Major shipped capabilities, not files.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
 - [AGENTS git-workflow block](build-file-headers.md) - generated per-lane standing authorization to commit, branch, push, and open a PR. One fleet lane, `pull-request-and-merge`.
 - **Brand case** - the brand name is lowercase in prose, or all caps
-  (`COILYCO`) as a standalone title. Code, URLs and link targets are exempt, and
-  a literal external identifier takes an `allow` entry.
+  (`COILYCO`) as a standalone title. Code, URLs and link targets are exempt.
 - [Encoded leak guard](pre-commit-hygiene.md) - hex-encoded leak-term detector.
 - [Outbound link hygiene](pre-commit-hygiene.md) - offline validator for links
   leaving the repo, driven by a retired-name and retired-path table, plus a

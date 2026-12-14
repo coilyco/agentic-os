@@ -23,13 +23,13 @@
   import type { Place } from "../lib/build";
   import { typingNotice, type Typing } from "../lib/typing";
   import { anchorAt, dictationAvailable, placeSpeech, startDictation, type Anchor, type Session as Dictation } from "../lib/dictation";
-  import { attachNote, chipLabel, fitImage, formatSize, pastedImages, pickerAccept, screenImages } from "../lib/images";
+  import { isImageType, prepare, uploadAll, uploadLine, type Channels, type Progress } from "../lib/attach";
+  import { attachNote, chipLabel, formatSize, isImagePath, pastedImages, pickerAccept } from "../lib/images";
   import { enterSends } from "../lib/enter-sends.svelte";
-  import { deliver, uploadAll } from "../lib/share-send";
+  import { deliver, rememberPicture } from "../lib/share-send";
   import { newSendId } from "../lib/compose";
 import { flushHeld, later } from "../lib/send-outbox";
   import { inAndroidApp } from "../lib/open-external";
-  import { rememberSent } from "../lib/sent-images";
   import { takeBack } from "../lib/pending-sends.svelte";
   import { cacheKey } from "../lib/transcript-cache";
 
@@ -108,8 +108,10 @@ import { flushHeld, later } from "../lib/send-outbox";
       imagesRead = true;
     });
   });
+  // Only pictures are kept with a draft, so a video never fills this device's storage.
+  const pictures = (files: readonly File[]): File[] => files.filter((file) => isImageType(file.type));
   $effect(() => {
-    const files = chips.map((chip) => chip.file);
+    const files = pictures(chips.map((chip) => chip.file));
     if (!imagesRead) return;
     void onimages?.(files).then((kept) => {
       if (kept !== "kept") imageInfo = NOT_KEPT;
@@ -121,7 +123,11 @@ import { flushHeld, later } from "../lib/send-outbox";
   // Said, not refused: an image was shrunk to fit, or the seat's harness will not attach one.
   let imageInfo = $state("");
   let resizing = $state(false);
-  let uploading = $state<{ done: number; total: number } | null>(null);
+  let uploading = $state.raw<Progress | null>(null);
+  let cancel: AbortController | null = null;
+  // Read at each use: a welcome can add a channel after the composer is up.
+  const uploadChannels = (): Channels => ({ images: connection.images, files: connection.files });
+  const takesFiles = $derived(connection.files !== undefined);
   let dropping = $state(false);
   let picker = $state<HTMLInputElement>();
   let kept = $state(false);
@@ -301,47 +307,42 @@ import { flushHeld, later } from "../lib/send-outbox";
   );
 
   function take(files: File[]): void {
-    for (const file of files) chips.push({ id: nextChip++, file, url: URL.createObjectURL(file) });
+    for (const file of files) chips.push({ id: nextChip++, file, url: isImageType(file.type) ? URL.createObjectURL(file) : "" });
+  }
+
+  /** "an image", "2 images", or "a file" once anything else is among them. */
+  function what(files: readonly File[]): string {
+    const noun = files.every((file) => isImageType(file.type)) ? "image" : "file";
+    return files.length === 1 ? `${noun === "image" ? "an" : "a"} ${noun}` : `${files.length} ${noun}s`;
   }
 
   async function addFiles(files: File[]): Promise<void> {
     if (files.length === 0) return;
     if (uploading || resizing) {
-      imageNote = "Wait for the image in progress, then add more.";
+      imageNote = "Wait for the upload in progress, then add more.";
       return;
     }
-    const limit = connection.images?.maxBytes ?? 0;
-    const screened = screenImages(files, chips.length, connection.images);
-    imageNote = screened.refusal ?? "";
+    const limit = connection.images?.maxBytes;
+    imageNote = "";
     imageInfo = "";
-    const ready: File[] = [];
-    const shrunk: string[] = [];
-    resizing = screened.accepted.some((file) => file.size > limit);
+    resizing = limit !== undefined && files.some((file) => isImageType(file.type) && file.size > limit && file.type !== "image/gif");
+    let prepared;
     try {
-      for (const file of screened.accepted) {
-        if (file.size <= limit) {
-          ready.push(file);
-          continue;
-        }
-        const fitted = await fitImage(file, limit);
-        if (fitted) {
-          ready.push(fitted);
-          shrunk.push(`${file.name || "An image"} went from ${formatSize(file.size)} to ${formatSize(fitted.size)}`);
-        } else {
-          imageNote ||= `${file.name || "That image"} is ${formatSize(file.size)} and could not be shrunk under ${formatSize(limit)}.`;
-        }
-      }
+      prepared = await prepare(files, chips.length, uploadChannels());
     } finally {
       resizing = false;
     }
+    const ready = prepared.ready as File[];
     take(ready);
-    if (shrunk.length) imageInfo = `Shrunk to fit the ${formatSize(limit)} limit. ${shrunk.join(". ")}.`;
-    if (ready.length) status = `Added ${ready.length === 1 ? "an image" : `${ready.length} images`}. ${chips.length} waiting.`;
+    imageNote = prepared.refusal ?? "";
+    const unkept = ready.some((file) => !isImageType(file.type)) ? "Files stay here until you send them, and are not kept if the page closes." : "";
+    imageInfo = [prepared.info, unkept].filter(Boolean).join(" ");
+    if (ready.length) status = `Added ${what(ready)}. ${chips.length} waiting.`;
   }
 
   // A pending image opens in the media viewer from this device's own file, and the chips stay as they are (COI-4009).
   let previewing = $state<string | null>(null);
-  const previewItems = $derived<MediaItem[]>(chips.map((chip, index) => ({ id: String(chip.id), session: session.id, name: `Image ${index + 1}`, mime: chip.file.type, kind: "image", size: chip.file.size })));
+  const previewItems = $derived<MediaItem[]>(chips.flatMap((chip, index) => (chip.url ? [{ id: String(chip.id), session: session.id, name: `Image ${index + 1}`, mime: chip.file.type, kind: "image" as const, size: chip.file.size }] : [])));
   const pendingFiles: MediaChannel = {
     read: async (item) => {
       const chip = chips.find((each) => String(each.id) === item.id);
@@ -357,7 +358,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     chips = chips.filter((chip) => chip.id !== id);
     imageNote = "";
     imageInfo = "";
-    status = `Removed an image. ${chips.length} waiting.`;
+    status = `Removed ${gone ? what([gone.file]) : "an attachment"}. ${chips.length} waiting.`;
     void tick().then(() => field?.focus());
   }
 
@@ -380,7 +381,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     } else if (uploading !== null && words) {
       event.preventDefault();
       waiting += words;
-      status = "Pasted words are waiting. They go in the box when the images are up.";
+      status = "Pasted words are waiting. They go in the box when the upload is done.";
     }
   }
 
@@ -432,6 +433,21 @@ import { flushHeld, later } from "../lib/send-outbox";
     void addFiles(Array.from(event.dataTransfer?.files ?? []));
   }
 
+  // A file let go beside the box would otherwise open in the browser, taking the page with it.
+  function strayOver(event: DragEvent): void {
+    if (event.defaultPrevented || !carriesFiles(event)) return;
+    event.preventDefault();
+    dropping = !document.querySelector("dialog[open], [aria-modal='true']");
+  }
+
+  function strayDrop(event: DragEvent): void {
+    if (event.defaultPrevented || !carriesFiles(event)) return;
+    event.preventDefault();
+    dropping = false;
+    if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+    void addFiles(Array.from(event.dataTransfer?.files ?? []));
+  }
+
   function picked(): void {
     void addFiles(Array.from(picker?.files ?? []));
     if (picker) picker.value = "";
@@ -450,8 +466,8 @@ import { flushHeld, later } from "../lib/send-outbox";
     // The recall copy of the images, which the upload waits on so a reload never loses it (COI-3832).
     let kept: Promise<unknown> = Promise.resolve();
     // At the press and before any guard: whatever happens to the delivery, the words are kept.
-    if (typed || chips.length > 0) {
-      const files = chips.map((chip) => chip.file);
+    const files = pictures(chips.map((chip) => chip.file));
+    if (typed || files.length > 0) {
       const seat = draftKey(hostId, session.id);
       const entry = recordSend(seat, typed, files);
       // The images sit beside the words, and any no entry points at is dropped.
@@ -480,22 +496,26 @@ import { flushHeld, later } from "../lib/send-outbox";
     const sending = chips;
     const paths: string[] = [];
     if (sending.length > 0) {
-      const channel = connection.images;
-      if (!channel) {
-        imageNote = "Not sent. This host cannot take images. Remove them to send the text.";
+      const to = uploadChannels();
+      if (!to.images && !to.files) {
+        imageNote = "Not sent. This host cannot take attachments. Remove them to send the text.";
         return;
       }
       imageNote = "";
       imageInfo = "";
+      const abort = new AbortController();
+      cancel = abort;
       try {
-        uploading = { done: 0, total: sending.length };
+        uploading = { done: 0, total: sending.length, name: sending[0]!.file.name, sent: 0, bytes: sending[0]!.file.size };
         await kept;
-        paths.push(...(await uploadAll(channel, target.id, sending.map((chip) => chip.file), (done, total) => (uploading = { done, total }), rememberSent)));
+        paths.push(...(await uploadAll(to, target.id, sending.map((chip) => chip.file), (at) => (uploading = at), rememberPicture, abort.signal)));
       } catch (error) {
-        imageNote = `Not sent. ${error instanceof Error && error.message ? error.message : "The upload failed."} Your message and images stay here.`;
+        const why = error instanceof Error && error.message ? error.message : "The upload failed.";
+        imageNote = `${abort.signal.aborted ? why : `Not sent. ${why}`} Your message and attachments stay here.`;
         return;
       } finally {
         uploading = null;
+        cancel = null;
       }
       if (offline) {
         status = "Not sent. The host is reconnecting, and your message stays here.";
@@ -533,7 +553,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     for (const chip of sending) URL.revokeObjectURL(chip.url);
     chips = [];
     imageNote = "";
-    imageInfo = (paths.length && attachNote(target.seat)) || "";
+    imageInfo = (paths.some(isImagePath) && attachNote(target.seat)) || "";
     text = "";
     caret = 0;
     status = `Sent to ${target.identity}.`;
@@ -757,7 +777,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   }
 </script>
 
-<svelte:window onpaste={strayPaste} />
+<svelte:window onpaste={strayPaste} ondragover={strayOver} ondrop={strayDrop} ondragleave={(event) => { if (!event.relatedTarget) dropping = false; }} />
 
 <p class="visually-hidden" role="status">{unlocked}</p>
 {#if !typing.allowed}
@@ -785,7 +805,11 @@ import { flushHeld, later } from "../lib/send-outbox";
   {#if uploading || resizing || imageNote || imageInfo || chips.length}
     <div class="attachments">
       {#if uploading}
-        <p class="image-note" role="status">Uploading image {uploading.done + 1} of {uploading.total}. Nothing is sent until they are all up.</p>
+        <div class="uploading">
+          <p class="image-note" role="status">{uploadLine(uploading)} Nothing is sent until it is all up.</p>
+          <button class="button" type="button" onmousedown={keepFocus} onclick={() => cancel?.abort()}>Cancel</button>
+          {#if uploading.bytes > 0}<progress max={uploading.bytes} value={uploading.sent} aria-label={`Uploading ${uploading.name}`}></progress>{/if}
+        </div>
       {:else if resizing}
         <p class="image-note" role="status">Shrinking the image to fit the host's {formatSize(connection.images?.maxBytes ?? 0)} limit.</p>
       {:else if imageNote}
@@ -794,14 +818,21 @@ import { flushHeld, later } from "../lib/send-outbox";
         <p class="image-note" role="status">{imageInfo}</p>
       {/if}
       {#if chips.length}
-        <ul class="chips" aria-label="Images to send">
+        <ul class="chips" aria-label="Attachments to send">
           {#each chips as chip, index (chip.id)}
-            <li class="chip">
-              <button class="chip-open" type="button" aria-label={`Preview image ${index + 1}`} onclick={() => (previewing = String(chip.id))}>
-                <img src={chip.url} alt="" />
-                <span class="chip-label">{chipLabel(index, chip.file.size)}</span>
-              </button>
-              <button class="chip-remove" type="button" aria-label={`Remove image ${index + 1}`} disabled={uploading !== null} onmousedown={keepFocus} onclick={() => removeChip(chip.id)}>
+            <li class="chip" class:named={!chip.url}>
+              {#if chip.url}
+                <button class="chip-open" type="button" aria-label={`Preview image ${index + 1}`} onclick={() => (previewing = String(chip.id))}>
+                  <img src={chip.url} alt="" />
+                  <span class="chip-label">{chipLabel(index, chip.file.size)}</span>
+                </button>
+              {:else}
+                <span class="chip-file">
+                  <span class="chip-name">{chip.file.name}</span>
+                  <span class="chip-size">{formatSize(chip.file.size)}</span>
+                </span>
+              {/if}
+              <button class="chip-remove" type="button" aria-label={chip.url ? `Remove image ${index + 1}` : `Remove ${chip.file.name}`} disabled={uploading !== null} onmousedown={keepFocus} onclick={() => removeChip(chip.id)}>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
               </button>
             </li>
@@ -824,11 +855,15 @@ import { flushHeld, later } from "../lib/send-outbox";
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
     </button>
   {/if}
-  {#if connection.images}
-    <!-- The button is the way a phone adds an image, and the way to one with no clipboard image. -->
-    <input bind:this={picker} hidden type="file" accept={pickerAccept(inAndroidApp())} multiple onchange={picked} />
-    <button class="add-image" type="button" aria-label="Add image" title="Add image" disabled={uploading !== null || resizing || offline} onmousedown={keepFocus} onclick={() => picker?.click()}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="10" r="1.6" fill="currentColor" /><path d="M4.5 17.5l4.5-4.5 3.5 3.5 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+  {#if connection.images || takesFiles}
+    <!-- The button is the way a phone attaches, and the way to one with no clipboard image. -->
+    <input bind:this={picker} hidden type="file" accept={takesFiles ? undefined : pickerAccept(inAndroidApp())} multiple onchange={picked} />
+    <button class="add-image" type="button" aria-label={takesFiles ? "Attach file" : "Add image"} title={takesFiles ? "Attach file" : "Add image"} disabled={uploading !== null || resizing || offline} onmousedown={keepFocus} onclick={() => picker?.click()}>
+      {#if takesFiles}
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M19.5 11.5l-7.8 7.8a5 5 0 0 1-7-7l8.3-8.3a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      {:else}
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="10" r="1.6" fill="currentColor" /><path d="M4.5 17.5l4.5-4.5 3.5 3.5 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+      {/if}
     </button>
   {/if}
   {#if historyOpen && sends.length > 0}
@@ -929,7 +964,7 @@ import { flushHeld, later } from "../lib/send-outbox";
       aria-describedby={[ringing && "composer-working", bang && "composer-bang"].filter(Boolean).join(" ") || undefined}
       aria-activedescendant={open ? `mention-${current}` : undefined}
       rows="1"
-      placeholder={narrow || reading ? `Message ${session.identity}` : `Type or dictate to ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session, :name adds an emoji.${connection.images ? " Paste or drop an image to attach it." : ""}`}
+      placeholder={narrow || reading ? `Message ${session.identity}` : `Type or dictate to ${session.identity}. Enter sends, Shift+Enter for a new line, @ names a session, :name adds an emoji.${takesFiles ? " Paste a picture or drop any file to attach it." : connection.images ? " Paste or drop an image to attach it." : ""}`}
       autocomplete="off"
       spellcheck="true"
     ></textarea>
@@ -980,6 +1015,12 @@ import { flushHeld, later } from "../lib/send-outbox";
   .image-note.warn { color: var(--warn-text); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .chip { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 4px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--surface); }
+  .chip-file { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 0 4px 8px; }
+  .chip-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .chip-size { font-size: 12px; color: var(--muted); }
+  .uploading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .uploading .image-note { flex: 1; min-width: 160px; }
+  .uploading progress { width: 100%; height: 6px; accent-color: var(--brand); }
   .chip img { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: var(--terminal); }
   .chip-label { font-size: 13px; color: var(--text-soft); white-space: nowrap; }
   .chip-remove { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); cursor: pointer; }
@@ -1041,6 +1082,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     .chips { flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 10px 10px 4px 4px; scroll-padding-inline: 40px; }
     .chip { flex: none; }
     .chip { position: relative; padding: 0; border: 0; background: none; }
+    .chip.named { min-height: 56px; padding: 0 18px 0 4px; border: 1px solid var(--control-line); background: var(--surface); }
     .chip img { width: 56px; height: 56px; }
     .chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Out at the corner, so its 44px hit area stops short of the thumbnail's middle, which opens the preview (COI-4009). */

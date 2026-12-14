@@ -1,7 +1,8 @@
-// Sending images to a seat: upload each, then paste the paths and the words. The composer
-// and the share sheet both end in `deliver`, so a change to the paste lands in both.
-import { attachNote, pasteSteps, withImagePaths } from "./images";
-import type { ImageChannel } from "./protocol";
+// Sending attachments to a seat: upload each (attach.ts), then paste paths and words.
+// The composer and the share sheet both end in `deliver`, so a change lands in both.
+import { isImageType, uploadAll, type Channels, type Progress, type Source } from "./attach";
+import { attachNote, isImagePath, pasteSteps, withImagePaths } from "./images";
+import { rememberSent } from "./sent-images";
 
 const PASTE_OPEN = "\x1b[200~";
 const PASTE_CLOSE = "\x1b[201~";
@@ -35,37 +36,25 @@ export function deliver(io: SendIo, target: Target, typed: string, paths: readon
   }
 }
 
-/** Uploads each file in turn, with `progress` before one and `uploaded` after. */
-export async function uploadAll(
-  channel: Pick<ImageChannel, "upload">,
-  id: string,
-  files: readonly File[],
-  progress: (done: number, total: number) => void = () => {},
-  uploaded: (path: string, file: File) => void = () => {},
-): Promise<string[]> {
-  const paths: string[] = [];
-  for (const [index, file] of files.entries()) {
-    progress(index, files.length);
-    const path = await channel.upload(id, file);
-    uploaded(path, file);
-    paths.push(path);
-  }
-  return paths;
+/** Keeps this device's copy of a sent picture, so it shows with no round trip. */
+export function rememberPicture(path: string, source: Source): void {
+  if (source instanceof Blob && isImageType(source.type)) rememberSent(path, source);
 }
 
-/** Uploads all files before the seat gets anything. Rejects in words. `hand` replaces the
+/** Uploads everything before the seat gets anything. Rejects in words. `hand` replaces
  * paste, for a host that types a whole send itself. */
 export async function sendToSeat(
-  channel: Pick<ImageChannel, "upload">,
+  channels: Channels,
   io: SendIo,
   target: Target,
   words: string,
-  files: readonly File[],
-  progress: (done: number, total: number) => void = () => {},
+  sources: readonly Source[],
+  progress: (at: Progress) => void = () => {},
   hand: (words: string, paths: string[]) => void = (typed, paths) => deliver(io, target, typed, paths),
-  uploaded: (path: string, file: File) => void = () => {},
+  uploaded: (path: string, source: Source) => void = () => {},
+  signal?: AbortSignal,
 ): Promise<string | null> {
-  const paths = await uploadAll(channel, target.id, files, progress, uploaded);
+  const paths = await uploadAll(channels, target.id, sources, progress, uploaded, signal);
   hand(words.trim(), paths);
-  return (paths.length && attachNote(target.seat)) || null;
+  return (paths.some(isImagePath) && attachNote(target.seat)) || null;
 }

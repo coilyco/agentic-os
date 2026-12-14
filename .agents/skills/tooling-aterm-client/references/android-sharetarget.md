@@ -1,18 +1,26 @@
-# Sharing a screenshot to a seat from the phone
+# Sharing to a seat from the phone
 
-Android's Share menu lists the app for images (COI-3485). A person opens a screenshot, taps Share, picks the app, and the app opens on a sheet that names the picture and asks which seat gets it. It reuses the composer's upload, so a seat reads it like any pasted image ([image-upload.md](image-upload.md)).
+Android's Share menu lists the app for any file and for text or a link (COI-3485, COI-4928). A person taps Share, picks the app, and the app opens a sheet that names what was shared and asks which seat gets it. Files go up as the composer's do ([attachments.md](attachments.md)).
 
-**What a person sees, worst first.** No host yet says so and Send stays off. A host that cannot take images, a locked host, a reconnecting link and a host with no seat each say so in a red line, with the picture still shown. Anything left out is named in words (a video, a HEIC, a fifth image, a file the sender took back). With one seat running it is already chosen, with several the seat on screen is, and otherwise Send reads "Pick a seat" and stays off. A failed send says why and keeps the picture and the words. Discard, Escape, or a tap on the dimmed edge drops the share, and the original stays where it came from.
+**What a person sees, worst first.** No host yet says so and Send stays off. A host that cannot take a file, a locked host, a reconnecting link and a failed upload each say so in a red line, with the files still listed. Anything the phone left out is named in words (too big, no room, taken back, an eleventh item). Discard or Escape drops the share, and the original stays where it came from. While it uploads, Discard reads "Cancel upload".
 
-**The plugin is `aterm-android/plugins/tauri-plugin-sharetarget`, beside the device key's.** Its Android manifest adds `SEND` and `SEND_MULTIPLE` for `image/*` to `MainActivity`, and the manifest merger matches the entry by name. `MainActivity` is `singleTask`, so a share to a running app arrives in `onNewIntent`. Kotlin reads each file the moment the intent arrives, because the sender's grant to read it ends with the task, and holds it until the page calls `take`, which hands over everything waiting and forgets it. The page polls `take` at launch and each time it becomes visible, so no event channel exists. A desktop build has no Share menu, and `take` answers empty.
+## Picking a seat
 
-**The plugin passes any `image/*` through, and the client alone decides what a seat reads.** `images.ts` keeps the one list (PNG, JPEG, GIF, WebP), and a HEIC shared from another app is named in the sheet. The plugin reads at most 25 MB per item and ten items, and the client shrinks a still over the host's limit the way the composer does.
+Seats from every online host are listed, the newest finished reply first, each with its role, host and reply age (`share-seats.ts`). The seat on screen is preselected, and so is the only seat there is. Nothing on another host is preselected. Choosing one there switches the app to that host and Send waits until it connects. The other hosts are asked with a short `list` call and no attach. A host behind the account broker shows as a button that opens it, and a host that does not answer is named.
 
-**A failed `take` is silent.** An app built before the plugin rejects the call too, and a sheet that opened on every launch would be worse than a share that needs repeating. The Kotlin side catches each item's read error and reports it as a skipped item, so only an internal failure rejects.
+## The plugin
 
-**The sheet's upload is shared with the composer** (`share-send.ts`), and it sends the way the composer does (COI-4415): one `compose` frame where the host lists it ([compose.md](compose.md)), else the paste then Enter. The seat's transcript then shows Not confirmed, Held or Not delivered, with Retry.
+It is `aterm-android/plugins/tauri-plugin-sharetarget`. Its manifest adds `SEND` and `SEND_MULTIPLE` for `*/*` to `MainActivity`. `MainActivity` is `singleTask`, so a share to a running app arrives in `onNewIntent`.
+
+* **Copy on arrival.** The sender's grant ends with the task, so each file is streamed into the app's cache at once, at most 1 GB each and ten items. A slow copy shows a toast.
+* **Read in pieces.** `take` answers names, types, sizes and ids. `read` answers one piece by id and `release` deletes the copy, so a long video is never in memory whole. Small pictures are read at once and released. Copies left by an earlier run are swept at load.
+* **Only another app's content provider is read.** The sender names the address, so a `file:` path or this app's own provider is refused as unreadable. Otherwise another app could make this one send its private files to a seat.
+* **No event channel.** The page calls `take` at launch and each time it becomes visible. A desktop build answers empty.
+* **A failed `take` is silent**, because an app built before the plugin rejects it too. A read error on one item is reported as a skipped item.
+
+The send itself goes as the composer's does (COI-4415): one `compose` frame where the host lists it ([compose.md](compose.md)), else the paste then Enter.
 
 ## Checked and not checked
 
-* **Checked in the test bed** at 320px and 1440px, against the mock daemon with the app's bridge faked: the sheet, the seat choice by keyboard, the host that cannot take images, Discard, and the host receiving the picture's own bytes and the words.
-* **Not yet checked on Android:** that the merged manifest lists the filters (read it with `aapt2 dump xmltree`), that Treehouse appears in the Share menu, that the picker Add image opens, and every step on a phone. [android.md](android.md) lists the open checks.
+* **Checked in the test bed** against the mock daemon with the app's bridge faked: a video in pieces byte for byte, the size cap, a seat on a second host, an image-only host, Discard.
+* **Not checked on a phone:** that Treehouse appears in the Share menu for each type, a large video's copy and upload, and the toast. [android.md](android.md) lists the open checks.

@@ -85,7 +85,8 @@ than editing it by hand.
 * [android-dictation.md](references/android-dictation.md) - the composer's mic on Android and why that engine.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
 * [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
-* [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet and the plugin.
+* [android-sharetarget.md](references/android-sharetarget.md) - the Android Share sheet and plugin.
+* [attachments.md](references/attachments.md) - any file on a message.
 * [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, and the return to the page.
 * [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key, as a person sees it.
 * [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
@@ -97,7 +98,7 @@ than editing it by hand.
 * [views-and-browser.md](references/views-and-browser.md) - MCP Apps views and the shared browser.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
 * [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
-* [image-upload.md](references/image-upload.md) - the `image_upload` frame: a pasted image becomes a file on the host, where it lives, the cap, and the guards.
+* [image-upload.md](references/image-upload.md) - the `image_upload` frame: where the file lives, the cap, the guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
 * [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.

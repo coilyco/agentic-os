@@ -20,7 +20,7 @@ use desktop::ShareTarget;
 use mobile::ShareTarget;
 
 pub use error::{Error, Result};
-pub use models::{Reason, Shared, SharedImage, Skipped};
+pub use models::{Piece, Reason, Shared, SharedFile, Skipped};
 
 /// Extensions to [`tauri::App`] and [`tauri::AppHandle`] for the share target.
 pub trait ShareTargetExt<R: Runtime> {
@@ -35,7 +35,7 @@ impl<R: Runtime, T: Manager<R>> ShareTargetExt<R> for T {
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
   Builder::new("sharetarget")
-    .invoke_handler(tauri::generate_handler![commands::take])
+    .invoke_handler(tauri::generate_handler![commands::take, commands::read, commands::release])
     .setup(|app, api| {
       #[cfg(mobile)]
       let sharetarget = mobile::init(app, api)?;
