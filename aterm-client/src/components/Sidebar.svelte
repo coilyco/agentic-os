@@ -451,7 +451,7 @@
 
 
 <style>
-  .sidebar { width: 280px; flex: none; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  .sidebar { --ground: var(--frame); background: var(--ground); width: 280px; flex: none; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .feedback { margin-top: 14px; padding: 0 2px; }
   /* The footer sits at the bottom, where the Alerts block used to push it. */
   .foot { margin-top: auto; padding-top: 14px; }
