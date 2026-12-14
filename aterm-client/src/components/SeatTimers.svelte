@@ -64,11 +64,11 @@
           <li>
             <div class="what">
               <span class="when">{dueText(timer.due, now())} <span class="clock mono">{at}</span></span>
-              {#if timer.note}<span class="note">{timer.note}</span>{/if}
+              {#if timer.note}<span class="first">{timer.note}</span>{/if}
             </div>
             {#if asking === timer.id}
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-              <span class="ask" role="group" use:backCloses={() => (asking = null)} aria-label={`Cancel the timer due ${at}?`} onkeydown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); asking = null; }}>
+              <span class="confirm" role="group" use:backCloses={() => (asking = null)} aria-label={`Cancel the timer due ${at}?`} onkeydown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); asking = null; }}>
                 <span class="words">Cancel it? {session.identity} will not be woken.</span>
                 <button type="button" class="yes" onclick={() => confirm(timer)}>Cancel timer</button>
                 <button type="button" bind:this={keep} onclick={() => (asking = null)}>Keep</button>
@@ -94,13 +94,14 @@
   .what { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .when { font-size: 13px; color: var(--text); }
   .clock { margin-left: 4px; font-size: 12px; color: var(--muted); }
-  .note { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  /* Not `.note` or `.ask`: the menu around this styles those for its own rows. */
+  .first { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .none, .result { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .result.refused { color: var(--warn-text); }
   button { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   button:hover:not(:disabled), button:focus-visible { border-color: var(--brand); }
   button:disabled { opacity: 0.45; }
-  .ask { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
   .words { flex-basis: 100%; font-size: 13px; color: var(--muted); }
   .yes { border-color: var(--danger-text); color: var(--danger-text); }
 </style>
