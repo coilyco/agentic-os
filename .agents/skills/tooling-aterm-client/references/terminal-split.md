@@ -70,3 +70,7 @@ A seat's `stage_command` types a command on the input line of the shell beside i
 * **It goes when the line does.** The daemon sends nothing when a line is run, so the client reads what it types: Enter, Ctrl-C or Ctrl-U, as the daemon [counts a draft](kai-draft.md), and not a newline inside a paste. A closed or ended shell hides it.
 
 Not built, since Kai is undecided. A host terminal would be an entry with no seat label in `app.terminals`, shown by the same pane and `Terminal.svelte` with an id of its own. Only `terminalFor`, which finds a seat's shell by label, would need a sibling.
+
+## Motion beside it
+
+Nothing may animate a size around a terminal. See [motion.md](motion.md).

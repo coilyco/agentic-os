@@ -291,6 +291,14 @@
     /* A phone on its side: the panel covers the seat beside the 52px rail (COI-3741). */
     .panel[data-reading="true"] { left: auto; right: 0; top: var(--top-clear); width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; border-left: 1px solid var(--line); }
   }
+  /* Below the split: a sheet rises and sinks, a drawer comes in from its edge. */
+  @media (max-width: 1000px) {
+    .panel[data-rail="false"] { animation: sheet-up 240ms var(--ease-arrive); }
+    .panel[data-rail="true"], .panel[data-reading="true"] { animation: edge-in 200ms var(--ease-arrive); }
+    /* Older engines drop the whole line and shut at once. */
+    .panel[data-rail="false"][data-reading="false"][data-open="false"] { translate: 0 100%; transition: translate 180ms cubic-bezier(0.4, 0, 1, 1), display 180ms allow-discrete; }
+  }
+  .menu { transform-origin: top left; animation: pop-in 150ms var(--ease-arrive); }
   /* Out from under the rail, which never moves. */
   @media (prefers-reduced-motion: no-preference) {
     .panel[data-slide="true"] { animation: slide-out 180ms ease-out; }
