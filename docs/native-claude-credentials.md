@@ -55,7 +55,7 @@ it cannot carry a launch, never over a usable one (`#7234`, `#7258`): usable
 means a token to present, unlapsed or backed by a live refresh token, and `aos
 _native-shadow --credential` calls a stamped file with neither token **hollow**.
 Container launches under `--auth` read that file. A role launch with
-`CLAUDE_CODE_OAUTH_TOKEN` set also marks onboarding complete, never the bypass warning (COI-4758).
+`CLAUDE_CODE_OAUTH_TOKEN` set also marks onboarding complete, in the host and seats configs, never the bypass warning (COI-4758, COI-4749).
 
 ## Reaping older sessions
 
