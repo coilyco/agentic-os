@@ -12,6 +12,7 @@ const (
 	nativeSessionEnv         = "AOS_NATIVE_SESSION"
 	nativeSessionRootEnv     = "AOS_NATIVE_SESSION_ROOT"
 	nativeSessionProjectsEnv = "AOS_NATIVE_SESSION_PROJECTS"
+	nativeSessionsDirEnv     = "AOS_NATIVE_SESSIONS_DIR"
 	canonicalHomeEnv         = "AOS_NATIVE_CANONICAL_HOME"
 	canonicalProjectsEnv     = "AOS_NATIVE_CANONICAL_PROJECTS"
 	// A launched window is a session rather than a subagent of the one that
