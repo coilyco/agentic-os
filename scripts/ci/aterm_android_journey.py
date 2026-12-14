@@ -559,7 +559,7 @@ class Journey:
         # Kills the background process and keeps its jobs, which force-stop would not.
         adb("shell", "am", "kill", APP)
         time.sleep(2)
-        if adb("shell", "pidof", APP, check=False).stdout.strip():
+        if adb("shell", "pidof", APP, check=False).strip():
             raise Fail("the app is still running, so this would not show a closed refresh")
         self.page = None
         before = datetime.now(ZoneInfo(ZONE))
