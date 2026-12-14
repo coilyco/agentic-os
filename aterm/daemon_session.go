@@ -120,6 +120,9 @@ type ptySession struct {
 	// edits counts a person's keys that changed the box, and editedLast is the latest.
 	edits      uint64
 	editedLast time.Time
+	// blockedTold and blockedTried are the director notice's, see daemon_blocked.go.
+	blockedTold  bool
+	blockedTried time.Time
 	// promptSeen is when the seat's promptMarks text first showed, and promptTail
 	// keeps a mark split across two chunks.
 	promptSeen time.Time
