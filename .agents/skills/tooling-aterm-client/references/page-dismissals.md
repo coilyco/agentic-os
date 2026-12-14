@@ -21,6 +21,10 @@ An `artifact` view carries `updated_at`, when the page was added or last replace
 
 The set is one daemon's. An artifact exists only on its daemon, so that is exact for artifacts. A pages host page shows on every host, and its dismissal reaches another daemon only when a device carries it there.
 
+## The client
+
+`page-dismissals.svelte.ts` keeps one set on the device, merged from every daemon it attaches to, restores included. The later `at` wins a page, except that the answer to this device's own `page_dismiss` stands, since the daemon's clock is the one `updated_at` is on. The set goes over once per attach, and after an unlock when the attach was read only. A refused write says nothing and goes over at the next unlock. A published page put away on any device also leaves the new-page card.
+
 ## On disk
 
 `page-dismissals.json` sits beside `pins.json` in the daemon's state directory, as `{format: "aterm.page-dismissals.v1", dismissals}`, at 0600, written to a temp file and renamed. A missing file is an empty set. A file in another format starts empty and is logged. The set keeps its newest 1024 decisions.
