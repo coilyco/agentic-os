@@ -15,6 +15,10 @@ The client attaches to the first host, waits for its session list, and sends the
 
 **Each host owns its own weight.** No host name appears anywhere in the rule. `treehouse daemon --placement N`, or `ATERM_DAEMON_PLACEMENT`, sets a whole number from 0 to 100, and 0 means the host never takes a seat started with no host. When it is unset, an ephemeral [host kind](host-kind.md) gets 0, because its work ends with it, and every other kind gets 1. The `welcome` carries `placement` and the feature `placement`, and it sends 0 too. A daemon that predates the feature counts as 1, so an older host still takes seats. The setting belongs with the rest of that host's daemon environment, so a fleet-wide preference goes out through the same rollout as the daemon's other flags.
 
+## From a seat
+
+`treehouse send --new` and `--launch` with no `@host` follow the same rule (COI-4750). The sender's daemon ranks itself and its linked hosts, and a peer opens the seat over the mesh. `--launch` first delivers to a live seat of the role, here or on a linked host. A peer's refusal moves on to the next host. A launch that goes unanswered does not, so it is never opened twice. `role@host` pins it, this host included.
+
 ## Where it shows
 
 While it runs, the start panel says which host it is trying. The new seat opens when it is listed, as any launch does ([launch-follow](architecture.md)). The seat then shows a line naming its host, `Started eng-platform on birch.`, because the seat header carries no host name of its own.
@@ -23,7 +27,6 @@ While it runs, the start panel says which host it is trying. The new seat opens 
 
 ## Not yet
 
-* **`treehouse send --new` from a seat still opens on its own daemon.** Placing from the CLI needs one daemon to launch on a peer, and the peer admits a seat by its own token. That is tracked in COI-4113.
 * **A brokered host that is not attached is passed.** Placing on it needs a second unlocked broker channel. That is tracked in COI-4114.
 
-The code is `src/lib/placement.ts` (ranking), `startAnywhere` in `src/lib/app.svelte.ts` (the attempts), and `aterm/placement.go` (the weight).
+The code is `src/lib/placement.ts` (ranking), `startAnywhere` in `src/lib/app.svelte.ts` (the attempts), and `aterm/placement.go` (the weight, and a seat's placed send).

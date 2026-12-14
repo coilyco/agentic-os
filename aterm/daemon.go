@@ -1300,7 +1300,16 @@ func (d *daemon) send(c *conn, message frame) error {
 			return d.sendRemote(c, message, sender, name, host)
 		}
 		message.Target = name
+	} else if (message.New || message.Launch) && safeRoleSlug(message.Target) {
+		if placed, err := d.sendPlaced(c, message, sender); placed || err != nil {
+			return err
+		}
 	}
+	return d.sendLocal(c, message, sender)
+}
+
+// sendLocal is a send whose seat is on this host.
+func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 	from := sender.role + " " + sender.identity
 	pending := &pendingSend{
 		msg: peerMessage{

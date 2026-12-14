@@ -1,0 +1,23 @@
+{
+  "mainBinaryName": "Treehouse",
+  "app": {
+    "windows": []
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY3QTJERDFGOTU2NzMxQTMKUldTak1XZVZIOTJpWjI4ZW1GbVNQUEFyVTh4b3lEMHk0bDBiWmR3MHJaS2FSMzVzN1ZWdTN2ODcK",
+      "endpoints": ["https://github.com/coilyco/agentic-os/releases/download/treehouse-windows/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -92,7 +92,7 @@ it("the side panel opens over the seat from one button and closes by Escape", as
   fireEvent.click(toggle());
   const open = await until(panel, "the side panel");
   expect(open.getAttribute("data-reading"), "as an overlay on its side").toBe("true");
-  within(open).getByRole("button", { name: /^More for / });
+  within(open).getByRole("button", { name: /Switch the side panel's view/ });
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   await until(() => !panel(), "the side panel to close");
 });
