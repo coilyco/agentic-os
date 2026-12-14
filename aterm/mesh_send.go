@@ -378,7 +378,7 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 		if message.New && d.session(target) != nil {
 			return refused(exitUsage, "new opens an instance of a role, and %q is not a role slug", target)
 		}
-		if err := d.seatRoom(); err != nil {
+		if err := d.seatRoom(target); err != nil {
 			return refused(exitCodeFor(err), "%v", err)
 		}
 		d.launchFor(pending, target, message.Seat, message.New)

@@ -31,7 +31,7 @@ func (d *daemon) reopenSession(cl *client, message frame) error {
 	if _, err := resumeHarnessArgs(entry, d.entries()); err != nil {
 		return withExit(exitUsage, err)
 	}
-	if err := d.seatRoom(); err != nil {
+	if err := d.seatRoom(entry.Role); err != nil {
 		return err
 	}
 	if err := d.reopen(entry); err != nil {

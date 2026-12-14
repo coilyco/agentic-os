@@ -302,9 +302,6 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		if err := refuseNestedLaunch(); err != nil {
 			return err
 		}
-		if err := seatRoomOnDaemon(); err != nil {
-			return err
-		}
 	}
 	cwd, err := launchWorkingDirectory(cmd.IsSet("working-directory"), cmd.String("working-directory"))
 	if err != nil {
@@ -315,6 +312,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	)
 	if err != nil {
 		return err
+	}
+	if !cmd.Bool("dry-run") {
+		if err := seatRoomOnDaemon(role); err != nil {
+			return err
+		}
 	}
 	if err := validateWindow(cmd.String("start-as"), cmd.String("font-size")); err != nil {
 		return err

@@ -107,6 +107,14 @@ func (d *daemon) sendPlaced(c *conn, message frame, sender *ptySession) (bool, e
 		}
 	}
 	ahead := rankPlacement(d.hostSlots())
+	// A host that does not run the role takes no turn. A peer's refusal moves on by itself.
+	refusal := seatRoleError(role, d.seatRoles)
+	if refusal != nil {
+		ahead = slices.DeleteFunc(ahead, func(s hostSlot) bool { return s.host == "" })
+	}
+	if len(ahead) == 0 && refusal != nil {
+		return true, refusal
+	}
 	if len(ahead) == 0 {
 		return true, withExit(exitOffRoster, fmt.Errorf(
 			"no host takes a seat started with no host, since every placement weight is 0. Name one: %s@host", role))

@@ -54,14 +54,14 @@ func TestASeatPastTheLimitRefusesAndAPlainTerminalDoesNotCount(t *testing.T) {
 
 func TestTheLauncherRefusesBeforeAWindowAtTheLimit(t *testing.T) {
 	testDaemonWith(t, daemonOptions{SeatLimit: 1})
-	if err := seatRoomOnDaemon(); err != nil {
+	if err := seatRoomOnDaemon("eng-platform"); err != nil {
 		t.Fatalf("an empty host refused: %v", err)
 	}
 	tc := dialTest(t)
 	if _, err := spawnSeat(t, tc, "seat-only", "sleep 30"); err != nil {
 		t.Fatal(err)
 	}
-	err := seatRoomOnDaemon()
+	err := seatRoomOnDaemon("eng-platform")
 	if err == nil || exitCodeFor(err) != exitSeatLimit {
 		t.Fatalf("the launcher's check at the limit: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestNoLimitIsTheDefaultAndRidesNoFrame(t *testing.T) {
 	if err != nil || list.SeatLimit != 0 {
 		t.Fatalf("an unset limit: %d, %v", list.SeatLimit, err)
 	}
-	if err := seatRoomOnDaemon(); err != nil {
+	if err := seatRoomOnDaemon("eng-platform"); err != nil {
 		t.Fatalf("no limit refused a launch: %v", err)
 	}
 }
