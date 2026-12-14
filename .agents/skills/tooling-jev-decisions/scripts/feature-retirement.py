@@ -75,7 +75,7 @@ def parse_features(md: str) -> list[dict]:
 
 def ask(proxy: str, body: dict) -> dict:
     req = urllib.request.Request(proxy.rstrip("/") + "/v1/systemone", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"})
+                                 {"Content-Type": "application/json", "x-agent-origin": "feature-retirement"})
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.load(r)
 
