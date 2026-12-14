@@ -18,6 +18,7 @@ import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host"
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import type { MachineKind } from "./machine-kind";
+import { noteSeatEnded } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
 import { askerLine, pointerSeatOf } from "./relay";
@@ -823,10 +824,14 @@ function attach(host: Host, connection: HostConnection): void {
     }
     else if (event.type === "ask") app.asks[event.ask.id] = event.ask;
     else if (event.type === "asked") delete app.asks[event.id];
-    else if (event.type === "artifact") app.artifacts[event.artifact.id] = event.artifact;
+    else if (event.type === "artifact") {
+      app.artifacts[event.artifact.id] = event.artifact;
+      noteSeatEnded(event.artifact.id, event.artifact.seatEnded);
+    }
     else if (event.type === "artifact_update") {
       const page = app.artifacts[event.id];
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded });
+      if (event.seatEnded !== undefined) noteSeatEnded(event.id, event.seatEnded);
     }
     else if (event.type === "artifact_closed") {
       delete app.artifacts[event.id];
