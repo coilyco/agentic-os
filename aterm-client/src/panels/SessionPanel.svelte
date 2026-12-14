@@ -815,7 +815,7 @@
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
   .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
-  .chip-row { flex: none; display: flex; justify-content: flex-end; padding: 6px calc(var(--safe-right) + 12px) 4px 12px; background: var(--ground); }
+  .chip-row { flex: none; display: flex; justify-content: flex-end; padding: 6px calc(var(--safe-right) + 12px) 4px 12px; background: var(--terminal); }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }
