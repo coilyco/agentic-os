@@ -14,6 +14,7 @@
   import OpenedPageCard from "./components/OpenedPageCard.svelte";
   import PageReader from "./components/PageReader.svelte";
   import HostedPageReader from "./components/HostedPageReader.svelte";
+  import PageWait from "./components/PageWait.svelte";
   import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
   import OperatorLogins from "./components/OperatorLogins.svelte";
   import { app, sessionById, startRoles, viewUp, waitingSeats, selectedHost } from "./lib/app.svelte";
@@ -79,6 +80,7 @@
 <OpenedPageCard />
 <PageReader />
 <HostedPageReader />
+<PageWait />
 <OperatorLogins />
 <ApprovalPrompt />
 <FeedbackSheet />

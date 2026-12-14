@@ -185,6 +185,12 @@ type frame struct {
 	// All asks an inbox for the messages already read as well as the unread.
 	All bool `json:"all,omitempty"`
 
+	// seat_files answers Repos, and seat_file takes Repo and Path and answers Text,
+	// with Redacted set when a token in it was blanked (seat_files.go).
+	Repos    []seatRepo `json:"repos,omitempty"`
+	Branch   string     `json:"branch,omitempty"`
+	Redacted bool       `json:"redacted,omitempty"`
+
 	// replies and events
 	Message *peerMessage   `json:"message,omitempty"`
 	Inbox   []inboxMessage `json:"inbox,omitempty"`

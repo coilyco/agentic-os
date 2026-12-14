@@ -1,0 +1,91 @@
+<script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { backCloses } from "../lib/back.svelte";
+  import { tick } from "svelte";
+  import { openExternal } from "../lib/open-external";
+  import { canShare, isLocalAddress, sharePage } from "../lib/page-open";
+
+  // The page reader's More menu (COI-4965). Nothing to offer, no button.
+  let { address, title, reload, onfail }: {
+    address: string | null;
+    title: string;
+    reload?: () => void;
+    /** Why it did not open, with the address to copy. Empty words clear it. */
+    onfail: (message: string, address: string) => void;
+  } = $props();
+
+  const shareable = canShare();
+  const share = $derived(shareable && address !== null && !isLocalAddress(address));
+  let open = $state(false);
+  let more = $state<HTMLButtonElement>();
+  let wrap = $state<HTMLDivElement>();
+
+  function close(back: boolean): void {
+    open = false;
+    if (back) more?.focus();
+  }
+
+  async function openOutside(): Promise<void> {
+    const url = address!;
+    close(true);
+    const result = await openExternal(url);
+    onfail(result.ok ? "" : "The browser did not open. The address is below to copy.", url);
+  }
+
+  async function shareOut(): Promise<void> {
+    const url = address!;
+    close(true);
+    const result = await sharePage(url, title);
+    onfail(result.ok ? "" : result.message, url);
+  }
+
+  async function toggle(): Promise<void> {
+    open = !open;
+    await tick();
+    wrap?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
+
+  function keys(event: KeyboardEvent): void {
+    if (!open) return;
+    const items = [...(wrap?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key];
+    if (event.key === "Escape") close(true);
+    else if (event.key === "Tab") return close(false);
+    else if (to !== undefined) items.at(to % items.length)?.focus();
+    else return;
+    event.preventDefault();
+    // The reader closes on Escape too, and this press was the menu's.
+    event.stopPropagation();
+  }
+
+  // Not focusout: WebKit does not focus a tapped button, so the menu would close under the tap.
+  function outside(event: Event): void {
+    if (open && !wrap?.contains(event.target as Node)) open = false;
+  }
+</script>
+
+<!-- A tap in the page's own frame reaches this window only as a blur. -->
+<svelte:window onpointerdown={outside} onblur={() => (open = false)} />
+
+{#if address !== null || reload}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="more" bind:this={wrap} onkeydown={keys}>
+    <button type="button" class="icon-button" bind:this={more} aria-label="More" aria-haspopup="menu" aria-expanded={open} onclick={toggle}><Icon name="more" /></button>
+    {#if open}
+      <div class="menu" role="menu" aria-label="Page" use:backCloses={() => (open = false)}>
+        {#if address !== null}<button type="button" role="menuitem" onclick={openOutside}>Open in browser</button>{/if}
+        {#if share}<button type="button" role="menuitem" onclick={shareOut}>Share</button>{/if}
+        {#if reload}<button type="button" role="menuitem" onclick={() => { close(true); reload(); }}>Reload</button>{/if}
+      </div>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .more { position: relative; flex: none; }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 1; min-width: 180px; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
+  .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 14px var(--font-body); text-align: left; white-space: nowrap; }
+  .menu button:hover { background: var(--terminal); }
+  .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+</style>

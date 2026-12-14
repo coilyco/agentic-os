@@ -1,11 +1,12 @@
-import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openSeat, placeNow, refreshHostedPages, selectHost } from "./app.svelte";
+import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signInThroughBrowser } from "./app.svelte";
+import { IN_APP } from "./build";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
 import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
 import { askedBefore, askPermission, listenForTaps, nativeCore, permissionOf, rememberAsked, showNative, type Tapped } from "./native-notify";
 import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
-import { dropPage, keepPage, keptPage, pageFromLocation } from "./page-link";
+import { dropPage, hostFromLocation, keepPage, keptHost, keptPage, pageFromLocation } from "./page-link";
 import type { Notify } from "./protocol";
 import { disablePush, enablePush, liveBrowser, loadPushHosts, lockedMessage, PushError, pushIsOn, pushUnavailable, resolveSeat, seatFromLocation, storePushHosts, type PendingSeat } from "./push";
 import { needsPasskey } from "./typing";
@@ -79,19 +80,53 @@ export function openSeatFromNotification(session: string): void {
   settleSeat();
 }
 
-/** A tap or the address names a page, which opens once the account can read it. */
-export function openPageFromNotification(page: string): void {
-  keepPage(page);
+/** A page a link named, while it is not on screen yet. PageWait says why. */
+export const pageWait = $state({ page: null as string | null, host: null as string | null });
+// Each waiting page picks its machine once, so a person can still go elsewhere.
+let reached: string | null = null;
+
+/** A tap or the address names a page, which opens once it can be read. */
+export function openPageFromNotification(page: string, host: string | null = null): void {
+  reached = null;
+  keepPage(page, host);
   settlePage();
 }
 
-/** Run on a sign-in change. The list is read first, so the reader has the title. */
+export function stopPageWait(): void {
+  dropPage();
+  pageWait.page = null;
+  pageWait.host = null;
+}
+
+/** Selects the machine that keeps the waiting page, once it can be. */
+function reachPageHost(id: string | undefined, page: string): void {
+  const host = app.hosts.find((each) => each.id === id);
+  if (!host || reached === page || host.status.kind === "unreachable") return;
+  reached = page;
+  if (app.attachedHostId !== host.id) selectHost(host);
+}
+
+/** Run on a change of sign-in, machines or their pages. A published page's list is read
+ * first, so the reader has the title. */
 export function settlePage(): void {
   const page = keptPage();
-  if (!page || app.accounts.status !== "signed-in" || !app.hostedPages.configured) return;
+  const host = keptHost();
+  pageWait.page = page;
+  pageWait.host = host;
+  if (!page) return;
+  // The attached machine keeps it and has just listed it.
+  if (app.artifacts[page]) {
+    stopPageWait();
+    openPage(page);
+    return;
+  }
+  // A client a daemon serves has no account, so the page is that daemon's machine's.
+  if (!app.hostedPages.configured) return reachPageHost("local", page);
+  if (app.accounts.status !== "signed-in") return;
+  if (host) return reachPageHost(brokeredHostOf(host)?.id, page);
+  stopPageWait();
   // Already on screen: opening it again would reload what the person is doing in it.
   if (app.hostedPages.open?.page === page) return;
-  dropPage();
   void refreshHostedPages().then(() => openHostedPage(page));
 }
 
@@ -114,9 +149,16 @@ export function settleSeat(): void {
 export function takeLaunchSeat(): void {
   const seat = seatFromLocation(location.search);
   const page = pageFromLocation(location.search);
+  const host = page ? hostFromLocation(location.search) : null;
   if (seat || page) history.replaceState(null, "", location.pathname + location.hash);
-  if (page) openPageFromNotification(page);
-  else if (seat) openSeatFromNotification(seat);
+  if (!page) {
+    if (seat) openSeatFromNotification(seat);
+    return;
+  }
+  openPageFromNotification(page, host);
+  // A page link in a browser goes straight to the one passkey step (COI-4965).
+  // The address is stripped above, so a return without signing in does not send again.
+  if (!IN_APP && app.accounts.hop && pageWait.page) void signInThroughBrowser();
 }
 
 const seenNotes = new SeenIds();

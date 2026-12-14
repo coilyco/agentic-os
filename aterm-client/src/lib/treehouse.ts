@@ -8,6 +8,8 @@ export interface TreehouseConfig {
   hop: boolean;
   /** The pages API. Unset, no hosted pages list. */
   pagesUrl: string | null;
+  /** Where a person's browser opens this client, for a page's own address. */
+  clientUrl: string | null;
 }
 
 interface Env {
@@ -15,6 +17,7 @@ interface Env {
   VITE_TREEHOUSE_BROKER_URL?: string;
   VITE_TREEHOUSE_SIGNIN?: string;
   VITE_TREEHOUSE_PAGES_URL?: string;
+  VITE_TREEHOUSE_PAGE_LINK?: string;
   VITE_ATERM_APP?: string;
 }
 
@@ -28,9 +31,14 @@ function origin(value: string | undefined): string | null {
   }
 }
 
+/** An address with its path kept, since a client can be served under one. */
+function address(value: string | undefined): string | null {
+  return origin(value) === null ? null : new URL(value!).href;
+}
+
 /** Both addresses, or null: half a configuration is no configuration. */
 export function treehouseConfig(env: Env = import.meta.env): TreehouseConfig | null {
   const accountsUrl = origin(env.VITE_TREEHOUSE_ACCOUNTS_URL);
   const brokerUrl = origin(env.VITE_TREEHOUSE_BROKER_URL);
-  return accountsUrl && brokerUrl ? { accountsUrl, brokerUrl, hop: env.VITE_TREEHOUSE_SIGNIN === "hop" || env.VITE_ATERM_APP === "1", pagesUrl: origin(env.VITE_TREEHOUSE_PAGES_URL) } : null;
+  return accountsUrl && brokerUrl ? { accountsUrl, brokerUrl, hop: env.VITE_TREEHOUSE_SIGNIN === "hop" || env.VITE_ATERM_APP === "1", pagesUrl: origin(env.VITE_TREEHOUSE_PAGES_URL), clientUrl: address(env.VITE_TREEHOUSE_PAGE_LINK) } : null;
 }

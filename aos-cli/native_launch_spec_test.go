@@ -166,8 +166,8 @@ func writeMCPInventory(t *testing.T, body string) string {
 
 const scopedInventory = `{"mcpServers":{
  "shared":{"command":"${HOME}/bin/shared"},
- "mine":{"url":"https://x.invalid/${HOME}","x-aos":{"roles":["eng-platform"]}},
- "theirs":{"command":"t","x-aos":{"roles":["scientist"]}}}}`
+ "mine":{"url":"https://x.invalid/${HOME}","x-aos":{"seat_profile":"eng-platform"}},
+ "theirs":{"command":"t","x-aos":{"seat_profile":"scientist"}}}}`
 
 func TestSpecLaunchScopesClaudeMCPToTheRole(t *testing.T) {
 	spec := specFixture(t, "claude")
@@ -211,12 +211,12 @@ func TestSpecLaunchDisablesOtherRolesServersForCodex(t *testing.T) {
 	}
 }
 
-func TestSpecLaunchRefusesAnUnknownRoleTag(t *testing.T) {
+func TestSpecLaunchRefusesAnUnknownSeatProfile(t *testing.T) {
 	spec := specFixture(t, "codex")
 	fakeSpecComposer(t, spec)
-	writeMCPInventory(t, `{"mcpServers":{"x":{"command":"x","x-aos":{"roles":["ghost"]}}}}`)
+	writeMCPInventory(t, `{"mcpServers":{"x":{"command":"x","x-aos":{"seat_profile":"ghost"}}}}`)
 	if _, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "codex"}); err == nil {
-		t.Fatal("a tag naming no roster role must refuse the launch")
+		t.Fatal("a profile naming no roster role must refuse the launch")
 	}
 }
 

@@ -202,10 +202,10 @@ func (d *daemon) endWidgets(s *ptySession) {
 	}
 }
 
-// scopeMay is the widget rule on who reaches a server: its x-aos lists, as aos does.
+// scopeMay is the widget rule on who reaches a server: its x-aos, as aos reads it.
 func scopeMay(role, harness string) func(mcporterServer) bool {
 	return func(server mcporterServer) bool {
-		return mcpscope.ForRole(server.AOS.Roles, role) && mcpscope.ForHarness(server.AOS.Harnesses, harness)
+		return mcpscope.ForSeatProfile(server.AOS.SeatProfile, role) && mcpscope.ForHarness(server.AOS.Harnesses, harness)
 	}
 }
 

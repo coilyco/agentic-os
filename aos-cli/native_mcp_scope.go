@@ -30,8 +30,8 @@ type mcpScopeServer struct {
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
 	AOS     struct {
-		Roles     []string `json:"roles"`
-		Harnesses []string `json:"harnesses"`
+		SeatProfile string   `json:"seat_profile"`
+		Harnesses   []string `json:"harnesses"`
 	} `json:"x-aos"`
 }
 
@@ -39,7 +39,6 @@ type mcpScopeSelection struct {
 	Role     string
 	Selected []string
 	Omitted  []string
-	Scoped   int
 	servers  map[string]mcpScopeServer
 	// lookup resolves the ${VAR} sources of a header, os.LookupEnv unless a test sets it.
 	lookup environmentLookup
@@ -97,8 +96,8 @@ func (selection mcpScopeSelection) headerOmissions() []string {
 
 var errNoMCPInventory = errors.New("no MCP inventory")
 
-// loadMCPScopeInventory refuses a tag that names no roster role, so a renamed
-// role cannot silently lose its servers. Retired aliases are not resolved here.
+// loadMCPScopeInventory refuses a seat_profile that names no roster role, so a
+// renamed role cannot silently lose its browser. Retired aliases are not resolved here.
 func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServer, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -121,41 +120,32 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 		if err := validateMCPHarnesses(name, top.Servers[name].AOS.Harnesses); err != nil {
 			return nil, err
 		}
-		for _, tag := range top.Servers[name].AOS.Roles {
-			if !known[tag] {
-				return nil, fmt.Errorf("MCP server %q is tagged for role %q, which is not a roster role", name, tag)
-			}
+		if profile := top.Servers[name].AOS.SeatProfile; profile != "" && !known[profile] {
+			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a roster role", name, profile)
 		}
 	}
 	return top.Servers, nil
 }
 
-// selectMCPScope keeps every untagged server and every server tagged for role,
-// less any server limited away from harness.
+// selectMCPScope keeps every server but another role's browser profile, less any
+// server limited away from harness.
 func selectMCPScope(servers map[string]mcpScopeServer, role, harness string) mcpScopeSelection {
 	selection := mcpScopeSelection{Role: role, servers: map[string]mcpScopeServer{}}
 	for _, name := range mcpScopeNames(servers) {
 		server := servers[name]
-		switch {
-		case !mcpOfferedTo(server.AOS.Harnesses, harness):
+		if !mcpOfferedTo(server.AOS.Harnesses, harness) || !mcpscope.ForSeatProfile(server.AOS.SeatProfile, role) {
 			selection.Omitted = append(selection.Omitted, name)
-		case len(server.AOS.Roles) == 0:
-			selection.Selected = append(selection.Selected, name)
-			selection.servers[name] = server
-		case mcpscope.ForRole(server.AOS.Roles, role):
-			selection.Selected = append(selection.Selected, name)
-			selection.servers[name] = server
-			selection.Scoped++
-		default:
-			selection.Omitted = append(selection.Omitted, name)
+			continue
 		}
+		selection.Selected = append(selection.Selected, name)
+		selection.servers[name] = server
 	}
 	return selection
 }
 
 func (selection mcpScopeSelection) summary() string {
-	return fmt.Sprintf("aos: MCP for %s: %d servers (%d role-scoped), %d omitted",
-		selection.Role, len(selection.Selected), selection.Scoped, len(selection.Omitted))
+	return fmt.Sprintf("aos: MCP for %s: %d servers, %d omitted",
+		selection.Role, len(selection.Selected), len(selection.Omitted))
 }
 
 // codexOverrides disables each omitted server for one launch, since the Codex

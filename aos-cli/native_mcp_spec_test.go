@@ -45,7 +45,7 @@ func scopeInventoryHome(t *testing.T) string {
 	inventory := `{"mcpServers": {
   "remote": {"url": "https://example.invalid/mcp"},
   "script": {"command": "sh", "args": ["-c", "PATH=${HOME}/bin:$PATH exec tool"]},
-  "pw_sysadmin": {"command": "npx", "x-aos": {"roles": ["sysadmin-senior"]}}
+  "pw_sysadmin": {"command": "npx", "x-aos": {"seat_profile": "sysadmin-senior"}}
 }}`
 	if err := os.MkdirAll(filepath.Join(home, ".mcporter"), 0o700); err != nil {
 		t.Fatal(err)

@@ -7,6 +7,7 @@ import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
 import { toHarness } from "./harness-state";
+import { toTimers } from "./seat-timers";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
 import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
@@ -129,6 +130,7 @@ interface SessionView {
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
   harness?: { mode?: string; model?: string; effort?: string };
+  timers?: { id?: string; due?: string; note?: string }[];
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
   limit?: { until?: string; over?: boolean };
   last_reply?: string;
@@ -187,7 +189,9 @@ interface AskView {
   from?: string;
   header?: string;
   question: string;
-  options: { label: string; description?: string }[];
+  options: { label: string; description?: string; preview?: string; recommended?: boolean }[];
+  position?: number;
+  total?: number;
   allow_other?: boolean;
   multi?: boolean;
   relay?: boolean;
@@ -200,7 +204,8 @@ export function toAsk(view: AskView): Ask {
     session: view.session,
     header: view.header ?? "",
     question: view.question,
-    options: view.options.map((option) => ({ label: option.label, description: option.description ?? "" })),
+    options: view.options.map((option) => ({ label: option.label, description: option.description ?? "", ...(option.preview ? { preview: option.preview } : {}), ...(option.recommended ? { recommended: true } : {}) })),
+    ...(view.position && view.total ? { position: view.position, total: view.total } : {}),
     allowOther: view.allow_other ?? false,
     multi: view.multi ?? false,
     ...(view.relay ? { relay: true } : {}),
@@ -498,6 +503,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
     ...(view.harness ? { harness: toHarness(view.harness) } : {}),
+    ...(view.timers ? { timers: toTimers(view.timers) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
@@ -1207,6 +1213,13 @@ export class DaemonHost implements HostConnection {
     return this.features.has("harness");
   }
 
+  get cancelTimer(): ((timerId: string) => Promise<void>) | undefined {
+    if (!this.features.has("seat-timers")) return undefined;
+    return async (timerId) => {
+      await this.exchange({ type: "timer_cancel", target: timerId });
+    };
+  }
+
   get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
     if (!this.features.has(PAGE_REPLY_FEATURE)) return undefined;
     return async (artifactId, text) => {
@@ -1752,6 +1765,7 @@ export class DaemonHost implements HostConnection {
       case "page_store":
       case "page_stored":
       case "page_replied":
+      case "timer_cancelled":
       case "device_enrolled":
       case "device_assert_challenge":
       case "device_asserted":
