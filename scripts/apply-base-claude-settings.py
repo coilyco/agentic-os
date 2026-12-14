@@ -62,6 +62,10 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(gh pr ready:*)",
     "Bash(gh pr review:*)",
     "Bash(gh pr comment:*)",
+    # Left by an old lockdown on hosts that never converged. They stop a seat
+    # opening its own pull request, and ssh deny beats the ssh allows below.
+    "Bash(gh:*)",
+    "Bash(ssh:*)",
 ]
 
 # Prefix matches, so these bind only when the host is the first argument.
