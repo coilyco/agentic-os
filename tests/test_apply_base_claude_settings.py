@@ -37,6 +37,7 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "permissions.allow",
         "autoMode.allow",
         "hooks.PreToolUse",
+        "hooks.PostToolUse",
     }
     assert MODULE.merge_base_settings(settings) == []
 
@@ -296,3 +297,15 @@ def test_a_login_guard_wired_from_another_checkout_is_repointed_not_duplicated()
     assert MODULE.merge_login_guard_hook(settings) is True
 
     assert guard_commands(settings) == [str(MODULE.LOGIN_GUARD_SCRIPT)]
+
+
+def test_the_secret_guard_is_wired_on_both_events_once() -> None:
+    settings: dict = {}
+
+    assert MODULE.merge_secret_guard_hooks(settings) == ["hooks.PreToolUse", "hooks.PostToolUse"]
+    assert MODULE.merge_secret_guard_hooks(settings) == []
+
+    for event in ("PreToolUse", "PostToolUse"):
+        [group] = settings["hooks"][event]
+        assert group["matcher"] == "Bash"
+        assert Path(group["hooks"][0]["command"]).is_file()
