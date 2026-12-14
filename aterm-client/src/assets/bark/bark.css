@@ -1,5 +1,5 @@
-/* Sidebar bark, fine grain. Drawn by scripts/bark-tiles.mjs.
-   The plain colour underneath is the fallback. */
+/* Sidebar bark, fine grain, drawn by scripts/bark-tiles.mjs. The colour is the fallback.
+   A wearer sets background-color, since the background shorthand would drop the tile. */
 .bark { background-color: var(--frame); background-image: url("./bark.svg"); background-repeat: repeat; background-size: 240px 360px; }
 :root[data-theme="light"] .bark { background-image: url("./bark-light.svg"); }
 @media (prefers-contrast: more), (forced-colors: active) { .bark { background-image: none !important; } }

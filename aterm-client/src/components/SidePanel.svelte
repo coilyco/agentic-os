@@ -174,7 +174,7 @@
 <!-- Escape is heard here only because the keys it answers come from controls inside this panel. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
-  class="panel"
+  class="panel bark"
   use:backCloses={narrow && open && hide}
   data-open={open}
   data-reading={reading}
@@ -244,7 +244,7 @@
 </aside>
 
 <style>
-  .panel { --ground: var(--frame); background: var(--ground); display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
+  .panel { --ground: var(--frame); background-color: var(--ground); display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
   /* The shell in here is wall too. Dark only: seven light inks drop under AA on --frame (COI-4782). */
   :global(:root:not([data-theme="light"])) .panel { --terminal: var(--frame); --terminal-veil: color-mix(in srgb, var(--frame) 87%, transparent); --ansi-black: var(--frame); }
   /* The rule is the row's, edge to edge under the picker and the close button, for every section the picker opens (COI-4152). */
