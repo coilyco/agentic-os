@@ -19,6 +19,21 @@ wrap aosguard ops aws {
         allow-flag --no-overwrite
         allow-flag --description
     }
+    // A second verb because no clause says "optional, but only this key". A plain
+    // put-parameter overwrite takes the default key, so rotate through this one.
+    can run ssm put-admin-parameter {
+        argv ssm put-parameter
+        pin "--type" "SecureString"
+        pin "--key-id" "alias/admin-only"
+        allow-flag --name
+        allow-flag --value
+        allow-flag --type
+        allow-flag --key-id
+        allow-flag --overwrite
+        allow-flag --no-overwrite
+        allow-flag --description
+        describe "write one SecureString that only KMS admins can decrypt"
+    }
     can run ssm delete-parameter {
         when name matches "/*"
         allow-flag --name

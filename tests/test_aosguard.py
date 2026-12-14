@@ -226,6 +226,63 @@ def test_aws_put_parameter_requires_securestring(
     assert not (tmp_path / "aws-argv").exists()
 
 
+@pytest.mark.parametrize(
+    "extra", [(), ("--key-id", "alias/admin-only"), ("--key-id=alias/admin-only",)]
+)
+def test_aws_put_admin_parameter_writes_securestring_under_the_admin_key(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    extra: tuple[str, ...],
+) -> None:
+    proc = _run_aosguard_aws(
+        aosguard_binary,
+        tmp_path,
+        "put-admin-parameter",
+        "--name",
+        "/fixture/example",
+        "--value",
+        "file:///tmp/value",
+        *extra,
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    argv = (tmp_path / "aws-argv").read_text(encoding="utf-8")
+    assert "put-parameter" in argv
+    assert "put-admin-parameter" not in argv
+    assert "SecureString" in argv
+    assert "alias/admin-only" in argv
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("put-admin-parameter", "--key-id", "alias/aws/ssm"),
+        ("put-admin-parameter", "--key-id=alias/aws/ssm"),
+        ("put-admin-parameter", "--key-id", "alias/admin-only", "--key-id", "alias/aws/ssm"),
+        ("put-admin-parameter", "--key", "alias/aws/ssm"),
+        ("put-admin-parameter", "--type", "String"),
+        ("put-parameter", "--type", "SecureString", "--key-id", "alias/admin-only"),
+    ],
+)
+def test_aws_admin_key_is_the_only_key_a_write_can_name(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    args: tuple[str, ...],
+) -> None:
+    proc = _run_aosguard_aws(
+        aosguard_binary,
+        tmp_path,
+        *args,
+        "--name",
+        "/fixture/example",
+        "--value",
+        "file:///tmp/value",
+    )
+
+    assert proc.returncode != 0
+    assert not (tmp_path / "aws-argv").exists()
+
+
 def test_aws_put_parameter_preserves_failure_without_disclosing_value(
     aosguard_binary: Path,
     tmp_path: Path,
