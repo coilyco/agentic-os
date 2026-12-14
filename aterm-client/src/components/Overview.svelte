@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { machineRows, routeOf } from "../lib/machine-rows";
   import { onMount } from "svelte";
   import Wordmark from "./Wordmark.svelte";
   import CloseNote from "./CloseNote.svelte";
@@ -21,6 +22,7 @@
 
   // Where the app rests (COI-3518): every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
+  const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
   // Shared with keyboard paging, so the two orders never drift (COI-3946).
   const view = $derived(seatsOverview());
   const needs = $derived(view.needs);
@@ -84,7 +86,8 @@
   <header>
     <div class="who">
       <h1 id="overview-title">Seats</h1>
-      <p class="host">{host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
+      <p class="host">{machine?.label ?? host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
+      {#if machine?.also.length}<p class="host">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">

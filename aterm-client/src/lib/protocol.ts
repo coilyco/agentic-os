@@ -36,6 +36,8 @@ export interface Host {
   found?: boolean;
   /** It answered this page load: silence is a restart, and no listing change drops it. */
   answered?: boolean;
+  /** The daemon's own id from its welcome, so two routes to it read as one (COI-4788). */
+  daemonId?: string;
   /** Listed by the broker for the signed-in account, and reached through it. */
   brokered?: { daemonId: string; substrate: string };
   /** Personal, ephemeral or durable, as the daemon, a peer or the broker last said. */

@@ -25,6 +25,7 @@
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
+  import { machineRows } from "../lib/machine-rows";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
   const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
@@ -39,7 +40,9 @@
   // A phone on its side reads one seat edge to edge. The list and bar fold into a rail, and the lists open beside it.
   const reading = $derived(layout.reading && onScreen);
   // The host tab that holds the tab stop, even while a seat is on screen.
-  const hereHost = $derived(app.selectedHostId ?? app.hosts[0]?.id);
+  // One row per daemon, so a second route to a machine is not a second machine (COI-4788).
+  const machines = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId));
+  const hereHost = $derived(machines.find((row) => row.ids.includes(app.selectedHostId ?? ""))?.host.id ?? machines[0]?.host.id);
 
   // Tracks the stylesheet's own breakpoint, so the bar and menu exist exactly when the stylesheet draws them.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
@@ -56,7 +59,7 @@
 
   // A phone does not repeat under the overview what its header says: the host, Roles and Settings (COI-4133).
   // The logo screen has no header, so it keeps the last two. A lone chip there only led back to the seats.
-  const hostSaid = $derived(overviewShown() && app.hosts.length === 1);
+  const hostSaid = $derived(overviewShown() && machines.length === 1);
   const underOverview = $derived(overviewShown() && !app.logoHome);
 
   // On a phone the seat gets the screen, and hosts, roles and alerts sit behind this button.
@@ -285,8 +288,9 @@
 {#snippet hostsGroup()}
   <h2 id="hosts-label">Hosts</h2>
   <div role="tablist" aria-labelledby="hosts-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
-    {#each app.hosts as host (host.id)}
-      {@const selected = app.selectedHostId === host.id && !onScreen}
+    {#each machines as row (row.host.id)}
+      {@const host = row.host}
+      {@const selected = row.ids.includes(app.selectedHostId ?? "") && !onScreen}
       <button
         role="tab"
         id={`tab-host-${host.id}`}
@@ -298,7 +302,7 @@
         onclick={() => selectHost(host)}
       >
         <span class="dot" aria-hidden="true"></span>
-        <span class="text"><span class="name">{host.label}</span><span class="detail">{hostDetail(host)}</span></span>
+        <span class="text"><span class="name">{row.label}</span><span class="detail">{hostDetail(host)}</span></span>
         {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" reach={8} growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
       </button>
     {/each}

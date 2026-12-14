@@ -482,12 +482,13 @@ export async function checkHost(host: Host): Promise<void> {
   const kind = (seen: MachineKind | undefined) => (host.machineKind = seen);
   const weight = (seen: number | undefined) => (host.placement = seen);
   const limit = (seen: number | undefined) => (host.seatLimit = seen);
+  const daemon = (id: string | undefined) => (host.daemonId = id);
   // Both paths at once, the daemon's own listener preferred, since same-LAN drops were
   // cut in Serve (COI-3981). A slow link waits on neither (COI-4031, COI-4033).
   const direct = directCandidate(host.address);
   try {
-    const serve = probe(host.address, undefined, kind, weight, limit);
-    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight, limit), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
+    const serve = probe(host.address, undefined, kind, weight, limit, daemon);
+    const picked = direct ? await pickPath(probe(direct, undefined, kind, weight, limit, daemon), serve, DIRECT_GRACE_MS) : { path: "serve" as const, value: await serve };
     host.dial = picked.path === "direct" && direct ? direct : undefined;
     host.status = { kind: "online", sessionCount: picked.value };
     host.answered = true;
@@ -533,7 +534,7 @@ function stopWatching(host: Host): void {
  * Attaches the host if it was the one picked. */
 async function recheckHost(host: Host): Promise<boolean> {
   try {
-    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit)) };
+    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit), (id) => (host.daemonId = id)) };
   } catch {
     return false;
   }
@@ -1900,7 +1901,7 @@ export async function refreshCounts(): Promise<void> {
     await Promise.all(
       others.map(async (host) => {
         try {
-          const count = await probe(host.dial ?? host.address);
+          const count = await probe(host.dial ?? host.address, undefined, undefined, undefined, undefined, (id) => (host.daemonId = id));
           if (host.status.kind === "online" && host.id !== app.attachedHostId) host.status = { kind: "online", sessionCount: count };
         } catch {
           // Gone quiet since it last answered, so the usual check says so.
