@@ -53,9 +53,12 @@ it("says why a ref has no card, and stays tappable when it has an address", asyn
 });
 
 it("asks for an unlock on a locked device", async () => {
-  await open(channel(async () => Promise.reject(Object.assign(new Error("locked"), { reason: "passkey_required" }))), "ABC-1");
+  const resolve = vi.fn(async (): Promise<LinkResult[]> => Promise.reject(Object.assign(new Error("locked"), { reason: "passkey_required" })));
+  await open(channel(resolve), "ABC-1");
   await until(() => rows()[0]?.dataset.state === "locked", "the locked row");
   expect(rows()[0]!.textContent).toContain("Unlock this device");
+  await new Promise((done) => setTimeout(done, 50));
+  expect(resolve, "a refusal is asked once, not in a loop").toHaveBeenCalledTimes(1);
 });
 
 it("shows three rows, and the rest behind a button", async () => {
@@ -72,4 +75,14 @@ it("shows three rows, and the rest behind a button", async () => {
 it("draws nothing on a host with no connector", async () => {
   await open(undefined, "ABC-1");
   expect(document.querySelector(".transcript .links")).toBeNull();
+});
+
+it("gives two spellings of one issue one row, and no link to an address that is not https", async () => {
+  const both: LinkChannel = {
+    patterns: [{ source: "tracker", pattern: "\\bABC-\\d+\\b" }, { source: "tracker", pattern: "https://tracker\\.example/issue/ABC-\\d+" }],
+    resolve: async (refs) => refs.map((ref) => ({ ref, source: "tracker", state: "ok" as const, key: /ABC-\d+/.exec(ref)![0], title: "One issue", url: "javascript:alert(1)" })),
+  };
+  await open(both, `See ${URL} and ABC-1.`);
+  await until(() => rows().length === 1 && rows()[0]!.dataset.state === "ok", "one answered row");
+  expect(rows()[0]!.querySelector("a")).toBeNull();
 });

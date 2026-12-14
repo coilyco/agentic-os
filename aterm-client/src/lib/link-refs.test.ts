@@ -9,6 +9,12 @@ describe("findRefs", () => {
     expect(findRefs(text, PATTERNS)).toEqual(["ABC-2", "ABC-7", "ABC-9", "ABC-11"]);
   });
 
+  it("takes an issue's address whole, not also the ID inside it", () => {
+    const patterns = [...PATTERNS, { source: "tracker", pattern: "https://tracker\\.example/issue/ABC-\\d+" }];
+    const text = "ABC-3 and https://tracker.example/issue/ABC-7 here";
+    expect(findRefs(text, patterns)).toEqual(["ABC-3", "https://tracker.example/issue/ABC-7"]);
+  });
+
   it("leaves a ref in code alone, since it is being quoted", () => {
     expect(findRefs("Run `ABC-1` then:\n\n```\nABC-2\n```", PATTERNS)).toEqual([]);
   });

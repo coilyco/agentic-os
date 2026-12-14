@@ -13,6 +13,8 @@ export interface LinkResult {
   ref: string;
   source: string;
   state: LinkState;
+  /** The canonical ref, so two spellings share a row. None with no `source`. */
+  key?: string;
   url?: string;
   title?: string;
   status?: { name: string; type: string };
@@ -35,6 +37,13 @@ function compiled(patterns: readonly LinkPattern[]): RegExp[] {
       return [];
     }
   });
+}
+
+/** One text's matches in order, less any inside a longer one (an ID in its URL). */
+function matchesIn(text: string, rules: readonly RegExp[]): string[] {
+  const spans = rules.flatMap((rule) => [...text.matchAll(rule)].map((match) => ({ ref: match[0], from: match.index, to: match.index + match[0].length })));
+  const inside = (a: (typeof spans)[number]) => spans.some((b) => b.from <= a.from && b.to >= a.to && b.to - b.from > a.to - a.from);
+  return spans.filter((span) => !inside(span)).sort((a, b) => a.from - b.from).map((span) => span.ref);
 }
 
 /** Each ref once, in the order written. A ref in code is being quoted, so it is left. */
@@ -60,6 +69,6 @@ export function findRefs(markdown: string, patterns: readonly LinkPattern[]): st
     }
   };
   blocks(parseBlocks(markdown));
-  const found = texts.flatMap((text) => rules.flatMap((rule) => [...text.matchAll(rule)].map((match) => match[0])));
+  const found = texts.flatMap((text) => matchesIn(text, rules));
   return [...new Set(found.filter(Boolean))];
 }
