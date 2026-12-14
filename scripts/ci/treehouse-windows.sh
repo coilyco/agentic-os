@@ -43,8 +43,10 @@ build() {
   local out="${1:?usage: build OUT}" version config signed=false
   version=$(version)
   [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ] || signed=true
-  config=$(printf '{"version":"%s","bundle":{"createUpdaterArtifacts":%s}}' "$version" "$signed")
   cd "$repo_root"
+  # A file, because the Windows pnpm shim strips the quotes out of inline JSON.
+  config=build.windows.json
+  printf '{"version":"%s","bundle":{"createUpdaterArtifacts":%s}}' "$version" "$signed" >"aterm-android/$config"
   just aterm-client-install
   VITE_ATERM_APP=1 just aterm-client-build
   just aterm-android-install
