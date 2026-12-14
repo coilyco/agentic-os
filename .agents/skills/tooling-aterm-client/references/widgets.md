@@ -69,6 +69,7 @@ The daemon runs no seat-written command. It reads two sources itself:
 * It is per server. A seat's per-tool permission rules are not applied to the daemon's call.
 * The promise of no writes rests on `readOnlyHint` being honest, so `list` and the daemon log name each server and tool.
 * A server whose headers hold a `${VAR}` fails: the daemon never expands its own environment into one.
+* The `list_widgets` filter is not a boundary. A seat runs as the daemon's user, so it can subscribe to the socket or read `widgets.json`. The scope that holds is what the daemon fetches.
 
 ## Android home screen
 
