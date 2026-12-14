@@ -255,6 +255,64 @@ func TestNativeLaunchFetchesItsRepositoriesWhenThePassIsNotDue(t *testing.T) {
 	}
 }
 
+// COI-1465: the last fetched origin/main is already local, so an unreachable
+// origin must not stop the fast-forward, on a pass day or between passes.
+func TestNativeStartupFastForwardsWhenTheFetchFails(t *testing.T) {
+	cases := []struct {
+		name    string
+		passDue bool
+	}{
+		{"fleet pass", true},
+		{"launch between passes", false},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			repository, remote := createNativeTestRepository(t, root, "owner", "one")
+			runtime := nativeTestRuntime(t, root)
+			t.Setenv(nativeSessionsDirEnv, shortNativeSessionsRoot(t))
+			writeNativeTestPlan(t, runtime.PlanFile, "one")
+			writeNativeTestList(t, runtime.FleetFile, "owner")
+			if !testCase.passDue {
+				if err := writeNativeJSON(nativeStatePath(runtime, "sweep.json"), nativeSweepState{
+					Format: "agentic-os.native-sweep.v1", LastSweep: runtime.Now,
+					Candidates: map[string]nativeCandidate{},
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Cleanup trusts remote refs, so it waits for a fetch that worked.
+			testGit(t, repository, "branch", "landed")
+			behind := testGit(t, repository, "rev-parse", "HEAD")
+			testGit(t, repository, "commit", "--allow-empty", "-m", "landed elsewhere")
+			testGit(t, repository, "push", "--quiet", "origin", "main")
+			want := testGit(t, repository, "rev-parse", "HEAD")
+			testGit(t, repository, "reset", "--quiet", "--hard", behind)
+			testGit(t, repository, "remote", "set-url", "origin", "file://"+remote+".gone")
+			stderr := &bytes.Buffer{}
+			runtime.Stderr = stderr
+
+			launch, err := prepareNativeLaunch(runtime, "codex")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !strings.Contains(stderr.String(), "aos: fetch skipped for owner/one") {
+				t.Fatalf("the failed fetch is not named:\n%s", stderr)
+			}
+			if got := testGit(t, repository, "rev-parse", "HEAD"); got != want {
+				t.Fatalf("canonical main is at %s, want the last fetched %s\n%s", got, want, stderr)
+			}
+			if got := testGit(t, filepath.Join(launch, "owner", "one"), "rev-parse", "HEAD"); got != want {
+				t.Fatalf("session started at %s, want %s", got, want)
+			}
+			if testGit(t, repository, "branch", "--list", "landed") == "" {
+				t.Fatal("a branch was removed on the word of remote refs nothing refreshed")
+			}
+		})
+	}
+}
+
 // A launch that is not a pass day moves a clean canonical main, and leaves every
 // checkout it cannot move safely exactly as it found it.
 func TestNativeLaunchFastForwardSkipsWhatItCannotMoveSafely(t *testing.T) {

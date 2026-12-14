@@ -1324,6 +1324,11 @@ func runNativeWorkspaceSweep(
 		sweepRuntime.Stderr = &reading.notices
 		if _, err := nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--prune", "origin"); err != nil {
 			fmt.Fprintf(&reading.notices, "aos: fetch skipped for %s: %v\n", identity, err)
+			// The last fetched origin/main is local, so it still applies. Cleanup
+			// waits, since it would trust remote refs nothing has pruned.
+			if err := fastForwardNativeCanonical(repository, live); err != nil {
+				fmt.Fprintf(&reading.notices, "aos: fast-forward skipped for %s: %v\n", identity, err)
+			}
 		} else if err := normalizeNativeRepository(sweepRuntime, repository, live); err != nil {
 			fmt.Fprintf(&reading.notices, "aos: normalization skipped for %s: %v\n",
 				repository.Path, err)
@@ -2002,9 +2007,8 @@ func createNativeSession(
 		if !fetched {
 			runtime.Progress.Item("fetch", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
 			_, fetchErrors[index] = nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--quiet", "origin")
-			if fetchErrors[index] == nil {
-				fastForwardErrors[index] = fastForwardNativeCanonical(repository, live)
-			}
+			// After a failed fetch too, since the last fetched origin/main is local.
+			fastForwardErrors[index] = fastForwardNativeCanonical(repository, live)
 		}
 		runtime.Progress.Item("worktree", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
 		_, addErrors[index] = nativeGit(repository.Path,
