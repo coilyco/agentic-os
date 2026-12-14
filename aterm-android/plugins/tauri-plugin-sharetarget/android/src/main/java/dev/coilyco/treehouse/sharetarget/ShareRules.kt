@@ -4,7 +4,7 @@ package dev.coilyco.treehouse.sharetarget
 // The reason strings are the ones models.rs and the page switch on.
 object ShareRules {
     /** Most images one message carries, as in the composer. */
-    const val MAX_ITEMS = 4
+    const val MAX_ITEMS = 10
 
     /** Read cap per item. The page shrinks a still over the host's limit. */
     const val MAX_BYTES = 25_000_000L

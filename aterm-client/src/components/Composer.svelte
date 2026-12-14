@@ -920,8 +920,9 @@ import { flushHeld, later } from "../lib/send-outbox";
   /* A phone gives the seat's text the screen. Four lines is the most this field takes. */
   @media (max-width: 720px) {
     .composer { gap: 8px; padding: 6px 8px; }
-    /* Thumbnails only, so four images cost one row. The label stays for a screen reader. */
-    .chips { gap: 16px; padding-top: 10px; }
+    /* One row that scrolls sideways, so ten images never push the seat off screen. Padding keeps the corner × unclipped. */
+    .chips { flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 10px 10px 4px 4px; scroll-padding-inline: 40px; }
+    .chip { flex: none; }
     .chip { position: relative; padding: 0; border: 0; background: none; }
     .chip img { width: 56px; height: 56px; }
     .chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

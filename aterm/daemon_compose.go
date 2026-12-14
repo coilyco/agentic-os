@@ -18,7 +18,7 @@ import (
 const composeFeature = "compose"
 
 const (
-	// maxComposePaths is the most images one send carries, over the client's own four.
+	// maxComposePaths is the most images one send carries, over the client's own ten.
 	maxComposePaths = 16
 	// composeStep is the gap between a pasted path and the next paste, as the client had it.
 	composeStep = 200 * time.Millisecond

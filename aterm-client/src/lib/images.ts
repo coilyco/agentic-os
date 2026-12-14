@@ -12,7 +12,7 @@ export function pickerAccept(androidApp: boolean): string | undefined {
 }
 
 /** Most images one message carries. A phone link uploads them one after another. */
-export const MAX_IMAGES = 4;
+export const MAX_IMAGES = 10;
 
 /** Set by the frame cap: base64 is 4/3 as long, and over 4 MiB drops the connection. */
 export const IMAGE_UPLOAD_MAX_BYTES = 3_000_000;
@@ -67,7 +67,7 @@ export interface Screened {
 
 /** Sorts files into what the composer takes and the first reason it refused any. */
 // A still image over the limit is taken here and shrunk by `fitImage`. A GIF is refused.
-export function screenImages(files: readonly File[], waiting: number, channel: Pick<ImageChannel, "maxBytes"> | undefined): Screened {
+export function screenImages(files: readonly File[], waiting: number, channel: Pick<ImageChannel, "maxBytes"> | undefined, limit = MAX_IMAGES): Screened {
   if (files.length === 0) return { accepted: [], refusal: null };
   if (!channel) return { accepted: [], refusal: "This host cannot take images, so nothing was added. It needs a newer Treehouse." };
   const accepted: File[] = [];
@@ -77,8 +77,8 @@ export function screenImages(files: readonly File[], waiting: number, channel: P
       refusal ??= `${file.name || "That file"} is not an image the seat can read. PNG, JPEG, GIF and WebP work.`;
     } else if (file.size > channel.maxBytes && file.type === "image/gif") {
       refusal ??= `${file.name || "That GIF"} is ${formatSize(file.size)}, over the ${formatSize(channel.maxBytes)} this host takes, and a GIF cannot be shrunk without losing its motion.`;
-    } else if (waiting + accepted.length >= MAX_IMAGES) {
-      refusal ??= `A message carries ${MAX_IMAGES} images at most. Send these, then add more.`;
+    } else if (waiting + accepted.length >= limit) {
+      refusal ??= `A message carries ${limit} images at most. Send these, then add more.`;
     } else {
       accepted.push(file);
     }

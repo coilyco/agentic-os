@@ -2,9 +2,9 @@
   import { backCloses } from "../lib/back.svelte";
   import { untrack } from "svelte";
   import { app } from "../lib/app.svelte";
-  import { FEEDBACK_TEXT_MAX, canSend, contextLine, feedbackMissing, feedbackRefusal, prepareScreenshots, sendingLine } from "../lib/feedback";
+  import { FEEDBACK_TEXT_MAX, MAX_FEEDBACK_IMAGES, canSend, contextLine, feedbackMissing, feedbackRefusal, prepareScreenshots, sendingLine } from "../lib/feedback";
   import { sheet } from "../lib/feedback.svelte";
-  import { MAX_IMAGES, chipLabel, pastedImages, pickerAccept } from "../lib/images";
+  import { chipLabel, pastedImages, pickerAccept } from "../lib/images";
   import { inAndroidApp } from "../lib/open-external";
 
   let dialog = $state<HTMLDialogElement>();
@@ -131,7 +131,7 @@
         onpaste={pasted}
         aria-describedby="feedback-help"
       ></textarea>
-      <p id="feedback-help" class="help">Add a screenshot of it, up to {MAX_IMAGES}. On a phone, the picker lists your newest screenshots first.</p>
+      <p id="feedback-help" class="help">Add a screenshot of it, up to {MAX_FEEDBACK_IMAGES}. On a phone, the picker lists your newest screenshots first.</p>
       {#if chips.length}
         <ul class="chips" aria-label="Screenshots to send">
           {#each chips as chip, index (chip.id)}
@@ -146,7 +146,7 @@
         </ul>
       {/if}
       <input bind:this={picker} hidden type="file" accept={pickerAccept(inAndroidApp())} multiple onchange={picked} />
-      <button class="button add" type="button" disabled={phase === "sending" || preparing || chips.length >= MAX_IMAGES || !channel} onclick={() => picker?.click()}>Add screenshot</button>
+      <button class="button add" type="button" disabled={phase === "sending" || preparing || chips.length >= MAX_FEEDBACK_IMAGES || !channel} onclick={() => picker?.click()}>Add screenshot</button>
       <div class="status" role="status" aria-live="polite">
         {#if phase === "sending"}{sendingLine(progress.done, progress.total)}{:else if preparing}Getting your screenshot ready.{:else if info}{info}{/if}
       </div>
