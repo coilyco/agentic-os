@@ -201,7 +201,7 @@
     if (app.pageOpen !== null || app.hostedPages.open || document.querySelector("dialog[open], [aria-modal='true']")) return;
     event.preventDefault();
     // A screen card prints "Esc to cancel", so one press keeps that and a draft stays (COI-4419).
-    const carded = choice && !login && !screenMenu && !(ask && !askInPanel) && !(!split && raised);
+    const carded = choice && !login && !screenMenu && !(!split && raised);
     if (carded && choice?.cancellable && app.typing.allowed && !reconnecting()) return answer(CANCEL);
     // With a draft, the first Escape lets go of the composer and keeps the draft.
     if (target instanceof HTMLTextAreaElement && target.closest(".composer") && target.value.trim()) return target.blur();
@@ -427,7 +427,9 @@
   // The sign-in button sets it and the link spends it, so one tap runs the whole hop to the browser.
   let openWhenLinked = $state(false);
   // The composer holds its send, and focus no longer hides the strip: leaving the field would bring it back and move the card under a tap.
-  const dialogOpen = $derived(!!(ask || choice || login || screenMenu));
+  // The seat's own dialog on screen, which blocks it now. A daemon ask does not (COI-5008).
+  const native = $derived(!!(choice || login || screenMenu));
+  const dialogOpen = $derived(!!ask || native);
   // A menu is on the screen, card or not. The composer never types into it (COI-3689).
   let menuUp = $state(false);
   let menuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -588,8 +590,8 @@
   // On a phone a question takes the whole screen until it is minimized (COI-4955).
   const questionMemo = $derived.by(() => {
     if (!phone) return null;
-    if (ask && !askInPanel) return cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []);
-    if (!ask && !login && !screenMenu && choice) return cardMemo(memoKey(screenScope(session.id), choice.options), tickedRows(choice.options));
+    if (ask && !askInPanel && !native) return cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []);
+    if (!login && !screenMenu && choice) return cardMemo(memoKey(screenScope(session.id), choice.options), tickedRows(choice.options));
     return null;
   });
   const sheet = $derived(questionMemo !== null && !questionMemo.collapsed);
@@ -700,7 +702,7 @@
             {#if startingUp && !overdue}
               <div class="starting" role="status"><p>Starting {session.identity}{session.seat ? ` on ${session.seat}` : ""}. Its first screen shows here as soon as {session.seat || "it"} has opened.</p><Vine seed={4110} shape="sprig" growing /></div>
             {/if}
-            {#if ask && !askInPanel}
+            {#if ask && !askInPanel && !native}
               {#key ask.id}
                 <div class="overlay" data-card="daemon" data-glance={glance || !!glancePage} data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
                   {#if glancePage}
@@ -788,8 +790,8 @@
             typing={app.typing}
             refusedAt={app.inputLockedAt[session.id] ?? 0}
             offline={reconnecting()}
-            dialogOpen={dialogOpen || menuUp}
-            enterOnly={!ask && !!choice?.waiting}
+            dialogOpen={native || menuUp}
+            enterOnly={!!choice?.waiting}
             reading={layout.reading}
             draft={app.drafts[session.id] ?? loadDraft(draftKey(app.selectedHostId ?? "", session.id))}
             ondraft={(text) => {

@@ -1,6 +1,7 @@
 // COI-5008: a seat's ask marks what it recommends, carries previews the card opens on its
 // own, says where a multi-question call is, and can leave more than one pending.
 import { afterEach, expect, it } from "vitest";
+import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 import { card, fireEvent, SEATS, sentTo, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
@@ -36,4 +37,22 @@ it.each(["desktop", "phone"] as const)("on a %s: a recommended option, a preview
   await until(() => card()?.textContent?.includes("Merge now?"), "the second card");
   expect(shown().getByRole("button", { name: "Next question // 2 of 2" })).toBeTruthy();
   expect(shown().queryByRole("region", { name: "Preview of Old time" }), "nothing carried over").toBeNull();
+});
+
+// A question never expires, so its seat works on while it waits.
+it.each(["desktop", "phone"] as const)("on a %s: a pending ask holds neither Send nor the seat's own dialog", async (device) => {
+  bed = await startBed({ device });
+  await bed.openSeat(SEATS.imp);
+  ask("one", "Which restart?");
+  await until(card, "the card");
+  const composer = document.querySelector<HTMLTextAreaElement>("#composer-input")!;
+  fireEvent.input(composer, { target: { value: "carry on with the rest" } });
+  const send = () => document.querySelector<HTMLButtonElement>("form.composer button.primary")!;
+  await until(() => !send().disabled, "Send to be open");
+  expect(send().textContent?.trim()).toBe("Send");
+  fireEvent.click(send());
+  await until(() => sentTo(bed, SEATS.imp).includes("carry on with the rest"), "the message to reach the seat");
+
+  bed.mock.setScene(SEATS.imp.id, new ClaudeAsk([ACCENT]));
+  await until(() => document.body.textContent?.includes("Which accent color do you want?") && card()?.textContent?.includes("Teal"), "the screen's own dialog");
 });
