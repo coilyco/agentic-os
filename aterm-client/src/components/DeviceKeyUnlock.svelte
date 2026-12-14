@@ -25,6 +25,9 @@
   let failure = $state("");
 
   const offer = $derived(locked || always ? keyOffer(status, app.typing.deviceKey ?? null, unknown) : null);
+  // The host page keeps the code field when nothing is locked, with nothing to unlock.
+  const canUnlock = $derived(!!offer?.unlock && locked);
+  const summary = $derived(fallback ? "Set up a key with a code instead" : canUnlock ? "No key yet? Set one up with a code" : status?.enrolled && !locked ? `Set this ${words.device}'s key up again with a code` : "Set up a key with a code");
 
   async function refresh(): Promise<void> {
     try {
@@ -63,7 +66,7 @@
     {#if app.resume}
       <p class="steps" role="status">{resumeNotice(app.resume)}</p>
     {/if}
-    {#if offer.unlock && app.resume !== "resuming"}
+    {#if canUnlock && app.resume !== "resuming"}
       <button class="button" class:primary={!fallback} type="button" disabled={busy} onclick={() => run(() => channel!.assert())}>
         {busy ? `Waiting for ${words.waiting}` : `Unlock with ${words.biometric}`}
       </button>
@@ -71,7 +74,7 @@
     {/if}
     {#if offer.enroll}
       <details open={!fallback && offer.enrollOpen}>
-        <summary>{fallback ? "Set up a key with a code instead" : offer.unlock ? "No key yet? Set one up with a code" : "Set up a key with a code"}</summary>
+        <summary>{summary}</summary>
         <p class="steps">Enter a code from <code>treehouse passkey enroll</code> for {hostName}.</p>
         <form class="row" onsubmit={enroll}>
           <EnrollCodeField id="key-code" bind:value={code} disabled={busy} />

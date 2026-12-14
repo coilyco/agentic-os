@@ -4,6 +4,10 @@
 //! strength of the terminal-minted code alone (COI-4187). Shapes: tooling-aterm-client/
 //! references/mac-devicekey.md, pinned by the tests below.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD as B64};
 use p256::ecdsa::{Signature, SigningKey, signature::Signer};
 use p256::elliptic_curve::Generate;
@@ -27,8 +31,22 @@ const SPKI_P256: [u8; 26] = [
   0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
 ];
 
-/// Where the key bytes rest, one entry per label. Reading one never prompts.
+/// How long a keychain password stands as proof for the signature it was typed for.
+const PROVEN_FOR: Duration = Duration::from_secs(60);
+
+/// What a read that may show no dialog found.
+#[derive(Debug, PartialEq)]
+pub enum Quiet {
+  Missing,
+  Held(Vec<u8>),
+  WouldPrompt,
+}
+
+/// Where the key bytes rest, one entry per label. After an app update macOS asks for the
+/// login password before this build may read an older one (COI-4784).
 pub trait Vault: Send + Sync {
+  fn quiet(&self, account: &str) -> Result<Quiet>;
+  /// Reads, and lets macOS show that dialog.
   fn get(&self, account: &str) -> Result<Option<Vec<u8>>>;
   fn put(&self, account: &str, key: &[u8]) -> Result<()>;
   fn delete(&self, account: &str) -> Result<()>;
@@ -40,9 +58,23 @@ pub trait Gate: Send + Sync {
   fn confirm(&self, reason: &str) -> Result<()>;
 }
 
+/// The keys read this run, and a password typed for a signature not yet made.
+#[derive(Default)]
+struct Run {
+  keys: HashMap<String, SigningKey>,
+  proven: Option<(String, Instant)>,
+}
+
+enum Found {
+  Missing,
+  Locked,
+  Key(SigningKey),
+}
+
 pub struct Core {
   vault: Box<dyn Vault>,
   gate: Box<dyn Gate>,
+  run: Mutex<Run>,
 }
 
 fn other(message: impl Into<String>) -> Error {
@@ -78,19 +110,65 @@ fn signature(key: &SigningKey, message: &[u8]) -> String {
   B64.encode(signed.to_der().as_bytes())
 }
 
+fn parse(bytes: &[u8]) -> Result<SigningKey> {
+  SigningKey::from_slice(bytes).map_err(|_| other("the stored key is unreadable, enroll again"))
+}
+
 impl Core {
   pub fn new(vault: Box<dyn Vault>, gate: Box<dyn Gate>) -> Self {
-    Self { vault, gate }
+    Self { vault, gate, run: Mutex::default() }
   }
 
-  fn load(&self, label: &Option<String>) -> Result<Option<SigningKey>> {
-    let Some(bytes) = self.vault.get(account(label))? else { return Ok(None) };
-    SigningKey::from_slice(&bytes).map(Some).map_err(|_| other("the stored key is unreadable, enroll again"))
+  fn run(&self) -> MutexGuard<'_, Run> {
+    self.run.lock().unwrap_or_else(PoisonError::into_inner)
   }
 
-  pub fn status(&self, label: Option<String>) -> Result<Status> {
-    let key = self.load(&label)?;
-    Ok(Status { enrolled: key.is_some(), key_id: key.map(|each| key_id(&spki(&each))), biometric: self.gate.readiness() })
+  /// The key if it can be had with no dialog, held for the rest of the run.
+  fn quietly(&self, account: &str) -> Result<Found> {
+    if let Some(key) = self.run().keys.get(account) {
+      return Ok(Found::Key(key.clone()));
+    }
+    Ok(match self.vault.quiet(account)? {
+      Quiet::Missing => Found::Missing,
+      Quiet::WouldPrompt => Found::Locked,
+      Quiet::Held(bytes) => {
+        let key = parse(&bytes)?;
+        self.run().keys.insert(account.into(), key.clone());
+        Found::Key(key)
+      }
+    })
+  }
+
+  /// Reads through the password dialog, then rewrites the item so it is asked only once
+  /// per build. A failed rewrite costs one more dialog on the next launch.
+  fn ask(&self, account: &str) -> Result<Option<SigningKey>> {
+    let Some(bytes) = self.vault.get(account)? else { return Ok(None) };
+    let key = parse(&bytes)?;
+    let _ = self.vault.put(account, &bytes);
+    self.run().keys.insert(account.into(), key.clone());
+    Ok(Some(key))
+  }
+
+  /// `for_use` says a signature follows, so a locked key is worth a dialog. Without it
+  /// this never shows one, and a locked key reads as enrolled with no id.
+  pub fn status(&self, label: Option<String>, for_use: bool) -> Result<Status> {
+    let account = account(&label);
+    if !for_use {
+      self.run().proven = None;
+    }
+    let (enrolled, key) = match self.quietly(account)? {
+      Found::Missing => (false, None),
+      Found::Key(key) => (true, Some(key)),
+      Found::Locked if for_use => {
+        let key = self.ask(account)?;
+        if key.is_some() {
+          self.run().proven = Some((account.into(), Instant::now()));
+        }
+        (key.is_some(), key)
+      }
+      Found::Locked => (true, None),
+    };
+    Ok(Status { enrolled, key_id: key.map(|each| key_id(&spki(&each))), biometric: self.gate.readiness() })
   }
 
   /// Makes the key, replacing the label's, and signs the challenge under the enroll
@@ -99,6 +177,7 @@ impl Core {
     let challenge = decode_challenge(&challenge)?;
     let key = SigningKey::generate();
     self.vault.put(account(&label), &key.to_bytes())?;
+    self.run().keys.insert(account(&label).into(), key.clone());
     let spki = spki(&key);
     Ok(Enrolled {
       key_id: key_id(&spki),
@@ -109,28 +188,40 @@ impl Core {
     })
   }
 
-  fn sign_under(&self, prefix: &[u8], challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
+  // `password_counts` lets the keychain's own password stand for the prompt, so one click
+  // shows one. An approval never does: its prompt is what names the thing approved.
+  fn sign_under(&self, prefix: &[u8], challenge: String, prompt: Option<String>, label: Option<String>, password_counts: bool) -> Result<Signed> {
     let challenge = decode_challenge(&challenge)?;
     if prompt.as_ref().is_some_and(|each| each.chars().count() > 64) {
       return Err(other("prompt is 64 characters at most"));
     }
+    let account = account(&label);
+    let proven = self.run().proven.take().is_some_and(|(for_account, at)| for_account == account && at.elapsed() < PROVEN_FOR);
+    let (key, asked) = match self.quietly(account)? {
+      Found::Key(key) => (Some(key), false),
+      Found::Locked => (self.ask(account)?, true),
+      Found::Missing => (None, false),
+    };
     // A missing key reads as invalidated: the cure is the same, enroll again.
-    let Some(key) = self.load(&label)? else {
+    let Some(key) = key else {
       return Err(Error::new(Code::Invalidated, "this Mac holds no device key for that host, enroll again"));
     };
-    self.gate.confirm(prompt.as_deref().unwrap_or("Unlock Treehouse"))?;
+    if !(password_counts && (asked || proven)) {
+      self.gate.confirm(prompt.as_deref().unwrap_or("Unlock Treehouse"))?;
+    }
     Ok(Signed { key_id: key_id(&spki(&key)), signature: signature(&key, &message(prefix, &challenge)) })
   }
 
   pub fn sign(&self, challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
-    self.sign_under(ASSERT_PREFIX, challenge, prompt, label)
+    self.sign_under(ASSERT_PREFIX, challenge, prompt, label, true)
   }
 
   pub fn sign_approval(&self, challenge: String, prompt: Option<String>, label: Option<String>) -> Result<Signed> {
-    self.sign_under(APPROVE_PREFIX, challenge, Some(prompt.unwrap_or_else(|| "Approve on Treehouse".into())), label)
+    self.sign_under(APPROVE_PREFIX, challenge, Some(prompt.unwrap_or_else(|| "Approve on Treehouse".into())), label, false)
   }
 
   pub fn forget(&self, label: Option<String>) -> Result<()> {
+    self.run().keys.remove(account(&label));
     self.vault.delete(account(&label))
   }
 }
@@ -139,22 +230,52 @@ impl Core {
 mod tests {
   use super::*;
   use p256::ecdsa::{VerifyingKey, signature::Verifier};
-  use std::collections::HashMap;
+  use std::collections::{HashMap, HashSet};
   use std::sync::{Arc, Mutex};
 
   #[derive(Clone, Default)]
-  struct Memory(Arc<Mutex<HashMap<String, Vec<u8>>>>);
+  struct Memory {
+    items: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    /// Items an earlier build made, which read only through the password dialog.
+    pinned: Arc<Mutex<HashSet<String>>>,
+    /// Password dialogs shown, and whether the next is dismissed.
+    dialogs: Arc<Mutex<(u32, bool)>>,
+  }
+
+  impl Memory {
+    fn update_app(&self) {
+      self.pinned.lock().unwrap().extend(self.items.lock().unwrap().keys().cloned());
+    }
+    fn shown(&self) -> u32 {
+      self.dialogs.lock().unwrap().0
+    }
+  }
 
   impl Vault for Memory {
+    fn quiet(&self, account: &str) -> Result<Quiet> {
+      Ok(match self.items.lock().unwrap().get(account) {
+        None => Quiet::Missing,
+        Some(_) if self.pinned.lock().unwrap().contains(account) => Quiet::WouldPrompt,
+        Some(key) => Quiet::Held(key.clone()),
+      })
+    }
     fn get(&self, account: &str) -> Result<Option<Vec<u8>>> {
-      Ok(self.0.lock().unwrap().get(account).cloned())
+      if self.pinned.lock().unwrap().contains(account) {
+        let mut dialogs = self.dialogs.lock().unwrap();
+        dialogs.0 += 1;
+        if dialogs.1 {
+          return Err(Error::new(Code::Cancelled, "the prompt was dismissed"));
+        }
+      }
+      Ok(self.items.lock().unwrap().get(account).cloned())
     }
     fn put(&self, account: &str, key: &[u8]) -> Result<()> {
-      self.0.lock().unwrap().insert(account.into(), key.to_vec());
+      self.items.lock().unwrap().insert(account.into(), key.to_vec());
+      self.pinned.lock().unwrap().remove(account);
       Ok(())
     }
     fn delete(&self, account: &str) -> Result<()> {
-      self.0.lock().unwrap().remove(account);
+      self.items.lock().unwrap().remove(account);
       Ok(())
     }
   }
@@ -233,10 +354,10 @@ mod tests {
     let one = core.enroll(challenge(), Some("domain:a".into())).unwrap();
     let two = core.enroll(challenge(), Some("domain:b".into())).unwrap();
     assert_ne!(one.key_id, two.key_id);
-    assert_eq!(core.status(Some("domain:a".into())).unwrap().key_id.as_deref(), Some(one.key_id.as_str()));
+    assert_eq!(core.status(Some("domain:a".into()), false).unwrap().key_id.as_deref(), Some(one.key_id.as_str()));
     core.forget(Some("domain:a".into())).unwrap();
-    assert!(!core.status(Some("domain:a".into())).unwrap().enrolled);
-    assert!(core.status(Some("domain:b".into())).unwrap().enrolled);
+    assert!(!core.status(Some("domain:a".into()), false).unwrap().enrolled);
+    assert!(core.status(Some("domain:b".into()), false).unwrap().enrolled);
     // Enrolling again replaces the label's key.
     let again = core.enroll(challenge(), Some("domain:b".into())).unwrap();
     assert_ne!(again.key_id, two.key_id);
@@ -246,10 +367,10 @@ mod tests {
   fn a_missing_key_reads_as_invalidated_and_a_status_never_prompts() {
     let (core, _, finger) = rig();
     assert_eq!(core.sign(challenge(), None, None).unwrap_err().code, Code::Invalidated);
-    let status = core.status(None).unwrap();
+    let status = core.status(None, false).unwrap();
     assert!(!status.enrolled && status.key_id.is_none());
     core.enroll(challenge(), None).unwrap();
-    assert!(core.status(None).unwrap().enrolled);
+    assert!(core.status(None, false).unwrap().enrolled);
     assert_eq!(finger.0.lock().unwrap().0, 0);
   }
 
@@ -269,6 +390,61 @@ mod tests {
   fn an_unreadable_stored_key_is_an_error_not_an_empty_status() {
     let (core, vault, _) = rig();
     vault.put("default", &[1, 2, 3]).unwrap();
-    assert_eq!(core.status(None).unwrap_err().code, Code::Other);
+    assert_eq!(core.status(None, false).unwrap_err().code, Code::Other);
+  }
+
+  /// A key enrolled before an app update, in the app that runs after it.
+  fn updated() -> (Core, Memory, Finger) {
+    let (core, vault, finger) = rig();
+    core.enroll(challenge(), None).unwrap();
+    vault.update_app();
+    let core = Core::new(Box::new(vault.clone()), Box::new(finger.clone()));
+    (core, vault, finger)
+  }
+
+  fn touches(finger: &Finger) -> u32 {
+    finger.0.lock().unwrap().0
+  }
+
+  // COI-4784: one click drew the password, the password, Touch ID and the password.
+  #[test]
+  fn the_first_unlock_after_an_update_shows_one_dialog_and_later_ones_only_touch_id() {
+    let (core, vault, finger) = updated();
+    let drawn = core.status(None, false).unwrap();
+    assert!(drawn.enrolled && drawn.key_id.is_none());
+    assert_eq!(vault.shown(), 0, "drawing the page shows no dialog");
+    // What one click does: read the id, sign, redraw.
+    for click in 1..=2 {
+      let id = core.status(None, true).unwrap().key_id.unwrap();
+      assert_eq!(core.sign(challenge(), None, None).unwrap().key_id, id);
+      assert!(core.status(None, false).unwrap().enrolled);
+      assert_eq!((vault.shown(), touches(&finger)), (1, click - 1));
+    }
+  }
+
+  #[test]
+  fn an_approval_asks_touch_id_even_after_the_password() {
+    let (core, vault, finger) = updated();
+    core.status(None, true).unwrap();
+    core.sign_approval(challenge(), None, None).unwrap();
+    assert_eq!((vault.shown(), touches(&finger)), (1, 1));
+  }
+
+  #[test]
+  fn a_password_typed_for_a_signature_that_never_came_does_not_carry_over() {
+    let (core, _, finger) = updated();
+    core.status(None, true).unwrap();
+    core.status(None, false).unwrap();
+    core.sign(challenge(), None, None).unwrap();
+    assert_eq!(touches(&finger), 1);
+  }
+
+  #[test]
+  fn a_dismissed_password_dialog_signs_nothing_and_says_so() {
+    let (core, vault, finger) = updated();
+    vault.dialogs.lock().unwrap().1 = true;
+    assert_eq!(core.status(None, true).unwrap_err().code, Code::Cancelled);
+    assert_eq!(core.sign(challenge(), None, None).unwrap_err().code, Code::Cancelled);
+    assert_eq!(touches(&finger), 0);
   }
 }

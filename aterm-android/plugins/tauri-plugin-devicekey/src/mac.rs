@@ -1,15 +1,16 @@
 //! The two Mac pieces under [`Core`](crate::core::Core): key bytes in a keychain
 //! password item, and Touch ID or the login password as the prompt.
 
-use std::sync::mpsc;
+use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 
 use block2::RcBlock;
 use objc2::runtime::Bool;
 use objc2_foundation::{NSError, NSString};
 use objc2_local_authentication::{LAContext, LAPolicy};
+use security_framework::item::{ItemClass, ItemSearchOptions};
 use security_framework::os::macos::keychain::SecKeychain;
 
-use crate::core::{Gate, Vault};
+use crate::core::{Gate, Quiet, Vault};
 use crate::error::{Code, Error, Result};
 use crate::models::Biometric;
 
@@ -17,6 +18,17 @@ const SERVICE: &str = "dev.coilyco.treehouse.devicekey";
 const SESSION_SERVICE: &str = "dev.coilyco.treehouse.session";
 pub const SESSION_ACCOUNT: &str = "refresh-token";
 const ITEM_NOT_FOUND: i32 = -25300;
+// With the dialog silenced, a read that would have shown it fails with one of these.
+const WOULD_PROMPT: [i32; 2] = [-25293, -25308];
+// The dialog closed, or denied.
+const PROMPT_REFUSED: [i32; 2] = [-128, -25293];
+
+// Silencing the dialog is process wide, so every keychain call takes a turn.
+static TURN: Mutex<()> = Mutex::new(());
+
+fn turn() -> MutexGuard<'static, ()> {
+  TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 // LAError codes the page switches on. The rest read as `other`.
 const LA_PASSCODE_NOT_SET: isize = -5;
@@ -56,25 +68,51 @@ fn keychain_error(error: security_framework::base::Error) -> Error {
   Error::new(Code::Other, format!("keychain: {error}"))
 }
 
-impl Vault for Keychain {
-  fn get(&self, account: &str) -> Result<Option<Vec<u8>>> {
-    match self.open()?.find_generic_password(self.service, account) {
-      Ok((password, _)) => Ok(Some(password.to_vec())),
-      Err(error) if error.code() == ITEM_NOT_FOUND => Ok(None),
-      Err(error) => Err(keychain_error(error)),
-    }
-  }
-
-  fn put(&self, account: &str, key: &[u8]) -> Result<()> {
-    self.open()?.set_generic_password(self.service, account, key).map_err(keychain_error)
-  }
-
-  fn delete(&self, account: &str) -> Result<()> {
-    match self.open()?.find_generic_password(self.service, account) {
-      Ok((_, item)) => { item.delete(); Ok(()) },
+impl Keychain {
+  // By search, so nothing reads the secret first and no dialog comes up.
+  fn remove(&self, account: &str) -> Result<()> {
+    let chain = self.open()?;
+    match ItemSearchOptions::new().class(ItemClass::generic_password()).service(self.service).account(account).keychains(&[chain]).delete() {
+      Ok(()) => Ok(()),
       Err(error) if error.code() == ITEM_NOT_FOUND => Ok(()),
       Err(error) => Err(keychain_error(error)),
     }
+  }
+}
+
+impl Vault for Keychain {
+  fn quiet(&self, account: &str) -> Result<Quiet> {
+    let _turn = turn();
+    let chain = self.open()?;
+    let _silent = SecKeychain::disable_user_interaction().map_err(keychain_error)?;
+    match chain.find_generic_password(self.service, account) {
+      Ok((password, _)) => Ok(Quiet::Held(password.to_vec())),
+      Err(error) if error.code() == ITEM_NOT_FOUND => Ok(Quiet::Missing),
+      Err(error) if WOULD_PROMPT.contains(&error.code()) => Ok(Quiet::WouldPrompt),
+      Err(error) => Err(keychain_error(error)),
+    }
+  }
+
+  fn get(&self, account: &str) -> Result<Option<Vec<u8>>> {
+    let _turn = turn();
+    match self.open()?.find_generic_password(self.service, account) {
+      Ok((password, _)) => Ok(Some(password.to_vec())),
+      Err(error) if error.code() == ITEM_NOT_FOUND => Ok(None),
+      Err(error) if PROMPT_REFUSED.contains(&error.code()) => Err(Error::new(Code::Cancelled, "the prompt was dismissed")),
+      Err(error) => Err(keychain_error(error)),
+    }
+  }
+
+  // A new item belongs to the build that adds it, so macOS does not ask this one again.
+  fn put(&self, account: &str, key: &[u8]) -> Result<()> {
+    let _turn = turn();
+    self.remove(account)?;
+    self.open()?.add_generic_password(self.service, account, key).map_err(keychain_error)
+  }
+
+  fn delete(&self, account: &str) -> Result<()> {
+    let _turn = turn();
+    self.remove(account)
   }
 }
 
@@ -154,6 +192,27 @@ mod tests {
     vault.delete("default").unwrap();
     assert_eq!(vault.get("default").unwrap(), None);
     assert_eq!(vault.get("domain:x").unwrap(), Some(vec![8u8; 32]));
+    let _ = std::fs::remove_dir_all(dir);
+  }
+
+  // COI-4784: the app is signed with no team id, so macOS pins an item to the build that
+  // made it. Only a keychain under Library/Keychains keeps that pin.
+  #[test]
+  fn an_item_another_build_made_is_noticed_without_a_dialog_and_taken_over() {
+    let dir = std::env::temp_dir().join(format!("devicekey-test-pin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Library/Keychains")).unwrap();
+    let path = dir.join("Library/Keychains/test.keychain-db");
+    let vault = Keychain::at(CreateOptions::new().password("test").create(&path).unwrap());
+    let security = |args: &[&str]| assert!(std::process::Command::new("/usr/bin/security").args(args).arg(&path).output().unwrap().status.success());
+    let me = std::env::current_exe().unwrap();
+    security(&["add-generic-password", "-s", SERVICE, "-a", "default", "-w", "abc", "-T", me.to_str().unwrap()]);
+    security(&["set-generic-password-partition-list", "-S", "cdhash:0000000000000000000000000000000000000000", "-s", SERVICE, "-a", "default", "-k", "test"]);
+
+    assert_eq!(vault.quiet("default").unwrap(), Quiet::WouldPrompt);
+    assert_eq!(vault.quiet("absent").unwrap(), Quiet::Missing);
+    vault.put("default", &[7u8; 32]).unwrap();
+    assert_eq!(vault.quiet("default").unwrap(), Quiet::Held(vec![7u8; 32]));
     let _ = std::fs::remove_dir_all(dir);
   }
 

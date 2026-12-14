@@ -124,9 +124,10 @@ async function call(invoke: Invoke, command: string, args?: Record<string, unkno
   }
 }
 
-// `label` picks which of the phone's keys a call reads or makes (COI-4006).
-export async function keyStatus(invoke: Invoke, label: string): Promise<KeyStatus> {
-  return parseStatus(await call(invoke, "status", { label }));
+// `label` picks which of the phone's keys a call reads or makes (COI-4006). `forUse`: a
+// signature follows, so the Mac may ask its password to read the key (COI-4784).
+export async function keyStatus(invoke: Invoke, label: string, forUse = false): Promise<KeyStatus> {
+  return parseStatus(await call(invoke, "status", { label, ...(forUse ? { read: true } : {}) }));
 }
 
 export async function enrollKey(invoke: Invoke, challenge: string, label: string): Promise<EnrolledKey> {

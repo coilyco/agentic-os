@@ -42,7 +42,7 @@ export const MAC: DeviceWords = {
   waiting: "Touch ID",
   approving: "Waiting for Touch ID.",
   verifies: "Touch ID or your login password",
-  asks: "Your Mac asks for Touch ID or its login password.",
+  asks: "Your Mac asks for Touch ID or its login password. Right after an app update it asks for the password.",
   unlockWith: "Touch ID or your login password",
   lockout: "Too many tries. Wait a moment, or unlock the Mac with its login password, then try again.",
   // The Mac's key is software, so none of these is a fingerprint (COI-4187).
