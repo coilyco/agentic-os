@@ -81,22 +81,27 @@ func (d *daemon) reportBlocked(s *ptySession, now time.Time) {
 	if text == "" {
 		return
 	}
-	told := d.tellBlocked(s, text)
-	if !told {
-		for _, link := range d.mesh.links() {
-			if _, err := link.call(frame{Type: meshBlocked, Body: text}, meshListWait); err == nil {
-				told = true
-				break
-			}
-		}
-	}
-	if !told {
+	if !d.tellADirector(s, text) {
 		d.logf("no director is up to hear that %s is blocked", s.name)
 		return
 	}
 	s.mu.Lock()
 	s.blockedTold = true
 	s.mu.Unlock()
+}
+
+// tellADirector tells a director on this host, else the first linked host that has
+// one. The mesh frame's text is free, so a peer passes any notice on unchanged.
+func (d *daemon) tellADirector(asker *ptySession, text string) bool {
+	if d.tellBlocked(asker, text) {
+		return true
+	}
+	for _, link := range d.mesh.links() {
+		if _, err := link.call(frame{Type: meshBlocked, Body: text}, meshListWait); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // tellBlocked queues the line in this host's director, and reports whether one is up.

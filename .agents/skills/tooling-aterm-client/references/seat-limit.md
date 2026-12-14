@@ -29,3 +29,19 @@ seats of, comma-separated (COI-4764). Unset means any role, and no role ships in
 * **A send with no host skips this one** for a role it does not run. A peer's refusal moves on.
 * **The web client's own host pick does not read the list yet,** so it can pick a host that refuses.
 * **It is a launch filter, not a security boundary.** A seat on the host can edit `daemon.env`.
+
+## Session size mark
+
+A seat whose session root (shadow, temp and scratch) passes the mark is told, and so is a
+director, on a linked host when this one has none (COI-4808). **Nothing is deleted or blocked.**
+
+`ATERM_SESSION_WARN_GB` in the daemon's environment or in `daemon.env`, or `treehouse daemon
+--session-warn-gb`, sets it in GiB. Unset is 5, and 0 never warns. It is the daemon's setting
+because a seat's environment is its launcher's.
+
+* **The measuring** is the [build trim helper's](../../../../docs/native-agent-workspaces.md#live-build-targets),
+  every five minutes: allocated blocks, links not followed, a hardlinked file once.
+* **The warning** names up to three directories that hold the size.
+* **Once per crossing.** It repeats only after the root falls under the mark and passes it again.
+* **Not covered:** a seat outside treehouse, and files a harness keeps outside the session root.
+* **After an upgrade,** the daemon must restart, and only seats launched since then report.

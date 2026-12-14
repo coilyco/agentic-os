@@ -139,11 +139,13 @@ func startNativeBuildGuard(runtime nativeRuntime, id string) {
 	}
 }
 
-// runNativeBuildGuard is that helper. It ends with the process that holds the lease.
+// runNativeBuildGuard is that helper, which also reports the session's size. It ends
+// with the process that holds the lease.
 func runNativeBuildGuard(runtime nativeRuntime, id string) error {
 	path := nativeStatePath(runtime, "leases", id+".json")
 	limits := nativeBuildLimitsFrom(os.Getenv)
 	owner := 0
+	size := nativeSizeWatch{}
 	for {
 		var lease nativeLease
 		if err := readNativeJSON(path, &lease); err != nil {
@@ -160,6 +162,8 @@ func runNativeBuildGuard(runtime nativeRuntime, id string) error {
 		}
 		removed, err := trimNativeBuildDirs(lease.SessionRoot, limits, time.Now())
 		logNativeBuildTrim(runtime, id, removed, err)
+		// After the trim, so the reading is what stays.
+		size.report(runtime, id, lease.SessionRoot)
 		time.Sleep(nativeBuildGuardEvery)
 	}
 }
