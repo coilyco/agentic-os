@@ -163,6 +163,8 @@ type ptySession struct {
 	parked *parkedSend
 	// inbox keeps what enqueue accepted, for a seat that reads over MCP.
 	inbox inbox
+	// composerSends is what the composer had typed lately, guarded by mu.
+	composerSends []typedSend
 	// mailMu orders writes of the mail file. See mail.go.
 	mailMu              sync.Mutex
 	mailFile            string
@@ -1398,7 +1400,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
-	if !next.human {
+	if next.human {
+		s.noteTyped(next, time.Now())
+	} else {
 		next.restamp(time.Now())
 	}
 	s.saveMail()
