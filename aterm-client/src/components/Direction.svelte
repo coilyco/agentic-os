@@ -12,6 +12,9 @@
     {#if party.kind === "human"}
       <svg class="human" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false"><circle cx="12" cy="9.5" r="3.6" fill="currentColor" /><path d="M4.8 20c.5-4 3.4-6 7.2-6s6.7 2 7.2 6z" fill="currentColor" /></svg>
       <span class="name">You</span>
+    {:else if party.kind === "treehouse"}
+      <!-- The daemon's own lines take the app icon and no words (COI-4505). -->
+      <img class="treehouse" src={`${import.meta.env.BASE_URL}icon.svg`} width={size} height={size} alt="Treehouse" />
     {:else}
       <!-- A seat the host no longer lists has no creature, so it takes the plain swatch. -->
       <Creature role={party.known ? party.role : "?"} color={party.known ? colorOf(party.role) : "var(--muted)"} {size} />
@@ -32,6 +35,7 @@
   .end { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .arrow { flex: none; color: var(--muted); }
+  .treehouse { flex: none; border-radius: 22%; }
   /* The person's own icon, framed as a creature is and in the brand colour Kai's messages already carry. */
   .human { flex: none; box-sizing: border-box; padding: 8%; border-radius: 22%; color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, var(--ground)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

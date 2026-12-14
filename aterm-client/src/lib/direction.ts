@@ -1,8 +1,8 @@
 // Who a transcript message is addressed to (COI-4168). Each header draws
 // `sender -> recipient`, and this module decides the two ends.
 
-/** One end of a header: the viewer, or a seat. An unlisted seat keeps its name. */
-export type Party = { kind: "human" } | { kind: "seat"; role: string; name: string; known: boolean };
+/** One end of a header: you, a seat, or the daemon. An unlisted seat keeps its name. */
+export type Party = { kind: "human" } | { kind: "seat"; role: string; name: string; known: boolean } | { kind: "treehouse" };
 
 export const HUMAN: Party = { kind: "human" };
 
@@ -55,5 +55,6 @@ export function resolveSeat(target: string, listed: readonly Listed[]): Party {
   return one ? { kind: "seat", role: one.role, name: one.identity, known: true } : { kind: "seat", role: "", name: target, known: false };
 }
 
-/** The seat a header names from the role and identity the daemon stamped. */
-export const seatParty = (from: { role: string; identity: string }): Party => ({ kind: "seat", role: from.role, name: from.identity, known: true });
+/** The sender the daemon stamped. Its own lines read `aterm daemon` (COI-4505). */
+export const seatParty = (from: { role: string; identity: string }): Party =>
+  from.role === "aterm" && from.identity === "daemon" ? { kind: "treehouse" } : { kind: "seat", role: from.role, name: from.identity, known: true };
