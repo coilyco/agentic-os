@@ -6,12 +6,11 @@
   import { backCloses } from "../lib/back.svelte";
   import BrowserPane from "./BrowserPane.svelte";
   import MediaViewer from "./MediaViewer.svelte";
-  import MessagesPanel from "./MessagesPanel.svelte";
   import TerminalPane from "./TerminalPane.svelte";
   import ViewsPanel from "./ViewsPanel.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { app, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
-  import type { PeerMessage, Session } from "../lib/protocol";
+  import type { Session } from "../lib/protocol";
   import { escapeAnswered, escapeHides } from "../lib/sheet";
   import { focusSidebarButton } from "../lib/seat-sidebar.svelte";
   import type { SideTab } from "../lib/side-tab";
@@ -19,15 +18,11 @@
 
   let {
     session,
-    messages,
-    selfRole,
-    colorOf,
     accent,
-    tab = $bindable("messages"),
+    tab = $bindable("views"),
     open = $bindable(false),
     onpick,
     onclose,
-    focusMessage = null,
     focusFile = null,
     focusPage = null,
     onpopout,
@@ -36,9 +31,6 @@
     actions,
   }: {
     session: Session;
-    messages: PeerMessage[];
-    selfRole: string;
-    colorOf: (role: string) => string;
     accent: string;
     tab?: SideTab;
     /** Below the split breakpoint the panel is a bottom sheet, and this is whether it is raised. */
@@ -47,8 +39,6 @@
     onpick?: (tab: SideTab) => void;
     /** Beside the seat, closes the panel. A sheet is put away with `open` instead (COI-3820). */
     onclose?: () => void;
-    /** A message the transcript pointed at. The Messages tab opens it. */
-    focusMessage?: { id: string; n: number } | null;
     /** A file the seat asked to put in front of Kai. The Files tab shows it (COI-3895). */
     focusFile?: { id: string; n: number } | null;
     /** A page the seat asked to bring up. The Views tab docks it (COI-3905). */
@@ -64,7 +54,8 @@
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
-  let narrow = $state(false);
+  // Read at once: a hidden phone sheet must not start the shell its tab would show.
+  let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 1000px)").matches);
   onMount(() => {
     const query = matchMedia("(max-width: 1000px)");
     const read = () => (narrow = query.matches);
@@ -80,6 +71,12 @@
 
   // A phone on its side lays the panel beside the rail rather than under the bar.
   const reading = $derived(layout.reading && narrow);
+
+  // A shell starts when its pane mounts, so it waits for the sheet to be raised once (COI-4473).
+  let shown = $state(false);
+  $effect(() => {
+    if (!narrow || open) shown = true;
+  });
 
   // One button picks what the sidebar shows, never a row of tabs (COI-3865, COI-4144).
   let menuOpen = $state(false);
@@ -148,7 +145,6 @@
   });
   const unseenFiles = $derived(unseenMedia(session.id));
   const tabs = $derived([
-    { id: "messages" as const, label: "Messages", badge: messages.length ? String(messages.length) : "" },
     // Only a seat that shared something has Files.
     ...(files.length > 0 || tab === "files" ? [{ id: "files" as const, label: "Files", badge: unseenFiles ? String(unseenFiles) : "" }] : []),
     { id: "views" as const, label: "Views", badge: viewCount ? String(viewCount) : "" },
@@ -165,7 +161,7 @@
   use:backCloses={narrow && open && hide}
   data-open={open}
   data-reading={reading}
-  aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
+  aria-label={`${session.identity}'s ${files.length ? "files, " : ""}views, browser, and terminal`}
   onkeydown={escape}
 >
   {#if question}
@@ -202,9 +198,7 @@
     {/if}
   </div>
   <div id="side-panel" class="content" data-tab={tab} role="region" aria-label={current.label} tabindex="-1">
-    {#if tab === "messages"}
-      <MessagesPanel {messages} {selfRole} {colorOf} focus={focusMessage} />
-    {:else if tab === "files"}
+    {#if tab === "files"}
       {#if app.connection?.media}
         <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} sheet={narrow} onclose={onclosepreview} onseen={() => markMediaSeen(session.id)} {onpopout} />
       {:else}
@@ -214,7 +208,7 @@
       <ViewsPanel {session} focus={focusPage} />
     {:else if tab === "browser"}
       <BrowserPane {session} />
-    {:else}
+    {:else if shown}
       <TerminalPane {session} {accent} />
     {/if}
   </div>

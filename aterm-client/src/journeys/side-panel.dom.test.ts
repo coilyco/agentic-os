@@ -22,7 +22,7 @@ async function open(device: Device = "desktop", options: Parameters<typeof start
 it("opens put away, and one control opens and closes it", async () => {
   await open();
   await pause(300);
-  expect(screen.queryByRole("tabpanel", { name: /Messages|Views|Browser|Terminal/ }), "open before anyone asked").toBeNull();
+  expect(screen.queryByRole("tabpanel", { name: /Views|Browser|Terminal/ }), "open before anyone asked").toBeNull();
   expect(toggle()!.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(toggle()!);
   await until(() => toggle()!.getAttribute("aria-expanded") === "true", "the header button to show it open");
@@ -35,7 +35,7 @@ it("opens put away, and one control opens and closes it", async () => {
 
 it("closes on Escape from the tab strip on a desktop", async () => {
   await open();
-  await openSideTab(bed, "Messages");
+  await openSideTab(bed, "Views");
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   await until(() => !panel(), "Escape to close it");
 });
@@ -69,7 +69,7 @@ it("keeps a panel closed for one seat across a reopen while another seat keeps i
 
 it("raises a sheet on a phone with a visible close, and keeps it put away after a reopen", async () => {
   await open("phone");
-  await openSideTab(bed, "Messages");
+  await openSideTab(bed, "Views");
   await until(() => panel()?.getAttribute("data-open") === "true", "the sheet to rise");
   fireEvent.click(await until(close, "the close"));
   await until(() => panel()?.getAttribute("data-open") === "false", "the sheet to go down");

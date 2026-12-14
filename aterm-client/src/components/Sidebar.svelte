@@ -14,14 +14,13 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, reopenDead, dismissDead, showAllRoles, openByPerson, openSettings, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
   import { stateWithAge } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
-  import { deadDetail } from "../lib/dead-seats";
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
@@ -331,23 +330,6 @@
   {/if}
 {/snippet}
 
-{#snippet deadGroup()}
-  {#if app.deadSeats.length}
-    {@const canReopen = !!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting()}
-    {@const canDismiss = !!app.connection?.dismissSeat && app.connection.canDismiss === true && app.typing.allowed && !reconnecting()}
-    <h2 id="dead-label">Dead <span class="count">{app.deadSeats.length}</span></h2>
-    <ul class="dead" aria-labelledby="dead-label">
-      {#each app.deadSeats as seat (`${seat.name}@${seat.ref}`)}
-        <li>
-          <span class="text"><span class="name">{seat.identity}</span><span class="detail">{deadDetail(app.roles.find((role) => role.slug === seat.role)?.displayName ?? seat.role, seat.endedAt, now)}</span></span>
-          {#if canReopen}<button type="button" class="icon-button" aria-label={`Reopen ${seat.identity}`} use:tip={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}><Icon name="reopen" /></button>{/if}
-          {#if canDismiss}<button type="button" class="icon-button" aria-label={`Close ${seat.identity}, off the Dead list`} use:tip={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "sessions-label")}><Icon name="close" /></button>{/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-{/snippet}
-
 {#snippet startGroup()}
   {#if app.selectedSession}
     <h2 id="start-label" class="fold">
@@ -413,7 +395,6 @@
           <!-- The seat's view, Send feedback and the rest sit in the sidebar this opens (COI-4088). -->
           <SidebarToggle />
         {:else if app.attachedHostId}
-          <!-- Chips only: a dead list here sat off to the side and set the bar's height (COI-4027). -->
           <div class="seats">{@render runningGroup()}{@render failedGroup()}</div>
         {/if}
       </div>
@@ -423,11 +404,10 @@
       <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
-          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{@render deadGroup()}{/if}
+          {#if app.attachedHostId}{@render runningGroup()}{@render failedGroup()}{/if}
           {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
           {@render hostsGroup()}
         {:else}
-          {#if app.attachedHostId && !overviewShown()}{@render deadGroup()}{/if}
           {#if !hostSaid}{@render hostsGroup()}{/if}
           {#if app.attachedHostId || app.knownRoles.length}{@render startGroup()}{/if}
         {/if}
@@ -449,7 +429,6 @@
     {#if app.attachedHostId}
       {@render runningGroup()}
       {@render failedGroup()}
-      {#if !icons}{@render deadGroup()}{/if}
     {/if}
     {#if icons}
       <span class="foot"></span>
@@ -490,11 +469,6 @@
   @media (prefers-reduced-motion: reduce) { .fold-toggle .chevron { transition: none; } }
   .note-actions { display: flex; gap: 8px; margin: 4px 10px 8px; }
   .note-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  .dead { list-style: none; margin: 0 0 8px; padding: 0; }
-  .dead li { display: flex; align-items: center; margin: 0 0 6px; min-height: 52px; padding: 0 4px 0 10px; border: 1px dashed var(--line); border-radius: 8px; }
-  .dead .text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .dead .name { color: var(--text); font: 600 14px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dead .detail { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab:has(.row-vine) { position: relative; }
   .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
   .bar-edge { position: absolute; left: 0; right: 0; bottom: -1px; }
@@ -616,9 +590,6 @@
     .menu[data-flow="page"] [role="tablist"] { flex-direction: row; overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: none; }
     .menu[data-flow="page"] .tab { width: auto; flex: none; }
     .menu[data-flow="page"] .waiting { display: none; }
-    /* With no overview the Dead list is the page's own, under the bar on the cards' gutter. */
-    .menu[data-flow="page"] #dead-label { display: block; margin: 8px var(--gutter) 2px; }
-    .menu[data-flow="page"] .dead li { margin-inline: var(--gutter); }
   }
 
   /* The seat sheet, phone and landscape drawer alike: two-line seats, roles in one sideways row, alerts and hosts folded. */

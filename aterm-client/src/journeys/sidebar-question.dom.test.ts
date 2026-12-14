@@ -73,7 +73,7 @@ it("picks the tab from one menu the keyboard can drive, in a narrow panel beside
   expect(document.querySelectorAll("aside.panel [role=tab]"), "a row of tabs").toHaveLength(0);
   fireEvent.click(switcher()!);
   const menu = await until(() => screen.queryByRole("menu", { name: "Side panel views" }), "the menu");
-  expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(5);
+  expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(4);
   fireEvent.click(within(menu).getByRole("menuitemradio", { name: /Views/ }));
   await until(() => !screen.queryByRole("menu", { name: "Side panel views" }), "the menu to go");
   expect(switcher()!.textContent).toContain("Views");

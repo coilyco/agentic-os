@@ -9,8 +9,7 @@
   import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, dismissDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { deadDetail } from "../lib/dead-seats";
+  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { pageRows } from "../lib/artifact-pages";
   import { ageText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
@@ -31,8 +30,6 @@
   const groups = $derived(view.groups);
   const running = $derived(splitSessions(app.sessions).running.length);
   const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
-  const canReopen = $derived(!!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting());
-  const canDismiss = $derived(!!app.connection?.dismissSeat && app.connection.canDismiss === true && app.typing.allowed && !reconnecting());
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -134,26 +131,6 @@
       </ul>
     </section>
   {/each}
-  {#if app.deadSeats.length}
-    <section class="group" data-group="dead" aria-labelledby="overview-dead">
-      <h2 id="overview-dead">Dead <span class="n">{app.deadSeats.length}</span></h2>
-      <ul class="dead">
-        {#each app.deadSeats as seat (`${seat.name}@${seat.ref}`)}
-          {@const role = app.roles.find((each) => each.slug === seat.role)}
-          <li class="row">
-            <span class="gone">
-              <span class="text">
-                <span class="top"><span class="name">{seat.identity}</span></span>
-                <span class="line"><span class="said">{deadDetail(role?.displayName ?? seat.role, seat.endedAt, now)}</span></span>
-              </span>
-            </span>
-            {#if canReopen}<button type="button" class="icon-button" aria-label={`Reopen ${seat.identity}`} use:tip={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}><Icon name="reopen" /></button>{/if}
-            {#if canDismiss}<button type="button" class="icon-button" aria-label={`Close ${seat.identity}, off the Dead list`} use:tip={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "overview-title")}><Icon name="close" /></button>{/if}
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
   {#if split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
@@ -181,8 +158,6 @@
   .row:has(.open:hover) { border-color: var(--brand); }
   .row > :global(.icon-button) { margin-right: 4px; }
   .open { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
-  .dead .row { border-style: dashed; background: transparent; }
-  .gone { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; padding: 8px 12px; color: var(--text); }
   /* The same faint tint and thin outline a waiting seat gets in the list, so the two read as one thing. */
   .row[data-group="needs"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

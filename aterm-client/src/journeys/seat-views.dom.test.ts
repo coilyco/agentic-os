@@ -3,7 +3,7 @@
 // Where the menu hangs, 44px targets and scroll position are layout, so not here.
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, openSideTab, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -194,13 +194,11 @@ it("reads the page before the first one when the top is reached", async () => {
   expect(bed.mock.transcriptCalls.some((call) => call.before !== undefined), "it asked for the page before").toBe(true);
 });
 
-it("shows a peer message in the Messages panel and in the view", async () => {
+it("shows a peer message in the view", async () => {
   await open();
   await says("The stripe");
   bed.mock.push({ type: "message", message: { id: "m1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "Is the frame fixed?" } });
-  await openSideTab(bed, "Messages");
-  await until(() => screen.queryAllByText("Is the frame fixed?").length > 0, "the message in the panel");
-  expect(view()!.textContent).toContain("Is the frame fixed");
+  await until(() => view()!.textContent!.includes("Is the frame fixed"), "the message in the view");
 });
 
 it("keeps a desktop's screen named Raw unwrapped, with Focus one pick away", async () => {

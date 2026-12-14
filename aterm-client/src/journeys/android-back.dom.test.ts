@@ -75,7 +75,7 @@ async function atTheTop(): Promise<void> {
 
 it("three levels deep, each Back goes up one: the sheet's menu, the sheet, then the seat", async () => {
   await start();
-  await openSideTab(bed, "Messages");
+  await openSideTab(bed, "Views");
   const sheet = document.querySelector<HTMLElement>("aside.panel")!;
   fireEvent.click(sheet.querySelector("#side-switch")!);
   await until(menu, "the views menu");
