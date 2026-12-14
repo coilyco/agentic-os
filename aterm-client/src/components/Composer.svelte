@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Moss from "./Moss.svelte";
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
   import { backCloses } from "../lib/back.svelte";
@@ -684,7 +685,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   ondragleave={dragLeave}
   ondrop={dropped}
 >
-  <SeamVine seed={spotSeed(10)} edge="top" sides="end" reach={7} />
+  <Moss seed={spotSeed(10)} />
   {#if uploading || resizing || imageNote || imageInfo || chips.length}
     <div class="attachments">
       {#if uploading}
@@ -933,4 +934,17 @@ import { flushHeld, later } from "../lib/send-outbox";
   .composer[data-reading="true"] { gap: 8px; padding: 4px max(8px, var(--safe-right)) 4px max(8px, var(--safe-left)); }
   /* Three line heights in all, padding included: 2 to 3 rows on Kai's Pixel, since a scrolled field shows its padding as text (COI-3371). */
   .composer[data-reading="true"] textarea { min-height: 44px; max-height: min(calc(3lh + 2px), 40vh); padding: 9px 12px; font-size: 15px; }
+  /* The strip is moss (COI-4120): the top padding holds its ragged edge, so nothing covers the seat above. */
+  form.composer { z-index: 1; border-top: 0; padding-top: 22px; }
+  @media (max-width: 720px) { form.composer { padding-top: 17px; } }
+  form.composer[data-reading="true"] { padding-top: 14px; }
+  /* A slight green in the field and its buttons, lifted off the moss. */
+  form.composer textarea, form.composer .add-image:not(.listening) { background: color-mix(in srgb, #6f9a34 10%, var(--terminal)); box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
+  /* The brand green is lost on moss, so focus is drawn in the text colour. */
+  form.composer textarea:focus-visible, form.composer .add-image:focus-visible, form.composer > :global(.button:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
+  form.composer > :global(.button) { box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
+  /* See-through would leave the word on the moss. */
+  form.composer > :global(.button:disabled) { opacity: 1; background: var(--surface); border-color: var(--control-line); color: var(--muted); }
+  form.composer button.add-image:disabled { opacity: 1; color: var(--muted); }
+  form.composer .attachments, form.composer .hold { padding: 6px 10px; border-radius: 8px; background: var(--surface); }
 </style>
