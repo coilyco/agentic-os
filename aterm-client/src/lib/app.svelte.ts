@@ -20,6 +20,7 @@ import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe, listSeats } from "./d
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
+import { keptAddress, publishedAddress } from "./page-open";
 import type { MachineKind } from "./machine-kind";
 import { decisions, dismissRows, noteSeatEnded, pageMemory, restoreRow, takeDismissals } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
@@ -69,6 +70,8 @@ const BROKER_PREFIX = "broker:";
 // What a press of "Unlock with your account" still owes, kept across the sign-in hop.
 const THROUGH_KEY = "treehouse.unlock-through.v1";
 const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
+// Where a browser opens this client. A browser build is already at it (COI-4965).
+const CLIENT_ADDRESS = treehouse?.clientUrl ?? (!IN_APP && treehouse?.pagesUrl && typeof location !== "undefined" ? location.origin + location.pathname : null);
 
 /** The coilyco.dev build: no daemon serves the page, so hosts are added by hand. */
 
@@ -1978,6 +1981,20 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
   } finally {
     if (app.hostedPages.opening === page) app.hostedPages.opening = "";
   }
+}
+
+/** A published page's own address, or null where this build knows of none. */
+export function publishedPageAddress(page: string): string | null {
+  return publishedAddress(page, CLIENT_ADDRESS);
+}
+
+/** Where a page the attached machine keeps opens in a browser, or null. */
+export function keptPageAddress(page: string): string | null {
+  const host = app.hosts.find((each) => each.id === app.attachedHostId);
+  if (!host) return null;
+  const daemonId = host.brokered?.daemonId ?? host.daemonId;
+  const onAccount = daemonId !== undefined && app.accounts.status === "signed-in" && brokeredHostOf(daemonId)?.status.kind === "online";
+  return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
 }
 
 export function dismissPageNews(entries: readonly PageEntry[]): void {

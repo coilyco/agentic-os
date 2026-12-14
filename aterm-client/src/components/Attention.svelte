@@ -5,7 +5,7 @@
   import { mayAskNow } from "../lib/native-notify";
   import { pageId } from "../lib/page-link";
   import { closeSeatNotifications } from "../lib/push";
-  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, registerOnSignIn, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
+  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
 
   // A seat that starts waiting makes no sound here, only the glow and list cues (COI-3517).
   // The coordinator's own ping arrives as a notify frame.
@@ -24,10 +24,13 @@
     void syncPush();
   });
 
-  // A page link waits for sign-in (COI-4648).
+  // A page link waits for sign-in (COI-4648), or for the machine that keeps it.
   $effect(() => {
     void app.accounts.status;
-    settlePage();
+    void app.attachedHostId;
+    for (const host of app.hosts) void host.status.kind;
+    if (pageWait.page) void app.artifacts[pageWait.page];
+    untrack(() => settlePage());
   });
 
   // A tapped notification names a seat, and the host may not have listed it yet.

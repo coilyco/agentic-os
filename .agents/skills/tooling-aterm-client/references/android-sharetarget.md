@@ -12,6 +12,8 @@ Android's Share menu lists the app for images (COI-3485). A person opens a scree
 
 **The sheet's upload is shared with the composer** (`share-send.ts`), and it sends the way the composer does (COI-4415): one `compose` frame where the host lists it ([compose.md](compose.md)), else the paste then Enter. The seat's transcript then shows Not confirmed, Held or Not delivered, with Retry.
 
+**The plugin also sends.** `share` hands an address to the system share sheet, for a page's [More menu](page-open.md).
+
 ## Checked and not checked
 
 * **Checked in the test bed** at 320px and 1440px, against the mock daemon with the app's bridge faked: the sheet, the seat choice by keyboard, the host that cannot take images, Discard, and the host receiving the picture's own bytes and the words.

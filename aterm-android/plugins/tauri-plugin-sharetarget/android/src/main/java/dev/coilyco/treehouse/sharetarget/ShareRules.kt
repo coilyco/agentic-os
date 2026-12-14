@@ -33,6 +33,9 @@ object ShareRules {
         return "shared-${index + 1}.$extension"
     }
 
+    /** Only a web address goes out to the share sheet. */
+    fun isWebAddress(url: String): Boolean = url.startsWith("https://") || url.startsWith("http://")
+
     /** Words shared with the picture, or null when there are none. */
     fun sharedText(text: CharSequence?): String? = text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.take(4000)
 }

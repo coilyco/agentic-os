@@ -12,6 +12,7 @@ vi.mock("./app.svelte", () => ({
   app: { hostedPages: { open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "" } },
   closeHostedPage: () => {},
   openHostedPage: () => {},
+  publishedPageAddress: () => null,
 }));
 
 function fake(answers: Array<{ status: number; body?: unknown; text?: string } | Error>) {

@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import PageReply from "./PageReply.svelte";
+  import PageMenu from "./PageMenu.svelte";
   import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
-  import { app, closePage, showHost, unlockAgain } from "../lib/app.svelte";
+  import { app, closePage, keptPageAddress, showHost, unlockAgain } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
@@ -63,12 +64,15 @@
   let dialog = $state<HTMLDivElement>();
   let back = $state<HTMLButtonElement>();
   let failed = $state("");
+  let menuFailed = $state({ message: "", address: "" });
+  const address = $derived(!page || !row ? null : row.hosted ? keptPageAddress(page.id) : row.openable ? page.url : null);
   let returnTo: Element | null = null;
 
   // Focus moves in when it opens. On close it goes to the message box, else back where it came from.
   $effect(() => {
     if (app.pageOpen === null) return;
     failed = "";
+    menuFailed = { message: "", address: "" };
     refusedLocked = false;
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
@@ -122,7 +126,12 @@
         {#if row}<p class="from">{fromText(row)}</p>{/if}
       </div>
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
+      {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
+    {#if menuFailed.message}
+      <p class="warn" role="alert">{menuFailed.message}</p>
+      <p class="address"><code>{menuFailed.address}</code></p>
+    {/if}
 
     {#if !page || !row}
       <p class="note" role="status">The seat closed this page, so there is nothing left to show. Go Back to the list.</p>
