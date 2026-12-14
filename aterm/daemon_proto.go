@@ -46,6 +46,8 @@ type frame struct {
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
+	// discord_channels answers. It points, so an empty list is still sent.
+	Channels *[]discordChannel `json:"channels,omitempty"`
 
 	// spawn
 	Role     string   `json:"role,omitempty"`
