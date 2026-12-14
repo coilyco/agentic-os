@@ -116,9 +116,10 @@ it("on a desktop Cmd-[ goes to Seats and Cmd-] comes back", async () => {
 it("on a phone a raised sheet closes first, and the next Escape goes to Seats", async () => {
   await open("phone");
   await bed.sidebar();
-  await screen.findByRole("button", { name: "Close the side panel" });
+  const sheet = () => document.querySelector("aside.panel")?.getAttribute("data-open");
+  await until(() => sheet() === "true", "the sheet to rise");
   escape();
-  await until(() => !screen.queryByRole("button", { name: "Close the side panel" }), "the sheet to go down");
+  await until(() => sheet() === "false", "the sheet to go down");
   await onSeat();
   escape();
   await toSeats();

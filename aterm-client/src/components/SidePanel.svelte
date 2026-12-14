@@ -9,7 +9,7 @@
   import TerminalPane from "./TerminalPane.svelte";
   import ViewsPanel from "./ViewsPanel.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
-  import { app, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
+  import { app, closeTerminal, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
   import { escapeAnswered, escapeHides } from "../lib/sheet";
   import { focusSidebarButton } from "../lib/seat-sidebar.svelte";
@@ -29,6 +29,8 @@
     onclosepreview,
     question,
     actions,
+    onfind,
+    onmore,
   }: {
     session: Session;
     accent: string;
@@ -51,6 +53,9 @@
     question?: Snippet;
     /** The seat's own Find and More, in the picker's row (COI-4088, COI-4717). */
     actions?: Snippet;
+    /** The same two as items of a phone's view menu, which is all its header holds (COI-4473). */
+    onfind?: () => void;
+    onmore?: () => void;
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
@@ -112,13 +117,25 @@
     void tick().then(() => document.getElementById("side-switch")?.focus());
   }
 
+  /** A phone menu item that acts on something other than which view shows. */
+  function act(run: () => void): void {
+    menuOpen = false;
+    run();
+  }
+
+  // Ending the shell replaces the pane, so focus returns to the menu's button.
+  function endShell(): void {
+    closeTerminal(session.id);
+    void tick().then(() => document.getElementById("side-switch")?.focus());
+  }
+
   function toggleMenu(): void {
     menuOpen = !menuOpen;
     if (menuOpen) void tick().then(() => document.getElementById(`side-item-${tab}`)?.focus());
   }
 
   function menuKeys(event: KeyboardEvent): void {
-    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role='menuitemradio']")];
+    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role^='menuitem']")];
     const at = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "Escape") {
       event.preventDefault();
@@ -183,15 +200,21 @@
               {#if each.badge}<span class="badge" data-live={each.badge === "live"}>{each.badge}</span>{/if}
             </button>
           {/each}
+          {#if narrow}
+            <div class="rule" role="separator"></div>
+            <button type="button" role="menuitem" tabindex="-1" onclick={() => act(() => onfind?.())}>Find in output</button>
+            <button type="button" role="menuitem" tabindex="-1" onclick={() => act(() => onmore?.())}>More for {session.identity}</button>
+            {#if tab === "terminal" && shellLive}
+              <button type="button" role="menuitem" tabindex="-1" onclick={() => act(endShell)}>End the shell</button>
+            {/if}
+            <!-- The seat bar's button closes it too, but an alert can cover the bar. -->
+            <button type="button" role="menuitem" tabindex="-1" onclick={() => act(hide)}>Close the sidebar</button>
+          {/if}
         </div>
       {/if}
     </div>
     {#if actions}{@render actions()}{/if}
-    {#if narrow && open}
-      <button type="button" class="hide" aria-label="Close the side panel" title="Close the side panel" aria-controls="side-panel" onclick={hide}>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-      </button>
-    {:else if !narrow && onclose}
+    {#if !narrow && onclose}
       <button type="button" class="hide" aria-label="Close the side panel" title="Close the side panel (Esc)" aria-controls="side-panel" aria-keyshortcuts="Escape" onclick={onclose}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
       </button>
@@ -224,6 +247,7 @@
   .menu { position: absolute; z-index: 8; top: calc(100% + 4px); left: 8px; min-width: 200px; max-width: calc(100% - 16px); padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
   .menu button { min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--text-soft); font: 600 15px var(--font-display); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
   .menu button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .menu .rule { flex: none; height: 1px; margin: 4px 8px; background: var(--line); }
   .menu button[aria-checked="true"] { color: var(--text); box-shadow: inset 3px 0 0 var(--brand); }
   .panel:has(.question) .content { min-height: 160px; }
   .badge { font-family: var(--font-body); font-weight: 600; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--text-soft); }
@@ -249,6 +273,8 @@
     .panel { position: fixed; left: var(--safe-left); right: var(--safe-right); top: var(--sheet-top, 72px); bottom: 0; z-index: 5; padding-bottom: var(--bottom-clear); border-left: none; border-top: 1px solid var(--line); background: var(--ground); }
     .panel[data-open="false"] { display: none; }
     .head { height: 44px; flex: none; }
+    /* The shell's own row only says whose it is and ends it, both in the view menu. A ! line keeps its label. */
+    .content :global(.pane > .bar:not(:has(.bang))) { display: none; }
     /* A phone on its side: the panel covers the seat beside the 52px rail (COI-3741). */
     .panel[data-reading="true"] { left: auto; right: 0; top: var(--top-clear); width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; border-left: 1px solid var(--line); }
   }

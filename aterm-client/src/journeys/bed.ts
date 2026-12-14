@@ -259,8 +259,15 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     },
     async seatMenu() {
       const panel = await bed.sidebar();
-      const more = await until(() => within(panel).queryByRole("button", { name: /^More for / }), "the More button");
-      if (more.getAttribute("aria-expanded") !== "true") click(more);
+      // A desktop has the button in the row, a phone an item of the view menu (COI-4473).
+      if (!within(panel).queryByRole("group", { name: /^More for / })) {
+        const button = within(panel).queryByRole("button", { name: /^More for / });
+        if (button) click(button);
+        else {
+          click(panel.querySelector<HTMLElement>("#side-switch")!);
+          click(await until(() => within(panel).queryByRole("menuitem", { name: /^More for / }), "the menu's More item"));
+        }
+      }
       return until(() => within(panel).queryByRole("group", { name: /^More for / }), "the seat's menu");
     },
     async closeSidebar() {

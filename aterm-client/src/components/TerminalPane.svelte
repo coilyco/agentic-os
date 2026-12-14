@@ -153,6 +153,8 @@
   .staged code { font-size: 13px; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
   .staged .why { margin: 0; font-size: 13px; color: var(--text-soft); }
   .hint { margin: 0; padding: 4px 12px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--line); }
+  /* A touch screen has no Ctrl to press. */
+  @media (pointer: coarse) { .hint { display: none; } }
   button { min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--brand); background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 14px; }
   button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .quiet { border-color: var(--line); color: var(--text-soft); }

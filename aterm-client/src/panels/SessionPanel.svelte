@@ -178,6 +178,8 @@
   let seatTerminal = $state<{ openFind: () => void; wrap: (next: boolean) => void; looked: () => void }>();
   let seatTranscript = $state<{ openSearch: () => void }>();
   // While the transcript shows, Find searches all of it (COI-3797). The screen's find covers the raw views.
+  // The row's Find and More, which the phone's view menu reaches through this.
+  let seatSettings = $state<ReturnType<typeof SeatSettings>>();
   const find = () => (seatTranscript && !showRaw && transcripts?.search ? seatTranscript.openSearch() : seatTerminal?.openFind());
   const findChord = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+F" : "Ctrl+Shift+F";
   // Cmd+F from the composer or the card finds in the seat's output, as it does from the terminal.
@@ -585,7 +587,7 @@
 {/snippet}
 
 {#snippet seatActions()}
-  <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
+  <SeatSettings bind:this={seatSettings} {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
 {/snippet}
 
 {#snippet sideQuestion()}
@@ -764,7 +766,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={seatActions} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
+      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={seatActions} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
 </section>
