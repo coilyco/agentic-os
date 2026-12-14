@@ -7,7 +7,7 @@ import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
-import type { Ask, ContextReading, DeadSeat, HostConnection, FeedbackChannel, HostEvent, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
@@ -301,6 +301,12 @@ export class MockHost implements HostConnection {
   }
 
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
+
+  /** Channels, so `#` has something to list. */
+  discordChannels(): Promise<DiscordChannel[]> {
+    const channel = (id: string, name: string, server: string) => ({ id, name, server, url: `https://discord.com/channels/demo/${id}` });
+    return Promise.resolve([channel("1", "eco-news", "Demo Guild"), channel("2", "eco-trade", "Demo Guild"), channel("3", "general", "Demo Guild"), channel("4", "general", "Second Server")]);
+  }
 
   /** Seats on linked hosts, so `@` shows a list that spans machines. */
   linkedSeats(): Promise<LinkedSeat[]> {
