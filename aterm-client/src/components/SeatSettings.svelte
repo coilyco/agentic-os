@@ -17,6 +17,7 @@
   // Find and More, in the sidebar's one top row. Everything else about the seat is inside More (COI-4717).
   // A phone closes through the bottom sheet, with Keep under the thumb (COI-3913).
   // `sheet` is the sidebar over the seat, below the split, which a view pick puts away to show the view.
+  // There the row has no buttons: the view menu calls `find` and `more` (COI-4473).
   let { session, phone, sheet, findChord, onfind, onleave }: { session: Session; phone: boolean; sheet: boolean; findChord: string; onfind: () => void; onleave: () => void } = $props();
   const needsKai = $derived(needsKaiIds().has(session.id));
   const id = $props.id();
@@ -34,7 +35,18 @@
   function hide(refocus = true): void {
     open = false;
     if (app.closing === `view:${session.id}`) app.closing = null;
-    if (refocus) button?.focus();
+    if (refocus) (button ?? document.getElementById("side-switch"))?.focus();
+  }
+
+  export function find(): void {
+    hide(false);
+    onleave();
+    onfind();
+  }
+
+  export function more(): void {
+    open = true;
+    void tick().then(() => root?.querySelector<HTMLElement>(".seat-menu button:not(:disabled)")?.focus());
   }
 
   function picked(): void {
@@ -69,8 +81,10 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="settings" role="group" aria-label={`${session.identity} settings`} bind:this={root} onkeydown={key} onfocusout={left}>
-  <button type="button" class="icon-button" aria-label="Find in output" use:tip={`Find in output (${findChord})`} onclick={() => { hide(false); onleave(); onfind(); }}><Icon name="find" /></button>
-  <button type="button" class="icon-button" bind:this={button} aria-label={`More for ${session.identity}`} aria-expanded={open} aria-controls={open ? `${id}-more` : undefined} use:tip={open ? "" : "More"} onclick={() => (open ? hide() : (open = true))}><Icon name="more" filled /></button>
+  {#if !sheet}
+    <button type="button" class="icon-button" aria-label="Find in output" use:tip={`Find in output (${findChord})`} onclick={find}><Icon name="find" /></button>
+    <button type="button" class="icon-button" bind:this={button} aria-label={`More for ${session.identity}`} aria-expanded={open} aria-controls={open ? `${id}-more` : undefined} use:tip={open ? "" : "More"} onclick={() => (open ? hide() : (open = true))}><Icon name="more" filled /></button>
+  {/if}
   {#if open}
     <div id={`${id}-more`} class="seat-menu" role="group" aria-label={`More for ${session.identity}`} use:backCloses={() => hide()}>
       <ViewChoice labelled onpicked={picked} />

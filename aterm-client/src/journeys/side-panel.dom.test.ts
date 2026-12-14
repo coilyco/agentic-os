@@ -67,11 +67,12 @@ it("keeps a panel closed for one seat across a reopen while another seat keeps i
   expect(panel(), "Imp-Dragonfly's stays closed").toBeNull();
 });
 
-it("raises a sheet on a phone with a visible close, and keeps it put away after a reopen", async () => {
+it("raises a sheet on a phone with a close in its menu, and keeps it put away after a reopen", async () => {
   await open("phone");
   await openSideTab(bed, "Views");
   await until(() => panel()?.getAttribute("data-open") === "true", "the sheet to rise");
-  fireEvent.click(await until(close, "the close"));
+  fireEvent.click(panel()!.querySelector("#side-switch")!);
+  fireEvent.click(await until(() => screen.queryByRole("menuitem", { name: "Close the sidebar" }), "the menu's close"));
   await until(() => panel()?.getAttribute("data-open") === "false", "the sheet to go down");
   await bed.reopenSeat(SEATS.imp);
   await until(panel, "the panel");
@@ -119,16 +120,15 @@ it("offers no Close page on a host without browser-close", async () => {
   expect(closePage()).toBeNull();
 });
 
-// COI-4717: one row holds the picker, Find, More and Close. The rest is under More.
+// COI-4717: a desktop's row holds the picker, Find, More and Close. A phone's holds only
+// the picker, and the rest are items of its menu (COI-4473).
 it.each(["desktop", "phone"] as const)("keeps one row, and Escape closes More before the panel, on a %s", async (device) => {
   await open(device);
   const own = await bed.sidebar();
   const row = () => [...own.querySelector<HTMLElement>(".head")!.querySelectorAll("button")].map((each) => each.id || each.getAttribute("aria-label"));
-  expect(row()).toEqual(["side-switch", "Find in output", `More for ${SEATS.imp.name}`, "Close the side panel"]);
+  expect(row()).toEqual(device === "phone" ? ["side-switch"] : ["side-switch", "Find in output", `More for ${SEATS.imp.name}`, "Close the side panel"]);
   expect(within(own).queryByRole("button", { name: /^View: / }), "View waits under More").toBeNull();
-  const more = within(own).getByRole("button", { name: `More for ${SEATS.imp.name}` });
-  fireEvent.click(more);
-  const menu = await until(() => within(own).queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu");
+  const menu = await bed.seatMenu();
   for (const name of [/^View: /, /Pin to the top/, /Duplicate this seat/, /Send feedback/]) within(menu).getByRole("button", { name });
   expect(menu.textContent).toContain("Context");
   const pin = within(menu).getByRole("button", { name: /Pin to the top/ });
@@ -136,7 +136,18 @@ it.each(["desktop", "phone"] as const)("keeps one row, and Escape closes More be
   fireEvent.keyDown(pin, { key: "Escape" });
   await until(() => !within(own).queryByRole("group", { name: `More for ${SEATS.imp.name}` }), "the menu to go");
   expect(panel(), "the panel stays").toBeTruthy();
-  expect(document.activeElement, "focus goes back to More").toBe(more);
+  const back = device === "phone" ? own.querySelector("#side-switch") : within(own).getByRole("button", { name: `More for ${SEATS.imp.name}` });
+  expect(document.activeElement, "focus goes back to what opened it").toBe(back);
+});
+
+it("ends the shell from a phone's menu", async () => {
+  await open("phone");
+  await openSideTab(bed, "Terminal");
+  await until(() => document.querySelector(".pane .xterm"), "the shell the tab starts");
+  fireEvent.click(panel()!.querySelector("#side-switch")!);
+  fireEvent.click(await until(() => screen.queryByRole("menuitem", { name: "End the shell" }), "the item"));
+  await until(() => screen.queryByRole("button", { name: /^Open (a new )?terminal$/ }), "the offer of another shell");
+  expect(document.activeElement?.id).toBe("side-switch");
 });
 
 it("puts More away on a tap elsewhere in the panel", async () => {

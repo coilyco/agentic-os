@@ -52,7 +52,8 @@ Kai, 2026-11-30: almost everything about a seat's settings goes into the sidebar
 
 Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the seat, only the header's Side panel button closed it.
 
-* **Close** - an X beside the tab button, a 44px target named Close the side panel. It closes the panel, beside the seat or as a sheet, and returns focus to the seat sidebar button, whose `aria-expanded` and tint say which it is.
+* **Close** - beside the seat, an X beside the view button, a 44px target named Close the side panel, which returns focus to the seat sidebar button. A phone's sheet has no X: that button closes it, and so does Close the sidebar in the view menu, since an alert can cover the bar (COI-4473).
+* **A phone's header is the view's name alone** (COI-4473, Kai's pick). The view menu also holds Find in output, More for the seat, End the shell while one is live, and Close the sidebar. The shell's own title row shows only for a `!` line, and the Ctrl hint never shows on a touch screen.
 * **Escape** - closes the panel beside the seat as it puts the sheet away, from the settings, the tabs and the Views and Files tabs. The shell and a driven page keep Escape (`escapeAnswered` in `sheet.ts`).
 * **Kept per seat** - `aterm.side-open.v2` holds each seat's choice, the newest 100. A seat with none falls back to the device-wide `aterm.side-open.v1`. A sheet starts put away on every load, as before.
 * **Close page** - on a host whose welcome lists `browser-close`, the Browser tab's bar offers Close page. It sends `browser_close` with the seat, and the host ends that page and answers `browser_state` `none`, which reads "You closed the page." A page the seat is driving asks first, with focus on Keep it so a second Enter ends nothing. A page this screen holds closes at once. The daemon half is COI-3828 ([browser.md](browser.md)), and the mock's `browserClose` option models it.

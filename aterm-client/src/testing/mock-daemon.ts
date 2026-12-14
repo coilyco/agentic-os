@@ -715,11 +715,13 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           mock.closes.push(target);
           const [name, ref] = target.split("@");
           const seat = live.get(name ?? "");
-          if (!seat || seat.spec.ref !== ref) return void send(socket, { type: "error", id: frame.id, error: `${target} names no live session` });
+          // A shell is closed by its bare name, as the client sends it.
+          if (!seat || (seat.spec.ref !== ref && !shells.has(seat.spec.name))) return void send(socket, { type: "error", id: frame.id, error: `${target} names no live session` });
           if (seat.spec.refuse_close) return void send(socket, { type: "error", id: frame.id, error: seat.spec.refuse_close });
           if (frame.force) mock.forced.push(target);
           else if (seat.spec.unpushed) return void send(socket, { type: "error", id: frame.id, reason: "unpushed_work", error: `${seat.spec.identity} holds commits on no remote.` });
           closed.set(target, seat.spec);
+          shells.delete(seat.spec.name);
           live.delete(seat.spec.name);
           broadcast(sessionsFrame());
           send(socket, { type: "closed", id: frame.id, session: seat.spec.name, code: 0 });
