@@ -393,7 +393,8 @@ import { flushHeld, later } from "../lib/send-outbox";
     if (event.defaultPrevented || !carriesFiles(event)) return;
     event.preventDefault();
     dropping = false;
-    if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+    // A read-only seat hides the box, so a file taken here would wait where nobody sees it.
+    if (!typing.allowed || document.querySelector("dialog[open], [aria-modal='true']")) return;
     void addFiles(Array.from(event.dataTransfer?.files ?? []));
   }
 

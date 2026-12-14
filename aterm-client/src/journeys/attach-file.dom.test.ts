@@ -70,3 +70,13 @@ it("a host without file upload keeps the picture button and refuses a video by n
   pick(picker, clip());
   await until(() => said().includes("screen.mp4 was left out. This host takes PNG, JPEG, GIF and WebP pictures only"), "the refusal in words");
 });
+
+it("a drop on a read-only seat attaches nothing out of sight", async () => {
+  bed = await startBed({ images: true, files: 100_000_000, lock: true });
+  await bed.openSeat(SEATS.imp);
+  await until(() => document.querySelector(".composer.locked"), "the locked box");
+  const drop = fireEvent.drop(document.body, { dataTransfer: { types: ["Files"], files: [new File(["%PDF"], "plan.pdf", { type: "application/pdf" })] } });
+  expect(drop, "the browser must not open the file over the app").toBe(false);
+  expect(bed.mock.fileUploads).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Remove plan.pdf" })).toBeNull();
+});
