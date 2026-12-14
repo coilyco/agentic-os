@@ -647,6 +647,10 @@
   {/key}
 {/snippet}
 
+{#snippet menuRows(done: () => void)}
+  <SeatSettings {session} {phone} inline sheet={!split} onleave={leaveSheet} ondone={done} />
+{/snippet}
+
 {#snippet seatActions()}
   <SeatSettings bind:this={seatSettings} {session} {phone} rail={!phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
 {/snippet}
@@ -818,7 +822,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={phone ? seatActions : undefined} rail={!phone} {slide} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
+      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={phone ? seatActions : undefined} rail={!phone} {slide} onfind={() => seatSettings?.find()} seatRows={phone ? menuRows : undefined} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
   <!-- A phone has no width for a column of buttons: its one button in the seat bar raises the sheet. -->
