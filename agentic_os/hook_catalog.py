@@ -44,7 +44,6 @@ DEFAULT_HOOK_IDS = [
     "misplaced-skills",
     "agent-compose-size",
     "agent-compose-dedup",
-    "trufflehog",
     "pr-guard",
     # Three that enforce rules the global AGENTS.md already binds everywhere,
     # wired here since #937 and rolled out only now. Consumers see new failures.

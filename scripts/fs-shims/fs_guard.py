@@ -94,7 +94,7 @@ def real_tool(tool):
     kept = os.pathsep.join(p for p in rest if os.path.realpath(p) != shim_dir)
     found = shutil.which(tool, path=kept)
     if found is None:
-        # No PATH at all, as trufflehog's children run: try the system locations.
+        # No PATH at all, as some children run: try the system locations.
         found = next((p for d in ("/bin", "/usr/bin", "/usr/local/bin")
                       for p in [os.path.join(d, tool)]
                       if os.access(p, os.X_OK) and os.path.realpath(d) != shim_dir), None)

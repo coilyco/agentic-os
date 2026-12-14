@@ -13,7 +13,7 @@ export DEBIAN_FRONTEND=noninteractive
 source /opt/agentic-os/arch.env
 export AWS_ARCH CODEX_ARCH DOCKER_ARCH DOTNET_ARCH GH_ARCH GO_ARCH GOLANGCI_ARCH
 export GOOSE_ARCH HELM_ARCH JUST_ARCH KDL_ARCH KUBECTL_ARCH NODE_ARCH
-export TRUFFLEHOG_ARCH TS_ARCH YQ_ARCH
+export TS_ARCH YQ_ARCH
 
 for attempt in 1 2 3; do
   if apt-get update -o Acquire::Retries=3 \

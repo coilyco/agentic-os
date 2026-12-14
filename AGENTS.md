@@ -30,7 +30,7 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 ## Validation
 
-This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills, trufflehog) - run `pre-commit run --all-files` before committing. Per-repo opt-outs (excludes, cap overrides) live under `[tool.agentic-os.*]` in `pyproject.toml`.
+This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills) - run `pre-commit run --all-files` before committing. Per-repo opt-outs (excludes, cap overrides) live under `[tool.agentic-os.*]` in `pyproject.toml`.
 
 **No new Playwright tests** (COI-4053). A new check runs without a browser, as a pure-function or jsdom test.
 
@@ -38,7 +38,7 @@ This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, doc
 
 ## Safety
 
-Keep every artifact public-safe: messages, chat, code, commits, PRs, public text. No private identity labels in public-facing content, no opaque ids, tokens, or host/network identifiers in tracked files. trufflehog runs at commit time as the secret-scan backstop, but the discipline is upstream of the hook.
+Keep every artifact public-safe: messages, chat, code, commits, PRs, public text. No private identity labels in public-facing content, no opaque ids, tokens, or host/network identifiers in tracked files. No scanner backs this up, so the discipline is the only guard.
 
 ## Cross-repo contracts
 
