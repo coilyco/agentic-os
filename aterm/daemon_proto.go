@@ -242,7 +242,9 @@ type frame struct {
 	LoginCode  string      `json:"login_code,omitempty"`
 	Logins     []loginView `json:"logins,omitempty"`
 	// ask_choice
-	Ask    *choiceAsk    `json:"ask,omitempty"`
+	Ask *choiceAsk `json:"ask,omitempty"`
+	// Asks is a multi-question call, shown one at a time.
+	Asks   []choiceAsk   `json:"asks,omitempty"`
 	AskID  string        `json:"ask_id,omitempty"`
 	Picks  []int         `json:"picks,omitempty"`
 	Text   string        `json:"text,omitempty"`

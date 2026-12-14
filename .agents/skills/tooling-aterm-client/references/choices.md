@@ -48,6 +48,15 @@ The composer types raw keys, so any select menu on the screen would take its tex
 
 Screen reading is per harness and breaks when a harness redraws its menu differently. Kai chose `ask_choice`: a tool on the daemon's MCP server that any seat can call. The daemon broadcasts an `ask` frame, the client answers with the picked indexes and any typed text, and an `asked` frame closes the card everywhere. An ask outranks a screen menu in the same seat, and because it is a daemon event it can flag a seat you are not viewing. The frame shape in `daemon-host.ts` is the one proposed to eng-platform, and the daemon's version wins.
 
+## A question never expires (COI-5008)
+
+* **The wait.** The asking call blocks for 15 minutes, then returns `waiting` with an `ask_id` and leaves the question up. A harness that cuts the call off leaves it up too.
+* **The late answer.** It is typed into the seat as `[from treehouse answer-<ask_id>]`, on the [seat timers'](seat-timers.md) delivery, so it follows the conversation and lands once. A dismissed question says so the same way.
+* **What ends it.** An answer, a client's `cancel_ask`, the seat's own `withdraw_question` (`treehouse ask --withdraw`), or the seat ending. A reload keeps it.
+* **Restart.** Pending questions are kept in `asks.json` beside the timers and come back under the same ids. A grant ask is the exception: it still times out and ends with its call.
+* **The frame.** An option may carry `preview` and `recommended`. The tools send recommended options first. A multi-question call shows one `ask` at a time with `position` and `total`. A seat can have more than one question up.
+* **The tools.** `ask_choice` and `send_user_question` take 2 to 4 options with a description each, `multiSelect`, and typed answers unless `allow_other` is false.
+
 ## Where a daemon card sits (COI-3865)
 
 * **Beside the seat** (over 1000px), an `ask` card is pinned atop the side panel, above whichever tab is showing, and opens the panel once per question. The terminal is uncovered, so a file the seat focused stays in view in the Files tab under it ([media.md](media.md)). The card grows to the panel's height and scrolls inside it when long, and the tab below keeps 160px. A screen menu, a sign-in card and a harness dialog stay over the terminal, since their keys go to it.
@@ -59,6 +68,6 @@ A worker that needs Kai calls `send_user_question`, shaped like `ask_choice`, in
 
 * **Which director.** The live `prod-director` session other than the asker. With several, the one a client has open, then the one typed into last, then the oldest. With none up, `card_seat` is empty and it behaves as an `ask_choice`.
 * **Busy or closed.** A card is a client frame, so a busy director shows the button at once. If the director ends while the question is pending, the daemon sends the same `ask` again with the next director, or an empty `card_seat`.
-* **The answer.** `answered` goes straight to the asking worker with `card_seat` on it (MCP `shown_on`), and the director gets one `[from aterm daemon]` line quoting it. A cancelled or timed-out question reaches the director the same way.
+* **The answer.** `answered` goes straight to the asking worker with `card_seat` on it (MCP `shown_on`), and the director gets one `[from aterm daemon]` line quoting it. A dismissed or withdrawn question reaches the director the same way.
 * **Not built.** The director cannot edit or add context before Kai sees the question.
 * **The client.** The answer card sits on the asker. The director's pane lists one strip per waiting worker, under the screen, with the question's first two lines and "Go to Beetle-Ox" (`RelayNotice.svelte`, which `no-jump.test.ts` holds to a tap). A strip is no dialog, so the director's composer still sends. The tap opens the seat, unfolds a card folded on a phone, and gives the card the keyboard. Both rows are marked until `asked`: the asker's says "asking you" and the director's "Beetle-Ox asks you". The glow, sound, toast and title point at the asker only, so one question counts once, as the phone push already does. A repeated `ask` with a known id replaces the first, which moves the button. A daemon without feature `ask-relay` never sets the fields, and the tool refuses to run against one.

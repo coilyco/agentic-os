@@ -55,6 +55,18 @@ type seatTimer struct {
 	Conversation string    `json:"conversation,omitempty"`
 	// Alerted is that Kai has been told it is overdue, once per timer.
 	Alerted bool `json:"alerted,omitempty"`
+	// Answer is the ask id on a late answer to a question, which the daemon arms
+	// itself and no listing shows. See daemon_ask_store.go.
+	Answer string `json:"answer,omitempty"`
+}
+
+// seatRef is where something kept for s belongs, across a relaunch and a restart.
+func seatRef(s *ptySession) seatTimer {
+	s.mu.Lock()
+	conversation := s.conversation
+	s.mu.Unlock()
+	return seatTimer{Role: s.role, Identity: s.identity, Seat: s.seat, Session: s.name,
+		Started: s.started, Conversation: conversation}
 }
 
 // timerView is a timer as a listing shows it, the prompt cut to its first line.
@@ -278,7 +290,7 @@ func (d *daemon) attachTimers(views []sessionView) {
 	seats := d.liveSeats()
 	for _, t := range timers {
 		s := timerSeat(t, seats)
-		if s == nil {
+		if s == nil || t.Answer != "" {
 			continue
 		}
 		for i := range views {
@@ -291,6 +303,9 @@ func (d *daemon) attachTimers(views []sessionView) {
 
 // timerMessage is what the seat reads, stamped so it cannot pass for Kai or a peer.
 func timerMessage(t seatTimer, now time.Time) string {
+	if t.Answer != "" {
+		return envelope("treehouse", "answer-"+t.Answer, t.Prompt)
+	}
 	head := fmt.Sprintf("Your own timer, armed %s, due %s.",
 		t.Created.UTC().Format(time.RFC3339), t.Due.UTC().Format(time.RFC3339))
 	if late := now.Sub(t.Due); late > time.Minute {
@@ -326,8 +341,12 @@ func (d *daemon) fireTimers(now time.Time) {
 		if s == nil || d.timers.busy(t.ID, now) {
 			continue
 		}
+		from := "treehouse timer"
+		if t.Answer != "" {
+			from = "treehouse answer"
+		}
 		p := &pendingSend{
-			msg:   peerMessage{ID: t.ID, From: "treehouse timer", Target: s.name, Accepted: now.UTC(), SentAt: t.Due.UTC()},
+			msg:   peerMessage{ID: t.ID, From: from, Target: s.name, Accepted: now.UTC(), SentAt: t.Due.UTC()},
 			text:  timerMessage(t, now),
 			shown: cleanLine(t.Prompt, maxNotifyBody),
 			done:  make(chan struct{}),
@@ -360,8 +379,13 @@ func (d *daemon) alertOverdue(overdue []seatTimer) {
 		ids = append(ids, t.ID)
 		d.logf("%s for %s is overdue, due %s", t.ID, t.Identity, t.Due.UTC().Format(time.RFC3339))
 	}
+	title := "Seat timer overdue"
+	if first.Answer != "" && len(overdue) == 1 {
+		title = "Answer not delivered"
+		body = fmt.Sprintf("Your answer to %s has not reached the seat.", cmp.Or(first.Identity, first.Session))
+	}
 	d.ping(&ptySession{name: first.Session, role: first.Role, identity: first.Identity},
-		"Seat timer overdue", cleanLine(body, maxNotifyBody), "")
+		title, cleanLine(body, maxNotifyBody), "")
 	if err := d.timers.markAlerted(ids); err != nil {
 		d.logf("could not record the overdue alert: %v", err)
 	}
@@ -414,21 +438,15 @@ func (d *daemon) addTimer(cl *client, message frame) error {
 	}
 	held := 0
 	for _, t := range d.timers.snapshot() {
-		if t.follows(s) {
+		if t.follows(s) && t.Answer == "" {
 			held++
 		}
 	}
 	if held >= maxSeatTimers {
 		return withExit(exitUsage, fmt.Errorf("this seat already holds %d timers, so cancel one first", held))
 	}
-	s.mu.Lock()
-	conversation := s.conversation
-	s.mu.Unlock()
-	t := seatTimer{
-		ID: timerIDPrefix + randomID(4), Prompt: message.Body, Due: message.Due.UTC(), Created: now.UTC(),
-		Role: s.role, Identity: s.identity, Seat: s.seat, Session: s.name, Started: s.started,
-		Conversation: conversation,
-	}
+	t := seatRef(s)
+	t.ID, t.Prompt, t.Due, t.Created = timerIDPrefix+randomID(4), message.Body, message.Due.UTC(), now.UTC()
 	if err := d.timers.add(t); err != nil {
 		return fmt.Errorf("the timer was not armed, since it could not be written to disk: %w", err)
 	}
@@ -443,6 +461,9 @@ func (d *daemon) listTimers(cl *client, message frame) error {
 	seats := d.liveSeats()
 	views := []timerView{}
 	for _, t := range d.timers.snapshot() {
+		if t.Answer != "" {
+			continue
+		}
 		session := ""
 		if s := timerSeat(t, seats); s != nil {
 			session = s.name

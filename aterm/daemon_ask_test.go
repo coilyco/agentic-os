@@ -1,8 +1,6 @@
 package main
 
 import (
-	"net"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -102,17 +100,6 @@ func TestAskReplaysToAClientThatSubscribesLate(t *testing.T) {
 	}
 }
 
-func TestAskIsCancelledWhenTheAskerGoesAway(t *testing.T) {
-	_, token := askingSeat(t)
-	client := subscribed(t)
-	asker, _ := startAsk(t, token, colors)
-	id := nextFrame(t, client, "ask").Ask.ID
-	_ = asker.Close()
-	if settled := nextFrame(t, client, "asked"); settled.AskID != id || settled.State != "cancelled" {
-		t.Fatalf("an asker that left should cancel its ask: %+v", settled)
-	}
-}
-
 func TestAnswerIsHeldToWhatTheAskOffered(t *testing.T) {
 	_, token := askingSeat(t)
 	client := subscribed(t)
@@ -131,38 +118,6 @@ func TestAnswerIsHeldToWhatTheAskOffered(t *testing.T) {
 		if reply := nextFrame(t, client, "error"); reply.Code != exitUsage {
 			t.Fatalf("%s should be refused with exit 2: %+v", name, reply)
 		}
-	}
-}
-
-// The timeout is the daemon's own, so this test serves one over pipes
-// rather than changing a value another test's daemon is reading.
-func TestAskTimesOut(t *testing.T) {
-	d := newDaemon(func(string, ...any) {})
-	d.holdDir = testHoldDir(t)
-	d.askTimeout = 300 * time.Millisecond
-	t.Cleanup(d.endAll)
-	pipe := func() *conn {
-		client, server := net.Pipe()
-		go d.serveConn(newConn(server), peerStanding{pids: []int{0}})
-		c := newConn(client)
-		t.Cleanup(func() { _ = c.Close() })
-		if err := c.write(frame{Type: "hello", Format: daemonFormat}); err != nil {
-			t.Fatalf("hello: %v", err)
-		}
-		nextFrame(t, c, "welcome")
-		return c
-	}
-	seat := pipe()
-	if _, err := seat.request(frame{
-		Type: "spawn", Session: "eng-platform-beetle-ox", Role: "eng-platform", Identity: "Beetle-Ox",
-		Argv: []string{"/bin/sh", "-c", "sleep 30"}, Env: os.Environ(), Cwd: "/",
-	}); err != nil {
-		t.Fatalf("spawn: %v", err)
-	}
-	token := d.session("eng-platform-beetle-ox").token
-	reply, err := pipe().request(frame{Type: "ask", Token: token, Ask: &colors})
-	if err != nil || reply.Answer == nil || reply.Answer.State != "timed_out" {
-		t.Fatalf("an unanswered ask should time out: %+v %v", reply.Answer, err)
 	}
 }
 

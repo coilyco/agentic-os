@@ -88,13 +88,16 @@ type daemon struct {
 	composedOrder []string
 	// seen is what each seat last listed, name to ref, and retired when each ended name
 	// left the pool. See daemon_names.go.
-	seen       map[string]map[string]string
-	retired    map[string]time.Time
-	asks       map[string]*pendingAsk
-	grants     *grantStore
-	askTimeout time.Duration
-	clientDir  string
-	clientFS   fs.FS
+	seen    map[string]map[string]string
+	retired map[string]time.Time
+	asks    map[string]*pendingAsk
+	// asksPath is where pending questions are kept, empty for in memory only.
+	asksMu    sync.Mutex
+	asksPath  string
+	grants    *grantStore
+	askWait   time.Duration
+	clientDir string
+	clientFS  fs.FS
 	// socket is the path this daemon listens on, which a seat it spawns is told (COI-3559).
 	socket string
 	// holdDir is where each session's holder keeps its socket. A restarted
@@ -215,7 +218,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		grants:      newGrantStore(),
 		ended:       map[string]endedSession{},
 		claims:      map[string]time.Time{},
-		askTimeout:  defaultAskTimeout,
+		askWait:     defaultAskWait,
 		subscribers: map[*conn]*client{},
 		lastActive:  time.Now(),
 		clientFS:    embeddedClient(),
@@ -417,6 +420,10 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		logf("%d holder(s) could not be adopted, so no seat is marked dead until a restart", n)
 	}
 	d.loadConversations()
+	// After the holders are adopted, since a question is kept only for a live seat.
+	if d.ledgerDir != "" {
+		d.loadAsks(filepath.Join(filepath.Dir(d.ledgerDir), asksFile))
+	}
 	go d.watchTimers(contextDone, timerEvery)
 	d.sweepDead()
 	d.refreshDead()
@@ -669,7 +676,7 @@ type client struct {
 	peerStanding
 	owned    map[string]bool
 	attached map[string]*ptySession
-	asks     []string
+	asks     []*askCall
 	// asserted is a passkey assertion on this connection, which a remote device needs.
 	asserted bool
 	// unlockNonce is the one a brokered channel's unlock token must carry, and
@@ -727,7 +734,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -790,8 +797,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		for _, s := range cl.attached {
 			s.detach(c)
 		}
-		asked := cl.asks
-		d.settleWhere(func(ask choiceAsk) bool { return slices.Contains(asked, ask.ID) }, "the asking call ended")
+		d.hangUp(cl.asks)
 		d.browsers.leave(c)
 		d.feedback.dropOwner(cl)
 		d.mu.Lock()
@@ -1174,8 +1180,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.grantRequest(cl, message)
 	case "grant_check":
 		return d.grantCheck(cl, message)
+	case "withdraw_ask":
+		return d.withdraw(cl, message)
 	case "cancel_ask":
-		if !d.settle(message.AskID, choiceAnswer{State: "cancelled", Reason: "a client dismissed it"}) {
+		if !d.settle(message.AskID, choiceAnswer{State: "cancelled", Reason: dismissedReason}) {
 			return withExit(exitOffRoster, fmt.Errorf("no pending ask %q", message.AskID))
 		}
 		return cl.c.write(frame{Type: "asked", ID: message.ID, AskID: message.AskID, State: "cancelled"})
@@ -1406,7 +1414,10 @@ func (d *daemon) forget(s *ptySession) {
 		}
 	}
 	d.mu.Unlock()
-	d.settleWhere(func(ask choiceAsk) bool { return ask.Session == s.name }, s.name+" ended")
+	// A reload brings the same conversation back, so its questions wait for it.
+	if by != endedByReload {
+		d.settleWhere(func(ask choiceAsk) bool { return ask.Session == s.name }, s.name+" ended")
+	}
 	d.rehomeAsks(s.name)
 	d.browsers.end(s.name)
 	d.dropApps(s.name)
