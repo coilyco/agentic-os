@@ -44,6 +44,9 @@ const (
 // A variable so a test need not wait it out.
 var linkWait = 10 * time.Second
 
+// linkCloseWait is how long a stopping daemon gives a connector to end its session.
+const linkCloseWait = 2 * time.Second
+
 var (
 	linearURLKey  = regexp.MustCompile(`/issue/([A-Za-z][A-Za-z0-9_]*-[0-9]+)(?:[/?#]|$)`)
 	linearBareKey = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*-[0-9]+$`)
@@ -94,6 +97,7 @@ type linkSource struct {
 	pausedUntil time.Time
 	pausedSays  string
 	strikes     int
+	probing     bool // the one call that tests a pause is out
 }
 
 type linkResolver struct {
@@ -102,13 +106,13 @@ type linkResolver struct {
 	logf     func(string, ...any)
 	slots    chan struct{}
 
-	mu            sync.Mutex
-	cache         *linkCache
-	path          string // the snapshot, empty for none
-	saving        *time.Timer
-	saveMu        sync.Mutex
-	reported      time.Time
-	asked, called int
+	mu                     sync.Mutex
+	cache                  *linkCache
+	path                   string // the snapshot, empty for none
+	saving                 *time.Timer
+	saveMu                 sync.Mutex
+	reported               time.Time
+	asked, called, refused int
 }
 
 // linksFile is the flag, else links.json beside daemon.env. The word off gives none.
@@ -260,7 +264,7 @@ func (r *linkResolver) lookup(source *linkSource, key string) (linkResult, chan 
 	entry := r.cache.entry(source.config.Source + " " + key)
 	now := linkNow()
 	paused := now.Before(source.pausedUntil)
-	if entry.flight == nil && !paused && !now.Before(entry.next) {
+	if entry.flight == nil && !paused && !source.probing && !now.Before(entry.next) {
 		entry.flight = make(chan struct{})
 		go r.fetch(source, key, entry, entry.flight)
 	}
@@ -306,12 +310,15 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 	}
 	r.mu.Lock()
 	// A call queued ahead of this one may have been turned away since.
-	paused := linkNow().Before(source.pausedUntil)
-	if !paused {
+	held := linkNow().Before(source.pausedUntil) || source.probing
+	// Paused and not answered since, a source gets one call, not all that are due.
+	probe := !held && source.strikes > 0
+	if !held {
 		r.called++
+		source.probing = probe
 	}
 	r.mu.Unlock()
-	if paused {
+	if held {
 		return
 	}
 	source.throttled.Store(0)
@@ -323,6 +330,22 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if probe {
+		source.probing = false
+		logf := r.logf
+		switch {
+		case miss.unasked:
+		case limited:
+			logf("links: %s probe after a pause: turned away again", source.config.Source)
+		case miss.down || result.State == linkUnavailable:
+			logf("links: %s probe after a pause: failed", source.config.Source)
+		default:
+			logf("links: %s probe after a pause: answered", source.config.Source)
+		}
+	}
+	if limited {
+		r.refused++
+	}
 	switch {
 	case miss.unasked:
 	case limited:
@@ -337,12 +360,21 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 		entry.failures++
 		entry.result, entry.answered = result, linkNow()
 		entry.next = linkNow().Add(backoff(entry.failures))
+		source.answeredAgain()
 		r.dirty()
 	default:
 		entry.result, entry.answered, entry.failures = result, linkNow(), 0
 		entry.next = linkNow().Add(linkFresh)
-		source.strikes = 0
+		source.answeredAgain()
 		r.dirty()
+	}
+}
+
+// answeredAgain forgets a source's strikes, unless a call out beside this one has since
+// paused it. mu is held.
+func (s *linkSource) answeredAgain() {
+	if !linkNow().Before(s.pausedUntil) {
+		s.strikes = 0
 	}
 }
 
@@ -385,7 +417,11 @@ func (s *linkSource) linear(ctx context.Context, key string, logf func(string, .
 		}
 		answer := linearIssue(result, reply, logf)
 		if reply.IsError {
-			return answer, linkMiss{said: replyText(reply)}
+			said := replyText(reply)
+			if answer.State != linkNotFound {
+				logf("links: %s refused %s: %s", s.config.Source, key, linkText(said, 200))
+			}
+			return answer, linkMiss{said: said}
 		}
 		return answer, linkMiss{}
 	}
@@ -489,7 +525,8 @@ func (s *linkSource) drop(up *upstream) {
 	defer s.mu.Unlock()
 	if s.up == up {
 		s.up = nil
-		up.close()
+		// Closing asks the connector to end the session and waits for it, with no limit.
+		go up.close()
 	}
 }
 
@@ -505,9 +542,14 @@ func (r *linkResolver) close() {
 	r.save()
 	for _, source := range r.sources {
 		source.mu.Lock()
-		if source.up != nil {
-			source.up.close()
+		if up := source.up; up != nil {
 			source.up = nil
+			closed := make(chan struct{})
+			go func() { up.close(); close(closed) }()
+			select {
+			case <-closed:
+			case <-time.After(linkCloseWait):
+			}
 		}
 		source.mu.Unlock()
 	}

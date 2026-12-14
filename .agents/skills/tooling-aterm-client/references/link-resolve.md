@@ -28,9 +28,9 @@ Every request to a connector is charged against its limit, so the daemon asks as
 * **One call per issue** - however many clients ask. The 1000 most recently asked issues are held.
 * **Stale while revalidate** - an answer is fresh for 10 minutes. After that it is still given at once, and asked for again behind the reply. Past 24 hours it is not shown.
 * **A failed ref** - waits 30 s, doubling to 15 minutes. A good answer already held stays.
-* **A rate limit, or a connector that will not open** - pauses every call to that source, for the same backoff or its `Retry-After` up to an hour, whichever is longer.
+* **A rate limit, or a connector that will not open** - pauses every call to that source. After a 429 that is its `Retry-After`, **capped at 5 minutes**, since Linear asks for an hour while its budget refills all along (COI-4892). Then **one** call probes, and each further refusal doubles the pause up to 15 minutes. The log names each probe's outcome.
 * **Across a restart** - `links-cache.json` beside the daemon's pins (mode `0600`, it holds titles and assignees) restores answers and any pause. A changed source config drops its entries.
-* **Measuring it** - the daemon log says, at most every 10 minutes, how many refs were asked and how many calls went out.
+* **Measuring it** - the daemon log says, at most every 10 minutes, how many refs were asked, how many calls went out, and how many were turned away for volume.
 
 ## Turning it on
 

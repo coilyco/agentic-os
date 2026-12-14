@@ -89,7 +89,8 @@ func testLinks(t *testing.T, path string) *linkResolver {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(links.close)
+	// A call still out would log through a test that has ended.
+	t.Cleanup(func() { settleLinks(t, links); links.close() })
 	return links
 }
 
@@ -160,11 +161,12 @@ func TestLinkResolveGivesUpOnASilentConnector(t *testing.T) {
 		}
 	}))
 	t.Cleanup(silent.Close)
-	t.Cleanup(func() { close(release) })
 	links, err := loadLinks(linksConfig(t, silent.URL, nil), t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Released first, so the call still out ends before the test does.
+	t.Cleanup(func() { close(release); settleLinks(t, links); links.close() })
 	started := time.Now()
 	got := links.resolve([]string{"ABC-1"})[0]
 	if got.State != linkUnavailable || got.Key != "ABC-1" || got.URL == "" || time.Since(started) > 5*time.Second {
