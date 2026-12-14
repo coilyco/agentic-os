@@ -1,5 +1,5 @@
-// Finds the refs a user's connector can read in a message, and names the frame the daemon
-// is to answer them with (COI-4509, COI-4760). No host provides the channel yet.
+// Finds the refs a user's connector can read in a message, and reads the daemon's
+// `link_resolve` answers for them (COI-4509). references/link-resolve.md.
 import { parseBlocks, type Block, type Inline } from "./markdown";
 
 export interface LinkPattern {
@@ -28,6 +28,30 @@ export interface LinkChannel {
 }
 
 export const LINK_BATCH = 20;
+
+const STATES: readonly unknown[] = ["ok", "not_found", "no_access", "unavailable"];
+
+const record = (raw: unknown): Record<string, unknown> => (raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {});
+
+/** A welcome's `link_patterns`, keeping the entries that name both halves. */
+export function decodePatterns(raw: unknown): LinkPattern[] {
+  return (Array.isArray(raw) ? raw : []).map(record).flatMap(({ source, pattern }) => (typeof source === "string" && typeof pattern === "string" && pattern ? [{ source, pattern }] : []));
+}
+
+/** A `link_resolve` reply's links. A connector's words may be missing or odd. */
+export function decodeLinks(raw: unknown): LinkResult[] {
+  return (Array.isArray(raw) ? raw : []).map(record).flatMap((each) => {
+    if (typeof each.ref !== "string" || !STATES.includes(each.state)) return [];
+    const link: LinkResult = { ref: each.ref, source: typeof each.source === "string" ? each.source : "", state: each.state as LinkState };
+    for (const field of ["key", "url", "title", "assignee"] as const) {
+      const value = each[field];
+      if (typeof value === "string" && value) link[field] = value;
+    }
+    const { name, type } = record(each.status);
+    if (typeof name === "string" && name) link.status = { name, type: typeof type === "string" ? type : "" };
+    return [link];
+  });
+}
 
 function compiled(patterns: readonly LinkPattern[]): RegExp[] {
   return patterns.flatMap(({ pattern }) => {

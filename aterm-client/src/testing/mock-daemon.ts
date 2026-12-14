@@ -131,6 +131,8 @@ export interface Mock {
   seatWrite(page: string, key: string, value: unknown): void;
   /** Every client's unlock lapses, as a brokered one does: it may no longer type. */
   lockAll(): void;
+  /** Every client may type again, as after its key unlocks. */
+  unlockAll(): void;
   /** A seat ends on its own, as an exited agent does, and leaves the roster list. */
   endSession(session: string): void;
   /** Add a seat to the roster list, as a launch does. */
@@ -195,6 +197,8 @@ export interface Mock {
   attachCalls: { session: string; replay: boolean; offset?: number }[];
   /** Every `transcript` request the client sent, in order. */
   transcriptCalls: { session: string; since?: string; before?: string; limit?: number }[];
+  /** The refs of each `link_resolve`, in order. */
+  linkCalls: string[][];
   /** Every `transcript_search` the client sent, in order. */
   searchCalls: { session: string; query: string }[];
   /** A seat shares a file. The mock keeps its bytes and pushes the descriptor. */
@@ -221,9 +225,12 @@ export function loadSessions(): SessionSpec[] {
   return JSON.parse(readFileSync(`${HERE}/fixtures/sessions.json`, "utf8")) as SessionSpec[];
 }
 
+/** A configured connector: its patterns and an answer per ref. */
+export type MockLinks = { patterns: { source: string; pattern: string }[]; answers?: Record<string, object> };
+
 /** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
  * Notify when closed. */
-export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean };
+export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -271,7 +278,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -377,7 +384,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (options.lock) {
             send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.compose ? ["compose"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...(options.images ? ["image-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.links ? { link_patterns: options.links.patterns } : {}) });
             unlocked.add(socket);
           }
           return;
@@ -502,6 +509,13 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           const spec = live.get(String(frame.target))?.spec;
           const reply = spec?.last_reply_text === undefined ? { session: String(frame.target), text: "" } : { session: spec.name, text: spec.last_reply_text, truncated: spec.last_reply_truncated === true, at: new Date(Date.now() - (spec.last_reply_age_seconds ?? 0) * 1000).toISOString() };
           send(socket, { type: "last_reply", id: frame.id, session: reply.session, reply });
+          return;
+        }
+        case "link_resolve": {
+          const refs = frame.refs as string[];
+          mock.linkCalls.push(refs);
+          if (!unlocked.has(socket)) send(socket, { type: "error", id: frame.id, reason: "passkey_required", error: "unlock this device first" });
+          else send(socket, { type: "link_resolve", id: frame.id, links: refs.map((ref) => ({ ref, source: "tracker", state: "unavailable", ...options.links?.answers?.[ref] })) });
           return;
         }
         case "transcript": {
@@ -890,6 +904,10 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       unlocked.clear();
       broadcast({ type: "typing", typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
     },
+    unlockAll() {
+      for (const socket of clients) unlocked.add(socket);
+      broadcast({ type: "typing", typing: { allowed: true } });
+    },
     endSession(session) {
       live.delete(session);
       broadcast(sessionsFrame());
@@ -934,6 +952,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     attachCalls: mock.attachCalls,
     transcriptCalls: mock.transcriptCalls,
     searchCalls: mock.searchCalls,
+    linkCalls: mock.linkCalls,
     setTranscript: (session, items) => void transcripts.set(session, items),
     appendTranscript: (session, items) => void transcripts.set(session, [...(transcripts.get(session) ?? []), ...items]),
     refuseTranscript: (session, reason) => void (reason ? transcriptRefusals.set(session, reason) : transcriptRefusals.delete(session)),

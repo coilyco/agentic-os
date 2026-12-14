@@ -2,7 +2,7 @@
   import { linkAnswer, LINK_STALE_MS, wantLinks, type LinkAnswer } from "../lib/link-cache.svelte";
   import { findRefs, type LinkChannel } from "../lib/link-refs";
 
-  let { source, channel, onopen }: { source: string; channel: LinkChannel; onopen: (href: string) => void } = $props();
+  let { source, channel, unlocked = true, onopen }: { source: string; channel: LinkChannel; unlocked?: boolean; onopen: (href: string) => void } = $props();
 
   // A transcript is full of refs, so a message shows three rows and keeps the rest behind a button.
   const FIRST = 3;
@@ -23,6 +23,7 @@
   // A string, so an answer that redraws the rows does not ask again: a refusal would loop.
   const wanted = $derived(shown.join("\n"));
   $effect(() => {
+    void unlocked; // An unlock asks again at once, not at the next refresh.
     const asking = wanted ? wanted.split("\n") : [];
     const look = () => wantLinks(channel, asking);
     look();

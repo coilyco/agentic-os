@@ -437,7 +437,7 @@
 </script>
 
 {#snippet linked(source: string)}
-  {#if app.connection?.links}<LinkRows {source} channel={app.connection.links} onopen={open} />{/if}
+  {#if app.connection?.links}<LinkRows {source} channel={app.connection.links} unlocked={app.typing.allowed} onopen={open} />{/if}
 {/snippet}
 
 <section class="transcript" class:searchable={!searching && !!channel.search} class:silent={stale} aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
