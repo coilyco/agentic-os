@@ -7,6 +7,7 @@
   import BrowserPane from "./BrowserPane.svelte";
   import MediaViewer from "./MediaViewer.svelte";
   import TerminalPane from "./TerminalPane.svelte";
+  import SeatDocs from "./SeatDocs.svelte";
   import ViewsPanel from "./ViewsPanel.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { app, closeTerminal, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
@@ -182,7 +183,7 @@
     return () => document.removeEventListener("pointerdown", away);
   });
   const unseenFiles = $derived(unseenMedia(session.id));
-  const tabs = $derived(panelTabs({ files: files.length, unseen: unseenFiles, views: viewCount, browserLive, shellLive, current: tab }));
+  const tabs = $derived(panelTabs({ files: files.length, docs: app.connection?.seatFiles !== undefined, unseen: unseenFiles, views: viewCount, browserLive, shellLive, current: tab }));
   const current = $derived(tabs.find((each) => each.id === tab) ?? tabs[0]!);
 </script>
 
@@ -250,6 +251,12 @@
         <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} sheet={narrow} onclose={onclosepreview} onseen={() => markMediaSeen(session.id)} {onpopout} />
       {:else}
         <p class="empty">This host does not share files.</p>
+      {/if}
+    {:else if tab === "docs"}
+      {#if app.connection?.seatFiles}
+        {#key session.id}<SeatDocs channel={app.connection.seatFiles} sessionId={session.id} identity={session.identity} host={app.hosts.find((each) => each.id === app.attachedHostId)?.label ?? "this host"} unlocked={app.typing.allowed} />{/key}
+      {:else}
+        <p class="empty">This host cannot show a seat's files yet.</p>
       {/if}
     {:else if tab === "views"}
       <ViewsPanel {session} focus={focusPage} />

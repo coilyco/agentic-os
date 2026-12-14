@@ -208,6 +208,12 @@ export interface Mock {
   forgetDismissals(): void;
   /** Every `attach` the client sent, with the offset it named, in order. */
   attachCalls: { session: string; replay: boolean; offset?: number }[];
+  /** The checkouts `seat_files` lists for a seat, each file with its text. */
+  setSeatFiles(session: string, repos: MockRepo[]): void;
+  /** The daemon refuses a seat's file frames with this reason, until set to null. */
+  refuseSeatFiles(reason: string | null): void;
+  /** Every `seat_file` the client sent, as `<repo>/<path>`, in order. */
+  seatFileReads: string[];
   /** Every `transcript` request the client sent, in order. */
   transcriptCalls: { session: string; since?: string; before?: string; limit?: number }[];
   /** The address of each `link_preview`, in order. */
@@ -249,7 +255,13 @@ export type MockPreviews = Record<string, object>;
 /** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
  * Notify when closed. */
 type MockDismissal = { page_id: string; at: string; dismissed: boolean };
-export type MockOptions = { dismissals?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
+export interface MockRepo {
+  repo: string;
+  branch?: string;
+  files: Record<string, string>;
+}
+
+export type MockOptions = { dismissals?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -305,6 +317,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return { type: "media", session: file.session, media: { id, name: file.name, mime: file.mime, kind: file.kind, size: file.bytes.length, at: new Date(file.at).toISOString() } };
   };
   const transcripts = new Map<string, unknown[]>();
+  const seatRepos = new Map<string, MockRepo[]>();
+  const seatFileReads: string[] = [];
+  let seatFileRefusal: string | null = null;
   const transcriptRefusals = new Map<string, string>();
   const transcriptHolds = new Map<string, number>();
   // A seat's browser: the agent drives until a screen takes control.
@@ -406,9 +421,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       switch (frame.type) {
         case "hello":
           if (options.lock) {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.compose ? ["compose"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.compose ? ["compose"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.previews ? ["link-preview"] : []), ...(options.images ? ["image-upload"] : []), ...(options.files ? ["file-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.files ? { file_max_bytes: options.files } : {}), ...(options.fileBudget ? { file_budget_bytes: options.fileBudget } : {}), ...(options.links ? { link_patterns: options.links.patterns } : {}) });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.previews ? ["link-preview"] : []), ...(options.images ? ["image-upload"] : []), ...(options.files ? ["file-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.files ? { file_max_bytes: options.files } : {}), ...(options.fileBudget ? { file_budget_bytes: options.fileBudget } : {}), ...(options.links ? { link_patterns: options.links.patterns } : {}) });
             unlocked.add(socket);
           }
           return;
@@ -565,6 +580,27 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           mock.linkCalls.push(refs);
           if (!unlocked.has(socket)) send(socket, { type: "error", id: frame.id, reason: "passkey_required", error: "unlock this device first" });
           else send(socket, { type: "link_resolve", id: frame.id, links: refs.map((ref) => ({ ref, source: "tracker", state: "unavailable", ...options.links?.answers?.[ref] })) });
+          return;
+        }
+        case "seat_files":
+        case "seat_file": {
+          const session = String(frame.session);
+          if (seatFileRefusal) {
+            send(socket, { type: "error", id: frame.id, session, reason: seatFileRefusal, error: `no file: ${seatFileRefusal}` });
+            return;
+          }
+          const repos = seatRepos.get(session) ?? [];
+          const at = "2026-12-14T22:00:00Z";
+          if (frame.type === "seat_files") {
+            const listed = repos.map(({ repo, branch, files }) => ({ repo, branch, files: Object.entries(files).map(([path, text]) => ({ path, size: text.length, updated_at: at })) }));
+            send(socket, { type: "seat_files", id: frame.id, session, ...(listed.length ? { repos: listed } : {}) });
+            return;
+          }
+          const found = repos.find((each) => each.repo === frame.repo);
+          const text = found?.files[String(frame.path)];
+          seatFileReads.push(`${frame.repo}/${frame.path}`);
+          if (!found || text === undefined) send(socket, { type: "error", id: frame.id, session, reason: "no_file", error: "no readable file" });
+          else send(socket, { type: "seat_file", id: frame.id, session, repo: found.repo, branch: found.branch, path: frame.path, text, size: text.length, updated_at: at });
           return;
         }
         case "transcript": {
@@ -1050,6 +1086,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     fileAborts: mock.fileAborts,
     thumbReads: mock.thumbReads,
     attachCalls: mock.attachCalls,
+    setSeatFiles: (session, repos) => void seatRepos.set(session, repos),
+    refuseSeatFiles: (reason) => void (seatFileRefusal = reason),
+    seatFileReads,
     transcriptCalls: mock.transcriptCalls,
     searchCalls: mock.searchCalls,
     previewCalls: mock.previewCalls,

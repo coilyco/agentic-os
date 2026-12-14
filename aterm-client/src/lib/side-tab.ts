@@ -1,7 +1,7 @@
 // Which tab the side panel opens on, by role, and the choice Kai made over it.
 // The role table is the only place a role name decides a tab.
 
-export const SIDE_TABS = ["files", "views", "browser", "terminal"] as const;
+export const SIDE_TABS = ["files", "docs", "views", "browser", "terminal"] as const;
 export type SideTab = (typeof SIDE_TABS)[number];
 
 /** First match wins. An exact slug is a role, a trailing dash is a family of roles. */
@@ -32,10 +32,11 @@ export interface PanelTab {
   badge: string;
 }
 
-/** The views in order, for the rail and a phone's menu. Files needs a shared file. */
-export function panelTabs(seat: { files: number; unseen: number; views: number; browserLive: boolean; shellLive: boolean; current: SideTab }): PanelTab[] {
+/** The views in order. Files needs a shared file, Docs a host that reads them. */
+export function panelTabs(seat: { files: number; docs?: boolean; unseen: number; views: number; browserLive: boolean; shellLive: boolean; current: SideTab }): PanelTab[] {
   return [
     ...(seat.files > 0 || seat.current === "files" ? [{ id: "files" as const, label: "Files", badge: seat.unseen ? String(seat.unseen) : "" }] : []),
+    ...(seat.docs || seat.current === "docs" ? [{ id: "docs" as const, label: "Docs", badge: "" }] : []),
     { id: "views", label: "Views", badge: seat.views ? String(seat.views) : "" },
     { id: "browser", label: "Browser", badge: seat.browserLive ? "live" : "" },
     { id: "terminal", label: "Terminal", badge: seat.shellLive ? "live" : "" },
