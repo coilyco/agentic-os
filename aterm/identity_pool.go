@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // identityEnv is the variable agent-compose reads to name a launch or a card.
@@ -43,9 +44,9 @@ var shuffleAdjectives = func(words []string) {
 	rand.Shuffle(len(words), func(i, j int) { words[i], words[j] = words[j], words[i] })
 }
 
-// chooseIdentity picks a new seat's name, "" keeping the base name and slot suffix. A
-// requested name must be allowed, a preferred one free, a drawn one not held (COI-4105).
-func chooseIdentity(pool identityPool, role, requested, preferred string, claim func(string, bool) string, held func(string) bool) (string, error) {
+// chooseIdentity picks a new seat's name, "" for the base name and slot suffix. A draw
+// skips held names, or takes the oldest held once all are (COI-4105, COI-4736).
+func chooseIdentity(pool identityPool, role, requested, preferred string, claim func(string, bool) string, held func(string) (time.Time, bool)) (string, error) {
 	free := func(name string) bool {
 		base := sessionName(name, role, "")
 		return claim == nil || claim(base, true) == base
@@ -71,33 +72,49 @@ func chooseIdentity(pool identityPool, role, requested, preferred string, claim 
 	}
 	drawn := slices.Clone(pool.Adjectives)
 	shuffleAdjectives(drawn)
+	oldest, oldestRan := "", time.Time{}
 	for _, adjective := range drawn {
 		name := adjective + " " + pool.Base
-		if held != nil && held(sessionName(name, role, "")) {
+		if !free(name) {
 			continue
 		}
-		if free(name) {
+		if held == nil {
 			return name, nil
 		}
+		ran, taken := held(sessionName(name, role, ""))
+		if !taken {
+			return name, nil
+		}
+		if oldest == "" || ran.Before(oldestRan) {
+			oldest, oldestRan = name, ran
+		}
 	}
-	return "", nil
+	return oldest, nil
 }
 
-// resumableHeld reports a session name that a record which can still be resumed answers
-// to. It reads the ledger once, on the first name asked about.
-func resumableHeld(read func() []ledgerEntry) func(string) bool {
+// resumableHeld reports when a record which can still be resumed last ran under a
+// session name, if one does. It reads the ledger once, on the first name asked about.
+func resumableHeld(read func() []ledgerEntry) func(string) (time.Time, bool) {
 	entries := sync.OnceValue(read)
-	return func(session string) bool {
+	return func(session string) (time.Time, bool) {
 		all := entries()
+		last, taken := time.Time{}, false
 		for _, entry := range all {
 			if entry.Name != session {
 				continue
 			}
-			if _, err := resumeHarnessArgs(entry, all); err == nil {
-				return true
+			if _, err := resumeHarnessArgs(entry, all); err != nil {
+				continue
+			}
+			ran := entry.Started
+			if entry.Ended != nil && entry.Ended.After(ran) {
+				ran = *entry.Ended
+			}
+			if !taken || ran.After(last) {
+				last, taken = ran, true
 			}
 		}
-		return false
+		return last, taken
 	}
 }
 
