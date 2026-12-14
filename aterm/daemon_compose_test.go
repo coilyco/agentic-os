@@ -11,7 +11,7 @@ import (
 func composeSeat(t *testing.T, name string) *testClient {
 	t.Helper()
 	seat := dialTest(t)
-	seat.spawn(name, "scientist", "Evie", `printf 'READY\033[?2004h\n'; stty raw -echo; od -An -c`)
+	seat.spawn(name, "scientist", "Evie", `printf 'READY\033[?2004h\n'; stty raw -echo; `+odRows("-An -c"))
 	seat.until("READY")
 	return seat
 }
