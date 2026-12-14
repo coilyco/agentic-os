@@ -72,7 +72,7 @@ An `error` frame with a `reason`, and the client falls back to the screen on any
 
 ## Refs
 
-`link_resolve` turns a ref in a reply into its live title and status. [link-resolve.md](link-resolve.md) (COI-4760).
+`link_resolve` turns a ref in a reply into its live title and status. [link-resolve.md](link-resolve.md) (COI-4760). A web address you sent gets a card from `link_preview`, specified in [link-preview.md](link-preview.md) (COI-4809).
 
 ## Changing it
 

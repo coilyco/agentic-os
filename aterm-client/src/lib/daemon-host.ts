@@ -14,6 +14,7 @@ import type { ToolResult, View, ViewCsp } from "./mcp-apps";
 import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { ImageReadRefused, sniffType } from "./sent-images";
+import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
 import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
@@ -206,6 +207,8 @@ export function toAsk(view: AskView): Ask {
 
 interface Frame {
   type: string;
+  /** The reply to `link_preview` (COI-4809), decoded before use. */
+  preview?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
   /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
@@ -932,6 +935,12 @@ export class DaemonHost implements HostConnection {
     return (await this.exchange({ type: "discord_channels" })).channels ?? [];
   }
 
+  private readonly previewChannel: PreviewChannel = { read: async (url) => decodePreview(url, (await this.exchange({ type: "link_preview", url })).preview) };
+
+  get previews(): PreviewChannel | undefined {
+    return this.features.has("link-preview") ? this.previewChannel : undefined;
+  }
+
   private linksFrom(frame: Frame): LinkChannel | undefined {
     const patterns = decodePatterns(frame.link_patterns);
     if (!this.features.has("link-resolve") || !patterns.length) return undefined;
@@ -1654,6 +1663,7 @@ export class DaemonHost implements HostConnection {
       case "approvals":
       case "link_resolve":
       case "discord_channels":
+      case "link_preview":
       case "approval_options":
       case "approval_settled":
       case "passkey_asserted":

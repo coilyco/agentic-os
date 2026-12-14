@@ -1,5 +1,6 @@
 // The client's view of a host. `DaemonHost` maps aterm.daemon.v1 onto it,
 // and `MockHost` scripts it for `just dev`. Why: the architecture reference.
+import type { PreviewChannel } from "./link-preview";
 import type { UsageLimit } from "./usage-limit";
 import type { SeatSearchResult, TranscriptReply, TranscriptSearchReply } from "./transcript";
 import type { MediaItem } from "./media";
@@ -470,6 +471,8 @@ export interface HostConnection {
   readonly views?: ViewChannel;
   /** Only a daemon with a connector configured has one (COI-4760). */
   readonly links?: LinkChannel;
+  /** Only a daemon that reads web pages for you has one (COI-4809). */
+  readonly previews?: PreviewChannel;
   readonly browser?: BrowserChannel;
   readonly terminals?: TerminalChannel;
   readonly images?: ImageChannel;
