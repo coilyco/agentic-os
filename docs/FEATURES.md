@@ -39,7 +39,7 @@ Major shipped capabilities, not files.
   reports how far that checkout trails upstream, and `--handoff` prints the
   line to run outside a session shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
-  `git`, filesystem, role-gated `ssh` and transcript-secret guards on seats.
+  `git`, filesystem, secret and role-gated `ssh`/`kubectl` guards on seats.
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.

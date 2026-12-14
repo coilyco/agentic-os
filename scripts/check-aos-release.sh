@@ -141,6 +141,7 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ { print }' \
     tar -tzf "$bundle" | grep -Fx './share/aos/repositories/substrate-repos.txt' >/dev/null
     tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/git_guard.py' >/dev/null
     tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/ssh_guard.py' >/dev/null
+    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/kube_guard.py' >/dev/null
 done
 
 python3 -m json.tool "$dist/aos.json" >/dev/null

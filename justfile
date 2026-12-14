@@ -102,7 +102,7 @@ aosguard-build *ARGS:
     @umbra --project-root .umbra/guardfiles --skills-out dist/skills build --out dist/aosguard "$@"
     @uv run python -m agentic_os.generators.generate_aosguard_skills --skills-root dist/skills
 
-# Install the git, rm, find, mv, ssh, scp and sftp guard stubs into a shim directory (an arbitrary path, never the live one unless rolling out by hand). See the tooling-aosguard skill's git-shim and fs-shims references.
+# Install the git, rm, find, mv, ssh, scp, sftp, kubectl and helm guard stubs into a shim directory (an arbitrary path, never the live one unless rolling out by hand). See the tooling-aosguard skill's shim references.
 fs-shims-install DEST:
     @sh scripts/fs-shims/install.sh "{{DEST}}"
 
