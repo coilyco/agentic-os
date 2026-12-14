@@ -30,4 +30,4 @@ A deployment may put its own gate in front of the hosted client. That gate has t
 
 ## Android
 
-`share` is a command on the [Share target plugin](android-sharetarget.md). It takes only an `http` or `https` address. An app built before it says the sheet did not open and shows the address.
+`share` is a command on the [Share target plugin](android-sharetarget.md). It takes only an `http` or `https` address, and the [emulator lane](android-emulator-lane.md) proves the sheet opens with `scripts/ci/lane-steps/share-page.json`. An app built before it says the sheet did not open and shows the address.
