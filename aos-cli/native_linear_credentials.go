@@ -45,7 +45,6 @@ type linearKeyFetch func(context.Context) (string, error)
 // applyNativeLaunchCredentials is every SSM-backed header secret a launch exports.
 func applyNativeLaunchCredentials(ctx context.Context, stderr io.Writer, role string) {
 	applyNativeLinearEnvironment(ctx, stderr, role)
-	applyNativeMCPCredentials(ctx, stderr, role)
 }
 
 // applyNativeLinearEnvironment exports the Linear key for linear.

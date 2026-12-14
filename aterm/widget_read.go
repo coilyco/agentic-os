@@ -95,8 +95,8 @@ type mcporterServer struct {
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
 	AOS     struct {
-		Roles     []string `json:"roles"`
-		Harnesses []string `json:"harnesses"`
+		SeatProfile string   `json:"seat_profile"`
+		Harnesses   []string `json:"harnesses"`
 	} `json:"x-aos"`
 }
 
