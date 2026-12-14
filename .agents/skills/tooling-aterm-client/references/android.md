@@ -8,6 +8,8 @@ The [treehouse web client](../../../../aterm-client/README.md) wrapped as an And
 
 **The app origin is `https://tauri.localhost`.** `useHttpsScheme` makes the webview serve the bundle from there, and the daemon's origin check refuses any non-https origin, so the daemon admits `https://tauri.localhost` in code on every host the phone dials, with no `ATERM_DAEMON_ALLOW_ORIGINS` entry (COI-3645).
 
+**A throwaway spike for on-device image descriptions is a separate app ([android-describe-spike.md](android-describe-spike.md)).**
+
 **The app registers four plugins, the [device key](android-devicekey.md), [dictation](android-dictation.md), the [share target](android-sharetarget.md) the official [opener](android-opener.md) the [system browser](system-browser.md) for sign-in and [push](android-push.md), and no IPC commands of its own. `csp` is null like the web build.** `withGlobalTauri` exposes the plugins to the page, and the one capability grants the `main` window `devicekey:default`, `dictation:default`, `sharetarget:default` and `opener:allow-open-url` for web addresses, and nothing else, so the page otherwise talks to the daemon over its own websocket. Tauri is pinned at 2.12.1. GHSA-7gmj-67g7-phm9 (CVE-2026-42184, origin confusion that lets a remote page invoke local-only IPC on Android) is fixed from 2.11.1.
 
 **Android's Back goes up one level, and a new overlay must register for it ([android-back.md](android-back.md)).**
