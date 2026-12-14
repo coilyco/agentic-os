@@ -60,7 +60,7 @@ it("lists every checkout when there are several, and reads none until one is pic
 
 it("says so when the seat has no file to show, and looks again on request", async () => {
   await open([]);
-  await until(() => panel().textContent?.includes("no AGENTS.md, README.md or docs"), "the empty state");
+  await until(() => panel().textContent?.includes("no AGENTS.md in a checkout"), "the empty state");
   bed.mock.setSeatFiles(imp, [WIDGETS]);
   fireEvent.click(screen.getByRole("button", { name: "Look again" }));
   await until(() => text("AGENTS.md"), "the file that has appeared");
