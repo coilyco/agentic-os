@@ -28,11 +28,8 @@ export function machineNamed(hosts: readonly Host[], name: string): Host | null 
   return found.length === 1 ? found[0]! : null;
 }
 
-/**
- * The account's row for a direct connection. The daemon id from its welcome is the identity,
- * since a pod can enroll under a name its tailnet address never carries (COI-4827). Only a
- * connection that reported no id is matched by name, and a known id is never second-guessed by one.
- */
+/** The account's row for a direct connection, by daemon id, since a pod enrolls under a
+ *  name its tailnet address lacks (COI-4827). With no id, matched by short name. */
 export function machineFor(hosts: readonly Host[], name: string, daemonId: string | null): Host | null {
   if (daemonId) return hosts.find((host) => host.brokered?.daemonId === daemonId) ?? null;
   return machineNamed(hosts, name);
