@@ -41,6 +41,8 @@ type daemon struct {
 	placement *int
 	// links resolves transcript refs, nil with no connector configured.
 	links *linkResolver
+	// discord lists channels for `#` completion, nil with no connector configured.
+	discord *discordSource
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatRoles []string
@@ -291,6 +293,8 @@ type daemonOptions struct {
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
 	LinksFile string
+	// DiscordFile names the Discord connector, empty for none (COI-4811).
+	DiscordFile string
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -425,6 +429,14 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 		d.links = links
 		defer links.close()
+	}
+	if options.DiscordFile != "" {
+		discord, err := loadDiscord(options.DiscordFile, logf)
+		if err != nil {
+			logf("no Discord channel list: %v", err)
+		}
+		d.discord = discord
+		defer discord.close()
 	}
 	d.placement = options.Placement
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
@@ -687,6 +699,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	if d.links != nil {
 		welcome.Features, welcome.LinkPatterns = append(welcome.Features, linkResolveFeature), d.links.patterns
 	}
+	if d.discord != nil {
+		welcome.Features = append(welcome.Features, discordChannelsFeature)
+	}
 	if offer := d.users.Challenge(cl); offer != nil {
 		welcome.Features, welcome.Unlock = append(welcome.Features, unlockTokenFeature), offer
 	}
@@ -903,6 +918,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.transcript(cl, message)
 	case "link_resolve":
 		return d.resolveLinks(cl, message)
+	case "discord_channels":
+		return d.discordChannels(cl, message)
 	case "transcript_search":
 		return d.startSearch(cl, message)
 	case "last_reply":
