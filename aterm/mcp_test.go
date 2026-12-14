@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -96,9 +96,14 @@ func fakeBackend() mcpBackend {
 			}
 			return []inboxMessage{{ID: "m9", From: "eng-platform Beetle-Ox", Text: "[from eng-platform Beetle-Ox] hi"}}, nil
 		},
-		ask: func(ask choiceAsk) (choiceAnswer, error) {
+		withdraw: func(id string) (string, error) { return "withdrew 1", nil },
+		ask: func(_ context.Context, asks []choiceAsk) (choiceAnswer, error) {
+			ask := asks[0]
 			if ask.Question == "cancel" {
 				return choiceAnswer{State: "cancelled", Reason: "a client dismissed it"}, nil
+			}
+			if ask.Question == "later" {
+				return choiceAnswer{State: "waiting", Reason: "still up", AskID: "abc"}, nil
 			}
 			seat := ""
 			if ask.Relay {
@@ -108,6 +113,9 @@ func fakeBackend() mcpBackend {
 		},
 	}
 }
+
+// yesNo is the least an ask tool takes.
+var yesNo = []map[string]any{{"label": "yes", "description": "ship it"}, {"label": "no", "description": "hold"}}
 
 // mcpClient connects the SDK's own client to newMCPServer over in-memory
 // transports, so what a harness would see is what the test asserts.
@@ -167,7 +175,7 @@ func TestMCPListsEveryToolWithTypedSchemas(t *testing.T) {
 		}
 		required[tool.Name] = decoded.Required
 		if tool.Name == "ask_choice" || tool.Name == "send_user_question" {
-			for _, field := range []string{"question", "questions", "options", "header", "allow_other", "multi"} {
+			for _, field := range []string{"question", "questions", "options", "header", "allow_other", "multiSelect"} {
 				if _, ok := decoded.Properties[field]; !ok {
 					t.Errorf("%s schema lacks %q: %s", tool.Name, field, schema)
 				}
@@ -206,9 +214,11 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"set_artifact_waiting", map[string]any{"artifact": "abc", "waiting": true}, "waiting true"},
 		{"remove_artifact", map[string]any{"artifact": "abc"}, "removed"},
 		{"focus_artifact", map[string]any{"artifact": "abc"}, "focused abc, taken by 1 clients"},
-		{"ask_choice", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
+		{"ask_choice", map[string]any{"question": "Ship?", "options": yesNo},
 			`{"labels":["yes"],"picks":[0],"text":""}`},
-		{"send_user_question", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
+		{"ask_choice", map[string]any{"question": "later", "options": yesNo}, `"state":"waiting"`},
+		{"withdraw_question", map[string]any{"ask_id": "abc"}, "withdrew 1"},
+		{"send_user_question", map[string]any{"question": "Ship?", "options": yesNo},
 			`"shown_on":"prod-director-griffin-goose"`},
 	}
 	for _, c := range cases {
@@ -234,10 +244,10 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		{"status error", "session_status", map[string]any{"to": "ox"}, "status of ox"},
 		{"close self and a name", "close_session", map[string]any{"self": true, "to": "ox"}, "give either self or to, not both"},
 		{"close with no target", "close_session", map[string]any{}, "close_session needs to, or self"},
-		{"cancelled ask", "ask_choice", map[string]any{"question": "cancel", "options": []map[string]any{{"label": "a"}}},
+		{"cancelled ask", "ask_choice", map[string]any{"question": "cancel", "options": yesNo},
 			"the ask was cancelled: a client dismissed it"},
-		{"both ask shapes", "ask_choice", map[string]any{"question": "x", "options": []map[string]any{{"label": "a"}},
-			"questions": []map[string]any{{"question": "y", "options": []map[string]any{{"label": "b"}}}}},
+		{"both ask shapes", "ask_choice", map[string]any{"question": "x", "options": yesNo,
+			"questions": []map[string]any{{"question": "y", "options": yesNo}}},
 			"give either question or questions, not both"},
 		{"bad artifact address", "add_artifact", map[string]any{"url": "https://example.com/x", "title": "T", "source": "/x"}, "an artifact address is exactly"},
 		{"show outside the roots", "show_media", map[string]any{"path": "/outside/x.png"}, "the file must be under this seat's working directory"},

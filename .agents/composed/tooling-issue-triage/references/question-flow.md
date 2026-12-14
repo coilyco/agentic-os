@@ -4,7 +4,7 @@ Where human judgment actually enters, in the depth half of the loop. Tiering ord
 
 `async-consult` is defined as a question waiting in a queue rather than an appointment. **A queue nobody polls is just a label.** These rounds are the polling.
 
-Ask with Treehouse `ask_choice`. An unanswered ask expires after 15 minutes and holds the seat until then, so anything with a deadline, or that can wait, goes on a page instead.
+Ask with Treehouse `ask_choice`. An unanswered ask holds the seat for 15 minutes and then stays up until answered, with the answer typed in later. Anything with a deadline, or that can wait, goes on a page instead.
 
 **Ask only what a recommendation cannot settle.** Anything you would answer the same way yourself goes on the [triage board](triage-board-page.md) as a preselected disposition, where it costs the human a skim instead of a round. When more than four genuine forks are ready at once, or one needs more context than four option labels hold, render them as a [consult queue](consult-queue-page.md) instead of splitting them across turns.
 

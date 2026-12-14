@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stage_command, ask_choice and send_user_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -49,9 +49,11 @@ type mcpBackend struct {
 	pageStore func(frame) (frame, error)
 	// widget saves, fills, lists and removes this host's widgets as the seat.
 	widget func(frame) (frame, error)
-	ask    func(choiceAsk) (choiceAnswer, error)
-	inbox  func(all bool) ([]inboxMessage, error)
-	notify func(title, body, page string) (notifyResult, error)
+	ask    func(context.Context, []choiceAsk) (choiceAnswer, error)
+	// withdraw takes back the seat's waiting questions, the named one or all.
+	withdraw func(id string) (string, error)
+	inbox    func(all bool) ([]inboxMessage, error)
+	notify   func(title, body, page string) (notifyResult, error)
 }
 
 var liveBackend = mcpBackend{
@@ -79,26 +81,13 @@ var liveBackend = mcpBackend{
 	pageStore:   pageStoreCall,
 	widget:      widgetRequest,
 	ask:         askChoice,
+	withdraw:    withdrawAsk,
 	inbox:       readInbox,
 	notify:      notifyKai,
 }
 
-type askOptionInput struct {
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-}
-
-type askQuestionInput struct {
-	Question   string           `json:"question,omitempty"`
-	Header     string           `json:"header,omitempty" jsonschema:"a short label above the question"`
-	AllowOther bool             `json:"allow_other,omitempty" jsonschema:"let Kai type an answer instead"`
-	Multi      bool             `json:"multi,omitempty" jsonschema:"allow more than one pick"`
-	Options    []askOptionInput `json:"options,omitempty"`
-}
-
-type askChoiceInput struct {
-	askQuestionInput
-	Questions []askQuestionInput `json:"questions,omitempty" jsonschema:"up to four questions, each shaped like the single-question fields here, instead of them"`
+type withdrawQuestionInput struct {
+	AskID string `json:"ask_id,omitempty" jsonschema:"the ask_id a waiting question returned, or omit it for every question of yours"`
 }
 
 type listAgentsInput struct{}
@@ -222,13 +211,15 @@ func jsonResult(value any) (*mcp.CallToolResult, any, error) {
 
 // askHandler runs ask_choice and send_user_question, which differ only in who they ask.
 // askFromArguments owns the one-or-many rules and takes the raw arguments as JSON.
-func askHandler(ask func(choiceAsk) (choiceAnswer, error)) func(context.Context, *mcp.CallToolRequest, askChoiceInput) (*mcp.CallToolResult, any, error) {
-	return func(_ context.Context, _ *mcp.CallToolRequest, input askChoiceInput) (*mcp.CallToolResult, any, error) {
+func askHandler(ask func(context.Context, []choiceAsk) (choiceAnswer, error)) func(context.Context, *mcp.CallToolRequest, askChoiceInput) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, input askChoiceInput) (*mcp.CallToolResult, any, error) {
 		arguments, err := json.Marshal(input)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(askFromArguments(arguments, ask))
+		return textResult(askFromArguments(arguments, func(asks []choiceAsk) (choiceAnswer, error) {
+			return ask(ctx, asks)
+		}))
 	}
 }
 
@@ -242,9 +233,13 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Ask the operator a multiple-choice question on their Treehouse client and wait for the pick. " +
 			"The card shows on your own seat, which is where they answer it. Prefer it to your harness's own " +
 			"question dialog. A worker seat that wants the director's card to point them to it uses " +
-			"send_user_question instead. The daemon stamps your seat on it. Returns the picked labels and any " +
-			"free text. A cancelled or timed-out ask returns an error saying which. Give one question, or " +
-			"`questions` for up to four, which they answer one card at a time and which return an answer each.",
+			"send_user_question instead. The daemon stamps your seat on it. Give one question, or `questions` " +
+			"for up to four, shown one card at a time. Each takes 2 to 4 options with a description each. Set " +
+			"recommended on the option you would pick: it is shown first. They can type their own answer " +
+			"unless allow_other is false. Returns the picked labels and any typed text. A question never " +
+			"expires: after 15 minutes the call returns state waiting with an ask_id, the card stays up, and " +
+			"the answer is typed into your session later as `[from treehouse answer-<ask_id>]`, so do not ask " +
+			"again, including when the call is cut off. A dismissed ask returns an error.",
 	}, askHandler(backend.ask))
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -253,12 +248,26 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"The card shows on your own seat, which is where they answer it, and the director seat's card " +
 			"gets a button that takes them there. Use it instead of messaging the director, who does not " +
 			"ask your question again. The daemon stamps your seat on it, and the director gets a line with " +
-			"the answer. With no director up it is an ask_choice. Shaped like ask_choice, plus `shown_on`, " +
-			"the director seat that showed the button, absent when none did.",
-	}, askHandler(func(ask choiceAsk) (choiceAnswer, error) {
-		ask.Relay = true
-		return backend.ask(ask)
+			"the answer. With no director up it is an ask_choice. Shaped like ask_choice and waits like it, " +
+			"plus `shown_on`, the director seat that showed the button, absent when none did.",
+	}, askHandler(func(ctx context.Context, asks []choiceAsk) (choiceAnswer, error) {
+		for index := range asks {
+			asks[index].Relay = true
+		}
+		return backend.ask(ctx, asks)
 	}))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "withdraw_question",
+		Description: "Take back a question of yours that is still waiting, once you no longer need the answer. " +
+			"Without ask_id, every one of your pending questions. Its card closes.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input withdrawQuestionInput) (*mcp.CallToolResult, any, error) {
+		done, err := backend.withdraw(input.AskID)
+		if err != nil {
+			return textResult(err.Error(), true)
+		}
+		return textResult(done, false)
+	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "notify_kai",
