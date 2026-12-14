@@ -40,6 +40,11 @@ type frame struct {
 	Features []string `json:"features,omitempty"`
 	Session  string   `json:"session,omitempty"`
 
+	// link_resolve, and in welcome the patterns a client finds refs with.
+	Refs         []string      `json:"refs,omitempty"`
+	Links        []linkResult  `json:"links,omitempty"`
+	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
+
 	// spawn
 	Role     string   `json:"role,omitempty"`
 	Identity string   `json:"identity,omitempty"`

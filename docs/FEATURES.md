@@ -5,7 +5,7 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside one. [Host daemons](aterm-daemon.md) outlive restarts and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside one. [Host daemons](aterm-daemon.md) outlive restarts, [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md) live and [send and read across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a mic and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
 - [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - privacy grants survive upgrades.
@@ -48,7 +48,7 @@ Major shipped capabilities, not files.
 - [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
 - [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp) (images).
-- [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
+- [dev-base image](dev-base-image.md) - parallel cached language payloads into one auto-released image.
 - [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, baked into the image.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
@@ -59,11 +59,11 @@ Major shipped capabilities, not files.
 - [Encoded leak guard](pre-commit-hygiene.md) - hex-encoded leak-term detector.
 - [Outbound link hygiene](pre-commit-hygiene.md) - offline validator for links
   leaving the repo, driven by a retired-name and retired-path table, plus a
-  report-only liveness CLI for a scheduled job.
+  report-only liveness CLI.
 - [Managed line endings](pre-commit-hygiene.md) - generated `.gitattributes`
   block pinning the working tree to LF, with vendored trees and vendor orgs
   left alone.
-- [Context measurement](context-budget.md) - reusable harness-neutral role
+- [Context measurement](context-budget.md) - harness-neutral role
   capture, multi-provider attribution, and deterministic component diffs.
 - [AGENTS inventory](agents-context-inventory.md) - fleet corpus and clipping candidates.
 - [Repository residency](repo-layout.md) - Agent Compose native-workspace adapter and status tracking.
@@ -78,7 +78,7 @@ Major shipped capabilities, not files.
 - [Centrally ratified documentation exclusions](ratifying-an-exclusion.md) -
   a `documentation-layout` exclusion applies only when the repo's own config and
   agentic-os both name it, so adding one costs two pull requests, a release and
-  a pin bump, while removing one costs one. An unratified pattern fails the hook by name.
+  a pin bump. An unratified pattern fails the hook by name.
 - [Canonical agent-id generator](build-output-is-not-content.md) - short lowercase agent IDs.
 - Skill mounts - `aos skills mount`.
 
