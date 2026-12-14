@@ -94,6 +94,8 @@ type ptySession struct {
 	// directory is gone so a late upload cannot recreate it. See daemon_image.go.
 	imageMu      sync.Mutex
 	imagesClosed bool
+	// uploads are the files still arriving, by upload id. imageMu guards them.
+	uploads map[string]*partialUpload
 
 	// mediaMu guards the seat's kept files, which are copies in its own directory. See
 	// daemon_media.go. showMu guards shown, the times it asked to show one.

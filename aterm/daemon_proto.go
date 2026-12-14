@@ -85,11 +85,18 @@ type frame struct {
 	Replay bool `json:"replay,omitempty"`
 	Scales bool `json:"scales,omitempty"`
 
-	// input and output, and the image bytes of an image_upload
+	// input and output, and the bytes of an image_upload or a file_upload piece
 	Data   []byte `json:"data,omitempty"`
 	Offset int64  `json:"offset,omitempty"`
-	// Path is the absolute file an image_uploaded names, and an image_thumb reads back.
+	// Path is the absolute file an image_uploaded or file_uploaded names, and an
+	// image_thumb reads back.
 	Path string `json:"path,omitempty"`
+	// file_upload: UploadID names one arriving file after its first piece, Name and
+	// Size (below) are read from that piece, Abort drops it. FileMaxBytes is welcome's.
+	UploadID     string `json:"upload_id,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Abort        bool   `json:"abort,omitempty"`
+	FileMaxBytes int64  `json:"file_max_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
