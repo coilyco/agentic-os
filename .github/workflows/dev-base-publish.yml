@@ -63,13 +63,13 @@ jobs:
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
       - name: Alert Sentry on main failure
         if: ${{ failure() && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
   publish-language-payloads:
     name: publish-${{ matrix.tier }}
     needs: [plan-draft]
@@ -117,7 +117,7 @@ jobs:
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
   publish-full:
     needs: [plan-draft, publish-language-payloads]
     if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.tier == 'all' || github.event.inputs.tier == 'full' }}
@@ -141,13 +141,13 @@ jobs:
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
       - name: Alert Sentry on main failure
         if: ${{ failure() && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
   publish-release:
     needs: [plan-draft, publish-full]
     if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.tier == 'all' || github.event.inputs.tier == 'full' }}
@@ -179,10 +179,10 @@ jobs:
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
       - name: Alert Sentry on main failure
         if: ${{ failure() && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
-        run: python3 scripts/alert_sentry.py
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
