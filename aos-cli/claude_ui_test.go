@@ -9,7 +9,7 @@ import (
 )
 
 // Fixtures come from agent-compose v2.166.0: a trimmed `catalog snapshot` and
-// `native-ui`, less the cluster deny agent-compose later removed. Parity is the contract.
+// `native-ui`, plus the credential rule both sides carry. Parity is the contract.
 func TestClaudeUIMatchesAgentComposeNativeUI(t *testing.T) {
 	var snapshot claudeUISnapshot
 	readJSON(t, filepath.Join("testdata", "claude-ui", "snapshot.json"), &snapshot)
@@ -19,7 +19,7 @@ func TestClaudeUIMatchesAgentComposeNativeUI(t *testing.T) {
 		t.Fatalf("fixture covers %d roles, snapshot orders %d", len(want), len(snapshot.RoleOrder))
 	}
 	for index, role := range snapshot.RoleOrder {
-		got, err := buildClaudeUI(snapshot, role, "")
+		got, err := buildClaudeUI(snapshot, role, "", "")
 		if err != nil {
 			t.Fatalf("%s: %v", role, err)
 		}
@@ -37,10 +37,10 @@ func TestClaudeUIRefusesUnknownRoleAndPersonality(t *testing.T) {
 	snapshot := claudeUISnapshot{
 		Roles: map[string]claudeUIRole{"r": {FavoriteColor: "#709b62", Personalities: []string{"ghost"}}},
 	}
-	if _, err := buildClaudeUI(snapshot, "nope", ""); err == nil {
+	if _, err := buildClaudeUI(snapshot, "nope", "", ""); err == nil {
 		t.Error("an unknown role must be refused")
 	}
-	if _, err := buildClaudeUI(snapshot, "r", ""); err == nil {
+	if _, err := buildClaudeUI(snapshot, "r", "", ""); err == nil {
 		t.Error("a missing personality must be refused")
 	}
 }
