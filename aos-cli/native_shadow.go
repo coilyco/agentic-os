@@ -2189,6 +2189,11 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 			runtime.Progress.Note("seeded %s with the host login", nativeClaudeSeatsDir(runtime.Home))
 		}
 	}
+	// A config this directory already holds is never relinked to the host's (COI-4749).
+	own := filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
+	if err := seedNativeClaudeTokenOnboarding(own); err != nil {
+		fmt.Fprintf(runtime.Stderr, "aos: shared Claude onboarding not seeded: %v\n", err)
+	}
 	seat, err := stageNativeClaudeSeat(sessionRoot, sessionHome)
 	if err != nil {
 		return "", err
