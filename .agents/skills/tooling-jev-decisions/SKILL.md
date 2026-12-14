@@ -1,6 +1,6 @@
 ---
 name: tooling-jev-decisions
-description: Jev structured decisions - choice, score, yes/no. Triggers - classify, triage, decide, go/no-go, should I, recommend, rank, cap, threshold, how likely, chances, odds, forecast, AskUserQuestion.
+description: Jev structured decisions - choice, score, yes/no. Triggers - classify, triage, decide, go/no-go, should I, recommend, rank, cap, threshold, how likely, chances, odds, forecast, ask_choice, send_user_question.
 ---
 
 # Structured decisions
