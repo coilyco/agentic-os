@@ -191,8 +191,6 @@ export const app = $state({
   browsers: {} as Record<string, SharedBrowser>,
   /** Plain shells the host holds, tagged with the seat each sits beside. */
   terminals: [] as TerminalEntry[],
-  /** Seats whose holder died, which Reopen brings back (COI-3799). */
-  deadSeats: [] as DeadSeat[],
   /** Whether the host's welcome lists `web-push`, so the Web Push switch shows. */
   webPush: false,
   /** What the welcome said of feedback: kept here, or else the build it named. */
@@ -729,7 +727,6 @@ function resetAttached(): void {
   app.views = {};
   app.browsers = {};
   app.terminals = [];
-  app.deadSeats = [];
   app.terminalSupport = "unknown";
   app.webPush = false;
   app.feedbackHost = { arrived: false, has: false, version: undefined };
@@ -858,7 +855,6 @@ function attach(host: Host, connection: HostConnection): void {
       app.webPush = event.webPush === true;
       app.feedbackHost = { arrived: true, has: event.feedback === true, version: event.daemonVersion };
     }
-    else if (event.type === "dead_seats") app.deadSeats = event.seats;
     else if (event.type === "terminals") {
       app.terminals = applyList(app.terminals, event.terminals, app.terminalSeats, dismissed);
       app.terminalsLoaded = true;
@@ -899,13 +895,7 @@ function attach(host: Host, connection: HostConnection): void {
       launching = beginLaunch(event.role, app.sessions, Date.now());
     }
     else if (event.type === "seat_reload") app.reloads[event.session] = { state: event.state, text: event.text };
-    else if (event.type === "seat_dismissed") {
-      const identity = dismissing.get(event.session) ?? event.session;
-      dismissing.delete(event.session);
-      app.closeNote = `${identity} is off the Dead list. aterm resume still reopens its conversation.`;
-      app.closeAction = null;
-    }
-    else if (event.type === "seat_reopen_refused" || event.type === "seat_dismiss_refused") {
+    else if (event.type === "seat_reopen_refused") {
       app.closeNote = event.text;
       app.closeAction = null;
     }
@@ -1071,30 +1061,6 @@ export function reopenClosed(): void {
   app.closeAction = null;
   if (again?.kind === "reopen") app.connection?.reopenSeat?.(again.session, again.ref);
 }
-
-/** Reopens a seat whose holder died, by its ref, so a reused name cannot confuse it. */
-export function reopenDead(seat: DeadSeat): void {
-  if (!app.connection?.reopenSeat) return;
-  app.closeNote = "";
-  app.closeAction = null;
-  app.connection.reopenSeat(seat.name, seat.ref);
-}
-
-/** Takes a dead seat off the list for good (COI-4008). The roster push drops the row.
- * Focus moves first to the next dead row, else to `fallback`, so it outlives the row. */
-export function dismissDead(seat: DeadSeat, from?: HTMLElement, fallback?: string): void {
-  if (!app.connection?.dismissSeat) return;
-  const row = from?.closest("li");
-  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>("button");
-  const rest = fallback ? document.getElementById(fallback) : null;
-  if (next) next.focus();
-  else if (rest) (rest.tabIndex = -1, rest.focus());
-  app.closeNote = "";
-  app.closeAction = null;
-  dismissing.set(seat.name, seat.identity);
-  app.connection.dismissSeat(seat.name, seat.ref);
-}
-const dismissing = new Map<string, string>();
 
 /** Puts the note away: the seat stays open, or the closed one stays closed. */
 export function dismissCloseNote(): void {

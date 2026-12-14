@@ -6,7 +6,6 @@ The window onto treehouse agent sessions, for the web, Android, and the Mac. Ses
 
 * Hosts, running sessions, and roles to start sit as tabs in a sidebar. Every session is its own tab with its harness named, so instances of one role on different harnesses sit as peers.
 * Each session's terminal renders in xterm.js, with messages from other seats marked in the sender's colour.
-* A messages panel lists what each seat sent and received, and whether it was typed in, queued, held, or bounced.
 
 It talks `aterm.daemon.v1` to the treehouse daemon's loopback websocket, so "this Mac" is the real thing. MCP Apps views and the shared browser are designed but not built yet. See [features.md](features.md).
 

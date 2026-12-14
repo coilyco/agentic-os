@@ -1,29 +1,29 @@
 // Which tab the side panel opens on, by role, and the choice Kai made over it.
 // The role table is the only place a role name decides a tab.
 
-export const SIDE_TABS = ["messages", "files", "views", "browser", "terminal"] as const;
+export const SIDE_TABS = ["files", "views", "browser", "terminal"] as const;
 export type SideTab = (typeof SIDE_TABS)[number];
 
 /** First match wins. An exact slug is a role, a trailing dash is a family of roles. */
 const ROLE_DEFAULTS: readonly { match: string; tab: SideTab }[] = [
   { match: "sysadmin-", tab: "terminal" },
   { match: "frontend-", tab: "browser" },
-  { match: "prod-director", tab: "messages" },
 ];
-
-const FALLBACK: SideTab = "messages";
 
 /** What a seat has to show right now, for the tabs that can be empty. */
 export interface TabFacts {
   /** The host streams a browser and this seat has a page open in it. */
   browser: boolean;
+  /** This seat has a view open. */
+  views: boolean;
 }
 
 /** A tab that would open on an empty state is never the default, whatever the role. */
-export function defaultSideTab(role: string, facts: TabFacts = { browser: true }): SideTab {
+export function defaultSideTab(role: string, facts: TabFacts = { browser: true, views: false }): SideTab {
   const rule = ROLE_DEFAULTS.find(({ match }) => (match.endsWith("-") ? role.startsWith(match) : role === match));
-  const tab = rule?.tab ?? FALLBACK;
-  return tab === "browser" && !facts.browser ? FALLBACK : tab;
+  const fallback: SideTab = facts.views ? "views" : "terminal";
+  const tab = rule?.tab ?? fallback;
+  return tab === "browser" && !facts.browser ? fallback : tab;
 }
 
 export function isSideTab(value: unknown): value is SideTab {

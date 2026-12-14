@@ -2,10 +2,8 @@
 export const seatSidebar = $state<{
   open: boolean;
   toggle: (() => void) | null;
-  /** Messages waiting in it, so the count still shows while it is closed. */
-  count: number;
   identity: string;
-}>({ open: false, toggle: null, count: 0, identity: "" });
+}>({ open: false, toggle: null, identity: "" });
 
 export const SIDEBAR_BUTTON = "side-toggle";
 

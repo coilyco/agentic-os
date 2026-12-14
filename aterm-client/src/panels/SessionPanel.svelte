@@ -22,7 +22,7 @@
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
+  import { app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -219,7 +219,7 @@
   // The panel is keyed by session, so the role it starts with is the role it keeps.
   // svelte-ignore state_referenced_locally
   // A browser nobody has opened a page in is an empty state, so it is not what a seat opens on.
-  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none" }));
+  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
   // Null is the panel's own width, which the browser widens to half.
   let sideWidth = $state<number | null>(loadSide());
   function resize(width: number | null): void {
@@ -250,7 +250,6 @@
   const sidebarOpen = $derived(split ? sideOpen : raised);
   $effect(() => {
     seatSidebar.open = sidebarOpen;
-    seatSidebar.count = messages.length;
     seatSidebar.identity = session.identity;
     seatSidebar.toggle = toggleSidebar;
     return () => {
@@ -765,7 +764,7 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={seatActions} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
+      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={seatActions} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
 </section>

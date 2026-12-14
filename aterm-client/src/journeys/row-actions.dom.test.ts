@@ -57,11 +57,11 @@ it("says a refused Close on a phone, where no sidebar list is beside the overvie
   await expect.poll(() => bed.mock.forced).toEqual(["eng-platform-push0001@push0001"]);
 });
 
-it("names a dead seat's Reopen icon by the seat, and it reopens it", async () => {
+it("lists no dead seats, whatever the daemon still reports (COI-4473)", async () => {
   await overview({ deadSeats: 1 });
-  const row = await card("Dead-1");
-  fireEvent.click(within(row).getByRole("button", { name: "Reopen Dead-1" }));
-  await expect.poll(() => bed.mock.reopens).toEqual(["eng-platform-dead-1@d0000001"]);
+  await card("Imp-Dragonfly");
+  expect(screen.queryByText("Dead-1")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reopen Dead-1" })).toBeNull();
 });
 
 it.each(["desktop", "phone"] as const)("leaves a sidebar row as only the way in, with no button on it, on a %s", async (device) => {
