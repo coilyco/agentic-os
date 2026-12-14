@@ -16,7 +16,9 @@ A terminal shorter than the dialog loses its top for good: Claude Code draws the
 
 A card is the same card while only digits in the dialog's text change (an away-timer, a counter), and its question updates in place. Its text box, draft and ticked rows live in `card-memo.svelte.ts`, keyed by seat and options, so a card rebuilt for any reason comes back with them and the keyboard. They are dropped when the card is answered or cancelled, or 5 seconds after the dialog stays gone (COI-3314).
 
-On a phone (720px and under) the card takes at most 58% of the terminal area, so the output behind it stays readable, and its options scroll inside it. While a text box is open it may use all of it, since the keyboard takes the rest. At 480px and under, a card over the terminal runs from one side inset to the other, with no side border or rounded corner (COI-3772). A Hide question button folds the card to a one-line bar, and Show question brings it back. The folded state is kept like the draft (COI-3320).
+On a phone (720px and under) the card takes at most 58% of the terminal area, so the output behind it stays readable, and its options scroll inside it. While a text box is open it may use all of it, since the keyboard takes the rest. At 480px and under, a card over the terminal runs from one side inset to the other, with no side border or rounded corner (COI-3772). Those heights are what a card outside the sheet below gets, such as a login.
+
+**A phone's question opens as a full-screen sheet** (COI-4955), both a seat's `ask` and a dialog read off the screen: the question, every option's whole description, the typed-answer box, Answer and Cancel. The transcript under it is not drawn, and everything behind is inert. The sheet is sized to `visualViewport`, so it ends at the keyboard's top. Minimize, or Android's Back, puts it to a one-line bar, and Show question brings it back. The minimized state is kept like the draft (COI-3320). A desktop's card is unchanged.
 
 ## The 2.1.341 layout
 

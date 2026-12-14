@@ -6,6 +6,7 @@ import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
+import { toHarness } from "./harness-state";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
 import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
@@ -127,6 +128,7 @@ interface SessionView {
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  harness?: { mode?: string; model?: string; effort?: string };
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
   limit?: { until?: string; over?: boolean };
   last_reply?: string;
@@ -495,6 +497,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.ref ? { ref: view.ref } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
+    ...(view.harness ? { harness: toHarness(view.harness) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
@@ -1198,6 +1201,10 @@ export class DaemonHost implements HostConnection {
   /** Only a durable host's welcome lists `page-store`. */
   get pageStore(): PageStoreChannel | undefined {
     return this.features.has(PAGE_STORE_FEATURE) ? this.pageStoreChannel : undefined;
+  }
+
+  get readsHarness(): boolean {
+    return this.features.has("harness");
   }
 
   get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {

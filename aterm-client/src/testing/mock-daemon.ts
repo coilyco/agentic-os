@@ -15,7 +15,7 @@ const HERE = import.meta.dirname;
 const { WebSocketServer } = createRequire(`${HERE}/mock`)("ws") as typeof import("ws");
 const ROSTER = join(HERE, "..", "lib", "fixtures", "roster.json");
 /** What the real daemon offers on a loopback page, so the client takes its real paths. */
-const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify"];
+const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify", "harness"];
 
 /** A session as the daemon lists it, plus the scene that draws its screen. */
 export interface SessionSpec {
@@ -29,6 +29,7 @@ export interface SessionSpec {
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  harness?: { mode?: string; model?: string; effort?: string };
   last_reply?: string;
   /** What a `last_reply` returns: the whole text, its age, and whether it was cut. */
   last_reply_text?: string;

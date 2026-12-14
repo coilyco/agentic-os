@@ -22,4 +22,14 @@ A message can wait hours behind a card, and read as current when it lands (COI-4
 * **Form** - UTC to the minute, with the date only when it was sent on another day. Age is `<1m`, `12m`, `4h40m` or `1d4h`.
 * **Whose clock** - the receiving daemon's. Across hosts it is the arrival, since a sending daemon does not queue. A timer counts from when it was due, feedback from when the report was kept.
 * **Fields** - `sent_at` (RFC3339) on `message` and `sent` frames and on inbox entries. A [transcript](transcript.md) `peer` item carries `sent_at` and `late`, read off the stamp.
-* **Not covered** - Kai's composer sends stay unstamped, since that is how a seat knows they are hers. Claude's own cross-session messages never pass through the daemon.
+* **Not covered** - Claude's own cross-session messages never pass through the daemon.
+
+## Composer sends
+
+Kai's composer sends stay unstamped, since that is how a seat knows they are hers, so the seat never sees their age. The client does: her [transcript](transcript.md) `prompt` rows carry the same `sent_at` and `late` (COI-4922).
+
+* **Kept** - the daemon records each send as it types it, the newest 200 a seat, over a restart. Only a hash of the words is kept.
+* **Match** - a row with the same words, image markers aside, recorded within 30 minutes of the typing. It takes the newest such send and keeps it.
+* **`late`** - typed more than 5 minutes after it was sent. `sent_at` is when the daemon took it, not when the app's button was pressed.
+* **Absent** - means unknown: words typed into a terminal, an `input` send from an older client or the share sheet, or a row that matched nothing.
+* **Limit** - the same words typed by hand soon after a send, read before its row was, would borrow its time.

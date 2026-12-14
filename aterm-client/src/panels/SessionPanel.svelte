@@ -28,6 +28,7 @@
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
+  import { fitsViewport } from "../lib/viewport-fit";
   import { menuFooterShowing } from "../lib/menu-footer";
   import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, stillAnswering, type Choice } from "../lib/choices";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
@@ -574,6 +575,15 @@
     });
   });
 
+  // On a phone a question takes the whole screen until it is minimized (COI-4955).
+  const questionMemo = $derived.by(() => {
+    if (!phone) return null;
+    if (ask && !askInPanel) return cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []);
+    if (!ask && !login && !screenMenu && choice) return cardMemo(memoKey(screenScope(session.id), choice.options), tickedRows(choice.options));
+    return null;
+  });
+  const sheet = $derived(questionMemo !== null && !questionMemo.collapsed);
+
   const KEY_GAP_MS = 150;
 
   function answer(chunks: string[]): void {
@@ -601,6 +611,7 @@
 {#snippet askCard(ask: Ask)}
   {@const asked = choiceFromAsk(ask)}
   <ChoiceCard
+    {sheet}
     choice={asked}
     memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
     identity={session.identity}
@@ -657,12 +668,12 @@
           <div class="screen" data-link={app.link.state}>
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
-              <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
+              <div class="rawscreen" inert={!showRaw || sheet} aria-hidden={!showRaw}>
                 <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
-                <div class="transcript-slot" class:away={emptyFocus} inert={emptyFocus}>
+                <div class="transcript-slot" class:away={emptyFocus} class:under={sheet} inert={emptyFocus || sheet}>
                   <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} />
                 </div>
               {/if}
@@ -672,7 +683,7 @@
             {/if}
             {#if ask && !askInPanel}
               {#key ask.id}
-                <div class="overlay" data-card="daemon" data-glance={glance || !!glancePage}>
+                <div class="overlay" data-card="daemon" data-glance={glance || !!glancePage} data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
                   {#if glancePage}
                     <button type="button" class="page-glance" onclick={() => openPage(glancePage.id)}>
                       <span class="label">{session.identity} is asking about a page</span>
@@ -727,8 +738,8 @@
             {:else if choice}
               {@const current = choice}
               {#key shownKey}
-                <div class="overlay" data-card="screen">
-                  <ChoiceCard choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
+                <div class="overlay" data-card="screen" data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
+                  <ChoiceCard {sheet} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
             {/if}
@@ -737,6 +748,8 @@
           {#if viewing && app.connection?.media}
             <MediaViewer channel={app.connection.media} items={shared} startId={viewFrom} seat={session.identity} onclose={() => (viewing = false)} onseen={() => markMediaSeen(session.id)} />
           {/if}
+          <!-- Out of reach while a question has the screen. -->
+          <div class="behind" inert={sheet}>
           {#if app.inputNotice}
             <p class="input-notice" role="alert">
               <span>{app.inputNotice}</span>
@@ -785,6 +798,7 @@
           />
           <!-- Gives way to the keyboard, so the pin never takes the terminal's last lines. -->
           {#if narrow && !layout.reading && showRaw}<LastReply {session} connection={app.connection} hidden={app.composing} />{/if}
+          </div>
         {/key}
       {/if}
     </div>
@@ -811,6 +825,9 @@
   .rawscreen { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; isolation: isolate; }
   .transcript-slot { display: contents; }
   .transcript-slot.away { display: none; }
+  /* Not drawn under a sheet. It stays mounted, so minimizing lands where reading was. */
+  .transcript-slot.under { visibility: hidden; }
+  .behind { display: contents; }
   .fallback { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--warn-line); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .screen[data-link="reconnecting"] :global(.xterm) { filter: grayscale(1); opacity: 0.7; }
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
@@ -854,6 +871,10 @@
   @media (max-width: 480px) {
     .overlay > :global(.card) { margin-inline: 0; border-inline-width: 0; border-radius: 0; }
   }
+  /* After the phone rules, whose heights it replaces. */
+  .overlay[data-sheet="true"] { position: fixed; z-index: 50; top: 0; bottom: auto; height: 100%; max-height: none; justify-content: flex-start; padding: var(--top-clear) var(--safe-right) var(--bottom-clear) var(--safe-left); background: var(--raised); box-sizing: border-box; }
+  /* With a file shown above it, the question still scrolls inside the screen. */
+  .overlay[data-sheet="true"][data-glance] > :global(.card) { flex-shrink: 1; }
   @media (max-width: 1000px) {
     /* The sheet floats over this row, so the strip's height stays clear of the composer and the terminal never resizes as it rises. */
     .body, .body.wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(320px, 1fr); padding-bottom: var(--strip); min-height: calc(320px + var(--strip)); }

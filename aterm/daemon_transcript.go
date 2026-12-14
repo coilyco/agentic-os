@@ -69,6 +69,9 @@ func (d *daemon) transcript(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
+	if s.markSent(reply.Items) {
+		s.saveMail()
+	}
 	return cl.c.write(frame{
 		Type: "transcript", ID: message.ID, Session: s.name, Reader: reply.Reader, Items: reply.Items,
 		Cursor: reply.Cursor, Older: reply.Older, More: reply.More, UpdatedAt: reply.UpdatedAt.UTC().Format(time.RFC3339Nano),
