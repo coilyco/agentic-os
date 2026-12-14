@@ -189,7 +189,9 @@ interface AskView {
   from?: string;
   header?: string;
   question: string;
-  options: { label: string; description?: string }[];
+  options: { label: string; description?: string; preview?: string; recommended?: boolean }[];
+  position?: number;
+  total?: number;
   allow_other?: boolean;
   multi?: boolean;
   relay?: boolean;
@@ -202,7 +204,8 @@ export function toAsk(view: AskView): Ask {
     session: view.session,
     header: view.header ?? "",
     question: view.question,
-    options: view.options.map((option) => ({ label: option.label, description: option.description ?? "" })),
+    options: view.options.map((option) => ({ label: option.label, description: option.description ?? "", ...(option.preview ? { preview: option.preview } : {}), ...(option.recommended ? { recommended: true } : {}) })),
+    ...(view.position && view.total ? { position: view.position, total: view.total } : {}),
     allowOther: view.allow_other ?? false,
     multi: view.multi ?? false,
     ...(view.relay ? { relay: true } : {}),

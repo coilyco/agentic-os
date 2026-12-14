@@ -214,7 +214,7 @@
     backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
-  const ask = $derived(asksOf(session.id)[0]);
+  const ask = $derived(asksOf(session.id).find((each) => each.id === app.askShown[session.id]) ?? asksOf(session.id)[0]);
   // Workers' questions routed through this seat. A pointer is no dialog, so the composer stays free.
   const pointers = $derived(pointersOn(session.id));
   // Opens on what the role looks at beside its seat, unless Kai picked another tab for it before.
@@ -616,11 +616,12 @@
 
 <svelte:window onkeydown={(event) => { findKey(event); escapeKey(event); }} />
 
-{#snippet alsoWaiting()}<AlsoWaiting sessionId={session.id} />{/snippet}
+{#snippet alsoWaiting()}<AlsoWaiting sessionId={session.id} {sheet} />{/snippet}
 
 <!-- One card for a seat's question: over the terminal below the split, pinned atop the side panel beside it (COI-3865). -->
 {#snippet askCard(ask: Ask)}
   {@const asked = choiceFromAsk(ask)}
+  {#key ask.id}
   <ChoiceCard
     {sheet}
     also={alsoWaiting}
@@ -643,6 +644,7 @@
       app.connection?.cancelAsk(ask.id);
     }}
   />
+  {/key}
 {/snippet}
 
 {#snippet seatActions()}
