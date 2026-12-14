@@ -90,6 +90,7 @@ func TestAnOrphanOfASessionCannotMintOnAPersonalHostWithoutTouchID(t *testing.T)
 	d.mu.Lock()
 	d.sessions[s.name] = s
 	d.mu.Unlock()
+	s.watch()
 	t.Cleanup(s.end)
 	orphan := 0
 	for range 100 {

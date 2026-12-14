@@ -542,6 +542,7 @@ func (d *daemon) adoptHolders() {
 		}
 		d.mu.Unlock()
 		d.restoreGateways(s)
+		s.watch()
 		d.logf("adopted %s as pid %d", s.name, s.pid)
 		if s.kind != kindTerminal {
 			go s.repaint()
@@ -1160,6 +1161,7 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 	}
 	d.logf("spawned %s as pid %d: %s", name, s.pid, strings.Join(message.Argv, " "))
 	d.recordSession(s, message)
+	s.watch()
 	return s, nil
 }
 
