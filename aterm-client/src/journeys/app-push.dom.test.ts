@@ -81,7 +81,7 @@ async function signIn(): Promise<void> {
 }
 
 async function settings() {
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   fireEvent.click(await until(() => screen.queryByRole("region", { name: "Seats" }) && within(screen.queryByRole("region", { name: "Seats" })!).queryByRole("button", { name: "Settings" }), "the Settings entry"));
   const open = await screen.findByRole("region", { name: "Settings" });
   return { open, toggle: () => within(open).getByRole<HTMLInputElement>("switch", { name: "Notify when closed" }) };

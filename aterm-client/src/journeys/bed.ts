@@ -120,6 +120,8 @@ export interface Bed {
   switchSeat(seat: Seat): Promise<void>;
   /** Show the seat list, which a phone keeps behind a button. */
   openList(): Promise<void>;
+  /** Open this Mac, unless a reload already did: its row is then inside the fold. */
+  pickHost(): Promise<void>;
   /** Start a seat, unfolded by hand, where the hosts and the roles are (COI-4933). */
   unfold(): Promise<void>;
   /** The seats on screen in list order. */
@@ -237,9 +239,13 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       allowed.add(there);
       return { mock: second, address: `ws://${there}/` };
     },
+    async pickHost() {
+      const at = await until(() => screen.queryByRole("tab", { name: /^this Mac/ }) ?? document.querySelector<HTMLElement>('[data-seat], [id^="tab-session-"]'), "the host, or its seats");
+      if (at.id === "tab-host-local") click(at);
+    },
     async openSeat(seat) {
       await load();
-      click(await bed.host());
+      await bed.pickHost();
       click(await until(() => seatEntry(seat.name), `${seat.name} in the list`));
       await until(() => document.querySelector(".xterm"), "the seat's terminal");
     },
@@ -249,7 +255,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       if (button.getAttribute("aria-expanded") !== "true") click(button);
     },
     async unfold() {
-      await bed.openList();
+      // A phone with no seat on screen has the lists as its page, with no button to open.
+      if (!screen.queryByRole("button", { name: "Start a seat" })) await bed.openList();
       const fold = await until(() => screen.queryByRole("button", { name: "Start a seat" }), "Start a seat");
       // Open by default is shut first, so the open that holds is the person's own.
       if (fold.getAttribute("aria-expanded") === "true") {

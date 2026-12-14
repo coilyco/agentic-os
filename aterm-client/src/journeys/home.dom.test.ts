@@ -115,7 +115,7 @@ it("with one host on a phone, has no host chip and one Roles and one Settings", 
   expect(screen.queryByRole("tab", { name: /this Mac/ }), "a lone chip there").toBeNull();
 });
 
-it("with two hosts on a phone, shows a chip for each and one tap switches", async () => {
+it("with two hosts on a phone, switches from inside Start a seat", async () => {
   bed = await startBed({ device: "phone" });
   const server = await bed.another({ sessions: [] });
   localStorage.setItem("aterm.hosts.v1", JSON.stringify([{ label: "server", address: server.address }]));
@@ -123,8 +123,8 @@ it("with two hosts on a phone, shows a chip for each and one tap switches", asyn
   fireEvent.click(await bed.host());
   await until(overview, "the overview");
   expect(overview()!.textContent).toContain("this Mac //");
-  const chip = await until(() => screen.queryByRole("tab", { name: /^server/ }), "the server chip");
-  fireEvent.click(chip);
+  await bed.unfold();
+  fireEvent.click(await until(() => screen.queryByRole("tab", { name: /^server/ }), "the server's row"));
   await until(() => overview()?.textContent?.includes("server //"), "the server's overview");
 });
 
