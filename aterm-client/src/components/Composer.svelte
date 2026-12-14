@@ -773,6 +773,7 @@ import { flushHeld, later } from "../lib/send-outbox";
 {:else}
 <form
   class="composer"
+  data-held={offline || (dialogOpen && (text.trim() !== "" || chips.length > 0)) ? "true" : undefined}
   class:dropping
   data-reading={reading}
   onsubmit={(event) => { event.preventDefault(); void send(); }}
@@ -1046,6 +1047,8 @@ import { flushHeld, later } from "../lib/send-outbox";
     .chip-remove { position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--surface); color: var(--text); }
     .chip-remove::after { content: ""; position: absolute; inset: -8px; }
     textarea { padding: 9px 12px; max-height: 112px; }
+    /* "Waits for answer" beside the field left it a sliver, so a held Send takes its own row (COI-4857). */
+    form.composer[data-held] > :global(.button.primary) { flex-basis: 100%; }
   }
   /* A phone on its side is wider than 720px, so the rules above miss it. Add, field and Send share one 44px row, and the field grows only while it holds text. */
   .composer[data-reading="true"] { gap: 8px; padding: 4px max(8px, var(--safe-right)) 4px max(8px, var(--safe-left)); }
