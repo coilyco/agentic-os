@@ -104,7 +104,7 @@ type transcriptItem struct {
 	TextBytes int    `json:"text_bytes,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
 	At        string `json:"at,omitempty"`
-	// SentAt and Late are a peer item's, absent where its stamp carried no time.
+	// SentAt and Late are a peer or composer item's, absent where no send time is known.
 	SentAt   string          `json:"sent_at,omitempty"`
 	Late     bool            `json:"late,omitempty"`
 	Model    string          `json:"model,omitempty"`

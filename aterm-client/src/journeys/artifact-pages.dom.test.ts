@@ -29,7 +29,7 @@ const heading = () => screen.queryByRole("heading", { name: /Pages for you/ });
 async function onOverview(device: "desktop" | "phone" = "desktop") {
   bed = await startBed({ device, artifacts: true });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 }
 const openDesk = async (extra: Record<string, unknown> = {}) => {

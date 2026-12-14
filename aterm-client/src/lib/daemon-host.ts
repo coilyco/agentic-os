@@ -6,6 +6,7 @@ import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
+import { toHarness } from "./harness-state";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
 import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
@@ -127,6 +128,7 @@ interface SessionView {
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  harness?: { mode?: string; model?: string; effort?: string };
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
   limit?: { until?: string; over?: boolean };
   last_reply?: string;
@@ -503,6 +505,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.ref ? { ref: view.ref } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
+    ...(view.harness ? { harness: toHarness(view.harness) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
@@ -1245,6 +1248,10 @@ export class DaemonHost implements HostConnection {
   /** Only a durable host's welcome lists `page-store`. */
   get pageStore(): PageStoreChannel | undefined {
     return this.features.has(PAGE_STORE_FEATURE) ? this.pageStoreChannel : undefined;
+  }
+
+  get readsHarness(): boolean {
+    return this.features.has("harness");
   }
 
   get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
@@ -2205,7 +2212,7 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void, onDaemon?: (id: string | undefined) => void): Promise<number> {
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void, onDaemon?: (id: string | undefined) => void, onSeats?: (seats: Session[]) => void): Promise<number> {
   // The welcome names the kind, so a host not attached still shows one.
   const welcomed = (frame: Frame): void => {
     onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
@@ -2213,7 +2220,21 @@ export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onK
     onSeatLimit?.(seatLimitOf(frame));
     onDaemon?.(typeof frame.daemon_id === "string" && frame.daemon_id ? frame.daemon_id : undefined);
   };
-  return askList(url, {}, timeoutMs, welcomed).then((frame) => frame.sessions?.length ?? 0);
+  return askList(url, {}, timeoutMs, welcomed).then((frame) => {
+    onSeats?.(seatsIn(frame));
+    return frame.sessions?.length ?? 0;
+  });
+}
+
+/** Rows for a host this page is not attached to, so busy is the screen's word. */
+function seatsIn(frame: Frame): Session[] {
+  const at = Date.now();
+  return (frame.sessions ?? []).map((view) => toSession(view, view.state === "busy", quietSince(view.quiet_seconds, at, undefined), at));
+}
+
+/** A broker-reached host has no probe, so its seats are asked for on a ticket. */
+export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<Session[]> {
+  return askList(url, {}, timeoutMs).then(seatsIn);
 }
 
 // Its own short socket: the daemon answers one socket's frames in order, and a list that

@@ -20,3 +20,17 @@ it("has no state or token chip in the header, and Info shows the count live", as
   await until(() => block.textContent?.includes("Not read yet"), "no reading to say so, never a bare 0");
   void screen; void pause;
 });
+
+it("Info shows the permission mode, model and effort, and follows a change (COI-4117)", async () => {
+  bed = await startBed();
+  await bed.openSeat(SEATS.imp);
+  const panel = await bed.seatMenu();
+  const block = await until(() => within(panel).queryByRole("region", { name: `${SEATS.imp.name} info` }), "the Info block");
+  await until(() => block.textContent?.includes("unknown"), "a seat the daemon read nothing for to say unknown");
+  bed.mock.patchSession(SEATS.imp.id, { harness: { mode: "bypassPermissions", model: "Opus 5.5", effort: "high" } });
+  await until(() => block.textContent?.includes("bypassPermissions") && block.textContent.includes("Opus 5.5") && block.textContent.includes("high"), "the three settings");
+  bed.mock.patchSession(SEATS.imp.id, { harness: { mode: "plan", model: "claude-sonnet-5-5" } });
+  await until(() => block.textContent?.includes("claude-sonnet-5-5"), "the model to follow");
+  expect(block.textContent).toContain("plan");
+  expect(block.textContent).toContain("unknown");
+});

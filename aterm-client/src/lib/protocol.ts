@@ -46,6 +46,9 @@ export interface Host {
   machineKind?: MachineKind;
   /** The daemon's own listener, when it answered before Serve (COI-4031). Not stored. */
   dial?: string;
+  /** What it last listed while not attached, and whether that ask failed (COI-4933). */
+  seats?: Session[];
+  seatsFailed?: boolean;
   /** The daemon's weight for a seat started with no host, from its welcome. */
   placement?: number;
   /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */
@@ -76,6 +79,13 @@ export interface ContextReading {
   source: string;
 }
 
+/** A seat's harness settings. A field the daemon could not read is absent. */
+export interface HarnessSettings {
+  mode?: string;
+  model?: string;
+  effort?: string;
+}
+
 export interface Session {
   id: string;
   role: string;
@@ -96,6 +106,7 @@ export interface Session {
   limit?: UsageLimit;
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
+  harness?: HarnessSettings;
   /** When that reply ended, in ms. Absent from a daemon without `last-reply`. */
   lastReplyAt?: number;
   /** When it last wrote, in ms. Absent from a daemon that predates `quiet_seconds`. */
@@ -513,6 +524,8 @@ export interface HostConnection {
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
+  /** The host reads each seat's mode, model and effort (COI-4108). */
+  readonly readsHarness?: boolean;
   readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */

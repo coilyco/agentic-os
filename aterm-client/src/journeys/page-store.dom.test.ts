@@ -19,7 +19,7 @@ const frame = () => document.querySelector<HTMLIFrameElement>('iframe[title="Lau
 async function openHosted() {
   bed = await startBed({ artifacts: true, pageStore: true });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   bed.mock.addArtifact(SEATS.beetle.id, hosted());
   fireEvent.click(await until(() => screen.queryByRole("button", { name: /^Launch date, from / }), "the Launch date row"));
   return until(reader, "the reader");
@@ -59,7 +59,7 @@ const BARE = "<!doctype html><p>Nothing to fill in.</p>";
 async function openBare() {
   bed = await startBed({ artifacts: true, pageStore: true });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   bed.mock.addArtifact(SEATS.beetle.id, hosted({ html: BARE }));
   fireEvent.click(await until(() => screen.queryByRole("button", { name: /^Launch date, from / }), "the Launch date row"));
   return until(reader, "the reader");

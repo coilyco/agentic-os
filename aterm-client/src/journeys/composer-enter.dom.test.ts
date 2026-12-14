@@ -49,7 +49,7 @@ it("on a desktop Enter sends and Shift+Enter makes a newline", async () => {
 const SEATS_BUTTON = "Settings";
 async function openSettings(): Promise<HTMLElement> {
   await bed.reload();
-  fireEvent.click(await bed.host());
+  await bed.pickHost();
   const home = await screen.findByRole("region", { name: "Seats" });
   fireEvent.click(within(home).getByRole("button", { name: SEATS_BUTTON }));
   return until(() => screen.queryByRole("region", { name: "Settings" }), "the Settings page");
