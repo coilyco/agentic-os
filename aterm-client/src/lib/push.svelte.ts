@@ -89,6 +89,8 @@ export function openPageFromNotification(page: string): void {
 export function settlePage(): void {
   const page = keptPage();
   if (!page || app.accounts.status !== "signed-in" || !app.hostedPages.configured) return;
+  // Already on screen: opening it again would reload what the person is doing in it.
+  if (app.hostedPages.open?.page === page) return;
   dropPage();
   void refreshHostedPages().then(() => openHostedPage(page));
 }

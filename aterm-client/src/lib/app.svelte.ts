@@ -17,6 +17,7 @@ import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
+import { dropPage, keepPage } from "./page-link";
 import type { MachineKind } from "./machine-kind";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
@@ -167,7 +168,7 @@ export const app = $state({
     list: [] as PageEntry[],
     listed: false,
     listError: "",
-    open: null as { page: string; title: string; url: string; expires: number; load: number } | null,
+    open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string } | null,
     opening: "",
     openError: "",
   },
@@ -1836,6 +1837,9 @@ async function refreshHostedPageList(): Promise<void> {
   try {
     app.hostedPages.list = await pagesClient.list();
     app.hostedPages.listed = true;
+    // A page opened from a link had no list entry, so its first sighting is the baseline.
+    const open = app.hostedPages.open;
+    if (open && !open.updated) open.updated = app.hostedPages.list.find((each) => each.page === open.page)?.updated;
     app.hostedPages.listError = "";
   } catch (error) {
     if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
@@ -1856,7 +1860,9 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
   try {
     const view = await pagesClient.view(page, options);
     if (app.hostedPages.opening !== page) return;
-    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1 };
+    app.hostedPages.open = { page, title: entry?.title ?? app.hostedPages.open?.title ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
+    // So a browser reload comes back to this page.
+    keepPage(page);
     if (entry) dismissPageNews([entry]);
   } catch (error) {
     if (app.hostedPages.opening !== page) return;
@@ -1877,6 +1883,7 @@ export function dismissPageNews(entries: readonly PageEntry[]): void {
 }
 
 export function closeHostedPage(): void {
+  dropPage();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
   app.hostedPages.openError = "";
