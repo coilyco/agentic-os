@@ -38,5 +38,5 @@ whatever is still unresolved with its owner. An answer living only in the page
 or only in chat is gone.
 
 Then relabel. An issue whose blocking decision has landed is no longer
-`autonomy/async-consult`. Say which condition was discharged. See
+`async-consult`. Say which condition was discharged. See
 [question-flow](question-flow.md).
