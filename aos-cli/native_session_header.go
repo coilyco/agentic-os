@@ -13,10 +13,12 @@ import (
 // A proxy-backed seat sends its treehouse session name as x-agent-session-id, which the
 // proxy keys usage by for the context meter. See the context-meter reference.
 const (
-	atermSessionEnv    = "ATERM_SESSION"
-	agentSessionHeader = "x-agent-session-id"
-	gooseHeadersEnv    = "OPENAI_CUSTOM_HEADERS"
-	openCodeConfigFile = "OPENCODE_CONFIG"
+	atermSessionEnv = "ATERM_SESSION"
+	// Set by the daemon to "headless" on a seat no window is watching.
+	atermSessionOriginEnv = "ATERM_SESSION_ORIGIN"
+	agentSessionHeader    = "x-agent-session-id"
+	gooseHeadersEnv       = "OPENAI_CUSTOM_HEADERS"
+	openCodeConfigFile    = "OPENCODE_CONFIG"
 	// agentProxyProvider is the opencode provider id the role profiles pin models under.
 	agentProxyProvider = "agent-proxy"
 )

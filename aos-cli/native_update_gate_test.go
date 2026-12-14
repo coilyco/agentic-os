@@ -49,6 +49,28 @@ func readUpdateState(t *testing.T, runtime nativeRuntime) nativeUpdateState {
 	return state
 }
 
+// A daemon-spawned seat has a PTY and nobody at it. Asking hangs it, and every
+// later launch queues on its lock (COI-4816).
+func TestUpdateGateNeverAsksAHeadlessSeat(t *testing.T) {
+	runtime, stderr := updateTestRuntime(t)
+	gate, applied := updateTestGate([]nativeUpdate{{
+		Formula: "aos", Installed: "0.313.0", Available: "0.314.0",
+	}}, nil)
+	t.Setenv(atermSessionOriginEnv, "headless")
+	gate.TTY, gate.Headless = true, defaultNativeUpdateGate().Headless
+	gate.Stdin = strings.NewReader("y\n")
+
+	if err := gateNativeUpdate(context.Background(), runtime, gate); err != nil {
+		t.Fatalf("a headless seat should launch, got %v", err)
+	}
+	if len(*applied) != 0 {
+		t.Fatalf("upgraded unattended: %v", *applied)
+	}
+	if got := stderr.String(); !strings.Contains(got, "0.313.0 -> 0.314.0") || strings.Contains(got, "[y/N]") {
+		t.Fatalf("want the drift and no question:\n%s", got)
+	}
+}
+
 // A warning with no reader is not loud, and this gate exists because a stale
 // binary ran unnoticed for 8.6 days.
 func TestUpdateGateRefusesOffTTY(t *testing.T) {
