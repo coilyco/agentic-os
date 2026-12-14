@@ -306,8 +306,8 @@ func TestAnMCPWidgetIsReadUnderTheRoleThatSavedIt(t *testing.T) {
 	writes := 0
 	beaver, plain := fakeToolServer(t, true, &writes), fakeToolServer(t, false, &writes)
 	inventory := filepath.Join(t.TempDir(), "mcporter.json")
-	scoped := func(roles ...string) map[string]any {
-		return map[string]any{"baseUrl": beaver, "x-aos": map[string]any{"roles": roles}}
+	scoped := func(role string) map[string]any {
+		return map[string]any{"baseUrl": beaver, "x-aos": map[string]any{"seat_profile": role}}
 	}
 	servers := map[string]any{
 		"market": scoped("scientist"),
