@@ -314,6 +314,8 @@ type frame struct {
 	// Placement is this host's weight for a seat started with no host, on a welcome.
 	// A pointer, since 0 means never and absent means a daemon that predates it.
 	Placement *int `json:"placement,omitempty"`
+	// Told rides a session_size both ways: the seat has heard, and it is over the mark.
+	Told bool `json:"told,omitempty"`
 	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
 	SeatLimit int `json:"seat_limit,omitempty"`
 	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
