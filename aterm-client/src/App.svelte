@@ -29,6 +29,8 @@
   const session = $derived(sessionById(app.selectedSession));
   const role = $derived(session ? roleFor(session, app.roles) : startRoles().find((candidate) => candidate.slug === app.selectedRole));
   const waiting = $derived(waitingSeats());
+  // A seat on screen draws the link banner itself, between its two full-height sidebars (COI-4717).
+  const seatShown = $derived(!app.settingsOpen && !app.configurationOpen && !!role && !!session && session.state !== "failed");
   // The title is what the Windows alt-tab switcher shows, so it names who is waiting.
   $effect(() => {
     const first = waiting[0];
@@ -88,7 +90,7 @@
   <Sidebar />
   <Vine seed={spotSeed(1)} />
   <main>
-    <LinkBanner />
+    {#if !seatShown}<LinkBanner />{/if}
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}
       <SettingsPanel />
@@ -113,6 +115,8 @@
   .frame { height: 100%; display: flex; flex-direction: column; }
   .shell { flex: 1; min-height: 0; display: flex; padding: var(--top-clear) var(--safe-right) 0 var(--safe-left); }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
+  /* A seat with its rail runs to the window's top, so both sidebars are full height (COI-4717). */
+  main:has(:global(nav.rail)) { margin-top: calc(-1 * var(--top-clear)); }
   .panel-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* A seat's panel clears the bottom itself, through the tab strip it reserves. The list and launch screens have no strip. */
   .panel-root.clear-bottom { padding-bottom: var(--bottom-clear); }
