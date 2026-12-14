@@ -6,7 +6,15 @@ import anyio
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-NEEDED = {"generate_image", "fetch_outputs", "job", "run_workflow", "search_templates"}
+NEEDED = {
+    "generate_image",
+    "generate_with_face",
+    "upload_image",
+    "fetch_outputs",
+    "job",
+    "run_workflow",
+    "search_templates",
+}
 
 
 async def tools() -> set[str]:

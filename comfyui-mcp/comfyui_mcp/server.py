@@ -57,7 +57,7 @@ def _check_size(width: int, height: int, steps: int) -> None:
 
 
 def build(client: api.Comfy, default_checkpoint: str = ""):
-    """comfy-mcp's server with the two picture tools replaced and a face tool added."""
+    """comfy-mcp's server with two picture tools replaced, and face and upload tools added."""
     from comfy_mcp import server as upstream
 
     async def generate_image(
@@ -116,6 +116,16 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
 
         return await _call(run)
 
+    async def upload_image(filename: str, image_base64: str, overwrite: bool = False) -> list:
+        def run() -> list:
+            data, width, height = api.decode_picture(filename, image_base64)
+            if not overwrite and filename in client.input_images():
+                raise api.ComfyError(f"{filename!r} is already there. Pass overwrite=true")
+            stored = client.upload(filename, data, overwrite)
+            return [{"name": stored, "bytes": len(data), "width": width, "height": height}]
+
+        return await _call(run)
+
     async def fetch_outputs(prompt_id: str) -> list:
         def run() -> list:
             details = {"prompt_id": prompt_id}
@@ -148,17 +158,24 @@ def build(client: api.Comfy, default_checkpoint: str = ""):
         "generate_with_face": (
             "An image that keeps one person's face, from a reference photo, on FLUX.1-dev with "
             "PuLID-Flux. FLUX.1-dev is licensed for non-commercial use only. `face_image` is a "
-            "file name in ComfyUI's input directory, uploaded there beforehand (a wrong name "
-            "lists what is present). `lora` is a name from search_models(folder='loras'), and "
+            "file name in ComfyUI's input directory, put there by upload_image or already "
+            "present (a wrong name lists what is there). `lora` is a name from "
+            "search_models(folder='loras'), and "
             "its trigger words belong in `prompt`. Returns the picture, or a prompt_id for "
             "fetch_outputs when the run outlasts the call."
         ),
+        "upload_image": (
+            "Put a reference image into ComfyUI's input directory, for generate_with_face or a "
+            "LoadImage node. `image_base64` is the file's bytes. You write every byte of it "
+            "into this call, so send a downscaled copy (a JPEG about 768px on its long side "
+            "is enough for a face). `filename` ends in .png, .jpg, .jpeg or .webp and matches "
+            "the bytes. A name already there is refused unless overwrite is true."
+        ),
     }
-    upstream.mcp.add_tool(
-        generate_with_face,
-        description=descriptions["generate_with_face"],
-        structured_output=False,
-    )
+    for tool in (generate_with_face, upload_image):
+        upstream.mcp.add_tool(
+            tool, description=descriptions[tool.__name__], structured_output=False
+        )
     for tool in (generate_image, fetch_outputs):
         upstream.mcp.remove_tool(tool.__name__)
         upstream.mcp.add_tool(

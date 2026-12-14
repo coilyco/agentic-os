@@ -47,7 +47,7 @@ Major shipped capabilities, not files.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
-- [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp) (images).
+- [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp) (images, uploads).
 - [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
 - [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, baked into the image.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
