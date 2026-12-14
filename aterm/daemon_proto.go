@@ -159,6 +159,8 @@ type frame struct {
 	Wait int `json:"wait,omitempty"`
 	// NotifyIdle asks for one notice typed into the sender when the target next goes idle.
 	NotifyIdle bool `json:"notify_idle,omitempty"`
+	// Operator is a mesh close or drop asked by the operator's client, not by a seat.
+	Operator bool `json:"operator,omitempty"`
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`

@@ -1,6 +1,6 @@
 # The daemon mesh
 
-Each host runs its own treehouse daemon, and the daemons link to each other (COI-4540). A seat sends to a seat on another host, gets a reply, and can start a seat there.
+Each host runs its own treehouse daemon, and the daemons link to each other (COI-4540). A seat sends to a seat on another host, gets a reply, and can start a seat there. The director can also clear a stuck one.
 
 ## Sending
 
@@ -13,6 +13,14 @@ Each host runs its own treehouse daemon, and the daemons link to each other (COI
 ## Reading a screen
 
 `treehouse status name@host`, or `session_status` with the same `to`, reads a linked seat as a local one. **The seat's own daemon redacts token shapes** (Linear keys, Bearer values, JWTs, common vendor keys, named `token=` or `password=` values) to `<REDACTED>` before the screen leaves it. A local status is not redacted. An older daemon on either end has no `mesh-status` and says so.
+
+## Closing and dropping (COI-4917)
+
+`treehouse close name@host`, `treehouse drop name@host`, and `close_session` with the same `to`, reach a linked seat. **Only the operator and the `prod-director` role may**, unlike a local close. The caller's daemon says which asked, and the seat's daemon checks the role again.
+
+* A seat names one it has listed, or gives `name@ref@host`, since names are reused.
+* The seat's own daemon applies every close hold: the operator's draft and typing, undelivered messages, and unpushed work unless `--force`. So a stuck seat is `drop`, then `close`.
+* An older daemon on the far end has no such frame and refuses it by name.
 
 ## The stamp
 
@@ -39,7 +47,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * a device tailscale cannot name, or one naming this node
 * a second link from a device whose first still answers a ping
 
-**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey. It can read any seat's visible screen, redacted by shape only, so a secret of another shape, or the tail of one whose start scrolled off, is shown.
+**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey. Claiming to be the director or the operator, it can drop a seat's mail and close it, `--force` included. It can read any seat's visible screen, redacted by shape only, so a secret of another shape, or the tail of one whose start scrolled off, is shown.
 
 ## The wire
 
@@ -48,6 +56,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * `mesh_send` delivers, or launches and holds. The reply carries the message state.
 * `mesh_list` answers the host's sessions.
 * `mesh_status` answers one session's redacted status.
+* `mesh_close` and `mesh_drop` end a session or discard its mail, for a director or the operator.
 * `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
 
 An unknown frame type answers `error` and leaves the link up, so a later capability, file transfer first, is a new type on this link. Pings every 15 seconds drop a dead link. The code is `aterm/mesh.go` and `aterm/mesh_send.go`.

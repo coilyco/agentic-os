@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -25,7 +26,8 @@ func newCloseCommand() *cli.Command {
 			"Use `name@ref`, the ref from `treehouse agents`, to name one session exactly.\n" +
 			"`self`, or --self with no target, ends the caller's own session, found from its session token and never from a\n" +
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
-			"`self` is reserved, so `self@ref` is how a session actually named self is closed.",
+			"`self` is reserved, so `self@ref` is how a session actually named self is closed.\n" +
+			"`name@host` closes a seat on a linked host, for the operator and the director only.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "force", Usage: "close even a seat holding unpushed work, never one holding the operator's draft"},
 			&cli.BoolFlag{Name: "self", Usage: "end the caller's own session, the same as the `self` target"},
@@ -55,6 +57,9 @@ func newCloseCommand() *cli.Command {
 		},
 	}
 }
+
+var errNoRemoteEnd = errors.New("the running treehouse daemon cannot close or drop on another host. " +
+	"It restarts on the upgraded binary after five idle minutes, and needs its mesh on")
 
 // closeSession is the one path the CLI and the MCP tool share. The token, when
 // the caller runs in a session, lets the daemon refuse closing that session.
@@ -86,6 +91,9 @@ func closeRequest(feature string, message frame) (string, int, error) {
 	if !slices.Contains(c.features, feature) {
 		return "", 0, fmt.Errorf("the running treehouse daemon predates %s. "+
 			"It restarts on the upgraded binary after five idle minutes", feature)
+	}
+	if _, host := splitHost(message.Target); host != "" && !slices.Contains(c.features, remoteEndFeature) {
+		return "", 0, errNoRemoteEnd
 	}
 	message.Type = "close"
 	message.Token = strings.TrimSpace(os.Getenv(sessionTokenEnv))
