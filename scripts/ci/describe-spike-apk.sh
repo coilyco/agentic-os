@@ -18,7 +18,7 @@ unzip -q "$work/gradle.zip" -d "$work"
 
 JAVA_HOME=${JAVA_HOME_17_X64:-${JAVA_HOME:?JDK 17 is needed}}
 export JAVA_HOME
-"$work/gradle-${GRADLE_VERSION}/bin/gradle" -p "$project" --no-daemon --info :app:assembleDebug
+"$work/gradle-${GRADLE_VERSION}/bin/gradle" -p "$project" --no-daemon :app:assembleDebug
 cp "$project/app/build/outputs/apk/debug/app-debug.apk" "$out"
 
 # The libraries merge their own permissions in, so the log names what the APK asks for.
