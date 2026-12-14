@@ -50,6 +50,7 @@ type daemon struct {
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
+	dismissals dismissalStore
 	github     *githubBroker
 	sessions   map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
@@ -397,6 +398,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.pins.load(filepath.Join(filepath.Dir(d.ledgerDir), pinsFile)); err != nil {
 			logf("pins start empty: %v", err)
 		}
+		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
+			logf("no page starts dismissed: %v", err)
+		}
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
@@ -652,7 +656,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	cl := &client{c: c, peerStanding: peer, owned: map[string]bool{}, attached: map[string]*ptySession{}}
-	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -985,6 +989,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.hostNameFrame(cl, message)
 	case "pin", "pins_merge":
 		return d.pinFrame(cl, message)
+	case "page_dismiss", "page_dismissals_merge":
+		return d.dismissalFrame(cl, message)
 	case "github_token":
 		return d.githubToken(cl, message)
 	case "whoami":
@@ -1022,6 +1028,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		}
 		pins := d.pins.snapshot()
 		if err := cl.c.write(frame{Type: "pins", Pins: &pins}); err != nil {
+			return err
+		}
+		dismissals := d.dismissals.snapshot()
+		if err := cl.c.write(frame{Type: "page_dismissals", Dismissals: &dismissals}); err != nil {
 			return err
 		}
 		for _, ask := range d.pendingAsks() {
