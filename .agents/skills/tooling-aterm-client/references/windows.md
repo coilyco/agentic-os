@@ -7,7 +7,7 @@ The same Tauri project as [the Mac app](desktop.md) and the Android app, built f
 ## What differs from the Mac
 
 * **Sign-in** - the plugin opens the default browser. The return, `dev.coilyco.treehouse:/signin`, is a URL scheme the installer registers (`src-tauri/windows/hooks.nsh`). Windows starts the app again with the address, and the single-instance plugin hands it to the running one. A closed app reads it from its own arguments at start.
-* **Not kept** - the sign-in is not stored on Windows, so each launch signs in again ([kept-session.md](kept-session.md)).
+* **Kept sign-in** - the refresh token rests in Windows Credential Manager, so a relaunch reads seats at once and typing asks for a sign-in ([kept-session.md](kept-session.md), COI-4742).
 * **No seat is opened** - the Mac keeps a director live on its own daemon. Windows has none.
 * **The origin** is `https://tauri.localhost`, as on Android, so accounts and the broker need no change. `desktop.rs` asks for it, since a window built in code defaults to `http`.
 
@@ -15,7 +15,7 @@ The same Tauri project as [the Mac app](desktop.md) and the Android app, built f
 
 The [`treehouse-windows` workflow](../../../../.github/workflows/treehouse-windows.yml) builds on a GitHub-hosted Windows runner, since the repository is public. A push to main publishes. The version is the newest `aterm-android` tag's major.minor with the run number as the patch.
 
-The app checks `latest.json` on that release **at launch only** and installs in passive mode, which restarts it. An install ends the app, and a running app would lose its sign-in. An update is verified against the public key in `tauri.windows.conf.json`, and the private half is the `TAURI_SIGNING_PRIVATE_KEY` Actions secret. Jev picked the Tauri updater over a scheduled download and a local build (p=0.90).
+The app checks `latest.json` on that release and installs in passive mode, which restarts it. A waiting release installs at launch. An open app checks every 15 minutes and installs after 10 minutes with no input, when Treehouse is not in front, the Mac's rule. Jev picked it over idle alone and over asking (p=0.83). An update is verified against the public key in `tauri.windows.conf.json`, and the private half is the `TAURI_SIGNING_PRIVATE_KEY` Actions secret. Jev picked the Tauri updater over a scheduled download and a local build (p=0.90).
 
 ## Not checked
 

@@ -50,6 +50,7 @@ build() {
   just aterm-client-install
   VITE_ATERM_APP=1 just aterm-client-build
   just aterm-android-install
+  just aterm-android-plugin-test devicekey
   just aterm-android-tauri build --ci --bundles nsis --config "$config"
   mkdir -p "$out"
   local built=("$repo_root"/aterm-android/src-tauri/target/release/bundle/nsis/*-setup.exe)
