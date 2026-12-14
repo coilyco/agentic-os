@@ -33,7 +33,7 @@
     lockedLabel?: string;
     /** The card has a phone's whole screen, and Minimize puts it back to a bar. */
     sheet?: boolean;
-    /** Drawn under the asker line on a sheet, which covers the seat banner. */
+    /** Drawn under the asker line: the other questions waiting. */
     also?: Snippet;
   } = $props();
 
@@ -86,7 +86,10 @@
   const rows = $derived(choice.options.flatMap((_, index) => (index === next ? [] : [index])));
   // A question with previews shows one box, on the option the seat's highlight is on (COI-4045).
   const previews = $derived(choice.options.some((option) => option.preview !== undefined));
-  const previewable = (index: number): boolean => previews && !choice.multi && !choice.options[index]?.freeText && !isChatRow(choice.options[index]);
+  const previewable = (index: number): boolean => choice.options[index]?.held !== undefined || (previews && !choice.multi && !choice.options[index]?.freeText && !isChatRow(choice.options[index]));
+  // Which held preview is open. A screen dialog's box follows the seat's highlight instead.
+  let open = $state(-1);
+  const boxText = (index: number): string | undefined => choice.options[index]?.preview ?? (open === index ? choice.options[index]?.held : undefined);
   const note = $derived(memo.note.trim());
 
   // A Preview press waits for the seat to redraw with the box on the option, then brings the box into view.
@@ -100,7 +103,10 @@
   });
 
   function peek(index: number): void {
-    if (shownAt === index) void showBox();
+    if (choice.options[index]?.held !== undefined) {
+      open = open === index ? -1 : index;
+      if (open === index) void showBox();
+    } else if (shownAt === index) void showBox();
     else {
       peeked = index;
       onpreview?.(index);
@@ -179,10 +185,10 @@
 <section class="card" class:folded aria-labelledby="choice-question" data-writing={memo.writing !== -1} bind:this={card} onmousedown={holdComposer} use:backCloses={sheet && (() => (memo.collapsed = true))}>
   <div class="body">
     <p class="asker">
-      <span>{identity} {choice.waiting ? "is waiting on Enter" : "is asking"}{#if choice.header}<span class="chip">{choice.header}</span>{/if}{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
+      <span>{identity} {choice.waiting ? "is waiting on Enter" : "is asking"}{#if choice.header}<span class="chip">{choice.header}</span>{/if}{#if choice.step}<span class="chip">{choice.step}</span>{/if}{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
       {#if foldable}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
-  {#if sheet}{@render also?.()}{/if}
+  {@render also?.()}
   <h2 id="choice-question" class:peek={folded}>{choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")}</h2>
   {#if !folded}
   {#if hidden}<p class="notice" role="note">{notice}{stuck ? " The highlight is up there too." : ""}</p>{/if}
@@ -215,17 +221,17 @@
           <button class="option" disabled={locked || (lost && option.freeText)} aria-pressed={choice.multi ? memo.picked.includes(index) : undefined} onclick={() => pick(index)} onkeydown={keys}>
             <span class="number" aria-hidden="true">{choice.multi && memo.picked.includes(index) ? "✓" : shown(index)}</span>
             <span class="text">
-              <span class="label">{option.freeText ? "Something else…" : option.label}</span>
+              <span class="label">{option.freeText ? "Something else…" : option.label}{#if option.recommended}<span class="chip">Recommended</span>{/if}</span>
               {#if option.description}<span class="description">{option.description}</span>{:else if lost && option.freeText}<span class="description">Move the highlight onto this row to type.</span>{/if}
             </span>
           </button>
           {#if previewable(index)}
-            <button type="button" class="peek-option" aria-label={`Preview ${option.label}`} aria-pressed={option.preview !== undefined} disabled={locked || lost} onclick={() => peek(index)}>Preview</button>
-            {#if option.preview !== undefined}
+            <button type="button" class="peek-option" aria-label={`Preview ${option.label}`} aria-pressed={boxText(index) !== undefined} disabled={option.held === undefined && (locked || lost)} onclick={() => peek(index)}>Preview</button>
+            {#if boxText(index) !== undefined}
               <div class="preview">
                 <p class="caption" aria-hidden="true">Preview</p>
                 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                <div class="box" role="region" tabindex="0" aria-label={`Preview of ${option.label}`}><pre>{option.preview}</pre></div>
+                <div class="box" role="region" tabindex="0" aria-label={`Preview of ${option.label}`}><pre>{boxText(index)}</pre></div>
               </div>
             {/if}
           {/if}

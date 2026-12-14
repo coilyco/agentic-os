@@ -152,9 +152,13 @@ export interface Ask {
   session: string;
   header: string;
   question: string;
-  options: { label: string; description: string }[];
+  /** The seat sends recommended options first (COI-5008). */
+  options: { label: string; description: string; preview?: string; recommended?: boolean }[];
   allowOther: boolean;
   multi: boolean;
+  /** Which question of a multi-question call this is, from 1. */
+  position?: number;
+  total?: number;
   /** A worker's question relayed to a director, so `session` is the asker (COI-3241). */
   relay?: boolean;
   /** The session whose pane shows the card. Absent when no director was up. */

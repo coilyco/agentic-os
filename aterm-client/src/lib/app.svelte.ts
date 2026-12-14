@@ -187,6 +187,8 @@ export const app = $state({
   focusCard: 0,
   /** The seat whose card was asked for the keyboard. Spent once it has it. */
   focusAsk: null as string | null,
+  /** The pending question a seat's panel shows, by ask id. The oldest if unset. */
+  askShown: {} as Record<string, string>,
   /** The composer has focus. On a phone that is the soft keyboard being up. */
   composing: false,
   /** What was typed and not sent, by seat, so a lock or a seat change never takes it. */
@@ -1289,6 +1291,7 @@ export function pointersOn(sessionId: string): { ask: Ask; seat: Session }[] {
 
 /** The director's "Go to" tap: the asking seat, its card unfolded and focused. */
 export function goToAsk(ask: Ask): void {
+  app.askShown[ask.session] = ask.id;
   cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []).collapsed = false;
   openByPerson(ask.session);
 }

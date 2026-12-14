@@ -1,13 +1,20 @@
 <script lang="ts">
   import { app, asksOf, goToAsk, openByPerson, waitingSeats } from "../lib/app.svelte";
 
-  /** Who else is waiting, on a question's sheet, which covers the seat banner (COI-4955). */
-  let { sessionId }: { sessionId: string } = $props();
+  /** The other questions waiting: this seat's own, and on a sheet the other seats' (COI-4955). */
+  let { sessionId, sheet }: { sessionId: string; sheet: boolean } = $props();
 
-  const others = $derived(waitingSeats().filter((seat) => seat.sessionId !== sessionId));
+  const mine = $derived(asksOf(sessionId));
+  const at = $derived(Math.max(0, mine.findIndex((ask) => ask.id === app.askShown[sessionId])));
+  // A sheet covers the seat banner, so it names who else is waiting.
+  const others = $derived(sheet ? waitingSeats().filter((seat) => seat.sessionId !== sessionId) : []);
   const words = $derived(others.length === 1 ? `${others[0]!.identity} is waiting too` : `${others.length} more seats are waiting`);
 
-  function next(): void {
+  function mineNext(): void {
+    app.askShown[sessionId] = mine[(at + 1) % mine.length]!.id;
+  }
+
+  function seatNext(): void {
     const seat = others[0];
     if (!seat || !app.sessions.some((each) => each.id === seat.sessionId)) return;
     const asked = asksOf(seat.sessionId)[0];
@@ -16,7 +23,8 @@
   }
 </script>
 
-{#if others.length > 0}<button type="button" onclick={next}>{words}</button>{/if}
+{#if mine.length > 1}<button type="button" onclick={mineNext}>Next question // {at + 1} of {mine.length}</button>{/if}
+{#if others.length > 0}<button type="button" onclick={seatNext}>{words}</button>{/if}
 
 <style>
   button { flex: none; align-self: flex-start; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
