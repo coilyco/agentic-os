@@ -8,5 +8,5 @@ dest=${1:?usage: stage-shim-src.sh <dest>}
 
 mkdir -p "$dest/fs-shims"
 cp "$repo_root/scripts/fs-shims/fs_guard.py" "$repo_root/scripts/fs-shims/git_guard.py" \
-    "$repo_root/scripts/fs-shims/install.sh" "$dest/fs-shims/"
+    "$repo_root/scripts/fs-shims/ssh_guard.py" "$repo_root/scripts/fs-shims/install.sh" "$dest/fs-shims/"
 echo "staged shim sources into $dest"

@@ -38,10 +38,8 @@ Major shipped capabilities, not files.
 - [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to the resident repository
   declaring it, reports how far that checkout trails its upstream, and `--handoff` prints the
   absolute-path line to run outside a session shadow.
-- [aosguard](../.agents/skills/tooling-aosguard/references/aosguard.md) - guarded CLI with PR
-  merge, a
-  [guarded `git`](../.agents/skills/tooling-aosguard/references/git-shim.md) refusing hook-skips
-  and force-pushes, and an [fs guard](../.agents/skills/tooling-aosguard/references/fs-shims.md).
+- [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
+  `git`, filesystem and role-gated `ssh` guards on a seat's `PATH`.
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
