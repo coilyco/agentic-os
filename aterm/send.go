@@ -641,6 +641,9 @@ func agentState(view sessionView) string {
 	if view.Pending > 0 {
 		parts = append(parts, fmt.Sprintf("%d pending", view.Pending))
 	}
+	if len(view.Timers) > 0 {
+		parts = append(parts, fmt.Sprintf("%d timer(s), next %s", len(view.Timers), view.Timers[0].Due.UTC().Format("15:04Z")))
+	}
 	parts = append(parts, fmt.Sprintf("%d client(s), up %s", view.Clients, time.Since(view.Started).Round(time.Second)))
 	if view.Ref != "" {
 		parts = append(parts, "ref "+view.Ref)

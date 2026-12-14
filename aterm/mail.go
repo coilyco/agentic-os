@@ -203,6 +203,9 @@ func (d *daemon) restoreSend(saved savedSend) *pendingSend {
 	if saved.RemoteHost != "" {
 		p.remote, p.armed = &remoteSender{host: saved.RemoteHost}, true
 	}
+	if strings.HasPrefix(saved.Msg.ID, timerIDPrefix) {
+		d.timers.track(saved.Msg.ID, p)
+	}
 	return p
 }
 

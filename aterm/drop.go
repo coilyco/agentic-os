@@ -88,6 +88,8 @@ func (d *daemon) dropSession(cl *client, message frame) error {
 	from := make([]string, 0, len(dropped))
 	for _, p := range dropped {
 		p.setState("failed", by+" dropped it before it was typed")
+		// A dropped timer is cancelled, or it would only be sent again.
+		d.timerDone(p.snapshot().ID)
 		sent := p.snapshot()
 		from = append(from, fmt.Sprintf("%s from %s", sent.ID, sent.From))
 	}
