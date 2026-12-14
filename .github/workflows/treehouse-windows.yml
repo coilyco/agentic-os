@@ -47,6 +47,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: bash scripts/ci/treehouse-windows.sh build "$RUNNER_TEMP/treehouse-windows"
+      - name: One-off first-run check, not for main
+        shell: bash
+        run: node scripts/ci/treehouse-windows-smoke.mjs "$(cygpath -w "$RUNNER_TEMP/treehouse-windows")"
       - uses: actions/upload-artifact@v4
         with:
           name: treehouse-windows-${{ github.run_id }}
