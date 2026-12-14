@@ -30,7 +30,7 @@
     question,
     actions,
     onfind,
-    onmore,
+    seatRows,
     rail = false,
     slide = false,
   }: {
@@ -55,9 +55,9 @@
     question?: Snippet;
     /** The seat's own Find and More, in the picker's row (COI-4088, COI-4717). */
     actions?: Snippet;
-    /** The same two as items of a phone's view menu, which is all its header holds (COI-4473). */
+    /** Find and every seat action, flat in a phone's view menu, which is all its header holds. */
     onfind?: () => void;
-    onmore?: () => void;
+    seatRows?: Snippet<[() => void]>;
     /** An icon rail beside the panel picks the view and holds Find and More, so the head only names it. */
     rail?: boolean;
     /** The person just opened it, so it slides in. A panel that was already open does not. */
@@ -135,13 +135,22 @@
     void tick().then(() => document.getElementById("side-switch")?.focus());
   }
 
+  // Another seat starts with the menu put away.
+  const seatId = $derived(session.id);
+  $effect(() => {
+    void seatId;
+    menuOpen = false;
+  });
+
   function toggleMenu(): void {
     menuOpen = !menuOpen;
     if (menuOpen) void tick().then(() => document.getElementById(`side-item-${tab}`)?.focus());
   }
 
   function menuKeys(event: KeyboardEvent): void {
-    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role^='menuitem']")];
+    // A row that answered the key itself, as the view picker does, keeps it.
+    if (event.defaultPrevented) return;
+    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled)")];
     const at = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "Escape") {
       event.preventDefault();
@@ -154,7 +163,13 @@
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       items[event.key === "Home" ? 0 : items.length - 1]?.focus();
-    } else if (event.key === "Tab") menuOpen = false;
+    }
+  }
+
+  // Tab walks the rows, so the menu goes only once focus has left it.
+  function menuLeft(event: FocusEvent): void {
+    const to = event.relatedTarget as HTMLElement | null;
+    if (to && !to.closest(".switch")) menuOpen = false;
   }
 
   // A tap anywhere else puts the menu away, as a native select does.
@@ -191,29 +206,32 @@
       <h2 id="side-title" class="title" tabindex="-1">{current.label}{#if current.badge}<span class="badge" data-live={current.badge === "live"}>{current.badge}</span>{/if}</h2>
     {:else}
     <div class="switch">
-      <button type="button" id="side-switch" class="switch-button" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="side-menu" aria-label={`${current.label}${current.badge ? `, ${current.badge}` : ""}. Switch the side panel's view`} onclick={toggleMenu}>
+      <button type="button" id="side-switch" class="switch-button" aria-expanded={menuOpen} aria-controls="side-menu" aria-label={`${current.label}${current.badge ? `, ${current.badge}` : ""}. Switch the side panel's view, and seat options`} onclick={toggleMenu}>
         {current.label}
         {#if current.badge}<span class="badge" data-live={current.badge === "live"}><span class="word">{current.badge}</span></span>{/if}
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       {#if menuOpen}
-        <!-- svelte-ignore a11y_interactive_supports_focus -->
-        <div id="side-menu" class="menu" use:backCloses={() => (menuOpen = false)} role="menu" aria-label="Side panel views" onkeydown={menuKeys}>
-          {#each tabs as each (each.id)}
-            <button type="button" role="menuitemradio" id={`side-item-${each.id}`} aria-checked={tab === each.id} tabindex="-1" onclick={() => choose(each.id)}>
-              <span>{each.label}</span>
-              {#if each.badge}<span class="badge" data-live={each.badge === "live"}>{each.badge}</span>{/if}
-            </button>
-          {/each}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div id="side-menu" class="menu" use:backCloses={() => (menuOpen = false)} role="group" aria-label="Sidebar menu" onkeydown={menuKeys} onfocusout={menuLeft}>
+          <div class="views" role="menu" aria-label="Side panel views">
+            {#each tabs as each (each.id)}
+              <button type="button" role="menuitemradio" id={`side-item-${each.id}`} aria-checked={tab === each.id} onclick={() => choose(each.id)}>
+                <span>{each.label}</span>
+                {#if each.badge}<span class="badge" data-live={each.badge === "live"}>{each.badge}</span>{/if}
+              </button>
+            {/each}
+          </div>
           {#if narrow}
             <div class="rule" role="separator"></div>
-            <button type="button" role="menuitem" tabindex="-1" onclick={() => act(() => onfind?.())}>Find in output</button>
-            <button type="button" role="menuitem" tabindex="-1" onclick={() => act(() => onmore?.())}>More for {session.identity}</button>
+            <button type="button" onclick={() => act(() => onfind?.())}>Find in output</button>
+            {@render seatRows?.(() => (menuOpen = false))}
+            <div class="rule" role="separator"></div>
             {#if tab === "terminal" && shellLive}
-              <button type="button" role="menuitem" tabindex="-1" onclick={() => act(endShell)}>End the shell</button>
+              <button type="button" onclick={() => act(endShell)}>End the shell</button>
             {/if}
             <!-- The seat bar's button closes it too, but an alert can cover the bar. -->
-            <button type="button" role="menuitem" tabindex="-1" onclick={() => act(hide)}>Close the sidebar</button>
+            <button type="button" onclick={() => act(hide)}>Close the sidebar</button>
           {/if}
         </div>
       {/if}
@@ -254,7 +272,10 @@
   .title:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .switch-button { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .switch-button:focus-visible, .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-  .menu { position: absolute; z-index: 8; top: calc(100% + 4px); left: 8px; min-width: 200px; max-width: calc(100% - 16px); padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
+  /* Under the sidebar's button at the top right, and it scrolls when a short phone cannot hold it. */
+  .menu { position: absolute; z-index: 8; top: calc(100% + 4px); right: 8px; box-sizing: border-box; width: min(260px, calc(100% - 16px)); max-height: calc(100dvh - var(--sheet-top, 72px) - 56px - var(--bottom-clear)); overflow-y: auto; overscroll-behavior: contain; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
+  .menu > :global(*), .views { flex: none; }
+  .views { display: flex; flex-direction: column; }
   .menu button { min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--text-soft); font: 600 15px var(--font-display); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
   .menu button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
   .menu .rule { flex: none; height: 1px; margin: 4px 8px; background: var(--line); }
@@ -298,7 +319,7 @@
     /* Older engines drop the whole line and shut at once. */
     .panel[data-rail="false"][data-reading="false"][data-open="false"] { translate: 0 100%; transition: translate 180ms cubic-bezier(0.4, 0, 1, 1), display 180ms allow-discrete; }
   }
-  .menu { transform-origin: top left; animation: pop-in 150ms var(--ease-arrive); }
+  .menu { transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
   /* Out from under the rail, which never moves. */
   @media (prefers-reduced-motion: no-preference) {
     .panel[data-slide="true"] { animation: slide-out 180ms ease-out; }

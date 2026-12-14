@@ -263,16 +263,12 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     },
     async seatMenu() {
       const panel = document.querySelector<HTMLElement>("nav.rail") ?? (await bed.sidebar());
-      // A desktop has the button in the row, a phone an item of the view menu (COI-4473).
-      if (!within(panel).queryByRole("group", { name: /^More for / })) {
-        const button = within(panel).queryByRole("button", { name: /^More for / });
-        if (button) click(button);
-        else {
-          click(panel.querySelector<HTMLElement>("#side-switch")!);
-          click(await until(() => within(panel).queryByRole("menuitem", { name: /^More for / }), "the menu's More item"));
-        }
-      }
-      return until(() => within(panel).queryByRole("group", { name: /^More for / }), "the seat's menu");
+      const rail = within(panel).queryByRole("button", { name: /^More for / });
+      // A desktop has a More button, a phone the rows flat in the view menu.
+      const rows = () => (rail ? within(panel).queryByRole("group", { name: /^More for / }) : within(panel).queryByRole("group", { name: / actions$/ }));
+      const shown = () => rows()?.querySelector("button") ? rows() : null;
+      if (!shown()) click(rail ?? panel.querySelector<HTMLElement>("#side-switch")!);
+      return until(shown, "the seat's menu");
     },
     async closeSidebar() {
       if (device === "phone" && toggle().getAttribute("aria-expanded") === "true") click(toggle());
