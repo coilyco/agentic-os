@@ -29,7 +29,7 @@ So when a task involves contributing to or maintaining a CLI or an open-source p
 
 ## Design rules
 
-- **Wrapper APIs mirror the real CLI.** When wrapping a sub-tool (kubectl, gh, aws, etc), preserve verb names and flag shapes. Do not invent shorter or "friendlier" names. This is the load-bearing rule behind ward's whole design - see `ward-discipline` (in ward).
+- **Wrapper APIs mirror the real CLI.** When wrapping a sub-tool (kubectl, gh, aws, etc), preserve verb names and flag shapes. Do not invent shorter or "friendlier" names.
 - **One verb, one job.** Don't pile orthogonal behavior into a single command.
 - **Subcommands are nouns or verbs, not adjectives.** `app deploy`, not `app fast-deploy`.
 - **Errors are structured.** Exit codes matter. Stderr is for humans, stdout for pipes.
@@ -49,5 +49,4 @@ Designing or building a new CLI, refactoring an existing one, or wrapping a sub-
 ## See also
 
 - `coding-shape-tui` - if the CLI grows an interactive surface.
-- `ward-discipline` (in ward) - the load-bearing case study.
 - `coilyco-tech-prefs` - urfave/cli + Charm + no-shortened-names rules.

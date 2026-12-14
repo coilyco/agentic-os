@@ -2,7 +2,7 @@
 
 Use `aosguard ops <area> ...` for the operator families AOSguard exposes.
 Enumerate a family with `aosguard ops <area> describe` or `--help` before
-choosing a leaf. Ward owns repository development and agent dispatch, not a
+choosing a leaf. Repository development runs through `just <verb>`, not a
 parallel operator command tree.
 
 Approved bare read commands remain available where the active harness policy
