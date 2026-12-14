@@ -2,7 +2,6 @@
   import Icon from "../components/Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount, tick, untrack } from "svelte";
-  import Creature from "../components/Creature.svelte";
   import Vine, { vineWaits } from "../components/Vine.svelte";
   import { spotSeed } from "../lib/vine";
   import ChoiceCard from "../components/ChoiceCard.svelte";
@@ -10,7 +9,9 @@
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
-  import SidebarToggle from "../components/SidebarToggle.svelte";
+  import LinkBanner from "../components/LinkBanner.svelte";
+  import { terminalFor } from "../lib/terminals";
+  import SideRail from "../components/SideRail.svelte";
   import Composer from "../components/Composer.svelte";
   import LastReply from "../components/LastReply.svelte";
   import MediaChip from "../components/MediaChip.svelte";
@@ -36,14 +37,12 @@
   import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
   import { choiceOf, loadView, loadViewDefault, storeView, viewPicked, type ViewPick } from "../lib/seat-view";
-  import { sessionCode } from "../lib/sessions";
   import { mayClear, refusalText, type Level } from "../lib/transcript";
   import { cacheKey } from "../lib/transcript-cache";
   import { cancelPending, notePending } from "../lib/pending-sends.svelte";
   import { needsPasskey } from "../lib/typing";
-  import { loadOverrides, sideTabFor, storeOverride, type SideTab } from "../lib/side-tab";
+  import { loadOverrides, panelTabs, sideTabFor, storeOverride, type SideTab } from "../lib/side-tab";
   import { loadSide, loadSideOpen, storeSide, storeSideOpen } from "../lib/split";
-  import { activityFlag } from "../lib/seat-activity";
   import { draftKey, loadDraft, loadDraftEntry, storeDraft } from "../lib/draft-store";
   import { clearedAt, loadMirroredDraft, mirrorDraft, newerWords, noteCleared } from "../lib/draft-words";
   import { loadDraftImages, saveDraftImages } from "../lib/draft-images";
@@ -68,7 +67,10 @@
     sideOpen = !sideOpen;
     storeSideOpen(session.id, sideOpen);
   }
+  // The panel slides out from the rail when a person opens it, never when it was already open.
+  let slide = $state(false);
   function closeSide(): void {
+    slide = true;
     sideOpen = false;
     storeSideOpen(session.id, false);
     void tick().then(focusSidebarButton);
@@ -103,12 +105,6 @@
     return () => removeEventListener("resize", read);
   });
   const keyboard = $derived(app.composing && tallest.height - height > 150);
-  // The line's age moves on without a frame, so the page looks again every ten seconds.
-  let now = $state(Date.now());
-  onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 10_000);
-    return () => clearInterval(timer);
-  });
   const messages = $derived(messagesFor(session));
   // The seat's own screen stays mounted under the transcript, so dialog cards still read from it.
   const transcripts = $derived(app.connection?.transcripts);
@@ -231,6 +227,30 @@
   }
   // Below 1000px the side panel is a bottom sheet over the seat's terminal, and starts put away.
   let raised = $state(false);
+  // A rail button opens its view, and the one already showing closes the panel (COI-4717).
+  function railPick(tab: SideTab): void {
+    if ((split ? sideOpen : raised) && side === tab) {
+      if (split) return closeSide();
+      raised = false;
+      return;
+    }
+    slide = true;
+    beforeFile = null;
+    storeOverride(role.slug, tab);
+    side = tab;
+    if (!split) raised = true;
+    else if (!sideOpen) toggleSide();
+    // Into the panel's heading, where Escape closes it and the view is announced.
+    void tick().then(() => document.getElementById("side-title")?.focus());
+  }
+  const rail = $derived(panelTabs({
+    files: shared.length,
+    unseen: unseenMedia(session.id),
+    views: viewsFor(session.id).length,
+    browserLive: app.browsers[session.id]?.state === "live",
+    shellLive: terminalFor(app.terminals, session.id)?.exit === null,
+    current: side,
+  }));
   // A raised sheet reaches up to the seat bar: the view switch above it is noise while the sheet is read.
   let body = $state<HTMLDivElement>();
   let sheetTop = $state<number | null>(null);
@@ -603,7 +623,7 @@
 {/snippet}
 
 {#snippet seatActions()}
-  <SeatSettings bind:this={seatSettings} {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
+  <SeatSettings bind:this={seatSettings} {session} {phone} rail={!phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
 {/snippet}
 
 {#snippet sideQuestion()}
@@ -613,37 +633,24 @@
 {/snippet}
 
 <section class="session" style:--accent={role.color}>
-  {#if app.placement?.session === session.id}
-    <!-- A seat started with no host picked names the host it landed on (COI-4101). -->
-    <p class="placed" role="status">{app.placement.text}</p>
-  {/if}
-  <header class:folded={phone}>
-    {#if !phone}<Creature role={role.slug} color={role.color} size={40} />{/if}
-    <div class="name-block">
-      <h1 class:visually-hidden={phone}>{session.identity}</h1>
-      {#if !phone && session.activity}
-        {@const flag = activityFlag(session.activity, now, session.stateSince)}
-        <p class="activity" data-stale={flag !== ""} title={flag ? `${session.activity.text} (set ${flag})` : session.activity.text}>
-          <span class="line">{session.activity.text}</span>
-          {#if flag}<span class="age">{flag}</span>{/if}
-        </p>
-      {/if}
-    </div>
-    {#if !phone}
-      <span class="role">{[role.displayName, session.seat, session.given ? "" : sessionCode(session)].filter(Boolean).join(" // ")}</span>
-    {/if}
-    <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
-    {#if !phone}<SidebarToggle />{/if}
-    <!-- A phone asks Close in a sheet, with Keep under the thumb (COI-3913). -->
-    {#if phone}<CloseSheet {session} />{/if}
-    {#if session.degraded.length}
-      <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
-    {/if}
-  </header>
-  <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
-  {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
-  <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
+  <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} class:railed={!phone} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
     <div class="work">
+      <LinkBanner />
+      {#if app.placement?.session === session.id}
+        <!-- A seat started with no host picked names the host it landed on (COI-4101). -->
+        <p class="placed" role="status">{app.placement.text}</p>
+      {/if}
+      <!-- Empty on purpose: the left sidebar already says which seat this is, and the band is the canopy's. -->
+      <header class:folded={phone}>
+        <h1 class="visually-hidden">{session.identity}</h1>
+        <!-- A phone asks Close in a sheet, with Keep under the thumb (COI-3913). -->
+        {#if phone}<CloseSheet {session} />{/if}
+        {#if session.degraded.length}
+          <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
+        {/if}
+      </header>
+      <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
+      {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}
         {#key session.id}
           <!-- The card overlays the terminal so it never resizes it, which would make the harness redraw its menu. -->
@@ -783,22 +790,18 @@
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={seatActions} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
+      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={phone ? seatActions : undefined} rail={!phone} {slide} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
+  <!-- A phone has no width for a column of buttons: its one button in the seat bar raises the sheet. -->
+  {#if !phone}
+    <SideRail identity={session.identity} tabs={rail} current={side} open={sidebarOpen} onpick={railPick} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} actions={seatActions} />
+  {/if}
 </section>
 
 <style>
-  .session { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .session { flex: 1; display: flex; min-width: 0; min-height: 0; }
   header { flex: none; min-height: 64px; padding: 8px 24px; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--control-line); background: var(--ground); }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 22px; }
-  .name-block { display: flex; flex-direction: column; min-width: 0; max-width: 460px; }
-  .activity { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 1.3; color: var(--text-soft); }
-  .activity .line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .activity .age { flex: none; color: var(--muted); }
-  .activity[data-stale="true"] .line { color: var(--muted); }
-  /* The role is the last thing in the row, so it pushes the sidebar button to the right edge. */
-  .role { margin-right: auto; font-size: 14px; color: var(--seat-mark); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -827,7 +830,11 @@
   .page-glance:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .glance { flex: 0 1 auto; height: clamp(140px, 38vh, 340px); min-height: 112px; display: flex; flex-direction: column; padding: 0 12px; }
   .overlay[data-glance="true"] > :global(:not(.glance)) { flex-shrink: 0; }
-  .body { --side: 360px; --strip: var(--bottom-clear); flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
+  /* Positioned, so a tablet's drawer opens from the rail's edge. */
+  .body.railed { position: relative; }
+  /* The sidebars run under the build stamp's row, and everything in them and between them clears it. */
+  .body.railed .work, .body.railed :global(.panel) { padding-top: var(--top-clear); }
+  .body { --side: 360px; --strip: var(--bottom-clear); flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
   .body.wide { --side: minmax(360px, 50%); }
   .body.away { grid-template-columns: minmax(0, 1fr); }
   .body :global(.panel) { border-left: none; }
