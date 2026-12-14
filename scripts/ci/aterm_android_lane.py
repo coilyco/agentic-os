@@ -53,6 +53,8 @@ class Lane(J.Journey):
         try:
             if "reply" in self.plan:
                 self.reply_seat(self.plan["reply"])
+            if "menu" in self.plan:
+                self.menu_seat(self.plan["menu"])
             if start in ("seat", "launch"):
                 self.install_and_launch()
                 self.attach_page()
@@ -79,6 +81,23 @@ class Lane(J.Journey):
         source.write_text(text)
         seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "reply", self.args.socket, "emulator-reply", str(source)]
         subprocess.run(seat, check=True, timeout=30)
+
+    def menu_seat(self, capture: str) -> None:
+        """A second seat, `emulator-menu`, showing one captured menu from aterm-client's fixtures."""
+        source = HERE.parents[1] / "aterm-client/src/testing/fixtures/captures" / f"{capture}.txt"
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "menu", self.args.socket, "emulator-menu", str(source), str(self.out / "menu-input.bin")]
+        subprocess.run(seat, check=True, timeout=30)
+
+    def op_menu_input(self, spec: dict) -> str:
+        """What the menu seat has been typed. `empty` or `contains` / `lacks` assert on it."""
+        typed = (self.out / "menu-input.bin").read_bytes().decode(errors="replace")
+        if spec.get("empty") and typed:
+            raise Fail(f"the menu seat was typed {typed!r}")
+        if "contains" in spec and spec["contains"] not in typed:
+            raise Fail(f"the menu seat was not typed {spec['contains']!r}, only {typed!r}")
+        if "lacks" in spec and spec["lacks"] in typed:
+            raise Fail(f"the menu seat was typed {spec['lacks']!r}: {typed!r}")
+        return repr(typed)
 
     def finish(self, failure: str | None) -> None:
         body = {"name": self.plan.get("name", ""), "failure": failure, "steps": self.results, "saved": self.saved}

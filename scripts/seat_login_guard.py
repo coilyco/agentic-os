@@ -14,7 +14,10 @@ import os
 import re
 import shlex
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seat_shell_words import strip_comments  # noqa: E402
 
 CLAUDE_NAMES = {"claude", "claude-code"}
 # What a login follows. HOME moves ~/.claude, the other two name the directory itself.
@@ -38,10 +41,11 @@ REASON = (
 
 def _words(command: str) -> list[str]:
     """Split a shell line into words, with every operator and newline its own word."""
-    text = command.replace("`", " ; ").replace("\n", " ; ")
+    text = strip_comments(command).replace("`", " ; ").replace("\n", " ; ")
     try:
         lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
+        lexer.commenters = ""
         return list(lexer)
     except ValueError:
         return text.split()

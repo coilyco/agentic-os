@@ -121,6 +121,28 @@ def reply_seat(args: argparse.Namespace) -> int:
     return 0
 
 
+def menu_seat(args: argparse.Namespace) -> int:
+    """Spawn a claude seat that draws the captured menu in args.text and keeps every byte typed at it."""
+    home = Path(args.socket).parent
+    screen = home / "lane-menu.screen"
+    rows = Path(args.text).read_text().rstrip("\n").split("\n")
+    screen.write_text("\x1b[2J\x1b[H" + "\r\n".join(rows))
+    log = Path(args.log).resolve()
+    log.write_bytes(b"")
+    # Raw mode keeps a key with no Enter after it. A new size draws the menu again.
+    script = (
+        f'stty raw -echo; cat "{screen}"; '
+        f'(last=$(stty size </dev/tty); while sleep 1; do now=$(stty size </dev/tty); '
+        f'[ "$now" = "$last" ] || {{ last=$now; cat "{screen}"; }}; done) & exec cat >> "{log}"'
+    )
+    send, _ = talk(args.socket)
+    reply = send({"type": "spawn", "session": args.seat, "role": "fixture", "identity": "Menu", "seat": "claude", "argv": ["/bin/sh", "-c", script], "cwd": "/", "rows": 24, "cols": 80})
+    if reply.get("type") != "spawned":
+        raise SystemExit(f"spawn refused: {reply}")
+    print(f"menu seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
 def features(args: argparse.Namespace) -> int:
     """Print the features this daemon's welcome lists, one JSON array, as a client would see them."""
     _, welcome = talk(args.socket)
@@ -158,7 +180,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")

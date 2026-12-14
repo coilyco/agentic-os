@@ -37,6 +37,8 @@ REFUSED = [
     "env - HOME=/tmp/scratch claude",
     "env --ignore-environment HOME=/tmp/x claude",
     "env -i claude",
+    # A comment line once swallowed everything after it (COI-4855).
+    "# check the login screen\nenv -i claude",
     # Under tmux, the way the seats ran it.
     "tmux new-session -d -s login 'env -i HOME=/tmp/scratch claude'",
     "tmux -L cap new-session -d -x 100 -y 40 \"env -i HOME=/tmp/s TERM=xterm claude --model sonnet\"",

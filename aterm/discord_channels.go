@@ -57,6 +57,16 @@ type discordConfig struct {
 	Servers []string `json:"servers,omitempty"`
 }
 
+// validate refuses a server id that could match no server, without echoing it.
+func (c discordConfig) validate() error {
+	for _, id := range c.Servers {
+		if !discordID.MatchString(id) {
+			return errors.New("servers holds a value that is not a Discord server id, which is all digits")
+		}
+	}
+	return c.gatewaySpec.validate()
+}
+
 type discordFetch struct {
 	done     chan struct{}
 	channels []discordChannel

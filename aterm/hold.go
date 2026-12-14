@@ -186,6 +186,8 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 		_ = os.Remove(socket)
 		return replyHold(out, 0, fmt.Errorf("start %s: %w", spec.Argv[0], err))
 	}
+	// Fd keeps the master blocking, as before. Non-blocking is untried on macOS.
+	_ = ptmx.Fd()
 	h := &holder{
 		spec:     spec,
 		cmd:      command,

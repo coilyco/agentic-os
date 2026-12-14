@@ -158,7 +158,11 @@ class Journey:
         page.wait_text("Add a host")
         page.js("(()=>{const i=document.querySelector('#add-host');i.value='ws://127.0.0.1:7419';i.dispatchEvent(new Event('input',{bubbles:true}))})()")
         page.tap(by_text("Add host", "button"))
-        page.tap("()=>document.querySelector('[id^=tab-host-]')")
+        # A phone can already rest on the seat overview, which has no host tab.
+        try:
+            page.tap("()=>document.querySelector('[id^=tab-host-]')", wait=8)
+        except Fail:
+            pass
         self.open_seat()
 
     def composer_visible(self) -> bool:
