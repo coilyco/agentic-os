@@ -17,6 +17,8 @@ hashi = "hashi"
 karabiner = "karabiner"
 mcporter = "mcporter"
 mis = "mis"
+# The game title Clair Obscur: Expedition 33.
+Obscur = "Obscur"
 opencode = "opencode"
 qwen = "qwen"
 requets = "requets"
