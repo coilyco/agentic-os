@@ -45,10 +45,10 @@ agent-compose exec and aos's own spec-mode exec both honor and then drop.
 
 ## The host login
 
-The seats directory is seeded once, when it is created, with the host
-`~/.claude/.credentials.json` if that file is usable, so the first seat refreshes
-the host login instead of prompting. After that the file is the harness's to
-migrate into the Keychain and delete, and no launch reseeds it.
+A new seats directory is seeded with the host `~/.claude/.credentials.json` if that
+file is usable, so the first seat refreshes the host login instead of prompting. On
+a Mac the harness then moves it to the Keychain and no launch reseeds it. Linux has
+no Keychain, so every launch there refills a missing file (COI-4755).
 
 The host file itself is still seeded at launch from the bare Keychain item when
 it cannot carry a launch, never over a usable one (`#7234`, `#7258`): usable
