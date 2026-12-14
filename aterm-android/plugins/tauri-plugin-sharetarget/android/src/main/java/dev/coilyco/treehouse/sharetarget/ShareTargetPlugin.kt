@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.WebView
 import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
@@ -19,6 +20,12 @@ import java.util.concurrent.Future
 
 /** What one Share intent held once read: the answer to the page's `take`. */
 private class Read(val images: List<JSObject>, val skipped: List<JSObject>, val text: String?)
+
+@InvokeArg
+class ShareArgs {
+    lateinit var url: String
+    var title: String = ""
+}
 
 // Holds shared images until the page calls `take`. Files are read on arrival, since the
 // sender's read grant ends with the task. Design: references/android-sharetarget.md.
@@ -102,6 +109,28 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
     private fun skip(name: String, reason: String) = JSObject().apply {
         put("name", name)
         put("reason", reason)
+    }
+
+    /** The way out: opens Android's share sheet on one web address (COI-4965). */
+    @Command
+    fun share(invoke: Invoke) {
+        try {
+            val args = invoke.parseArgs(ShareArgs::class.java)
+            if (!ShareRules.isWebAddress(args.url)) {
+                invoke.reject("Only a web address can be shared.", "not_web")
+                return
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, args.url)
+                putExtra(Intent.EXTRA_SUBJECT, args.title)
+                putExtra(Intent.EXTRA_TITLE, args.title)
+            }
+            activity.startActivity(Intent.createChooser(send, null))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "unexpected failure", "other", e)
+        }
     }
 
     /** Hands over everything that waits and forgets it, so one share is taken once. */

@@ -3,7 +3,8 @@
   import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
-  import { app, closeHostedPage } from "../lib/app.svelte";
+  import PageMenu from "./PageMenu.svelte";
+  import { app, closeHostedPage, publishedPageAddress } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { PAGE_SANDBOX } from "../lib/treehouse-pages";
@@ -14,10 +15,9 @@
   const reloading = $derived(open !== null && app.hostedPages.opening === open.page);
   // Published over while it was open, as the page list now says (COI-4800).
   const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
-  let menu = $state(false);
-  let more = $state<HTMLButtonElement>();
+  const address = $derived(open ? publishedPageAddress(open.page) : null);
+  let failed = $state({ message: "", address: "" });
   function reload(): void {
-    menu = false;
     reloadHere();
     back?.focus();
   }
@@ -30,6 +30,7 @@
   $effect(() => {
     const page = shown;
     if (page === null) return;
+    failed = { message: "", address: "" };
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
     // After a tick, since the shell behind is inert until the reader is gone.
@@ -44,10 +45,7 @@
   function escape(event: KeyboardEvent): void {
     if (event.key !== "Escape" || open === null) return;
     event.preventDefault();
-    if (menu) {
-      menu = false;
-      more?.focus();
-    } else closeHostedPage();
+    closeHostedPage();
   }
 
   function keys(event: KeyboardEvent): void {
@@ -77,20 +75,13 @@
       <span role="status">
         {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
       </span>
-      {#if IN_APP}
-        <div class="more">
-          <button type="button" class="icon-button" bind:this={more} aria-label="More" aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="more" /></button>
-          {#if menu}
-            <div class="menu" role="menu" aria-label="Page" use:backCloses={() => (menu = false)}>
-              <!-- svelte-ignore a11y_autofocus -->
-              <button type="button" role="menuitem" autofocus onclick={reload}>Reload</button>
-            </div>
-          {/if}
-        </div>
-      {/if}
+      <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onfail={(message, address) => (failed = { message, address })} />
     </header>
     {#if app.hostedPages.openError}
       <p class="failure" role="alert">{app.hostedPages.openError}</p>
+    {/if}
+    {#if failed.message}
+      <p class="failure" role="alert">{failed.message} <code>{failed.address}</code></p>
     {/if}
     {#key open.load}
       <iframe title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
@@ -117,10 +108,7 @@
     header [role="status"]:has(button) { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; }
   }
   .updated { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font: 13px var(--font-body); white-space: nowrap; }
-  .updated:focus-visible, .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .more { position: relative; }
-  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 1; min-width: 160px; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); }
-  .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 14px var(--font-body); text-align: left; }
+  .updated:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  code { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
   .reader { animation: swell-in 200ms var(--ease-arrive); }
-  .menu { transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
 </style>
