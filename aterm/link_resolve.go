@@ -324,6 +324,7 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch {
+	case miss.unasked:
 	case limited:
 		r.pause(source, asked, linkUnavailable)
 	case miss.down:
@@ -345,11 +346,15 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 	}
 }
 
-// linkMiss is what a failed call said, and whether the connector never opened.
+// linkMiss is what a failed call said, whether the connector never opened, and whether
+// nothing was asked at all.
 type linkMiss struct {
-	said string
-	down bool
+	said          string
+	down, unasked bool
 }
+
+// errLinkQueued is a call whose time ran out waiting behind another for the session.
+var errLinkQueued = errors.New("the time ran out before the connector was asked")
 
 // linear asks Linear's MCP server for one issue, once more if a held session had died.
 // A call turned away for volume is not repeated, since each try is charged.
@@ -357,6 +362,9 @@ func (s *linkSource) linear(ctx context.Context, key string, logf func(string, .
 	result := linkResult{Source: s.config.Source, Key: key, State: linkUnavailable}
 	for range 2 {
 		up, held, err := s.session(ctx, logf)
+		if errors.Is(err, errLinkQueued) {
+			return result, linkMiss{unasked: true}
+		}
 		if err != nil {
 			logf("links: %s did not connect: %v", s.config.Source, err)
 			result.State = failedState(err.Error())
@@ -460,6 +468,9 @@ func openConnector(ctx context.Context, spec gatewaySpec, authorizationCommand [
 func (s *linkSource) session(ctx context.Context, logf func(string, ...any)) (*upstream, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		return nil, false, errLinkQueued
+	}
 	if s.up != nil && s.up.alive() {
 		return s.up, true, nil
 	}

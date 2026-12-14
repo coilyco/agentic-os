@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -193,6 +194,47 @@ func TestLinkRateLimitReadsAConnectorsWords(t *testing.T) {
 	}
 	if _, limited := rateLimit(`{"error":"internal","status":500}`); limited {
 		t.Error("an internal error is not a rate limit")
+	}
+}
+
+// A slow sign-in command holds the session, so calls queued behind it run out of time.
+func TestLinkCacheDoesNotBlameTheConnectorForAQueue(t *testing.T) {
+	wait := linkWait
+	t.Cleanup(func() { linkWait = wait })
+	linkWait = 500 * time.Millisecond
+	server := newMeteredIssues(t)
+	links := testLinks(t, linksConfig(t, server.url, nil))
+	source := links.sources[0]
+	source.mu.Lock()
+	links.resolve([]string{"ABC-1"})
+	source.mu.Unlock()
+	settleLinks(t, links)
+	if server.requests.Load() != 0 {
+		t.Fatalf("nothing was asked, not %d requests", server.requests.Load())
+	}
+	if got := links.resolve([]string{"ABC-1"})[0]; got.State != linkOK {
+		t.Fatalf("no pause and no backoff, so it is asked at once: %+v", got)
+	}
+}
+
+func TestLinkCacheStopsAskingWhenASignInCommandFails(t *testing.T) {
+	forward := linkClock(t)
+	server := newMeteredIssues(t)
+	runs := filepath.Join(t.TempDir(), "runs")
+	links := testLinks(t, linksConfig(t, server.url, map[string]any{
+		"authorization_command": []string{"sh", "-c", `echo run >> "$0"; exit 1`, runs},
+	}))
+	for i := range 5 {
+		links.resolve([]string{"ABC-1", "ABC-" + strconv.Itoa(100+i)})
+		settleLinks(t, links)
+		forward(time.Second)
+	}
+	ran, err := os.ReadFile(runs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count := strings.Count(string(ran), "run"); count > 2 {
+		t.Fatalf("a failing command is left alone for the backoff, not run %d times", count)
 	}
 }
 
