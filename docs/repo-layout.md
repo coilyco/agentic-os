@@ -74,15 +74,12 @@ paths outside the compiled root. Missing or invalid plan state fails closed,
 with no embedded fallback, and doctrine source paths never become policy.
 
 Native workspace projection and cleanup, the status-line tracker, and
-infrastructure's clone-and-fetch all read that same compiled set. It is
-distinct from Ward's baked container substrate and grants no role access on its
-own: role selection is sealed into the verified agent-compose bundle.
+infrastructure's clone-and-fetch all read that same compiled set. It grants
+no role access on its own: role selection is sealed into the verified agent-compose bundle.
 
 ## Running tasks
 
-The [`justfile`](../justfile) carries every verb. `ward exec` was the
-out-of-band flight control that used to carry them too, and both it and the
-`.ward/ward.yaml` that declared them are retired, so a clone runs its own tasks
+The [`justfile`](../justfile) carries every verb, so a clone runs its own tasks
 through `just` and so does CI.
 
 ## Repo maps
@@ -112,6 +109,6 @@ help over guessing a verb, and update
 changes.
 
 **PR workflow and director merge** - PR lifecycle, director merge, or
-burn-down. Run `rg -n "pull-request-and-merge|director merge|WARD-OUTCOME"
+burn-down. Run `rg -n "pull-request-and-merge|director merge"
 docs`. Burndown containment is in
 [ward-specs](ward-specs.md).

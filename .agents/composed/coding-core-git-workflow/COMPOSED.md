@@ -31,7 +31,7 @@ Below are the exceptions and details.
 
 ## Recovering a commit dropped by rebase
 
-`ward git pull --rebase` can silently drop a local commit when upstream `main` was force-pushed (release-please rewriting history). Git's default `--fork-point` heuristic reads the upstream reflog, decides the local commit is "already upstream," and drops it - no error, no conflict, just gone from `HEAD` and the working tree. The wrapper does **not** guard against this by design: it stays thin and security-focused, and the commit is only dangling, never lost. Recover it from reflog:
+`git pull --rebase` can silently drop a local commit when upstream `main` was force-pushed (release-please rewriting history). Git's default `--fork-point` heuristic reads the upstream reflog, decides the local commit is "already upstream," and drops it - no error, no conflict, just gone from `HEAD` and the working tree. The commit is only dangling, never lost. Recover it from reflog:
 
 ```
 git reflog                 # find the pre-rebase HEAD (the entry just before "rebase ...")
@@ -42,8 +42,7 @@ Use `git reset --hard <sha>` instead of cherry-pick only when nothing else has m
 
 ## Repo-specific exceptions
 
-- **ward** - auto-push only when session's primary cwd is ward. Not if started in a sibling and cd'd in. Check env block, not live cwd.
-- **infrastructure** - branch and PR, never direct push. Confirm before SSM/kubectl/cloud writes. Never print decrypted SSM values. Reach for `ward` before raw aws/kubectl.
+- **infrastructure** - branch and PR, never direct push. Confirm before SSM/kubectl/cloud writes. Never print decrypted SSM values. Reach for `aosguard ops <area>` before raw aws/kubectl.
 - **message-ops** - confirm before destructive social ops (archive, delete, block). Friends-list check before any archive pass.
 
 ## Deploy knowledge

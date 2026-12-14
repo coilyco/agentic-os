@@ -1,6 +1,6 @@
 # Ward orchestration patterns
 
-What Ward formalized about running unattended agents against real repositories. Each entry names the failure it prevents, because that is the part that survives the freeze.
+What Ward formalized about running unattended agents against real repositories. Each entry names the failure it prevents, because that is the part that survives its retirement.
 
 ## Admission and identity
 

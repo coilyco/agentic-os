@@ -4,6 +4,7 @@
   import { onMount, tick, untrack } from "svelte";
   import Vine, { vineWaits } from "../components/Vine.svelte";
   import { spotSeed } from "../lib/vine";
+  import AlsoWaiting from "../components/AlsoWaiting.svelte";
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
@@ -21,6 +22,7 @@
   import SidePanel from "../components/SidePanel.svelte";
   import SplitHandle from "../components/SplitHandle.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
+  import { pageRef } from "../lib/page-ref.svelte";
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
@@ -285,6 +287,13 @@
   function leaveSheet(): void {
     if (!split) raised = false;
   }
+  // Backing out of a page lands on the transcript, not on the sheet it may have been opened from.
+  let closes = untrack(() => pageRef.closes);
+  $effect(() => {
+    if (pageRef.closes === closes) return;
+    closes = pageRef.closes;
+    untrack(leaveSheet);
+  });
   // A question waiting sits at the foot of the terminal, which a raised sheet would cover.
   $effect(() => {
     if (dialogOpen) raised = false;
@@ -607,11 +616,14 @@
 
 <svelte:window onkeydown={(event) => { findKey(event); escapeKey(event); }} />
 
+{#snippet alsoWaiting()}<AlsoWaiting sessionId={session.id} />{/snippet}
+
 <!-- One card for a seat's question: over the terminal below the split, pinned atop the side panel beside it (COI-3865). -->
 {#snippet askCard(ask: Ask)}
   {@const asked = choiceFromAsk(ask)}
   <ChoiceCard
     {sheet}
+    also={alsoWaiting}
     choice={asked}
     memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
     identity={session.identity}
@@ -739,7 +751,7 @@
               {@const current = choice}
               {#key shownKey}
                 <div class="overlay" data-card="screen" data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
-                  <ChoiceCard {sheet} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
+                  <ChoiceCard {sheet} also={alsoWaiting} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
             {/if}

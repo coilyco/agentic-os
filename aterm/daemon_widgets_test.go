@@ -367,3 +367,36 @@ func TestAnMCPWidgetIsReadUnderTheRoleThatSavedIt(t *testing.T) {
 		t.Fatalf("the daemon called a writing tool %d times", writes)
 	}
 }
+
+// The four tools over a real daemon, as a seat's harness calls them.
+func TestASeatKeepsAWidgetThroughMCP(t *testing.T) {
+	_, token := askingSeat(t)
+	t.Setenv(sessionTokenEnv, token)
+	session := mcpClient(t, liveBackend)
+	call := func(tool string, arguments map[string]any) string {
+		t.Helper()
+		out, failed := callTool(t, session, tool, arguments)
+		if failed {
+			t.Fatalf("%s: %s", tool, out)
+		}
+		return out
+	}
+	var definition map[string]any
+	if err := json.Unmarshal([]byte(pushWidget), &definition); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimPrefix(call("save_widget", map[string]any{"definition": definition}), "saved ")
+	definition["title"] = "Backlog"
+	call("save_widget", map[string]any{"definition": definition, "id": id})
+	call("set_widget_data", map[string]any{"id": id, "data": map[string]any{"open": 7}})
+	listed := call("list_widgets", map[string]any{})
+	for _, want := range []string{id, "Backlog", `"open": 7`} {
+		if !strings.Contains(listed, want) {
+			t.Fatalf("list lacks %q: %s", want, listed)
+		}
+	}
+	call("remove_widget", map[string]any{"id": id})
+	if after := call("list_widgets", map[string]any{}); strings.Contains(after, id) {
+		t.Fatalf("the widget is still listed: %s", after)
+	}
+}

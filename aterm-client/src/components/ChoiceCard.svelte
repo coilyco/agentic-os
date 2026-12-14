@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
   import { backCloses } from "../lib/back.svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
   import { progressText, type TabReading } from "../lib/dialog-tabs";
   import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice, echoIndex } from "../lib/choices";
 
-  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false }: {
+  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false, also }: {
     choice: Choice;
     identity: string;
     /** The card's working state, held by its parent so a rebuilt card keeps its text box and draft. */
@@ -33,6 +33,8 @@
     lockedLabel?: string;
     /** The card has a phone's whole screen, and Minimize puts it back to a bar. */
     sheet?: boolean;
+    /** Drawn under the asker line on a sheet, which covers the seat banner. */
+    also?: Snippet;
   } = $props();
 
   let card: HTMLElement;
@@ -180,6 +182,7 @@
       <span>{identity} {choice.waiting ? "is waiting on Enter" : "is asking"}{#if choice.header}<span class="chip">{choice.header}</span>{/if}{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
       {#if foldable}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
+  {#if sheet}{@render also?.()}{/if}
   <h2 id="choice-question" class:peek={folded}>{choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")}</h2>
   {#if !folded}
   {#if hidden}<p class="notice" role="note">{notice}{stuck ? " The highlight is up there too." : ""}</p>{/if}

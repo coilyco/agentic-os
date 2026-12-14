@@ -104,6 +104,5 @@ like. See [pruning-and-api](references/pruning-and-api.md).
 
 ## The enforcing half
 
-The autonomy labels are matched by string at the dispatch chokepoint, so
-renaming one is a breaking change that fails silently. See
+No code enforces the autonomy ceiling, so the dispatching seat applies it. See
 [dispatch-gate](references/dispatch-gate.md).

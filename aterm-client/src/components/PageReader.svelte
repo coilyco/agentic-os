@@ -8,6 +8,7 @@
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
+  import { focusComposer } from "../lib/page-ref.svelte";
 
   // A page this host keeps opens live, answering through window.treehouse (COI-3760). A
   // claude.ai page shows the source it was published from, with a link out to the real one.
@@ -64,16 +65,19 @@
   let failed = $state("");
   let returnTo: Element | null = null;
 
-  // Focus moves in when it opens and back to where it came from when it closes.
+  // Focus moves in when it opens. On close it goes to the message box, else back where it came from.
   $effect(() => {
     if (app.pageOpen === null) return;
     failed = "";
     refusedLocked = false;
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
-    return () => {
-      if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
-    };
+    // After a tick, since the shell behind is inert until the reader is gone.
+    return () =>
+      void tick().then(() => {
+        if (app.pageOpen === null && focusComposer()) return;
+        if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+      });
   });
 
   async function openOutside(): Promise<void> {

@@ -2,7 +2,7 @@
 
 `check-context-budget` reports the eager startup context per harness, measuring
 token cost without assigning a threshold or changing what Agent Compose selects.
-The on-demand `ward context-budget` verb stays outside the universal commit
+The on-demand `just context-budget` verb stays outside the universal commit
 path, and its [role snapshot mode](context-budget-roles.md) measures any role
 without requiring a harness executable.
 
@@ -65,7 +65,7 @@ directly and fetches no context over the network.
 
 * **AOS** - owns ordinary skills, role-scoped skills, and role bindings.
 * **agent-compose** - owns roles, personality compatibility, seats, identity, colors, the personality invariant and definitions, selection, and materialization.
-* **Ward and AOSguard** - Ward owns fixed workflow lifecycle and its broker. AOSguard owns the separately selected operator permissions and credentials.
+* **AOSguard** - owns the separately selected operator permissions and credentials.
 
 Shared role and skill names join the first two layers without moving authority
 into knowledge content.

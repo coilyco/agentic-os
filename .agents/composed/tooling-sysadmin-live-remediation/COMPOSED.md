@@ -36,7 +36,7 @@ observable and healthy. A successful command or rollout start is not recovery.
 If the verification surface is unavailable, sysadmin stops after the safe action
 and records the unresolved check.
 
-This skill contributes operating knowledge only. Ward guardfiles, credentials,
+This skill contributes operating knowledge only. Guardfiles, credentials,
 runtime mounts, and the active role determine authority.
 
 ## Leave durable evidence

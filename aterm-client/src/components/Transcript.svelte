@@ -15,6 +15,7 @@
   import SentImages from "./SentImages.svelte";
   import When from "./When.svelte";
   import TranscriptMedia from "./TranscriptMedia.svelte";
+  import TranscriptPage from "./TranscriptPage.svelte";
   import InlineView from "./InlineView.svelte";
   import { pairViews } from "../lib/inline-views";
   import { showInline } from "../lib/inline-views.svelte";
@@ -504,6 +505,7 @@
           {#if row.send}<div class="head"><Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{@render when(row)}</div>{/if}
           <div class="head top"><p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>{#if !row.send}{@render when(row)}{/if}</div>
           {#if row.shown}<TranscriptMedia shown={row.shown} at={row.at} {sessionId} onopen={onmedia} />{/if}
+          {#if row.page}<TranscriptPage page={row.page} />{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
           {#if row.hidden}<p class="more">{row.hidden} more {row.hidden === 1 ? "line" : "lines"}. Verbose shows them.</p>{/if}
           {#if row.cut}<p class="more">The host cut this output.</p>{/if}

@@ -5,7 +5,7 @@ The fleet-wide keys every host gets whether or not the private overlay is
 present. Auto-memory is off because point-in-time memory drifts, and Claude in
 Chrome is denied because browser computer-use should be a session opt-in.
 Additive and key-scoped: it sets only the keys it owns and preserves the rest
-verbatim, so the harness, ward and the bridge merge can share the file.
+verbatim, so the harness and the bridge merge can share the file.
 """
 from __future__ import annotations
 

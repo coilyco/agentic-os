@@ -41,7 +41,7 @@ it("lists published pages beside the seats and cards a new one until it is put a
   const list = await screen.findByRole("region", { name: "Your pages" });
   within(list).getByRole("button", { name: /Every system, every identity/ });
 
-  fireEvent.click(within(card).getByRole("button", { name: "Not now" }));
+  fireEvent.click(within(card).getByRole("button", { name: "Dismiss the new page" }));
   await until(() => !screen.queryByRole("region", { name: "New pages for you" }), "the card to go");
   expect(Object.keys((await import("../lib/app.svelte")).app.pagesSeen)).toEqual(["pg_1"]);
 });

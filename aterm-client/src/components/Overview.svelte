@@ -12,6 +12,7 @@
   import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
+  import Widgets from "./Widgets.svelte";
   import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
@@ -103,6 +104,7 @@
   <SeatSearch />
 
   <PagesList headingId="overview-pages" />
+  <Widgets />
 
   {#if groups.length === 0 && split.hidden.length === 0}
     <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />

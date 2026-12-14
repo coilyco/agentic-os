@@ -28,8 +28,8 @@ export interface Widget {
   data?: unknown;
   dataAt?: number;
   failedAt?: number;
-  /** The daemon's `not_allowed`: the tool or role scope no longer permits the read. */
-  notAllowed: boolean;
+  /** The daemon's reason word for the last failed read, or "". */
+  error: string;
   /** The seat that made it, which may have ended. */
   session: string;
   seatEnded: boolean;
@@ -143,7 +143,7 @@ export function decodeWidget(raw: unknown): Widget | null {
     data: each.data,
     dataAt: instant(each.data_at),
     failedAt: instant(each.failed_at),
-    notAllowed: each.error === "not_allowed",
+    error: word(each.error),
     session: word(each.session),
     seatEnded: each.seat_ended === true,
   };
@@ -189,13 +189,16 @@ function stamp(time: number, now: number): string {
   return then.toDateString() === new Date(now).toDateString() ? clock : `${MONTHS[then.getMonth()]} ${then.getDate()} ${clock}`;
 }
 
+// The reasons a retry will not fix get their own words.
+const TROUBLE: Record<string, string> = { not_allowed: "Not allowed to update", off: "Updates are off on this host" };
+
 /** The line under a tile, worst state first. */
 export function widgetStatus(widget: Widget, now: number): WidgetStatus {
   if (!widget.supported) return { tone: "warn", words: "This widget needs a newer Treehouse" };
   const failed = widget.failedAt !== undefined && widget.failedAt > (widget.dataAt ?? -Infinity);
   // Only a seat writes pushed data, so its end stops only a push widget.
   const orphaned = widget.seatEnded && widget.source === "push";
-  const trouble = widget.notAllowed ? "Not allowed to update" : "Could not update";
+  const trouble = Object.hasOwn(TROUBLE, widget.error) ? TROUBLE[widget.error] : "Could not update";
   if (widget.dataAt === undefined) {
     if (failed) return { tone: "warn", words: `${trouble} // no data yet` };
     if (orphaned) return { tone: "warn", words: "Seat ended // no data arrived" };

@@ -57,3 +57,7 @@ A seat can also publish a page that Treehouse hosts, so the owner opens it from 
 * **Who sends it** - the daemon, with a publish token accounts mints for its certificate and a fresh proof. The seat never holds a token. The daemon needs `--treehouse-pages <https address>` beside the three broker flags, and without it a request answers `no_pages`.
 * **Who reads it** - only the account that owns the host, through a signed URL that lasts 15 minutes. The page runs sandboxed with `connect-src 'none'`, so it saves no answers yet (COI-3759).
 * **Where the owner opens it** - signed in, "Your pages" on Pick a host lists the account's hosted pages from the pages API, with every machine off (COI-3773). A row opens `HostedPageReader`, an iframe from the signed URL with `sandbox="allow-scripts"` and no referrer. Reload signs a new URL. An app build gets `VITE_TREEHOUSE_PAGES_URL`, and a build without it shows no list.
+
+## A shown page stays in the transcript
+
+A step that published or hosted a page draws an entry with the page's title and **Open** (COI-4957). `lib/page-shown.ts` reads the line the page tools print, so the daemon sends nothing new. Backing out of any page focuses the message box, which shows `re: <title>` with an X. The next send puts that line first. A `!` line or a `/` command goes as typed and keeps the reference for the send after it.
