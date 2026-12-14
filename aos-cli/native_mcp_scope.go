@@ -29,7 +29,8 @@ type mcpScopeServer struct {
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
 	AOS     struct {
-		Roles []string `json:"roles"`
+		Roles     []string `json:"roles"`
+		Harnesses []string `json:"harnesses"`
 	} `json:"x-aos"`
 }
 
@@ -116,6 +117,9 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 		known[role] = true
 	}
 	for _, name := range mcpScopeNames(top.Servers) {
+		if err := validateMCPHarnesses(name, top.Servers[name].AOS.Harnesses); err != nil {
+			return nil, err
+		}
 		for _, tag := range top.Servers[name].AOS.Roles {
 			if !known[tag] {
 				return nil, fmt.Errorf("MCP server %q is tagged for role %q, which is not a roster role", name, tag)
@@ -125,8 +129,9 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 	return top.Servers, nil
 }
 
-// selectMCPScope keeps every untagged server and every server tagged for role.
-func selectMCPScope(servers map[string]mcpScopeServer, role string) mcpScopeSelection {
+// selectMCPScope keeps every untagged server and every server tagged for role,
+// less any server limited away from harness.
+func selectMCPScope(servers map[string]mcpScopeServer, role, harness string) mcpScopeSelection {
 	selection := mcpScopeSelection{Role: role, servers: map[string]mcpScopeServer{}}
 	for _, name := range mcpScopeNames(servers) {
 		server := servers[name]
@@ -135,6 +140,8 @@ func selectMCPScope(servers map[string]mcpScopeServer, role string) mcpScopeSele
 			tagged = tagged || tag == role
 		}
 		switch {
+		case !mcpOfferedTo(server.AOS.Harnesses, harness):
+			selection.Omitted = append(selection.Omitted, name)
 		case len(server.AOS.Roles) == 0:
 			selection.Selected = append(selection.Selected, name)
 			selection.servers[name] = server
@@ -311,7 +318,7 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	selection := selectMCPScope(servers, role)
+	selection := selectMCPScope(servers, role, spec.Harness)
 	fmt.Fprintln(os.Stderr, selection.summary())
 	for _, line := range selection.headerOmissions() {
 		fmt.Fprintln(os.Stderr, line)
