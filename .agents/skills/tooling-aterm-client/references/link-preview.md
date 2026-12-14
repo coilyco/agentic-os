@@ -1,0 +1,28 @@
+# The link preview
+
+**A web address you sent gets a card with its OpenGraph title, description and picture, read by the daemon so the client never fetches a third-party page** (COI-4809, the other half of COI-4509). The client is built. **The daemon half is not**, so no real host draws a card yet. This page is its specification.
+
+## Which addresses
+
+* **Only your own messages.** A reply or a peer message is never previewed. A seat that has read hostile text could write an address carrying a secret, and a host that fetches it has sent it, with no tap.
+* **`https` only**, with no user name or password in it, the first 3 in a message. An address a `link_resolve` pattern matches already has a ref row, so it gets no card.
+
+## The frame
+
+* **Feature** - `link-preview` in `welcome`.
+* **Request** - `{type: "link_preview", id, url}`, one address each, so a reply stays bounded.
+* **Reply** - `{type: "link_preview", id, preview: {url, state, title?, description?, site?, image?: {type, data}}}`. `url` is echoed exactly.
+* **state** - `ok` (there is at least a title), `none` (a page with nothing to show), `refused` (an address the daemon will not fetch) or `unavailable` (no answer). Only `ok` draws.
+* **image** - `type` is `image/png`, `image/jpeg`, `image/gif` or `image/webp`, told from the bytes, never SVG. `data` is base64 of at most 400,000 bytes. A larger or odd picture is left out and the rest still answers.
+* **Words** - someone else's: control characters removed, title cut to 200, description to 300, site to 80. Drawn as text.
+* **Order** - replies can pass each other, so match on `id`.
+* **Gate** - the same as `transcript`: a remote device needs its passkey.
+* **Refusals** - an `error` frame with the request `id` and a `reason`: `passkey_required` or `not_configured`.
+
+## What the daemon must hold to
+
+* **Public addresses only.** Refuse a name that resolves to loopback, private, link-local, `100.64.0.0/10` (the tailnet), unique local, multicast or unspecified. Check the address actually dialed, on the first request, every redirect and the picture, so a second DNS answer cannot swap it.
+* **No identity.** No cookies, no `Authorization`, no `Referer`, and a generic `User-Agent`. Port 443 only, no proxy from the environment.
+* **Bounded.** 3 redirects, each `https`. 10 seconds in all. HTML only, read to `</head>` or 512 KB.
+* **Reuse** - an `ok` or `none` answer for 10 minutes, a failure for 1, in a capped cache. Logs name no address.
+* **A way off** - a daemon option that stops the fetching and drops the feature.

@@ -6,6 +6,7 @@
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
   import EmptyCanopy from "./EmptyCanopy.svelte";
+  import LinkPreviews from "./LinkPreviews.svelte";
   import LinkRows from "./LinkRows.svelte";
   import Markdown from "./Markdown.svelte";
   import TranscriptSearch from "./TranscriptSearch.svelte";
@@ -444,6 +445,11 @@
   {#if app.connection?.links}<LinkRows {source} channel={app.connection.links} unlocked={app.typing.allowed} onopen={open} />{/if}
 {/snippet}
 
+<!-- Your own messages only: a seat's address is never fetched for you (COI-4809). -->
+{#snippet previewed(source: string)}
+  {#if app.connection?.previews}<LinkPreviews {source} channel={app.connection.previews} patterns={app.connection.links?.patterns} unlocked={app.typing.allowed} onopen={open} ongrow={() => void follow()} />{/if}
+{/snippet}
+
 <section class="transcript" class:searchable={!searching && !!channel.search} class:silent={stale} aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
   {#if searching && channel.search}
     <TranscriptSearch {channel} {sessionId} initial={opening} onshow={(match, query) => void showMatch(match, query)} onclose={closeSearch} />
@@ -467,7 +473,7 @@
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{@render linked(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><Direction from={HUMAN} to={self} {colorOf} />{#if sent.words}<Markdown source={sent.words} onlink={open} />{@render linked(sent.words)}{@render previewed(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
       {:else if row.kind === "shell"}
         <div class="turn me shell" data-row={row.key}>
           <span class="who">You, in the shell</span>
