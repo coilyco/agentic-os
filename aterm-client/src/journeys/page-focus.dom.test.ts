@@ -69,7 +69,8 @@ it("on a phone with a question up, one row above the card opens the page", async
   bed.mock.push(ask);
   const row = await until(() => screen.queryByRole("button", { name: /asking about a page.*Desk/ }), "the row above the card");
   fireEvent.click(row);
-  const reader = await screen.findByRole("dialog");
+  // The question's sheet is a dialog too, and the page's reader opens over it.
+  const reader = await screen.findByRole("dialog", { name: page.title });
   expect(reader.textContent).toContain("Desk");
   fireEvent.click(within(reader).getByRole("button", { name: "Back" }));
   await until(heading, "Back to return to the question");

@@ -4,7 +4,7 @@
   import { WebLinksAddon } from "@xterm/addon-web-links";
   import { Terminal, type IDisposable } from "@xterm/xterm";
   import "@xterm/xterm/css/xterm.css";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import FindBar from "./FindBar.svelte";
   import { AT_END, jumpLabel, linesAbove, scrolled, wrote, type Follow } from "../lib/follow";
   import { envelopeRows } from "../lib/messages";
@@ -14,7 +14,7 @@
   import { ansiTheme, resolveColour } from "../lib/brand";
   import { theme } from "../lib/theme.svelte";
   import { openLink } from "../lib/link-notice.svelte";
-  import { boxToReport, focusDue, letterboxed, nextTall } from "../lib/pty-size";
+  import { boxToReport, focusDue, keepsRows, letterboxed, nextTall } from "../lib/pty-size";
   import { detectChoice } from "../lib/choices";
   import { linkTarget, opensLink, wantsFind } from "../lib/terminal-extras";
   import { coastRows, swipeGoesTo, takeRows } from "../lib/touch-scroll";
@@ -110,6 +110,8 @@
   // A new size also resizes the PTY, which makes the harness redraw the menu the card was read from, so they wait for the card.
   $effect(() => {
     if (covered) sizing = false;
+    // The rows a card held back are given up once it has gone.
+    else untrack(() => refit());
   });
   let refit = () => {};
   let finding = $state(false);
@@ -504,15 +506,19 @@
         panning = true;
         const box = boxToReport(fit.proposeDimensions(), true, own());
         const asked = box && { rows: box.rows + ask + tall, cols: box.cols };
-        if (asked && (asked.rows !== reported?.rows || asked.cols !== reported?.cols)) {
+        if (asked && !keepsRows(asked, reported, covered) && (asked.rows !== reported?.rows || asked.cols !== reported?.cols)) {
           reported = asked;
           connection.resize(sessionId, asked.rows, asked.cols);
         }
       } else {
         panning = more > 0;
-        fit.fit();
-        if (more > 0) terminal.resize(terminal.cols, terminal.rows + ask);
-        connection.resize(sessionId, terminal.rows, terminal.cols);
+        const box = fit.proposeDimensions();
+        if (!box || !keepsRows({ rows: box.rows + ask, cols: box.cols }, reported, covered)) {
+          fit.fit();
+          if (more > 0) terminal.resize(terminal.cols, terminal.rows + ask);
+          reported = own();
+          connection.resize(sessionId, terminal.rows, terminal.cols);
+        }
       }
       remark();
       // Cut at a row, whatever the box height, so no sliver of the hidden box shows.

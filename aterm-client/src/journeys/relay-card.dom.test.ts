@@ -97,7 +97,7 @@ it("two workers waiting get a button each, beside the director's own question", 
 it("on a phone, a card folded earlier opens unfolded from the button", async () => {
   await open(SEATS.beetle, "phone");
   bed.mock.push(relayed());
-  fireEvent.click(within(await until(card, "the card")).getByRole("button", { name: "Hide question" }));
+  fireEvent.click(within(await until(card, "the card")).getByRole("button", { name: "Minimize" }));
   await bed.switchSeat(SEATS.griffin);
   fireEvent.click(await screen.findByRole("button", { name: "Go to Beetle-Ox" }));
   const shown = await until(card, "the card");
