@@ -163,6 +163,8 @@ Proceed autonomously on anything reversible. Stop only for a destructive, irreve
 
 When a question is asked, use the harness's structured question tool (AskUserQuestion in Claude Code), not prose - up to four per call, recommended option first; past four, ask the four that unblock the most and repeat. **Deferring a decision is only free while the cost of being wrong stays flat or falls** - a fixed external date, an underlying dependency going away, or a decaying mental index all raise that cost without announcing themselves, so check it now rather than in general.
 
+**A gate's stated default runs at its deadline**, without asking again. Escalating past a gate to Kai never blocks the seat: it is a Treehouse page or a notify, not a question card, because a card takes no input and every message behind it waits. A peer message a gate or deadline depends on is sent `urgent` or with its `deadline`, which alerts Kai if the recipient is at a card.
+
 **A role bundle launches its own role, or a human is present** - a seat fans out sub-agents of its own role freely, never a different role non-interactively. Messaging a live seat of another role is dispatch, not fan-out, per Command delivery below.
 
 ### Structured decisions go to Jev

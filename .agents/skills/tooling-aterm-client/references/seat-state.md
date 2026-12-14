@@ -65,6 +65,17 @@ A director seat hears about a seat waiting on a person, so it does not sit unsee
 * **What it says.** One `[from aterm daemon]` line with the seat, the kind and the prompt's words, quoted and capped as data.
 * **Goose.** Its approval menu now reads as `permission`, so a queued message is held instead of typed into it.
 
+## Mail queued behind a card (COI-4917)
+
+A card takes no input, since the Enter that submits a message would answer it. So mail behind one waits, and the daemon alerts the operator instead. It goes out as a notify does: attached clients, Web Push and the broker, titled for the seat, so a tap opens the card.
+
+* **Pressing mail.** A send marked `urgent`, or carrying a `deadline` (`--urgent`, `--deadline 16:31Z`, or the `send_message` fields, feature `send-alert`). It alerts for a seat of any role once the card has stood 15 seconds, and each newer pressing message alerts again.
+* **Ordinary mail.** Alerts only for a coordinator seat (`pinned_by_default`), whose card already pushed once, so the first summary waits 10 minutes.
+* **Repeats.** While mail still waits, again after 10 minutes, then 30, then hourly. Nothing queued means no repeat.
+* **The words.** `Deadline 16:31Z passed. 3 queued, 1 urgent, from Whale, Vera +1. Card up 2h5m.` It carries no message text, so no body reaches a lock screen.
+* **Held back** while someone is typing at the seat. Composer sends do not count as queued.
+* **Older peers.** A cross-host send to a daemon that predates the marks says so in its reason. A brokered phone gets the broker's wording (COI-3557).
+
 ## Reload connectors (COI-3787)
 
 `reload` (feature `reload`, `treehouse reload <seat>`, Reload connectors under More) restarts a seat on its own conversation, as `treehouse resume` would, under the identity it had. It refuses a seat whose `tui` is not `idle` unless forced, and one holding Kai's draft, her recent typing, messages, or no conversation to resume even when forced, so nothing ends that cannot come back. It then waits up to 90s for `tui` to read `idle` and says which it saw. Claude reads its claude.ai connectors at start, so one added since reaches the seat. The daemon cannot see a tool list, and the reply says so.

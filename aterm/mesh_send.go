@@ -219,7 +219,7 @@ func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target st
 	}
 	request := frame{Type: meshSend, SendID: id, Role: sender.role, Identity: sender.identity, Target: target,
 		Body: message.Body, Launch: message.Launch, New: message.New, Seat: message.Seat,
-		Wait: message.Wait, NotifyIdle: message.NotifyIdle}
+		Wait: message.Wait, NotifyIdle: message.NotifyIdle, Urgent: message.Urgent, Deadline: message.Deadline}
 	reply, err := link.call(request, limit)
 	if err == nil && reply.Message == nil {
 		err = fmt.Errorf("%s answered without a message state", link.host)
@@ -229,6 +229,11 @@ func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target st
 		return reply.Error != "", err
 	}
 	state := peerState(*reply.Message, link.host)
+	// A peer that reads the marks echoes them, so silence means it will not alert.
+	if (message.Urgent && !reply.Message.Urgent) || (message.Deadline != nil && reply.Message.Deadline == nil) {
+		state.Reason = strings.TrimPrefix(state.Reason+". "+link.host+" predates urgent sends and will not alert", ". ")
+	}
+	state.Urgent, state.Deadline = message.Urgent, message.Deadline
 	state.ID, state.From, state.Target = id, sender.role+" "+sender.identity, target+"@"+link.host
 	state.Accepted = time.Now().UTC()
 	if finalState(state.State) && (!message.NotifyIdle || state.State == "failed") {
@@ -350,7 +355,8 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 	}
 	identity := message.Identity + "@" + link.host
 	pending := &pendingSend{
-		msg: peerMessage{ID: message.SendID, From: message.Role + " " + identity, Target: target, Accepted: time.Now().UTC()},
+		msg: peerMessage{ID: message.SendID, From: message.Role + " " + identity, Target: target, Accepted: time.Now().UTC(),
+			Urgent: message.Urgent, Deadline: message.Deadline},
 		// The one stamp of a cross-host send, built here from this daemon's name for the peer.
 		text:       envelope(message.Role, identity, message.Body),
 		replyTo:    identity,

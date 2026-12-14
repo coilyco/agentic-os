@@ -134,6 +134,8 @@ type ptySession struct {
 	// blockedTold and blockedTried are the director notice's, see daemon_blocked.go.
 	blockedTold  bool
 	blockedTried time.Time
+	// alert is what the operator has heard about mail held here, see daemon_queued_alert.go.
+	alert queueAlert
 	// promptSeen is when the seat's promptMarks text first showed, and promptTail
 	// keeps a mark split across two chunks.
 	promptSeen time.Time

@@ -108,6 +108,9 @@ type sendMessageInput struct {
 	Idle    bool   `json:"notify_when_idle,omitempty" jsonschema:"type one line into your session when the recipient next goes idle after the message lands"`
 	New     bool   `json:"new,omitempty" jsonschema:"open a new instance of the role even when one is live, deliver into it, and return its session name. to must be a role slug"`
 	Seat    string `json:"seat,omitempty" jsonschema:"the harness launch or new opens, such as claude or goose, the role's own when absent"`
+	Urgent  bool   `json:"urgent,omitempty" jsonschema:"alert the operator if the recipient is waiting at a permission or question card, instead of only queueing"`
+	// A string, since a seat writes 16:31Z or 15m, not only a full time.
+	Deadline string `json:"deadline,omitempty" jsonschema:"when the message stops being useful: 15m, 16:31Z, or a full time. It alerts as urgent does"`
 }
 
 type readMessagesInput struct {
@@ -299,9 +302,15 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"this returns earns a receipt in your inbox when it lands or fails, which read_messages " +
 			"returns. It is never typed into your session. `notify_when_idle` adds one `[from aterm daemon]` " +
 			"line typed into your session when the recipient next goes idle, is held at a permission " +
-			"or question card, or ends.",
+			"or question card, or ends. A recipient at a card takes no input, so set `urgent` or `deadline` on " +
+			"a message a gate or another seat waits on: the daemon then alerts the operator, and repeats while it waits.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sendMessageInput) (*mcp.CallToolResult, any, error) {
-		state, err := backend.send(input.To, input.Message, sendOptions{Launch: input.Launch, Fresh: input.New,
+		deadline, err := parseDeadline(input.Deadline)
+		if err != nil {
+			return nil, nil, err
+		}
+		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline,
+			Launch: input.Launch, Fresh: input.New,
 			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
 		if err != nil {
 			return nil, nil, err

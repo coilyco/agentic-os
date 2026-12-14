@@ -143,6 +143,7 @@ func (d *daemon) watchBlocked(done <-chan struct{}, every time.Duration) {
 			d.mu.Unlock()
 			for _, s := range seats {
 				d.reportBlocked(s, now)
+				d.alertQueued(s, now)
 			}
 		}
 	}

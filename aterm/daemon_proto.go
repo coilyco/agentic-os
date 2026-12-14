@@ -159,6 +159,9 @@ type frame struct {
 	Wait int `json:"wait,omitempty"`
 	// NotifyIdle asks for one notice typed into the sender when the target next goes idle.
 	NotifyIdle bool `json:"notify_idle,omitempty"`
+	// Urgent and Deadline mark a send that must not wait unseen.
+	Urgent   bool       `json:"urgent,omitempty"`
+	Deadline *time.Time `json:"deadline,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
 	// her recent typing and undelivered messages still hold a close (COI-3856).
 	Force bool `json:"force,omitempty"`
@@ -437,6 +440,9 @@ type peerMessage struct {
 	State    string    `json:"state"`
 	Reason   string    `json:"reason,omitempty"`
 	Accepted time.Time `json:"accepted"`
+	// Urgent and Deadline alert the operator while the target waits at a card.
+	Urgent   bool       `json:"urgent,omitempty"`
+	Deadline *time.Time `json:"deadline,omitempty"`
 	// Text is set by broadcastMessage alone, never on a `sent` reply or receipt.
 	Text    string `json:"text,omitempty"`
 	TextCut bool   `json:"text_cut,omitempty"`
