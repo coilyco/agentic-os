@@ -31,6 +31,8 @@ Setup, after `brew install --cask karabiner-elements`:
 - `install-session-name.py` - idempotently wire the provider composer as Claude
   Code's status line and `docker/dev-base/session-name.sh` as its SessionStart
   hook, repointing a host still wired to the retired `agent-name.sh`.
+- `playwright_seat_profile.py` - wrapper around a role's Playwright MCP server,
+  closing an idle browser and giving further seats their own profile.
 - `seat_browser_lockout.py` - Playwright failure hook counting the times a seat
   finds its profile held, and the report over that count.
 - `seat_secret_guard.py` - Bash hook on both events keeping secret environment

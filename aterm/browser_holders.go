@@ -78,26 +78,41 @@ func roleProfiles(roles []string, sessions []sessionView, processes []processEnt
 	held := make([]roleProfile, 0, len(roles))
 	for _, role := range roles {
 		dir, why := rolePlaywrightDir(role)
-		profile := roleProfile{role: role, why: why}
-		if dir != "" {
-			profile.pid = profileLockPID(dir)
+		if dir == "" {
+			held = append(held, roleProfile{role: role, why: why})
+			continue
 		}
-		if profile.pid != 0 {
-			if info, err := os.Lstat(filepath.Join(dir, "SingletonLock")); err == nil {
-				profile.since = info.ModTime()
-			}
-			for _, record := range records {
-				if record.PID == profile.pid && record.Profile == dir {
-					profile.session, profile.streamed = record.Session, true
-				}
-			}
-			if !profile.streamed {
-				profile.session = seatAbove(profile.pid, sessions, processes)
+		held = append(held, seatHoldingProfile(role, dir, sessions, processes, records))
+		// Further seats of a role get `<dir>-slotN`, listed only while held.
+		slots, _ := filepath.Glob(dir + "-slot*")
+		for _, slot := range slots {
+			profile := seatHoldingProfile(role+strings.TrimPrefix(slot, dir), slot, sessions, processes, records)
+			if profile.pid != 0 {
+				held = append(held, profile)
 			}
 		}
-		held = append(held, profile)
 	}
 	return held
+}
+
+// seatHoldingProfile is who has the profile in dir right now.
+func seatHoldingProfile(label, dir string, sessions []sessionView, processes []processEntry, records []browserRecord) roleProfile {
+	profile := roleProfile{role: label, pid: profileLockPID(dir)}
+	if profile.pid == 0 {
+		return profile
+	}
+	if info, err := os.Lstat(filepath.Join(dir, "SingletonLock")); err == nil {
+		profile.since = info.ModTime()
+	}
+	for _, record := range records {
+		if record.PID == profile.pid && record.Profile == dir {
+			profile.session, profile.streamed = record.Session, true
+		}
+	}
+	if !profile.streamed {
+		profile.session = seatAbove(profile.pid, sessions, processes)
+	}
+	return profile
 }
 
 func writeRoleProfiles(w io.Writer, profiles []roleProfile, sessions []sessionView, now time.Time) error {

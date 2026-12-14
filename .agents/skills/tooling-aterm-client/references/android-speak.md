@@ -1,6 +1,6 @@
 # Reading a reply aloud on Android
 
-COI-3466's first slice, "Read it to me". `aterm-android/plugins/tauri-plugin-speak` wraps the phone's `TextToSpeech`. The page calls it with `window.__TAURI__.core.invoke('plugin:speak|<command>')`. There is no event channel, so the page polls, as it does for [dictation](android-dictation.md). The client loop (speaker toggle, stop control, which replies) is frontend-eng's. ElevenLabs is deferred.
+COI-3466's first slice, "Read it to me". `aterm-android/plugins/tauri-plugin-speak` wraps the phone's `TextToSpeech`. The page calls it with `window.__TAURI__.core.invoke('plugin:speak|<command>')`. There is no event channel, so the page polls. The client loop (speaker toggle, stop control, which replies) is frontend-eng's. ElevenLabs is deferred.
 
 ## The shape
 

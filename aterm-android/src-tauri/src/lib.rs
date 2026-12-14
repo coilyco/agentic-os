@@ -17,7 +17,6 @@ pub fn run() {
     .plugin(tauri_plugin_updater::Builder::new().build());
   let builder = builder
     .plugin(tauri_plugin_devicekey::init())
-    .plugin(tauri_plugin_dictation::init())
     .plugin(tauri_plugin_speak::init())
     .plugin(tauri_plugin_sharetarget::init())
     .plugin(tauri_plugin_savefile::init())
