@@ -429,7 +429,18 @@ export interface DeadSeat {
   endedAt: number;
 }
 
+/** A seat on a linked host. `id` is `name@host`, which `send_message` takes. */
+export interface LinkedSeat {
+  id: string;
+  host: string;
+  role: string;
+  identity: string;
+  state: string;
+}
+
 export interface HostConnection {
+  /** Seats on linked hosts, asked on demand. A daemon with no mesh answers none. */
+  linkedSeats?(): Promise<LinkedSeat[]>;
   readonly canLaunch: boolean;
   readonly machineKind?: MachineKindChannel;
   readonly canReopen?: boolean;

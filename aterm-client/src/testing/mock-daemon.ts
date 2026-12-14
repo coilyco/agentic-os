@@ -230,7 +230,7 @@ export type MockLinks = { patterns: { source: string; pattern: string }[]; answe
 
 /** `lock`: read only until a key unlocks (COI-3305). `images`: Add image. `webPush`:
  * Notify when closed. */
-export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks };
+export type MockOptions = { sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[] };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -503,7 +503,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           return;
         }
         case "list":
-          send(socket, { ...sessionsFrame(), id: frame.id });
+          // `mesh` adds the linked hosts' seats, apart, as the daemon does.
+          send(socket, { ...sessionsFrame(), ...(frame.mesh ? { remote: (options.linked ?? []).map((seat) => ({ ...seat, to: `${seat.name}@${seat.host}` })) } : {}), id: frame.id });
           return;
         case "last_reply": {
           const spec = live.get(String(frame.target))?.spec;
