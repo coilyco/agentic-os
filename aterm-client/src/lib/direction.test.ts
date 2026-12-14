@@ -64,6 +64,12 @@ describe("resolving a seat", () => {
 });
 
 describe("a stamped line", () => {
+  it("reads the daemon's own stamp as Treehouse, and leaves a seat so named alone", () => {
+    const message = peerMessage({ id: "1", kind: "peer", text: "[from aterm daemon] beetle is idle" });
+    expect(message.from && seatParty(message.from)).toEqual({ kind: "treehouse" });
+    expect(seatParty({ role: "eng-platform", identity: "daemon" })).toMatchObject({ kind: "seat" });
+  });
+
   it("names the sender from the stamp, so the recipient's header reads sender to itself", () => {
     const message = peerMessage({ id: "1", kind: "peer", text: "[from prod-director Eager Griffin] COI-4168" });
     expect(message.from && seatParty(message.from)).toEqual({ kind: "seat", role: "prod-director", name: "Eager Griffin", known: true });
