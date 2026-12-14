@@ -156,6 +156,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars("ATERM_TREEHOUSE_CONFIG_DIR"),
 			},
 			&cli.StringFlag{
+				Name:    "links-config",
+				Usage:   "file naming the connector that resolves refs in a transcript, else ~/.config/aterm/links.json. off reads none",
+				Sources: cli.EnvVars(linkConfigEnv),
+			},
+			&cli.StringFlag{
 				Name:    "resume-window",
 				Value:   resumeUntilCloseWord,
 				Usage:   "how long a remote device's unlock survives a dropped connection, so a phone lock costs no new fingerprint. app lasts until the client app closes, 0 keeps an unlock on one connection, or give a duration",
@@ -232,6 +237,7 @@ func newDaemonCommand() *cli.Command {
 				AllowOwners:        cmd.StringSlice("allow-owners"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
 				ClientDir:          cmd.String("client-dir"),
+				LinksFile:          linksFile(cmd.String("links-config")),
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),

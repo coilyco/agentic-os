@@ -39,6 +39,8 @@ type daemon struct {
 	host hostKindStore
 	// placement is the configured weight for a hostless seat, nil to follow the kind.
 	placement *int
+	// links resolves transcript refs, nil with no connector configured.
+	links *linkResolver
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatRoles []string
@@ -286,6 +288,8 @@ type daemonOptions struct {
 	ImageBudget int64
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
+	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
+	LinksFile string
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -410,6 +414,14 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.onHostKind(func(hostKind) { awake.nudge() })
 	}
 	d.clientDir = options.ClientDir
+	if options.LinksFile != "" {
+		links, err := loadLinks(options.LinksFile, logf)
+		if err != nil {
+			logf("refs in a transcript stay plain text: %v", err)
+		}
+		d.links = links
+		defer links.close()
+	}
 	d.placement = options.Placement
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.seatEnv = options.SeatEnv
@@ -667,6 +679,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	if d.users.ResumeEnabled() {
 		welcome.Features = append(welcome.Features, resumeFeature)
 	}
+	if d.links != nil {
+		welcome.Features, welcome.LinkPatterns = append(welcome.Features, linkResolveFeature), d.links.patterns
+	}
 	if offer := d.users.Challenge(cl); offer != nil {
 		welcome.Features, welcome.Unlock = append(welcome.Features, unlockTokenFeature), offer
 	}
@@ -879,6 +894,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "status", ID: message.ID, Session: s.name, Status: &status})
 	case "transcript":
 		return d.transcript(cl, message)
+	case "link_resolve":
+		return d.resolveLinks(cl, message)
 	case "transcript_search":
 		return d.startSearch(cl, message)
 	case "last_reply":
