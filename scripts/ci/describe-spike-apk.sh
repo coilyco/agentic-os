@@ -6,7 +6,7 @@ set -euo pipefail
 GRADLE_VERSION=8.14.4
 GRADLE_SHA256=f1771298a70f6db5a29daf62378c4e18a17fc33c9ba6b14362e0cdf40610380d
 
-out=${1:?usage: aterm-android-describe-spike.sh OUT.apk}
+out=${1:?usage: describe-spike-apk.sh OUT.apk}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 project="$root/aterm-android-spike/describe"
 work=$(mktemp -d)
