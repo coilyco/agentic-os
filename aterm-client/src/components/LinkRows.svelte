@@ -54,7 +54,7 @@
     {/each}
   </ul>
   {#if refs.length > FIRST}
-    <button type="button" class="more" aria-expanded={all} onclick={() => (all = !all)}>{all ? "Show fewer" : `${refs.length - FIRST} more`}</button>
+    <button type="button" class="button more" aria-expanded={all} onclick={() => (all = !all)}>{all ? "Show fewer" : `${refs.length - FIRST} more`}</button>
   {/if}
 {/if}
 
@@ -69,5 +69,5 @@
   .title { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   li:not([data-state="ok"]) .title { color: var(--text-soft); }
   .facts { grid-column: 2; min-height: 1.35em; font-size: 12px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .more { min-height: 44px; margin-top: 4px; padding: 0 12px; }
+  .more { margin-top: 4px; }
 </style>
