@@ -24,7 +24,7 @@ func newDropCommand() *cli.Command {
 			"and its sender is told who dropped it. It stays in the target's inbox. `treehouse close`\n" +
 			"refuses a session holding one, so this is the way out of a hold that will not clear.\n" +
 			"Only the director role or the operator's client may ask, and only the operator's\n" +
-			"client drops what the operator composed.",
+			"client drops what the operator composed. `name@host` reaches a linked host.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
 				return withExit(exitUsage, fmt.Errorf("treehouse drop needs one target. `treehouse agents` lists them"))
@@ -51,6 +51,9 @@ func dropTarget(target string) (string, string, error) {
 		return "", "", fmt.Errorf("the running treehouse daemon predates drop. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if _, host := splitHost(target); host != "" && !slices.Contains(c.features, remoteEndFeature) {
+		return "", "", errNoRemoteEnd
+	}
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	reply, err := c.request(frame{Type: "drop", Token: token, Target: target})
 	if err != nil {
@@ -65,6 +68,9 @@ func dropTarget(target string) (string, string, error) {
 // dropSession fails a session's undelivered messages, for the callers who may
 // clear it (COI-4426).
 func (d *daemon) dropSession(cl *client, message frame) error {
+	if relayed, err := d.relayEnd(cl, &message, meshDrop); relayed || err != nil {
+		return err
+	}
 	target, ref := splitRef(message.Target)
 	s, err := d.oneTarget(target)
 	if err != nil {
@@ -84,7 +90,13 @@ func (d *daemon) dropSession(cl *client, message frame) error {
 	if caller != nil {
 		by = caller.name
 	}
-	dropped := s.takePending(caller == nil)
+	return cl.c.write(frame{Type: "dropped", ID: message.ID, Session: s.name, Text: d.dropPending(s, by, caller == nil)})
+}
+
+// dropPending fails s's queued messages for by and says which. Only the operator drops
+// what the operator composed.
+func (d *daemon) dropPending(s *ptySession, by string, operator bool) string {
+	dropped := s.takePending(operator)
 	from := make([]string, 0, len(dropped))
 	for _, p := range dropped {
 		p.setState("failed", by+" dropped it before it was typed")
@@ -101,7 +113,7 @@ func (d *daemon) dropSession(cl *client, message frame) error {
 		d.pushSessions()
 	}
 	d.logf("drop on session %s for %s: %s", s.name, by, text)
-	return cl.c.write(frame{Type: "dropped", ID: message.ID, Session: s.name, Text: text})
+	return text
 }
 
 // takePending removes the queued messages no write has started on. Without

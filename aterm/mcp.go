@@ -371,7 +371,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
 			"named `to` never reaches your own session. The operator's unsent draft, their typing and undelivered messages " +
 			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
-			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
+			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact. " +
+			"The director role may also close `name@host`, a seat on a linked host, after listing it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input closeSessionInput) (*mcp.CallToolResult, any, error) {
 		if input.Self {
 			if input.To != "" {
