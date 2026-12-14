@@ -14,6 +14,7 @@
   import Composer from "../components/Composer.svelte";
   import LastReply from "../components/LastReply.svelte";
   import MediaChip from "../components/MediaChip.svelte";
+  import { chipPutAway, putChipAway } from "../lib/media-chip.svelte";
   import MediaViewer from "../components/MediaViewer.svelte";
   import RelayNotice from "../components/RelayNotice.svelte";
   import SidePanel from "../components/SidePanel.svelte";
@@ -312,6 +313,13 @@
       mediaFocused(session.id);
     });
   });
+  // Focus goes to the message box only from the keyboard: on a phone a tap would raise the keys.
+  let chipSaid = $state("");
+  function hideChip(byKeyboard: boolean): void {
+    putChipAway(session.id, shared);
+    chipSaid = "Hidden until the next file. The files stay in Files.";
+    if (byKeyboard) void tick().then(() => body?.querySelector<HTMLElement>("#composer-input")?.focus());
+  }
   // Kai's own tap on a shared file opens it in the Files tab too, as she asked (COI-3896). Below the
   // split a question holds the sheet down, so there it opens full screen instead.
   function openFile(id?: string): void {
@@ -631,7 +639,7 @@
       {#if app.connection}
         {#key session.id}
           <!-- The card overlays the terminal so it never resizes it, which would make the harness redraw its menu. -->
-          <div class="screen" data-link={app.link.state} data-chip={shared.length > 0 ? "" : undefined}>
+          <div class="screen" data-link={app.link.state}>
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
               <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
@@ -709,11 +717,6 @@
                 </div>
               {/key}
             {/if}
-            {#if shared.length > 0}
-              <div class="chip-dock">
-                <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => openFile()} />
-              </div>
-            {/if}
           </div>
           {#if pointers.length}<RelayNotice {pointers} />{/if}
           {#if viewing && app.connection?.media}
@@ -725,6 +728,12 @@
               <button type="button" aria-label="Dismiss" use:tip={"Dismiss"} onclick={() => (app.inputNotice = "")}><Icon name="close" /></button>
             </p>
           {/if}
+          {#if shared.length > 0 && !chipPutAway(session.id, shared)}
+            <div class="chip-row">
+              <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => openFile()} ondismiss={hideChip} />
+            </div>
+          {/if}
+          <p class="visually-hidden" role="status">{chipSaid}</p>
           <Composer
             connection={app.connection}
             {session}
@@ -798,8 +807,7 @@
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
   .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
-  .chip-dock { position: absolute; z-index: 4; right: calc(var(--safe-right) + 12px); bottom: 12px; }
-  .screen[data-chip] { --chip-room: 56px; }
+  .chip-row { flex: none; display: flex; justify-content: flex-end; padding: 6px calc(var(--safe-right) + 12px) 4px 12px; background: var(--ground); }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }
