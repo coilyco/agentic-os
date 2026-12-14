@@ -29,10 +29,9 @@ no-op. An explicitly selected missing config is an error.
 
 ## MCP contract
 
-Canonical inventories set `imports` to an empty list. For compatibility with
-older inventories, AOS treats an absent key as empty and writes an explicit
-`imports: []` value into the projected inventory. Malformed or non-empty
-imports remain an error. AOS always copies the safe inventory to
+Canonical inventories set `imports` to an empty list. An older inventory's
+absent key reads as empty and projects as `imports: []`. Malformed or non-empty
+imports fail. AOS always copies the safe inventory to
 `~/.mcporter/mcporter.json`. With `project_native: true`, AOS also:
 
 * replaces Claude's `mcpServers` object while preserving unrelated top-level
@@ -45,6 +44,7 @@ imports remain an error. AOS always copies the safe inventory to
 * maps `x-codex.envVars` to Codex `env_vars`, the variables Codex forwards
   to a stdio server from its filtered environment, and
   `x-codex.toolTimeoutSec` to `tool_timeout_sec`
+* maps `x-claude.toolTimeoutSec` to Claude's per-server `timeout`
 * maps `x-codex.envHttpHeaders` (header to variable name) to Codex
   `env_http_headers` and drops those headers from `http_headers`, because
   Claude expands a `${VAR:-default}` header value itself and Codex would send
