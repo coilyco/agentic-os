@@ -49,7 +49,8 @@ stripped first, so a doc narrating a rename backticks the retired name and one
 still **using** it does not. That exemption is why paths keeping a pre-rename
 spelling, such as SSM parameters, pass with no allowlist. Liveness is
 `check-link-liveness`, a report-only CLI rather than a hook, and its scheduled
-job is not built yet. Page-shape validation is deferred until the format has
+job is not built yet. `check-composed-consumers` is a second network CLI, run by
+CI on pull requests: it fails a deleted composed source another repo's `roles.kdl` still selects. Page-shape validation is deferred until the format has
 more than one instance: its only draft is
 coilysiren/inbox#417.
 

@@ -396,6 +396,10 @@ gen-repo-pointer-skill *ARGS:
 gen-seed-skills *ARGS:
     @uv run python -m agentic_os.generators.generate_seed_skills "$@"
 
+# Fail when this change deletes a composed source another repo's roles.kdl still selects. Reads every repo of the owner with GH_TOKEN. Pass --base REF to judge against another ref (default origin/main).
+composed-consumers *ARGS:
+    @uv run python -m agentic_os.composed_consumers "$@"
+
 # Run all pre-commit hooks against all files in the current repo.
 pre-commit-all *ARGS:
     @pre-commit run --all-files "$@"
