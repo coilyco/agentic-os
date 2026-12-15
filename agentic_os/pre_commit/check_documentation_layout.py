@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
 from agentic_os.config import (
@@ -655,8 +656,8 @@ def _oversize_remedy(rel: Path) -> str:
     return "Split large docs into smaller docs/*.md files."
 
 
-def check_markdown_sizes() -> list[str]:
-    violations: list[str] = []
+def sized_markdown() -> Iterator[tuple[Path, int, int]]:
+    """Every Markdown file the size check caps, as (path, lines, chars)."""
     vendored = vendored_trees()
     size_excludes = size_excluded_trees()
     for rel in markdown_files(apply_excludes=False):
@@ -670,8 +671,12 @@ def check_markdown_sizes() -> list[str]:
             continue
         path = REPO_ROOT / rel
         text = strip_frontmatter(path.read_text(encoding="utf-8", errors="replace"))
-        n_lines = len(text.splitlines())
-        n_chars = len(text)
+        yield rel, len(text.splitlines()), len(text)
+
+
+def check_markdown_sizes() -> list[str]:
+    violations: list[str] = []
+    for rel, n_lines, n_chars in sized_markdown():
         max_lines, max_chars = caps_for(rel)
         remedy = f"{_oversize_remedy(rel)} {CAP_IS_DELIBERATE}"
         if n_lines > max_lines:
