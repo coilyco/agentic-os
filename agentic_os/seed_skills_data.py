@@ -8,7 +8,9 @@ from __future__ import annotations
 SEED_ALWAYS: list[str] = ['coding-core-git']
 
 SEED_LANGUAGES: dict[str, dict] = {
+    'csharp': {"skill": 'coding-csharp', "extensions": ['.cs']},
     'go': {"skill": 'coding-go', "extensions": ['.go']},
+    'javascript': {"skill": 'coding-javascript', "extensions": ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx']},
     'python': {"skill": 'coding-python', "extensions": ['.py', '.pyi']},
     'rust': {"skill": 'coding-rust', "extensions": ['.rs']},
 }
