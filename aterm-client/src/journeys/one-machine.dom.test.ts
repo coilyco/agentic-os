@@ -33,5 +33,6 @@ it("shows one host row and one heading for two daemons on one machine", async ()
 it("keeps a row and a heading each when the machines differ", async () => {
   await twoDaemons("another");
   expect(rows()).toEqual(["this Mac", "server-pod"]);
-  expect(screen.getByRole("heading", { name: /^server-pod/ })).toBeTruthy();
+  // The overview heads each machine too (COI-5139), so this is the sidebar's heading.
+  expect(within(document.querySelector<HTMLElement>('nav[aria-label="Hosts and sessions"]')!).getByRole("heading", { name: /^server-pod/ })).toBeTruthy();
 });

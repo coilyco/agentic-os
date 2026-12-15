@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { machineRows, routeOf } from "../lib/machine-rows";
-  import { machineKey, otherSeats, withoutHidden } from "../lib/machine-seats";
+  import { daemonsOf, machineRows, routeOf, type MachineRow } from "../lib/machine-rows";
+  import { atPrompt, machineKey, otherSeats, withoutHidden } from "../lib/machine-seats";
+  import { hasOtherMachines, machineSections, type MachineSection } from "../lib/machine-pins";
+  import { machinePins, toggleMachinePin } from "../lib/machine-pins.svelte";
+  import MachineFold from "./MachineFold.svelte";
   import RemoteSeats from "./RemoteSeats.svelte";
   import { onMount } from "svelte";
   import Wordmark from "./Wordmark.svelte";
@@ -40,6 +43,26 @@
   const here = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.ids.includes(app.attachedHostId ?? "")));
   const beside = $derived(here ? others.filter((group) => group.machine === machineKey(here)) : []);
   const running = $derived(splitSessions(app.sessions).running.length);
+  // Machines are pinned open or folded away (COI-5139). One flat page while this is the only machine.
+  const answering = (row: MachineRow): boolean => daemonsOf(row).some((daemon) => [daemon.host, ...daemon.also].some((each) => each.kind === "daemon" && each.status.kind === "online"));
+  const sections = $derived(machineSections(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId, machinePins.list, answering));
+  const multi = $derived(hasOtherMachines(sections));
+  let unfolded = $state<string[]>([]);
+  const flipFold = (key: string): void => {
+    unfolded = unfolded.includes(key) ? unfolded.filter((each) => each !== key) : [...unfolded, key];
+  };
+  const seatsOf = (key: string) => others.filter((group) => group.machine === key);
+  const runningOn = (key: string): number => seatsOf(key).reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0);
+  const waitingOn = (key: string): number => seatsOf(key).reduce((sum, group) => sum + group.sessions.filter(atPrompt).length, 0);
+  const countText = (count: number): string => `${count} ${count === 1 ? "seat" : "seats"} running`;
+  function detailOf(section: MachineSection): string {
+    if (section.attached) return countText(running + runningOn(section.key));
+    if (!answering(section.row)) return section.row.host.status.kind === "checking" ? "checking" : "not answering";
+    const groups = seatsOf(section.key);
+    if (groups.some((group) => group.listing === "failed")) return "seats not listed";
+    if (groups.some((group) => group.listing === "asking")) return "asking for its seats";
+    return countText(runningOn(section.key));
+  }
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -50,7 +73,7 @@
     return () => query.removeEventListener("change", read);
   });
   // Counted where they are listed, which is under the overview on a narrow screen.
-  const total = $derived(running + (narrow ? beside.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0) : 0));
+  const total = $derived(running + (narrow || multi ? beside.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0) : 0));
 
   // Times count up on their own, so the rows are redrawn every ten seconds.
   let now = $state(Date.now());
@@ -97,28 +120,7 @@
   }
 </script>
 
-<section class="overview" aria-labelledby="overview-title">
-  <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
-  <header>
-    <div class="who">
-      <h1 id="overview-title">Seats</h1>
-      <p class="host">{machine?.label ?? host?.label ?? ""} // {total} {total === 1 ? "seat" : "seats"}</p>
-    </div>
-    <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
-    <div class="entries">
-      <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
-      <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
-    </div>
-    {#if machine?.also.length}<p class="host also">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
-  </header>
-
-  {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
-
-  <SeatSearch />
-
-  <PagesList headingId="overview-pages" />
-  <Widgets />
-
+{#snippet attached()}
   {#if groups.length === 0 && split.hidden.length === 0}
     <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />
   {/if}
@@ -148,9 +150,59 @@
   {#if split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
+{/snippet}
+
+<section class="overview" aria-labelledby="overview-title">
+  <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
+  <header>
+    <div class="who">
+      <h1 id="overview-title">Seats</h1>
+      <p class="host">{machine?.label ?? host?.label ?? ""} // {total} {total === 1 ? "seat" : "seats"}</p>
+    </div>
+    <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
+    <div class="entries">
+      <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
+      <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
+    </div>
+    {#if machine?.also.length}<p class="host also">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
+  </header>
+
+  {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
+
+  <SeatSearch />
+
+  <PagesList headingId="overview-pages" />
+  <Widgets />
+
+  {#if multi}
+    {#each sections as section (section.key)}
+      <MachineFold
+        id={section.key}
+        label={section.row.label}
+        detail={detailOf(section)}
+        waiting={section.attached ? needs.size + waitingOn(section.key) : waitingOn(section.key)}
+        pinned={section.pinned}
+        locked={section.expanded}
+        open={unfolded.includes(section.key)}
+        ontoggle={() => flipFold(section.key)}
+        onpin={() => toggleMachinePin(section.row)}
+      >
+        {#if section.attached}
+          {@render attached()}
+          {#if beside.length}<RemoteSeats groups={beside} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />{/if}
+        {:else if seatsOf(section.key).length}
+          <RemoteSeats groups={seatsOf(section.key)} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />
+        {:else}
+          <p class="note">{answering(section.row) ? "No one is up here." : "This machine is not answering."}</p>
+        {/if}
+      </MachineFold>
+    {/each}
+  {:else}
+    {@render attached()}
+  {/if}
   <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
   {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
-  {#if narrow && others.length}
+  {#if !multi && narrow && others.length}
     <div><RemoteSeats groups={others} under={here && machineKey(here)} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
   {/if}
 </section>
