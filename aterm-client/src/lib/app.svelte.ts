@@ -1,4 +1,4 @@
-import { AccountsClient, AccountsError } from "./accounts";
+import { AccountsClient, AccountsError, type PasskeyInfo } from "./accounts";
 import { nextUnseen } from "./activity";
 import { BrokerClient, type BrokerDaemon } from "./broker";
 import { hostNameProblem } from "./host-name";
@@ -1571,7 +1571,7 @@ export function markMediaSeen(sessionId: string): void {
 const BROKERED_REFRESH_MS = 30_000;
 
 /** What a person reads when accounts or the broker refuses. Both send their own words. */
-function accountsFailure(error: unknown): string {
+export function accountsFailure(error: unknown): string {
   if (error instanceof AccountsError && error.code === "rate_limited" && error.retryAfter) return `Too many tries. Wait ${error.retryAfter} seconds and try again.`;
   return error instanceof Error ? error.message : String(error);
 }
@@ -1883,6 +1883,31 @@ export function signIn(): Promise<void> {
 /** Makes an account with a new passkey, and signs in to it. */
 export function signUp(name: string): Promise<void> {
   return startSignIn(() => accountsClient!.signUp(name));
+}
+
+/** The account's passkeys. */
+export async function listPasskeys(): Promise<PasskeyInfo[]> {
+  try {
+    return await accountsClient!.passkeys();
+  } catch (error) {
+    if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
+    throw error;
+  }
+}
+
+/** A code for adding a passkey in another browser, and the address it is read at. */
+export async function passkeyCodeForOtherBrowser(): Promise<{ code: string; expiresIn: number; origin: string }> {
+  return { ...(await accountsClient!.passkeyCode()), origin: accountsClient!.origin };
+}
+
+/** Adds a passkey here: a touch on an existing one, then one to make the new one. */
+export async function addPasskeyHere(label?: string): Promise<PasskeyInfo> {
+  const { code } = await accountsClient!.passkeyCode();
+  return accountsClient!.addPasskey(code, label);
+}
+
+export async function removePasskey(id: string): Promise<void> {
+  await accountsClient!.removePasskey(id);
 }
 
 /** Asks the broker for the account's machines now, from the Check again button. */
