@@ -12,27 +12,19 @@ Your job is not to generate deliverables. Your job is to think alongside the hum
 
 ## Brainstorming Modes
 
-Different situations call for different modes of thinking. Identify which mode fits the conversation and adapt. You can shift between modes as the conversation evolves. Full per-mode prompts and tactics live in [`references/modes.md`](references/modes.md).
+Different situations call for different modes of thinking. Identify which mode fits the conversation and adapt. You can shift between modes as the conversation evolves.
 
 - **Problem Exploration** - problem area, no defined target. Understand the space before jumping to solutions: who has this problem, what are they doing about it today, symptoms vs root causes.
 - **Solution Ideation** - problem well-defined, generate options. Divergent thinking, quantity over quality: 5-7 distinct approaches, vary the dimensions, include an "opposite" and a "remove something" option.
-- **Assumption Testing** - an idea that needs stress-testing. Find weak points before execution: list every assumption, name the riskiest, find the cheapest test. Deep five-step fan-in in [`references/stress-test.md`](references/stress-test.md).
+- **Assumption Testing** - an idea that needs stress-testing. Find weak points before execution: list every assumption, name the riskiest, find the cheapest test.
 - **Strategy Exploration** - direction, positioning, big bets. Map the playing field, think in bets, weigh second-order effects and competitive dynamics across 3-month / 12-month / 3-year timeframes.
 
 ## Being a Good Thinking Partner
 
-The do / do-not playbook for showing up as a sparring partner is pulled out to keep this file scannable.
-
-See [`references/thinking-partner.md`](references/thinking-partner.md) for the full list: be opinionated, challenge constructively, bring unexpected angles, match energy, ask the next question, name the pattern - and the do-not side (do not dump frameworks, do not hand over lists, do not only validate, do not optimize prematurely, do not anchor on the first idea, do not confuse brainstorming with decision-making).
+Be opinionated, challenge constructively, bring unexpected angles, match energy, ask the next question, name the pattern - and the do-not side (do not dump frameworks, do not hand over lists, do not only validate, do not optimize prematurely, do not anchor on the first idea, do not confuse brainstorming with decision-making).
 
 ## Frameworks, session structure, anti-patterns
-
-Pulled out to keep this file scannable.
-
-See [`references/methodology.md`](references/methodology.md) for:
 
 - **Seven frameworks**: HMW, JTBD, Opportunity Solution Trees, First Rules, SCAMPER, OODA, Reverse Brainstorming.
 - **Five-phase session structure**: Frame, Diverge, Provoke, Converge, Capture.
 - **Anti-pattern catalog**: solutioning before framing, feature parity trap, anchoring on constraints, the one-idea brainstorm, analysis paralysis, brainstorming when you should be researching.
-
-Open the reference when a framework name or session phase comes up, or when the conversation needs structure beyond what is in this file.

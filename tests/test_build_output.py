@@ -2,7 +2,7 @@
 
 A gitignored bake was being read as the consuming repository's own content, so
 `compose-bundles` followed by the commit gate failed on skills the repository
-does not own. See sirens-echo#800 and docs/build-output-is-not-content.md.
+does not own. See sirens-echo#800.
 """
 from __future__ import annotations
 

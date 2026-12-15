@@ -53,8 +53,8 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(mongo *)",
     # Edit(path) rules cover every file-editing tool. Write(path) matches nothing.
     "Write(**/.claude/projects/**/memory/**)",
-    # The GitHub pull-request guard moved to umbra: the guarded binary refuses
-    # and states why, so the harness needs no opinion about `gh`.
+    # The guarded binary refuses and states why, so the harness needs no
+    # opinion about `gh`.
     "Bash(gh pr create:*)",
     "Bash(gh pr merge:*)",
     "Bash(gh pr edit:*)",

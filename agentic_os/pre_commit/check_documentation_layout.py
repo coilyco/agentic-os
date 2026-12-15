@@ -255,7 +255,7 @@ def check_guides_are_ratified() -> list[str]:
 
     That makes it where content goes when it fits nowhere else, so which repos
     may open one is ratified rather than decided by whoever creates the
-    directory. See docs/ratifying-an-exclusion.md.
+    directory.
     """
     root = REPO_ROOT / GUIDES_DIRNAME
     if not root.is_dir() or ratified_guides():

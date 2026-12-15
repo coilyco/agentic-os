@@ -6,7 +6,7 @@ Where human judgment actually enters, in the depth half of the loop. Tiering ord
 
 Ask with Treehouse `ask_choice`. An unanswered ask holds the seat for 15 minutes and then stays up until answered, with the answer typed in later. Anything with a deadline, or that can wait, goes on a page instead.
 
-**Ask only what a recommendation cannot settle.** Anything you would answer the same way yourself goes on the [triage board](triage-board-page.md) as a preselected disposition, where it costs the human a skim instead of a round. When more than four genuine forks are ready at once, or one needs more context than four option labels hold, render them as a [consult queue](consult-queue-page.md) instead of splitting them across turns.
+**Ask only what a recommendation cannot settle.** Anything you would answer the same way yourself goes on the triage board as a preselected disposition, where it costs the human a skim instead of a round. When more than four genuine forks are ready at once, or one needs more context than four option labels hold, render them as a consult queue page instead of splitting them across turns.
 
 **Audit the label before composing the question.** On a sampled director bucket, 4 of 7 issues carrying `async-consult` were not consults: two were read-and-report tasks belonging on `headless`, one was a settled record, one was blocked behind agent prep that had not run. Reclassifying is a higher-value move than answering, so the relabel proposal is the first row of every round.
 

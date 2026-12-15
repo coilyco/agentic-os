@@ -33,8 +33,7 @@ their own ceilings.
 `P4` was the icebox, the sink for parked work that should stay open. It was deleted on
 2026-09-01, Kai's call, because it staged closes and parked nothing. Fleet-wide that day it
 held 21 open and 1,196 closed, with a median life of 14 days. Nothing replaced it. `P3` is
-the default and the floor, and the prune is closing, which reopen reverses. See
-[pruning-and-api](pruning-and-api.md).
+the default and the floor, and the prune is closing, which reopen reverses.
 
 ## Renaming a label is a breaking change
 

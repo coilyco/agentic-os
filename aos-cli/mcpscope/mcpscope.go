@@ -4,8 +4,7 @@ package mcpscope
 
 import "slices"
 
-// ForSeatProfile is false only for another role's browser profile. That is isolation,
-// and role access scoping was removed (COI-5016).
+// ForSeatProfile is false only for another role's browser profile. That is isolation.
 func ForSeatProfile(profile, role string) bool {
 	return profile == "" || profile == role
 }

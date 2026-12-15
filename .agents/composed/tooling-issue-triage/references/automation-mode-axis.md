@@ -26,5 +26,4 @@ Unlike the tier, autonomy cannot come from a percentile cut - it is a per-issue 
 
 ## The dispatch gate
 
-No code enforces the ceiling, so the dispatching seat applies it. See
-[dispatch-gate](dispatch-gate.md).
+No code enforces the ceiling, so the dispatching seat applies it.

@@ -5,8 +5,7 @@ issues using vertical slices. This is the tail of the triage loop: what survives
 pruning and is too large to dispatch gets cut here.
 
 Turning a broad outcome into an epic and a program of study, implementation, and
-evidence lanes is a different job and lives in
-`tooling-tpm-program-decomposition`.
+evidence lanes is a different job.
 
 ## Size-check first
 
@@ -47,8 +46,7 @@ autonomy ceilings are right.
 **Ask this as a batched `ask_choice` round rather than in prose**, or render
 the slice list as a board when it runs long. The routing rule from the
 entrypoint holds here: a recommendation that would be right most of the time
-belongs on a board, not in a question. See
-[triage-board-page](triage-board-page.md).
+belongs on a board, not in a question.
 
 Iterate until the breakdown is approved.
 

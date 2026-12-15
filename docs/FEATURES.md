@@ -28,17 +28,16 @@ Major shipped capabilities, not files.
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
   personality, and deployed roles of the Agent Compose v3 roster.
-- [Role-composed skills](role-composed-skills.md) - v2 Core Roster method slices.
+- Role-composed skills - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
-  kubeconfig](aos-connectivity.md), and [check-ins](aos-issue-flow.md).
+  kubeconfig](aos-connectivity.md), and check-ins.
 - [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its resident repository,
   reports how far that checkout trails upstream, and `--handoff` prints the
   line to run outside a session shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
   `git`, filesystem, secret, SSM delete and role-gated `ssh`/`kubectl` guards on seats.
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
-- [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director review stance.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
@@ -61,7 +60,7 @@ Major shipped capabilities, not files.
   left alone.
 - [Context measurement](context-budget.md) - harness-neutral role
   capture, multi-provider attribution, and deterministic component diffs.
-- [AGENTS inventory](agents-context-inventory.md) - fleet corpus and clipping candidates.
+- AGENTS inventory - fleet corpus and clipping candidates.
 - [Repository residency](repo-layout.md) - Agent Compose native-workspace adapter and status tracking.
 - [Catalog caps reference](catalog-caps-reference.md) - generated numeric caps for validators.
 - [TLS trust-store fallback](../.agents/skills/tooling-aosguard/references/tls-trust-store.md) -
@@ -69,10 +68,10 @@ Major shipped capabilities, not files.
   ships without one.
 - [Narrative guides shelf](documentation-bands.md) - `guides/*.md` as a second
   documentation type beside `docs/*.md`, for end-to-end walkthroughs.
-- [Centrally ratified documentation exclusions](ratifying-an-exclusion.md) -
+- Centrally ratified documentation exclusions -
   a `documentation-layout` exclusion applies only when the repo's own config and
   agentic-os both name it.
-- [Canonical agent-id generator](build-output-is-not-content.md) - short lowercase agent IDs.
+- Canonical agent-id generator - short lowercase agent IDs.
 - Skill mounts - `aos skills mount`.
 
 ## See also

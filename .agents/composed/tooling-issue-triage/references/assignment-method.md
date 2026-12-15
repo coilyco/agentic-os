@@ -1,8 +1,8 @@
 # Assignment method (the part that actually works)
 
-Distributed per-repo judgment cannot hit a global ratio on its own - it overshoots. Here, global means the resolved [priority pool](priority-pool.md): one repository by default, or an explicitly declared organization portfolio. So **carve `P0` by rule, then let judgment provide the ordering and percentile enforce the shape** on the rest:
+Distributed per-repo judgment cannot hit a global ratio on its own - it overshoots. Here, global means the resolved priority pool: one repository by default, or an explicitly declared organization portfolio. So **carve `P0` by rule, then let judgment provide the ordering and percentile enforce the shape** on the rest:
 
-1. **Carve `P0` first**: run the content rules (net) over title+body, then judgment-confirm each candidate (see [target-shape](target-shape.md)). The confirmed set is `P0` and leaves the pool.
+1. **Carve `P0` first**: run the content rules (net) over title+body, then judgment-confirm each candidate. The confirmed set is `P0` and leaves the pool.
 2. Score the remaining pool by urgency. Robust signal: run two independent judgment passes (a triage cascade twice, or two rubrics), map `P1` to 3, `P2` to 2, `P3` to 1, then sum. Unsure -> `P3` (the default).
 3. Rank the remainder globally by score (tiebreak on the later/corrected pass, then issue number) and cut by percentile into the target bands: top **0-20%** -> `P1`, next **20-40%** -> `P2`, and the remainder -> `P3`, which is uncapped because it is the default. Within each band, put the cut at the nearest natural score break rather than a forced exact percentile - that is the whole point of a range. `P1` floors at zero: if nothing clears the important-and-near-term bar, leave `P1` empty rather than promoting a `P2` to fill a quota.
 

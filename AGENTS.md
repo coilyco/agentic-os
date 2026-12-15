@@ -224,7 +224,7 @@ Every size, count and comment cap is deliberate - a repo sitting close to its ca
 
 ### Comment the surprise, not the diff
 
-Route explanation by readership: Kai reads a `docs/` page top to bottom, a code comment close to never - so send explanation to docs and leave a short pointer in the code, not the reverse. What survives inline is what code cannot say: a non-obvious constraint, a rejected alternative, a reason the shape looks wrong. A comment never narrates the change that introduced it; a one-line edit takes zero or one line of comment; match the surrounding comment density rather than raising it. Binds every repo touched, hooked or not - the `code-comments` hook enforces shape but cannot see change size.
+Explanation goes to docs only when an agent will read it, and nobody writes for Kai outside AGENTS.md and the pages addressed to her. What survives inline is what code cannot say: a non-obvious constraint, a rejected alternative, a reason the shape looks wrong. A comment never narrates the change that introduced it; a one-line edit takes zero or one line of comment; match the surrounding comment density rather than raising it. Binds every repo touched, hooked or not - the `code-comments` hook enforces shape but cannot see change size.
 
 ### No auto-memory
 
