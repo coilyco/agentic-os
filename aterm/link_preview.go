@@ -50,6 +50,8 @@ var (
 	previewConnect = 3 * time.Second
 	previewFresh   = 10 * time.Minute
 	previewRetry   = time.Minute
+	// An address that keeps failing doubles its wait up to this.
+	previewRetryMax = 15 * time.Minute
 )
 
 var (
@@ -156,6 +158,8 @@ type previewLookup struct {
 	done    chan struct{}
 	preview linkPreview
 	at      time.Time
+	// Unavailable answers in a row, set before done closes.
+	failures int
 }
 
 // current is in flight, or answered recently enough to say again.
@@ -168,6 +172,11 @@ func (l *previewLookup) current() bool {
 	keep := previewRetry
 	if l.preview.State == previewOK || l.preview.State == previewNone {
 		keep = previewFresh
+	} else {
+		for i := 1; i < l.failures && keep < previewRetryMax; i++ {
+			keep *= 2
+		}
+		keep = min(keep, previewRetryMax)
 	}
 	return time.Since(l.at) < keep
 }
@@ -278,8 +287,12 @@ func (p *previewer) preview(address string) linkPreview {
 	p.mu.Lock()
 	held := p.cache[address]
 	if held == nil || !held.current() {
+		next := &previewLookup{done: make(chan struct{})}
+		if held != nil {
+			next.failures = held.failures
+		}
 		p.trim()
-		held = &previewLookup{done: make(chan struct{})}
+		held = next
 		p.cache[address] = held
 		go p.fetch(address, held)
 	}
@@ -321,15 +334,24 @@ func (p *previewer) fetch(address string, held *previewLookup) {
 	ctx, cancel := context.WithTimeout(context.Background(), previewWait)
 	defer cancel()
 	held.preview = linkPreview{URL: address, State: previewUnavailable}
+	asked := false
 	defer func() {
 		// The bytes are a stranger's, and a parser fault must not end the daemon.
 		_ = recover()
+		// A wait for a slot that ran out never reached the site, so it does not count.
+		switch {
+		case held.preview.State != previewUnavailable:
+			held.failures = 0
+		case asked:
+			held.failures++
+		}
 		held.at = time.Now()
 		close(held.done)
 	}()
 	select {
 	case p.slots <- struct{}{}:
 		defer func() { <-p.slots }()
+		asked = true
 		held.preview = p.read(ctx, address)
 	case <-ctx.Done():
 	}
