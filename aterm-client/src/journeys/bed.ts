@@ -195,6 +195,28 @@ export async function until<T>(find: () => T | null | undefined | false, what: s
 
 const click = (element: Element) => fireEvent.click(element);
 
+// Takes back the app's window and document listeners, which outlive an unmount.
+// .agents/skills/tooling-aterm-client/references/app-tests.md says why.
+function recordListeners(): () => void {
+  const added: [EventTarget, string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined][] = [];
+  const patched = [window, document].map((target) => {
+    const own = Object.hasOwn(target, "addEventListener");
+    const add: EventTarget["addEventListener"] = target.addEventListener;
+    target.addEventListener = function (this: EventTarget, type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
+      if (listener) added.push([target, type, listener, options]);
+      return add.call(this, type, listener, options);
+    };
+    return { target, own, add };
+  });
+  return () => {
+    for (const { target, own, add } of patched) {
+      if (own) target.addEventListener = add;
+      else delete (target as { addEventListener?: unknown }).addEventListener;
+    }
+    for (const [target, type, listener, options] of added) target.removeEventListener(type, listener, options);
+  };
+}
+
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
   const mock = await startMock(mockOptions);
@@ -212,6 +234,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
 
   async function load(): Promise<void> {
     await leave?.();
+    const release = recordListeners();
     vi.resetModules();
     const { mount, unmount } = await import("svelte");
     const { default: App } = await import("../App.svelte");
@@ -219,6 +242,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     const app = mount(App, { target });
     leave = async () => {
       await unmount(app);
+      release();
       target.remove();
     };
   }
