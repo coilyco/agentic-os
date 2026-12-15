@@ -2,6 +2,7 @@
 // `link_preview` answer (COI-4809). references/link-preview.md.
 import type { LinkPattern } from "./link-refs";
 import { parseBlocks, type Block, type Inline } from "./markdown";
+import { hostFromLocation, pageFromLocation } from "./page-link";
 
 export interface LinkPreview {
   url: string;
@@ -18,7 +19,8 @@ export interface PreviewChannel {
   read(url: string): Promise<LinkPreview>;
 }
 
-export const PREVIEW_MAX = 3;
+/** Public addresses per message. Each is one daemon fetch, so a flood stops here. */
+export const PREVIEW_MAX = 12;
 
 const STATES: readonly unknown[] = ["ok", "none", "refused", "unavailable"];
 const PICTURES: readonly unknown[] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -59,8 +61,27 @@ function hasRow(href: string, patterns: readonly LinkPattern[]): boolean {
   });
 }
 
-/** Each address once, in the order written. One in code is quoted, so it is left. */
-export function previewUrls(markdown: string, patterns: readonly LinkPattern[] = []): string[] {
+/** A Treehouse page's address: `?page=<id>`, and `&host=` for another machine. */
+export interface PageAddress {
+  href: string;
+  page: string;
+  host: string | null;
+}
+
+/** The page an address names, else null. Only its query is read, never its origin. */
+export function pageAddress(href: string): PageAddress | null {
+  try {
+    const url = new URL(href);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const page = pageFromLocation(url.search);
+    return page ? { href, page, host: hostFromLocation(url.search) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Each address written outside code, once and in order, labelled or bare. */
+export function addressesIn(markdown: string): string[] {
   const found: string[] = [];
   const inline = (nodes: readonly Inline[]): void => {
     for (const node of nodes) {
@@ -77,5 +98,23 @@ export function previewUrls(markdown: string, patterns: readonly LinkPattern[] =
     }
   };
   blocks(parseBlocks(markdown));
-  return [...new Set(found)].filter((href) => fetchable(href) && !hasRow(href, patterns)).slice(0, PREVIEW_MAX);
+  return [...new Set(found)];
+}
+
+/** The Treehouse pages a message names. They hydrate locally, so nothing is fetched. */
+export function pageAddresses(markdown: string): PageAddress[] {
+  const seen = new Set<string>();
+  return addressesIn(markdown).flatMap((href) => {
+    const address = pageAddress(href);
+    if (!address || seen.has(address.page)) return [];
+    seen.add(address.page);
+    return [address];
+  });
+}
+
+/** The public addresses the daemon may read for a card. Page addresses are local. */
+export function previewUrls(markdown: string, patterns: readonly LinkPattern[] = []): string[] {
+  return addressesIn(markdown)
+    .filter((href) => fetchable(href) && !pageAddress(href) && !hasRow(href, patterns))
+    .slice(0, PREVIEW_MAX);
 }

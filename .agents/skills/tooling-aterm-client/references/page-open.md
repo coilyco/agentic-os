@@ -19,6 +19,7 @@ A loopback address is never offered to Share, since no other device reaches it.
 `?page=` is read at launch and dropped from the address bar. It is held for the tab across a sign-in redirect (`page-link.ts`).
 
 * **Signed out on a hosted client** - the client goes straight to accounts, where the person presses one passkey button, and comes back to the page. A card with the same button stays up if they return without signing in.
+* **A page address in a message** - drawn as a card from this device's own connection, with a tap that opens the page in place by this same route ([link-preview.md](link-preview.md)).
 * **A machine's page** - the client picks that machine, waits for its page list, then opens the reader. After 8 seconds attached with no such page, the card says it may have been removed.
 * **A daemon-served client** - there is no account, so the page opens from that daemon with nothing to tap. A remote device reads it and cannot run the passkey unlock there, so it cannot answer.
 

@@ -1,5 +1,5 @@
 // COI-4809: a web address you sent gets a card from the daemon's `link_preview`
-// (references/link-preview.md), and a seat's address is never asked for.
+// (references/link-preview.md). A seat's address waits for a tap (COI-5135).
 import { afterEach, expect, it, vi } from "vitest";
 import type { MockPreviews } from "../testing/mock-daemon.ts";
 import { fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -34,11 +34,17 @@ it("draws a card under your message, with the real host, and opens it on a tap",
   expect(seen).toEqual([PAGE]);
 });
 
-it("never asks about an address a seat wrote", async () => {
-  await open(answers, "Go on", `Look at ${PAGE}?secret=1`);
+it("holds an address a seat wrote until a tap, then asks about that one and draws its card", async () => {
+  await open(answers, "Go on", `Look at ${PAGE}?secret=1 and ${EMPTY}`);
+  const held = await until(() => document.querySelectorAll<HTMLElement>("[data-held]"), "the held cards");
+  expect([...held].map((each) => each.dataset.held)).toEqual([`${PAGE}?secret=1`, EMPTY]);
   await settled();
-  expect(bed.mock.previewCalls).toEqual([]);
-  expect(cards()).toHaveLength(0);
+  expect(bed.mock.previewCalls, "no tap, no fetch").toEqual([]);
+  fireEvent.click(held[1]!);
+  await until(() => bed.mock.previewCalls.length === 1, "the one question");
+  expect(bed.mock.previewCalls).toEqual([EMPTY]);
+  expect(await until(() => within(document.body).queryByText(/No preview for pages\.example/), "the empty note")).not.toBeNull();
+  expect(document.querySelectorAll("[data-held]"), "the other address is still held").toHaveLength(1);
 });
 
 it("draws nothing for a page with nothing to show", async () => {

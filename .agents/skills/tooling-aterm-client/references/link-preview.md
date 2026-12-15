@@ -4,8 +4,9 @@
 
 ## Which addresses
 
-* **Only your own messages.** A reply or a peer message is never previewed. A seat that has read hostile text could write an address carrying a secret, and a host that fetches it has sent it, with no tap.
-* **`https` only**, with no user name or password in it, the first 3 in a message. An address a `link_resolve` pattern matches already has a ref row, so it gets no card.
+* **Your own messages preview at once.** Every address outside a code span gets a card, a bare one as well as a labelled one. **A seat's message holds its public addresses until you tap** (COI-5135). A seat that has read hostile text could write an address carrying a secret, and a host that fetches it has sent it, with no tap. The held card names only the host, and a tap asks about that one address. An address your own message already had read shows its card with no tap, since the daemon has it. A tap that finds nothing says so.
+* **`https` only**, with no user name or password in it, the first 12 in a message (the bound was 3, and 12 still guards the daemon's fetches). An address a `link_resolve` pattern matches already has a ref row, so it keeps no card.
+* **A Treehouse page address is a local card, never a fetch.** Any `http(s)` address with a valid `?page=<id>`, and `&host=<daemon>` when the page is on another machine, draws a card in anyone's message, a seat's included. It reads this device's own connection only (`page-card.ts`): the title, the hosting seat and machine, and **Waiting for your answer**, **Answered, rev N** (the store's rev above 0, from the `artifact` frame's `store_rev` and later `page_store_changed`), **Open, not waiting** or **Its seat has ended**. A page this device has not read says **Not read yet. Open it to connect.** A tap opens the page in place through the same route as a launch address ([page-open.md](page-open.md)), so the address's own origin never decides anything. The rev counts a seat's writes as well, so a seat that wrote to its own store reads as answered.
 
 ## The frame
 

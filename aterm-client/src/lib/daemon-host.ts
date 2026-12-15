@@ -1805,7 +1805,7 @@ export class DaemonHost implements HostConnection {
           const page = frame.artifact;
           this.emit({
             type: "artifact",
-            artifact: { id: page.id, session: frame.session, title: page.title ?? "", origin: page.origin === "treehouse" ? "treehouse" : "claude.ai", url: page.url ?? "", html: page.html ?? "", standing: page.standing === true, waiting: page.waiting === true, seatEnded: page.seat_ended === true, ...timeOf("updatedAt", page.updated_at), ...timeOf("endedAt", page.ended_at) },
+            artifact: { id: page.id, session: frame.session, title: page.title ?? "", origin: page.origin === "treehouse" ? "treehouse" : "claude.ai", url: page.url ?? "", html: page.html ?? "", standing: page.standing === true, waiting: page.waiting === true, seatEnded: page.seat_ended === true, ...(typeof page.store_rev === "number" ? { storeRev: page.store_rev } : {}), ...timeOf("updatedAt", page.updated_at), ...timeOf("endedAt", page.ended_at) },
           });
         }
         return;
