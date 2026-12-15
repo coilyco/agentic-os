@@ -6,7 +6,7 @@ import { composer, fireEvent, screen, SEATS, startBed, until, within, type Bed }
 let bed: Bed;
 afterEach(() => bed.stop());
 
-const note = (name: string) => screen.queryByRole("region", { name });
+const note = (name: string | RegExp) => screen.queryByRole("region", { name });
 const dismiss = (who: string) => fireEvent.click(screen.getByRole("button", { name: `Dismiss the note from ${who}` }));
 const LONG = `Line one\nLine two\n${"w".repeat(900)}`;
 /** True when `later` comes after `earlier` in the page, which is what "under" is for a reader going down. */
