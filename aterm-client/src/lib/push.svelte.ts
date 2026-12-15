@@ -1,4 +1,4 @@
-import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signInThroughBrowser } from "./app.svelte";
+import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
 import { IN_APP } from "./build";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
@@ -156,9 +156,10 @@ export function takeLaunchSeat(): void {
     return;
   }
   openPageFromNotification(page, host);
-  // A page link in a browser goes straight to the one passkey step (COI-4965).
-  // The address is stripped above, so a return without signing in does not send again.
-  if (!IN_APP && app.accounts.hop && pageWait.page) void signInThroughBrowser();
+  // Sign-in starts here, once per load. The app restores first, so it keeps its tap.
+  // Which browsers allow it: .agents/skills/tooling-aterm-client/references/page-open.md
+  if (IN_APP || !pageWait.page || !app.hostedPages.configured || app.accounts.status !== "signed-out") return;
+  void (app.accounts.hop ? signInThroughBrowser() : signIn());
 }
 
 const seenNotes = new SeenIds();
