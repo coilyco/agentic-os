@@ -62,10 +62,9 @@
               onclick={() => onopen(group, session)}
               use:tip={`${role.displayName} on ${session.seat} // ${state}`}
             >
-              <SeatCard name={session.identity} summary={seatSummary({
+              <SeatCard name={session.identity} waiting={atPrompt(session)} summary={seatSummary({
                 failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
-                // These rows carry no badge, so what a person acts on is said.
-                blocked: atPrompt(session) || session.limit ? state : undefined,
+                blocked: session.limit ? state : undefined,
                 said: session.activity && { text: session.activity.text, old: flag },
                 lastReply: session.lastReply,
                 state,

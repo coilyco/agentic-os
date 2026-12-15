@@ -135,7 +135,7 @@
           {@const key = group.key === "pinned" ? groupOf(session, context) : group.key}
           <li class="row" data-group={key} data-seat={session.id} style:--accent={role.color}>
             <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => openByPerson(session.id)}>
-              <SeatCard name={session.identity} summary={summary(session, key)}>
+              <SeatCard name={session.identity} summary={summary(session, key)} waiting={key === "needs"}>
                 {#snippet creature()}<Creature role={role.slug} color={role.color} size={36} />{/snippet}
               </SeatCard>
             </button>

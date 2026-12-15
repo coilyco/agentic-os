@@ -127,5 +127,6 @@ it("both rows are marked, and only the asking seat is counted as needing the per
   bed.mock.push(relayed());
   await until(() => rowOf(SEATS.beetle)?.getAttribute("aria-label")?.includes("asking you"), "the worker's row");
   await until(() => rowOf(SEATS.griffin)?.textContent?.includes("Beetle-Ox asks you"), "the director's row");
+  expect(rowOf(SEATS.beetle)!.querySelector(".ask-badge"), "the asking seat's creature").not.toBeNull();
   await until(() => document.title.startsWith("(1)"), "one seat in the title count");
 });

@@ -91,6 +91,7 @@ it("moves a seat that asks to needs you, with Answer, above the one working and 
   const rows = within(home).getAllByRole("listitem");
   expect(rows[0]!.textContent).toContain("Asks-Ox");
   expect(within(rows[0]!).getAllByRole("button")[0]!.getAttribute("aria-label")).toContain("Answer");
+  expect(rows.map((row) => !!row.querySelector(".ask-badge"))).toEqual([true, false, false]);
   expect(rows[1]!.textContent).toContain("Busy-Ox");
   expect(rows[2]!.textContent).toContain("Calm-Ox");
   fireEvent.click(within(rows[0]!).getAllByRole("button")[0]!);
