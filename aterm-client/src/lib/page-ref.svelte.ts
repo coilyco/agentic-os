@@ -3,6 +3,8 @@
 export interface PageRef {
   page: string;
   title: string;
+  /** Published, not shown by a seat, so the other reader reopens it. */
+  hosted?: boolean;
   /** The seat on screen at the close. Null goes with the next send to any seat. */
   session: string | null;
 }

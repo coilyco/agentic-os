@@ -17,6 +17,7 @@
   import { toBody } from "../lib/to-body";
   import MediaViewer from "./MediaViewer.svelte";
   import Icon from "./Icon.svelte";
+  import { openHostedPage, openPage } from "../lib/app.svelte";
   import { forgetPageRef, pageRef } from "../lib/page-ref.svelte";
   import { withPageRef } from "../lib/page-shown";
   import Unlock from "./Unlock.svelte";
@@ -75,6 +76,11 @@ import { flushHeld, later } from "../lib/send-outbox";
 
   // The page backed out of, which this send is about (COI-4957).
   const about = $derived(pageRef.current && (pageRef.current.session ?? session.id) === session.id ? pageRef.current : null);
+  // The same reader the page's card opens. The draft stays here under it.
+  function reopenAbout(): void {
+    if (about?.hosted) void openHostedPage(about.page);
+    else if (about) openPage(about.page);
+  }
   let text = $state(untrack(() => draft));
   // Saving waits for the saved words, so an empty box at mount never clears their mirror (COI-3619).
   let wordsRead = $state(!untrack(() => saveddraft));
@@ -733,7 +739,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   <Moss seed={spotSeed(10)} />
   {#if about}
     <div class="about">
-      <span class="about-words" id="composer-about">re: {about.title}</span>
+      <button type="button" class="about-words" aria-label={`Reopen ${about.title}`} onmousedown={keepFocus} onclick={reopenAbout}><span id="composer-about">re: <span class="about-title">{about.title}</span></span></button>
       <button type="button" class="about-remove" aria-label={`Remove the reference to ${about.title}`} onmousedown={keepFocus} onclick={() => { forgetPageRef(); field?.focus(); }}><Icon name="close" /></button>
     </div>
   {/if}
@@ -922,7 +928,9 @@ import { flushHeld, later } from "../lib/send-outbox";
   .chip-open { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
   .attachments { flex: 0 0 100%; min-width: 0; }
   .about { flex: 0 0 100%; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 0 0 10px; border-radius: 8px; background: var(--surface); color: var(--text-soft); font-size: 13px; }
-  .about-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .about-words { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .about-title { text-decoration: underline; text-underline-offset: 3px; }
+  .about-words:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .about-remove { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); cursor: pointer; }
   .about-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .hold { flex: 0 0 100%; margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
