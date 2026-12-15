@@ -6,6 +6,7 @@
   import { decodeWidgets } from "../lib/widgets";
 
   // The pinned tiles. With no widgets there is no section at all.
+  // A read-only device reads them too, and only Remove needs typing.
   let now = $state(Date.now());
   let heading = $state<HTMLElement>();
   const widgets = $derived(app.widgets);
@@ -36,7 +37,7 @@
     <h2 id="overview-widgets" tabindex="-1" bind:this={heading}>Widgets <span class="n">{widgets.length}</span></h2>
     <div class="grid">
       {#each widgets as widget (widget.id)}
-        <WidgetTile {widget} {now} from={from(widget.session)} onremove={() => remove(widget.id)} onpin={onHome ? () => pinToHome(app.attachedHostId ?? "", widget.id) : undefined} />
+        <WidgetTile {widget} {now} from={from(widget.session)} onremove={app.typing.allowed ? () => remove(widget.id) : undefined} onpin={onHome ? () => pinToHome(app.attachedHostId ?? "", widget.id) : undefined} />
       {/each}
     </div>
   </section>

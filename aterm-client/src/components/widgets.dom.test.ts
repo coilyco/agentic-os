@@ -3,12 +3,15 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { screen, within } from "@testing-library/dom";
 import { afterEach, expect, it, vi } from "vitest";
 import Widgets from "./Widgets.svelte";
+import HostPanel from "../panels/HostPanel.svelte";
 import { app } from "../lib/app.svelte";
+import { TYPING_OPEN } from "../lib/typing";
 import { decodeWidgets } from "../lib/widgets";
 import { widgetFrames } from "../testing/widget-frames";
 
 // Importing the app checks its hosts, which would dial a real daemon.
 vi.hoisted(() => {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as never;
   globalThis.WebSocket = class {
     addEventListener() {}
     send() {}
@@ -21,6 +24,9 @@ afterEach(() => {
   if (view) void unmount(view);
   app.widgets = [];
   app.connection = null;
+  app.hosts = [];
+  app.selectedHostId = app.attachedHostId = null;
+  app.typing = TYPING_OPEN;
   document.body.innerHTML = "";
 });
 
@@ -72,6 +78,17 @@ it("asks before removing, with focus on keeping it, and Escape keeps it", async 
   expect(removed).toEqual(["wg_market"]);
   // The tile waits for the daemon's next set.
   expect(screen.getByRole("article", { name: "Market" })).toBeTruthy();
+});
+
+it("shows the tiles on a read-only device's host page, with nothing to remove them", () => {
+  app.hosts = [{ id: "h", label: "box", address: "box", kind: "mock", status: { kind: "online" } } as never];
+  app.selectedHostId = app.attachedHostId = "h";
+  app.typing = { allowed: false, reason: "passkey_required" };
+  app.widgets = decodeWidgets(widgetFrames(Date.now()));
+  view = mount(HostPanel, { target: document.body });
+  flushSync();
+  expect(tile("Market").getByText(/Not allowed to update/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Remove widget/ })).toBeNull();
 });
 
 it("offers the home screen only inside the Android app, and says how when Android will not", async () => {

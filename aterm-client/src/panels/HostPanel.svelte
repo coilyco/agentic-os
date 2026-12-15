@@ -3,6 +3,7 @@
   import AccountPanel from "../components/AccountPanel.svelte";
   import HostedPagesList from "../components/HostedPagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
+  import Widgets from "../components/Widgets.svelte";
   import { CAN_PASSKEY, EXTERNAL } from "../lib/build";
   import { machineRows, routeOf } from "../lib/machine-rows";
   import type { Host } from "../lib/protocol";
@@ -126,6 +127,8 @@
       {/if}
     {:else}
       <p class="lede">{running} {running === 1 ? "seat" : "seats"} running. Pick a seat from the list to open its terminal.</p>
+      <!-- A read-only device rests here rather than on the overview, which holds the tiles. -->
+      {#if host.id === app.attachedHostId && !app.typing.allowed}<Widgets />{/if}
     {/if}
     {#if host.found}
       <p class="lede">A daemon on your tailnet listed this host. It stays only while a daemon lists it, unless you save it.</p>
