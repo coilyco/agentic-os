@@ -1,34 +1,36 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onMount } from "svelte";
   import type { PasskeyInfo } from "../lib/accounts";
-  import { accountsFailure, addPasskeyHere, listPasskeys, passkeyCodeForOtherBrowser, removePasskey } from "../lib/app.svelte";
-  import QrCode from "./QrCode.svelte";
+  import { accountsFailure, app, createPasskeyOnAccounts, listPasskeys, removePasskey, renamePasskey } from "../lib/app.svelte";
+  import { PROVIDER_ICONS } from "../lib/passkey-providers";
 
-  // Passkeys on the account (COI-5249). A code for another browser shows only here, as text and a
-  // QR, and never as a link: it lets one passkey be added for two minutes.
+  // The passkeys on the account, one card each (COI-5249). Passkeys are made on accounts' own
+  // page, since the relying party is its domain, so Create only sends the person there.
   let list = $state<PasskeyInfo[] | null>(null);
   let googleLinked = $state(false);
-  let problem = $state("");
   let unread = $state("");
   // An accounts server without these routes answers 404: show nothing, not a broken list.
   let offered = $state(true);
-  let busy = $state<"add" | "code" | "remove" | null>(null);
-  let label = $state("");
-  let note = $state("");
+  let busy = $state<"create" | "remove" | "rename" | null>(null);
   let asking = $state<PasskeyInfo | null>(null);
-  let shown = $state<{ code: string; address: string } | null>(null);
-  let expiry: ReturnType<typeof setTimeout> | undefined;
+  let renaming = $state<{ id: string; text: string } | null>(null);
+  let removed = $state<string | null>(null);
+  let problem = $state("");
+  let note = $state("");
 
-  const dateOf = (each: PasskeyInfo) => (each.created ? `Added ${new Date(each.created * 1000).toLocaleDateString()}` : "Added before dates were kept");
+  const SECURITY_KEY = ["usb", "nfc", "ble", "smart-card"];
+  const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+  const iconFor = (each: PasskeyInfo) => PROVIDER_ICONS.find(([name]) => each.provider?.toLowerCase().startsWith(name.toLowerCase()))?.[1];
+  const kind = (each: PasskeyInfo) => {
+    if (each.transports.length === 0) return "";
+    return each.transports.every((transport) => SECURITY_KEY.includes(transport)) ? "On a security key" : "On a device";
+  };
 
   function words(error: unknown): string {
     const status = (error as { status?: number } | null)?.status;
     const code = (error as { code?: string } | null)?.code;
-    if (code === "code_invalid") return "That code is used up or has run out. Make a new one.";
-    if (code === "stale") return "That took too long. Try again.";
-    if (code === "forbidden" && busy === "add") return "This account already has 10 passkeys. Remove one first.";
-    if (code === "forbidden") return "Accounts removes a passkey only from a sign-in made with a passkey, and never the last one. Sign out, sign in with a passkey, then try again.";
-    if (status === 401) return "Accounts did not accept that passkey. Try again.";
+    if (status === 404 && busy === "rename") return "That passkey is no longer on this account.";
+    if (code === "forbidden") return "Accounts changes passkeys only from a sign-in made with a passkey. Sign out, sign in with a passkey, then try again.";
     return accountsFailure(error);
   }
 
@@ -44,46 +46,30 @@
     }
   }
 
-  async function add(): Promise<void> {
-    busy = "add";
+  async function create(): Promise<void> {
+    busy = "create";
+    problem = "";
     note = "";
+    await createPasskeyOnAccounts();
+    // A page that left for accounts never gets here. An app, or a failure, does.
+    problem = app.accounts.error;
+    busy = null;
+  }
+
+  async function rename(each: PasskeyInfo): Promise<void> {
+    const text = renaming?.text.trim();
+    if (!text) return;
+    busy = "rename";
     problem = "";
     try {
-      const made = await addPasskeyHere(label.trim() || undefined);
-      note = `Added ${made.label}. It signs in on this device.`;
-      label = "";
+      await renamePasskey(each.id, text);
+      renaming = null;
       await load();
     } catch (error) {
       problem = words(error);
     } finally {
       busy = null;
     }
-  }
-
-  async function other(): Promise<void> {
-    busy = "code";
-    note = "";
-    problem = "";
-    try {
-      const made = await passkeyCodeForOtherBrowser();
-      const name = label.trim();
-      shown = { code: made.code, address: `${made.origin}/#add=${made.code}${name ? `&label=${encodeURIComponent(name)}` : ""}` };
-      clearTimeout(expiry);
-      expiry = setTimeout(() => {
-        shown = null;
-        note = "The code ran out. Make a new one to add a passkey in another browser.";
-      }, made.expiresIn * 1000);
-    } catch (error) {
-      problem = words(error);
-    } finally {
-      busy = null;
-    }
-  }
-
-  function done(): void {
-    clearTimeout(expiry);
-    shown = null;
-    void load();
   }
 
   async function remove(each: PasskeyInfo): Promise<void> {
@@ -92,7 +78,7 @@
     try {
       await removePasskey(each.id);
       asking = null;
-      note = `Removed ${each.label}.`;
+      removed = each.label;
       await load();
     } catch (error) {
       problem = words(error);
@@ -101,58 +87,90 @@
     }
   }
 
-  onMount(() => void load());
-  onDestroy(() => clearTimeout(expiry));
+  onMount(() => {
+    if (app.accounts.backFromAdd) {
+      app.accounts.backFromAdd = false;
+      note = "Back from the accounts page. The list below is up to date.";
+    }
+    void load();
+  });
 </script>
 
 {#if offered}
 <section class="passkeys" aria-labelledby="passkeys-label">
   <h3 id="passkeys-label">Passkeys</h3>
+  <p class="plain">A passkey signs you in with your fingerprint, face, or screen lock. It is saved in your passkey manager, such as iCloud Keychain or Google Password Manager.</p>
   {#if list}
     <ul>
       {#each list as each (each.id)}
-        <li>
-          <span class="name">{each.label}</span>
-          <span class="meta">{dateOf(each)}{each.backupState ? ", synced by its provider" : ""}</span>
-          {#if list.length > 1}
-            <button type="button" disabled={busy !== null} onclick={() => (asking = each)}>Remove {each.label}</button>
-          {/if}
+        {@const icon = iconFor(each)}
+        <li class="card" aria-label={each.label}>
+          <span class="icon" aria-hidden="true">
+            {#if icon}
+              <img src={icon} alt="" width="28" height="28" />
+            {:else}
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6 1.3 0 2.5.3 3.5.9" /><circle cx="17" cy="14" r="2.5" /><path d="M17 16.5V22m0-2h2m-2 2h2" /></svg>
+            {/if}
+          </span>
+          <div class="body">
+            {#if renaming?.id === each.id}
+              <label class="rename">
+                <span>Name for this passkey</span>
+                <input type="text" maxlength="64" bind:value={renaming.text} autocomplete="off" />
+              </label>
+              <div class="row">
+                <button type="button" disabled={busy !== null || !renaming.text.trim()} onclick={() => rename(each)}>{busy === "rename" ? "Saving" : "Save"}</button>
+                <button type="button" disabled={busy !== null} onclick={() => (renaming = null)}>Cancel</button>
+              </div>
+            {:else}
+              <div class="head">
+                <span class="name">{each.label}</span>
+                {#if each.current}<span class="badge">This device</span>{/if}
+              </div>
+              {#if kind(each)}<span class="meta">{kind(each)}</span>{/if}
+              {#if each.created}<span class="meta">Created {day(each.created)}</span>{/if}
+              {#if each.lastUsed}<span class="meta">Last used {day(each.lastUsed)}</span>{/if}
+              <div class="row">
+                <button type="button" disabled={busy !== null} aria-label="Rename {each.label}" onclick={() => (renaming = { id: each.id, text: each.label })}>Rename</button>
+                {#if list.length > 1}
+                  <button type="button" disabled={busy !== null} aria-label="Remove {each.label}" onclick={() => (asking = each)}>Remove</button>
+                {/if}
+              </div>
+            {/if}
+          </div>
         </li>
       {/each}
     </ul>
+    {#if list.length === 1}<p class="meta">This is your only passkey, so it cannot be removed. Create another one first.</p>{/if}
   {:else if unread}
     <p class="meta">Your passkeys could not be read. {unread}</p>
   {:else}
     <p class="meta">Reading your passkeys.</p>
   {/if}
   {#if asking}
-    <div class="confirm" role="group" aria-label="Remove {asking.label}?">
-      <p>Remove {asking.label}? A device that holds only this passkey can no longer sign in. Sessions stay signed in.</p>
+    <div class="confirm" role="alertdialog" aria-modal="true" aria-label="Remove passkey?">
+      <p class="title">Remove passkey?</p>
+      <p>{asking.label} will no longer sign in to this account. Devices that are already signed in stay signed in.</p>
       <div class="row">
-        <button type="button" disabled={busy !== null} onclick={() => remove(asking!)}>{busy === "remove" ? "Removing" : "Yes, remove it"}</button>
+        <button type="button" disabled={busy !== null} onclick={() => remove(asking!)}>{busy === "remove" ? "Removing" : "Remove passkey"}</button>
         <button type="button" disabled={busy !== null} onclick={() => (asking = null)}>Cancel</button>
       </div>
     </div>
   {/if}
-  <label class="name-field">
-    <span>Name for a new passkey, optional</span>
-    <input type="text" maxlength="64" bind:value={label} placeholder="Chrome on this Mac" autocomplete="off" />
-  </label>
+  {#if removed}
+    <div class="confirm" role="status" aria-label="Passkey removed">
+      <p class="title">Passkey removed</p>
+      <p>{removed} can no longer be used with any device.</p>
+      <p class="meta">Optional step: to stop your passkey manager offering it, remove it there too.</p>
+      <div class="row"><button type="button" onclick={() => (removed = null)}>OK</button></div>
+    </div>
+  {/if}
   <div class="row">
-    <button type="button" disabled={busy !== null} onclick={add}>{busy === "add" ? "Waiting for the passkey prompt" : "Add a passkey on this device"}</button>
-    <button type="button" disabled={busy !== null} onclick={other}>{busy === "code" ? "Waiting for the passkey prompt" : "Add a passkey in another browser"}</button>
+    <button type="button" class="create" disabled={busy !== null} onclick={create}>{busy === "create" ? "Opening the accounts page" : "Create a passkey"}</button>
   </div>
+  <p class="meta">This opens the accounts page, where you confirm with a passkey you already have, then create the new one. Your browser can also use a phone.</p>
   {#if googleLinked}
     <p class="meta">Google is linked here, so any browser can also add a passkey from the accounts page with Continue with Google.</p>
-  {/if}
-  {#if shown}
-    <div class="code" role="group" aria-label="Code for another browser">
-      <p>In the other browser, scan this or open the accounts page and type the code. It works once, for two minutes.</p>
-      <QrCode text={shown.address} label="QR code that opens the accounts page with this code" />
-      <p class="digits" aria-label="Code">{shown.code}</p>
-      <p class="meta">{shown.address.split("/#")[0]}</p>
-      <div class="row"><button type="button" onclick={done}>Done</button></div>
-    </div>
   {/if}
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if problem}<p role="alert" class="bad">{problem}</p>{/if}
@@ -160,22 +178,26 @@
 {/if}
 
 <style>
-  .passkeys { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .passkeys { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
   h3 { margin: 0; font: 600 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-  .name { color: var(--text); font-size: 15px; overflow-wrap: anywhere; }
-  .meta { color: var(--muted); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .card { display: flex; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--control-line); }
+  .icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: #fff; color: var(--brand); }
+  .body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .name { color: var(--text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  .badge { font: 600 11px var(--font-body); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--brand); color: var(--brand); }
+  .plain, .meta { color: var(--muted); font-size: 13px; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
   button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
+  button.create { background: var(--brand); border-color: var(--brand); color: var(--brand-ink, #fff); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.5; cursor: progress; }
-  .name-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .rename { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
   input { min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 15px var(--font-body); }
-  .confirm, .code { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
+  .confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
   .confirm p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
-  .code p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
-  .digits { font: 600 24px var(--font-mono, monospace); letter-spacing: 0.12em; user-select: all; }
+  .confirm .title { font-weight: 600; }
   .note { margin: 0; color: var(--text); font-size: 14px; }
   .bad { margin: 0; color: var(--warn-text); font-size: 14px; }
 </style>

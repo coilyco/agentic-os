@@ -97,7 +97,7 @@ export const app = $state({
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
   /** The signed-in account. The session lives in the accounts client, in memory. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false },
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -694,6 +694,8 @@ let restoring: LastOpen | null = loadLastOpen() ?? (BUILT_HOST ? { host: `saved:
 // A launch waiting for its seat to be listed. Any other pick by a person ends the wait.
 let launching: PendingLaunch | null = null;
 let restoringNow = false;
+// Back from making a passkey, Settings stays open through the restore of the last host.
+let reopenSettings = false;
 
 // A host down at launch is selected too, since a recheck attaches only a selected one.
 function restoreFor(host: Host): void {
@@ -710,7 +712,7 @@ function restoreFor(host: Host): void {
 
 export function selectHost(host: Host): void {
   if (!restoringNow) restoring = null;
-  app.settingsOpen = false;
+  if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
   app.logoHome = false;
   launching = null;
@@ -1083,7 +1085,7 @@ function attach(host: Host, connection: HostConnection): void {
 
 export function selectSession(id: string): void {
   if (!restoringNow) restoring = null;
-  app.settingsOpen = false;
+  if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
   app.logoHome = false;
   app.closing = null;
@@ -1735,7 +1737,7 @@ const HANDOFF_KEY = "treehouse.handoff.v1";
 const NO_BROWSER = "This app cannot open the sign-in page in your browser yet.";
 // Past this the hop is given up on, and a kept verifier for a killed app is dropped.
 const HOP_WINDOW_MS = 10 * 60_000;
-type Hop = { verifier: string; state: string };
+type Hop = { verifier: string; state: string; intent?: "add" };
 let pending: Hop | null = null;
 let stopListening: (() => void) | null = null;
 let hopTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1756,7 +1758,7 @@ function peekPending(): Hop | null {
   try {
     const kept = JSON.parse(hopStore().getItem(HANDOFF_KEY) ?? "null") as (Hop & { at?: number }) | null;
     if (kept && typeof kept.verifier === "string" && typeof kept.state === "string" && Date.now() - (kept.at ?? 0) <= HOP_WINDOW_MS) {
-      return { verifier: kept.verifier, state: kept.state };
+      return { verifier: kept.verifier, state: kept.state, ...(kept.intent === "add" ? { intent: "add" as const } : {}) };
     }
   } catch {
     // Nothing kept, or nothing readable.
@@ -1803,6 +1805,12 @@ async function finishHandoff(returnUrl: string): Promise<void> {
     if (!hop) throw new HandoffError("The sign-in did not come back as expected, so nothing was signed in. Try again.");
     const session = await accountsClient.handoff(readReturn(returnUrl, hop.state), hop.verifier);
     Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: false });
+    // Back from making a passkey: the list is the truth, so only the place is restored.
+    if (hop.intent === "add") {
+      app.accounts.backFromAdd = true;
+      reopenSettings = true;
+      openSettings();
+    }
   } catch (error) {
     // A second sign-in that fails leaves the one already held.
     dropThrough();
@@ -1832,7 +1840,7 @@ async function restoreSession(): Promise<void> {
 }
 
 /** Opens accounts' sign-in page: the system browser for an app, a redirect for a page. */
-export async function signInThroughBrowser(again = false): Promise<void> {
+export async function signInThroughBrowser(again = false, intent?: "add"): Promise<void> {
   if (!treehouse || !accountsClient || !app.accounts.hop || app.accounts.status !== (again ? "signed-in" : "signed-out")) return;
   // Signing in again keeps the reading session until the new one lands.
   if (!again) app.accounts.status = "signing-in";
@@ -1840,8 +1848,8 @@ export async function signInThroughBrowser(again = false): Promise<void> {
   try {
     const browser = IN_APP ? systemBrowser() : null;
     if (IN_APP && !browser) throw new HandoffError(NO_BROWSER);
-    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + location.pathname);
-    pending = { verifier: hop.verifier, state: hop.state };
+    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + location.pathname, intent);
+    pending = { verifier: hop.verifier, state: hop.state, ...(intent ? { intent } : {}) };
     keepPending(pending);
     if (browser) {
       listen(browser);
@@ -1920,15 +1928,14 @@ export async function listPasskeys(): Promise<{ passkeys: PasskeyInfo[]; googleL
   }
 }
 
-/** A code for adding a passkey in another browser, and the address it is read at. */
-export async function passkeyCodeForOtherBrowser(): Promise<{ code: string; expiresIn: number; origin: string }> {
-  return { ...(await accountsClient!.passkeyCode()), origin: accountsClient!.origin };
+/** Sends the browser to accounts' page to make a passkey: a sign-in, then one button. */
+export function createPasskeyOnAccounts(): Promise<void> {
+  return signInThroughBrowser(true, "add");
 }
 
-/** Adds a passkey here: a touch on an existing one, then one to make the new one. */
-export async function addPasskeyHere(label?: string): Promise<PasskeyInfo> {
-  const { code } = await accountsClient!.passkeyCode();
-  return accountsClient!.addPasskey(code, label);
+/** Renames a passkey. */
+export async function renamePasskey(id: string, label: string): Promise<PasskeyInfo> {
+  return accountsClient!.renamePasskey(id, label);
 }
 
 export async function removePasskey(id: string): Promise<void> {
