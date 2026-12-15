@@ -17,7 +17,7 @@ data class PushMessage(
     // A note is a sticky message from a seat (COI-5213), on a channel of its own.
     val isNote: Boolean get() = kind == NOTE
 
-    /** Which notification channel shows it. Keys and notes have their own, so muting seats never mutes them. */
+    /** Its channel. Keys and notes have their own, so muting seats never mutes them. */
     val lane: Lane
         get() = when {
             alarm -> Lane.KEYS
@@ -32,7 +32,7 @@ data class PushMessage(
         // A seat kind names its seat. `reachable` names only the machine.
         private val SEAT_KINDS = setOf("prompt", "ask", "done")
         private val ALARM_KINDS = setOf("enroll", "approval")
-        // Not a seat kind: `session` is the sending seat when the broker sets it, and a note without one still shows.
+        // Not a seat kind: `session` is the sender when set, and may be absent.
         const val NOTE = "note"
         const val FALLBACK_TITLE = "Treehouse"
 
