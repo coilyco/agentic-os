@@ -456,10 +456,10 @@
   {#if app.connection?.links}<LinkRows {source} channel={app.connection.links} unlocked={app.typing.allowed} onopen={open} />{/if}
 {/snippet}
 
-<!-- Your own messages preview at once. A seat's wait for a tap, so the host never fetches an address a seat chose (COI-4809, COI-5135). A Treehouse page card needs no fetch, so it is drawn for anyone. -->
-{#snippet previewed(source: string, own: boolean = true)}
+<!-- Every message previews at once, a seat's too (COI-4809, COI-5135). A Treehouse page card needs no fetch. -->
+{#snippet previewed(source: string)}
   <PageLinkCards {source} />
-  {#if app.connection?.previews}<LinkPreviews {source} {own} channel={app.connection.previews} patterns={app.connection.links?.patterns} unlocked={app.typing.allowed} onopen={open} ongrow={() => void follow()} />{/if}
+  {#if app.connection?.previews}<LinkPreviews {source} channel={app.connection.previews} patterns={app.connection.links?.patterns} unlocked={app.typing.allowed} onopen={open} ongrow={() => void follow()} />{/if}
 {/snippet}
 
 <section class="transcript" class:searchable={!searching && !!channel.search} class:silent={stale} aria-label="Transcript" data-phase={catching ? "catching" : stale ? "stale" : phase}>
@@ -498,10 +498,10 @@
       {:else if row.kind === "peer"}
         <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
           <div class="head"><Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />{@render when(row)}</div>
-          <Markdown source={row.text} onlink={open} />{@render linked(row.text)}{@render previewed(row.text, false)}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
+          <Markdown source={row.text} onlink={open} />{@render linked(row.text)}{@render previewed(row.text)}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
         </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}><div class="head"><Direction from={self} to={HUMAN} {colorOf} />{@render when(row)}</div><Markdown source={row.text} onlink={open} />{@render linked(row.text)}{@render previewed(row.text, false)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
+        <div class="turn" data-row={row.key}><div class="head"><Direction from={self} to={HUMAN} {colorOf} />{@render when(row)}</div><Markdown source={row.text} onlink={open} />{@render linked(row.text)}{@render previewed(row.text)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
           {#if row.send}<div class="head"><Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{@render when(row)}</div>{/if}
