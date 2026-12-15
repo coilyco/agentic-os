@@ -12,6 +12,10 @@ A person wants longer with a page a seat just made (COI-4965). The page reader's
 * **A page a machine keeps** (`host_page`) - when that machine is on the signed-in account, the client's address plus `?page=<id>&host=<dmn id>`, where it renders and takes answers. Otherwise the hosting daemon's own `https` address plus `?page=<id>`, which needs no account and reaches only devices that reach the daemon.
 * **A claude.ai artifact** - its own address.
 
+The daemon builds the same addresses for the tools (`pageAddress` in `aterm/treehouse_pages.go`, mirroring `atClient` here, with `page` before `host`). `publish_page` returns the client address when the deployment names one. `host_page` returns the account route with `&host=<dmn id>` when it names a client and the daemon has a Treehouse identity, and no address otherwise, since only a client knows which daemon address it dialed.
+
+**Cite a page by that full URL, never a bare `pg_` id** (COI-5135). The client hydrates the URL for the reader, and an id alone sends them hunting. With no URL returned, say so and give the id.
+
 A loopback address is never offered to Share, since no other device reaches it.
 
 ## Opening the address

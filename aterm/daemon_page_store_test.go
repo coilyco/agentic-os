@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -259,5 +260,61 @@ func TestAnOpaqueOriginIsRefusedByEveryListenerPath(t *testing.T) {
 		if rec.Code < 400 {
 			t.Fatalf("%s from Origin null answered %d, want a refusal", path, rec.Code)
 		}
+	}
+}
+
+// The expected strings are the ones aterm-client/src/lib/page-open.test.ts holds for
+// publishedAddress and keptAddress, so a drift on either side breaks a test on that side.
+func TestPageAddressMirrorsTheClientsAtClient(t *testing.T) {
+	const page, daemon = "pg_aaaaaaaaaaaaaaaaaaaa", "dmn_01HZX3KA4B8N"
+	client, err := url.Parse("https://client.example.test/aterm/?code=spent#top")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := pageAddress(client, page, ""), "https://client.example.test/aterm/?page="+page; got != want {
+		t.Fatalf("published = %q, want %q", got, want)
+	}
+	if got, want := pageAddress(client, page, daemon), "https://client.example.test/aterm/?page="+page+"&host="+daemon; got != want {
+		t.Fatalf("kept = %q, want %q", got, want)
+	}
+	if got := pageAddress(nil, page, daemon); got != "" {
+		t.Fatalf("no client named, got %q", got)
+	}
+}
+
+func TestAHostedPageReturnsTheAddressThatOpensItOnTheAccountRoute(t *testing.T) {
+	const daemon = "dmn_01HZX3KA4B8N"
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	path := filepath.Join(cwd, "answers.html")
+	if err := os.WriteFile(path, []byte("<p>when?</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host := func() frame {
+		t.Helper()
+		reply, err := r.call(s, frame{Type: "page_host", Title: "Pick a date", Path: path})
+		if err != nil || reply.Type != "page_hosted" {
+			t.Fatalf("host = %+v, %v", reply, err)
+		}
+		return reply
+	}
+	if got := host().URL; got != "" {
+		t.Fatalf("no client and no Treehouse identity, url = %q", got)
+	}
+	client, err := url.Parse("https://client.example.test/aterm/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.d.pageLink = client
+	if got := host().URL; got != "" {
+		t.Fatalf("a client but no Treehouse identity, url = %q", got)
+	}
+	r.d.treehouse.Store(&brokerLink{identity: daemonIdentity{ID: daemon}})
+	reply := host()
+	if want := "https://client.example.test/aterm/?page=" + reply.PageID + "&host=" + daemon; reply.URL != want {
+		t.Fatalf("url = %q, want %q", reply.URL, want)
+	}
+	if line := hostedLine(reply); !strings.HasSuffix(line, "\n"+reply.URL) || !strings.HasPrefix(line, "hosted "+reply.PageID+", shown to ") {
+		t.Fatalf("line = %q", line)
 	}
 }

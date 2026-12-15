@@ -69,7 +69,7 @@ func newPageCommand() *cli.Command {
 					if err != nil {
 						return err
 					}
-					_, err = fmt.Fprintf(cmd.Root().Writer, "hosted %s, shown to %d clients\n", reply.PageID, reply.Delivered)
+					_, err = fmt.Fprintln(cmd.Root().Writer, hostedLine(reply))
 					return err
 				},
 			},
@@ -183,6 +183,15 @@ func publishedLine(page pageItem) string {
 	line := fmt.Sprintf("published %s, %d files, %d bytes", page.Page, page.Files, page.Bytes)
 	if page.URL != "" {
 		line += "\n" + page.URL
+	}
+	return line
+}
+
+// hostedLine is what host reports on the CLI and MCP: the id, then its address.
+func hostedLine(reply frame) string {
+	line := fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered)
+	if reply.URL != "" {
+		line += "\n" + reply.URL
 	}
 	return line
 }
