@@ -12,7 +12,7 @@
 
 **`treehouse clear` types the harness's clear command, unstamped.** Only the operator's client and the `prod-director` role may, never on the caller's own session, a prompt, or a seat with no known command (claude only). It refuses Kai's draft always, and without `--force` a busy session or queued messages.
 
-**A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` (feature `terminal-label`, up to 256 bytes) is opaque. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
+**A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` is opaque. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 
 **Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `treehouse drop`.
 
@@ -36,7 +36,7 @@
 
 **A local websocket gets the same walk**, by source port, so a browser a session started, or an unnamed one, cannot type, answer, launch or clear.
 
-**A device on the tailnet types only after a passkey.** Typing frames and each `remoteLocked` one (`daemon_passkey.go`) refuse until a user-verified assertion passes on that connection, then `typing` pushes `allowed`. Only allowed `coilyco.dev` hosts assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
+**A device on the tailnet types only after a passkey.** Typing frames and each `remoteLocked` one refuse until a user-verified assertion passes on that connection, then `typing` pushes `allowed`. Only allowed `coilyco.dev` hosts assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
 
 ## Wire contract
 
@@ -53,6 +53,7 @@
 * `passkey_*` frames: [the ceremonies](../.agents/skills/tooling-aterm-client/references/passkey.md#frames).
 * `resume` (a feature too) [carries an unlock across a redial](../.agents/skills/tooling-aterm-client/references/resume.md).
 * `conn_log` (feature `conn-log`) [logs a client's drops](../.agents/skills/tooling-aterm-client/references/conn-log.md) beside every close.
+* `send_note`, `note_dismiss`, `notes`: [sticky notes](../.agents/skills/tooling-aterm-client/references/notes.md).
 * `push_*` serves [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md).
 * `discord_channels` [lists channels](../.agents/skills/tooling-aterm-client/references/discord-channels.md). `link_preview` [reads a card](../.agents/skills/tooling-aterm-client/references/link-preview.md).
 * `hosts` lists tailnet daemons ([discovery](../.agents/skills/tooling-aterm-client/references/discovery.md)). `host_kind` reads or sets the [kind](../.agents/skills/tooling-aterm-client/references/host-kind.md).

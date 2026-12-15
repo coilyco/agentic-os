@@ -35,6 +35,11 @@ const (
 	enrollEventFeature = "enroll-event"
 	// notifyEventFeature in the ready means reg.event may be a notify.
 	notifyEventFeature = "notify-event"
+	// noteEventFeature in the ready means reg.event may be a note, a body of up to 1024
+	// characters. A broker without it gets the note as a clipped notify instead.
+	noteEventFeature = "note-event"
+	// notifyBodyChars is the body a broker that predates notes takes.
+	notifyBodyChars = 140
 	// brokerHandshake bounds the challenge, hello and ready exchange.
 	brokerHandshake = 15 * time.Second
 )
@@ -177,6 +182,7 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	session.hostKind = slices.Contains(ok.Features, hostKindFeature)
 	session.enrollEvent = slices.Contains(ok.Features, enrollEventFeature)
 	session.notifyKind = slices.Contains(ok.Features, notifyEventFeature)
+	session.noteKind = slices.Contains(ok.Features, noteEventFeature)
 	l.mu.Lock()
 	l.cur = session
 	l.mu.Unlock()
@@ -219,8 +225,9 @@ type brokerSession struct {
 	hostKind bool
 	// enrollEvent is set when the ready listed enroll-event, so it reads reg.enroll.
 	enrollEvent bool
-	// notifyKind is set when the ready listed notify-event.
+	// notifyKind is set by a ready listing notify-event, noteKind by one with note-event.
 	notifyKind bool
+	noteKind   bool
 }
 
 func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
