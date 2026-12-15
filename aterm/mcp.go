@@ -54,6 +54,8 @@ type mcpBackend struct {
 	withdraw func(id string) (string, error)
 	inbox    func(all bool) ([]inboxMessage, error)
 	notify   func(title, body, page string) (notifyResult, error)
+	// note leaves Kai a sticky note, kept until a person dismisses it.
+	note func(text string) (noteResult, error)
 }
 
 var liveBackend = mcpBackend{
@@ -84,6 +86,7 @@ var liveBackend = mcpBackend{
 	withdraw:    withdrawAsk,
 	inbox:       readInbox,
 	notify:      notifyKai,
+	note:        sendNote,
 }
 
 type withdrawQuestionInput struct {
@@ -132,6 +135,10 @@ type addArtifactInput struct {
 	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it after your session ends and across a daemon restart"`
 	Focus    bool   `json:"focus,omitempty" jsonschema:"bring it forward in the client, as when you are asking about it"`
+}
+
+type sendNoteInput struct {
+	Text string `json:"text" jsonschema:"what Kai needs to read, at most 1024 characters, plain text with line breaks"`
 }
 
 type notifyKaiInput struct {
@@ -279,6 +286,22 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"most 60 characters and a `body` of at most 140. Returns the notify id and how many clients were offered it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.notify(input.Title, input.Body, input.Page)
+		if err != nil {
+			return textResult(err.Error(), true)
+		}
+		return jsonResult(result)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "send_note",
+		Description: "Leave Kai a short plain-text note. It stays on the bottom of her Treehouse client, under the " +
+			"text entry, on every client she attaches, until she dismisses it, and it is also sent as a phone push. " +
+			"Use it when something dangerous is happening or for a short ask, and a page for anything longer. " +
+			"At most 1024 characters, which is the most Android shows of a push, and a longer text is refused with " +
+			"that cap. One per ten seconds per seat. Any seat may send one. Returns the note id and how many clients " +
+			"show it now, and the note is kept when that is 0.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input sendNoteInput) (*mcp.CallToolResult, any, error) {
+		result, err := backend.note(input.Text)
 		if err != nil {
 			return textResult(err.Error(), true)
 		}
