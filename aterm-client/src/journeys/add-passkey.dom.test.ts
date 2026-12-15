@@ -11,7 +11,11 @@ vi.mock("../lib/passkey", async (original) => ({
 
 let bed: Bed;
 const scope = globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } };
-afterEach(() => bed.stop());
+let googleLinked = false;
+afterEach(() => {
+  googleLinked = false;
+  bed.stop();
+});
 
 const ACCOUNTS = "https://accounts.testbed.invalid";
 const BROKER = "https://broker.testbed.invalid";
@@ -35,7 +39,7 @@ function services(passkeys: Passkey[]): string[] {
     const path = url.pathname;
     if (path === "/v1/auth/handoff") return json(200, { access_token: "acc-1", expires_in: 900, refresh_token: "ref-1", account_id: "acct-1", name: "Tester" });
     seen.push(`${request.method} ${path}${request.headers.get("authorization") ? " bearer" : ""}`);
-    if (path === "/v1/auth/credentials") return json(200, { credentials: passkeys });
+    if (path === "/v1/auth/credentials") return json(200, { credentials: passkeys, google_linked: googleLinked });
     if (path.endsWith("/grant/begin") || path === "/v1/auth/credentials/begin") return json(200, { ceremony: "c", options: { publicKey: {} } });
     if (path.endsWith("/grant/finish")) return json(200, { grant: "ABCDE-FGHJK", expires_in: 120 });
     if (path === "/v1/auth/credentials/finish") {
@@ -144,4 +148,14 @@ it("shows no Passkeys section when accounts has no such routes yet", async () =>
   await screen.findByRole("region", { name: "Account" });
   await new Promise((done) => setTimeout(done, 300));
   expect(screen.queryByRole("region", { name: "Passkeys" })).toBeNull();
+});
+
+it("shows a Google hint only when Google is linked", async () => {
+  const quiet = await passkeySettings([{ id: "a", label: "Firefox", created: 1_800_000_000 }]);
+  await until(() => within(quiet.section).queryByText("Firefox"), "the list");
+  expect(quiet.section.textContent).not.toContain("Google is linked");
+  bed.stop();
+  googleLinked = true;
+  const linked = await passkeySettings([{ id: "a", label: "Firefox", created: 1_800_000_000 }]);
+  await until(() => within(linked.section).queryByText(/Google is linked here/), "the hint");
 });

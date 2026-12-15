@@ -146,9 +146,10 @@ export class AccountsClient {
     return this.#base;
   }
 
-  /** The passkeys this account holds. */
-  async passkeys(): Promise<PasskeyInfo[]> {
-    return (await this.#authed<{ credentials: CredentialReply[] }>("GET", "/v1/auth/credentials")).credentials.map(passkeyInfo);
+  /** The passkeys this account holds, and whether a Google sign-in is linked to it. */
+  async passkeys(): Promise<{ passkeys: PasskeyInfo[]; googleLinked: boolean }> {
+    const reply = await this.#authed<{ credentials: CredentialReply[]; google_linked?: boolean }>("GET", "/v1/auth/credentials");
+    return { passkeys: reply.credentials.map(passkeyInfo), googleLinked: reply.google_linked === true };
   }
 
   /** A touch on a held passkey, for a code that adds one passkey for 2 minutes. */

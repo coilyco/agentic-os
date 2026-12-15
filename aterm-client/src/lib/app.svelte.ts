@@ -1911,7 +1911,7 @@ export function signUp(name: string): Promise<void> {
 }
 
 /** The account's passkeys. */
-export async function listPasskeys(): Promise<PasskeyInfo[]> {
+export async function listPasskeys(): Promise<{ passkeys: PasskeyInfo[]; googleLinked: boolean }> {
   try {
     return await accountsClient!.passkeys();
   } catch (error) {
