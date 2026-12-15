@@ -98,7 +98,7 @@ WORKFLOW_REPOS = tuple(
         "agentic-os-kai", "agentic-os-xxx", "big-type", "bluesky-mcp", "deploy",
         "eco-app", "eco-mods", "eco-ops", "enshrouded", "factorio-mods",
         "factory-game-v3", "galaxy-gen", "homebrew-tap",
-        "infrastructure", "lore", "lunch-money-k8s", "mcp-beaver",
+        "infrastructure", "lunch-money-k8s", "mcp-beaver",
         "node-stats-mcp", "scoop-bucket", "sentry-bridge", "sirens-echo",
         "ssm-app", "steam-ops", "tally", "umbra", "voice-corpus", "website",
     )

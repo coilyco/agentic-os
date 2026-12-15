@@ -68,9 +68,13 @@ repos:
 
 # The expected set is what the applier would write for that repo, so a
 # deliberate per-repo skip must not read as a missing hook.
-def test_audit_honours_per_repo_skips() -> None:
+def test_audit_honours_per_repo_skips(monkeypatch) -> None:
     audit = _load_script()
     from agentic_os import hook_catalog
+
+    monkeypatch.setitem(
+        hook_catalog.PER_REPO_HOOK_SKIPS, "coilyco/lore", {"repo-pointer-skills"}
+    )
 
     expected = hook_catalog.hook_ids_for("coilyco/lore")
     config = "repos:\n  - repo: local\n    hooks:\n" + "".join(
@@ -136,6 +140,10 @@ def test_the_audit_expects_different_hooks_of_same_named_repos(
 ) -> None:
     audit = _load_script()
     from agentic_os import hook_catalog
+
+    monkeypatch.setitem(
+        hook_catalog.PER_REPO_HOOK_SKIPS, "coilyco/lore", {"repo-pointer-skills"}
+    )
 
     ours = _checkout(tmp_path / "a" / "lore", "coilyco")
     theirs = _checkout(tmp_path / "b" / "lore", "someone-else")
