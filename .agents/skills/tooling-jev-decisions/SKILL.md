@@ -70,9 +70,9 @@ extra round trip.
 
 ## The call contract
 
-1. Call Jev through Agent Proxy. A bulk pass calls the batch endpoint directly;
-   an interactive pass calls one tool per primitive. The harness overlay names
-   the call surface.
+1. Call Jev through LiteLLM's `/v1/systemone`. A bulk pass calls that endpoint
+   directly. An interactive pass calls one `jev` MCP tool per primitive, which
+   already does. The harness overlay names the call surface.
 2. Keep the questions and thresholds in one file per call site, so a reviewer
    reads the decision surface in one place.
 3. Branch on `confidence`, not the winner's probability. Below threshold, fall
@@ -89,12 +89,10 @@ extra round trip.
 ## Where Jev runs
 
 Jev is TypeSafe's hosted API (`api.typesafe.ai`), not a model the fleet
-serves, so it needs no GPU and no homelab host. Agent Proxy's `/v1/systemone`
-shim forwards to it with the one provider key, mounted as a file, and answers
-503 when the shim is disabled. Wherever Agent Proxy runs, Jev comes with it once
-that key is mounted and outbound HTTPS is open. Hosted chat routes are the
-separate dependency: they go through LiteLLM and fail closed in direct mode, so
-relocating the proxy for answers relocates LiteLLM too.
+serves, so it needs no GPU and no homelab host. LiteLLM's `/v1/systemone`
+pass-through forwards to it with the one provider key, and a caller holds only a
+LiteLLM key limited to that route. Agent Proxy serves the same route until its
+last Jev caller moves (COI-4982), and the bundled runner below is one of those.
 
 ## Worked patterns
 

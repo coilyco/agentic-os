@@ -24,7 +24,7 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 **Operator verbs** (aws/ssm, tailscale, kubectl, ...) live in **aosguard**, as `aosguard ops <area> ...` from the full dev-base image - enumerate with `aosguard ops <area> describe`/`--help`, never guess a verb name. Repo dev commands are the justfile's. `coily ops` and `ward ops` are retired spellings, and `aosguard ops forgejo` retired with Forgejo on 2026-11-01.
 
-**Model transport** goes through Agent Proxy - Ollama and LiteLLM are backends behind it, so use its OpenAI-compatible surface rather than either directly. Backend-direct calls are limited to Agent Proxy implementation, parity testing, or named incident isolation.
+**Model transport** for chat goes through Agent Proxy until it retires (COI-4982) - Ollama and LiteLLM are backends behind it, so use its OpenAI-compatible surface rather than either directly. Backend-direct chat calls are limited to Agent Proxy implementation, parity testing, or named incident isolation. Jev decisions route through LiteLLM's `/v1/systemone` instead, and a caller not yet moved still uses Agent Proxy's copy.
 
 ## Validation
 
@@ -167,7 +167,7 @@ When a question is asked, use a structured question tool, not prose: Treehouse `
 
 ### Structured decisions go to Jev
 
-**Every structured decision a model makes MUST come from Jev through Agent Proxy.** A structured decision has a closed answer set: pick one option, rate against ordered levels, or say yes or no. It binds call sites in code and verdicts in conversation alike - a go or no-go, a pick, a ranking, a rating, and any likelihood, odds, or percent handed to a human, however casual the question. The reasoning stays generative, the verdict comes from Jev, and the reply reports Jev's probabilities and confidence, never a number the seat produced on its own. A verdict delivered without a Jev call is a failure, not a shortcut. A subjective grade, such as whether an answer keeps a persona's commitment, is a human's call, and an agent runs programmatic checks and never writes PASS or FAIL ([tooling-jev-decisions](.agents/skills/tooling-jev-decisions/SKILL.md)).
+**Every structured decision a model makes MUST come from Jev through LiteLLM.** A structured decision has a closed answer set: pick one option, rate against ordered levels, or say yes or no. It binds call sites in code and verdicts in conversation alike - a go or no-go, a pick, a ranking, a rating, and any likelihood, odds, or percent handed to a human, however casual the question. The reasoning stays generative, the verdict comes from Jev, and the reply reports Jev's probabilities and confidence, never a number the seat produced on its own. A verdict delivered without a Jev call is a failure, not a shortcut. A subjective grade, such as whether an answer keeps a persona's commitment, is a human's call, and an agent runs programmatic checks and never writes PASS or FAIL ([tooling-jev-decisions](.agents/skills/tooling-jev-decisions/SKILL.md)).
 
 Before a structured question tool, send whatever the evidence settles to Jev first, and ask the human only what Jev cannot hold - a preference, an authority, a fact only they have, or a Jev answer below confidence. Deterministic checks, arithmetic, and text generation stay out of Jev. Harness overlays name the call surface.
 
