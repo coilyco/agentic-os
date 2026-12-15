@@ -13,6 +13,7 @@ type Handler = (event: unknown) => void;
 function boot(network: (url: string) => Promise<Response>) {
   const handlers: Record<string, Handler> = {};
   const stores = new Map<string, Map<string, Response>>();
+  const preloads: string[] = [];
   const cacheOf = (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
     const store = stores.get(name)!;
@@ -28,7 +29,7 @@ function boot(network: (url: string) => Promise<Response>) {
     match: async () => undefined,
   };
   const self = {
-    registration: { scope: SCOPE },
+    registration: { scope: SCOPE, navigationPreload: { enable: async () => void preloads.push("enable") } },
     location: new URL(SCOPE),
     clients: { claim: async () => {} },
     addEventListener: (type: string, handler: Handler) => void (handlers[type] = handler),
@@ -41,12 +42,12 @@ function boot(network: (url: string) => Promise<Response>) {
     handlers[type]!({ waitUntil: (promise: Promise<unknown>) => (work = promise), ...extra });
     await work;
   };
-  const respond = async (request: object) => {
+  const respond = async (request: object, preloadResponse?: Promise<Response | undefined>) => {
     let answer: Promise<Response> | undefined;
-    handlers.fetch!({ request, respondWith: (promise: Promise<Response>) => (answer = promise) });
+    handlers.fetch!({ request, preloadResponse, respondWith: (promise: Promise<Response>) => (answer = promise) });
     return answer ? await answer : undefined;
   };
-  return { stores, settle, respond };
+  return { stores, preloads, settle, respond };
 }
 
 const page = (body: string) => new Response(body, { status: 200 });
@@ -78,6 +79,27 @@ describe("the app-shell worker", () => {
     const worker = boot(async () => new Response("no", { status: 403 }));
     const answer = await worker.respond(asked(SCOPE, "navigate"));
     expect(answer!.status).toBe(403);
+  });
+
+  it("answers a launch with the browser's own navigation request, not a fetch of its own", async () => {
+    const worker = boot(async () => page("worker fetch"));
+    const answer = await worker.respond(asked(SCOPE, "navigate"), Promise.resolve(new Response(null, { status: 302 })));
+    expect(answer!.status).toBe(302);
+  });
+
+  it("falls back to the cached shell when the browser's own request fails", async () => {
+    let up = true;
+    const worker = boot(async (url) => (up ? page(`live ${url}`) : Promise.reject(new TypeError("Failed to fetch"))));
+    await worker.settle("install");
+    up = false;
+    const shell = await worker.respond(asked(SCOPE, "navigate"), Promise.reject(new TypeError("Failed to fetch")));
+    expect(await shell!.text()).toBe(`live ${SCOPE}`);
+  });
+
+  it("turns navigation preload on when it takes over", async () => {
+    const worker = boot(async (url) => page(url));
+    await worker.settle("activate");
+    expect(worker.preloads).toEqual(["enable"]);
   });
 
   it("serves a built file from the cache, and passes everything else to the network", async () => {
