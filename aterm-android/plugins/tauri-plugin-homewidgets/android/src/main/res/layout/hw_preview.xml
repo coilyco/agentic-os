@@ -37,7 +37,8 @@
         android:textColor="@color/hw_text"
         android:textSize="28sp" />
 
-    <View
+    <!-- A widget allows no plain View, and one blanks the whole preview. -->
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
