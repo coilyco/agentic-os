@@ -46,8 +46,6 @@
   .label { font: 12px var(--font-body); color: var(--text-soft); margin-right: 6px; }
   .detail { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .actions { flex: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; padding: 0 16px 14px; }
-  .button.primary { justify-content: center; }
-  .button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.5; cursor: default; }
   @media (max-width: 480px) {
     .card { margin: 0 8px; }

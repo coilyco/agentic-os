@@ -38,7 +38,7 @@
 <style>
   .page { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0; padding: 8px 8px 8px 12px; border: 1px solid var(--brand); border-radius: 10px; background: var(--surface); color: var(--text); }
   .title { flex: 1; min-width: 0; font: 600 15px/1.3 var(--font-body); overflow-wrap: anywhere; }
-  .button { flex: none; justify-content: center; min-width: 72px; }
+  .button { flex: none; min-width: 72px; }
   p { flex-basis: 100%; margin: 0; font-size: 13px; }
   .note { color: var(--muted); }
   .failure { color: var(--danger-text); }

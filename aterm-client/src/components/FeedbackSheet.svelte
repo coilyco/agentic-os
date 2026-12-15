@@ -182,7 +182,7 @@
   .refusal { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--danger-fill); color: var(--danger-text); font-size: 14px; line-height: 1.4; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
   @media (max-width: 720px) {
-    .actions .button { flex: 1; justify-content: center; }
+    .actions .button { flex: 1; }
   }
   .sheet[open] { animation: rise-in 200ms var(--ease-arrive); }
 </style>

@@ -93,6 +93,8 @@
   --btn-fg: var(--muted);
   --btn-line: var(--line);
   box-shadow: none; cursor: not-allowed;
+  /* A component's own button:disabled opacity would stack on this and sink the label. */
+  opacity: 1 !important;
 }
 :is(.th-button, .button)[aria-busy="true"] { color: transparent; cursor: progress; }
 :is(.th-button, .button)[aria-busy="true"] > * { opacity: 0; }

@@ -38,5 +38,5 @@
   .who { margin: 0; font-weight: 600; font-size: 15px; }
   .url { margin: 0; font: 13px/1.4 var(--font-mono); color: var(--text-soft); overflow-wrap: anywhere; }
   .actions { display: flex; gap: 8px; margin-top: 4px; }
-  .actions :global(.button) { min-height: 44px; flex: 1; justify-content: center; }
+  .actions :global(.button) { flex: 1; }
 </style>

@@ -110,7 +110,7 @@
   .error { margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--danger); color: var(--danger-text); font-size: 15px; overflow-wrap: anywhere; }
   .status { margin: 0; font-size: 15px; color: var(--text-soft); }
   .actions { display: flex; gap: 12px; margin-top: 8px; }
-  .actions .button { flex: 1 1 0; min-height: 56px; font-size: 17px; justify-content: center; }
+  .actions .button { flex: 1 1 0; min-height: 56px; font-size: 17px; }
   .deny { border-color: var(--danger); color: var(--danger-text); background: transparent; font-weight: 600; }
   .later { align-self: center; min-height: 44px; padding: 0 16px; border: none; background: none; color: var(--text-soft); font: 600 15px var(--font-body); text-decoration: underline; }
   button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
