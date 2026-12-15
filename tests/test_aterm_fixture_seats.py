@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.aterm_reaper import throwaway_daemon
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "aterm_fixture_seats.py"
 
 def _load():
@@ -51,56 +53,16 @@ def daemon():
     # A unix socket path is limited to about 100 bytes, so pytest's tmp_path is too long.
     root = Path(tempfile.mkdtemp(prefix="fx", dir="/tmp"))
     root.chmod(0o700)
-    path = root / "d.sock"
-    env = os.environ | {"ATERM_DAEMON_SOCKET": str(path), "ATERM_DAEMON_WS": "127.0.0.1:0"}
-    proc = subprocess.Popen(["aterm", "daemon", "--tailnet-port", ""], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(50):
-        if path.exists():
-            break
-        time.sleep(0.2)
-    yield str(path), env
-    if proc.poll() is None:
-        script("down", "--socket", str(path), env=env)
-    proc.terminate()
-    proc.wait(timeout=10)
-    leaked = _holds_left(root)
-    _kill_tree(leaked)
-    shutil.rmtree(root, ignore_errors=True)
-    assert not leaked, f"{len(leaked)} aterm holds outlived the test daemon (COI-3636), now killed"
-
-
-def _processes() -> dict[int, tuple[int, str]]:
-    """pid -> (ppid, command) for every process, from one ps read."""
-    shown = subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True, check=False).stdout
-    table = {}
-    for line in shown.splitlines():
-        pid, ppid, command = line.split(None, 2)
-        table[int(pid)] = (int(ppid), command)
-    return table
-
-
-def _holds_left(root: Path, settle: float = 5.0) -> list[int]:
-    """Holds under root, after giving a seat that was just closed time to exit."""
-    deadline = time.monotonic() + settle
-    while True:
-        found = [pid for pid, (_, cmd) in _processes().items() if "aterm hold --socket " + str(root) + "/" in cmd]
-        if not found or time.monotonic() >= deadline:
-            return found
-        time.sleep(0.25)
-
-
-def _kill_tree(roots: list[int]) -> None:
-    table = _processes()
-    todo, doomed = list(roots), []
-    while todo:
-        pid = todo.pop()
-        doomed.append(pid)
-        todo += [child for child, (parent, _) in table.items() if parent == pid]
-    for pid in reversed(doomed):
-        try:
-            os.kill(pid, 9)
-        except ProcessLookupError:
-            pass
+    path = str(root / "d.sock")
+    env = os.environ | {"ATERM_DAEMON_WS": "127.0.0.1:0"}
+    with throwaway_daemon(root, env) as proc:
+        for _ in range(50):
+            if Path(path).exists():
+                break
+            time.sleep(0.2)
+        yield path, env
+        if proc.poll() is None:
+            script("down", "--socket", path, env=env)
 
 
 class Watcher:

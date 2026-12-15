@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.aterm_reaper import throwaway_daemon
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "aterm_test_rig_proxy.py"
 APP = "https://tauri.localhost"
 needs_aterm = pytest.mark.skipif(shutil.which("aterm") is None, reason="needs the aterm binary on PATH")
@@ -148,24 +150,22 @@ def rig():
     root = Path(tempfile.mkdtemp(prefix="rp", dir="/tmp"))
     root.chmod(0o700)
     daemon_port, relay_port = free_port(), free_port()
-    env = os.environ | {"ATERM_DAEMON_SOCKET": str(root / "d.sock"), "ATERM_DAEMON_WS": f"127.0.0.1:{daemon_port}"}
-    daemon = subprocess.Popen(["aterm", "daemon", "--tailnet-port", ""], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    relay = subprocess.Popen(
-        [sys.executable, str(SCRIPT), "--listen", f"127.0.0.1:{relay_port}", "--upstream", f"127.0.0.1:{daemon_port}"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    for _ in range(50):
-        try:
-            socket.create_connection(("127.0.0.1", daemon_port), timeout=1).close()
-            socket.create_connection(("127.0.0.1", relay_port), timeout=1).close()
-            break
-        except OSError:
-            time.sleep(0.2)
-    yield daemon_port, relay_port
-    for proc in (relay, daemon):
-        proc.terminate()
-        proc.wait(timeout=10)
-    shutil.rmtree(root, ignore_errors=True)
+    env = os.environ | {"ATERM_DAEMON_WS": f"127.0.0.1:{daemon_port}"}
+    with throwaway_daemon(root, env):
+        relay = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "--listen", f"127.0.0.1:{relay_port}", "--upstream", f"127.0.0.1:{daemon_port}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        for _ in range(50):
+            try:
+                socket.create_connection(("127.0.0.1", daemon_port), timeout=1).close()
+                socket.create_connection(("127.0.0.1", relay_port), timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.2)
+        yield daemon_port, relay_port
+        relay.terminate()
+        relay.wait(timeout=10)
 
 
 def attach(port: int) -> Wire:
