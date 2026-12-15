@@ -524,8 +524,9 @@ def _origin_repo(path: Path, owner: str) -> Path:
 
 # Skips key on the origin's <owner>/<repo>, so the dir a checkout sits in grants
 # none and a same-named repo under another owner keeps every hook (#7635).
-def test_the_block_a_repo_gets_follows_its_origin_owner(tmp_path: Path) -> None:
+def test_the_block_a_repo_gets_follows_its_origin_owner(tmp_path: Path, monkeypatch) -> None:
     script = _load_script()
+    monkeypatch.setitem(script.PER_REPO_HOOK_SKIPS, "coilyco/lore", {"repo-pointer-skills"})
     ours = _origin_repo(tmp_path / "coilyco-bridge" / "lore", "coilyco")
     theirs = _origin_repo(tmp_path / "coilyco" / "lore", "someone-else")
 

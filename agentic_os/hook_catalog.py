@@ -57,17 +57,8 @@ DEFAULT_HOOK_IDS = [
 ]
 
 # Per-repo opt-outs, keyed `<owner>/<repo>` since a basename is not unique
-# (agentic-os#7635). eco-* vendors the Unity SDK. lore is a docs-only slice.
-PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {
-    # check-skills left this set once lore committed a categories.yaml carrying
-    # its declared 4000-char cap (teable:coilyco-bridge/lore#7753).
-    "coilyco/lore": {
-        "repo-pointer-skills",
-        "misplaced-skills",
-        "agent-compose-size",
-        "agent-compose-dedup",
-    },
-}
+# (agentic-os#7635). eco-* skips are prefix-keyed below.
+PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {}
 # typos is absent by design: managed_block() emits it unconditionally, so an
 # entry here never fires (#1155). Vendored trees go in the repo's _typos.toml.
 ECO_HOOK_SKIPS = {"code-comments"}

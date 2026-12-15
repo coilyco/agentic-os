@@ -82,16 +82,13 @@ def test_shipped_catalog_declares_pre_push_for_the_cheap_validators() -> None:
     assert hook_catalog.missing_pre_push_ids() == []
 
 
-def test_hook_ids_for_drops_the_repos_declared_skips() -> None:
-    ids = hook_catalog.hook_ids_for("coilyco/lore")
+def test_hook_ids_for_drops_the_repos_declared_skips(monkeypatch) -> None:
+    monkeypatch.setitem(
+        hook_catalog.PER_REPO_HOOK_SKIPS, "coilyco/docs-slice", {"repo-pointer-skills"}
+    )
+    ids = hook_catalog.hook_ids_for("coilyco/docs-slice")
     assert "repo-pointer-skills" not in ids
     assert "documentation-size" in ids
-
-
-# lore declared a 4000-char entry cap that nothing evaluated until this hook
-# shipped there alongside its categories.yaml (teable:coilyco-bridge/lore#7753).
-def test_hook_ids_for_ships_check_skills_to_lore() -> None:
-    assert "check-skills" in hook_catalog.hook_ids_for("coilyco/lore")
 
 
 def test_hook_ids_for_drops_the_eco_skip() -> None:
@@ -260,7 +257,6 @@ def test_repo_key_ignores_which_org_dir_the_checkout_sits_in(tmp_path: Path) -> 
     one = _checkout(tmp_path / "coilyco-bridge" / "lore", origin)
     two = _checkout(tmp_path / "coilyco" / "lore", origin)
     assert hook_catalog.repo_key(one) == hook_catalog.repo_key(two) == "coilyco/lore"
-    assert "repo-pointer-skills" not in hook_catalog.hook_ids_for(hook_catalog.repo_key(one))
 
 
 def test_two_checkouts_of_one_basename_key_apart_by_origin(tmp_path: Path) -> None:
