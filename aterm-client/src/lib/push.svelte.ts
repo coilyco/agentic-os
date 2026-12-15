@@ -90,6 +90,10 @@ export function openPageFromNotification(page: string, host: string | null = nul
   reached = null;
   keepPage(page, host);
   settlePage();
+  // Signed out in a browser, sign-in starts here, once per call. The app restores first.
+  // Which browsers allow it: .agents/skills/tooling-aterm-client/references/page-open.md
+  if (IN_APP || !pageWait.page || !app.hostedPages.configured || app.accounts.status !== "signed-out") return;
+  void (app.accounts.hop ? signInThroughBrowser() : signIn());
 }
 
 export function stopPageWait(): void {
@@ -156,10 +160,6 @@ export function takeLaunchSeat(): void {
     return;
   }
   openPageFromNotification(page, host);
-  // Sign-in starts here, once per load. The app restores first, so it keeps its tap.
-  // Which browsers allow it: .agents/skills/tooling-aterm-client/references/page-open.md
-  if (IN_APP || !pageWait.page || !app.hostedPages.configured || app.accounts.status !== "signed-out") return;
-  void (app.accounts.hop ? signInThroughBrowser() : signIn());
 }
 
 const seenNotes = new SeenIds();

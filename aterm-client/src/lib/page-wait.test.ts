@@ -91,6 +91,14 @@ describe("a page link in a signed-out browser", () => {
   });
 });
 
+describe("a page tap in a window already open, on the hop path (COI-5136)", () => {
+  it("goes to accounts, as the address does", async () => {
+    const push = await launch("");
+    push.openPageFromNotification(PAGE);
+    expect(script.calls).toEqual(["redirect"]);
+  });
+});
+
 describe("a page link where sign-in is a passkey on this page (COI-5136)", () => {
   beforeEach(() => void (script.app.accounts.hop = false));
 
@@ -108,6 +116,13 @@ describe("a page link where sign-in is a passkey on this page (COI-5136)", () =>
     push.settlePage();
     expect(script.calls, "one prompt, then the button is the person's").toEqual(["passkey"]);
     expect(push.pageWait.page, "the page is still waiting behind the button").toBe(PAGE);
+  });
+
+  it("asks once for a page a tap names in a window already open", async () => {
+    script.app.hostedPages.configured = true;
+    const push = await launch("");
+    push.openPageFromNotification(PAGE);
+    expect(script.calls).toEqual(["passkey"]);
   });
 
   it("asks for nothing when the address names no page", async () => {
