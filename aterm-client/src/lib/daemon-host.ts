@@ -1322,8 +1322,14 @@ export class DaemonHost implements HostConnection {
   get publishedReply(): ((page: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
     if (!this.features.has(PUBLISHED_REPLY_FEATURE)) return undefined;
     return async (page, text) => {
-      const frame = await this.storeExchange({ type: "page_reply", artifact_id: page, body: text });
-      return { delivered: (frame.delivered ?? 0) > 0 };
+      try {
+        const frame = await this.storeExchange({ type: "page_reply", artifact_id: page, body: text });
+        return { delivered: (frame.delivered ?? 0) > 0 };
+      } catch (error) {
+        // A page this daemon did not publish reads as a hosted one that is not here.
+        if (error instanceof PageStoreRefused && (error.reason === "no_artifact" || error.reason === "not_durable")) throw new PageStoreRefused("not_published_here", STORE_WORDS.not_published_here!);
+        throw error;
+      }
     };
   }
 
