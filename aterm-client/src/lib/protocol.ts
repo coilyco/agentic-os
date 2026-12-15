@@ -508,6 +508,8 @@ export interface HostConnection {
   discordChannels?(): Promise<DiscordChannel[]>;
   /** Seats on linked hosts, asked on demand. A daemon with no mesh answers none. */
   linkedSeats?(): Promise<LinkedSeat[]>;
+  /** Where a closed app reads this daemon's widgets, and "" through the broker. */
+  readonly widgetsUrl?: string;
   readonly canLaunch: boolean;
   readonly machineKind?: MachineKindChannel;
   readonly canReopen?: boolean;

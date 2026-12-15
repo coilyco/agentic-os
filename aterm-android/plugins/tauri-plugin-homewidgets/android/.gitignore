@@ -1,2 +1,4 @@
 /build
 /.tauri
+# Built from aterm-client by `just aterm-android-words`.
+/src/main/assets

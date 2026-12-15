@@ -4,7 +4,10 @@
     <string name="hw_description">Something a seat keeps up to date for you.</string>
     <string name="hw_pick">Choose a widget</string>
     <string name="hw_none">No widgets yet. Ask a seat for one, then open Treehouse once.</string>
-    <string name="hw_while_open">Widgets update while Treehouse is open.</string>
+    <string name="hw_how_often">They refresh about every 15 minutes when this phone can reach the computer.</string>
+    <string name="hw_refresh">Refresh</string>
+    <string name="hw_refreshing">Refreshing</string>
+    <string name="hw_missed">%1$s // not refreshed</string>
     <string name="hw_gone">Widget removed</string>
     <string name="hw_gone_hint">Touch and hold to take it off your home screen.</string>
     <string name="hw_nothing">Nothing to list</string>

@@ -74,13 +74,15 @@ The daemon runs no seat-written command. It reads two sources itself:
 
 ## Android home screen
 
-`aterm-android/plugins/tauri-plugin-homewidgets` draws them with `AppWidgetProvider` and `RemoteViews`. **A home-screen widget only changes while Treehouse is open.** Reading the daemon with the app closed is the rest of COI-4940.
+`aterm-android/plugins/tauri-plugin-homewidgets` draws them with `AppWidgetProvider` and `RemoteViews`, and Kotlin only lays a tile out.
 
-The page words each tile (`aterm-client/src/lib/home-widgets.ts`), so Kotlin only lays it out. Its status line always carries the date, since it is read on later days.
+TypeScript words each tile (`aterm-client/src/lib/home-words.ts`), with the page and without it. Its status line always carries the date, since it is read on later days.
 
-* **sync** - `plugin:homewidgets|sync` `{host, tiles}`, on every `widgets` set. `tiles` is JSON text of `[{id, title, blocks, status, warn, link}]`. It replaces that host's copy and no other.
+* **sync** - `plugin:homewidgets|sync` `{host, tiles, read}`, on every `widgets` set. `tiles` is JSON text of `[{id, title, blocks, status, warn, link}]`, and replaces that host's copy and no other. `read` is the daemon's `GET /widgets` address, and `""` through the broker.
+* **Closed app** - a WorkManager job reads each placed host's `read` address about every 15 minutes, Android's shortest period. **Refresh** on the widget runs it at once. It words the answer by running `home-words.ts` in androidx `JavaScriptSandbox`, from a script `just aterm-android-words` builds into the APK.
+* **Cannot refresh** - no answer, another status, or a WebView with no sandbox keeps the last copy and adds `// not refreshed` in the warning color. With no `read` address there is no Refresh, and the widget changes only while Treehouse runs.
 * **pin** - `plugin:homewidgets|pin` `{host, id}` answers `{asked}`. The tile's **Add to home screen** button calls it, and Android asks the person to confirm.
 * **Picker** - dragging the Treehouse widget out of Android's picker opens a list of the copies. With none, it says to ask a seat and open Treehouse once.
 * A tap opens the widget's https link, else Treehouse. A widget the daemon no longer holds says it was removed.
 
-No CI job runs Kotlin tests. The `apk` job compiles it, and the emulator job's journey W saves a widget as its stub seat, adds it from the tile and reads it off the home screen. It does not drive the system picker.
+No CI job runs Kotlin tests. The `apk` job compiles it. The emulator job's journey W saves a widget as its stub seat, pins it, kills the app, refreshes and reads the home screen, then stops the daemon. It only warns, so read its screenshots. It does not drive the system picker, and the 15 minute timer is not waited for.

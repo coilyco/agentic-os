@@ -20,7 +20,7 @@ fn unsupported() -> Error {
 }
 
 impl<R: Runtime> HomeWidgets<R> {
-  pub fn sync(&self, _host: &str, _tiles: &str) -> Result<()> {
+  pub fn sync(&self, _host: &str, _tiles: &str, _read: &str) -> Result<()> {
     Err(unsupported())
   }
 

@@ -15,6 +15,9 @@ object HomeDraw {
         val tile = HomeStore.shown(context, slot)
         val views = RemoteViews(context.packageName, R.layout.hw_widget)
         views.removeAllViews(R.id.hw_blocks)
+        val readable = tile != null && HomeStore.readUrl(context, tile.host) != null
+        views.setViewVisibility(R.id.hw_refresh, if (readable) View.VISIBLE else View.GONE)
+        if (readable) views.setOnClickPendingIntent(R.id.hw_refresh, HomeWidgetProvider.refresh(context))
         if (tile == null) {
             views.setTextViewText(R.id.hw_title, context.getString(R.string.hw_gone))
             views.setTextViewText(R.id.hw_status, context.getString(R.string.hw_gone_hint))
@@ -22,8 +25,10 @@ object HomeDraw {
         } else {
             views.setTextViewText(R.id.hw_title, tile.title)
             blocks(context, views, tile.json)
-            views.setTextViewText(R.id.hw_status, tile.json.optString("status"))
-            val tone = if (tile.json.optBoolean("warn")) R.color.hw_warn else R.color.hw_muted
+            val missed = HomeStore.missed(context, tile.host)
+            val status = tile.json.optString("status")
+            views.setTextViewText(R.id.hw_status, if (missed) context.getString(R.string.hw_missed, status) else status)
+            val tone = if (missed || tile.json.optBoolean("warn")) R.color.hw_warn else R.color.hw_muted
             views.setTextColor(R.id.hw_status, context.getColor(tone))
         }
         tap(context, slot, tile)?.let { views.setOnClickPendingIntent(R.id.hw_root, it) }

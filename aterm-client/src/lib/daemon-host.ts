@@ -1,5 +1,6 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
+import { widgetsReadUrl } from "./home-widgets";
 import { COMPOSE_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
@@ -707,6 +708,11 @@ export class DaemonHost implements HostConnection {
       window.addEventListener("focus", this.wake);
       document.addEventListener("visibilitychange", this.wake);
     }
+  }
+
+  /** Where a closed app reads this daemon's widgets. None through the broker. */
+  get widgetsUrl(): string {
+    return this.via ? "" : widgetsReadUrl(this.url);
   }
 
   /** True on a connection the broker routes, which the daemon starts locked. */

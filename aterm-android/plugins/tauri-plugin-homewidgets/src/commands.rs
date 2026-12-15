@@ -5,8 +5,8 @@ use crate::error::Result;
 use crate::models::Pinned;
 
 #[command]
-pub(crate) async fn sync<R: Runtime>(app: AppHandle<R>, host: String, tiles: String) -> Result<()> {
-  app.homewidgets().sync(&host, &tiles)
+pub(crate) async fn sync<R: Runtime>(app: AppHandle<R>, host: String, tiles: String, read: String) -> Result<()> {
+  app.homewidgets().sync(&host, &tiles, &read)
 }
 
 #[command]

@@ -15,10 +15,32 @@ class Tile(val host: String, val json: JSONObject) {
 object HomeStore {
     private fun prefs(context: Context) = context.getSharedPreferences("treehouse.homewidgets", Context.MODE_PRIVATE)
 
+    /** A fresh copy, which also clears the mark of a refresh that failed. */
     fun keep(context: Context, host: String, tiles: String) {
         JSONArray(tiles)
-        prefs(context).edit().putString("host:$host", tiles).apply()
+        prefs(context).edit().putString("host:$host", tiles).remove("missed:$host").apply()
     }
+
+    /** Where the background refresh reads this host, or nothing when it cannot. */
+    fun readAt(context: Context, host: String, url: String) {
+        val edit = prefs(context).edit()
+        if (url.isEmpty()) edit.remove("read:$host") else edit.putString("read:$host", url)
+        edit.apply()
+    }
+
+    fun readUrl(context: Context, host: String): String? = prefs(context).getString("read:$host", null)
+
+    fun miss(context: Context, host: String) {
+        prefs(context).edit().putBoolean("missed:$host", true).apply()
+    }
+
+    fun missed(context: Context, host: String): Boolean = prefs(context).getBoolean("missed:$host", false)
+
+    /** The hosts behind the widgets on the home screen, the only ones worth reading. */
+    fun shownHosts(context: Context): Set<String> = prefs(context).all
+        .filterKeys { it.startsWith("slot:") }
+        .values.mapNotNull { (it as? String)?.substringBefore('\n') }
+        .toSet()
 
     fun all(context: Context): List<Tile> = prefs(context).all.entries
         .filter { it.key.startsWith("host:") }

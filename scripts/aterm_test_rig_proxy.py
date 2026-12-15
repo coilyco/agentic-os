@@ -239,8 +239,8 @@ async def handle(client_r, client_w, upstream, app_origin, as_origin, deny, refu
         if names.get("content-length", "0") != "0" or "transfer-encoding" in names:
             raise Drop("a request with a body")
         upgrade = names.get("upgrade", "").lower() == "websocket"
-        if method != "GET" or not ((upgrade and target == "/") or (not upgrade and target == "/_aterm/reach")):
-            client_w.write(reply("403 Forbidden", "test rig relay: only the session socket and /_aterm/reach are served"))
+        if method != "GET" or not ((upgrade and target == "/") or (not upgrade and target in ("/_aterm/reach", "/widgets"))):
+            client_w.write(reply("403 Forbidden", "test rig relay: only the session socket, /_aterm/reach and /widgets are served"))
             await client_w.drain()
             print(f"relay: refused a request for {method} {target}", flush=True)
             return

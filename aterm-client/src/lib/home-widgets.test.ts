@@ -1,6 +1,7 @@
 // COI-4940: what the Android app is told to draw. Kotlin only lays it out.
 import { describe, expect, it, vi } from "vitest";
-import { homeTiles, pinToHome, syncHomeWidgets } from "./home-widgets";
+import { homeTiles, wordFrame } from "./home-words";
+import { pinToHome, syncHomeWidgets, widgetsReadUrl } from "./home-widgets";
 import { decodeWidgets } from "./widgets";
 import { widgetFrames } from "../testing/widget-frames";
 
@@ -18,9 +19,22 @@ describe("home-screen tiles", () => {
 
   it("sends one host's whole set, and nothing outside the Android app", async () => {
     const invoke = vi.fn(async () => null);
-    await syncHomeWidgets("saved:mac", widgets, invoke, NOW);
-    expect(invoke).toHaveBeenCalledWith("plugin:homewidgets|sync", { host: "saved:mac", tiles: JSON.stringify(homeTiles(widgets, NOW)) });
-    await expect(syncHomeWidgets("saved:mac", widgets, null)).resolves.toBeUndefined();
+    await syncHomeWidgets("saved:mac", widgets, "https://mac.example/widgets", invoke, NOW);
+    expect(invoke).toHaveBeenCalledWith("plugin:homewidgets|sync", { host: "saved:mac", tiles: JSON.stringify(homeTiles(widgets, NOW)), read: "https://mac.example/widgets" });
+    await expect(syncHomeWidgets("saved:mac", widgets, "", null)).resolves.toBeUndefined();
+  });
+
+  it("words the daemon's own frame the same way, and nothing from anything else", () => {
+    const frame = JSON.stringify({ type: "widgets", widgets: widgetFrames(NOW) });
+    expect(JSON.parse(wordFrame(frame, NOW))).toEqual(homeTiles(widgets, NOW));
+    expect(wordFrame('{"widgets":[]}', NOW)).toBe("[]");
+    for (const bad of ["", "<html>", "null", '{"error":"off"}']) expect(wordFrame(bad, NOW), bad).toBe("");
+  });
+
+  it("reads from the listener the socket is on", () => {
+    expect(widgetsReadUrl("wss://mac.example/")).toBe("https://mac.example/widgets");
+    expect(widgetsReadUrl("wss://mac.example:8443/")).toBe("https://mac.example:8443/widgets");
+    expect(widgetsReadUrl("ws://127.0.0.1:7419")).toBe("http://127.0.0.1:7419/widgets");
   });
 
   it("says when Android would not take a widget", async () => {

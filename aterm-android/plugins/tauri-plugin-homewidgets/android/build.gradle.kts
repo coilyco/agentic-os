@@ -28,5 +28,7 @@ kotlin {
 
 dependencies {
     implementation(project(":tauri-android"))
+    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("androidx.javascriptengine:javascriptengine:1.0.0")
     testImplementation("junit:junit:4.13.2")
 }
