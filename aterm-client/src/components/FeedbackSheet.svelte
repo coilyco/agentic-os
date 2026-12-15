@@ -181,7 +181,6 @@
   .status { min-height: 1.4em; font-size: 14px; color: var(--text-soft); }
   .refusal { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--danger-fill); color: var(--danger-text); font-size: 14px; line-height: 1.4; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
-  .button:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (max-width: 720px) {
     .actions .button { flex: 1; justify-content: center; }
   }
