@@ -24,7 +24,8 @@ vi.mock("./app.svelte", () => ({
   openPage: (id: string) => void script.calls.push(`kept ${id}`),
   openHostedPage: async (id: string) => void script.calls.push(`published ${id}`),
   refreshHostedPages: async () => {},
-  signInThroughBrowser: async () => void script.calls.push("passkey"),
+  signInThroughBrowser: async () => void script.calls.push("redirect"),
+  signIn: async () => void script.calls.push("passkey"),
   appRegistrar: null,
   beforeSignOut: () => {},
   openByPerson: () => {},
@@ -53,9 +54,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a page link in a signed-out browser", () => {
-  it("goes straight to the passkey, and opens the page once signed in", async () => {
+  it("goes straight to accounts, and opens the page once signed in", async () => {
     const push = await launch(`?page=${PAGE}`);
-    expect(script.calls).toEqual(["passkey"]);
+    expect(script.calls).toEqual(["redirect"]);
     expect(push.pageWait.page, "something on screen says why there is no page yet").toBe(PAGE);
     script.app.accounts.status = "signed-in";
     push.settlePage();
@@ -83,10 +84,47 @@ describe("a page link in a signed-out browser", () => {
     script.app.accounts.status = "signed-in";
     script.app.hosts = [{ id: `broker:${DAEMON}`, status: { kind: "unreachable" } }];
     push.settlePage();
-    expect(script.calls).toEqual(["passkey"]);
+    expect(script.calls).toEqual(["redirect"]);
     push.stopPageWait();
     push.settlePage();
     expect(push.pageWait.page).toBeNull();
+  });
+});
+
+describe("a page link where sign-in is a passkey on this page (COI-5136)", () => {
+  beforeEach(() => void (script.app.accounts.hop = false));
+
+  it("asks for the passkey by itself, once", async () => {
+    const push = await launch(`?page=${PAGE}`);
+    expect(script.calls).toEqual(["passkey"]);
+    expect(push.pageWait.page, "the card stays up to say why there is no page yet").toBe(PAGE);
+  });
+
+  it("does not ask again after a cancel, however often the app re-reads its state", async () => {
+    const push = await launch(`?page=${PAGE}`);
+    Object.assign(script.app.accounts, { status: "signing-in" });
+    Object.assign(script.app.accounts, { status: "signed-out" });
+    push.settlePage();
+    push.settlePage();
+    expect(script.calls, "one prompt, then the button is the person's").toEqual(["passkey"]);
+    expect(push.pageWait.page, "the page is still waiting behind the button").toBe(PAGE);
+  });
+
+  it("asks for nothing when the address names no page", async () => {
+    await launch("");
+    expect(script.calls).toEqual([]);
+  });
+
+  it("asks for nothing when this build keeps no hosted pages", async () => {
+    script.app.hostedPages.configured = false;
+    await launch(`?page=${PAGE}`);
+    expect(script.calls).toEqual([]);
+  });
+
+  it("asks for nothing when the person is already signed in", async () => {
+    script.app.accounts.status = "signed-in";
+    await launch(`?page=${PAGE}`);
+    expect(script.calls).toEqual([`published ${PAGE}`]);
   });
 });
 
