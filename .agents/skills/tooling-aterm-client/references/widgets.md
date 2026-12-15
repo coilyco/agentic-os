@@ -85,4 +85,4 @@ TypeScript words each tile (`aterm-client/src/lib/home-words.ts`), with the page
 * **Picker** - dragging the Treehouse widget out of Android's picker opens a list of the copies. With none, it says to ask a seat and open Treehouse once.
 * A tap opens the widget's https link, else Treehouse. A widget the daemon no longer holds says it was removed.
 
-No CI job runs Kotlin tests. The `apk` job compiles it. The emulator job's journey W saves a widget as its stub seat, pins it, kills the app, refreshes and reads the home screen, then stops the daemon. It only warns, so read its screenshots. It does not drive the system picker, and the 15 minute timer is not waited for.
+No CI job runs Kotlin tests. The `apk` job compiles it. The emulator job's journey W saves a widget as its stub seat, pins it, kills the app, refreshes and reads the home screen, stops the daemon, then adds a second copy from the system picker. It only warns, so read its screenshots. The 15 minute timer is not waited for.
