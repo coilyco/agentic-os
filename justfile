@@ -344,6 +344,10 @@ apply-git-workflow *ARGS:
 apply-base-claude-settings *ARGS:
     @python3 scripts/apply-base-claude-settings.py "$@"
 
+# Print this host's rule claims from its Claude transcripts, one JSON line each (date, sentence, cited), `--days N` to widen (COI-5144).
+rule-claims *ARGS:
+    @python3 scripts/rule_claim_audit.py "$@"
+
 # Print this host's Playwright profile lockouts, `--days N` to widen (COI-1007).
 browser-lockouts *ARGS:
     @python3 scripts/seat_browser_lockout.py --report "$@"
