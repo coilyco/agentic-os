@@ -17,6 +17,8 @@ real content lives elsewhere, usually in skills.
 band = "small"
 ```
 
+`just docs-band-usage` prints each repo's usage and the lowest band it fits, from the hook's own file selection.
+
 Every repo declares. An undeclared repo and a deliberately small one would
 otherwise be the same file, and only one had the decision made. A typo fails
 like a missing declaration. Non-Python repos use `.agentic-os.toml`.
