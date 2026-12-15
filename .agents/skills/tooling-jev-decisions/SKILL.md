@@ -111,8 +111,9 @@ fleet work:
 
 `scripts/feature-retirement.py ROOT OUT` asks, for every `docs/FEATURES.md`
 entry under `ROOT`, whether the feature is worth its upkeep: a noul on lost
-value and a retire, shrink, keep, or core score. Set `JEV_PROXY_URL` to the
-Agent Proxy base URL. The run resumes from `OUT/answers.jsonl` and writes
-`OUT/ranked.json`. FEATURES pages describe themselves favorably and carry no
-usage data, so re-ask a top candidate with the facts the page leaves out
-before acting, as a scheduled event or a live consumer.
+value and a retire, shrink, keep, or core score. Set `JEV_URL` to the
+LiteLLM base URL and `JEV_API_KEY` from SSM
+`/coilysiren/litellm/jev-client-keys/seat-scripts`. The run resumes from
+`OUT/answers.jsonl` and writes `OUT/ranked.json`. FEATURES pages describe
+themselves favorably and carry no usage data, so re-ask a top candidate with the
+facts the page leaves out before acting, as a scheduled event or a live consumer.
