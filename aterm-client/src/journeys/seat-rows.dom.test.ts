@@ -9,11 +9,11 @@ afterEach(() => bed.stop());
 
 const TIME = /\b\d+\s?(s|m|h|sec|min|hr)\b/;
 
-it("says on a row how long the seat has been in its state", async () => {
+it("says in a row's name how long the seat has been in its state", async () => {
   bed = await startBed({ device: "phone" });
   await bed.openSeat(SEATS.imp);
   await bed.openList();
-  await until(() => bed.entry(SEATS.imp)?.textContent && TIME.test(bed.entry(SEATS.imp)!.textContent!), "a time in the row");
+  await until(() => TIME.test(bed.entry(SEATS.imp)?.getAttribute("aria-label") ?? ""), "a time in the row's name");
 });
 
 it.each(["desktop", "phone"] as const)("writes no role or harness on a seat's card, and says both in its name and its sidebar, on a %s (COI-5075)", async (device) => {

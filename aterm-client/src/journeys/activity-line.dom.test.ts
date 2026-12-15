@@ -1,5 +1,5 @@
-// COI-3340: the line a seat writes about its work. It is flagged once old, and the state
-// stands in when the seat sent none. Its two lines are layout, not drawn in jsdom.
+// COI-3340: the line a seat writes about its work. It is flagged once old. With none,
+// the last reply or the state stands in. Two lines are layout, not drawn in jsdom.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 import type { SessionSpec } from "../testing/mock-daemon.ts";
@@ -32,7 +32,7 @@ async function listed(device: "desktop" | "phone") {
   await bed.openList();
 }
 
-it.each(["desktop", "phone"] as const)("a seat's line is on its row, an old one says how old, and none says the state, on a %s", async (device) => {
+it.each(["desktop", "phone"] as const)("a seat's line is on its row, an old one says how old, and none carries no age, on a %s", async (device) => {
   await listed(device);
   const fresh = await until(() => screen.queryAllByRole("tab", { name: /Fresh-Ox.*says Checking whether/ })[0], "Fresh-Ox's row with its line");
   expect(fresh.querySelector(".summary .words")?.textContent).toBe(LONG);
@@ -43,7 +43,8 @@ it.each(["desktop", "phone"] as const)("a seat's line is on its row, an old one 
   expect(stale.querySelector(".age")?.textContent, "an old line says how old").toBe("3h ago");
 
   const none = await until(() => rowOf(SEATS.beetle.name), "a row for a seat that sent none");
-  expect(none.querySelector(".summary")?.getAttribute("data-tone"), "no field, so its state").toBe("quiet");
+  expect(none.querySelector(".summary .age"), "no line of its own, so no age").toBeNull();
+  expect(none.getAttribute("aria-label")).not.toContain("says ");
 });
 
 it("a phone's overview row carries the line", async () => {

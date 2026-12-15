@@ -90,7 +90,7 @@ it("moves a seat that asks to needs you, with Answer, above the one working and 
   expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Needs", "Working", "Done"]);
   const rows = within(home).getAllByRole("listitem");
   expect(rows[0]!.textContent).toContain("Asks-Ox");
-  expect(rows[0]!.textContent).toContain("Answer");
+  expect(within(rows[0]!).getAllByRole("button")[0]!.getAttribute("aria-label")).toContain("Answer");
   expect(rows[1]!.textContent).toContain("Busy-Ox");
   expect(rows[2]!.textContent).toContain("Calm-Ox");
   fireEvent.click(within(rows[0]!).getAllByRole("button")[0]!);

@@ -269,7 +269,8 @@
   function summary(session: Session, asking: string | null): Summary {
     return seatSummary({
       failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
-      blocked: limitShown(session, asking) ? stateText(session, asking) : undefined,
+      // A card held for another seat names that seat, which the "?" badge cannot.
+      blocked: (asking && !Object.values(app.asks).some((ask) => ask.session === session.id)) || limitShown(session, asking) ? stateText(session, asking) : undefined,
       said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
       lastReply: session.lastReply,
       state: stateText(session, asking),
