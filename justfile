@@ -14,6 +14,10 @@ pnpm := if `command -v pnpm || true` != "" { "pnpm" } else { "corepack pnpm" }
 default:
     @just --list --unsorted
 
+# Print each repo's documentation usage against every band, from the size hook's own file selection: docs count, largest doc, largest guide, the lowest band it fits, and its ratio to the band below. `--projects DIR` names the checkouts, repo names narrow it, `--json` emits JSON. Read-only. See docs/documentation-bands.md.
+docs-band-usage *ARGS:
+    @uv run python -m agentic_os.docs_band_usage "$@"
+
 # Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive umbra's Go port builds against. See docs/build-output-is-not-content.md.
 agent-id *ARGS:
     @uv run python -m agentic_os.agent_id "$@"
