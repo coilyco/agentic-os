@@ -139,7 +139,8 @@ func writeShims(dir, executable string) error {
 func (d *daemon) installShims(dir string) {
 	executable, err := os.Executable()
 	if err == nil {
-		err = writeShims(dir, executable)
+		// The shim outlives an upgrade, so it names the path brew repoints (COI-5056).
+		err = writeShims(dir, stableBrewFile(executable))
 	}
 	if err != nil {
 		d.logf("no open shims, so a seat's browser requests open the native browser: %v", err)
