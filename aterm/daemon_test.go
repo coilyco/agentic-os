@@ -179,7 +179,12 @@ func testHoldDir(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("temp dir: %v", err)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	t.Cleanup(func() {
+		for _, holder := range holdersUnder(dir) {
+			endTree(holder)
+		}
+		_ = os.RemoveAll(dir)
+	})
 	return dir
 }
 

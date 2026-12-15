@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,10 @@ func TestMain(m *testing.M) {
 	}
 	if gap, err := time.ParseDuration(os.Getenv(testRepaintGapEnv)); err == nil {
 		repaintGap = gap
+	}
+	// Anything but a test flag is a re-run a test started.
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		endWithOwner()
 	}
 	if len(os.Args) > 1 && (os.Args[1] == holdCommand || os.Args[1] == "daemon") {
 		main()
@@ -78,6 +83,7 @@ func runIsolated(m *testing.M) int {
 	_ = os.Setenv(stateDirEnv, filepath.Join(root, "state"))
 	_ = os.Setenv(daemonSocketEnv, filepath.Join(root, "no-daemon.sock"))
 	_ = os.Setenv(keepAwakeEnv, "off")
+	_ = os.Setenv(testOwnerEnv, strconv.Itoa(os.Getpid()))
 	// bubbletea's init waits 5s for a terminal to name its colours, and a fake seat is
 	// this binary on a pty that never answers. A dumb terminal is not asked.
 	_ = os.Setenv("TERM", "dumb")
@@ -90,6 +96,7 @@ func runIsolated(m *testing.M) int {
 		realLedgerViolations = append(realLedgerViolations, dir)
 	})
 	code := runAwayFromHome(m, root)
+	endChildren(os.Getpid())
 	realLedgerMu.Lock()
 	defer realLedgerMu.Unlock()
 	if len(realLedgerViolations) > 0 {
