@@ -2,6 +2,7 @@
   // One picture, one meaning: Copy is two sheets and Duplicate is a new one (COI-4135).
   const PATHS = {
     close: "M4 4l8 8M12 4l-8 8",
+    home: "M2 7.5l6-5 6 5M3.5 6.5v7h9v-7",
     plus: "M8 3v10M3 8h10",
     more: "M3 7a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM8 7a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM13 7a1 1 0 1 1 0 2 1 1 0 0 1 0-2z",
     settings: "M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7M10.5 3v3M5.5 10v3",

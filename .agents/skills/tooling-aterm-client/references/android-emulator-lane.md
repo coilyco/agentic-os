@@ -1,6 +1,6 @@
 # The CI emulator lane
 
-A second way for a Frontend seat to prove something in the real Treehouse app, with no rig lock (COI-3591). The rig in [android-emulator.md](android-emulator.md) is one shared emulator on kai-server and four seats queued for it. The lane is a GitHub job any seat dispatches, so it costs no host memory and runs beside other lanes. It is not interactive. A seat hands it a ref, a step file and an image, and reads screenshots back.
+A second way for a Frontend seat to prove something in the real Treehouse app, with no rig lock (COI-3591). The rig in [android-emulator.md](android-emulator.md) is one shared emulator on kserv and four seats queued for it. The lane is a GitHub job any seat dispatches, so it costs no host memory and runs beside other lanes. It is not interactive. A seat hands it a ref, a step file and an image, and reads screenshots back.
 
 **When each fits.** The rig answers a tap while you watch and holds state between commands. The lane runs one script start to finish on a fresh emulator, in 15 to 30 minutes, and returns files. Use the lane for a proof with a before and after, and the rig to explore.
 
