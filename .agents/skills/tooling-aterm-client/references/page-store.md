@@ -47,6 +47,8 @@ Every hosted page has a free-text box under it, which the page's author does not
 * **The reply is kept** in the store as `treehouse.reply.<ms>-<id>`, `by: "person"`, with no second notice. A `page_store_put` under `treehouse.reply.` is refused `bad_key`, so a page script cannot leave words as the owner.
 * **A seat that has ended** is not typed to. `delivered` is 0 and the reply stays with the page.
 
+**Quote a section** (COI-5270). The reader injects a small script after the bridge, which posts the page's selection up (`{treehouse: "selection", text, box}`, after a 200 ms pause so a touch selection settles). The reader takes it only from that frame's own window, checks it (`src/lib/page-quote.ts`), and draws a Quote button by the selection, shown only where the reply box exists. The button adds `> text` lines to the draft under what is written, so several quotes and a line under each go as one reply. The draft is kept per page, and sending never closes the page. A page can post a fake selection, which only offers a button the person must press. The dev Mock host shows one with `localStorage["aterm.mock-page"] = "1"`.
+
 ## Refusals
 
 A refused put is an `error` that echoes `id` and `artifact_id`, so the bridge rejects the right promise.

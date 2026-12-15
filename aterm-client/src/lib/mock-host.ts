@@ -1,5 +1,6 @@
 // The mock host: scripted sessions shaped like aterm.daemon.v1, for working on
 // the surface with no daemon running. Nothing here reaches a real PTY.
+import { MOCK_PAGE_HTML, MOCK_PAGE_ID, MOCK_PAGE_SEAT, mockPageOn } from "./mock-page";
 import { SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import rosterJson from "./fixtures/roster.json";
 import { envelope } from "./messages";
@@ -166,6 +167,15 @@ export class MockHost implements HostConnection {
       return { repo, branch: "main", path, text, updatedAt: Date.now() - 240_000, redacted: false };
     },
   };
+  // Words a person sends from a mock page, kept for a test or a look at the console.
+  readonly pageReplies: string[] = [];
+  readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }> = mockPageOn()
+    ? async (_artifactId, text) => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        this.pageReplies.push(text);
+        return { delivered: true };
+      }
+    : undefined;
   readonly terminals?: TerminalChannel;
   readonly transcripts?: TranscriptChannel = mockTranscriptOn()
     ? {
@@ -380,6 +390,7 @@ export class MockHost implements HostConnection {
     if (this.terminalMode === "locked") listener({ type: "typing", typing: { allowed: false, reason: "peer_unread" } });
     listener({ type: "features", terminals: this.terminals !== undefined, feedback: true });
     listener({ type: "machine_kind", kind: this.kind });
+    if (this.pageReply) listener({ type: "artifact", artifact: { id: MOCK_PAGE_ID, session: MOCK_PAGE_SEAT, title: "Pothos wall plan", origin: "treehouse", url: "", html: MOCK_PAGE_HTML, standing: false, waiting: true, seatEnded: false } });
     if (this.media) for (const file of MOCK_FILES) listener({ type: "media", item: { id: file.id, session: MEDIA_SEAT, name: file.name, mime: file.mime, kind: file.kind, size: Math.floor((file.base64.length * 3) / 4) } });
     if (this.terminals && this.terminalMode !== "mute") listener({ type: "terminals", terminals: this.listShells() });
     if (this.canReopen) listener({ type: "dead_seats", seats: this.dead });

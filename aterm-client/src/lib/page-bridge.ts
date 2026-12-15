@@ -60,6 +60,21 @@ const SCRIPT = `(() => {
     list: () => call("store.list", {}),
     onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
   });
+  // The reader cannot read a selection in this frame, so it is sent up. Sent after a
+  // pause, since a touch selection keeps changing while its handles move.
+  let settle = 0;
+  const report = () => {
+    const picked = document.getSelection();
+    const text = picked && !picked.isCollapsed ? picked.toString() : "";
+    const box = text ? picked.getRangeAt(0).getBoundingClientRect() : null;
+    parent.postMessage({ treehouse: "selection", text, box: box && { left: box.left, top: box.top, right: box.right, bottom: box.bottom } }, "*");
+  };
+  const later = () => { clearTimeout(settle); settle = setTimeout(report, 200); };
+  document.addEventListener("selectionchange", later);
+  addEventListener("scroll", later, { passive: true, capture: true });
+  addEventListener("message", (event) => {
+    if (event.source === parent && event.data && event.data.treehouse === "clear-selection") document.getSelection().removeAllRanges();
+  });
   Object.defineProperty(window, "treehouse", { value: Object.freeze({ store, page: Object.freeze(PAGE) }) });
 })();`;
 
