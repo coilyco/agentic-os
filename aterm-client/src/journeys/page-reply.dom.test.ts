@@ -45,6 +45,18 @@ it.each(["desktop", "phone"] as const)("on a %s: the entry opens again and again
   await until(() => !chip(), "the reference to go with its message");
 });
 
+it.each(["desktop", "phone"] as const)("on a %s: the reference reopens its page and the draft stays", async (device) => {
+  await seat(device);
+  await openAndBack();
+  typeInto(composer(), "about the second gap");
+  fireEvent.click(screen.getByRole("button", { name: "Reopen Parity gaps" }));
+  const open = await until(reader, "the reader again");
+  fireEvent.click(within(open).getByRole("button", { name: "Back" }));
+  await until(() => !reader() && document.activeElement === composer(), "the composer to take focus");
+  expect(composer().value).toBe("about the second gap");
+  expect(chip()).toBeTruthy();
+});
+
 it("the reference can be removed, and the message goes without it", async () => {
   await seat("phone");
   await openAndBack();
@@ -64,4 +76,6 @@ it("a published page leaves the same reference", async () => {
   const open = await until(reader, "the reader");
   fireEvent.click(within(open).getByRole("button", { name: "Back" }));
   await until(() => chip() && document.activeElement === composer(), "the chip and the focused composer");
+  const { pageRef } = await import("../lib/page-ref.svelte.ts");
+  expect(pageRef.current?.hosted, "so it reopens in the published reader").toBe(true);
 });

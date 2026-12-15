@@ -2022,7 +2022,7 @@ export function dismissPageNews(entries: readonly PageEntry[]): void {
 export function closeHostedPage(): void {
   const open = app.hostedPages.open;
   const title = app.hostedPages.list.find((each) => each.page === open?.page)?.title ?? open?.title;
-  if (open && title) notePageClosed({ page: open.page, title, session: app.selectedSession });
+  if (open && title) notePageClosed({ page: open.page, title, session: app.selectedSession, hosted: true });
   dropPage();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
