@@ -38,10 +38,25 @@ it("lists published pages beside the seats and cards a new one until it is put a
 
   const card = await screen.findByRole("region", { name: "New pages for you" });
   within(card).getByRole("button", { name: "Every system, every identity" });
-  const list = await screen.findByRole("region", { name: "Your pages" });
-  within(list).getByRole("button", { name: /Every system, every identity/ });
+  const list = await screen.findByRole("region", { name: /^Pages for you/ });
+  within(list).getByRole("button", { name: /^Every system, every identity/ });
 
   fireEvent.click(within(card).getByRole("button", { name: "Dismiss the new page" }));
   await until(() => !screen.queryByRole("region", { name: "New pages for you" }), "the card to go");
   expect(Object.keys((await import("../lib/app.svelte")).app.pagesSeen)).toEqual(["pg_1"]);
+});
+
+it("puts a published page away from the no-host screen, and brings it back (COI-5253)", async () => {
+  bed = await startBed();
+  await bed.load();
+  await signedIn([published("pg_1", "Every system, every identity"), published("pg_2", "Release plan")]);
+
+  const list = await screen.findByRole("region", { name: /^Pages for you/ });
+  fireEvent.click(within(list).getByRole("button", { name: "Dismiss Every system, every identity" }));
+  await until(() => !within(list).queryByRole("button", { name: /^Every system, every identity/ }), "the page to leave the list");
+  within(list).getByRole("button", { name: /^Release plan/ });
+
+  fireEvent.click(within(list).getByRole("button", { name: /^Dismissed \(1\)/ }));
+  fireEvent.click(await within(list).findByRole("button", { name: "Restore Every system, every identity" }));
+  await until(() => within(list).queryByRole("button", { name: /^Dismissed/ }) === null || within(list).queryByRole("button", { name: /^Every system, every identity/ }), "the page to come back");
 });

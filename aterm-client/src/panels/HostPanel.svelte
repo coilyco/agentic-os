@@ -1,7 +1,7 @@
 <script lang="ts">
   import { addHost, app, checkHost, overviewShown, noticePlace, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
   import AccountPanel from "../components/AccountPanel.svelte";
-  import HostedPagesList from "../components/HostedPagesList.svelte";
+  import PagesList from "../components/PagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
   import Widgets from "../components/Widgets.svelte";
   import { CAN_PASSKEY, EXTERNAL } from "../lib/build";
@@ -61,7 +61,7 @@
     <h1>Pick a host</h1>
     <p class="lede">Seats nest on a host. This window only climbs up to them. Pick a host from the list.</p>
     <AccountPanel />
-    <HostedPagesList />
+    <PagesList headingId="host-pages" />
     {#each silent as quiet (quiet.id)}
       <div class="alert" role="alert">
         {#if quiet.answered}
