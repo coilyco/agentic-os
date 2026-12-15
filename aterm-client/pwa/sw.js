@@ -92,11 +92,15 @@ async function showPush(event) {
   // An enrollment or approval may be a key Kai did not add, so it alerts and stays.
   const alarm = note.kind === "enroll" || note.kind === "approval";
   const quiet = !alarm && (watched || note.kind === "done");
+  // A note's body is the whole text and stays put until it is tapped. Its tap opens the machine and no seat:
+  // the sender's session rides in the payload, and a note is not an ask of that seat (COI-5213).
+  const sticky = note.kind === "note";
   await self.registration.showNotification(note.title, {
     body: note.body,
     tag: note.tag,
     icon: inScope("icon-192.png"),
-    data: note.page ? { session: note.session, page: note.page } : { session: note.session },
+    data: sticky ? { session: "", kind: "note" } : note.page ? { session: note.session, page: note.page } : { session: note.session },
+    ...(sticky && !quiet ? { requireInteraction: true } : {}),
     // silent and renotify cannot both be true.
     silent: quiet,
     renotify: !quiet,

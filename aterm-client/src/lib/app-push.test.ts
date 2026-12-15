@@ -132,6 +132,11 @@ describe("a tapped push", () => {
     expect(parseTap(null)).toBeNull();
   });
 
+  it("reads a note's tap as a machine tap, whatever seat the push names (COI-5213)", () => {
+    expect(parseTap({ kind: "note", daemon_id: "d1", session: "eng-platform-beetle-ox", tag: "treehouse-note-abc12345" })).toEqual({ kind: "note", daemonId: "d1", session: null, tag: "treehouse-note-abc12345" });
+    expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-beetle-ox" })).toMatchObject({ session: "eng-platform-beetle-ox" });
+  });
+
   it("takes the launch tap once, and a failing plugin reads as no tap", async () => {
     expect(await takeTap(plugin({ tap: { kind: "prompt", daemon_id: "d2", session: "s", tag: "t" } }).core)).toMatchObject({ daemonId: "d2", session: "s" });
     expect(await takeTap({ invoke: async () => Promise.reject(new Error("no plugin")) })).toBeNull();

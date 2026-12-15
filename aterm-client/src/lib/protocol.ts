@@ -216,6 +216,16 @@ export interface PageDecision {
   dismissed: boolean;
 }
 
+/** A short message a seat left for the person, kept until it is dismissed (COI-5213). */
+export interface Note {
+  id: string;
+  session: string;
+  role: string;
+  identity: string;
+  text: string;
+  at: number;
+}
+
 /** One key of a hosted page's store. A null value is a deletion. */
 export interface PageStoreEntry {
   key: string;
@@ -287,6 +297,9 @@ export type HostEvent =
   // The daemon's whole set of dismissals. `own` is the page this client just decided.
   | { type: "page_dismissals"; dismissals: PageDecision[]; own?: string }
   | { type: "page_dismissals_refused" }
+  // The daemon's whole set of notes, newest first, and the words for a dismissal it refused.
+  | { type: "notes"; notes: Note[] }
+  | { type: "note_refused"; text: string }
   | { type: "artifact_closed"; id: string }
   // A seat asked to bring one of its pages up (COI-3905). `session` is the page's owner.
   | { type: "artifact_focus"; session: string; id: string }
@@ -321,7 +334,7 @@ export type HostEvent =
   | { type: "view_closed"; id: string }
   | { type: "browser"; browser: SharedBrowser }
   // `webPush` is only ever true: a daemon without it sends the event as it always did.
-  | { type: "features"; terminals: boolean; pageDismissals?: true; webPush?: true; feedback?: true; daemonVersion?: string }
+  | { type: "features"; terminals: boolean; pageDismissals?: true; notes?: true; webPush?: true; feedback?: true; daemonVersion?: string }
   // Whether this daemon runs a passkey ceremony. Apart from `features`, which tests pin.
   | { type: "passkey"; available: boolean }
   // Whether the daemon lists `device-key`. The page also needs the app's plugin.
@@ -581,6 +594,8 @@ export interface HostConnection {
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */
   mergeDismissals?(decisions: PageDecision[]): void;
+  /** Puts one note away on the daemon, for every device. Answered by a `notes` event (COI-5213). */
+  dismissNote?(noteId: string): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss`, COI-4018. */

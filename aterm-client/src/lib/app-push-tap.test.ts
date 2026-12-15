@@ -47,6 +47,16 @@ describe("a tapped push", () => {
     expect(app.selectedHostId).toBe("broker:d1");
   });
 
+  it("opens a note's machine and no seat, even if the tap still names one (COI-5213)", async () => {
+    const { app, openPushTap, settlePushTap } = await boot();
+    app.hosts = [...app.hosts, machine("d1")];
+    const { parseTap } = await import("./app-push");
+    openPushTap(parseTap({ kind: "note", daemon_id: "d1", session: "eng-platform-beetle-ox", tag: "treehouse-note-abc12345" })!);
+    settlePushTap();
+    expect(app.selectedHostId).toBe("broker:d1");
+    expect(app.selectedSession, "the note's sender is not opened").toBeNull();
+  });
+
   it("opens only the machine it names, and only once", async () => {
     const { app, openPushTap, settlePushTap } = await boot();
     app.hosts = [...app.hosts, machine("d1"), machine("d2")];
