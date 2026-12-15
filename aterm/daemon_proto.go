@@ -360,6 +360,8 @@ type frame struct {
 	SeatLimit int `json:"seat_limit,omitempty"`
 	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
 	SeatRoles []string `json:"seat_roles,omitempty"`
+	// Kept answers host_keep, one entry per role this host keeps (COI-5052).
+	Kept []keptSeat `json:"kept,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
 	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.
