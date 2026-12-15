@@ -313,9 +313,13 @@ type frame struct {
 	// Notify is a `notify` event for clients, and NotifyID the id a `notified` reply names.
 	Notify   *notifyEvent `json:"notify,omitempty"`
 	NotifyID string       `json:"notify_id,omitempty"`
-	Holder   string       `json:"holder,omitempty"`
-	Tab      int          `json:"tab,omitempty"`
-	Tabs     int          `json:"tabs,omitempty"`
+	// Notes is the whole set of notes a `notes` frame carries, newest first, and NoteID the
+	// note a `noted` reply or a `note_dismiss` names. See daemon_notes.go.
+	Notes  *[]noteRecord `json:"notes,omitempty"`
+	NoteID string        `json:"note_id,omitempty"`
+	Holder string        `json:"holder,omitempty"`
+	Tab    int           `json:"tab,omitempty"`
+	Tabs   int           `json:"tabs,omitempty"`
 	// CloudflareCheck: the followed page shows a Cloudflare check (COI-3803).
 	CloudflareCheck bool `json:"cloudflare_check,omitempty"`
 	// Stalled: the followed page left the daemon's probe unanswered (COI-3825).

@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "withdraw_question", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -89,6 +89,12 @@ func fakeBackend() mcpBackend {
 				return notifyResult{}, errors.New("not_coordinator: only a coordinator role may notify Kai")
 			}
 			return notifyResult{ID: "n1", Session: "prod-director-griffin-goose", Delivered: 2}, nil
+		},
+		note: func(text string) (noteResult, error) {
+			if len(text) > maxNoteUnits {
+				return noteResult{}, errors.New("bad_text: a note is at most 1024 characters")
+			}
+			return noteResult{ID: "note1", Session: "scientist-evie", Delivered: 0, Cap: maxNoteUnits}, nil
 		},
 		inbox: func(all bool) ([]inboxMessage, error) {
 			if all {
@@ -207,6 +213,7 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"close_session", map[string]any{"self": true}, "closing eng-platform-beetle-ox"},
 		{"stage_command", map[string]any{"command": "ls", "note": "check"}, "staged in terminal-abc. Nothing ran"},
 		{"notify_kai", map[string]any{"title": "Decision", "body": "Ship it?"}, `"id": "n1"`},
+		{"send_note", map[string]any{"text": "Please rotate the eco password."}, `"cap": 1024`},
 		{"add_artifact", map[string]any{"url": "https://claude.ai/artifact/abc", "title": "T", "source": "/x/y.html"}, "added abc, shown to 2 clients"},
 		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients, id m1`},
 		{"show_media", map[string]any{"path": "/work/frame.png", "focus": true}, `shown to 1 clients, id m2`},
@@ -238,6 +245,7 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		want      string
 	}{
 		{"a refusal keeps its reason", "notify_kai", map[string]any{"title": "refused", "body": "x"}, "not_coordinator: only a coordinator"},
+		{"a note over the cap names it", "send_note", map[string]any{"text": strings.Repeat("a", 1025)}, "at most 1024 characters"},
 		{"backend error", "send_message", map[string]any{"to": "nobody", "message": "hi"}, "no live session answers to nobody"},
 		{"failed delivery", "send_message", map[string]any{"to": "ox", "message": "fail"}, "failed m1 to ox"},
 		{"inbox error", "read_messages", map[string]any{"all": true}, "inbox of all"},

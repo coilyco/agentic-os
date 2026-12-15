@@ -219,8 +219,9 @@ func (l *brokerLink) emit(e waitEvent) {
 	if s == nil {
 		return
 	}
+	msg = noteForBroker(msg, s.noteKind)
 	// A broker that does not read notify would end the link on it.
-	if e.Kind == "notify" && !s.notifyKind {
+	if msg.Kind == "notify" && !s.notifyKind {
 		l.d.logf("no phone push for a notify: the Treehouse broker does not read it")
 		return
 	}
@@ -228,6 +229,15 @@ func (l *brokerLink) emit(e waitEvent) {
 		defer l.d.guard("broker event")
 		_ = s.send(context.Background(), msg)
 	}()
+}
+
+// noteForBroker cuts a note to a notify for a broker without note-event, which would end
+// the link on a note. The tap still opens the app, where the note is whole.
+func noteForBroker(msg brokerMsg, noteKind bool) brokerMsg {
+	if msg.Kind == "note" && !noteKind {
+		msg.Kind, msg.Title, msg.Body = "notify", firstChars(msg.Title, maxNotifyTitle), firstChars(msg.Body, notifyBodyChars)
+	}
+	return msg
 }
 
 // emitEnroll tells the broker of a passkey store change, to push the phone.
