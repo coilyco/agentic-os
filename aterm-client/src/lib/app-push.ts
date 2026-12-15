@@ -1,4 +1,4 @@
-// The app's half of a notification with the app closed (COI-3752): the push plugin's FCM
+// The app's half of a notification with the app closed: the push plugin's FCM
 // token, registered with the broker. A browser keeps Web Push (push.ts). The plugin's
 // commands and the broker's shapes: the aterm-client skill's android-push reference.
 import { pageId } from "./page-link";
@@ -113,7 +113,7 @@ export async function reRegister(core: Core, registrar: AppRegistrar): Promise<b
 export function parseTap(value: unknown): PushTap | null {
   const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown; tag?: unknown; choice?: unknown; page?: unknown } | null;
   if (!tap || typeof tap.daemon_id !== "string" || !tap.daemon_id) return null;
-  // A note is the machine's, not its sender's: its tap opens the machine like a `reachable` one, and no seat (COI-5213).
+  // A note tap opens the machine like `reachable`, not its sender's seat (COI-5213).
   const session = typeof tap.session === "string" && tap.session && tap.kind !== "note" ? tap.session : null;
   return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session, ...(typeof tap.tag === "string" && tap.tag ? { tag: tap.tag } : {}), ...(parseChoice(tap.choice) ? { choice: parseChoice(tap.choice) } : {}), ...(pageId(tap.page) ? { page: pageId(tap.page)! } : {}) };
 }

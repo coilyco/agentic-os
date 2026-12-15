@@ -1,7 +1,7 @@
 import { app } from "./app.svelte";
 import type { Approval, Choice } from "./approvals";
 
-// What the full-screen prompt shows (COI-3960). The daemon pushes the list when it
+// What the full-screen prompt shows. The daemon pushes the list when it
 // changes, and it is asked again on connect, on return to the page, and on a push tap.
 export const approvals = $state({
   list: [] as Approval[],

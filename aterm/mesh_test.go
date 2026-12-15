@@ -271,7 +271,7 @@ func TestMeshOpensASeatOnTheOtherHost(t *testing.T) {
 	})
 }
 
-// A hostless launch follows placement, and a named host still pins it (COI-4750).
+// A hostless launch follows placement, and a named host still pins it.
 func TestMeshPlacesAHostlessLaunchByWeight(t *testing.T) {
 	mac, pod := linkedPair(t)
 	none, one := 0, 1

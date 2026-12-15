@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stable channel for the aterm Android APK (COI-3307). The workflow calls each
+# Stable channel for the aterm Android APK. The workflow calls each
 # subcommand as one step. Channel design and the Obtainium settings:
 # tooling-aterm-client references/android.md.
 

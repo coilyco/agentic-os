@@ -1,4 +1,4 @@
-// COI-4150: the seat header carries no state chip and no token count. The count is in the
+// the seat header carries no state chip and no token count. The count is in the
 // sidebar's Info block and follows the daemon's reading.
 import { afterEach, expect, it } from "vitest";
 import { pause, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";

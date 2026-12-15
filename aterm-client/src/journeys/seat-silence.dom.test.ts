@@ -1,4 +1,4 @@
-// COI-3517: a seat that starts waiting makes no sound, even with Sound on.
+// a seat that starts waiting makes no sound, even with Sound on.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, SEATS, startBed, type Bed } from "./bed.ts";
 

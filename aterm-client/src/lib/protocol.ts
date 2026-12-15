@@ -297,7 +297,7 @@ export type HostEvent =
   // The daemon's whole set of dismissals. `own` is the page this client just decided.
   | { type: "page_dismissals"; dismissals: PageDecision[]; own?: string }
   | { type: "page_dismissals_refused" }
-  // The daemon's whole set of notes, newest first, and the words for a dismissal it refused.
+  // The daemon's whole set of notes, newest first.
   | { type: "notes"; notes: Note[] }
   | { type: "note_refused"; text: string }
   | { type: "artifact_closed"; id: string }
@@ -594,7 +594,7 @@ export interface HostConnection {
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */
   mergeDismissals?(decisions: PageDecision[]): void;
-  /** Puts one note away on the daemon, for every device. Answered by a `notes` event (COI-5213). */
+  /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;

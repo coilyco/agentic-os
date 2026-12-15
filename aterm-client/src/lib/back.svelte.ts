@@ -1,4 +1,4 @@
-// Android's Back goes up one level: the newest overlay, else the view (COI-3736).
+// Android's Back goes up one level: the newest overlay, else the view.
 // Design: tooling-aterm-client references/android-back.md.
 import { inAndroidApp } from "./open-external";
 

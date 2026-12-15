@@ -1,4 +1,4 @@
-// window.treehouse for a page a durable host keeps (COI-3760), as JSON-RPC 2.0 over
+// window.treehouse for a page a durable host keeps, as JSON-RPC 2.0 over
 // postMessage. Walkthrough: tooling-aterm-client references/page-store.md.
 import { pageDocument } from "./artifact-pages";
 import type { PageStoreEntry, PageStoreRead } from "./protocol";

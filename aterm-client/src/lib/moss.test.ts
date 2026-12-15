@@ -1,4 +1,4 @@
-// COI-4120: the moss is the same on every load, and a taller strip keeps what was drawn.
+// the moss is the same on every load, and a taller strip keeps what was drawn.
 // How it looks is read on screen, not here.
 import { expect, it } from "vitest";
 import { mossStars, ROOT } from "./moss";

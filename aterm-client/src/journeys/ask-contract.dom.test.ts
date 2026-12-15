@@ -1,4 +1,4 @@
-// COI-5008: a seat's ask marks what it recommends, carries previews the card opens on its
+// a seat's ask marks what it recommends, carries previews the card opens on its
 // own, says where a multi-question call is, and can leave more than one pending.
 import { afterEach, expect, it } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";

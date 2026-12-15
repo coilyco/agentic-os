@@ -18,8 +18,7 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-// Per-role MCP narrowing for a spec-mode launch, moved from agent-compose
-// mcpscope. docs/native-harness-config.md
+// Per-role MCP narrowing for a spec-mode launch. docs/native-harness-config.md
 
 type mcpScopeServer struct {
 	Command string            `json:"command"`

@@ -1,4 +1,4 @@
-// COI-3946: Ctrl+Tab and Ctrl+Shift+Tab (Cmd+Shift+] and [ on a Mac) page through seats
+// Ctrl+Tab and Ctrl+Shift+Tab (Cmd+Shift+] and [ on a Mac) page through seats
 // in the Seats view's order, wrapping. Shift+Tab stays the terminal's, and drafts stay.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, pause, screen, SEATS, sentTo, startBed, typeAndKeep, until, type Bed } from "./bed.ts";

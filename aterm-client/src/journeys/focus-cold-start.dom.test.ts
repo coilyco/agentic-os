@@ -1,4 +1,4 @@
-// COI-3646: a seat whose view is Focus opens in Focus on a cold start, with no switching.
+// a seat whose view is Focus opens in Focus on a cold start, with no switching.
 import { afterEach, expect, it } from "vitest";
 import { pause, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 

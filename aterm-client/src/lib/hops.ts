@@ -280,7 +280,7 @@ export async function checkHops(address: string, seams: Partial<Seams> = {}, tim
   }
 
   const reach = await askReach(page, io.reach);
-  // This device's own daemon can say what no page sees: Tailscale is off here (COI-4099).
+  // This device's own daemon can say what no page sees: Tailscale is off here.
   if ((reach.kind === "failed" || reach.kind === "silent") && !loopback && (await io.tailnet()) === "down") {
     set(hops, "resolve", "fail", "seen", "This device's own Treehouse daemon reads Tailscale as off.", "Tailscale is off on this device, so no tailnet name resolves. Turn Tailscale on.");
     return done("Tailscale is off on this device. Turn it on, then check again.");

@@ -1,5 +1,5 @@
 // How long the client keeps redialing a daemon that stopped answering. A phone client
-// exists to stay attached, so an hour of tries is the job, not overkill (COI-3352).
+// exists to stay attached, so an hour of tries is the job, not overkill.
 export const RETRY_SPAN_MS = 3_600_000;
 const FIRST_WAIT_MS = 1000;
 // A restart of a few minutes must not cost a long wait after the daemon is back.

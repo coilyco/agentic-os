@@ -36,7 +36,7 @@ func TestAStartingSeatCountsFromItsStart(t *testing.T) {
 }
 
 // A repaint erases a card before it draws it again, which would otherwise reset
-// "waiting 4m" to nothing each time the screen flickers (COI-3243).
+// "waiting 4m" to nothing each time the screen flickers.
 func TestAHeldCardKeepsTheSeatAtPromptThroughARepaintGap(t *testing.T) {
 	s := stateSeat("claude")
 	now := time.Now()

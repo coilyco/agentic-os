@@ -15,10 +15,10 @@ it.each(["desktop", "phone"] as const)("holds a composer message while a dialog 
   const open = await until(card, "the dialog's card");
   const composer = document.querySelector<HTMLTextAreaElement>("#composer-input")!;
   fireEvent.input(composer, { target: { value: "hello while you ask" } });
-  // On touch Enter is a newline (COI-3514), and the Send button says it waits.
+  // On touch Enter is a newline, and the Send button says it waits.
   if (device === "phone") await until(() => document.querySelector("form.composer button.primary")?.textContent?.trim() === "Waits for answer", "Send to wait");
   else fireEvent.keyDown(composer, { key: "Enter" });
-  // A held Send takes its own row on a phone, so the box keeps its width (COI-4857).
+  // A held Send takes its own row on a phone, so the box keeps its width.
   await until(() => document.querySelector("form.composer[data-held]"), "the form to say it holds");
   await new Promise((resolve) => setTimeout(resolve, 600));
   expect(bed.mock.typed(SEATS.imp.id).join(""), "the message went into the open dialog").not.toContain("hello while you ask");

@@ -1,4 +1,4 @@
-// COI-3895: a seat puts the file it is asking about in front of Kai. Beside the seat it
+// a seat puts the file it is asking about in front of Kai. Beside the seat it
 // opens the Files tab on that file. On a phone the question keeps the sheet down, so the
 // file sits above the question instead. The host's frames are scripted here.
 // Where the picture ends against the question, and the screen's edge, are layout.

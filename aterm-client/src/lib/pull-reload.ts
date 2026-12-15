@@ -1,4 +1,4 @@
-// Pull down from the very top to reload, on a touch screen (COI-4800).
+// Pull down from the very top to reload, on a touch screen.
 
 /** How far a finger travels before letting go reloads. */
 export const PULL_PX = 96;

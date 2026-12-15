@@ -1,4 +1,4 @@
-// COI-4784: the Mac's host page offers Unlock only while the device is locked, and only
+// the Mac's host page offers Unlock only while the device is locked, and only
 // the click itself asks the plugin for a key it may have to show a dialog for.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, type Bed } from "./bed.ts";

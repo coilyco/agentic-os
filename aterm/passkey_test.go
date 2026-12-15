@@ -396,7 +396,7 @@ func TestLockedRemoteDeviceCannotSpawnCloseSendClaimOrAsk(t *testing.T) {
 }
 
 // A client moved to a subdomain of the relying party keeps its passkeys, and only
-// when the daemon is told to admit that page. See COI-4799.
+// when the daemon is told to admit that page.
 func TestAnAllowedSubdomainPageAssertsAnExistingPasskey(t *testing.T) {
 	const moved = "https://app.coilyco.dev"
 	// Opening reads stored state, so none of it may be this machine's.

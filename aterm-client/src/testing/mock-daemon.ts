@@ -198,11 +198,11 @@ export interface Mock {
   refuseTranscript(session: string, reason: string | null): void;
   /** Delays this seat's `transcript` answer by this many ms, 0 to stop. */
   holdTranscript(session: string, ms: number): void;
-  /** The pins the daemon holds, with its `pins` option (COI-3917). */
+  /** The pins the daemon holds, with its `pins` option. */
   pinsNow(): { pinned: string[]; unpinned: string[] };
   /** The dismissed pages the daemon holds, with its `dismissals` option (COI-4804). */
   dismissalsNow(): MockDismissal[];
-  /** A seat leaves a note, with the `notes` option, and every client is sent the whole set (COI-5213). */
+  /** A seat leaves a note, with the `notes` option (COI-5213). */
   addNote(note: { text: string; session?: string; role?: string; identity?: string; at?: string }): string;
   /** The ids of the notes the daemon holds now, newest first. */
   notesNow(): string[];
@@ -276,7 +276,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const typedBy = new Map<string, string[]>();
   let uploadRefusal: string | null = null;
   const held = new Map<string, Buffer>();
-  // Pending approvals by id, as the daemon lists them (COI-3960).
+  // Pending approvals by id, as the daemon lists them.
   const approvals = new Map<string, { id: string; kind: string; what: string; host: string; asker: string; expires: string }>();
   let feedbackRefusal: string | null = null;
   const staged = new Map<string, Buffer>();
@@ -288,7 +288,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   let dials = 0;
   let refusals = 0;
   const heard: string[] = [];
-  // Sends by id, so a repeat is told from a new one the way the daemon does (COI-4411).
+  // Sends by id, so a repeat is told from a new one the way the daemon does.
   const composed = new Map<string, { body: string; state: string }>();
   const composes: Mock["composes"] = [];
   const partial = new Map<string, { name: string; size: number; pieces: Buffer[]; held: number }>();
@@ -301,7 +301,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const lastBox = new Map<string, { rows: number; cols: number }>();
   const closed = new Map<string, SessionSpec>();
   const artifactFrames = new Map<string, Record<string, unknown>>();
-  // A durable host's page stores (COI-3759), and which sockets have unlocked.
+  // A durable host's page stores, and which sockets have unlocked.
   type StoreEntry = { key: string; value: unknown; rev: number; updated_at: string; by: "person" | "seat" };
   const stores = new Map<string, { rev: number; entries: Map<string, StoreEntry> }>();
   const unlocked = new Set<unknown>();
@@ -329,7 +329,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   // A seat's browser: the agent drives until a screen takes control.
   // `client` is the name each connection was given.
   const pages = new Map<string, { holder: WebSocket | null; url: string; title?: string; cloudflareCheck?: boolean; stalled?: boolean }>();
-  // Seats whose page a screen closed (COI-3820): no page until the seat loads one.
+  // Seats whose page a screen closed: no page until the seat loads one.
   const closedPages = new Set<string>();
   const names = new WeakMap<WebSocket, string>();
   const browserState = (session: string, socket: WebSocket, id?: unknown): Record<string, unknown> => {
@@ -361,14 +361,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   };
   // The daemon replays a browser's newest frame to a screen that starts watching.
   const lastFrames = new Map<string, Record<string, unknown>>();
-  // The daemon's one set of dismissed pages, the later decision winning (COI-4804).
+  // The daemon's one set of dismissed pages, the later decision winning.
   const dismissalSet = new Map<string, MockDismissal>();
   const dismissalsFrame = (id?: unknown) => ({ type: "page_dismissals", ...(id ? { id } : {}), dismissals: [...dismissalSet.values()] });
   const dismissalFeature = () => [...(options.dismissals ? ["page-dismissals"] : []), ...(options.notes ? ["notes"] : [])];
   // Oldest first, as the daemon keeps them, and sent newest first.
   const noteRows: { id: string; session: string; role: string; identity: string; text: string; at: string }[] = [];
   const notesFrame = (id?: unknown) => ({ type: "notes", ...(id ? { id } : {}), notes: [...noteRows].reverse() });
-  // The daemon's one set of pins, shared by every client (COI-3917).
+  // The daemon's one set of pins, shared by every client.
   const pinSet = { pinned: [] as string[], unpinned: [] as string[] };
   const pinsFrame = (id?: unknown) => ({ type: "pins", ...(id ? { id } : {}), pins: { pinned: [...pinSet.pinned], unpinned: [...pinSet.unpinned] } });
   const broadcast = (frame: Record<string, unknown>): void => {
@@ -381,7 +381,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     type: "sessions",
     sessions: [...live.values()].filter(({ spec }) => !shells.has(spec.name)).map(({ spec }) => withoutScene(spec)),
     terminals: [...shells].map(([name, label]) => ({ name, label })),
-    // Seats whose holder died, as the daemon lists them (COI-3799), newest first.
+    // Seats whose holder died, as the daemon lists them, newest first.
     ...(options.deadSeats ? { dead: Array.from({ length: options.deadSeats }, (_, at) => ({ name: `eng-platform-dead-${at + 1}`, ref: `d${String(at + 1).padStart(7, "0")}`, role: "eng-platform", identity: `Dead-${at + 1}`, seat: "claude", started: new Date(Date.now() - (at + 2) * 3600_000).toISOString(), ended: new Date(Date.now() - (at + 1) * 3600_000).toISOString() })) } : {}),
   });
   const addShell = (label: string, scene?: Scene): string => {

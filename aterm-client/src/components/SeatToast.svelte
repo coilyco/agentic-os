@@ -8,7 +8,7 @@
 
   // A phone or any touch screen has no hover, so a seat that starts waiting says so here.
   let touch = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px), (pointer: coarse)").matches);
-  // Taken when the cue fires, so a roster update cannot blank it before it is read (COI-3906).
+  // Taken when the cue fires, so a roster update cannot blank it before it is read.
   let toast = $state<Toast | null>(null);
   let held = false;
   let known: Set<string> | null = null;
@@ -23,7 +23,7 @@
     const read = () => (touch = query.matches);
     read();
     query.addEventListener("change", read);
-    // A backgrounded app does not spend the toast, so it is still there when Kai looks (COI-3906).
+    // A backgrounded app does not spend the toast, so it is still there when Kai looks.
     const seen = () => (document.hidden ? clearTimeout(timer) : toast && arm());
     document.addEventListener("visibilitychange", seen);
     return () => {

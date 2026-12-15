@@ -32,7 +32,7 @@ func wantFailed(t *testing.T, p *pendingSend) {
 	}
 }
 
-// A send resolves its seat and then queues, and the seat can end in between (COI-4771).
+// A send resolves its seat and then queues, and the seat can end in between.
 func TestAMessageQueuedOnAnEndedSeatFails(t *testing.T) {
 	d, _ := wsDaemon(t)
 	s, err := startPTYSession(d, "scientist-evie", endedSeat("exit 1"))

@@ -15,12 +15,12 @@
   import { focusSidebarButton } from "../lib/seat-sidebar.svelte";
   import { tip } from "../lib/tip";
 
-  // Find and More, in the sidebar's one top row. Everything else about the seat is inside More (COI-4717).
-  // A phone closes through the bottom sheet, with Keep under the thumb (COI-3913).
+  // Find and More, in the sidebar's one top row. Everything else about the seat is inside More.
+  // A phone closes through the bottom sheet, with Keep under the thumb.
   // `sheet` is the sidebar over the seat, below the split, which a view pick puts away to show the view.
-  // There the row has no buttons: the view menu calls `find` and `more` (COI-4473).
+  // There the row has no buttons: the view menu calls `find` and `more`.
   // In the rail the two buttons stack at its foot and More opens to their left, over the panel.
-  // `inline` is a phone's view menu: the same rows laid in it, with no second layer (COI-4933).
+  // `inline` is a phone's view menu: the same rows laid in it, with no second layer.
   let { session, phone, sheet, rail = false, inline = false, findChord = "", onfind, onleave, ondone }: { session: Session; phone: boolean; sheet: boolean; rail?: boolean; inline?: boolean; findChord?: string; onfind?: () => void; onleave: () => void; ondone?: () => void } = $props();
   const needsKai = $derived(needsKaiIds().has(session.id));
   const id = $props.id();

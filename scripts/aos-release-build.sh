@@ -205,7 +205,7 @@ build_aterm() {
     )
     echo "$out"
     # The deploy repo's seat image fetches the old asset name, so linux keeps a
-    # copy under it for the alias window (COI-3950).
+    # copy under it for the alias window.
     if [ "$goos" = "linux" ]; then
         cp "$out" "$dist/aterm-${goos}-${goarch}"
     fi

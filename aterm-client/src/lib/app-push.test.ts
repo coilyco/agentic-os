@@ -124,7 +124,7 @@ describe("a tapped push", () => {
     expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-tender-beetle", tag: "t" })).toEqual({ kind: "ask", daemonId: "d1", session: "eng-platform-tender-beetle", tag: "t" });
     expect(parseTap({ kind: "reachable", daemon_id: "d1", session: null, tag: "t" })).toEqual({ kind: "reachable", daemonId: "d1", session: null, tag: "t" });
     expect(parseTap({ kind: "ask", session: "s" })).toBeNull();
-    // An approval's button carries its choice. Anything else is no choice (COI-3960).
+    // An approval's button carries its choice. Anything else is no choice.
     expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" })).toEqual({ kind: "approval", daemonId: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" });
     expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "maybe" })).not.toHaveProperty("choice");
     expect(parseTap({ kind: "notify", daemon_id: "d1", session: "s", tag: "t", page: "pg_abcdefghijklmnopqrst" })).toMatchObject({ page: "pg_abcdefghijklmnopqrst" });

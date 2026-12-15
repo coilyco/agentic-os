@@ -43,7 +43,7 @@ BASE_DENIED_PERMISSIONS = [
 # The one exception to append-only: dropping a rule from the list above leaves
 # it on every converged host. See docs/native-claude-credentials.md.
 RETIRED_DENIED_PERMISSIONS = [
-    # Live-infrastructure CLIs, retired 2026-09-14. Reasoning in the doc page.
+    # Live-infrastructure CLIs. Reasoning in the doc page.
     "Bash(gcloud *)",
     "Bash(kubectl *)",
     "Bash(helm *)",
@@ -53,8 +53,8 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(mongo *)",
     # Edit(path) rules cover every file-editing tool. Write(path) matches nothing.
     "Write(**/.claude/projects/**/memory/**)",
-    # The GitHub pull-request guard moved to umbra: the guarded binary refuses
-    # and states why, so the harness needs no opinion about `gh`.
+    # The guarded binary refuses and states why, so the harness needs no
+    # opinion about `gh`.
     "Bash(gh pr create:*)",
     "Bash(gh pr merge:*)",
     "Bash(gh pr edit:*)",
@@ -67,7 +67,7 @@ RETIRED_DENIED_PERMISSIONS = [
     # opening its own pull request, and ssh deny beats the ssh allows below.
     "Bash(gh:*)",
     "Bash(ssh:*)",
-    # The credential holds non-sysadmin roles to reads now (COI-2006).
+    # The credential holds non-sysadmin roles to reads now.
     "Bash(kubectl:*)",
 ]
 
@@ -121,14 +121,14 @@ BASE_AUTO_MODE_ALLOW: list[str] = [
 ]
 
 
-# Seat login guard (COI-3682), found from this file as install-session-name.py's
+# Seat login guard, found from this file as install-session-name.py's
 # scripts are. tooling-aosguard references/login-guard.md
 LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
-# Seat secret guard (COI-4855). tooling-aosguard references/secret-guard.md
+# Seat secret guard. tooling-aosguard references/secret-guard.md
 SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
-# Browser lockout counter (COI-1007). tooling-aterm-client references/browser-lockouts.md
+# Browser lockout counter. tooling-aterm-client references/browser-lockouts.md
 BROWSER_LOCKOUT_SCRIPT = Path(__file__).resolve().parent / "seat_browser_lockout.py"
-# Rule-claim Stop guard (COI-5144). tooling-aosguard references/rule-claim-guard.md
+# Rule-claim Stop guard. tooling-aosguard references/rule-claim-guard.md
 RULE_CLAIM_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_rule_claim_guard.py"
 
 
@@ -169,7 +169,7 @@ def merge_secret_guard_hooks(settings: dict) -> list[str]:
     return [f"hooks.{event}" for event in events if merge_guard_hook(settings, event, SECRET_GUARD_SCRIPT)]
 
 
-# What the secret guard cannot redact goes through this shell (COI-4860). The launcher
+# What the secret guard cannot redact goes through this shell. The launcher
 # sits beside the settings, so a moved checkout still leaves a shell that runs.
 SHELL_PREFIX_KEY = "CLAUDE_CODE_SHELL_PREFIX"
 SHELL_LAUNCHER = SETTINGS_PATH.parent / "seat-shell" / "bash"

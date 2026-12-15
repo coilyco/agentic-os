@@ -43,7 +43,7 @@ pub enum Quiet {
 }
 
 /// Where the key bytes rest, one entry per label. After an app update macOS asks for the
-/// login password before this build may read an older one (COI-4784).
+/// login password before this build may read an older one.
 pub trait Vault: Send + Sync {
   fn quiet(&self, account: &str) -> Result<Quiet>;
   /// Reads, and lets macOS show that dialog.
@@ -416,7 +416,7 @@ mod tests {
     finger.0.lock().unwrap().0
   }
 
-  // COI-4784: one click drew the password, the password, Touch ID and the password.
+  // one click drew the password, the password, Touch ID and the password.
   #[test]
   fn the_first_unlock_after_an_update_shows_one_dialog_and_later_ones_only_touch_id() {
     let (core, vault, finger) = updated();

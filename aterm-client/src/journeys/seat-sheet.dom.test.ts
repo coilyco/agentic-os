@@ -1,4 +1,4 @@
-// COI-4933: the seat list leads, lists every host's seats, and a machine is one row.
+// the seat list leads, lists every host's seats, and a machine is one row.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 

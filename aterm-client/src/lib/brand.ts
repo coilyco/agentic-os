@@ -1,4 +1,4 @@
-// The accent for painters that take hex only, such as xterm's find highlights (COI-3510).
+// The accent for painters that take hex only, such as xterm's find highlights.
 
 const HEX = /^#([0-9a-f]{6})$/i;
 

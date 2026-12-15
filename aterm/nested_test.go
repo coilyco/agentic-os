@@ -259,7 +259,7 @@ func TestDefaultWorkingDirectoryPrefersTheCanonicalProjectsRoot(t *testing.T) {
 }
 
 // An incomplete shadow with no PROJECTS_ROOT falls back to <home>/projects,
-// which a shadow home does not hold (COI-2668).
+// which a shadow home does not hold.
 func TestDefaultWorkingDirectoryCheckNamesTheVariablesThatShouldHaveSettledIt(t *testing.T) {
 	clearShadowEnv(t)
 	t.Setenv(defaultWorkingEnvVar, "")

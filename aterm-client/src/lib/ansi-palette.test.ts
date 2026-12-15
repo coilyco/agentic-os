@@ -31,7 +31,7 @@ describe.each(themes)("the terminal's ANSI palette on the $name --terminal groun
   });
 });
 
-// The words and signals on every step they sit on (COI-3549, COI-3554).
+// The words and signals on every step they sit on.
 const texts = ["--text", "--text-soft", "--muted", "--treehouse"];
 const grounds = ["--ground", "--terminal", "--surface", "--hover", "--raised", "--selected"];
 describe.each(themes)("the $name theme's text tokens", ({ tokens }) => {

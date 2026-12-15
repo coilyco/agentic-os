@@ -1,5 +1,5 @@
 // Which addresses in a message of yours get a preview card, and the daemon's
-// `link_preview` answer (COI-4809). references/link-preview.md.
+// `link_preview` answer. references/link-preview.md.
 import type { LinkPattern } from "./link-refs";
 import { parseBlocks, type Block, type Inline } from "./markdown";
 import { hostFromLocation, pageFromLocation } from "./page-link";

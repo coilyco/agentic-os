@@ -1,5 +1,5 @@
-// COI-3238 item 3: a seat's row should say what it is doing, not only idle or working.
-// COI-3323 item 6: a phone's seat sheet folds Start a seat into one row under the seats.
+// a seat's row should say what it is doing, not only idle or working.
+// a phone's seat sheet folds Start a seat into one row under the seats.
 // Which row carries the green line, row heights, and where the sheet ends are layout.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

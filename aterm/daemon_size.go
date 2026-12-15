@@ -205,7 +205,7 @@ func (s *ptySession) resizePTY() []*conn {
 var repaintGap = 200 * time.Millisecond
 
 // repaint has an adopted seat draw its whole screen again, since the holder's replay
-// holds only the rows drawn lately (COI-4430).
+// holds only the rows drawn lately.
 func (s *ptySession) repaint() {
 	defer s.d.guard("repaint")
 	// Held across both, so a client's size cannot land between and be undone.

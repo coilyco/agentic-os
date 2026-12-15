@@ -23,27 +23,27 @@ def slug(repo: str, owner: str = OWNER) -> str:
     return f"{owner}/{repo}"
 
 
-# The aterm Android release keystore, read by aterm-android.yml (COI-2623).
+# The aterm Android release keystore, read by aterm-android.yml.
 ATERM_ANDROID_SECRETS = {
     "ATERM_ANDROID_KEYSTORE_B64": "/coilysiren/aterm/write/android-keystore-b64",
     "ATERM_ANDROID_KEYSTORE_PASSWORD": "/coilysiren/aterm/write/android-keystore-password",
     "ATERM_ANDROID_CERT_SHA256": "/coilysiren/aterm/write/android-keystore-cert-sha256",
 }
-# The self-signed identity signing the macOS aterm bundle (COI-50). SSM keeps the
-# aterm names until the alias retires (COI-3338), so the Actions names are final.
+# The self-signed identity signing the macOS aterm bundle. SSM keeps the
+# aterm names until the alias retires, so the Actions names are final.
 CODESIGN_SECRETS = {
     "TREEHOUSE_CODESIGN_CERT_PEM": "/coilysiren/codesign/aterm-cert",
     "TREEHOUSE_CODESIGN_KEY_PEM": "/coilysiren/codesign/aterm-key",
 }
 # owner/repo -> secret name -> SSM parameter (see SSM.md in agentic-os-kai).
-# Workflows mint installation tokens from the App id and key (COI-2936, docs/aos-cli.md).
+# Workflows mint installation tokens from the App id and key (docs/aos-cli.md).
 APP_SECRETS = {
     "COILYCO_OPS_APP_ID": "/github/coilyco-ops-app-id",
     "COILYCO_OPS_APP_PRIVATE_KEY_BASE64": "/github/coilyco-ops-private-key-base64",
 }
 TANGLED_SECRETS = {"TANGLED_SSH_KEY": "/coilysiren/tangled/push-key"}
 MAPPING: dict[str, dict[str, str]] = {
-    # The tap, scoop and release-push sources in the COI-2935 consumer map. The tap
+    # The tap, scoop and release-push sources. The tap
     # and bucket repos are only mint targets, so they hold no secret.
     slug("agentic-os"): {**APP_SECRETS, **ATERM_ANDROID_SECRETS, **CODESIGN_SECRETS},
     slug("umbra"): {**APP_SECRETS, **TANGLED_SECRETS},
@@ -66,8 +66,8 @@ class OrgSecret(NamedTuple):
     encode_base64: bool = False
 
 
-# The coilyco-read App pair behind the private agent-compose fetch (COI-3302).
-# Org-level only: a same-named repo secret would shadow it (COI-3382).
+# The coilyco-read App pair behind the private agent-compose fetch.
+# Org-level only: a same-named repo secret would shadow it.
 TREEHOUSE_READ_REPOS = ("agentic-os", "agentic-os-kai", "sirens-echo", "infrastructure")
 ORG_SECRETS: dict[str, OrgSecret] = {
     "COILYCO_TREEHOUSE_READ_APP_ID": OrgSecret(
@@ -90,7 +90,7 @@ def org_secret_names(repo_slug: str, org_secrets: dict[str, OrgSecret] | None = 
 
 # GitHub's org-secret plan tier is unverified, so this is set per repo.
 FLEET_SECRETS = {"SENTRY_CI_DSN": "/coilysiren/sentry/dsn/fleet-heartbeats"}
-# Repos that carry workflows, read 2026-10-27 (COI-2928).
+# Repos that carry workflows.
 WORKFLOW_REPOS = tuple(
     slug(repo)
     for repo in (

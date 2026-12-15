@@ -18,7 +18,7 @@ const testRepaintGapEnv = "ATERM_TEST_REPAINT_GAP"
 // verb, since os.Executable is what the daemon launches.
 func TestMain(m *testing.M) {
 	// A real prompt would land on Kai's screen, from a test or a daemon it starts. Tests of
-	// the gate set their own (COI-4014).
+	// the gate set their own.
 	touchIDGate = func(string) error { return nil }
 	touchIDProbe = func() error { return nil }
 	if home := os.Getenv(testHomeEnv); home != "" {

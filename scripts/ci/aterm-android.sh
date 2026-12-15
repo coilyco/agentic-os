@@ -143,7 +143,7 @@ build() {
 }
 
 # ime_patch: swap in our MainActivity, which keeps the keyboard off the message box
-# on Android 15 and later (COI-3575). Run after every android init.
+# on Android 15 and later. Run after every android init.
 ime_patch() {
   local target
   target=$(find "$android_dir/src-tauri/gen/android/app/src/main" -name MainActivity.kt 2>/dev/null)
@@ -152,7 +152,7 @@ ime_patch() {
 }
 
 # icon_patch: put our launcher icons over the template's, which `android init` leaves
-# behind (COI-3616). Run after every android init, with ime_patch.
+# behind. Run after every android init, with ime_patch.
 icon_patch() {
   local res="$android_dir/src-tauri/gen/android/app/src/main/res"
   [ -d "$res" ] || fail "no generated res directory at $res"
@@ -162,7 +162,7 @@ icon_patch() {
 }
 
 # push_patch [fixture]: ATERM_ANDROID_GOOGLE_SERVICES_JSON as the resources Firebase
-# reads, unset leaves push off. Contract: references/android-push.md (COI-3750).
+# reads, unset leaves push off. Contract: references/android-push.md.
 push_patch() {
   local values="$android_dir/src-tauri/gen/android/app/src/main/res/values" json="${ATERM_ANDROID_GOOGLE_SERVICES_JSON:-}" from=deployment
   if [ -z "$json" ] && [ "${1:-}" = fixture ]; then

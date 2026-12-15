@@ -1,4 +1,4 @@
-// A seat's unsent words outlive a closed app (COI-3533). Per device, by host and session.
+// A seat's unsent words outlive a closed app. Per device, by host and session.
 // A reused name is retired for a day, so an older draft is dropped, not given to another
 // seat. Images are not kept here.
 const KEY = "aterm.drafts.v1";

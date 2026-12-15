@@ -1,4 +1,4 @@
-// When a transcript entry was written, in words, and how late it arrived (COI-4921).
+// When a transcript entry was written, in words, and how late it arrived.
 import { createSubscriber } from "svelte/reactivity";
 
 import { ageText } from "./age";

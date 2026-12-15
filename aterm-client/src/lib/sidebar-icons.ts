@@ -1,4 +1,4 @@
-// Whether this device keeps the seat sidebar shrunk to icons (COI-4717).
+// Whether this device keeps the seat sidebar shrunk to icons.
 const KEY = "aterm.sidebar-icons";
 
 export function loadSidebarIcons(): boolean {

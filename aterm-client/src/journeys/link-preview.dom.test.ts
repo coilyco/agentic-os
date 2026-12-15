@@ -1,5 +1,5 @@
-// COI-4809: a web address you sent gets a card from the daemon's `link_preview`
-// (references/link-preview.md). A seat's address previews with no tap (COI-5135).
+// a web address you sent gets a card from the daemon's `link_preview`
+// (references/link-preview.md). A seat's address previews with no tap.
 import { afterEach, expect, it, vi } from "vitest";
 import type { MockPreviews } from "../testing/mock-daemon.ts";
 import { fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";

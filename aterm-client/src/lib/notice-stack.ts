@@ -1,5 +1,5 @@
-// The notification area: one stack of mixed items under the text entry, newest first (COI-5213).
-// A new kind of item is one more member of this union and one more branch in NoticeStack.svelte.
+// The notification area: a stack of mixed items under the text entry (COI-5213).
+// A new kind is one more union member and one branch in NoticeStack.svelte.
 import type { Note } from "./protocol";
 
 export type StackItem =
@@ -8,7 +8,7 @@ export type StackItem =
   | { kind: "opened"; key: string; at: number }
   | { kind: "link-failed"; key: string; at: number };
 
-/** Newest first. Equal times keep the order given, so a tie never reshuffles the stack. */
+/** Newest first. Equal times keep the order given, so a tie never reshuffles. */
 export function orderStack(items: readonly StackItem[]): StackItem[] {
   return items
     .map((item, index) => ({ item, index }))

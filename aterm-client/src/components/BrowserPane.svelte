@@ -13,7 +13,7 @@
 
   const channel = $derived(app.connection?.browser);
   // The id, not the session: every roster push hands this pane a new session object, and
-  // the watch below must not restart on it, since a holder that unwatches hands control back (COI-4097).
+  // the watch below must not restart on it, since a holder that unwatches hands control back.
   const seatId = $derived(session.id);
   const browser = $derived(app.browsers[seatId]);
   const driving = $derived(isDriving(browser));
@@ -43,7 +43,7 @@
   let followed = $state("");
   let lastTab: string | undefined;
   const restartBar = $derived(browser?.state === "closed" || (restarting && browser?.state !== "live"));
-  // Close page (COI-3820): a page the seat is driving asks once, and the empty state then says who closed it.
+  // Close page: a page the seat is driving asks once, and the empty state then says who closed it.
   let confirmClose = $state(false);
   let closedHere = $state(false);
   let keepIt: HTMLButtonElement | undefined = $state();
@@ -65,7 +65,7 @@
     closedHere = true;
   }
 
-  // A hung page (COI-3825). It can clear on its own, so amber, not red.
+  // A hung page. It can clear on its own, so amber, not red.
   const stalled = $derived(browser?.state === "live" && browser.stalled === true);
   let now = $state(Date.now());
   $effect(() => {
@@ -164,7 +164,7 @@
     address = browser?.url ?? "";
   });
 
-  // A click on a page card (COI-3258): hold control, then load the page the seat asked to open.
+  // A click on a page card: hold control, then load the page the seat asked to open.
   const toShow = $derived(app.pageToShow?.sessionId === session.id ? app.pageToShow : null);
   let tookFor = 0;
   $effect(() => {

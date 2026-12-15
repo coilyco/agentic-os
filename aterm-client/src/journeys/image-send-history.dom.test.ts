@@ -1,4 +1,4 @@
-// COI-3705: a send of only pictures leaves a pending entry and a history entry with its
+// a send of only pictures leaves a pending entry and a history entry with its
 // images, so a swallowed one can be recalled and sent again.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";

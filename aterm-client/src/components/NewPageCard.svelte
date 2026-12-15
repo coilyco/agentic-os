@@ -3,7 +3,7 @@
   import type { PageEntry } from "../lib/treehouse-pages";
   import Icon from "./Icon.svelte";
 
-  // A page a seat published since this device last looked: one tap opens it from any screen (COI-4646).
+  // A page a seat published since this device last looked: one tap opens it from any screen.
   // The stack hands over the unseen pages, so it can place this card among the other kinds (COI-5213).
   let { news }: { news: readonly PageEntry[] } = $props();
   const SHOWN = 3;

@@ -6,7 +6,7 @@
   import { answerApproval, approvals, currentApproval, putOff, refreshApprovals } from "../lib/approvals.svelte";
   import { deviceWords } from "../lib/device-words";
 
-  // A seat asked for a guarded action, and only Kai's key answers it (COI-3960). It comes up
+  // A seat asked for a guarded action, and only Kai's key answers it. It comes up
   // full screen and focused, over everything, until it is answered, put off, or expires.
   let now = $state(Date.now());
   const shown = $derived(currentApproval(now));

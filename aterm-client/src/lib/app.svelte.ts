@@ -187,7 +187,7 @@ export const app = $state({
   },
   /** Which hosted pages this device opened or put away (COI-4646). */
   pagesSeen: loadSeen(),
-  /** The notes each daemon holds, newest first, one set per host since a device attaches to several (COI-5213). */
+  /** The notes each daemon holds, newest first, one set per host (COI-5213). */
   notes: {} as Record<string, Note[]>,
   /** Why the last note dismissal did not land, in words. Cleared by the next try. */
   noteNotice: "",
@@ -2029,12 +2029,12 @@ export function keptPageAddress(page: string): string | null {
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
 }
 
-/** The attached daemon's notes, newest first. Another host's wait for it to be attached, since only it can put them away. */
+/** The attached daemon's notes, newest first. Only it can put its own away. */
 export function attachedNotes(): Note[] {
   return (app.attachedHostId && app.notes[app.attachedHostId]) || [];
 }
 
-/** Puts one note away on the attached daemon, for every device. The `notes` frame that answers takes it off the stack. */
+/** Puts one note away on the attached daemon, for every device. */
 export function dismissNote(id: string): void {
   app.noteNotice = "";
   app.connection?.dismissNote?.(id);

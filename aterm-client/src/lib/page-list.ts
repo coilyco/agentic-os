@@ -1,4 +1,4 @@
-// "Pages for you" (COI-4790): seats' pages and published ones in one list, newest first,
+// "Pages for you": seats' pages and published ones in one list, newest first,
 // and which of them are put away. Pure, so the rules are testable without a screen.
 import { ageText } from "./age";
 import { fromText, pageRows } from "./artifact-pages";

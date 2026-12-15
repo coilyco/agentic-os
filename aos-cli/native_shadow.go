@@ -2187,7 +2187,7 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 	if err != nil {
 		return "", err
 	}
-	// Linux has no Keychain to take the file, so a missing one is refilled (COI-4755).
+	// Linux has no Keychain to take the file, so a missing one is refilled.
 	if created || nativeClaudeSeatsGOOS == "linux" {
 		seeded, err := seedNativeClaudeSeatsCredential(runtime.Home, runtime.Now)
 		if err != nil {
@@ -2196,7 +2196,7 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 			runtime.Progress.Note("seeded %s with the host login", nativeClaudeSeatsDir(runtime.Home))
 		}
 	}
-	// A config this directory already holds is never relinked to the host's (COI-4749).
+	// A config this directory already holds is never relinked to the host's.
 	own := filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
 	if err := seedNativeClaudeTokenOnboarding(own); err != nil {
 		fmt.Fprintf(runtime.Stderr, "aos: shared Claude onboarding not seeded: %v\n", err)
@@ -2316,7 +2316,7 @@ func stageStandaloneRoleHome(source, target string) error {
 }
 
 // standaloneClaudeRuntimeState is what the harness writes as it runs, never config.
-// Its projects transcripts alone were 4 GiB in every shadow home. COI-2799
+// Its projects transcripts alone were 4 GiB in every shadow home.
 var standaloneClaudeRuntimeState = []string{
 	"projects", "backups", "telemetry", "file-history", "shell-snapshots", "debug",
 	"paste-cache", "session-env", "sessions", "todos", "ide", "statsig", "security",

@@ -1,4 +1,4 @@
-// COI-5053: two daemons whose welcomes name one machine are one host row and one seat
+// two daemons whose welcomes name one machine are one host row and one seat
 // heading, each daemon's seats still its own.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
@@ -33,6 +33,6 @@ it("shows one host row and one heading for two daemons on one machine", async ()
 it("keeps a row and a heading each when the machines differ", async () => {
   await twoDaemons("another");
   expect(rows()).toEqual(["this Mac", "server-pod"]);
-  // The overview heads each machine too (COI-5139), so this is the sidebar's heading.
+  // The overview heads each machine too, so this is the sidebar's heading.
   expect(within(document.querySelector<HTMLElement>('nav[aria-label="Hosts and sessions"]')!).getByRole("heading", { name: /^server-pod/ })).toBeTruthy();
 });

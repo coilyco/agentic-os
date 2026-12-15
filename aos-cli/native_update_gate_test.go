@@ -50,7 +50,7 @@ func readUpdateState(t *testing.T, runtime nativeRuntime) nativeUpdateState {
 }
 
 // A daemon-spawned seat has a PTY and nobody at it. Asking hangs it, and every
-// later launch queues on its lock (COI-4816).
+// later launch queues on its lock.
 func TestUpdateGateNeverAsksAHeadlessSeat(t *testing.T) {
 	runtime, stderr := updateTestRuntime(t)
 	gate, applied := updateTestGate([]nativeUpdate{{
@@ -242,7 +242,7 @@ func TestUpdateGateSkipsInsideTheCooldownAndNarratesTheAge(t *testing.T) {
 	}
 }
 
-// COI-2148: the gate ran before any lock, so two seats launched together each
+// the gate ran before any lock, so two seats launched together each
 // saw the check as due and each asked the same question.
 func TestUpdateGateAsksOnceForTwoSimultaneousLaunches(t *testing.T) {
 	first, firstErr := updateTestRuntime(t)
@@ -313,7 +313,7 @@ func (p *heldPrompt) Read(buffer []byte) (int, error) {
 	return copy(buffer, line), nil
 }
 
-// COI-5036: the gate held its lock across the question, so one unanswered
+// the gate held its lock across the question, so one unanswered
 // prompt failed every other launch on the host, headless seats included.
 func TestUpdateGateUnansweredPromptHoldsNoOtherLaunch(t *testing.T) {
 	outdated := func(context.Context) ([]nativeUpdate, error) {

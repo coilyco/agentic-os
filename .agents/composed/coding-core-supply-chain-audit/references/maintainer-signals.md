@@ -77,4 +77,4 @@ Single maintainer = bus factor 1. Always document this. It's not disqualifying b
 
 ## Named-credential verification
 
-If the bio claims a public credential, spot-check at least one against the directory that would list it. The per-credential lookup table continues in [`maintainer-credentials.md`](maintainer-credentials.md).
+If the bio claims a public credential, spot-check at least one against the directory that would list it.

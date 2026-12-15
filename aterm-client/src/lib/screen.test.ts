@@ -71,7 +71,7 @@ describe("tabBarReading on a narrow terminal", () => {
   });
 });
 
-// COI-4462: the harness wraps the "Ask" bar and shows the current tab in reverse video.
+// the harness wraps the "Ask" bar and shows the current tab in reverse video.
 describe("tabBarReading of the 2.1.341 Ask bar", () => {
   const rowOf = (text: string, reversed: number[] = []) => ({
     length: 34,

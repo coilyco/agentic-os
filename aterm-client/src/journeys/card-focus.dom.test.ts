@@ -1,4 +1,4 @@
-// COI-3314: typing or dictating into a card's text box must not lose focus or its draft.
+// typing or dictating into a card's text box must not lose focus or its draft.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";

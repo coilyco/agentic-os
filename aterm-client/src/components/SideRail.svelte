@@ -5,7 +5,7 @@
   import type { PanelTab, SideTab } from "../lib/side-tab";
   import { tip } from "../lib/tip";
 
-  // The right edge's column of buttons (COI-4717). The panel and the names list come out to its
+  // The right edge's column of buttons. The panel and the names list come out to its
   // left, so no button here ever moves.
   let {
     identity,

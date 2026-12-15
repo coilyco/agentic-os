@@ -1,4 +1,4 @@
-// The vine (COI-4140), grown from a seed: Kai's pick, two pothos stems that hang.
+// The vine, grown from a seed: Kai's pick, two pothos stems that hang.
 // Drawn in a vertical frame: x runs across the line (+x is the `end` side), y along it.
 
 /** What grows at each node. Moss (COI-4120) and the canopy (COI-4122) bring their own. */

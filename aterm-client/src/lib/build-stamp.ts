@@ -1,5 +1,5 @@
 // A build stamp in the top left of every screen until v1, so a screenshot names its
-// build (COI-4028), in a row of its own (COI-4087). Set this to false to drop both.
+// build, in a row of its own. Set this to false to drop both.
 export const SHOW_BUILD_STAMP = true;
 
 /** The stamp's line height, and the row reserved for it under the top inset. */

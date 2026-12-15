@@ -5,7 +5,7 @@
 
   // The account's pages. They come from the pages server, not a machine, so this list fills while every machine is offline.
   const pages = $derived(app.hostedPages);
-  // Beside the seats only the newest show, and a signed-out window says how to get them (COI-4646).
+  // Beside the seats only the newest show, and a signed-out window says how to get them.
   let { compact = false }: { compact?: boolean } = $props();
   const NEWEST = 5;
   let all = $state(false);

@@ -12,7 +12,7 @@ import (
 )
 
 // resumeHandoffFresh is the oldest handoff a starting daemon honors. A graceful stop
-// writes it seconds before the next daemon starts. references/resume.md, COI-3991
+// writes it seconds before the next daemon starts. references/resume.md
 const resumeHandoffFresh = 2 * time.Minute
 
 // resumeHandoff is what a gracefully stopping daemon leaves its successor: hashes only,

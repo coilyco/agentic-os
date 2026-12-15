@@ -12,7 +12,7 @@
     return onChange(() => (count = records().length));
   });
 
-  // One tap copies the record. The real daemon takes no feedback record yet (COI-3345), so the clipboard is the way out.
+  // One tap copies the record. The real daemon takes no feedback record yet, so the clipboard is the way out.
   async function copy(): Promise<void> {
     const body = format(records(), headerFor(window, __ATERM_BUILD__, PLACE));
     try {

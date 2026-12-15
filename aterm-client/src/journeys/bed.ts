@@ -1,4 +1,4 @@
-// The browser-free bed: the real app in jsdom against the mock daemon (COI-4054).
+// The browser-free bed: the real app in jsdom against the mock daemon.
 // What it can and cannot check: the aterm-client skill's app-tests reference.
 import { createRequire } from "node:module";
 import { fireEvent, screen, within } from "@testing-library/dom";
@@ -299,7 +299,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       return tabs.length ? tabs : [...document.querySelectorAll("[data-seat]")].map((row) => row.getAttribute("data-seat")!);
     },
     async sidebar() {
-      // A desktop opens it from the right rail, a phone from its bar (COI-4717).
+      // A desktop opens it from the right rail, a phone from its bar.
       const current = document.querySelector<HTMLElement>("[data-rail-current]");
       if (current) {
         if (current.getAttribute("aria-pressed") !== "true") click(current);

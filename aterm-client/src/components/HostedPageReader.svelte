@@ -10,11 +10,11 @@
   import { focusComposer } from "../lib/page-ref.svelte";
   import { PAGE_SANDBOX } from "../lib/treehouse-pages";
 
-  // A page from the Treehouse pages host (COI-3773), framed from its signed URL. Scripts run on an
+  // A page from the Treehouse pages host, framed from its signed URL. Scripts run on an
   // opaque origin and nothing else, and no referrer carries the signed URL out of it.
   const open = $derived(app.hostedPages.open);
   const reloading = $derived(open !== null && app.hostedPages.opening === open.page);
-  // Published over while it was open, as the page list now says (COI-4800).
+  // Published over while it was open, as the page list now says.
   const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
   const address = $derived(open ? publishedPageAddress(open.page) : null);
   let failed = $state({ message: "", address: "" });

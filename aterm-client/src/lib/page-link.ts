@@ -1,5 +1,5 @@
 // A page named by the launch address or a tap waits here until the account can read it
-// (COI-4648). Session storage, so it outlives the sign-in redirect in the same tab.
+// . Session storage, so it outlives the sign-in redirect in the same tab.
 const KEY = "treehouse.openPage.v1";
 const HOST_KEY = "treehouse.openPageHost.v1";
 const PAGE_ID = /^pg_[a-z2-7]{20}$/;

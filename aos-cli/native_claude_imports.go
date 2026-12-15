@@ -8,7 +8,7 @@ import (
 )
 
 // nativeClaudeApprovedImports are the only external files Kai approved for every native
-// session, standing, on 2026-11-04. Projects-root-relative, so the policy names no host.
+// session. Projects-root-relative, so the policy names no host.
 var nativeClaudeApprovedImports = []string{
 	"coilyco/agentic-os/AGENTS.md",
 	"coilyco/agentic-os-kai/AGENTS.md",
@@ -24,7 +24,7 @@ const nativeClaudeImportDepth = 3
 // through each other, is one of the approved two. Missing sources import nothing.
 func nativeClaudeImportsApproved(home, projects string, ignored []string, sources ...string) bool {
 	approved := map[string]bool{}
-	// A host may keep its projects root outside home, as a pod does (COI-4749).
+	// A host may keep its projects root outside home, as a pod does.
 	for _, root := range []string{filepath.Join(home, "projects"), projects} {
 		for _, relative := range nativeClaudeApprovedImports {
 			if !filepath.IsAbs(root) {

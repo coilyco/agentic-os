@@ -1,4 +1,4 @@
-// COI-3691: up arrow on the first line recalls past sends, down walks back to the draft,
+// up arrow on the first line recalls past sends, down walks back to the draft,
 // and a send is kept the moment Send is pressed. A phone has no recall button.
 import { afterEach, expect, it } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";

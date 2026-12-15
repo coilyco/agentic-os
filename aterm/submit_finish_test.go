@@ -17,7 +17,7 @@ func queuedMessage(d *daemon, text string) *pendingSend {
 }
 
 // A session ending mid-submit has taken the bytes, so that message is delivered and the
-// one queued behind it fails (COI-2490). submitHeld pins the order (COI-2526).
+// one queued behind it fails (COI-2490). submitHeld pins the order.
 func TestFinishMidSubmitDeliversTheMessageBeingWrittenAndFailsTheQueuedOne(t *testing.T) {
 	daemonEnd, holderEnd := net.Pipe()
 	t.Cleanup(func() { _ = holderEnd.Close() })

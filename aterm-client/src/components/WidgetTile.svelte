@@ -3,7 +3,7 @@
   import { openExternal } from "../lib/open-external";
   import { drawWidget, widgetStatus, type Widget } from "../lib/widgets";
 
-  // One widget (COI-4938). Every word in it was written or fetched by someone else, so all of it is text.
+  // One widget. Every word in it was written or fetched by someone else, so all of it is text.
   let { widget, from = "", now, onremove, onpin }: { widget: Widget; from?: string; now: number; onremove?: () => void; onpin?: () => Promise<boolean> } = $props();
 
   const blocks = $derived(drawWidget(widget));

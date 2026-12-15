@@ -1,7 +1,7 @@
 // Package kubectlread picks the kubeconfig an `aosguard ops kubectl` read uses.
 //
 // A context with its own file at ~/.kube/aosguard-read/<context>.yaml is read as
-// that identity, so a read never waits on the operator's login (COI-4594).
+// that identity, so a read never waits on the operator's login.
 package kubectlread
 
 import (

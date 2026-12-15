@@ -1,4 +1,4 @@
-// A message just sent, shown in the transcript before the harness writes it (COI-3690).
+// A message just sent, shown in the transcript before the harness writes it.
 import { bangCommand } from "./bang";
 import { newSendId, type ComposeReceipt } from "./compose";
 import { isImagePath } from "./images";
@@ -38,7 +38,7 @@ export const pendingFor = (key: string): readonly PendingSend[] => held[key] ?? 
 
 /** A shorter wait reads as sent at once, and says nothing. */
 export const WAITED_MS = 10_000;
-// A send that waited, under the prompt that took it, to say when it landed (COI-4736).
+// A send that waited, under the prompt that took it, to say when it landed.
 const landed = $state<Record<string, { at: number; waited: number }>>({});
 export const landedFor = (key: string, prompt: string): { at: number; waited: number } | undefined => landed[`${key}|${prompt}`];
 
@@ -55,7 +55,7 @@ export function sameWords(sent: string, prompt: string): boolean {
 /** Whether `prompt` records `send`. An upload path is unique to one send, so naming it
  * settles it (COI-3964, references/seat-views.md). */
 export function tookSend(send: Pick<PendingSend, "text" | "paths">, prompt: string): boolean {
-  // A "!" line is recorded as its command inside shell-mode tags (COI-4149).
+  // A "!" line is recorded as its command inside shell-mode tags.
   const bash = parseBash(prompt);
   if (bash) {
     const command = bangCommand(send.text);

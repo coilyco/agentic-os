@@ -1,5 +1,5 @@
-// COI-5213: a seat's note stays under the text entry until it is put away, and the new-page
-// cards moved there too. Nothing in the notification area sits above the text entry.
+// COI-5213: a note stays under the text entry until put away, and so do the page cards.
+// Nothing in the notification area sits above the text entry.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
@@ -9,7 +9,7 @@ afterEach(() => bed.stop());
 const note = (name: string | RegExp) => screen.queryByRole("region", { name });
 const dismiss = (who: string) => fireEvent.click(screen.getByRole("button", { name: `Dismiss the note from ${who}` }));
 const LONG = `Line one\nLine two\n${"w".repeat(900)}`;
-/** True when `later` comes after `earlier` in the page, which is what "under" is for a reader going down. */
+/** True when `later` follows `earlier` in the page, which is what "under" means. */
 const under = (later: Element, earlier: Element) => !!(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 it("a note shows whole under the text entry, with who left it, and Dismiss puts it away for good", async () => {

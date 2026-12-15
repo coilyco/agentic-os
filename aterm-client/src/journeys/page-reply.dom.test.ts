@@ -1,4 +1,4 @@
-// COI-4957: a page a seat showed stays in its transcript, opens any number of times, and
+// a page a seat showed stays in its transcript, opens any number of times, and
 // the message typed after backing out says which page it is about. The soft keyboard and
 // where the card's X sits are layout, which jsdom does not draw.
 import { afterEach, expect, it } from "vitest";

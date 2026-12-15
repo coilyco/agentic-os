@@ -8,7 +8,7 @@ import (
 )
 
 // personalHost is a host Kai sits at, where Touch ID replaces the process walk as the
-// gate on mint and revoke. A server keeps the walk until COI-4016. COI-4014
+// gate on mint and revoke. A server keeps the walk until COI-4016.
 func (u *localUsers) personalHost() bool {
 	return u.host.kind != nil && u.host.kind() == hostPersonal
 }

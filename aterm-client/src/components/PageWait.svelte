@@ -2,7 +2,7 @@
   import { app, brokeredHostOf, signIn, signInThroughBrowser } from "../lib/app.svelte";
   import { pageWait, stopPageWait } from "../lib/push.svelte";
 
-  // What a page link shows until its page can (COI-4965): never a blank app.
+  // What a page link shows until its page can: never a blank app.
   const host = $derived(
     !app.hostedPages.configured ? app.hosts.find((each) => each.id === "local") : pageWait.host ? brokeredHostOf(pageWait.host) : undefined,
   );

@@ -143,7 +143,7 @@ func TestReleaseMarksTheLeaseAndSkipsTheGrace(t *testing.T) {
 	}
 }
 
-// COI-3427: a closed seat's shadow stayed for the 24-hour grace, because nothing
+// a closed seat's shadow stayed for the 24-hour grace, because nothing
 // declared it finished. Finishing collects it now and still keeps unpushed work.
 func TestFinishingCollectsADeadShadowKeepsUnpushedWorkAndSparesALiveOne(t *testing.T) {
 	root := t.TempDir()
@@ -201,7 +201,7 @@ func TestFinishingCollectsADeadShadowKeepsUnpushedWorkAndSparesALiveOne(t *testi
 	}
 }
 
-// COI-3427: with --release-dead the header said 79 would be released and the footer
+// with --release-dead the header said 79 would be released and the footer
 // said 0, because the verdicts were read before the release the real run makes.
 func TestADryRunWithReleaseDeadReadsTheVerdictsTheRealRunEnforces(t *testing.T) {
 	root := t.TempDir()
@@ -240,7 +240,7 @@ func TestADryRunWithReleaseDeadReadsTheVerdictsTheRealRunEnforces(t *testing.T) 
 	}
 }
 
-// COI-3427: the sweep removed clean, pushed worktrees that live seats made inside their
+// the sweep removed clean, pushed worktrees that live seats made inside their
 // own shadows, since only lease artifacts counted as live. Their ignored files went too.
 func TestTheSweepLeavesWorktreesInsideALiveSessionsShadowAndScratchpad(t *testing.T) {
 	root := t.TempDir()

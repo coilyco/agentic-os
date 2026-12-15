@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// TestLiveClaudeColdLaunch cold-launches real claude seats, a model turn each (COI-2300).
+// TestLiveClaudeColdLaunch cold-launches real claude seats, a model turn each.
 // ATERM_LIVE_CLAUDE=<binary> runs it. See docs/aterm-daemon.md.
 func TestLiveClaudeColdLaunch(t *testing.T) {
 	bin := os.Getenv("ATERM_LIVE_CLAUDE")
@@ -72,7 +72,7 @@ func coldLaunch(t *testing.T, bin, token, name, body string) string {
 	started := time.Now()
 	argv := []string{bin}
 	// ATERM_LIVE_CLAUDE_LAUNCHER=<seconds> runs a cooked-terminal launcher first, as a
-	// shadow launch does, past the clock that used to type into it (COI-3966).
+	// shadow launch does, past the clock that used to type into it.
 	if wait := envInt("ATERM_LIVE_CLAUDE_LAUNCHER", 0); wait > 0 {
 		argv = []string{"/bin/sh", "-c", fmt.Sprintf(`echo launcher; sleep %d; exec "$0"`, wait), bin}
 	}

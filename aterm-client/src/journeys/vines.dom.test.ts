@@ -1,4 +1,4 @@
-// COI-3898, COI-4140: vines grow on the vertical edges on a desktop, and a phone has one
+// vines grow on the vertical edges on a desktop, and a phone has one
 // under its seat bar instead. They are hidden from assistive tech. Their leaves are drawn
 // from a measured width, so where they sit, their reach and the grow-in are not checked.
 import { afterEach, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { screen, SEATS, startBed, type Bed } from "./bed.ts";
 let bed: Bed;
 afterEach(() => bed.stop());
 
-// The edge decoration only. A loading vine (COI-4104) has its own journey.
+// The edge decoration only. A loading vine has its own journey.
 const vines = () => [...document.querySelectorAll(".vine:not(.loading)")];
 
 it("on a desktop a vine grows on each edge of the transcript, hidden from assistive tech", async () => {

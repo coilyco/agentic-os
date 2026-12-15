@@ -1,4 +1,4 @@
-// The home screen's wording as one script, for the closed-app refresh (COI-4940).
+// The home screen's wording as one script, for the closed-app refresh.
 import { defineConfig } from "vite";
 
 export default defineConfig({

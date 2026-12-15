@@ -208,7 +208,7 @@ func TestRealChromiumRoleProfileKeepsACookieAcrossLaunches(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		// A call that never answers says nothing by itself, so a failure carries
-		// what the browser printed and whether it was still running (COI-4156).
+		// what the browser printed and whether it was still running.
 		fail := func(format string, args ...any) {
 			t.Helper()
 			alive := "still running"

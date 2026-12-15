@@ -215,7 +215,7 @@ export async function handleNotify(note: Notify): Promise<void> {
   }
 }
 
-// --- Push with the app closed, in the Mac and Android apps (COI-3752) ---
+// --- Push with the app closed, in the Mac and Android apps ---
 
 /** The app's switch: the push plugin's token, registered with the broker. */
 export const appPush = $state({ on: loadAppPushOn(), busy: false, message: "", failed: false });
@@ -280,7 +280,7 @@ export function settlePushTap(): void {
     if (host.status.kind === "online") selectHost(host);
     else app.selectedHostId = host.id;
   }
-  // An approval's push opens its prompt, with the button pressed on it if any (COI-3960).
+  // An approval's push opens its prompt, with the button pressed on it if any.
   const approval = tap.kind === "approval" ? approvalIdOfTag(tap.tag) : null;
   if (approval) focusApproval(approval, tap.choice ?? null);
   // Not openSeatFromNotification: its Web Push host would win over the tapped machine.

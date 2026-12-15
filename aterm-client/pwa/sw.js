@@ -29,16 +29,20 @@ self.addEventListener("activate", (event) => {
         if (name.startsWith("aterm-shell-") && name !== CACHE) await caches.delete(name);
       }
       await self.clients.claim();
+      // The browser sends a launch itself: tooling-aterm-client references/page-open.md
+      await self.registration.navigationPreload?.enable();
     })(),
   );
 });
 
-// A window that opens with the daemon down gets the shell, which then draws its own
-// "not answering" state. With the daemon up, the network answers and wins.
-async function openWindow(request) {
+// A launch with the daemon down gets the shell, which draws its "not answering" state.
+// The preload keeps Sec-Fetch-Mode navigate, which our own fetch may not (COI-5226).
+async function openWindow(request, preload) {
   const timeout = new Promise((resolve) => setTimeout(resolve, SLOW_NETWORK_MS, null));
   try {
-    const network = fetch(request).catch(() => null);
+    const network = Promise.resolve(preload)
+      .then((early) => early ?? fetch(request))
+      .catch(() => null);
     const live = await Promise.race([network, timeout]);
     if (live) return live;
   } catch {
@@ -54,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
   if (request.mode === "navigate") {
-    event.respondWith(openWindow(request));
+    event.respondWith(openWindow(request, event.preloadResponse));
     return;
   }
   event.respondWith(
@@ -92,8 +96,7 @@ async function showPush(event) {
   // An enrollment or approval may be a key Kai did not add, so it alerts and stays.
   const alarm = note.kind === "enroll" || note.kind === "approval";
   const quiet = !alarm && (watched || note.kind === "done");
-  // A note's body is the whole text and stays put until it is tapped. Its tap opens the machine and no seat:
-  // the sender's session rides in the payload, and a note is not an ask of that seat (COI-5213).
+  // A note's body is the whole text, and its tap opens the machine, no seat (COI-5213).
   const sticky = note.kind === "note";
   await self.registration.showNotification(note.title, {
     body: note.body,

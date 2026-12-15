@@ -5,7 +5,7 @@
   import type { Session } from "../lib/protocol";
   import { tip } from "../lib/tip";
 
-  // Close for a seat that is fully idle (COI-3488). One tap asks, a second ends it.
+  // Close for a seat that is fully idle. One tap asks, a second ends it.
   // `where` keeps the question to the control that was tapped: a row (an icon), or the seat's own view.
   let { session, needsKai, where }: { session: Session; needsKai: boolean; where: "row" | "view" } = $props();
   const key = $derived(`${where}:${session.id}`);

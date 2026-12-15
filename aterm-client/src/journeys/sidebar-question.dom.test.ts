@@ -1,6 +1,6 @@
-// COI-3865: beside the seat, a question is pinned atop the side panel, so the terminal is
+// beside the seat, a question is pinned atop the side panel, so the terminal is
 // uncovered and a file the seat focused stays in view under it. A phone picks the view
-// from one menu (COI-4144), a desktop from the rail (COI-4717). Frames are scripted.
+// from one menu, a desktop from the rail. Frames are scripted.
 // Where the file sits under the question and what fits at 320px are layout, so not here.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";

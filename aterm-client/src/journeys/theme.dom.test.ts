@@ -1,4 +1,4 @@
-// COI-3554: light, dark or the device's, chosen in Settings and kept on this device.
+// light, dark or the device's, chosen in Settings and kept on this device.
 // Dropped, because jsdom cannot hold them:
 // * the ground colours and the terminal's paint, which jsdom does not paint
 // * the device flipping its scheme, since the bed's media query is fixed

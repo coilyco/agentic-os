@@ -1,4 +1,4 @@
-// Roles whose seats a person took out of the list (COI-3346). Per device, by role slug.
+// Roles whose seats a person took out of the list. Per device, by role slug.
 const KEY = "aterm.hidden-roles.v1";
 
 export function parseHidden(text: string | null): string[] {

@@ -371,7 +371,7 @@ export const BROWSER_CLOSE_FEATURE = "browser-close";
 /** `welcome.features` names this when the daemon has a VAPID key and answers `push_*`. */
 export const PUSH_FEATURE = "web-push";
 
-/** `welcome.features` names this when the daemon keeps notes: the `notes` frame and `note_dismiss` (COI-5213). */
+/** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
 
 /** Replies that unlock a connection. Each names the next resume proof (COI-3305). */

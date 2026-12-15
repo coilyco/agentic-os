@@ -24,7 +24,7 @@ func TestListProcessesSeesThisProcessAndItsParent(t *testing.T) {
 }
 
 func TestListProcessesRetriesOnceAndNoMore(t *testing.T) {
-	// ps failing once under load must not refuse a person's answer. See COI-2736.
+	// ps failing once under load must not refuse a person's answer.
 	earlier := processRetryPause
 	processRetryPause = time.Millisecond
 	t.Cleanup(func() { processRetryPause = earlier })

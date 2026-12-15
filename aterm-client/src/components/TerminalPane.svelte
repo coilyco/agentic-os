@@ -31,10 +31,10 @@
     if (shouldOpen(view)) untrack(() => openTerminal(session.id));
   });
 
-  // A command this seat staged, while its line is still on the shell's input (COI-3306).
+  // A command this seat staged, while its line is still on the shell's input.
   const staged = $derived(view.kind === "live" && app.staged[session.id]?.terminal === view.entry.id ? app.staged[session.id] : undefined);
 
-  // The shell's input line from what is typed, for the "!" hint (COI-3802). A staged
+  // The shell's input line from what is typed, for the "!" hint. A staged
   // command or a new shell puts a line there that typing did not, so it starts unknown.
   let line = $state<string | null>("");
   const lineOwner = $derived(view.kind === "live" ? `${view.entry.id}\n${staged?.body ?? ""}` : "");

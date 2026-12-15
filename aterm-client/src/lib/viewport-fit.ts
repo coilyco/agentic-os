@@ -1,4 +1,4 @@
-// Sizes a full-screen sheet to what a phone's keyboard leaves showing (COI-4955).
+// Sizes a full-screen sheet to what a phone's keyboard leaves showing.
 
 /** `use:fitsViewport` on the sheet. Off, it clears what it set. */
 export function fitsViewport(node: HTMLElement, on: boolean) {

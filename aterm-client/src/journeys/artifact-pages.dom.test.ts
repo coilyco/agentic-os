@@ -1,4 +1,4 @@
-// COI-3330: the pages seats leave for Kai are listed, and one opens as the source it was
+// the pages seats leave for Kai are listed, and one opens as the source it was
 // published from, in a frame that runs scripts and has no origin of its own. What the
 // source draws inside the frame, and the Tab key staying off the page behind, need a
 // real engine, so the frame is read by its attributes and its policy.

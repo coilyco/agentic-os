@@ -28,6 +28,8 @@ A loopback address is never offered to Share, since no other device reaches it.
 * **A machine's page** - the client picks that machine, waits for its page list, then opens the reader. After 8 seconds attached with no such page, the card says it may have been removed.
 * **A daemon-served client** - there is no account, so the page opens from that daemon with nothing to tap. A remote device reads it and cannot run the passkey unlock there, so it cannot answer.
 
+**The worker answers a launch from the browser's own request** (COI-5226). A gate that redirects only a navigation to sign-in (the hosted edge refuses any other `Sec-Fetch-Mode` with a 401 text) saw the worker's own `fetch(request)` as another mode in Firefox, and showed "Sign in on this site first." as the page. `pwa/sw.js` turns navigation preload on and answers from `event.preloadResponse`, falling back to its own fetch where a browser has none.
+
 A deployment may put its own gate in front of the hosted client. That gate has to keep the query string.
 
 ## Build setting

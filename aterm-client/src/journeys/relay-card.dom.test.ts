@@ -1,4 +1,4 @@
-// COI-3241: a worker's question relayed through the director. COI-4420: it is answered on
+// a worker's question relayed through the director. COI-4420: it is answered on
 // the worker's own seat, and the director's pane has the button that goes there.
 import { afterEach, expect, it } from "vitest";
 import { card, composer, fireEvent, pressSend, screen, SEATS, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
@@ -51,7 +51,7 @@ it.each(["desktop", "phone"] as const)("on a %s, the director's pane goes to the
   await until(() => !card(), "the card to go");
 });
 
-// COI-4430: a seat's name showed up in its input box, and these taps were the suspects.
+// a seat's name showed up in its input box, and these taps were the suspects.
 it.each(["desktop", "phone"] as const)("on a %s, switching seats and going to one writes nothing into any input box", async (device) => {
   await open(SEATS.griffin, device);
   bed.mock.push(relayed());

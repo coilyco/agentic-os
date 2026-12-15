@@ -1,4 +1,4 @@
-// The card a Treehouse page address draws in a message (COI-5135). It reads only this
+// The card a Treehouse page address draws in a message. It reads only this
 // device's own connection, so the address's origin decides nothing and nothing is
 // fetched. references/link-preview.md.
 import type { Host, SeatArtifact } from "./protocol";

@@ -1,4 +1,4 @@
-// COI-3803: Cloudflare's check never passes in a seat's streamed browser, so a sign-in
+// Cloudflare's check never passes in a seat's streamed browser, so a sign-in
 // page and a challenge page open in the device's own browser instead.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, openSideTab, type Bed } from "./bed.ts";

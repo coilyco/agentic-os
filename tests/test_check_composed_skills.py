@@ -275,7 +275,7 @@ def _graph(tmp_path: Path, kdl: str) -> dict[str, list[str]]:
 
 def test_selectors_after_a_nested_block_belong_to_the_role(tmp_path: Path) -> None:
     # Four roles read as composing nothing because every selector they declare
-    # sits after a `use-repository x { ... }` block. agentic-os-kai#7704
+    # sits after a `use-repository x { ... }` block.
     kdl = (
         'roles {\n'
         '    role "frontend" {\n'

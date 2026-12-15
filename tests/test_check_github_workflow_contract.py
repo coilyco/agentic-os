@@ -50,7 +50,7 @@ def test_self_hosted_fails(tmp_path: Path) -> None:
 
 
 def test_the_cluster_runner_label_fails(tmp_path: Path) -> None:
-    # No job uses a self-hosted runner (COI-2967, COI-3042). The contract lists
+    # No job uses a self-hosted runner. The contract lists
     # only hosted labels, so kai-server is rejected.
     found = violations(tmp_path, workflow("runs-on: kai-server"))
     assert len(found) == 1

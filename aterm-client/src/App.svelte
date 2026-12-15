@@ -30,7 +30,7 @@
   const session = $derived(sessionById(app.selectedSession));
   const role = $derived(session ? roleFor(session, app.roles) : startRoles().find((candidate) => candidate.slug === app.selectedRole));
   const waiting = $derived(waitingSeats());
-  // A seat on screen draws the link banner itself, between its two full-height sidebars (COI-4717).
+  // A seat on screen draws the link banner itself, between its two full-height sidebars.
   const seatShown = $derived(!app.settingsOpen && !app.configurationOpen && !!role && !!session && session.state !== "failed");
   // The title is what the Windows alt-tab switcher shows, so it names who is waiting.
   $effect(() => {

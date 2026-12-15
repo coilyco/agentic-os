@@ -7,10 +7,10 @@
   import { closeSeatNotifications } from "../lib/push";
   import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
 
-  // A seat that starts waiting makes no sound here, only the glow and list cues (COI-3517).
+  // A seat that starts waiting makes no sound here, only the glow and list cues.
   // The coordinator's own ping arrives as a notify frame.
 
-  // The coordinator seat's ping sounds and shows once per id (COI-3517).
+  // The coordinator seat's ping sounds and shows once per id.
   $effect(() => {
     const note = app.notify;
     if (note) void handleNotify(note);
@@ -24,7 +24,7 @@
     void syncPush();
   });
 
-  // A page link waits for sign-in (COI-4648), or for the machine that keeps it.
+  // A page link waits for sign-in, or for the machine that keeps it.
   $effect(() => {
     void app.accounts.status;
     void app.attachedHostId;
@@ -41,7 +41,7 @@
   });
 
   // The app's push: each sign-in registers this launch's token, and a tapped push waits
-  // for its machine to be listed (COI-3752).
+  // for its machine to be listed.
   $effect(() => {
     // Only a sign-in sets this off. The switch itself already registered when it turned on.
     if (app.accounts.status === "signed-in") untrack(() => void registerOnSignIn());

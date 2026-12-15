@@ -160,7 +160,7 @@
     }
   }
 
-  // Over the seat, Escape closes even when a button that just disabled has dropped focus (COI-4718).
+  // Over the seat, Escape closes even when a button that just disabled has dropped focus.
   function escape(event: KeyboardEvent): void {
     if (docked || event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();

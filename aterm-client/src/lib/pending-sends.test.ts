@@ -41,7 +41,6 @@ describe("pending sends", () => {
     expect(pendingFor("c")).toHaveLength(0);
   });
 
-  // COI-3987
   it("marks sends at a dropped link at once, keeps them through the timeout, and settles a late arrival", () => {
     const earlier = Date.now() - 5 * 60_000;
     notePending("drop", "before the drop", earlier);
@@ -111,7 +110,7 @@ describe("pending sends", () => {
     expect(pendingFor("i")).toHaveLength(0);
   });
 
-  // COI-3964: the shape a real claude transcript holds for a picture sent with no words.
+  // the shape a real claude transcript holds for a picture sent with no words.
   it("settles a send of only a picture on claude's marker and attached path", () => {
     const path = "/tmp/aterm-1/images/seat-1/cc8ace906ec2d558c4068e1b.png";
     notePending("claude-only", "", Date.now(), 1, [path]);
@@ -128,7 +127,7 @@ describe("pending sends", () => {
     expect(settlePending("claude-bent", [prompt("p2", `[Image #2][Attached image: ${path}] what is this`)], true)).toBe(1);
   });
 
-  // COI-4149: Claude Code records a "!" line as its command inside shell-mode tags.
+  // Claude Code records a "!" line as its command inside shell-mode tags.
   it("settles a ! line on the command claude records inside its shell-mode tags", () => {
     notePending("bang", "! gcloud projects list", Date.now());
     expect(settlePending("bang", [prompt("p0", "gcloud projects list")], true)).toBe(0);
@@ -167,7 +166,7 @@ describe("pending sends", () => {
   });
 });
 
-// COI-3909: Claude Code keeps a multi-line send between pasted_content tags. This is the
+// Claude Code keeps a multi-line send between pasted_content tags. This is the
 // shape a real claude transcript holds, as the daemon trims it onto the wire.
 describe("a multi-line send the harness took as a paste", () => {
   beforeEach(() => vi.useFakeTimers());

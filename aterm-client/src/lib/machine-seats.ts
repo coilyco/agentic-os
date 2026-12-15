@@ -1,4 +1,4 @@
-// The seats on machines this page is not attached to (COI-4933). The attached machine's
+// The seats on machines this page is not attached to. The attached machine's
 // seats are the live list, so it never appears here.
 import { ageText } from "./age";
 import { daemonOf, daemonsOf, type DaemonRoutes, type MachineRow } from "./machine-rows";

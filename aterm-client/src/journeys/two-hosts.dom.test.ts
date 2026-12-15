@@ -1,4 +1,4 @@
-// COI-4112: every row in the host list shows its own host's count, whichever host is
+// every row in the host list shows its own host's count, whichever host is
 // selected, and a seat that starts on a host nobody is looking at bumps its row.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, screen, startBed, until, type Bed } from "./bed.ts";

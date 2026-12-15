@@ -1,4 +1,4 @@
-// What this device saw of its own connections, kept until a daemon takes it (COI-3990).
+// What this device saw of its own connections, kept until a daemon takes it.
 // Client Sentry stays crashes-only, so this goes to the daemon log on the next welcome.
 // See .agents/skills/tooling-aterm-client/references/conn-log.md.
 

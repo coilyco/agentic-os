@@ -1,9 +1,9 @@
-// Notes a seat left for the person (COI-5213): the daemon's `notes` frame, decoded, and the
-// words that say who left one. The frames: .agents/skills/tooling-aterm-client/references/notes.md
+// Notes a seat left for the person (COI-5213): the `notes` frame, decoded.
+// Frames: .agents/skills/tooling-aterm-client/references/notes.md
 import type { Note } from "./protocol";
 import type { Role } from "./roster";
 
-/** The daemon's whole set, newest first. A row with no id or no text is not a note, and a time that does not parse reads as 0. */
+/** The whole set, newest first. A row with no id or text is dropped. */
 export function decodeNotes(raw: unknown): Note[] {
   if (!Array.isArray(raw)) return [];
   const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -18,7 +18,7 @@ export function decodeNotes(raw: unknown): Note[] {
   return notes.sort((first, second) => second.at - first.at);
 }
 
-/** "Imp-Dragonfly, Frontend Engineer": the seat's name, then its role as the roster names it. */
+/** "Imp-Dragonfly, Frontend Engineer": the seat's name, then its role's display name. */
 export function noteWho(note: Note, roles: readonly Role[]): string {
   const role = roles.find((each) => each.slug === note.role)?.displayName ?? note.role;
   const who = note.identity || note.session || "A seat";

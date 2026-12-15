@@ -51,7 +51,7 @@ type accessPolicy struct {
 	admit  func(*http.Request) error
 	origin func(*http.Request, *url.URL) bool
 	// remote counts every peer as a remote device, whatever its source address, since a
-	// local process dialing the node's tailnet address would skip the passkey (COI-3498).
+	// local process dialing the node's tailnet address would skip the passkey.
 	remote bool
 	// device names the admitted peer for a close line, and may be nil.
 	device func(*http.Request) string
@@ -83,7 +83,7 @@ func (d *daemon) handler(policy accessPolicy) http.Handler {
 			d.refuse(w, r, policy, layerOf(err), err.Error())
 			return
 		}
-		// A sandboxed page has an opaque origin, and nothing it sends is a client (COI-3759).
+		// A sandboxed page has an opaque origin, and nothing it sends is a client.
 		if r.Header.Get("Origin") == "null" {
 			d.refuse(w, r, policy, "origin", "an opaque origin may not reach the daemon")
 			return

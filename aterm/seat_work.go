@@ -71,7 +71,7 @@ func checkouts(root string) []string {
 }
 
 // shadowProjects is the projects directory of the aos session shadow dir sits in, or ""
-// when dir is in none. Its checkouts belong to that one seat (COI-3784).
+// when dir is in none. Its checkouts belong to that one seat.
 func shadowProjects(dir string) string {
 	slashed := filepath.ToSlash(dir)
 	index := strings.LastIndex(slashed, nativeShadowMarker)
@@ -115,7 +115,7 @@ func unpushedWork(dir string) string {
 }
 
 // checkoutWork is changed files plus current-branch commits no remote has and that have
-// not landed. A shadow shares its other branches with every seat (COI-3918).
+// not landed. A shadow shares its other branches with every seat.
 func checkoutWork(ctx context.Context, repo string) string {
 	commits := gitCount(ctx, repo, "rev-list", "--count", "HEAD", "--not", "--remotes")
 	if commits > 0 && landed(ctx, repo) {

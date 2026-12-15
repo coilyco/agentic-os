@@ -5,7 +5,7 @@
   import { openExternal } from "../lib/open-external";
   import { canShare, isLocalAddress, sharePage } from "../lib/page-open";
 
-  // The page reader's More menu (COI-4965). Nothing to offer, no button.
+  // The page reader's More menu. Nothing to offer, no button.
   let { address, title, reload, onfail }: {
     address: string | null;
     title: string;

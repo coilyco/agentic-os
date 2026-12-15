@@ -30,7 +30,7 @@ CONVERSATION = "f1f1f1f1-0000-4000-8000-000000000001"
 REPLY = "Fixture reply: the build is green.\n\nThe second paragraph is here so the pinned reply has more than its first line to open.\n\n- one\n- two\n- three"
 WIDE_SEAT, WIDE_COLS = "fixture-wide", 160
 RULER = "0123456789" * 15
-# A full-screen program with the mouse on, as vim runs (COI-3596). A row per PTY row,
+# A full-screen program with the mouse on, as vim runs. A row per PTY row,
 # and prints the bytes of the last wheel it was sent on row 1.
 ALT = (
     r"""stty -echo -icanon min 0 time 5; printf '\033[?1049h\033[?1000h\033[?1006h'; w=none; last=; """
@@ -56,7 +56,7 @@ def flip(period: int) -> str:
     return f'while :; do aterm ask --header Fixture "Flip {period}" one two & asker=$!; sleep {period}; kill $asker 2>/dev/null; wait $asker 2>/dev/null; sleep {period}; done'
 
 
-# Three togglers at unrelated periods, so the roster reorders on its own (COI-3314).
+# Three togglers at unrelated periods, so the roster reorders on its own.
 SEATS = {
     "fixture-cards": Fixture("Cards", 'while :; do aterm ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'),
     "fixture-quiet": Fixture("Quiet", 'n=0; while :; do n=$((n+1)); echo "fixture heartbeat $n"; sleep 5; done'),

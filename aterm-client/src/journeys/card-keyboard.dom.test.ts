@@ -1,4 +1,4 @@
-// COI-4955: on a phone a keyboard shrinks the box. A card up over the terminal must not
+// on a phone a keyboard shrinks the box. A card up over the terminal must not
 // pass that on to the PTY, since the harness redraws its menu into too few rows.
 import { afterEach, expect, it, vi } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";

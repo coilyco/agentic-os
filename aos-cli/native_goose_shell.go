@@ -10,7 +10,7 @@ import (
 const gooseShellEnv = "GOOSE_SHELL"
 
 // applyNativeGooseShell runs goose's shell calls through the redacting launcher from
-// the first home that has one. An operator's own shell stays (COI-4860).
+// the first home that has one. An operator's own shell stays.
 func applyNativeGooseShell(harness string, homes ...string) error {
 	if harness != "goose" || os.Getenv(gooseShellEnv) != "" {
 		return nil

@@ -1,4 +1,4 @@
-// COI-5136: a page link opened signed out starts the passkey prompt itself, and a prompt
+// a page link opened signed out starts the passkey prompt itself, and a prompt
 // the person closes leaves the card with its error and its button, not a second prompt.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";

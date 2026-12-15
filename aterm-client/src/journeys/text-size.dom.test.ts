@@ -1,4 +1,4 @@
-// COI-3481: a text size control for the terminal. A smaller size fits more columns in a
+// a text size control for the terminal. A smaller size fits more columns in a
 // phone, and the choice is the device's. jsdom has no terminal width or font, so the
 // columns asked for, the 44px targets and the cards and banners the control steps aside
 // for are dropped. The choice is read from the control and from storage.

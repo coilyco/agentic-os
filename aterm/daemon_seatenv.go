@@ -6,7 +6,7 @@ import (
 )
 
 // seatEnvNamesEnv lists the variables a seat takes from the daemon when its launcher's
-// environment lacks them, such as a credential only the host holds (COI-4631).
+// environment lacks them, such as a credential only the host holds.
 const seatEnvNamesEnv = "ATERM_SEAT_ENV"
 
 // withSeatEnv fills the daemon's configured seat variables into a seat's environment.
@@ -30,7 +30,7 @@ func (d *daemon) withSeatEnv(environ []string) []string {
 }
 
 // withHostSessionsDir replaces the launcher's sessions dir with the daemon's, when it has
-// one. Placement is the host's, and a seat's own copy outlives a change to it (COI-4823).
+// one. Placement is the host's, and a seat's own copy outlives a change to it.
 func withHostSessionsDir(environ []string) []string {
 	host := os.Getenv(nativeSessionsDirEnv)
 	if host == "" {

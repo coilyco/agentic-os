@@ -11,7 +11,7 @@ import (
 )
 
 // The macOS per-user temp root put a Codex control socket past SUN_LEN, so new
-// shadows use a short real directory in the shared temp parent (COI-2128).
+// shadows use a short real directory in the shared temp parent.
 const (
 	nativeSharedTempRoot = "/private/tmp"
 	// Codex fixes this tail under CODEX_HOME, so only the root is ours to shorten.

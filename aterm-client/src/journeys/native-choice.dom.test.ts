@@ -95,7 +95,7 @@ it("marks an answered question on its tab", async () => {
   expect(within(card()!).getByRole("button", { name: "Routes" })).toBeTruthy();
 });
 
-// COI-4419: the card prints "Esc to cancel", and one press from the pane has to keep it.
+// the card prints "Esc to cancel", and one press from the pane has to keep it.
 const escape = (on: Element) => fireEvent.keyDown(on, { key: "Escape" });
 
 it("cancels with one Escape from the composer, and keeps the draft", async () => {

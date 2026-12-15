@@ -1,4 +1,4 @@
-// COI-3323 item 10, COI-3518: a launch returns to the last host, on its overview.
+// a launch returns to the last host, on its overview.
 import { afterEach, expect, it } from "vitest";
 import { screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 

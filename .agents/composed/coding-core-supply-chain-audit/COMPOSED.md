@@ -38,7 +38,7 @@ Skip this skill for:
 
 ## Audit checklist
 
-The full multi-step checklist (org reality, maintainer signals, repo health, code review, downstream adoption, supply-chain risk patterns, build-script red flags, hijack patterns) lives in [`references/audit-checklist.md`](references/audit-checklist.md), with deeper-detail companions in [`references/maintainer-signals.md`](references/maintainer-signals.md), [`references/build-script-redflags.md`](references/build-script-redflags.md), and [`references/hijack-patterns.md`](references/hijack-patterns.md).
+The full multi-step checklist (org reality, maintainer signals, repo health, code review, downstream adoption, supply-chain risk patterns) lives in [`references/audit-checklist.md`](references/audit-checklist.md), with deeper-detail companions in [`references/maintainer-signals.md`](references/maintainer-signals.md) beside it.
 
 ## More
 

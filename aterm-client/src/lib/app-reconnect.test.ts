@@ -62,7 +62,7 @@ describe("the daemon restarts under an open window", () => {
     const { app, host, daemon, QUIET_REDIAL_MS } = await attached();
     const connection = app.connection;
     daemon.drop();
-    // A routine restart is back inside the quiet window, so nothing shows yet (COI-4029).
+    // A routine restart is back inside the quiet window, so nothing shows yet.
     expect(app.link.state).toBe("live");
     vi.advanceTimersByTime(QUIET_REDIAL_MS);
     expect(app.link).toMatchObject({ state: "reconnecting" });

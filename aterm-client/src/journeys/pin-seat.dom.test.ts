@@ -1,4 +1,4 @@
-// COI-3346: anyone can pin a seat. Pinned seats lead the list, the pin outlives a reload,
+// anyone can pin a seat. Pinned seats lead the list, the pin outlives a reload,
 // and a role the roster marks pinned by default starts that way until a person unpins it.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed, type Seat } from "./bed.ts";
@@ -7,7 +7,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const first = () => bed.listed()[0];
-// A row is only the way into a seat, so a pin is set from inside it (COI-4050).
+// A row is only the way into a seat, so a pin is set from inside it.
 const pinIn = async (seat: Seat) => {
   await bed.switchSeat(seat);
   const panel = await bed.seatMenu();

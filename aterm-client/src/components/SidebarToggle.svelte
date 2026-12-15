@@ -1,7 +1,7 @@
 <script lang="ts">
   import { SIDEBAR_BUTTON, seatSidebar } from "../lib/seat-sidebar.svelte";
 
-  // The one way into a seat's settings and side panel, at the seat view's top right on every width (COI-4088).
+  // The one way into a seat's settings and side panel, at the seat view's top right on every width.
   const label = $derived(`${seatSidebar.open ? "Close" : "Open"} ${seatSidebar.identity ? `${seatSidebar.identity}'s` : "the seat's"} sidebar`);
 </script>
 

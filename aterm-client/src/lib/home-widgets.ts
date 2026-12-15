@@ -1,4 +1,4 @@
-// The Android home screen's copy of the widgets (COI-4940). TypeScript words each tile,
+// The Android home screen's copy of the widgets. TypeScript words each tile,
 // so the native side only draws. Shapes: tooling-aterm-client/references/widgets.md.
 import { bridge, type Invoke } from "./device-key";
 import { inAndroidApp } from "./open-external";

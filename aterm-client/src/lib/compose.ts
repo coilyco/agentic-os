@@ -1,4 +1,4 @@
-// A composer send as one `compose` frame the daemon types itself (COI-4414). Design:
+// A composer send as one `compose` frame the daemon types itself. Design:
 // references/compose.md in tooling-aterm-client.
 import type { MessageState } from "./protocol";
 

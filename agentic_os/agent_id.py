@@ -15,7 +15,7 @@ import secrets
 from pathlib import Path
 
 # Dictatable alphabet, lowercased: confusable/homophone characters dropped
-# (i l n o, 0 1 2 3). Ground truth + rationale in docs/build-output-is-not-content.md.
+# (i l n o, 0 1 2 3).
 ID_LETTERS = "abcdefghjkmpqrstuvwxyz"
 ID_DIGITS = "456789"
 ID_ALPHABET = ID_LETTERS + ID_DIGITS

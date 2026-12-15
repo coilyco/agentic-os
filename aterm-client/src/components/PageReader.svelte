@@ -11,7 +11,7 @@
   import { openExternal } from "../lib/open-external";
   import { focusComposer } from "../lib/page-ref.svelte";
 
-  // A page this host keeps opens live, answering through window.treehouse (COI-3760). A
+  // A page this host keeps opens live, answering through window.treehouse. A
   // claude.ai page shows the source it was published from, with a link out to the real one.
   const page = $derived(app.pageOpen ? app.artifacts[app.pageOpen] : undefined);
   const row = $derived(page ? pageRows([page], app.sessions)[0] : undefined);
