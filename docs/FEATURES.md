@@ -9,7 +9,7 @@ Major shipped capabilities, not files.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - read a reply aloud, on Android.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) ([signed](aos-cli.md#signed-macos-aterm)) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md).
-- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md), or keeps a home-screen [widget](../.agents/skills/tooling-aterm-client/references/widgets.md).
+- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md), read by role, or keeps a home-screen [widget](../.agents/skills/tooling-aterm-client/references/widgets.md).
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treehouse login` from a phone.
 - [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.

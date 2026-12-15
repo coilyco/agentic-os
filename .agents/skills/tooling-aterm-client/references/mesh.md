@@ -22,6 +22,10 @@ Each host runs its own treehouse daemon, and the daemons link to each other (COI
 * The seat's own daemon applies every close hold: the operator's draft and typing, undelivered messages, and unpushed work unless `--force`. So a stuck seat is `drop`, then `close`.
 * An older daemon on the far end has no such frame and refuses it by name.
 
+## Reading a page's answers (COI-5107)
+
+`read_page_store` reaches a page a linked host keeps, by id or `page@host`. The caller's daemon sends the seat's role, and the daemon keeping the page [judges it](page-store.md#who-reads-the-answers). An older daemon on the far end has no `mesh_page_store`, and the refusal names it.
+
 ## One machine, one host
 
 Two daemons on one machine show as one host holding both their seats (COI-5053). The case it was built for is a server whose own daemon runs beside another in a k3s pod.
@@ -72,7 +76,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * a device tailscale cannot name, or one naming this node
 * a second link from a device whose first still answers a ping
 
-**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey. Claiming to be the director or the operator, it can drop a seat's mail and close it, `--force` included. It can read any seat's visible screen, redacted by shape only, so a secret of another shape, or the tail of one whose start scrolled off, is shown.
+**The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey. Claiming to be the director or the operator, it can drop a seat's mail and close it, `--force` included. It can read any seat's visible screen, redacted by shape only, so a secret of another shape, or the tail of one whose start scrolled off, is shown. Claiming a page's role or `prod-director`, it can read that page's answers.
 
 ## The wire
 
@@ -81,6 +85,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * `mesh_send` delivers, or launches and holds. The reply carries the message state.
 * `mesh_list` answers the host's sessions.
 * `mesh_status` answers one session's redacted status.
+* `mesh_page_store` answers one page's answer store to a role.
 * `mesh_close` and `mesh_drop` end a session or discard its mail, for a director or the operator.
 * `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
 

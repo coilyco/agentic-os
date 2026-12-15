@@ -140,7 +140,7 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	}
 	entry := &artifactEntry{
 		artifactView: artifactView{Origin: originTreehouse, Title: message.Title, Standing: message.Standing, HTML: source, UpdatedAt: pageStamp(time.Now())},
-		Owner:        s.name, Started: s.started,
+		Owner:        s.name, Started: s.started, Role: s.role,
 	}
 	if message.Waiting != nil {
 		entry.Waiting = *message.Waiting
@@ -159,6 +159,7 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 		if !earlier.managedBy(s) {
 			return withReason(reasonArtifactOwned, errors.New("another live seat hosts this page"))
 		}
+		entry.Role = earlier.Role
 	} else {
 		id = mintPageID()
 	}
@@ -345,10 +346,16 @@ func retryAfterFor(err error) int {
 	return 0
 }
 
-// pageStoreGet answers a client's read. Like a terminal read, it needs no unlock.
+// pageStoreGet answers a client's read. Like a terminal read, it needs no unlock, but
+// a seat reads with read_page_store, which judges its role.
 func (d *daemon) pageStoreGet(cl *client, message frame) error {
 	if err := d.requireDurable(); err != nil {
 		return err
+	}
+	if !cl.remote {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session reads a page store with read_page_store"); err != nil {
+			return err
+		}
 	}
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
@@ -443,33 +450,22 @@ func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, ke
 	})
 }
 
-// pageStoreSeat is the seat side: page_store_read and page_store_write over the
-// session token, for the page's managing seat only.
+// pageStoreSeat is the seat side over the session token: page_store_write for the
+// page's managing seat, and page_store_read (daemon_page_read.go).
 func (d *daemon) pageStoreSeat(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
 		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
 	}
+	if message.Type == "page_store_read" {
+		return d.pageStoreRead(cl, s, message)
+	}
 	if err := d.requireDurable(); err != nil {
 		return err
 	}
-	if message.Type == "page_store_write" {
-		rev, err := d.storeWrite(message.PageID, message.Key, message.Value, message.IfRev, bySeat, s)
-		if err != nil {
-			return err
-		}
-		return cl.c.write(frame{Type: "page_stored", ID: message.ID, ArtifactID: message.PageID, Rev: rev})
-	}
-	d.apps.mu.Lock()
-	defer d.apps.mu.Unlock()
-	entry, err := d.hostedLocked(message.PageID)
+	rev, err := d.storeWrite(message.PageID, message.Key, message.Value, message.IfRev, bySeat, s)
 	if err != nil {
 		return err
 	}
-	if !entry.managedBy(s) {
-		return withReason(reasonArtifactOwned, errors.New("another live seat hosts this page"))
-	}
-	store := d.storeLocked(message.PageID)
-	entries, full := store.read(message.SinceRev)
-	return cl.c.write(frame{Type: "page_store", ID: message.ID, ArtifactID: message.PageID, Rev: store.Rev, Entries: entries, Full: full})
+	return cl.c.write(frame{Type: "page_stored", ID: message.ID, ArtifactID: message.PageID, Rev: rev})
 }

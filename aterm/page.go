@@ -62,7 +62,7 @@ func newPageCommand() *cli.Command {
 					&cli.StringFlag{Name: "source", Required: true, Usage: "one .html file, at most 2 MiB"},
 					&cli.StringFlag{Name: "page", Usage: "the id of a hosted page to replace, keeping its store"},
 					&cli.BoolFlag{Name: "waiting", Usage: "mark it as waiting on the owner"},
-					&cli.BoolFlag{Name: "standing", Usage: "keep it and its store after this seat ends"},
+					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					reply, err := hostPage(cmd.String("title"), cmd.String("source"), cmd.String("page"), cmd.Bool("waiting"), cmd.Bool("standing"))
@@ -75,8 +75,8 @@ func newPageCommand() *cli.Command {
 			},
 			{
 				Name:      "store",
-				Usage:     "print a hosted page's answer store as JSON",
-				ArgsUsage: "<page id>",
+				Usage:     "print a hosted page's answer store as JSON, for its role and prod-director",
+				ArgsUsage: "<page id>[@host]",
 				Flags:     []cli.Flag{&cli.Int64Flag{Name: "since", Usage: "only entries changed after this rev"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
@@ -169,8 +169,13 @@ func hostPage(title, source, page string, waiting, standing bool) (frame, error)
 
 // pageStoreCall sends one hosted-page request, to a daemon that advertises page-store.
 func pageStoreCall(request frame) (frame, error) {
-	return seatCall(request, pageStoreFeature, withReason(reasonNotDurable, errors.New("the running treehouse daemon hosts no pages: "+
-		"only a durable host does (treehouse host kind durable), and publish_page sends a page to the shared pages host instead")))
+	features := []string{pageStoreFeature}
+	// A read may belong to a linked host, so a daemon that keeps no page takes it too.
+	if request.Type == "page_store_read" {
+		features = append(features, pageReadFeature)
+	}
+	return seatCall(request, withReason(reasonNotDurable, errors.New("the running treehouse daemon hosts no pages: "+
+		"only a durable host does (treehouse host kind durable), and publish_page sends a page to the shared pages host instead")), features...)
 }
 
 // pageCall sends one page request as the seat the token names.
@@ -183,12 +188,12 @@ func publishedLine(page pageItem) string {
 }
 
 func pageCall(request frame) (frame, error) {
-	return seatCall(request, pagesFeature, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
-		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")))
+	return seatCall(request, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
+		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")), pagesFeature)
 }
 
-// seatCall sends one request as the seat the token names, to a daemon with feature.
-func seatCall(request frame, feature string, missing error) (frame, error) {
+// seatCall sends one request as the token's seat, to a daemon with one of features.
+func seatCall(request frame, missing error, features ...string) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse page speaks for a session treehouse launched, "+
@@ -199,7 +204,7 @@ func seatCall(request frame, feature string, missing error) (frame, error) {
 		return frame{}, withExit(exitMissing, err)
 	}
 	defer c.Close()
-	if !slices.Contains(c.features, feature) {
+	if !slices.ContainsFunc(features, func(f string) bool { return slices.Contains(c.features, f) }) {
 		return frame{}, missing
 	}
 	request.Token = token
