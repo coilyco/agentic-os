@@ -90,3 +90,21 @@ describe("passkeys on an account", () => {
     expect(client.origin).toBe("https://accounts.example");
   });
 });
+
+describe("page dismissals on an account", () => {
+  const away = { pageId: "pg_1", at: 1_800_000_000_000, dismissed: true };
+
+  it("reads the set with a GET, and merges some with a POST that returns the whole set", async () => {
+    const { client, sent } = await signedIn([200, { dismissals: [away] }], [200, { dismissals: [away, { ...away, pageId: "pg_2" }] }]);
+    expect(await client.pageDismissals()).toEqual([away]);
+    expect(await client.pageDismissals([{ ...away, pageId: "pg_2" }])).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ method: "GET", path: "/v1/page-dismissals", auth: "Bearer tok" });
+    expect(sent[1]).toMatchObject({ method: "POST", path: "/v1/page-dismissals", auth: "Bearer tok" });
+    expect(sent[1]!.body).toEqual({ decisions: [{ ...away, pageId: "pg_2" }] });
+  });
+
+  it("surfaces a 404 as a refusal the caller can read", async () => {
+    const { client } = await signedIn([404, { error: "not_found", message: "no" }]);
+    await expect(client.pageDismissals()).rejects.toMatchObject({ status: 404 });
+  });
+});
