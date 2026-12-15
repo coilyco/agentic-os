@@ -6,17 +6,26 @@ use tauri::{
   plugin::{Builder, TauriPlugin},
 };
 
-mod commands;
+// The pure halves of the Mac code also build under test, so Linux can check them.
 #[cfg(target_os = "macos")]
+mod chip;
+mod commands;
+#[cfg(any(target_os = "macos", all(test, unix)))]
 mod core;
 #[cfg(desktop)]
 mod desktop;
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod enclave;
 mod error;
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod files;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(mobile)]
 mod mobile;
 mod models;
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod session;
 #[cfg(windows)]
 mod windows;
 
