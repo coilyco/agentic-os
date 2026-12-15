@@ -30,7 +30,9 @@ const (
 	maxArtifactBytes     = maxViewBytes
 	maxArtifactsPerSeat  = 16
 	maxStandingArtifacts = 16
-	maxArtifactTitle     = 200
+	// maxEndedPages bounds the non-standing hosted pages kept after their seats ended.
+	maxEndedPages    = 32
+	maxArtifactTitle = 200
 )
 
 // artifactURL is the one address shape accepted, with the id captured.
@@ -59,6 +61,9 @@ type artifactEntry struct {
 	artifactView
 	Owner   string    `json:"owner"`
 	Started time.Time `json:"started"`
+	// Role is who first hosted the page. A replacement keeps it, so taking a page
+	// over never widens who reads its answers. See the page-store reference.
+	Role string `json:"role,omitempty"`
 }
 
 // pageStamp writes a page time as clients read it.
@@ -76,10 +81,22 @@ func (e *artifactEntry) ownedBy(s *ptySession) bool {
 	return e.Owner == s.name && e.Started.Equal(s.started)
 }
 
+// hosted says this daemon keeps the page and its answer store.
+func (e *artifactEntry) hosted() bool { return e.Origin == originTreehouse }
+
+// outlivesSeat says the entry stays when the seat that posted it ends.
+func (e *artifactEntry) outlivesSeat() bool { return e.Standing || e.hosted() }
+
 // managedBy says whether seat s may change the entry: its owner, or any seat once
-// a standing page's owner has ended.
+// the owner of a page that outlives it has ended. Reading answers is narrower.
 func (e *artifactEntry) managedBy(s *ptySession) bool {
-	return e.ownedBy(s) || (e.SeatEnded && e.Standing)
+	return e.ownedBy(s) || (e.SeatEnded && e.outlivesSeat())
+}
+
+// answersReadableBy is who reads a hosted page's store: the role that first hosted
+// it, and the director. A page of no known role is the director's alone.
+func (e *artifactEntry) answersReadableBy(role string) bool {
+	return role == directorRole || (e.Role != "" && role == e.Role)
 }
 
 // artifactRoots are where a seat may register a source file from. claude-<uid> is
@@ -311,8 +328,8 @@ func (d *daemon) dropArtifactLocked(entry *artifactEntry) {
 	d.apps.emit(frame{Type: "artifact_closed", Session: entry.Owner, ArtifactID: entry.ID})
 }
 
-// endArtifacts runs when a seat ends. A standing page stays and says its seat is
-// gone, and any other page closes with the seat.
+// endArtifacts runs when a seat ends. A standing or hosted page stays and says its
+// seat is gone, so its answers stay readable, and any other page closes with it.
 func (d *daemon) endArtifacts(s *ptySession) {
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
@@ -321,7 +338,7 @@ func (d *daemon) endArtifacts(s *ptySession) {
 		if !entry.ownedBy(s) {
 			continue
 		}
-		if !entry.Standing {
+		if !entry.outlivesSeat() {
 			d.dropArtifactLocked(entry)
 			continue
 		}
@@ -329,6 +346,53 @@ func (d *daemon) endArtifacts(s *ptySession) {
 		d.persistArtifact(entry)
 		d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: entry.ID, SeatEnded: &ended, EndedAt: entry.EndedAt})
 	}
+	d.trimEndedPagesLocked()
+}
+
+// trimEndedPagesLocked drops kept non-standing pages past maxEndedPages, those with
+// no answers first, then the longest ended. Caller holds apps.mu.
+func (d *daemon) trimEndedPagesLocked() {
+	var kept []*artifactEntry
+	for _, entry := range d.apps.artifacts {
+		if entry.hosted() && entry.SeatEnded && !entry.Standing {
+			kept = append(kept, entry)
+		}
+	}
+	if len(kept) <= maxEndedPages {
+		return
+	}
+	slices.SortFunc(kept, func(a, b *artifactEntry) int {
+		if answered := a.StoreRev > 0; answered != (b.StoreRev > 0) {
+			if answered {
+				return 1
+			}
+			return -1
+		}
+		return endedTime(a).Compare(endedTime(b))
+	})
+	for _, entry := range kept[:len(kept)-maxEndedPages] {
+		d.logf("dropped page %s of %s and its store, past %d ended pages", entry.ID, entry.Owner, maxEndedPages)
+		d.dropArtifactLocked(entry)
+	}
+}
+
+// endedTime parses EndedAt, since RFC3339Nano strings do not sort by time.
+func endedTime(e *artifactEntry) time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, e.EndedAt)
+	return t
+}
+
+// ledgerRoles is each recorded seat name's role. A name is built from its role, so
+// any record of the name says the same.
+func (d *daemon) ledgerRoles() map[string]string {
+	roles := map[string]string{}
+	if d.ledgerDir == "" {
+		return roles
+	}
+	for _, record := range readLedger(d.ledgerDir) {
+		roles[record.Name] = record.Role
+	}
+	return roles
 }
 
 func mapValues[K comparable, V any](m map[K]V) func(func(V) bool) {
@@ -383,12 +447,13 @@ func (d *daemon) forgetArtifact(id string) {
 }
 
 // restoreArtifacts loads what an earlier daemon kept: adopted seats' pages as posted,
-// standing pages of gone seats as ended, and any other page dropped.
+// standing and hosted pages of gone seats as ended, and any other page dropped.
 func (d *daemon) restoreArtifacts() {
 	if d.artifactDir == "" {
 		return
 	}
 	files, _ := filepath.Glob(filepath.Join(d.artifactDir, "*.json"))
+	roles := d.ledgerRoles()
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
 	for _, file := range files {
@@ -414,20 +479,26 @@ func (d *daemon) restoreArtifacts() {
 		switch {
 		case owned:
 			entry.SeatEnded, entry.EndedAt = false, ""
-		case entry.Standing:
+		case entry.outlivesSeat():
 			entry.SeatEnded = true
 			if entry.EndedAt == "" {
 				entry.EndedAt, stamped = pageStamp(time.Now()), true
 			}
 		default:
 			_ = os.Remove(file)
-			if hosted {
-				d.dropStoreLocked(entry.ID)
-			}
 			continue
 		}
 		if hosted {
 			entry.StoreRev = d.storeLocked(entry.ID).Rev
+			// A page an older daemon kept names no role.
+			if entry.Role == "" {
+				if live != nil {
+					entry.Role = live.role
+				} else {
+					entry.Role = roles[entry.Owner]
+				}
+				stamped = stamped || entry.Role != ""
+			}
 		}
 		if d.apps.artifacts == nil {
 			d.apps.artifacts = map[string]*artifactEntry{}
@@ -437,4 +508,5 @@ func (d *daemon) restoreArtifacts() {
 			d.persistArtifact(&entry)
 		}
 	}
+	d.trimEndedPagesLocked()
 }

@@ -23,9 +23,9 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 ## When the seat ends
 
 * `session` is the posting seat's name and stays so as provenance. Pool names recur, so a client must not read it as a live seat once `seat_ended` is true.
-* A page that is not `standing` gets `artifact_closed`. A standing page gets `artifact_update {seat_ended: true}`, no close, and keeps its waiting state.
-* **Ownership.** Only the seat instance that posted a page, named by its name and start time, changes or focuses it. Once a standing page's owner has ended, any seat may change or remove it, and a later add of the same address takes it over as a whole `artifact` with the new seat's name.
-* **A restart keeps standing pages.** Pages are written to `artifacts/` beside the ledger (`~/.local/state/aterm/artifacts`, 0700 directory, 0600 files). After a restart a page whose seat was adopted comes back as posted, a standing page whose seat is gone comes back with `seat_ended`, and any other page is dropped. A file the daemon did not write is left alone.
+* A claude.ai page that is not `standing` gets `artifact_closed`. A standing page, and every [hosted page](page-store.md), gets `artifact_update {seat_ended: true}`, no close, and keeps its waiting state.
+* **Ownership.** Only the seat instance that posted a page, named by its name and start time, changes or focuses it. Once the owner of a standing or hosted page has ended, any seat may change or remove it, and a later add of the same address takes it over as a whole `artifact` with the new seat's name.
+* **A restart keeps standing and hosted pages.** Pages are written to `artifacts/` beside the ledger (`~/.local/state/aterm/artifacts`, 0700 directory, 0600 files). After a restart a page whose seat was adopted comes back as posted, a standing or hosted page whose seat is gone comes back with `seat_ended`, and any other page is dropped. A file the daemon did not write is left alone.
 
 **The source and the path are never logged.** The daemon logs the seat and how many clients took the page.
 

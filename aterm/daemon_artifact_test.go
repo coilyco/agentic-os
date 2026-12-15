@@ -40,13 +40,18 @@ func newArtifactRig(t *testing.T) *artifactRig {
 // root in its launch, its only roots are that directory and claude's scratchpad.
 func (r *artifactRig) seat(name string) (*ptySession, string) {
 	r.t.Helper()
+	return r.seatAs(name, "scientist")
+}
+
+func (r *artifactRig) seatAs(name, role string) (*ptySession, string) {
+	r.t.Helper()
 	cwd, err := os.MkdirTemp("/tmp", "aterm-art-")
 	if err != nil {
 		r.t.Fatal(err)
 	}
 	r.t.Cleanup(func() { _ = os.RemoveAll(cwd) })
 	s, err := startPTYSession(r.d, name, frame{
-		Role: "scientist", Identity: name, Seat: "codex",
+		Role: role, Identity: name, Seat: "codex",
 		Argv: []string{"/bin/sh", "-c", "cat"}, Env: []string{"PATH=" + os.Getenv("PATH")}, Cwd: cwd,
 	})
 	if err != nil {
