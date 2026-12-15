@@ -129,6 +129,12 @@ unselected = [
     # base-role selector would hand every engineer in the fleet doctrine about
     # surfaces their deployment may not have. See coilyco/sirens-echo#964.
     "tooling-browser-routing",
+    # Selected by coilyco-gaming/sirens-echo agent/compose/roles.kdl, which the
+    # catalogue checks here cannot see. Pruning one fails its compose. COI-5238.
+    "tooling-code-review",
+    "tooling-devrel-*",
+    "tooling-sysadmin-*",
+    "writing-system-improvement-vocab",
 ]
 
 [tool.agentic-os.repo-pointer-skills]
