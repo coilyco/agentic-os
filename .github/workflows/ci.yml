@@ -87,3 +87,25 @@ jobs:
           name: tested-tree
           path: tested-tree
           retention-days: 14
+
+  composed-consumers:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./actions/setup-ci
+        with:
+          tools: just uv
+      - id: token
+        uses: ./actions/app-token
+        with:
+          app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+          repositories: ""
+          contents: read
+      - env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: just composed-consumers --base "origin/${{ github.base_ref }}"
