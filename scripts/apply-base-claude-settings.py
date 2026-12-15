@@ -128,10 +128,14 @@ LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
 SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
 # Browser lockout counter (COI-1007). tooling-aterm-client references/browser-lockouts.md
 BROWSER_LOCKOUT_SCRIPT = Path(__file__).resolve().parent / "seat_browser_lockout.py"
+# Rule-claim Stop guard (COI-5144). tooling-aosguard references/rule-claim-guard.md
+RULE_CLAIM_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_rule_claim_guard.py"
 
 
-def merge_guard_hook(settings: dict, event: str, script: Path, matcher: str = "Bash") -> bool:
-    """Register a guard once under an event, repointing a copy wired from another path."""
+def merge_guard_hook(settings: dict, event: str, script: Path, matcher: str | None = "Bash") -> bool:
+    """Register a guard once under an event, repointing a copy wired from another path.
+
+    A matcherless event such as Stop takes `matcher=None`, which leaves the key out."""
     command = str(script)
     hooks = settings.get("hooks")
     if not isinstance(hooks, dict):
@@ -149,7 +153,8 @@ def merge_guard_hook(settings: dict, event: str, script: Path, matcher: str = "B
             hook["command"] = command
             settings["hooks"] = {**hooks, event: groups}
             return True
-    groups.append({"matcher": matcher, "hooks": [{"type": "command", "command": command}]})
+    entry = {"hooks": [{"type": "command", "command": command}]}
+    groups.append({"matcher": matcher, **entry} if matcher else entry)
     settings["hooks"] = {**hooks, event: groups}
     return True
 
@@ -193,6 +198,10 @@ def write_shell_launcher() -> None:
 
 def merge_browser_lockout_hook(settings: dict) -> bool:
     return merge_guard_hook(settings, "PostToolUseFailure", BROWSER_LOCKOUT_SCRIPT, "mcp__playwright.*")
+
+
+def merge_rule_claim_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "Stop", RULE_CLAIM_GUARD_SCRIPT, None)
 
 
 def parse_ops_areas(help_text: str) -> list[str]:
@@ -325,6 +334,8 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
     changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
     if merge_browser_lockout_hook(settings):
         changed.append("hooks.PostToolUseFailure")
+    if merge_rule_claim_hook(settings):
+        changed.append("hooks.Stop")
     if merge_shell_prefix(settings):
         changed.append(f"env.{SHELL_PREFIX_KEY}")
     return changed

@@ -37,6 +37,9 @@ Setup, after `brew install --cask karabiner-elements`:
   finds its profile held, and the report over that count.
 - `seat_secret_guard.py` - Bash hook on both events keeping secret environment
   values out of a transcript.
+- `seat_rule_claim_guard.py` - Stop hook blocking once on a stated rule that cites no
+  commit, pull request or repo path, and `rule_claim_audit.py` (`just rule-claims`) listing
+  those claims from a host's transcripts. Both read `rule_claims.py`.
 - `seat_login_guard.py` - PreToolUse Bash hook refusing a seat's `claude` launch
   with a cleared environment or another `HOME`, which starts a login on the host.
 

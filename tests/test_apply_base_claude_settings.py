@@ -39,6 +39,7 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "hooks.PreToolUse",
         "hooks.PostToolUse",
         "hooks.PostToolUseFailure",
+        "hooks.Stop",
         "env.CLAUDE_CODE_SHELL_PREFIX",
     }
     assert MODULE.merge_base_settings(settings) == []
@@ -311,6 +312,30 @@ def test_the_secret_guard_is_wired_on_both_events_once() -> None:
         [group] = settings["hooks"][event]
         assert group["matcher"] == "Bash"
         assert Path(group["hooks"][0]["command"]).is_file()
+
+
+def test_the_rule_claim_guard_is_wired_once_on_stop_without_a_matcher() -> None:
+    other = {"hooks": [{"type": "command", "command": "/x/other-stop.sh"}]}
+    settings = {"hooks": {"Stop": [other]}}
+
+    assert MODULE.merge_rule_claim_hook(settings) is True
+    assert MODULE.merge_rule_claim_hook(settings) is False
+
+    assert settings["hooks"]["Stop"][0] == other
+    [wired] = settings["hooks"]["Stop"][1:]
+    assert "matcher" not in wired
+    assert wired["hooks"] == [{"type": "command", "command": str(MODULE.RULE_CLAIM_GUARD_SCRIPT)}]
+    assert Path(MODULE.RULE_CLAIM_GUARD_SCRIPT).is_file()
+
+
+def test_a_rule_claim_guard_wired_from_another_checkout_is_repointed() -> None:
+    old = "/old/checkout/scripts/seat_rule_claim_guard.py"
+    settings = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": old}]}]}}
+
+    assert MODULE.merge_rule_claim_hook(settings) is True
+    assert [h["command"] for g in settings["hooks"]["Stop"] for h in g["hooks"]] == [
+        str(MODULE.RULE_CLAIM_GUARD_SCRIPT)
+    ]
 
 
 def test_the_lockout_counter_is_wired_once_on_playwright_failures() -> None:
