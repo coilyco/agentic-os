@@ -554,9 +554,18 @@ class Journey:
             adb("shell", "input", "keyevent", "3")
             self.home_shows("2 of 7", 20)
 
-    def widget_refreshes_with_app_closed(self) -> None:
+    def show_widget(self) -> None:
+        """Go home and to the page holding the widget. Home on the home screen goes to page one."""
         adb("shell", "input", "keyevent", "3")
-        time.sleep(2)
+        for _ in range(4):
+            time.sleep(2)
+            if 'text="CI pull requests"' in self.ui_xml():
+                return
+            adb("shell", "input", "swipe", "900", "1100", "150", "1100", "250")
+        raise Fail("no home screen page shows the widget, ui.xml has the last one")
+
+    def widget_refreshes_with_app_closed(self) -> None:
+        self.show_widget()
         # Kills the background process and keeps its jobs, which force-stop would not.
         adb("shell", "am", "kill", APP)
         time.sleep(2)
@@ -578,7 +587,7 @@ class Journey:
 
     def widget_says_when_it_cannot_refresh(self) -> None:
         """The daemon is gone by now: the old number stays up and says it is old."""
-        adb("shell", "input", "keyevent", "3")
+        self.show_widget()
         if not self.tap_node(lambda n: n.get("text") == "Refresh", 10):
             raise Fail("no Refresh on the home widget, ui.xml has what there was")
         deadline = time.monotonic() + 60
