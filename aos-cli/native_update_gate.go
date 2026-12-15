@@ -21,8 +21,7 @@ const (
 	// waiting out the day, so a network blip costs minutes and not a release.
 	nativeUpdateRetryInterval = 15 * time.Minute
 	nativeUpdateCheckTimeout  = 60 * time.Second
-	// Outlasts a prompt plus a brew upgrade, which the two minute startup wait
-	// would not.
+	// Outlasts a brew upgrade, which the two minute startup wait would not.
 	nativeUpdateLockWait = 10 * time.Minute
 	// The recovery path rather than a convenience: the gate ships inside the
 	// binary it gates. teable:coilyco-bridge/infrastructure#7054
@@ -73,20 +72,33 @@ func defaultNativeUpdateGate() nativeUpdateGate {
 	}
 }
 
-// gateNativeUpdateOnce holds a lock across the due check and the prompt, so the
-// second of two simultaneous launches finds the first's marker. Not startup.lock.
-func gateNativeUpdateOnce(ctx context.Context, runtime nativeRuntime, gate nativeUpdateGate) error {
+// The lock covers the check and the upgrade, never the question: a prompt nobody
+// answers must not queue every other launch on the host (COI-5036).
+func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpdateGate) error {
 	if err := os.MkdirAll(runtime.StateRoot, 0o700); err != nil {
 		return fmt.Errorf("create native state root: %w", err)
 	}
-	return withNativeLock(runtime, "update-gate", nativeUpdateLockWait, func() error {
-		return gateNativeUpdate(ctx, runtime, gate)
-	})
+	var updates []nativeUpdate
+	if err := withNativeUpdateLock(runtime, func() error {
+		updates = checkNativeUpdate(ctx, runtime, gate)
+		return nil
+	}); err != nil {
+		return err
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return answerNativeUpdate(ctx, runtime, gate, updates)
 }
 
-// A failed check means we do not know an update exists, and a refusal means we
-// do, which is why one fails open and the other does not.
-func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpdateGate) error {
+// withNativeUpdateLock is not startup.lock: this one outlasts a brew upgrade.
+func withNativeUpdateLock(runtime nativeRuntime, action func() error) error {
+	return withNativeLock(runtime, "update-gate", nativeUpdateLockWait, action)
+}
+
+// checkNativeUpdate writes the marker before anyone is asked, so a simultaneous
+// launch finds it. A failed check returns nothing: unknown fails open.
+func checkNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpdateGate) []nativeUpdate {
 	state, due := nativeUpdateDue(runtime)
 	if !due {
 		runtime.Progress.Skip("update check", "last check %s ago, interval %s",
@@ -115,6 +127,13 @@ func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpd
 		return nil
 	}
 	step.Done("%d update(s) available", len(updates))
+	return updates
+}
+
+// A known update refuses or asks, unlike a failed check.
+func answerNativeUpdate(
+	ctx context.Context, runtime nativeRuntime, gate nativeUpdateGate, updates []nativeUpdate,
+) error {
 	message := nativeUpdateBlockMessage(updates)
 	if os.Getenv(nativeSkipUpdateGateEnv) != "" {
 		// The bypass skips the block, never the check. A bypass that hid the
@@ -124,7 +143,7 @@ func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpd
 		return nil
 	}
 	if gate.Headless {
-		// Asking would hang the seat and every launch behind the lock (COI-4816).
+		// Asking would hang the seat (COI-4816).
 		fmt.Fprintf(runtime.Stderr, "%s\naos: warning: headless seat, launching on the stale toolchain\n", message)
 		return nil
 	}
@@ -142,7 +161,10 @@ func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpd
 		runtime.Progress.Resume()
 		return nil
 	}
-	if err := gate.Apply(ctx, nativeUpdateFormulae); err != nil {
+	// Locked again, so no launch starts against a half-linked toolchain.
+	if err := withNativeUpdateLock(runtime, func() error {
+		return gate.Apply(ctx, nativeUpdateFormulae)
+	}); err != nil {
 		return fmt.Errorf("apply toolchain update: %w", err)
 	}
 	return fmt.Errorf("toolchain updated, start the session again to run it")
