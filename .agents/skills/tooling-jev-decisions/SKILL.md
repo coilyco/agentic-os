@@ -91,8 +91,8 @@ extra round trip.
 Jev is TypeSafe's hosted API (`api.typesafe.ai`), not a model the fleet
 serves, so it needs no GPU and no homelab host. LiteLLM's `/v1/systemone`
 pass-through forwards to it with the one provider key, and a caller holds only a
-LiteLLM key limited to that route. Agent Proxy serves the same route until its
-last Jev caller moves (COI-4982), and the bundled runner below is one of those.
+LiteLLM key limited to that route. Agent Proxy served the same route until
+COI-4982 retired it.
 
 ## Worked patterns
 

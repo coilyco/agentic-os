@@ -24,7 +24,7 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 **Operator verbs** (aws/ssm, tailscale, kubectl, ...) live in **aosguard**, as `aosguard ops <area> ...` from the full dev-base image - enumerate with `aosguard ops <area> describe`/`--help`, never guess a verb name. Repo dev commands are the justfile's. `coily ops` and `ward ops` are retired spellings, and `aosguard ops forgejo` retired with Forgejo on 2026-11-01.
 
-**Model transport** for chat goes through Agent Proxy until it retires (COI-4982) - Ollama and LiteLLM are backends behind it, so use its OpenAI-compatible surface rather than either directly. Backend-direct chat calls are limited to Agent Proxy implementation, parity testing, or named incident isolation. Jev decisions route through LiteLLM's `/v1/systemone` instead, and a caller not yet moved still uses Agent Proxy's copy.
+**Model transport** for chat goes through LiteLLM, which replaced Agent Proxy (COI-4982) - use its OpenAI-compatible surface with the client's own key from SSM rather than Ollama directly. Backend-direct chat calls are limited to LiteLLM implementation, parity testing, or named incident isolation. Jev decisions route through LiteLLM's `/v1/systemone`.
 
 ## Validation
 
