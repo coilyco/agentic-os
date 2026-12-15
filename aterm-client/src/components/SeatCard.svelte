@@ -18,15 +18,16 @@
 </span>
 
 <style>
-  .card { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 4px; }
+  .card { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; row-gap: 4px; }
+  /* Badges overhang less than the gap, so the name sits right beside the creature. */
   .mark { position: relative; display: inline-flex; }
   .ask-badge {
-    position: absolute; top: -6px; right: -6px; z-index: 2; width: 18px; height: 18px;
+    position: absolute; top: -6px; right: -3px; z-index: 2; width: 18px; height: 18px;
     border-radius: 9px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);
     font: 700 12px/18px var(--font-body); text-align: center;
   }
   .title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 17px; line-height: 1.2; }
   .code { flex: none; font-size: 11px; color: var(--muted); }
   .summary { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 6px; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--text-soft); }
   /* Two lines, then an ellipsis. A long unbroken word wraps before it is cut. */

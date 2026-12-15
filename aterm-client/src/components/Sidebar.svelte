@@ -624,7 +624,7 @@
     width: 18px; height: 18px; border-radius: 9px; background: var(--ground); color: var(--brand); box-shadow: 0 0 0 1px var(--control-line);
   }
   .warn-badge {
-    position: absolute; bottom: -4px; right: -4px; z-index: 2; width: 16px; height: 16px;
+    position: absolute; bottom: -4px; right: -3px; z-index: 2; width: 16px; height: 16px;
     border-radius: 8px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);
     font: 700 11px/16px var(--font-body); text-align: center;
   }
