@@ -17,7 +17,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, selectHost, selectRole, sessionById, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, selectHost, selectRole, sessionById, showHost, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -62,6 +62,12 @@
 
   function openOn(group: SeatGroup, session: Session): void {
     openSeatOn(group.host, session.id);
+    closeMenu();
+  }
+
+  // The one plain way back to the overview, where waiting pages and widgets are (COI-5009).
+  function goHome(): void {
+    showHost();
     closeMenu();
   }
 
@@ -328,6 +334,12 @@
   </button>
 {/snippet}
 
+{#snippet homeButton(labelled: boolean)}
+  <button type="button" class={labelled ? "home" : "icon-button rail-button"} aria-label="Home" aria-current={underOverview ? "page" : undefined} use:tip={labelled ? "" : "Home"} onclick={goHome}>
+    <Icon name="home" />{#if labelled}<span>Home</span>{/if}
+  </button>
+{/snippet}
+
 {#snippet hostsGroup()}
   <h3 id="hosts-label">Hosts</h3>
   <div class="hosts">
@@ -440,6 +452,7 @@
     {#if onScreen || (app.attachedHostId && !overviewShown())}
       <div class="bar" class:on-seat={onScreen}>
         {#if onScreen}
+          {#if app.attachedHostId}{@render homeButton(false)}{/if}
           <button
             type="button"
             class="switcher"
@@ -465,6 +478,8 @@
     <!-- Settings is the page on a phone, so the host menu is not stacked above it. -->
     {#if (!onScreen && !app.settingsOpen && !app.configurationOpen) || menuOpen}
       <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
+        <!-- A host page other than the attached one has no other way back. -->
+        {#if !onScreen && app.attachedHostId && app.selectedHostId !== app.attachedHostId}{@render homeButton(true)}{/if}
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
           {#if app.attachedHostId || others.groups.length}{@render runningGroup(true)}{@render failedGroup()}{/if}
@@ -490,6 +505,7 @@
       {#if !icons}<span class="mark" role="img" aria-label="Treehouse"><img src={canopy()} alt="" width="32" height="32" /></span>{/if}
       <button type="button" class="icon-button shrink" aria-expanded={!icons} aria-label={icons ? "Show the full sidebar" : "Shrink the sidebar to icons"} use:tip={icons ? "Show the full sidebar" : "Shrink the sidebar to icons"} onclick={() => setShrunk(!icons)}><Icon name={icons ? "next" : "prev"} /></button>
     </div>
+    {#if app.attachedHostId}{@render homeButton(!icons)}{/if}
     {#if app.attachedHostId || others.groups.length}
       {@render runningGroup(true)}
       {@render failedGroup()}
@@ -521,6 +537,9 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .mark { display: flex; margin: 2px 10px 4px 3px; }
   .shrink { margin-left: auto; }
+  .home { flex: none; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: 600 14px var(--font-body); text-align: left; }
+  .home:hover { background: var(--hover); }
+  .home[aria-current="page"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--chip-line); }
   h3 { margin: 8px 10px 2px; font-size: 12px; font-weight: 600; color: var(--text-soft); }
   h2 { margin: 8px 10px 2px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
@@ -643,6 +662,7 @@
     .sidebar { width: auto; flex: none; position: relative; z-index: 7; padding: 0; gap: 0; overflow: visible; border-right: none; border-bottom: 1px solid transparent; }
     .bar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 8px 4px 12px; background: var(--ground); }
     .bar.on-seat { min-height: 48px; padding: 2px 8px; }
+    .bar .icon-button { border-color: var(--control-line); }
     .switcher { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font-weight: 600; text-align: left; }
     .switcher[aria-expanded="true"] { border-color: var(--accent, var(--brand)); background: var(--selected); }
     .switcher .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 16px; }
