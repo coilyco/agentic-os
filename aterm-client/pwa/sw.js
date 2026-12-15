@@ -18,6 +18,8 @@ self.addEventListener("install", (event) => {
         if (!response.ok || response.redirected) throw new Error(`${file} did not come back as itself`);
         await cache.put(inScope(file), response);
       }
+      // An older worker would hold every new tab until all close (COI-5226).
+      await self.skipWaiting();
     })(),
   );
 });
