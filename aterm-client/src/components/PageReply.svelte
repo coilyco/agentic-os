@@ -4,7 +4,9 @@
 </script>
 
 <script lang="ts">
+  import { tick } from "svelte";
   import { PageStoreRefused } from "../lib/page-bridge";
+  import { addQuote } from "../lib/page-quote";
 
   // The reply box under every hosted page. It sits outside the page's frame,
   // so nothing the page runs can type here or send as the person.
@@ -29,6 +31,18 @@
   let status = $state("");
   let failed = $state("");
   const ready = $derived(!disabled && !sending && text.trim() !== "");
+  let box = $state<HTMLTextAreaElement>();
+  // Grows with what is quoted so the draft reads whole, and past eight rows it scrolls.
+  const rows = $derived(Math.min(Math.max(text.split("\n").length, 2), 8));
+
+  /** Adds a quote under the draft, and puts the caret beneath it to write. */
+  export async function quote(selected: string): Promise<void> {
+    text = addQuote(text, selected);
+    await tick();
+    box?.focus();
+    box?.setSelectionRange(text.length, text.length);
+    if (box) box.scrollTop = box.scrollHeight;
+  }
 
   $effect(() => {
     if (text) drafts.set(page, text);
@@ -62,7 +76,7 @@
 
 <form class="reply" onsubmit={submit}>
   <div class="row">
-    <textarea rows="2" bind:value={text} onkeydown={keys} aria-label={`Reply to ${from}`} placeholder={`Reply to ${from}`}></textarea>
+    <textarea {rows} bind:this={box} bind:value={text} onkeydown={keys} aria-label={`Reply to ${from}`} placeholder={`Reply to ${from}`}></textarea>
     <button type="submit" class="button primary" disabled={!ready}>{sending ? "Sending" : "Send"}</button>
   </div>
   {#if failed}
