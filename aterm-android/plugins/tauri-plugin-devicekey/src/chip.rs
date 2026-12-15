@@ -85,7 +85,15 @@ mod tests {
       eprintln!("no Secure Enclave here, skipped");
       return;
     }
-    let blob = unasked.create().unwrap();
+    let blob = match unasked.create() {
+      Ok(blob) => blob,
+      // errSecInteractionNotAllowed: no desktop session, or the screen is locked.
+      Err(error) if error.message.ends_with("-25308") => {
+        eprintln!("the Secure Enclave is closed to this session, skipped");
+        return;
+      }
+      Err(error) => panic!("{error:?}"),
+    };
     let point = unasked.public_point(&blob).unwrap();
     assert_eq!(point.len(), 65);
     let signed = unasked.sign(&blob, b"message", "test").unwrap();
