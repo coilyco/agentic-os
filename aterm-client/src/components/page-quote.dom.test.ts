@@ -1,7 +1,8 @@
-// Quoting from a hosted page into one reply draft (COI-5270): two quotes, one send,
-// and the page still open after it.
+// Quoting from a page into one reply draft (COI-5270, COI-5274): two quotes, one send,
+// and the page still open after it, on a page a machine hosts and on a published one.
 import { flushSync, mount, tick, unmount } from "svelte";
 import { expect, it, vi } from "vitest";
+import HostedPageReader from "./HostedPageReader.svelte";
 import PageReader from "./PageReader.svelte";
 import { app } from "../lib/app.svelte";
 
@@ -84,4 +85,62 @@ it("ignores a selection from any window but the page's own, and a page with no r
   expect(quoteButton()).toBeUndefined();
   void unmount(bare);
   document.body.innerHTML = "";
+});
+
+const PUBLISHED = "pg_jbljfcu2r44afjrekhaf";
+
+function openPublished(send: (page: string, text: string) => Promise<{ delivered: boolean }>) {
+  app.hostedPages.open = { page: PUBLISHED, title: "Income plan", url: `https://pages.example/s/1/sig/${PUBLISHED}/index.html`, expires: 1, load: 1 };
+  app.connection = { publishedReply: send, subscribe: () => () => {} } as never;
+}
+
+it("quotes into a published page's draft, and a reply nobody got keeps the draft", async () => {
+  const sent: string[] = [];
+  let delivered = false;
+  openPublished(async (page, text) => (sent.push(`${page}|${text}`), { delivered }));
+  const view = mount(HostedPageReader, { target: document.body });
+  await tick();
+  const frame = document.querySelector("iframe")!;
+  const box = document.querySelector("textarea")!;
+
+  select(frame, "Start on the 21st");
+  await tick();
+  quoteButton()!.click();
+  await tick();
+  select(frame, "Rate: six hundred a day");
+  await tick();
+  quoteButton()!.click();
+  await tick();
+  expect(box.value).toBe("> Start on the 21st\n\n> Rate: six hundred a day\n\n");
+
+  document.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toBe(`${PUBLISHED}|> Start on the 21st\n\n> Rate: six hundred a day`);
+  await tick();
+  expect(app.hostedPages.open?.page).toBe(PUBLISHED);
+  expect(document.querySelector("textarea")!.value).not.toBe("");
+  expect(document.querySelector('[role="alert"]')!.textContent).toContain("Not sent");
+
+  delivered = true;
+  document.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
+  await vi.waitFor(() => expect(sent).toHaveLength(2));
+  await tick();
+  expect(document.querySelector("textarea")!.value).toBe("");
+  expect(app.hostedPages.open?.page).toBe(PUBLISHED);
+  void unmount(view);
+  document.body.innerHTML = "";
+});
+
+it("offers no quote and no box on a published page when the machine cannot reply to it", async () => {
+  openPublished(async () => ({ delivered: true }));
+  app.connection = { subscribe: () => () => {} } as never;
+  const view = mount(HostedPageReader, { target: document.body });
+  await tick();
+  select(document.querySelector("iframe")!, "Nowhere to send this");
+  await tick();
+  expect(quoteButton()).toBeUndefined();
+  expect(document.querySelector("textarea")).toBeNull();
+  void unmount(view);
+  document.body.innerHTML = "";
+  app.hostedPages.open = null;
 });

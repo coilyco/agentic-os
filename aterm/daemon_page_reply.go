@@ -31,6 +31,9 @@ func replyLine(title, body string) string {
 // pageReply keeps the owner's words and types them into the hosting seat. It is its
 // own frame, not a store write, so the page inside the frame cannot send one.
 func (d *daemon) pageReply(cl *client, message frame) error {
+	if entry, ok := d.publishedOwner(message.ArtifactID); ok {
+		return d.publishedReply(cl, message, entry)
+	}
 	if err := d.requireDurable(); err != nil {
 		return err
 	}

@@ -14,12 +14,15 @@
     page,
     from,
     disabled,
+    kept = true,
     send,
     onlocked,
   }: {
     page: string;
     from: string;
     disabled: boolean;
+    /** The machine keeps what is sent. A published page keeps nothing, so a miss keeps the draft. */
+    kept?: boolean;
     send: (text: string) => Promise<{ delivered: boolean }>;
     onlocked: () => void;
   } = $props();
@@ -58,8 +61,10 @@
     const sent = text;
     try {
       const { delivered } = await send(sent.trim());
-      if (text === sent) text = "";
-      status = delivered ? `Sent to ${from}.` : `Kept with the page. ${from} has ended, so no seat got it now.`;
+      if (delivered || kept) {
+        if (text === sent) text = "";
+        status = delivered ? `Sent to ${from}.` : `Kept with the page. ${from} has ended, so no seat got it now.`;
+      } else failed = `Not sent. ${from} has ended and nothing was kept, so the draft stays here.`;
     } catch (error) {
       if (error instanceof PageStoreRefused && error.reason === "locked") onlocked();
       failed = `Not sent. ${error instanceof Error ? error.message : String(error)}`;

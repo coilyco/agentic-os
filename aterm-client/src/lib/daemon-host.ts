@@ -404,6 +404,8 @@ export const FILE_CHUNK_BYTES = 1_000_000;
 export const PAGE_STORE_FEATURE = "page-store";
 /** And this when it takes a `page_reply`, the reply box on a hosted page (COI-4786). */
 const PAGE_REPLY_FEATURE = "page-reply";
+/** And this when it types a published page reply into its publisher (COI-5274). */
+const PUBLISHED_REPLY_FEATURE = "published-reply";
 
 const STORE_WORDS: Record<string, string> = {
   locked: "This device is locked, so the answer was not saved. Unlock it, then answer again.",
@@ -414,6 +416,7 @@ const STORE_WORDS: Record<string, string> = {
   store_conflict: "Someone else answered first.",
   rate_limited: "The page saved too fast. Wait a moment.",
   not_durable: "This machine keeps no answers for pages.",
+  not_published_here: "This machine does not know which seat published this page, so the reply was not sent.",
   session_descendant: "A seat writes answers with write_page_store, not through a page.",
 };
 
@@ -1312,6 +1315,14 @@ export class DaemonHost implements HostConnection {
     if (!this.features.has(PAGE_REPLY_FEATURE)) return undefined;
     return async (artifactId, text) => {
       const frame = await this.storeExchange({ type: "page_reply", artifact_id: artifactId, body: text });
+      return { delivered: (frame.delivered ?? 0) > 0 };
+    };
+  }
+
+  get publishedReply(): ((page: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
+    if (!this.features.has(PUBLISHED_REPLY_FEATURE)) return undefined;
+    return async (page, text) => {
+      const frame = await this.storeExchange({ type: "page_reply", artifact_id: page, body: text });
       return { delivered: (frame.delivered ?? 0) > 0 };
     };
   }

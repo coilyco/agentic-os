@@ -176,6 +176,7 @@ export class MockHost implements HostConnection {
         return { delivered: true };
       }
     : undefined;
+  readonly publishedReply = this.pageReply;
   readonly terminals?: TerminalChannel;
   readonly transcripts?: TranscriptChannel = mockTranscriptOn()
     ? {

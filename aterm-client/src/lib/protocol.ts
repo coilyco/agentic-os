@@ -575,6 +575,8 @@ export interface HostConnection {
   readonly cancelTimer?: (timerId: string) => Promise<void>;
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
+  /** Types a published page reply into its publishing seat, behind `published-reply`. */
+  readonly publishedReply?: (page: string, text: string) => Promise<{ delivered: boolean }>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
   retry?(): void;
