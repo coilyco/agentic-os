@@ -36,4 +36,3 @@ go, golang, .go, go.mod, go.sum, gopls, urfave, cobra, kong, charm, bubbletea, l
 ## When this skill is active
 
 Editing or writing Go. Inherit Kai's defaults before reaching for general Go patterns.
-

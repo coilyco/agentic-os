@@ -63,4 +63,3 @@ Every repo has `.pre-commit-config.yaml` with offline trufflehog:
 ```
 
 ## More detail
-
