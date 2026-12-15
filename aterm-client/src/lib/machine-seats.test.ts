@@ -48,3 +48,26 @@ describe("what a seat on another machine says", () => {
     expect(out.groups[0]!.sessions.map((each) => each.id)).toEqual(["asks"]);
   });
 });
+
+describe("otherSeats, daemons on one machine", () => {
+  const node = { key: "k3s", contained: false };
+  const host = route("saved:wss://kserv", "kserv", "host", { node, seats: [seat("eng-platform-a")] });
+  const pod = route("saved:wss://pod", "kai-server-aterm", "pod", { node: { ...node, contained: true }, seats: [seat("eng-platform-a")] });
+  const other = route("saved:wss://box", "box", "box", { seats: [seat("b")] });
+
+  it("lists each daemon's seats under the one machine", () => {
+    const groups = otherSeats(machineRows([mac, host, pod], "local", null), "local");
+    expect(groups.map((group) => [group.label, group.host.id])).toEqual([["kserv", "saved:wss://kserv"], ["kserv", "saved:wss://pod"]]);
+    expect(groups[0]!.machine).toBe(groups[1]!.machine);
+  });
+
+  it("lists the attached machine's other daemon first, and never the attached one", () => {
+    const rows = machineRows([mac, other, host, pod], "saved:wss://kserv", null);
+    expect(otherSeats(rows, "saved:wss://kserv").map((group) => group.host.id)).toEqual(["saved:wss://pod", "saved:wss://box", "local"]);
+  });
+
+  it("asks a broker for the daemon beside the attached one", () => {
+    const rows = machineRows([mac, host, broker("kai-server", "pod", { node: { ...node, contained: true } })], "saved:wss://kserv", null);
+    expect(brokeredToAsk(rows, "saved:wss://kserv").map((each) => each.id)).toEqual(["broker:pod"]);
+  });
+});

@@ -1,7 +1,7 @@
 // The seats on machines this page is not attached to (COI-4933). The attached machine's
 // seats are the live list, so it never appears here.
 import { ageText } from "./age";
-import { daemonOf, type MachineRow } from "./machine-rows";
+import { daemonOf, daemonsOf, type DaemonRoutes, type MachineRow } from "./machine-rows";
 import type { Host, Session } from "./protocol";
 import { nameSeats } from "./sessions";
 import { limitText } from "./usage-limit";
@@ -12,30 +12,38 @@ export interface SeatGroup {
   label: string;
   sessions: Session[];
   listing: "listed" | "asking" | "failed";
+  /** The machine's row, shared by the groups of its daemons. */
+  machine: string;
 }
 
-const elsewhere = (row: MachineRow, attached: string | null): boolean => !row.ids.includes(attached ?? "");
-const routesOf = (row: MachineRow): Host[] => [row.host, ...row.also].filter((host) => host.kind === "daemon" && host.status.kind === "online");
+/** A daemon attached by any route has the live list, so it has no group. */
+const elsewhere = (daemon: DaemonRoutes, attached: string | null): boolean => ![daemon.host, ...daemon.also].some((host) => host.id === attached);
+const routesOf = (daemon: DaemonRoutes): Host[] => [daemon.host, ...daemon.also].filter((host) => host.kind === "daemon" && host.status.kind === "online");
+export const machineKey = (row: MachineRow): string => [...row.ids].sort()[0]!;
 
-/** One group per other answering machine, by name. One with no seats is left out. */
+/** One group per other answering daemon with seats, the attached machine's first. */
 export function otherSeats(rows: readonly MachineRow[], attached: string | null): SeatGroup[] {
+  const here = rows.find((row) => row.ids.includes(attached ?? ""));
   return rows
-    .flatMap((row): SeatGroup[] => {
-      if (!elsewhere(row, attached)) return [];
-      const routes = routesOf(row);
-      const listed = routes.find((host) => host.seats);
-      if (listed) return listed.seats!.length ? [{ host: listed, label: row.label, sessions: nameSeats(listed.seats!), listing: "listed" }] : [];
-      const [first] = routes;
-      return first ? [{ host: first, label: row.label, sessions: [], listing: routes.some((host) => host.seatsFailed) ? "failed" : "asking" }] : [];
-    })
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .flatMap((row) =>
+      daemonsOf(row).flatMap((daemon): SeatGroup[] => {
+        if (!elsewhere(daemon, attached)) return [];
+        const routes = routesOf(daemon);
+        const about = { label: row.label, machine: machineKey(row) };
+        const listed = routes.find((host) => host.seats);
+        if (listed) return listed.seats!.length ? [{ ...about, host: listed, sessions: nameSeats(listed.seats!), listing: "listed" }] : [];
+        const [first] = routes;
+        return first ? [{ ...about, host: first, sessions: [], listing: routes.some((host) => host.seatsFailed) ? "failed" : "asking" }] : [];
+      }),
+    )
+    .sort((a, b) => Number(b.machine === (here && machineKey(here))) - Number(a.machine === (here && machineKey(here))) || a.label.localeCompare(b.label) || a.machine.localeCompare(b.machine));
 }
 
 /** Broker routes worth a ticket: the ones no direct route to the same machine covers. */
 export function brokeredToAsk(rows: readonly MachineRow[], attached: string | null): Host[] {
-  return rows.flatMap((row) => {
-    if (!elsewhere(row, attached)) return [];
-    const routes = routesOf(row);
+  return rows.flatMap(daemonsOf).flatMap((daemon) => {
+    if (!elsewhere(daemon, attached)) return [];
+    const routes = routesOf(daemon);
     if (routes.some((host) => !host.brokered)) return [];
     const brokered = routes.find((host) => host.brokered && daemonOf(host));
     return brokered ? [brokered] : [];

@@ -38,6 +38,8 @@ type meshSeat struct {
 	State    string `json:"state,omitempty"`
 	// Ref is what a seat's close or drop over the mesh is checked against.
 	Ref string `json:"ref,omitempty"`
+	// SameNode says this daemon's machine runs it too. The asking daemon sets it.
+	SameNode bool `json:"same_node,omitempty"`
 }
 
 // remoteSender is a sender on another host, told over whatever link to it is up then.
@@ -120,6 +122,7 @@ func (d *daemon) meshPeers() []meshPeer {
 					continue
 				}
 				seat.Host, seat.To = link.host, seat.Name+"@"+link.host
+				seat.SameNode = d.node != "" && link.node == d.node
 				if seat.State != "" && !safeWord(seat.State) {
 					seat.State = ""
 				}

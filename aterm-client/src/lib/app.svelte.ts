@@ -35,7 +35,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, DeadSeat, Host, HostConnection, LaunchState, Link, Notify, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
+import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Notify, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -500,7 +500,10 @@ export async function checkHost(host: Host): Promise<void> {
   const kind = (seen: MachineKind | undefined) => (host.machineKind = seen);
   const weight = (seen: number | undefined) => (host.placement = seen);
   const limit = (seen: number | undefined) => (host.seatLimit = seen);
-  const daemon = (id: string | undefined) => (host.daemonId = id);
+  const daemon = (id: string | undefined, node: HostNode | undefined) => {
+    host.daemonId = id;
+    host.node = node;
+  };
   const seats = (seen: Session[]) => {
     host.seats = seen;
   };
@@ -556,7 +559,10 @@ function stopWatching(host: Host): void {
  * Attaches the host if it was the one picked. */
 async function recheckHost(host: Host): Promise<boolean> {
   try {
-    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit), (id) => (host.daemonId = id), (seen) => {
+    host.status = { kind: "online", sessionCount: await probe(host.address, undefined, (kind) => (host.machineKind = kind), (weight) => (host.placement = weight), (limit) => (host.seatLimit = limit), (id, node) => {
+      host.daemonId = id;
+      host.node = node;
+    }, (seen) => {
       host.seats = seen;
     }) };
   } catch {
@@ -926,6 +932,10 @@ function attach(host: Host, connection: HostConnection): void {
       app.machineKind = event.kind;
       const row = app.hosts.find((candidate) => candidate.id === app.attachedHostId);
       if (row && event.kind) row.machineKind = event.kind;
+    }
+    else if (event.type === "node") {
+      const row = app.hosts.find((candidate) => candidate.id === app.attachedHostId);
+      if (row) row.node = event.node;
     }
     else if (event.type === "features") {
       app.terminalSupport = event.terminals ? "yes" : "no";
@@ -1635,7 +1645,7 @@ async function listBrokeredSeats(): Promise<void> {
     // One at a time: the broker caps how many tickets sit unused.
     for (const host of brokeredToAsk(rows, app.attachedHostId)) {
       try {
-        host.seats = await listSeats((await brokerClient!.connect(host.brokered!.daemonId)).url);
+        host.seats = await listSeats((await brokerClient!.connect(host.brokered!.daemonId)).url, undefined, (node) => (host.node = node));
         host.seatsFailed = false;
       } catch {
         // Old rows would read as live, so they go and the group says why.
@@ -2037,7 +2047,10 @@ export async function refreshCounts(): Promise<void> {
     await Promise.all(
       others.map(async (host) => {
         try {
-          const count = await probe(host.dial ?? host.address, undefined, undefined, undefined, undefined, (id) => (host.daemonId = id), (seen) => {
+          const count = await probe(host.dial ?? host.address, undefined, undefined, undefined, undefined, (id, node) => {
+            host.daemonId = id;
+            host.node = node;
+          }, (seen) => {
             host.seats = seen;
           });
           if (host.status.kind === "online" && host.id !== app.attachedHostId) host.status = { kind: "online", sessionCount: count };

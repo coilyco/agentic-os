@@ -73,3 +73,33 @@ describe("machineRows", () => {
     expect(rows.every((row) => row.stale.length === 0)).toBe(true);
   });
 });
+
+describe("machineRows, daemons on one machine", () => {
+  const host = (extra: Partial<Host> = {}): Host => route("saved:wss://kserv", "kserv", "host", { node: { key: "k3s", contained: false }, ...extra });
+  const pod = (extra: Partial<Host> = {}): Host => route("saved:wss://kai-server-aterm", "kai-server-aterm", "pod", { node: { key: "k3s", contained: true }, ...extra });
+
+  it("shows one row under the name of the daemon outside a container", () => {
+    const rows = machineRows([pod(), host(), broker("box", "box")], null, null);
+    expect(labels(rows)).toEqual(["kserv", "box"]);
+    expect(rows[0]).toMatchObject({ host: { id: "saved:wss://kserv" }, ids: ["saved:wss://kai-server-aterm", "saved:wss://kserv"] });
+    expect(rows[0]!.beside.map((daemon) => daemon.host.id)).toEqual(["saved:wss://kai-server-aterm"]);
+  });
+
+  it("opens the attached daemon and keeps the machine's name", () => {
+    const rows = machineRows([host(), pod()], "saved:wss://kai-server-aterm", null);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: "kserv", host: { id: "saved:wss://kai-server-aterm" } });
+    expect(rows[0]!.beside.map((daemon) => daemon.host.id)).toEqual(["saved:wss://kserv"]);
+  });
+
+  it("takes the machine from whichever route to a daemon said it", () => {
+    const rows = machineRows([host(), broker("kai-server", "pod"), route("found:wss://kai-server-aterm", "kai-server-aterm", "pod", { found: true, node: { key: "k3s", contained: true } })], null, null);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.beside[0]!.also.map(routeOf)).toEqual(["through the broker"]);
+  });
+
+  it("keeps daemons apart on different machines, and ones that name none", () => {
+    expect(machineRows([host(), pod({ node: { key: "other", contained: true } })], null, null)).toHaveLength(2);
+    expect(machineRows([route("saved:a", "a", "a"), route("saved:b", "b", "b")], null, null)).toHaveLength(2);
+  });
+});

@@ -47,6 +47,8 @@ var meshPace = struct{ sweep, ping, pong, call time.Duration }{
 type meshLink struct {
 	host, fqdn string
 	version    string
+	// node is the machine the peer says it runs on, empty from a daemon that says none.
+	node string
 	// dialed says this daemon opened the link, so TLS authenticated the peer. An
 	// accepted one was authenticated by tailscale whois.
 	dialed bool
@@ -381,7 +383,7 @@ func (d *daemon) dialMesh(fqdn, port string) error {
 	// Bounds the handshake, since the link's own reads must outlive any deadline.
 	guard := time.AfterFunc(hostProbe.timeout, func() { _ = ws.CloseNow() })
 	defer guard.Stop()
-	if err := link.c.write(frame{Type: meshHello, Format: meshFormat, Version: version}); err != nil {
+	if err := link.c.write(frame{Type: meshHello, Format: meshFormat, Version: version, Node: d.node}); err != nil {
 		return err
 	}
 	welcome, err := link.c.read()
@@ -396,7 +398,7 @@ func (d *daemon) dialMesh(fqdn, port string) error {
 		return fmt.Errorf("it refused: %s", clip(welcome.Error))
 	}
 	guard.Stop()
-	link.version = welcome.Version
+	link.version, link.node = welcome.Version, peerNode(welcome.Node)
 	if err := d.mesh.hold(link); err != nil {
 		link.shut()
 		return nil
@@ -458,10 +460,10 @@ func (d *daemon) acceptMesh(w http.ResponseWriter, r *http.Request, policy acces
 		return
 	}
 	guard.Stop()
-	link.version = hello.Version
+	link.version, link.node = hello.Version, peerNode(hello.Node)
 	// The write lock holds back any request on the new link until the welcome is out.
 	link.c.mu.Lock()
-	welcome := frame{Type: meshWelcome, Format: meshFormat, Version: version}
+	welcome := frame{Type: meshWelcome, Format: meshFormat, Version: version, Node: d.node}
 	held := d.mesh.hold(link)
 	if held != nil {
 		welcome.Error = held.Error()

@@ -7,7 +7,19 @@
   import { tablistKeys } from "../lib/tabs";
   import type { Session } from "../lib/protocol";
 
-  let { groups, onopen }: { groups: SeatGroup[]; onopen: (group: SeatGroup, session: Session) => void } = $props();
+  // `under` is the machine the caller already headed, over its attached daemon's seats.
+  let { groups, onopen, under }: { groups: SeatGroup[]; onopen: (group: SeatGroup, session: Session) => void; under?: string | undefined } = $props();
+
+  // One heading per machine, over the seats of each of its daemons.
+  const blocks = $derived(
+    groups.reduce<{ machine: string; label: string; groups: SeatGroup[] }[]>((list, group) => {
+      const last = list.at(-1);
+      if (last?.machine === group.machine) last.groups.push(group);
+      else list.push({ machine: group.machine, label: group.label, groups: [group] });
+      return list;
+    }, []),
+  );
+  const running = (held: SeatGroup[]): number => held.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0);
 
   let now = $state(Date.now());
   $effect(() => {
@@ -18,45 +30,49 @@
   const roles = $derived(app.roles.length ? app.roles : app.knownRoles);
 </script>
 
-{#each groups as group (group.host.id)}
+{#each blocks as block (block.machine)}
   <div class="group">
-    <h3 id={`seats-on-${group.host.id}`}>{group.label}{#if group.listing === "listed"} <span class="count">{splitSessions(group.sessions).running.length}</span>{/if}</h3>
-    {#if group.listing === "asking"}
-      <p class="said" role="status">Asking for its seats.</p>
-    {:else if group.listing === "failed"}
-      <p class="said" role="status">Its seats could not be listed. This list asks again on its own.</p>
-    {:else}
-      <div role="tablist" aria-labelledby={`seats-on-${group.host.id}`} aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
-        {#each group.sessions as session, index (session.id)}
-          {@const role = roleFor(session, roles)}
-          {@const state = remoteStateText(session, now)}
-          {@const flag = session.activity ? activityFlag(session.activity, now, session.stateSince) : ""}
-          <button
-            type="button"
-            role="tab"
-            id={`tab-remote-${group.host.id}-${session.id}`}
-            aria-selected="false"
-            aria-controls="main-panel"
-            aria-label={sessionLabel(session, role, [`on ${group.label}`, state, session.activity?.text].filter(Boolean).join(", "))}
-            tabindex={index === 0 ? 0 : -1}
-            class="row"
-            data-asking={atPrompt(session)}
-            onclick={() => onopen(group, session)}
-          >
-            <Creature role={role.slug} color={role.color} size={28} />
-            <span class="text">
-              <span class="who"><span class="name">{session.identity}</span><span class="harness mono">{session.seat}</span></span>
-              <span class="state">{state}</span>
-              {#if session.activity}
-                <span class="line" data-stale={flag !== ""}><span class="said-line">{session.activity.text}</span>{#if flag}<span class="age">{flag}</span>{/if}</span>
-              {:else}
-                <span class="line" data-stale="true"><span class="said-line">{role.displayName}</span></span>
-              {/if}
-            </span>
-          </button>
-        {/each}
-      </div>
+    {#if block.machine !== under}
+      <h3 id={`seats-on-${block.machine}`}>{block.label}{#if block.groups.some((group) => group.listing === "listed")} <span class="count">{running(block.groups)}</span>{/if}</h3>
     {/if}
+    {#each block.groups as group (group.host.id)}
+      {#if group.listing === "asking"}
+        <p class="said" role="status">Asking for its seats.</p>
+      {:else if group.listing === "failed"}
+        <p class="said" role="status">Its seats could not be listed. This list asks again on its own.</p>
+      {:else}
+        <div role="tablist" aria-labelledby={block.machine !== under ? `seats-on-${block.machine}` : undefined} aria-label={block.machine === under ? `More seats on ${block.label}` : undefined} aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
+          {#each group.sessions as session, index (session.id)}
+            {@const role = roleFor(session, roles)}
+            {@const state = remoteStateText(session, now)}
+            {@const flag = session.activity ? activityFlag(session.activity, now, session.stateSince) : ""}
+            <button
+              type="button"
+              role="tab"
+              id={`tab-remote-${group.host.id}-${session.id}`}
+              aria-selected="false"
+              aria-controls="main-panel"
+              aria-label={sessionLabel(session, role, [`on ${group.label}`, state, session.activity?.text].filter(Boolean).join(", "))}
+              tabindex={index === 0 ? 0 : -1}
+              class="row"
+              data-asking={atPrompt(session)}
+              onclick={() => onopen(group, session)}
+            >
+              <Creature role={role.slug} color={role.color} size={28} />
+              <span class="text">
+                <span class="who"><span class="name">{session.identity}</span><span class="harness mono">{session.seat}</span></span>
+                <span class="state">{state}</span>
+                {#if session.activity}
+                  <span class="line" data-stale={flag !== ""}><span class="said-line">{session.activity.text}</span>{#if flag}<span class="age">{flag}</span>{/if}</span>
+                {:else}
+                  <span class="line" data-stale="true"><span class="said-line">{role.displayName}</span></span>
+                {/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {/each}
   </div>
 {/each}
 

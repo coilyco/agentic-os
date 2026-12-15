@@ -42,6 +42,8 @@ export interface Host {
   answered?: boolean;
   /** The daemon's own id from its welcome, so two routes to it read as one (COI-4788). */
   daemonId?: string;
+  /** The machine its welcome says it runs on. Two daemons may share one (COI-5053). */
+  node?: HostNode;
   /** Listed by the broker for the signed-in account, and reached through it. */
   brokered?: { daemonId: string; substrate: string };
   /** Personal, ephemeral or durable, as the daemon, a peer or the broker last said. */
@@ -55,6 +57,12 @@ export interface Host {
   placement?: number;
   /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */
   seatLimit?: number;
+}
+
+/** A machine's key, and whether this daemon runs in a container on it. */
+export interface HostNode {
+  key: string;
+  contained: boolean;
 }
 
 /** The attached host's link: live, lost and being redialed, or just back. */
@@ -318,6 +326,7 @@ export type HostEvent =
   | { type: "device_key"; available: boolean }
   // The attached host's kind. Null from a daemon without `host-kind`, which sets none.
   | { type: "machine_kind"; kind: MachineKind | null }
+  | { type: "node"; node: HostNode | undefined }
   // The PTY's effective size, which a client sets its terminal to exactly.
   | { type: "size"; sessionId: string; rows: number; cols: number }
   | { type: "terminals"; terminals: ListedTerminal[] }

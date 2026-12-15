@@ -1,19 +1,27 @@
 // One Hosts row per daemon, however many routes reach it (COI-4788). Only the daemon's
 // own id joins two routes. A route that never gave one, because it does not answer, folds
-// into the one machine of its short name as `stale` (COI-4933).
+// into the one machine of its short name as `stale` (COI-4933). Daemons whose welcomes
+// name one machine then share its row, each still opened on its own (COI-5053).
 import type { Host } from "./protocol";
 
-export interface MachineRow {
-  /** The route the row shows and opens. */
+/** One daemon's routes: the one that is opened, and the ones folded away. */
+export interface DaemonRoutes {
   host: Host;
-  label: string;
-  /** Every route's host id, the shown one included. */
-  ids: string[];
-  /** The routes folded away. */
   also: Host[];
+}
+
+export interface MachineRow extends DaemonRoutes {
+  /** The machine's name. `host` is the route the row opens. */
+  label: string;
+  /** Every route's host id, of every daemon, the shown one included. */
+  ids: string[];
   /** Routes to this machine that do not answer. Never the shown one. */
   stale: Host[];
+  /** The machine's other daemons, as a pod beside its host's own. */
+  beside: DaemonRoutes[];
 }
+
+export const daemonsOf = (row: MachineRow): DaemonRoutes[] => [{ host: row.host, also: row.also }, ...row.beside];
 
 export const daemonOf = (host: Host): string | undefined => host.brokered?.daemonId ?? host.daemonId;
 
@@ -65,6 +73,43 @@ function foldStale(groups: Map<string, Host[]>, attached: string | null): Map<Ho
   return stale;
 }
 
+/** A daemon's machine, as an answering route last said it, else any route. */
+function nodeOfRow(row: MachineRow): Host["node"] {
+  const routes = [row.host, ...row.also];
+  return (routes.find((host) => host.node && host.status.kind === "online") ?? routes.find((host) => host.node))?.node;
+}
+
+/** Who names the machine: outside a container, then this device's, then the shortest. */
+function nameOrder(a: MachineRow, b: MachineRow): number {
+  const contained = (row: MachineRow): number => (nodeOfRow(row)?.contained ? 1 : 0);
+  const away = (row: MachineRow): number => (row.ids.includes("local") ? 0 : 1);
+  return contained(a) - contained(b) || away(a) - away(b) || a.label.length - b.label.length || a.label.localeCompare(b.label);
+}
+
+/** Joins the rows of one machine. The attached or picked daemon stays the one opened. */
+function joinNodes(rows: MachineRow[], attached: string | null, selected: string | null): MachineRow[] {
+  const nodes = new Map<string, MachineRow[]>();
+  for (const row of rows) {
+    const key = nodeOfRow(row)?.key ?? `row:${row.host.id}`;
+    const group = nodes.get(key);
+    if (group) group.push(row);
+    else nodes.set(key, [row]);
+  }
+  return [...nodes.values()].map((group) => {
+    const [named, ...rest] = [...group].sort(nameOrder) as [MachineRow, ...MachineRow[]];
+    if (rest.length === 0) return named;
+    const shown = group.find((row) => row.ids.includes(attached ?? "")) ?? group.find((row) => row.ids.includes(selected ?? "")) ?? named;
+    return {
+      host: shown.host,
+      also: shown.also,
+      label: named.label,
+      ids: group.flatMap((row) => row.ids),
+      stale: group.flatMap((row) => row.stale),
+      beside: group.filter((row) => row !== shown).map(({ host, also }) => ({ host, also })),
+    };
+  });
+}
+
 export function machineRows(hosts: readonly Host[], attached: string | null, selected: string | null): MachineRow[] {
   const groups = new Map<string, Host[]>();
   for (const host of hosts) {
@@ -74,11 +119,12 @@ export function machineRows(hosts: readonly Host[], attached: string | null, sel
     else groups.set(key, [host]);
   }
   const folded = foldStale(groups, attached);
-  return [...groups.values()].map((group) => {
+  const daemons = [...groups.values()].map((group): MachineRow => {
     const host = group.reduce((best, each) => (rank(each, attached, selected) < rank(best, attached, selected) ? each : best));
     // This machine is "this Mac" by any route. Elsewhere the account's name shows.
     const named = group.find((each) => each.id === "local") ?? group.find((each) => each.brokered) ?? host;
     const stale = folded.get(group) ?? [];
-    return { host, label: named.label, ids: [...group, ...stale].map((each) => each.id), also: group.filter((each) => each !== host), stale };
+    return { host, label: named.label, ids: [...group, ...stale].map((each) => each.id), also: group.filter((each) => each !== host), stale, beside: [] };
   });
+  return joinNodes(daemons, attached, selected);
 }
