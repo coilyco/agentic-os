@@ -62,7 +62,9 @@ it("starts a role pinned by default, and unpinning it sticks", async () => {
   const pin = await pinIn(SEATS.griffin);
   expect(pin.getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(pin);
-  await expect.poll(first).toBe(SEATS.beetle.id);
+  await expect.poll(() => pin.getAttribute("aria-pressed")).toBe("false");
+  // The seat on screen stays listed, so the row is what says it is unpinned.
+  await until(() => !/pinned/.test(rowOf("Griffin-Goose")!.getAttribute("aria-label") ?? ""), "the row no longer saying pinned");
   await reload();
   await expect.poll(first, { message: "unpinned stays unpinned after a reload" }).toBe(SEATS.beetle.id);
 });

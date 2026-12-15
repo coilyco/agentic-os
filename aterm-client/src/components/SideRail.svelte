@@ -4,6 +4,8 @@
   import { backCloses } from "../lib/back.svelte";
   import type { PanelTab, SideTab } from "../lib/side-tab";
   import { tip } from "../lib/tip";
+  import Vine from "./Vine.svelte";
+  import { spotSeed } from "../lib/vine";
 
   // The right edge's column of buttons. The panel and the names list come out to its
   // left, so no button here ever moves.
@@ -71,6 +73,8 @@
 <!-- Escape is heard here only because the keys it answers come from controls inside the rail. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav class="rail bark" aria-label={`${identity}'s panels`} onkeydown={escape}>
+  <!-- The same edge vine the left sidebar stands beside, on the seam with the transcript (COI-5263). With the panel open, its drag handle carries the seam's vine. -->
+  {#if !open}<span class="edge" aria-hidden="true"><Vine seed={spotSeed(6)} /></span>{/if}
   <button type="button" class="icon-button expand" bind:this={expander} aria-expanded={names} aria-controls={names ? "rail-names" : undefined} aria-label={names ? "Hide panel names" : "Show panel names"} use:tip={names ? "" : "Panel names"} onclick={toggleNames}>
     <Icon name={names ? "next" : "prev"} />
   </button>
@@ -99,6 +103,7 @@
 <style>
   .rail { --ground: var(--frame); position: relative; z-index: 6; flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: calc(8px + var(--top-clear)) 0 calc(8px + var(--bottom-clear)); background-color: var(--ground); border-left: 1px solid var(--line); }
   .rail > button { flex: none; width: 44px; height: 44px; }
+  .edge { position: absolute; left: 0; top: 0; bottom: 0; width: 0; display: flex; pointer-events: none; }
   .view { position: relative; }
   .view[aria-pressed="true"] { color: var(--text); background: var(--selected); box-shadow: inset 0 -3px 0 var(--brand); }
   .foot { margin-top: auto; }

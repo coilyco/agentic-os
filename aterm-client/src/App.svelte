@@ -74,7 +74,6 @@
 
 <Attention />
 <BuildStamp />
-<SeatToast />
 <!-- Names the seat a keyboard page lands on, since the move itself says nothing (COI-3946). -->
 <p class="visually-hidden" role="status" aria-live="polite">{app.paged}</p>
 <PageReader />
@@ -91,6 +90,8 @@
   <Sidebar />
   <Vine seed={spotSeed(1)} />
   <main>
+    <!-- A popup lives in the canopy band at the top of this column. The note and page stack stays under the text entry (COI-5263, COI-5213). -->
+    <SeatToast />
     {#if !seatShown}<LinkBanner />{/if}
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}

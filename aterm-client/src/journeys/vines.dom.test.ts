@@ -22,6 +22,15 @@ it("on a desktop a vine grows on each edge of the transcript, hidden from assist
   expect(document.body.textContent).not.toMatch(/vine|leaf/i);
 });
 
+it("on a desktop the right rail has the left sidebar's vine while its panel is shut (COI-5263)", async () => {
+  bed = await startBed();
+  await bed.openSeat(SEATS.imp);
+  expect(document.querySelector("nav.rail .vine"), "the rail's own edge").not.toBeNull();
+  expect(vines(), "one beside the sidebar, one on the rail").toHaveLength(2);
+  await bed.sidebar();
+  expect(document.querySelector("nav.rail .vine"), "the open panel's handle carries it instead").toBeNull();
+});
+
 it("on a phone the seat bar's lower edge is a vine", async () => {
   bed = await startBed({ device: "phone" });
   await bed.openSeat(SEATS.imp);
