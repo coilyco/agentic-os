@@ -229,6 +229,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   vi.stubGlobal("indexedDB", new IDBFactory());
   localStorage.clear();
   sessionStorage.clear();
+  // This Mac's seat fold starts open, so other journeys find every seat (COI-5263).
+  localStorage.setItem("aterm.seat-folds.v1", JSON.stringify(["local"]));
   let leave: (() => Promise<void>) | undefined;
   const others: Mock[] = [];
 
@@ -261,7 +263,10 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       others.push(second);
       const { host: there } = new URL(second.url);
       allowed.add(there);
-      return { mock: second, address: `ws://${there}/` };
+      const address = `ws://${there}/`;
+      // Its machine's accordion is open too, as this Mac's is (COI-5263).
+      localStorage.setItem("aterm.seat-folds.v1", JSON.stringify([...JSON.parse(localStorage.getItem("aterm.seat-folds.v1") ?? "[]"), `saved:${address}`]));
+      return { mock: second, address };
     },
     async pickHost() {
       const at = await until(() => screen.queryByRole("tab", { name: /^this Mac/ }) ?? document.querySelector<HTMLElement>('[data-seat], [id^="tab-session-"]'), "the host, or its seats");

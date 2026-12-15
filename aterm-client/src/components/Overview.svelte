@@ -11,6 +11,7 @@
   import CloseSeat from "./CloseSeat.svelte";
   import Creature from "./Creature.svelte";
   import EmptyCanopy from "./EmptyCanopy.svelte";
+  import { canopy } from "../lib/theme.svelte";
   import Icon from "./Icon.svelte";
   import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
@@ -153,6 +154,8 @@
 {/snippet}
 
 <section class="overview" aria-labelledby="overview-title">
+  <!-- The big mark, faint and still behind the page, as the empty canopy has it (COI-4139). -->
+  <div class="backdrop" aria-hidden="true"><img src={canopy()} alt="" /></div>
   <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
   <header>
     <div class="who">
@@ -208,7 +211,11 @@
 </section>
 
 <style>
-  .overview { flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px var(--gutter) 32px; display: flex; flex-direction: column; gap: 18px; }
+  .overview { isolation: isolate; flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px var(--gutter) 32px; display: flex; flex-direction: column; gap: 18px; }
+  /* Kept in view as the page scrolls, and out of the flow, so it takes no room and no gap. */
+  .backdrop { position: sticky; top: 0; z-index: -1; height: 0; margin-bottom: -18px; pointer-events: none; }
+  .backdrop img { display: block; width: min(100%, 460px); height: auto; margin: 72px auto 0; opacity: 0.08; }
+  :global(:root[data-theme="light"]) .backdrop img { opacity: 0.11; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .who { flex: 1 1 120px; min-width: 0; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }

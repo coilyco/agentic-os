@@ -62,14 +62,14 @@ it("the page cards sit under the text entry too, and a note leads when it is new
   expect(under(opened, shown), "the newer note is above the older card").toBe(true);
 });
 
-it("with no seat open the stack is the last thing on the page, and a phone shows it the same", async () => {
+it("with no seat open the stack heads the page in the flow, and a phone shows it the same", async () => {
   bed = await startBed({ notes: true, device: "phone" });
   await bed.load();
   await bed.pickHost();
   await screen.findByRole("heading", { name: "Seats", level: 1 });
   bed.mock.addNote({ text: "on the overview", identity: "Beetle-Ox", role: "eng-platform" });
   const shown = await until(() => note(/^Note from Beetle-Ox/), "the note");
-  expect(under(shown, screen.getByRole("heading", { name: "Seats", level: 1 }))).toBe(true);
+  expect(under(screen.getByRole("heading", { name: "Seats", level: 1 }), shown), "never floating over the list (COI-5263)").toBe(true);
   expect(within(shown).getByRole("button", { name: /^Dismiss the note/ }).className).toContain("icon-button");
 });
 

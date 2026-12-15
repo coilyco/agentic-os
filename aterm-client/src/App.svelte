@@ -74,7 +74,6 @@
 
 <Attention />
 <BuildStamp />
-<SeatToast />
 <!-- Names the seat a keyboard page lands on, since the move itself says nothing (COI-3946). -->
 <p class="visually-hidden" role="status" aria-live="polite">{app.paged}</p>
 <PageReader />
@@ -91,7 +90,11 @@
   <Sidebar />
   <Vine seed={spotSeed(1)} />
   <main>
+    <!-- A popup lives in the canopy band at the top of this column. The note and page stack stays under the text entry (COI-5263, COI-5213). -->
+    <SeatToast />
     {#if !seatShown}<LinkBanner />{/if}
+    <!-- A seat with a text entry carries the stack itself, right under it. A screen with none heads it, in the flow, never over content (COI-5213, COI-5263). -->
+    {#if !(seatShown && app.connection)}<NoticeStack floor />{/if}
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}
       <SettingsPanel />
@@ -107,8 +110,6 @@
       <HostPanel />
     {/if}
     </div>
-    <!-- A seat with a text entry carries the stack itself, right under it. Anywhere else it is the last thing on the page (COI-5213). -->
-    {#if !(seatShown && app.connection)}<NoticeStack floor />{/if}
   </main>
 </div>
 </div>
@@ -123,8 +124,6 @@
   .panel-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* A seat's panel clears the bottom itself, through the tab strip it reserves. The list and launch screens have no strip. */
   .panel-root.clear-bottom { padding-bottom: var(--bottom-clear); }
-  /* The stack under it clears the bottom itself, so the page does not clear it twice. */
-  main:has(:global(.stack.floor.filled)) .panel-root.clear-bottom { padding-bottom: 0; }
   @media (max-width: 720px) {
     .shell { flex-direction: column; }
     /* The seat overview is where the app rests, so a phone shows it first and the hosts, roles and switches under it (COI-3518). */

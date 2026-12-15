@@ -31,8 +31,11 @@
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
   import { daemonsOf, machineRows, type MachineRow } from "../lib/machine-rows";
-  import { machineKey, otherSeats, withoutHidden, type SeatGroup } from "../lib/machine-seats";
+  import { atPrompt, machineKey, otherSeats, rolePinned, withoutHidden, type SeatGroup } from "../lib/machine-seats";
   import RemoteSeats from "./RemoteSeats.svelte";
+  import SeatFold from "./SeatFold.svelte";
+  import { splitFold } from "../lib/seat-fold";
+  import { foldOpen, toggleFold } from "../lib/seat-fold.svelte";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
   const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
@@ -57,6 +60,17 @@
   const here = $derived(machines.find((row) => row.ids.includes(app.attachedHostId ?? "")));
   const hereLabel = $derived(here?.label ?? "");
   // The attached machine's other daemons count under its one heading (COI-5053).
+  // This machine lists the seats a person pinned and the one on screen. The rest wait behind a count (COI-5263).
+  const hereKey = $derived(here ? machineKey(here) : "here");
+  const hereFold = $derived(splitFold(live.running, (seat) => pinnedNow(seat) || seat.id === app.selectedSession));
+  // Its other daemons' seats share the one fold, and show only what their role pins by default.
+  const roles = $derived(startRoles());
+  const underKey = $derived(here && live.running.length ? hereKey : undefined);
+  const besideFolded = $derived(
+    underKey ? others.groups.filter((group) => group.machine === underKey).flatMap((group) => splitSessions(group.sessions).running.filter((seat) => !rolePinned(seat, roles))) : [],
+  );
+  const hereFoldedCount = $derived(hereFold.folded.length + besideFolded.length);
+  const hereFoldWaiting = $derived(hereFold.folded.filter((seat) => waiting(seat, askLineFor(seat.id))).length + besideFolded.filter(atPrompt).length);
   const besideCount = $derived(others.groups.filter((group) => here && group.machine === machineKey(here)).reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0));
   // Machines with something a person can act on, said on the folded row.
   const troubled = $derived(machines.filter((row) => row.stale.length || (row.host.status.kind === "unreachable" && !row.host.brokered)).length);
@@ -398,11 +412,22 @@
   {#if live.running.length === 0 && hiddenCount === 0 && !(all && others.groups.length)}
     <p class="waiting">{narrow ? "No one up here yet." : "No one up here yet. Start a seat below."}</p>
   {:else if live.running.length > 0}
-    <div role="tablist" aria-labelledby="sessions-label" aria-orientation="vertical" aria-keyshortcuts="Control+Tab Control+Shift+Tab Meta+Shift+BracketRight Meta+Shift+BracketLeft" tabindex="-1" onkeydown={tablistKeys}>
-      {#each live.running as session (session.id)}{@render seatTab(session, live.running)}{/each}
-    </div>
+    {@const shown = all ? hereFold.shown : live.running}
+    {#if shown.length}
+      <div role="tablist" aria-labelledby="sessions-label" aria-orientation="vertical" aria-keyshortcuts="Control+Tab Control+Shift+Tab Meta+Shift+BracketRight Meta+Shift+BracketLeft" tabindex="-1" onkeydown={tablistKeys}>
+        {#each shown as session (session.id)}{@render seatTab(session, shown)}{/each}
+      </div>
+    {/if}
+    {#if all && hereFoldedCount}
+      <SeatFold machine={hereKey} label={hereLabel || "this machine"} count={hereFoldedCount} waiting={hereFoldWaiting} open={foldOpen(hereKey)} controls="seats-more-here" ontoggle={() => toggleFold(hereKey)} />
+      {#if foldOpen(hereKey) && hereFold.folded.length}
+        <div id="seats-more-here" role="tablist" aria-label={`More seats on ${hereLabel || "this machine"}`} aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
+          {#each hereFold.folded as session (session.id)}{@render seatTab(session, hereFold.folded)}{/each}
+        </div>
+      {/if}
+    {/if}
   {/if}
-  {#if all}<RemoteSeats groups={others.groups} onopen={openOn} under={here && live.running.length ? machineKey(here) : undefined} />{/if}
+  {#if all}<RemoteSeats groups={others.groups} onopen={openOn} under={underKey} fold />{/if}
 {/snippet}
 
 {#snippet failedGroup()}
@@ -498,7 +523,7 @@
           {#if app.attachedHostId || others.groups.length}{@render runningGroup(true)}{@render failedGroup()}{/if}
         {:else if !overviewShown() && others.groups.length}
           <!-- The overview lists these itself. Any other page with no seat lists them here. -->
-          <RemoteSeats groups={others.groups} onopen={openOn} />
+          <RemoteSeats groups={others.groups} onopen={openOn} fold />
         {/if}
         {@render startGroup()}
         <!-- Over a seat, Send feedback and Close are in that seat's sidebar (COI-4088). -->

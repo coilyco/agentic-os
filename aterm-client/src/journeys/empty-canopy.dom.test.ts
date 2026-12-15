@@ -39,3 +39,13 @@ it("shows the same canopy in a transcript with nothing in it", async () => {
   expect(read.said).toBe("Quiet up here. No messages yet. View, in the seat's sidebar, shows its own screen as Raw.");
   expect(within(transcript).queryByText(/Climbing up/), "not still reading").toBeNull();
 });
+
+it("keeps a faint canopy behind a seat overview that has seats, hidden from a screen reader (COI-5263)", async () => {
+  bed = await startBed();
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const overview = await screen.findByRole("region", { name: "Seats" });
+  const back = await until(() => overview.querySelector<HTMLElement>(".backdrop"), "the canopy behind the page");
+  expect(back.getAttribute("aria-hidden")).toBe("true");
+  expect(back.querySelector("img")!.getAttribute("alt")).toBe("");
+});

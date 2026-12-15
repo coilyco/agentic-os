@@ -97,12 +97,13 @@ than editing it by hand.
 * [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: its three settings and how a channel unlocks with an accounts token.
 * [views-and-browser.md](references/views-and-browser.md) - MCP Apps views and the shared browser.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
-* [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
+* [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, its frames, and the service worker.
 * [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): files, caps, guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
-* [page-open.md](references/page-open.md) - open or share a page, and cite one by its full URL.
+* [page-ask.md](references/page-ask.md) - `ask_page`, a daemon-rendered question page.
+* [page-open.md](references/page-open.md) - open, share or cite a page by URL.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
-* [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
+* [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits.
 * [terminal-split.md](references/terminal-split.md) - the Terminal tab, the split, and the side panel's default tab by role.
 * [screen-model.md](references/screen-model.md) - the daemon's own copy of a seat's screen, what it got wrong about the input box, and what a sender is told.
 * [compose.md](references/compose.md) - the `compose` frame: one composer send with a receipt, typed by the daemon, never twice.

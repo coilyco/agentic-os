@@ -4,7 +4,7 @@ The growing vine is the client's one loading signal (COI-4104). Where the client
 
 ## The component
 
-`src/components/Vine.svelte`, grown by `src/lib/vine.ts`. One component draws both the edge decoration and the loading signal.
+`src/components/Vine.svelte`, grown by `src/lib/vine.ts`. One component draws both the edge decoration and the loading signal. The edge vine stands on both sidebars: beside the left sidebar (`App.svelte`) and on the left border of the right rail while its panel is shut (`SideRail.svelte`, spot seed 6). An open panel has the vine on its drag handle (`SplitHandle.svelte`).
 
 **The look (COI-4140)** - every vine is grown from its seed as two hanging pothos stems: Kai picked `Pothos trail` on the gate artifact. `HALFWAY` and the jasmine stay in `lib/vine.ts` as species to grow from. A species is data, so moss (COI-4120) and the canopy (COI-4122) can grow from the same engine. Each vine is grown once per seed, length, side and reach, then cached.
 

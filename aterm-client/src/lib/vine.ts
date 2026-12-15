@@ -74,7 +74,7 @@ export const POTHOS_TRAIL: Strand[] = [
 export const PICKED = { strands: POTHOS_TRAIL, seed: 4140 };
 
 /** A spot's seed as the gate made it, so each spot draws the vine seen there: 1 the edge,
-    2 the header rule, 3 the phone seat bar, 4 a sprig, 5 a row rule. */
+    2 the header rule, 3 the phone seat bar, 4 a sprig, 5 a row rule, 6 the right rail. */
 export const spotSeed = (spot: number) => PICKED.seed * 31 + spot;
 
 export interface Stroke {
