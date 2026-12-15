@@ -30,6 +30,25 @@ seats of, comma-separated (COI-4764). Unset means any role, and no role ships in
 * **The web client's own host pick does not read the list yet,** so it can pick a host that refuses.
 * **It is a launch filter, not a security boundary.** A seat on the host can edit `daemon.env`.
 
+## Kept seats
+
+`ATERM_KEEP_SEATS`, or `treehouse daemon --keep-seats`, names the roles a host keeps one live
+seat of, comma-separated (COI-5052). Unset keeps none, and no role ships in the code.
+
+* **A kept role with no live seat gets a headless one** in the default harness. Closing it
+  opens another. To stop, take the role off the list and restart the daemon.
+* **A seat on the same machine counts,** asked of a [linked daemon](mesh.md#one-machine-one-host).
+  Two daemons that both keep a role can each start one, so list it on one of them.
+* **It backs off.** A failed launch, or a seat ending within 10 minutes, waits 30 seconds and
+  doubles to 30 minutes. A longer life resets the wait.
+* **It waits a minute** after the daemon starts, and after a neighbor's seat goes missing.
+* **The role list and the seat limit still hold,** and a reload or a send already opening the
+  role is left to finish.
+* **A daemon that keeps seats never idle-exits.** It is not a service: something else still has
+  to start the daemon at boot.
+
+`treehouse host keep` prints each kept role with its seat, or why it has none.
+
 ## Session size mark
 
 A seat whose session root (shadow, temp and scratch) passes the mark is told, and so is a

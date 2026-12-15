@@ -97,8 +97,9 @@ type meshPeer struct {
 }
 
 // meshPeers asks every linked host for its seats. One that does not answer is absent.
-func (d *daemon) meshPeers() []meshPeer {
-	links := d.mesh.links()
+func (d *daemon) meshPeers() []meshPeer { return d.meshPeersOf(d.mesh.links()) }
+
+func (d *daemon) meshPeersOf(links []*meshLink) []meshPeer {
 	found := make([]*meshPeer, len(links))
 	var group sync.WaitGroup
 	for index, link := range links {

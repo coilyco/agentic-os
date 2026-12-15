@@ -1,6 +1,6 @@
 # A seat on a Linux host: what the listeners allow (COI-3498)
 
-Proof for one capped seat user on kai-server, kept host-neutral for the cloud target (COI-3469).
+Proof for one capped seat user on kserv, kept host-neutral for the cloud target (COI-3469).
 
 **The only TCP listeners in the treehouse package are the loopback websocket and the tailnet one.** The daemon socket and the session holders are unix sockets. An empty `ATERM_DAEMON_WS` and `ATERM_DAEMON_TAILNET_PORT` turn both off, and a non-empty value turns one on, checked on macOS with `lsof` against a running daemon. A daemon an `treehouse` launch starts inherits that environment and takes no listener flags, so set both on the seat's unit, and run `treehouse daemon --websocket "" --tailnet-port ""` as its start so none is auto-started.
 
@@ -12,7 +12,7 @@ Proof for one capped seat user on kai-server, kept host-neutral for the cloud ta
 
 **Probe.** `scripts/aterm_listener_probe.py HOST PORT [--tls] [--insecure] --marker PATH` sends `hello` then a `spawn` that touches the marker. Exit 0 means refused, 1 means the spawn ran, 2 means no verdict. Run it as the seat user and as a different local user, against each listener.
 
-## The kai-server pilot (COI-3498)
+## The kserv pilot (COI-3498)
 
 **The daemon runs as `kai` with the loopback websocket off and the tailnet listener on**, so Kai's client reaches it over the tailnet and a passkey gates typing. Other local users share the host, which is why loopback stays off.
 
