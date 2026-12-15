@@ -64,7 +64,7 @@ pub struct DeviceKey<R: Runtime> {
 impl<R: Runtime> DeviceKey<R> {
   // The switch is read once, so flipping it waits for the next launch.
   fn new(dir: &Path) -> Self {
-    let switched_on = dir.join(SWITCH).exists();
+    let switched_on = crate::session::switched_on(&dir.join(SWITCH));
     Self {
       core: Core::new(Box::new(mac::Keychain::login()), Box::new(mac::TouchId)),
       enclave: EnclaveKeys::new(Box::new(chip::Enclave::asking()), dir.join("enclave-keys")),

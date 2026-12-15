@@ -22,12 +22,14 @@ The Mac, Windows and Android apps stay signed in across launches and page links 
 
 ## The Mac switch (COI-5009)
 
-**Off by default.** `just treehouse-mac-enclave-sign-in on|off|status`, run with the real `HOME`, and it applies at the next launch. On, the token rests in `session-token`, mode `0600`, in the app's Application Support folder, and the device key moves to [the Secure Enclave](mac-devicekey.md#in-the-secure-enclave).
+**On by default.** `just treehouse-mac-enclave-sign-in on|off|status`, run with the real `HOME`, and it applies at the next launch. On, the token rests in `session-token`, mode `0600`, in the app's Application Support folder, and the device key moves to [the Secure Enclave](mac-devicekey.md#in-the-secure-enclave).
 
-* **It reverses the COI-4667 ruling** against plain files, so turning it on is Kai's call.
+* **It supersedes the COI-4667 ruling** against plain files. Kai accepted the exposure (COI-5009).
+* **Why the default** - a build with no Apple team id is asked for the keychain password after every update, and the script's own certificate has none.
 * **Exposed** - any process running as her reads the token silently, and with it seats and pages. Typing stays refused, since that takes the device key. Spending the token may sign the app out, which is not a warning to count on.
-* **The switch is not locked** - it is a file the same processes can create. Merging code into the app already gave them more.
+* **The switch is not locked** - it is a file the same processes can write or delete. Merging code into the app already gave them more.
 * **On** - the first launch reads the keychain item (one last password prompt), writes the file, then deletes the item. A dismissed prompt or a failed write keeps the item.
+* **A new typing key** - the Enclave key is enrolled afresh, with a code from `treehouse passkey enroll`, which only the person's own terminal can run.
 * **Off** - the next launch moves the token back and deletes the file. An item that is already there wins over the file.
 
 ## Not yet

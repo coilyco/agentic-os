@@ -316,7 +316,7 @@ treehouse-mac-sign-setup:
 treehouse-mac-login ACTION="status":
     @bash scripts/treehouse-mac.sh login "{{ACTION}}"
 
-# Show, set (on) or undo (off) the Mac app's sign-in file and Secure Enclave key, which are off by default.
+# Show, set (on) or undo (off) the Mac app's sign-in file and Secure Enclave key, which are on by default.
 treehouse-mac-enclave-sign-in ACTION="status":
     @bash scripts/treehouse-mac.sh enclave-sign-in "{{ACTION}}"
 

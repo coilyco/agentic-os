@@ -40,7 +40,7 @@ WebView2's own. No Windows menu binds it, which would take it from shell history
 * `just treehouse-mac-refresh` builds and stages when the source moved, and needs `TREEHOUSE_REPO`.
 * `just treehouse-mac-install` copies it to `~/Applications/Treehouse.app`. The role calls it.
 * `just treehouse-mac-stage` copies the build to `~/.local/state/treehouse-mac/staged/`. `just treehouse-mac-update` swaps it in under the rule above, prints `update: current`, `update: installed <version>` or `update: waiting, <why>`, and exits 75 while it waits. The role calls both.
-* `just treehouse-mac-enclave-sign-in on|off|status` sets [the sign-in switch](kept-session.md#the-mac-switch-coi-5009), off by default.
+* `just treehouse-mac-enclave-sign-in on|off|status` sets [the sign-in switch](kept-session.md#the-mac-switch-coi-5009), on by default.
 * `just treehouse-mac-login on` adds Treehouse, then removes Portfolio Director, and takes Treehouse off again if the removal fails, so there is one. `off` reverses both. `status` lists them. The role calls it.
 
 ## Not yet

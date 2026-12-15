@@ -358,7 +358,7 @@ login() {
   login_items
 }
 
-# Read at launch. Off by default: tooling-aterm-client references/kept-session.md.
+# Read at launch. On by default: tooling-aterm-client references/kept-session.md.
 switch_file="${TREEHOUSE_SWITCH:-$HOME/Library/Application Support/$bundle_id/enclave-sign-in}"
 
 enclave_sign_in() {
@@ -366,15 +366,15 @@ enclave_sign_in() {
     */aos/native/*) fail "HOME is a session shadow ($HOME), so the app would not see the switch. Run with the real HOME" ;;
   esac
   case "${1:-status}" in
-    on)
+    on) rm -f "$switch_file" ;;
+    off)
       mkdir -p "$(dirname "$switch_file")"
-      : >"$switch_file"
+      echo off >"$switch_file"
       ;;
-    off) rm -f "$switch_file" ;;
     status) ;;
     *) fail "enclave-sign-in takes on, off or status" ;;
   esac
-  if [ -e "$switch_file" ]; then echo "enclave-sign-in: on"; else echo "enclave-sign-in: off"; fi
+  if [ "$(cat "$switch_file" 2>/dev/null)" = off ]; then echo "enclave-sign-in: off"; else echo "enclave-sign-in: on"; fi
   [ "${1:-status}" = status ] || echo "it applies when Treehouse next launches"
 }
 

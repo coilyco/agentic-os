@@ -1,7 +1,7 @@
-//! Where the kept sign-in rests: the keychain item, or a `0600` file once that is
-//! switched on. Shapes: tooling-aterm-client/references/kept-session.md.
+//! Where the kept sign-in rests: a `0600` file, or the keychain item once that is
+//! switched off. Shapes: tooling-aterm-client/references/kept-session.md.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::core::Vault;
@@ -9,6 +9,11 @@ use crate::error::Result;
 use crate::files;
 
 pub const ACCOUNT: &str = "refresh-token";
+
+// Anything but the word `off` is on, so a missing or empty switch file is on.
+pub fn switched_on(switch: &Path) -> bool {
+  std::fs::read_to_string(switch).map_or(true, |word| word.trim() != "off")
+}
 
 pub struct SignIn {
   item: Box<dyn Vault>,
@@ -235,5 +240,18 @@ mod tests {
       store.clear().unwrap();
       assert_eq!((item.held(), path.exists()), (None, false));
     }
+  }
+
+  #[test]
+  fn the_switch_is_on_unless_the_file_says_off() {
+    let dir = std::env::temp_dir().join(format!("devicekey-switch-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let switch = dir.join("enclave-sign-in");
+    assert!(switched_on(&switch));
+    std::fs::write(&switch, "").unwrap();
+    assert!(switched_on(&switch));
+    std::fs::write(&switch, "off\n").unwrap();
+    assert!(!switched_on(&switch));
+    let _ = std::fs::remove_dir_all(dir);
   }
 }
