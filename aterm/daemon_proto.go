@@ -764,7 +764,7 @@ func startDaemon(socket string) error {
 	if err := ensureSocketDir(dir); err != nil {
 		return fmt.Errorf("prepare the daemon directory: %w", err)
 	}
-	self, err := os.Executable()
+	self, err := runnableSelf()
 	if err != nil {
 		return err
 	}

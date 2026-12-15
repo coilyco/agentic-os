@@ -581,7 +581,7 @@ func reopenSeat(entry ledgerEntry) error {
 }
 
 func runSelf(args []string) error {
-	self, err := os.Executable()
+	self, err := runnableSelf()
 	if err != nil {
 		return err
 	}

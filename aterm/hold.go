@@ -447,7 +447,7 @@ func (h *holder) attach(c *conn, message frame) error {
 // startHolder runs the hold verb detached and returns once the session runs.
 // The holder leads its own session, so the daemon ending signals nothing in it.
 func startHolder(socket string, spec frame) (int, error) {
-	self, err := os.Executable()
+	self, err := runnableSelf()
 	if err != nil {
 		return 0, err
 	}
