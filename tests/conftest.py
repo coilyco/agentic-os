@@ -9,8 +9,8 @@ import tempfile
 
 _STATE = tempfile.mkdtemp(prefix="aterm-pytest-state-")
 atexit.register(shutil.rmtree, _STATE, ignore_errors=True)
-# A seat shell names the live daemon's broker, mesh peers and socket, and a test's
-# daemon that inherited them would dial as the live one.
+# A seat shell carries the live daemon's socket and mesh peers among its settings, which
+# neither a test nor a daemon it starts may inherit.
 for _name in [name for name in os.environ if name.startswith(("ATERM_", "TREEHOUSE_"))]:
     del os.environ[_name]
 # One that names no state dir of its own still gets a throwaway.

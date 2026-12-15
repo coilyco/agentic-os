@@ -157,9 +157,13 @@ func (d *daemon) withDaemonSocket(environ []string) []string {
 	}
 	kept := make([]string, 0, len(environ)+1)
 	for _, entry := range environ {
-		if key, _, _ := strings.Cut(entry, "="); key != daemonSocketEnv && key != daemonHostSocketEnv {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != daemonSocketEnv && key != daemonHostSocketEnv && key != daemonHostStateEnv {
 			kept = append(kept, entry)
 		}
+	}
+	if d.ledgerDir != "" {
+		kept = append(kept, daemonHostStateEnv+"="+d.ledgerDir)
 	}
 	return append(kept, daemonSocketEnv+"="+d.socket, daemonHostSocketEnv+"="+d.socket)
 }

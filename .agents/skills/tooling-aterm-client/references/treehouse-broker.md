@@ -8,6 +8,8 @@ The daemon can dial the Treehouse broker and serve each client the broker attach
 
 A daemon started inside a seat on a socket other than the host's reads no broker, directory or provisioning secret from the environment, so a test daemon cannot take this host's link. Flags still work (COI-4851).
 
+Such a daemon also keeps its session ledger, hosted pages and timers in `state/` beside its own socket, never in the host's state directory. `ATERM_STATE_DIR` naming any other directory is honored. A socket inside the host socket's directory is refused, since holders are found there and it would adopt the host's sessions (COI-5110).
+
 ## How a channel unlocks
 
 * **Open** - the broker sends `chan.open` for the daemon's owner account. A channel for another account is turned away, and at most 8 are open.
