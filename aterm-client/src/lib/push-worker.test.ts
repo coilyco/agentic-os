@@ -174,6 +174,41 @@ describe("tapping a notification", () => {
   });
 });
 
+describe("a note's push", () => {
+  const NOTE = { kind: "note", session: "eng-platform-1", role: "eng-platform", identity: "Beetle-Ox", title: "Beetle-Ox sent a note", body: "Line one\nLine two", tag: "treehouse-note-abc12345" };
+
+  it("shows the whole text under the note's tag, and stays until it is tapped", async () => {
+    const worker = boot();
+    await worker.push(NOTE);
+    expect(worker.shown[0]).toMatchObject({ title: "Beetle-Ox sent a note", options: { body: "Line one\nLine two", tag: "treehouse-note-abc12345", requireInteraction: true, silent: false, renotify: true } });
+  });
+
+  it("is shown silently, closed at once, and not sticky while a focused window already has the stack", async () => {
+    const worker = boot([windowOf("visible", true)]);
+    await worker.push(NOTE);
+    expect(worker.shown[0]!.options).toMatchObject({ silent: true, renotify: false });
+    expect(worker.shown[0]!.options.requireInteraction).toBeUndefined();
+    expect(worker.shown[0]!.close).toHaveBeenCalledOnce();
+  });
+
+  it("does not carry the sender's seat, so a tap focuses the machine and opens no seat", async () => {
+    const open = windowOf("hidden");
+    const worker = boot([open]);
+    await worker.push(NOTE);
+    expect(worker.shown[0]!.options.data).toEqual({ session: "", kind: "note" });
+    await worker.tap(worker.shown[0]!.options.data);
+    expect(open.focus).toHaveBeenCalledOnce();
+    expect(open.postMessage).not.toHaveBeenCalledWith({ type: "aterm-open-seat", session: "eng-platform-1" });
+  });
+
+  it("opens the app at its start when no window is open", async () => {
+    const worker = boot([]);
+    await worker.push(NOTE);
+    await worker.tap(worker.shown[0]!.options.data);
+    expect(worker.opened).toEqual([SCOPE]);
+  });
+});
+
 describe("a page's push", () => {
   const page = "pg_abcdefghijklmnopqrst";
 

@@ -35,7 +35,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Notify, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
+import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -187,6 +187,10 @@ export const app = $state({
   },
   /** Which hosted pages this device opened or put away (COI-4646). */
   pagesSeen: loadSeen(),
+  /** The notes each daemon holds, newest first, one set per host (COI-5213). */
+  notes: {} as Record<string, Note[]>,
+  /** Why the last note dismissal did not land, in words. Cleared by the next try. */
+  noteNotice: "",
   /** What each seat shared, oldest first, and the last one looked at (COI-3458). */
   media: {} as Record<string, MediaItem[]>,
   mediaSeen: {} as Record<string, string | undefined>,
@@ -903,6 +907,11 @@ function attach(host: Host, connection: HostConnection): void {
     }
     else if (event.type === "page_dismissals") takeDismissals(event.dismissals, event.own);
     else if (event.type === "page_dismissals_refused") dismissalsDue = true;
+    else if (event.type === "notes") {
+      app.notes[host.id] = event.notes;
+      app.noteNotice = "";
+    }
+    else if (event.type === "note_refused") app.noteNotice = event.text;
     else if (event.type === "artifact_update") {
       const page = app.artifacts[event.id];
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded, endedAt: event.endedAt ?? page.endedAt });
@@ -946,6 +955,8 @@ function attach(host: Host, connection: HostConnection): void {
       app.webPush = event.webPush === true;
       app.feedbackHost = { arrived: true, has: event.feedback === true, version: event.daemonVersion };
       holdsDismissals = dismissalsDue = event.pageDismissals === true;
+      // A daemon rolled back below `notes` sends no set to replace the last one.
+      if (event.notes !== true) delete app.notes[host.id];
       handOverDismissals(connection);
     }
     else if (event.type === "terminals") {
@@ -2016,6 +2027,17 @@ export function keptPageAddress(page: string): string | null {
   const daemonId = host.brokered?.daemonId ?? host.daemonId;
   const onAccount = daemonId !== undefined && app.accounts.status === "signed-in" && brokeredHostOf(daemonId)?.status.kind === "online";
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
+}
+
+/** The attached daemon's notes, newest first. Only it can put its own away. */
+export function attachedNotes(): Note[] {
+  return (app.attachedHostId && app.notes[app.attachedHostId]) || [];
+}
+
+/** Puts one note away on the attached daemon, for every device. */
+export function dismissNote(id: string): void {
+  app.noteNotice = "";
+  app.connection?.dismissNote?.(id);
 }
 
 export function dismissPageNews(entries: readonly PageEntry[]): void {

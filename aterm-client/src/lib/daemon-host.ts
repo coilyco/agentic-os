@@ -36,6 +36,7 @@ import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typin
 import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
 import { pinsFrom, type Pins } from "./pins";
+import { decodeNotes } from "./notes";
 import { decodeWidgets } from "./widgets";
 import type { PageStoreChannel, PageStoreEntry } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
@@ -334,6 +335,10 @@ interface Frame {
   ended_at?: string;
   /** `page_dismissals`, the daemon's whole set (COI-4804). */
   dismissals?: unknown;
+  /** `notes`, the daemon's whole set of notes, newest first (COI-5213). */
+  notes?: unknown;
+  /** A `note_dismiss`'s target. */
+  note_id?: string;
   tool_result?: ToolResult;
   cancelled?: string;
   result?: unknown;
@@ -365,6 +370,9 @@ export const BROWSER_CLOSE_FEATURE = "browser-close";
 
 /** `welcome.features` names this when the daemon has a VAPID key and answers `push_*`. */
 export const PUSH_FEATURE = "web-push";
+
+/** `welcome.features` names this when the daemon keeps notes (COI-5213). */
+export const NOTES_FEATURE = "notes";
 
 /** Replies that unlock a connection. Each names the next resume proof (COI-3305). */
 const UNLOCKED_REPLIES = new Set(["passkey_enrolled", "passkey_asserted", "device_asserted", "resumed"]);
@@ -665,9 +673,10 @@ export class DaemonHost implements HostConnection {
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
   private confirmAskedAt?: number;
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; widgets?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; notes?: HostEvent; widgets?: HostEvent } = {};
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
+  private noteWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof. Memory only, replaced on every use.
   private resumeToken: string | undefined;
@@ -883,6 +892,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.pins) tell(this.last.pins);
     if (this.last.widgets) tell(this.last.widgets);
     if (this.last.dismissals) tell(this.last.dismissals);
+    if (this.last.notes) tell(this.last.notes);
     return () => this.listeners.delete(listener);
   }
 
@@ -1526,6 +1536,10 @@ export class DaemonHost implements HostConnection {
     this.dismissWrites.set(this.request({ type: "page_dismiss", page_id: pageId, dismissed }), pageId);
   }
 
+  dismissNote(noteId: string): void {
+    this.noteWrites.add(this.request({ type: "note_dismiss", note_id: noteId }));
+  }
+
   mergeDismissals(decisions: PageDecision[]): void {
     const dismissals = decisions.map((each) => ({ page_id: each.pageId, at: new Date(each.at).toISOString(), dismissed: each.dismissed }));
     this.dismissWrites.set(this.request({ type: "page_dismissals_merge", dismissals }), "");
@@ -1711,7 +1725,7 @@ export class DaemonHost implements HostConnection {
         }
         this.deviceKeyDomain = typeof frame.device_key_domain === "string" && frame.device_key_domain !== "" ? frame.device_key_domain : undefined;
         const feedback = this.features.has(FEEDBACK_FEATURE);
-        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
+        this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(NOTES_FEATURE) ? { notes: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
@@ -1777,6 +1791,13 @@ export class DaemonHost implements HostConnection {
         const dismissals = toDecisions(frame.dismissals);
         this.last.dismissals = { type: "page_dismissals", dismissals };
         this.emit({ type: "page_dismissals", dismissals, ...(own ? { own } : {}) });
+        return;
+      }
+      case "notes": {
+        // A set answers the dismissal that asked for it.
+        if (frame.id) this.noteWrites.delete(frame.id);
+        this.last.notes = { type: "notes", notes: decodeNotes(frame.notes) };
+        this.emit(this.last.notes);
         return;
       }
       case "spawned": {
@@ -2010,6 +2031,10 @@ export class DaemonHost implements HostConnection {
         this.setTyping(refused);
         // A refused dismissal goes over again at the next unlock, so nothing is said.
         if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
+        if (frame.id && this.noteWrites.delete(frame.id)) {
+          this.emit({ type: "note_refused", text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not put the note away."}` });
+          return;
+        }
         const pinWrite = frame.id ? this.pinWrites.get(frame.id) : undefined;
         if (pinWrite && frame.id) {
           this.pinWrites.delete(frame.id);

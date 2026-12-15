@@ -34,4 +34,11 @@ A dismissed note is deleted, with no restore. The set keeps its newest 64.
 
 ## The client
 
-The notification area is a stack of mixed items placed below the text entry, newest first, each dismissible. Pages and notes are the first two kinds. Nothing sits above the text entry, the existing new-page card included.
+The notification area is one stack of mixed items **under the text entry**, newest first, each dismissible (`NoticeStack.svelte`, ordered by `notice-stack.ts`). Pages and notes are the first two kinds, and a new kind is one more member of `StackItem`. Nothing sits above the text entry, so the new-page card and the opened-page card moved into the stack too.
+
+* **Where.** A seat with a text entry carries the stack right under it. A screen with none (the overview, a host, settings) ends with it, pinned to the bottom of the page. The soft keyboard folds it so the seat keeps its output, and it comes back when the keyboard goes. It scrolls inside itself past 45% of the screen height.
+* **A note** shows its whole text with its line breaks, wrapped, never cut, with who left it (identity, then role as the roster names it) and when. Dismiss sends `note_dismiss` and the `notes` answer takes it off, on every device. A refusal (a locked device) is said in the stack in the lock's own words, and the note stays. Focus moves to the next Dismiss.
+* **One set per daemon.** `app.notes` is keyed by host, and the stack shows the attached host's. A daemon without the `notes` feature drops its set.
+* **Web Push.** The worker shows `kind: "note"` with the whole text as the body and `requireInteraction`, so it stays until tapped. A focused window gets it silent and closed, since the stack has it. The tap carries no seat: it focuses the window, or opens the app at its start.
+* **The Android app.** `parseTap` reads a `note` tap as a machine tap (`session` null), so it opens that machine and no seat, as `reachable` does. The Kotlin side is another seat's.
+* **Ordering across clocks.** A note's time is the daemon's, an opened page's is this device's. They are compared as they stand.

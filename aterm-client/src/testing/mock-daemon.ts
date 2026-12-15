@@ -198,10 +198,14 @@ export interface Mock {
   refuseTranscript(session: string, reason: string | null): void;
   /** Delays this seat's `transcript` answer by this many ms, 0 to stop. */
   holdTranscript(session: string, ms: number): void;
-  /** The pins the daemon holds, with its `pins` option (COI-3917). */
+  /** The pins the daemon holds, with its `pins` option. */
   pinsNow(): { pinned: string[]; unpinned: string[] };
   /** The dismissed pages the daemon holds, with its `dismissals` option (COI-4804). */
   dismissalsNow(): MockDismissal[];
+  /** A seat leaves a note, with the `notes` option (COI-5213). */
+  addNote(note: { text: string; session?: string; role?: string; identity?: string; at?: string }): string;
+  /** The ids of the notes the daemon holds now, newest first. */
+  notesNow(): string[];
   /** Another device's decision, or a restore, which every client hears. */
   decidePage(pageId: string, dismissed: boolean): void;
   /** Drop every held decision, as a daemon that has not heard this device's. */
@@ -261,7 +265,7 @@ export interface MockRepo {
   files: Record<string, string>;
 }
 
-export type MockOptions = { dismissals?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
+export type MockOptions = { dismissals?: boolean; notes?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -360,7 +364,10 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   // The daemon's one set of dismissed pages, the later decision winning.
   const dismissalSet = new Map<string, MockDismissal>();
   const dismissalsFrame = (id?: unknown) => ({ type: "page_dismissals", ...(id ? { id } : {}), dismissals: [...dismissalSet.values()] });
-  const dismissalFeature = () => (options.dismissals ? ["page-dismissals"] : []);
+  const dismissalFeature = () => [...(options.dismissals ? ["page-dismissals"] : []), ...(options.notes ? ["notes"] : [])];
+  // Oldest first, as the daemon keeps them, and sent newest first.
+  const noteRows: { id: string; session: string; role: string; identity: string; text: string; at: string }[] = [];
+  const notesFrame = (id?: unknown) => ({ type: "notes", ...(id ? { id } : {}), notes: [...noteRows].reverse() });
   // The daemon's one set of pins, shared by every client.
   const pinSet = { pinned: [] as string[], unpinned: [] as string[] };
   const pinsFrame = (id?: unknown) => ({ type: "pins", ...(id ? { id } : {}), pins: { pinned: [...pinSet.pinned], unpinned: [...pinSet.unpinned] } });
@@ -495,6 +502,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (frame.channel === "sessions") send(socket, sessionsFrame());
           if (frame.channel === "sessions" && options.pins) send(socket, pinsFrame());
           if (frame.channel === "sessions" && options.dismissals) send(socket, dismissalsFrame());
+          if (frame.channel === "sessions" && options.notes) send(socket, notesFrame());
           if (frame.channel === "media") for (const id of shared.keys()) send(socket, mediaFrame(id));
           if (frame.channel === "views") for (const page of artifactFrames.values()) send(socket, page);
           if (frame.channel === "open_url") {
@@ -832,6 +840,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           for (const other of clients) if (other !== socket) send(other, dismissalsFrame());
           return;
         }
+        case "note_dismiss": {
+          if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, error: "unlock this device before it dismisses a note", reason: "passkey_required" });
+          const at = noteRows.findIndex((each) => each.id === frame.note_id);
+          if (at >= 0) noteRows.splice(at, 1);
+          send(socket, notesFrame(frame.id));
+          if (at >= 0) for (const other of clients) if (other !== socket) send(other, notesFrame());
+          return;
+        }
         case "pin":
         case "pins_merge": {
           if (!options.pins) return void send(socket, { type: "error", id: frame.id, error: `unknown frame ${frame.type}` });
@@ -1010,6 +1026,13 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       tellWatchers(session);
     },
     dismissalsNow: () => [...dismissalSet.values()],
+    addNote(note) {
+      const id = `note${String(noteRows.length + 1).padStart(4, "0")}${Math.random().toString(36).slice(2, 8)}`;
+      noteRows.push({ id, session: note.session ?? "eng-platform-beetle-ox", role: note.role ?? "eng-platform", identity: note.identity ?? "Beetle-Ox", text: note.text, at: note.at ?? new Date().toISOString() });
+      if (options.notes) broadcast(notesFrame());
+      return id;
+    },
+    notesNow: () => [...noteRows].reverse().map((each) => each.id),
     decidePage(pageId, dismissed) {
       dismissalSet.set(pageId, { page_id: pageId, at: new Date().toISOString(), dismissed });
       broadcast(dismissalsFrame());
