@@ -161,8 +161,8 @@
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
-      <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
-      <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
+      <button type="button" class="button entry" onclick={openConfiguration}>Roles</button>
+      <button type="button" class="button entry" onclick={openSettings}>Settings</button>
     </div>
     {#if machine?.also.length}<p class="host also">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
   </header>
