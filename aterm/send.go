@@ -283,6 +283,13 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			own, err := isolateBesideHost(cmd.String("socket"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
+			if own != "" {
+				fmt.Fprintf(cmd.Root().ErrWriter, "not this host's daemon, so its state is in %s. %s chooses another\n", own, stateDirEnv)
+			}
 			if besideHostDaemon(cmd.String("socket")) && cmd.String("treehouse-broker") == "" && os.Getenv("ATERM_TREEHOUSE_BROKER") != "" {
 				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it ignores the seat's Treehouse identity. Pass --treehouse-broker and --treehouse-dir to dial one")
 			}
