@@ -8,6 +8,11 @@ import type { Session } from "../lib/protocol";
 // Importing the app checks its hosts, which would dial a real daemon.
 vi.hoisted(() => {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as never;
+  globalThis.WebSocket = class {
+    addEventListener() {}
+    send() {}
+    close() {}
+  } as never;
 });
 
 const seat = (id: string, extra: Partial<Session> = {}): Session => ({ id, role: "eng-platform", identity: id, seat: "claude", state: "idle", pending: 0, drafting: false, paste: true, degraded: [], ...extra });
