@@ -37,7 +37,7 @@ repos:
   aterm-client:
     band: small
   bluesky-mcp:
-    band: small # a read-only Bluesky MCP with a fixed, bounded tool surface (COI-3214)
+    band: micro # a read-only Bluesky MCP with a fixed, bounded tool surface (COI-3214)
   coilysiren:
     band: micro # fundamentally a simple repo
   deploy:
@@ -45,7 +45,7 @@ repos:
   eco-app:
     band: small
   eco-mods:
-    band: small
+    band: micro
     excludes:
     - mods/
     - unity/
@@ -59,11 +59,11 @@ repos:
   factory-game-v3:
     band: small
   galaxy-gen:
-    band: small
+    band: micro
   homebrew-tap:
-    band: small # one Formula per tool, a rendered formula tree with no prose to cap (COI-3033)
+    band: micro # one Formula per tool, a rendered formula tree with no prose to cap (COI-3033)
   inbox:
-    band: small # the private issue inbox for cross-repository work intake (COI-3214)
+    band: micro # the private issue inbox for cross-repository work intake (COI-3214)
   infrastructure:
     band: large
     excludes:
@@ -72,15 +72,15 @@ repos:
   lore:
     band: micro # its info lives primarily in skills
   lunch-money-k8s:
-    band: small # an MCP server and Helm chart for the Lunch Money API (COI-3214)
+    band: micro # an MCP server and Helm chart for the Lunch Money API (COI-3214)
   mcp-beaver:
     band: small # the guarded MCP runtime and chart, docs trimmed to the small caps (COI-2638)
   node-stats-mcp:
     band: small # a read-only Linux and Kubernetes diagnostics MCP (COI-3214)
   scoop-bucket:
-    band: small # one manifest per tool, a rendered bucket tree with no prose to cap (COI-3033)
+    band: micro # one manifest per tool, a rendered bucket tree with no prose to cap (COI-3033)
   sentry-bridge:
-    band: small # one small poller service
+    band: micro # one small poller service
   sirens-echo:
     band: large
     excludes: # eval/<record>/ holds Sirens Deep evaluation records
@@ -89,13 +89,13 @@ repos:
     size_excludes:
     - eval/**
   ssm-app:
-    band: small # one small Swift app
+    band: micro # one small Swift app
   steam-ops:
-    band: small
+    band: micro
   stunt-box:
-    band: small # one demo appliance: an emoji MCP server, a kiosk display, and its deploy kit (COI-2872)
+    band: micro # one demo appliance: an emoji MCP server, a kiosk display, and its deploy kit (COI-2872)
   tally:
-    band: small
+    band: micro
   treehouse-servers:
     band: large # the Treehouse Servers record, about 85,000 characters over three source tabs, one page per section (COI-2836)
     excludes: # agent-compose engine inputs the Go loader reads by exact name (SKILL.md, INVARIANT.md) and the fixtures its tests parse, which are data rather than docs (COI-3367). Placement only, size caps still apply.
