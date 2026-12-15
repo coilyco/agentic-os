@@ -371,7 +371,7 @@
   .who { margin: 0; flex: 1 1 160px; font-size: 14px; }
   .confirm { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
   .confirm p { margin: 0; flex: 1 1 200px; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
-  .bar .button[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+  .bar .button[aria-disabled="true"] { cursor: progress; }
   .bar[data-driver="closed"] .who { color: var(--danger-text); }
   .tab { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; font-size: 13px; }
   .tab .badge { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--control-line); color: var(--text-soft); font-size: 12px; white-space: nowrap; }

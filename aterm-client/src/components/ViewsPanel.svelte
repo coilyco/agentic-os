@@ -40,7 +40,7 @@
           <h3 id="docked-title">{dockedRow?.title ?? "This page is gone"}</h3>
           {#if dockedRow}<p class="from">{fromText(dockedRow)}</p>{/if}
         </div>
-        {#if docked}<button type="button" onclick={() => openPage(docked.id)} aria-label={`Open ${dockedRow?.title ?? "the page"} full size`}>Open full</button>{/if}
+        {#if docked}<button type="button" class="button" onclick={() => openPage(docked.id)} aria-label={`Open ${dockedRow?.title ?? "the page"} full size`}>Open full</button>{/if}
         <button type="button" class="icon-button outlined" onclick={() => (dockedId = null)} aria-label="Put the page away" use:tip={"Put the page away"}><Icon name="close" /></button>
       </header>
       {#if !docked}
@@ -82,8 +82,6 @@
   .docked .who { flex: 1; min-width: 0; }
   .docked h3 { margin: 0; font: 600 15px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .docked .from { margin: 0; font-size: 12px; color: var(--muted); }
-  .docked button:not(.icon-button) { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
-  .docked button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: transparent; }
   .empty { margin: 0; color: var(--muted); font-size: 13px; }
   .retry { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font-size: 12px; }

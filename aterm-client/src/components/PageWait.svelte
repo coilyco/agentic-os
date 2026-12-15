@@ -53,5 +53,4 @@
   p { margin: 0; font-size: 15px; }
   .failure { color: var(--danger-text); font-size: 13px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .row .button { min-height: 44px; }
 </style>

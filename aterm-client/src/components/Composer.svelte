@@ -969,7 +969,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     .field[data-working="true"]::before { animation: none; background: var(--seat-mark); opacity: 0.6; }
   }
   button:disabled { opacity: 0.5; cursor: default; }
-  .composer :global(.button) { min-width: 76px; justify-content: center; }
+  .composer :global(.button) { min-width: 76px; }
   .stop { border-color: var(--warn); background: var(--warn-fill); color: var(--warn-text); font-weight: 600; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
   .mentions {
     position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; margin: 0; padding: 4px; list-style: none;
@@ -1028,7 +1028,6 @@ import { flushHeld, later } from "../lib/send-outbox";
   form.composer textarea:focus-visible, form.composer .add-image:focus-visible, form.composer > :global(.button:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
   form.composer > :global(.button) { box-shadow: 0 1px 8px rgb(0 0 0 / 0.35); }
   /* See-through would leave the word on the moss. */
-  form.composer > :global(.button:disabled) { opacity: 1; background: var(--surface); border-color: var(--control-line); color: var(--muted); }
   form.composer button.add-image:disabled { opacity: 1; color: var(--muted); }
   form.composer .attachments, form.composer .hold { padding: 6px 10px; border-radius: 8px; background: var(--surface); }
   .chip { animation: chip-in 150ms var(--ease-arrive); }

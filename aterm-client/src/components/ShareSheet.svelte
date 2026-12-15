@@ -294,7 +294,7 @@
   .foot { position: sticky; bottom: 0; margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 var(--bottom-clear); background: var(--ground); }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
   @media (max-width: 720px) {
-    .actions .button { flex: 1; justify-content: center; }
+    .actions .button { flex: 1; }
   }
   .sheet[open] { animation: rise-in 200ms var(--ease-arrive); }
 </style>
