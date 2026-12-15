@@ -25,6 +25,8 @@
   import { stateWithAge } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { activityFlag, activityWords } from "../lib/seat-activity";
+  import { seatSummary, type Summary } from "../lib/seat-summary";
+  import SeatCard from "./SeatCard.svelte";
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
@@ -264,6 +266,24 @@
     return stateWithAge(session.state, session.starting ? undefined : session.quietSince, now);
   }
 
+  function summary(session: Session, asking: string | null): Summary {
+    return seatSummary({
+      failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
+      // A card held for another seat names that seat, which the "?" badge cannot.
+      blocked: (asking && !Object.values(app.asks).some((ask) => ask.session === session.id)) || limitShown(session, asking) ? stateText(session, asking) : undefined,
+      said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
+      lastReply: session.lastReply,
+      state: stateText(session, asking),
+    });
+  }
+
+  /** What left the card: the role and harness, the state, and what a start went without. */
+  function about(session: Session, asking: string | null): string {
+    const parts = [`${roleFor(session, app.roles).displayName} on ${session.seat}`, stateText(session, asking)];
+    if (session.degraded.length) parts.push(`started without ${session.degraded.join(", ")}`);
+    return parts.join(" // ");
+  }
+
   function activity(session: Session, asking: string | null): string {
     if (session.state === "failed") return "failed";
     if (asking || opened.has(session.id)) return "asking";
@@ -280,7 +300,8 @@
 {#snippet seatTab(session: Session, group: Session[])}
   {@const role = roleFor(session, app.roles)}
   {@const selected = app.selectedSession === session.id}
-  {@const code = session.given ? "" : sessionCode(session)}
+  <!-- The pool code shows only where a second seat answers to the same name. -->
+  {@const code = !session.given && app.sessions.some((other) => other.id !== session.id && other.identity === session.identity) ? sessionCode(session) : ""}
   {@const asking = askLineFor(session.id)}
   {@const stop = group.some((each) => each.id === app.selectedSession) ? selected : session === group[0]}
   {@const pinned = pinnedNow(session)}
@@ -304,32 +325,18 @@
     onpointerleave={hidePreview}
     onfocus={(event) => showPreview(session.id, event.currentTarget)}
     onblur={hidePreview}
-    use:tip={icons && !glowing.has(session.id) ? `${session.identity}, ${stateText(session, asking)}` : ""}
+    data-tip-side="right"
+    use:tip={glowing.has(session.id) ? "" : `${icons ? `${session.identity} // ` : ""}${about(session, asking)}`}
   >
-    <span class="avatar">
-      <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
-      {#if session.degraded.length}<span class="warn-badge" aria-hidden="true">!</span>{/if}
-      {#if pinned}<span class="pin-badge" aria-hidden="true"><Icon name="pin" filled size={12} /></span>{/if}
-    </span>
-    <span class="text">
-      <span class="name-row">
-        <span class="name">{session.identity}</span>
-        <span class="harness mono">{session.seat}</span>
-        {#if code}<span class="code-inline mono">{code}</span>{/if}
-      </span>
-      <span class="detail">{code ? `${role.displayName} // ${code}` : role.displayName}</span>
-      <span class="detail state-text" data-limited={limitShown(session, asking)}>{stateText(session, asking)}</span>
-      {#if session.activity}
-        {@const flag = activityFlag(session.activity, now, session.stateSince)}
-        <span class="activity" data-stale={flag !== ""}>
-          <span class="line">{session.activity.text}</span>
-          {#if flag}<span class="age">{flag}</span>{/if}
+    <SeatCard name={session.identity} {code} summary={summary(session, asking)}>
+      {#snippet creature()}
+        <span class="avatar">
+          <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
+          {#if session.degraded.length}<span class="warn-badge" aria-hidden="true">!</span>{/if}
+          {#if pinned}<span class="pin-badge" aria-hidden="true"><Icon name="pin" filled size={12} /></span>{/if}
         </span>
-      {/if}
-      {#if session.degraded.length}
-        <span class="degraded">started without {session.degraded.join(", ")}</span>
-      {/if}
-    </span>
+      {/snippet}
+    </SeatCard>
     {#if session.starting}<span class="row-vine"><Vine seed={spotSeed(5)} shape="rule" sides="end" reach={8} growing counted={false} /></span>{/if}
   </button>
 {/snippet}
@@ -526,7 +533,8 @@
   {#if narrow && !reading}<span class="bar-edge"><Vine seed={spotSeed(3)} shape="rule" sides="end" reach={12} /></span>{/if}
 </nav>
 {#if hover && preview}
-  <SeatPreview {preview} top={hover.top} left={hover.left} color={colorOf(sessionById(hover.id)?.role ?? "")} />
+  {@const hovered = sessionById(hover.id)}
+  <SeatPreview {preview} about={hovered ? about(hovered, askLineFor(hovered.id)) : ""} top={hover.top} left={hover.left} color={colorOf(hovered?.role ?? "")} />
 {/if}
 
 
@@ -596,7 +604,7 @@
     content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px;
     border-radius: 6px; background: var(--text); box-shadow: 0 0 0 2px var(--ground);
   }
-  [data-activity="asking"] .name { color: var(--warn-text); }
+  [data-activity="asking"] :global(.name), [data-activity="asking"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
   [data-activity="asking"] .avatar::after {
     content: "?"; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px;
     border-radius: 9px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);
@@ -610,22 +618,7 @@
   .seat[data-state="failed"] :global(.creature) { box-shadow: inset 0 0 0 2px var(--danger); }
   .text { display: flex; flex-direction: column; min-width: 0; }
   .name { font-weight: 600; font-size: 15px; }
-  /* The harness tag wraps onto a second line the cap clips, so a long name stays whole and the tag is what gives way (COI-3562). */
-  .name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2em 6px; min-width: 0; max-height: 1.5em; overflow: hidden; }
-  .harness { flex: none; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--control-line); color: var(--text-soft); }
-  .code-inline { display: none; font-size: 11px; color: var(--muted); }
-  .state-text { color: var(--text-soft); }
-  [data-activity="unseen"] .state-text { color: var(--text); }
-  [data-activity="asking"] .state-text { color: var(--warn-text); }
-  .state-text[data-limited="true"] { color: var(--warn-text); }
   .count { font-family: var(--font-body); letter-spacing: 0; color: var(--text-soft); }
-  /* One line, cut with an ellipsis. Past a few minutes the text mutes and the age stays whole. */
-  .activity { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-soft); }
-  .activity .line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .activity .age { flex: none; color: var(--muted); }
-  .activity[data-stale="true"] .line { color: var(--muted); }
-  .degraded { font-size: 12px; color: var(--warn-text); }
-  .degraded::before { content: "! "; font-weight: 700; color: var(--warn); }
   .pin-badge {
     position: absolute; top: -5px; left: -5px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
     width: 18px; height: 18px; border-radius: 9px; background: var(--ground); color: var(--brand); box-shadow: 0 0 0 1px var(--control-line);
@@ -640,7 +633,7 @@
   .start :global(.creature) { opacity: 0.7; }
   .start[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--ground)); box-shadow: inset 0 0 0 1px var(--accent); }
   .detail { font-size: 12px; color: var(--muted); }
-  [data-kind="unreachable"] .detail, [data-state="failed"] .detail { color: var(--danger-detail); }
+  [data-kind="unreachable"] .detail { color: var(--danger-detail); }
   .detail, .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .waiting { margin: 0 10px; color: var(--muted); font-size: 14px; }
 
@@ -651,7 +644,8 @@
   /* A phone has no sidebar, and half a screen of bark reads as a fault. */
   .sidebar[data-mode="narrow"] { background-image: none; }
   .sidebar[data-mode="icons"] { padding-top: calc(8px + var(--top-clear)); }
-  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions) { display: none; }
+  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions), .sidebar[data-mode="icons"] .seat :global(:is(.title, .summary)) { display: none; }
+  .sidebar[data-mode="icons"] .seat :global(.card) { display: flex; flex: none; }
   .sidebar[data-mode="icons"] :is(.shrink, .rail-button) { align-self: center; flex: none; }
   .sidebar[data-mode="icons"] .shrink { margin: 0 auto 4px; }
   .sidebar[data-mode="icons"] .tab { justify-content: center; flex: none; padding: 6px 0; }
@@ -674,14 +668,8 @@
     .seats [role="tablist"] { flex-direction: row; gap: 8px; }
     .seats .tab { width: auto; flex: none; }
     .seats .waiting { margin: 0 4px; }
-    .seats .detail, .seats .degraded { display: none; }
-    /* A chip grows to carry the line, and no further, so the next chip still shows at the edge. */
-    .seats .activity { max-width: 190px; }
-    /* Name over harness and code, so a chip is narrow enough to leave the next one showing at its edge. */
-    .seats .name-row { display: grid; grid-template-columns: auto auto 1fr; column-gap: 6px; align-items: baseline; row-gap: 6px; max-height: none; overflow: visible; }
-    .seats .name { grid-column: 1 / -1; font-size: 14px; line-height: 1.2; }
-    .seats .harness { padding: 0; border: none; font-size: 11px; color: var(--muted); }
-    .seats .code-inline { display: inline; }
+    /* A chip is narrow enough to leave the next one showing at its edge. */
+    .seats .seat :global(.card) { width: 200px; }
     /* COI-3741: the seat menu is its own screen under the bar, with nothing of the seat showing. */
     .menu[data-flow="sheet"] { position: fixed; top: var(--menu-top, 49px); left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 max(8px, var(--safe-right)) calc(12px + var(--bottom-clear)) max(8px, var(--safe-left)); background: var(--ground); }
     /* With no seat on screen the lists are the page: today's rows, tight, above the host's own panel.
@@ -692,15 +680,7 @@
     .menu[data-flow="page"] > :not(.feedback, .links, :global(.by)) { padding-inline: var(--gutter); }
   }
 
-  /* Two lines a seat: name and state, then what it is doing, else its role. */
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat { min-height: 44px; gap: 10px; padding: 5px 8px; }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .text { flex: 1; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .name-row { flex: 1 1 0; min-width: min(9em, 100%); }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .state-text { order: 1; margin-left: auto; }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .text > .detail:not(.state-text) { order: 2; flex-basis: 100%; }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat:has(.activity) .text > .detail:not(.state-text) { display: none; }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .activity { order: 3; flex-basis: 100%; }
-  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat .degraded { order: 4; flex-basis: 100%; }
+  :is(.sidebar[data-mode="wide"], .menu[data-flow="sheet"]) .seat { min-height: 44px; padding: 6px 8px; }
 
   /* The seat sheet, phone and landscape drawer alike: roles in one sideways row. */
   .menu[data-flow="sheet"] { display: flex; flex-direction: column; gap: 4px; }

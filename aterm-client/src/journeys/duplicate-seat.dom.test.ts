@@ -17,8 +17,8 @@ it.each(["desktop", "phone"] as const)("starts another seat of the same role and
   bed = await startBed({ device });
   await bed.openSeat(SEATS.imp);
   await bed.openList();
-  const harness = (await until(() => document.querySelector(`#tab-session-${SEATS.imp.id} .harness`), "Imp's row")).textContent!.trim();
   const duplicate = await own();
+  const harness = [...document.querySelectorAll("aside.panel dt, nav.rail dt")].find((term) => term.textContent === "Harness")!.nextElementSibling!.textContent!.trim();
   expect(duplicate.disabled).toBe(false);
   duplicate.focus();
   expect(document.activeElement).toBe(duplicate);

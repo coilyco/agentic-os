@@ -41,6 +41,9 @@ function session(id: string, role: string, seat: string, identity: string, state
   return { id, role, seat, identity, state, pending, drafting: false, paste: true, degraded: [], ...(context ? { context } : {}) };
 }
 
+// A seat's own line about its work, set this many seconds ago.
+const said = (text: string, age: number) => ({ activity: { text, at: Date.now() - age * 1000 } });
+
 // Each mode reaches one pane state without a daemon. They script COI-2498's frame, with
 // the list ahead of the `spawned` reply and the exit, the order hardest on the pane.
 export type TerminalMode = "ok" | "early" | "off" | "refuse" | "silent" | "mute" | "locked";
@@ -237,9 +240,9 @@ export class MockHost implements HostConnection {
   private roles = parseRoster(rosterJson);
   // Real-shaped names: one role on two harnesses, and a degraded start.
   private sessions: Session[] = [
-    { ...session("frontend-eng-imp-dragonfly-dj99", "frontend-eng", "claude", "Imp-Dragonfly", "idle", 0, { tokens: 84_200, source: "claude" }), harness: { mode: "bypassPermissions", model: "claude-sonnet-5-5", effort: "high" }, timers: [{ id: "timer-1a2b3c4d", due: Date.now() + 26 * 60_000, note: "merge the client pull request if CI is green, then tell prod-director" }, { id: "timer-5e6f7a8b", due: Date.now() + 19 * 3_600_000, note: "read the overnight error count" }] },
-    session("eng-platform-beetle-ox-gd85", "eng-platform", "codex", "Beetle-Ox", "working", 0, { tokens: 116_857, window: 258_400, source: "codex" }),
-    session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }),
+    { ...said("Checking whether a card's text box keeps focus on a phone", 40), ...session("frontend-eng-imp-dragonfly-dj99", "frontend-eng", "claude", "Imp-Dragonfly", "idle", 0, { tokens: 84_200, source: "claude" }), harness: { mode: "bypassPermissions", model: "claude-sonnet-5-5", effort: "high" }, timers: [{ id: "timer-1a2b3c4d", due: Date.now() + 26 * 60_000, note: "merge the client pull request if CI is green, then tell prod-director" }, { id: "timer-5e6f7a8b", due: Date.now() + 19 * 3_600_000, note: "read the overnight error count" }] },
+    { ...session("eng-platform-beetle-ox-gd85", "eng-platform", "codex", "Beetle-Ox", "working", 0, { tokens: 116_857, window: 258_400, source: "codex" }), ...said("COI-4982: host goose and opencode to LiteLLM", 90) },
+    { ...session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }), ...said("Waiting for the daemon to come back after its restart", 3 * 3600) },
     { ...session("sysadmin-senior-turtle-ox-gj84", "sysadmin-senior", "goose", "Turtle-Ox", "idle", 0, { tokens: 4_260, window: 1_000_000, source: "proxy" }), degraded: ["host-converge", "telemetry"] },
     session("scientist-frog-ox-va67", "scientist", "claude", "Frog-Ox", "working", 1),
     // A Claude seat with no login, so its sign-in screens can be driven (COI-3678).

@@ -125,7 +125,7 @@ it("a repeated ask with a new director moves the button and keeps the card on th
 it("both rows are marked, and only the asking seat is counted as needing the person", async () => {
   await open(SEATS.turtle);
   bed.mock.push(relayed());
-  await until(() => rowOf(SEATS.beetle)?.textContent?.includes("asking you"), "the worker's row");
+  await until(() => rowOf(SEATS.beetle)?.getAttribute("aria-label")?.includes("asking you"), "the worker's row");
   await until(() => rowOf(SEATS.griffin)?.textContent?.includes("Beetle-Ox asks you"), "the director's row");
   await until(() => document.title.startsWith("(1)"), "one seat in the title count");
 });

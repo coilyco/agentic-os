@@ -50,7 +50,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   const pinned = [...overview.querySelectorAll<HTMLElement>('section[data-group="pinned"] li')];
   expect(pinned).toHaveLength(2);
   const waiting = pinned.find((each) => each.textContent?.includes("Pinask-Ox"))!;
-  expect(waiting.textContent, "a pinned seat that asks still says Answer").toContain("Answer");
+  expect(waiting.querySelector("button")!.getAttribute("aria-label"), "a pinned seat that asks still says Answer").toContain("Answer");
   expect(waiting.getAttribute("data-group")).toBe("needs");
   expect(pinned.find((each) => each.textContent?.includes("Pinbusy-Ox"))?.getAttribute("data-group")).toBe("working");
   for (const name of ["Pinask-Ox", "Pinbusy-Ox"]) {
