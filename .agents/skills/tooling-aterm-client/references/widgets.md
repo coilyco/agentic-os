@@ -41,7 +41,7 @@ A seat's end stops only a `push` widget, since the daemon reads the other two it
 
 ## Tiles
 
-The tiles sit on the overview, between the waiting pages and the seat groups. With no widgets there is no section, and a daemon without the `widgets` welcome feature shows none.
+The tiles sit on the overview, between the waiting pages and the seat groups. With no widgets there is no section, and a daemon without the `widgets` welcome feature shows none. A read-only device has no overview, so they sit on the host page, without **Remove**.
 
 * **Set** - each entry is `{id, definition, data, data_at, failed_at, error, session, seat_ended}`.
 * **Remove** - sent only after the person confirms. A new set answers it, or an `error` echoing `id`.
