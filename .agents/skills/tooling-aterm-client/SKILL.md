@@ -55,6 +55,7 @@ than editing it by hand.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
 * [seat-files.md](references/seat-files.md) - reading a seat's docs.
 * [features.md](references/features.md) - shipped.
+* [brand-controls.md](references/brand-controls.md) - the `th-` buttons, fields and cards, and how a page frame gets them.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
 * [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, its lock, and the debug APK.
@@ -81,8 +82,8 @@ than editing it by hand.
 * [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: its identity, what it does at launch, and the verbs that build and install it.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
-* [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, the one-time ask, and what a tap does.
-* [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
+* [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, and what a tap does.
+* [android-speak.md](references/android-speak.md) - read a reply aloud on Android with the `speak` plugin.
 * [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
 * [android-sharetarget.md](references/android-sharetarget.md) - Android's Share sheet.
 * [attachments.md](references/attachments.md) - any file on a message.
@@ -90,10 +91,10 @@ than editing it by hand.
 * [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key, as a person sees it.
 * [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
 * [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
-* [resume.md](references/resume.md) - the unlock that survives a phone lock: the resume proof, the window setting, the gate it leaves closed, and the Pixel procedure.
+* [resume.md](references/resume.md) - the unlock that survives a phone lock, its window setting, and the Pixel procedure.
 * [passkey-replica.md](references/passkey-replica.md) - one enrollment for every daemon: a primary publishes it, replicas follow.
 * [operator-logins.md](references/operator-logins.md) - AWS and gcloud renewal from a phone.
-* [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: the three settings, how a brokered channel unlocks with an accounts token, and what is not built yet.
+* [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: its three settings and how a channel unlocks with an accounts token.
 * [views-and-browser.md](references/views-and-browser.md) - MCP Apps views and the shared browser.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
 * [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
