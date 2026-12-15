@@ -289,7 +289,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "list_agents",
 		Description: "List the live agent sessions that send_message can reach. " +
 			"Each carries its session name, role, identity, and harness. `self` is the caller. `sessions` " +
-			"are on this host, and `remote` are on linked hosts, each with the `to` that send_message takes.",
+			"are on this host, and `remote` are on linked hosts, each with the `to` that send_message takes. `same_node` marks a linked host that runs on this same machine.",
 	}, func(context.Context, *mcp.CallToolRequest, listAgentsInput) (*mcp.CallToolResult, any, error) {
 		views, err := backend.listAgents()
 		if err != nil {

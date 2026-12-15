@@ -28,8 +28,8 @@
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
-  import { machineRows } from "../lib/machine-rows";
-  import { otherSeats, withoutHidden, type SeatGroup } from "../lib/machine-seats";
+  import { daemonsOf, machineRows, type MachineRow } from "../lib/machine-rows";
+  import { machineKey, otherSeats, withoutHidden, type SeatGroup } from "../lib/machine-seats";
   import RemoteSeats from "./RemoteSeats.svelte";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
@@ -52,7 +52,10 @@
   const others = $derived(withoutHidden(otherSeats(machines, app.attachedHostId), app.hiddenRoles));
   const otherCount = $derived(others.groups.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0));
   const hiddenCount = $derived(split.hidden.length + others.hidden);
-  const hereLabel = $derived(machines.find((row) => row.ids.includes(app.attachedHostId ?? ""))?.label ?? "");
+  const here = $derived(machines.find((row) => row.ids.includes(app.attachedHostId ?? "")));
+  const hereLabel = $derived(here?.label ?? "");
+  // The attached machine's other daemons count under its one heading (COI-5053).
+  const besideCount = $derived(others.groups.filter((group) => here && group.machine === machineKey(here)).reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0));
   // Machines with something a person can act on, said on the folded row.
   const troubled = $derived(machines.filter((row) => row.stale.length || (row.host.status.kind === "unreachable" && !row.host.brokered)).length);
   const staleWords = (host: Host): string => (host.status.kind === "unreachable" && host.status.layer && host.status.layer !== "network" ? "direct route refused" : "direct route not answering");
@@ -203,16 +206,26 @@
   const kindOf = (host: Host): string => (reconnecting() && host.id === app.attachedHostId ? "reconnecting" : host.status.kind);
 
   // The kind leads, so a narrow row cuts the status before it cuts the kind.
-  function hostDetail(host: Host): string {
-    const status = hostStatus(host);
+  function hostDetail(row: MachineRow): string {
+    const host = row.host;
+    const status = hostStatus(row);
     return host.machineKind ? `${MACHINE_KIND_LABEL[host.machineKind]} // ${status}` : status;
   }
 
-  function hostStatus(host: Host): string {
+  /** A machine's seats across its daemons, null until one of them has said. */
+  function rowRunning(row: MachineRow): number | null {
+    const counts = daemonsOf(row).map((daemon) => hostRunning(daemon.host, app.attachedHostId, app.sessions)).filter((count) => count !== null);
+    return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
+  }
+
+  function hostStatus(row: MachineRow): string {
+    const host = row.host;
+    // A limit is one daemon's, so a row of two names none.
+    const limit = row.beside.length ? undefined : host.seatLimit;
     if (kindOf(host) === "reconnecting") return app.link.state === "resting" ? "not answering" : "reconnecting";
-    const running = hostRunning(host, app.attachedHostId, app.sessions);
-    if (host.brokered) return host.status.kind === "online" ? (running === null ? "online" : `${seatsText(running, host.seatLimit)} running`) : "offline";
-    if (running !== null) return host.found ? `${seatsText(running, host.seatLimit)} running, found on tailnet` : `${seatsText(running, host.seatLimit)} running`;
+    const running = rowRunning(row);
+    if (host.brokered) return host.status.kind === "online" ? (running === null ? "online" : `${seatsText(running, limit)} running`) : "offline";
+    if (running !== null) return host.found ? `${seatsText(running, limit)} running, found on tailnet` : `${seatsText(running, limit)} running`;
     if (host.status.kind === "unreachable") return host.status.layer && host.status.layer !== "network" ? "refused" : "no answer";
     return "checking";
   }
@@ -334,7 +347,7 @@
         onclick={() => selectHost(host)}
       >
         <span class="dot" aria-hidden="true"></span>
-        <span class="text"><span class="name">{row.label}</span><span class="detail">{hostDetail(host)}</span>{#if row.stale[0]}<span class="detail stale">{staleWords(row.stale[0])}</span>{/if}</span>
+        <span class="text"><span class="name">{row.label}</span><span class="detail">{hostDetail(row)}</span>{#if row.stale[0]}<span class="detail stale">{staleWords(row.stale[0])}</span>{/if}</span>
         {#if kindOf(host) === "checking" || kindOf(host) === "reconnecting"}<span class="row-vine"><Vine seed={4108} shape="rule" sides="end" reach={8} growing={kindOf(host) === "checking" || app.link.state !== "resting"} counted={false} /></span>{/if}
       </button>
     {/each}
@@ -356,7 +369,7 @@
     <div class="note-actions"><button type="button" onclick={() => { fadeInNew(nav, '[role="tab"]'); showAllRoles(); }}>Show them</button></div>
   {/if}
   {#if all && others.groups.length && live.running.length}
-    <h3>{hereLabel} <span class="count">{live.running.length}</span></h3>
+    <h3>{hereLabel} <span class="count">{live.running.length + besideCount}</span></h3>
   {/if}
   {#if live.running.length === 0 && hiddenCount === 0 && !(all && others.groups.length)}
     <p class="waiting">{narrow ? "No one up here yet." : "No one up here yet. Start a seat below."}</p>
@@ -365,7 +378,7 @@
       {#each live.running as session (session.id)}{@render seatTab(session, live.running)}{/each}
     </div>
   {/if}
-  {#if all}<RemoteSeats groups={others.groups} onopen={openOn} />{/if}
+  {#if all}<RemoteSeats groups={others.groups} onopen={openOn} under={here && live.running.length ? machineKey(here) : undefined} />{/if}
 {/snippet}
 
 {#snippet failedGroup()}

@@ -20,7 +20,7 @@ import { CANCELLED, type Source } from "./attach";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
@@ -224,6 +224,9 @@ interface Frame {
   channels?: DiscordChannel[];
   /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
   daemon_id?: string;
+  /** The daemon's machine, on a welcome, and whether a container holds it (COI-5053). */
+  node?: unknown;
+  contained?: unknown;
   /** The linked hosts' seats, on a `list` that set `mesh`. `to` is `name@host`. */
   remote?: { to: string; host: string; role: string; identity: string; state?: string }[];
   id?: string;
@@ -662,7 +665,7 @@ export class DaemonHost implements HostConnection {
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
   private confirmAskedAt?: number;
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; widgets?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; widgets?: HostEvent } = {};
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private sessionViews: SessionView[] = [];
@@ -874,6 +877,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.deviceKey) tell(this.last.deviceKey);
     if (this.last.features) tell(this.last.features);
     if (this.last.machineKind) tell(this.last.machineKind);
+    if (this.last.node) tell(this.last.node);
     if (this.last.terminals) tell(this.last.terminals);
     if (this.last.deadSeats) tell(this.last.deadSeats);
     if (this.last.pins) tell(this.last.pins);
@@ -1698,6 +1702,8 @@ export class DaemonHost implements HostConnection {
         this.last.deviceKey = { type: "device_key", available: this.features.has("device-key") };
         this.emit(this.last.deviceKey);
         this.setMachineKind(this.features.has(HOST_KIND_FEATURE) ? (parseMachineKind(frame.host_kind) ?? null) : null);
+        this.last.node = { type: "node", node: nodeOf(frame) };
+        this.emit(this.last.node);
         // A daemon rolled back below `widgets` sends no set to replace the last one.
         if (!this.features.has("widgets") && this.last.widgets) {
           this.last.widgets = undefined;
@@ -2223,6 +2229,11 @@ export function placementOf(frame: Frame): number | undefined {
   return frame.features?.includes("placement") && typeof frame.placement === "number" && Number.isInteger(frame.placement) ? frame.placement : undefined;
 }
 
+/** The welcome's machine, absent when a daemon predates it or cannot tell (COI-5053). */
+export function nodeOf(frame: Frame): HostNode | undefined {
+  return typeof frame.node === "string" && frame.node ? { key: frame.node, contained: frame.contained === true } : undefined;
+}
+
 /** The welcome's seat limit, a positive whole number, else undefined (COI-4110). */
 export function seatLimitOf(frame: Frame): number | undefined {
   return typeof frame.seat_limit === "number" && Number.isInteger(frame.seat_limit) && frame.seat_limit > 0 ? frame.seat_limit : undefined;
@@ -2272,13 +2283,13 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */
-export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void, onDaemon?: (id: string | undefined) => void, onSeats?: (seats: Session[]) => void): Promise<number> {
+export function probe(url = DEFAULT_DAEMON_URL, timeoutMs = DIAL_TIMEOUT_MS, onKind?: (kind: MachineKind | undefined) => void, onPlacement?: (weight: number | undefined) => void, onSeatLimit?: (limit: number | undefined) => void, onDaemon?: (id: string | undefined, node: HostNode | undefined) => void, onSeats?: (seats: Session[]) => void): Promise<number> {
   // The welcome names the kind, so a host not attached still shows one.
   const welcomed = (frame: Frame): void => {
     onKind?.(frame.features?.includes(HOST_KIND_FEATURE) ? parseMachineKind(frame.host_kind) : undefined);
     onPlacement?.(placementOf(frame));
     onSeatLimit?.(seatLimitOf(frame));
-    onDaemon?.(typeof frame.daemon_id === "string" && frame.daemon_id ? frame.daemon_id : undefined);
+    onDaemon?.(typeof frame.daemon_id === "string" && frame.daemon_id ? frame.daemon_id : undefined, nodeOf(frame));
   };
   return askList(url, {}, timeoutMs, welcomed).then((frame) => {
     onSeats?.(seatsIn(frame));
@@ -2293,8 +2304,8 @@ function seatsIn(frame: Frame): Session[] {
 }
 
 /** A broker-reached host has no probe, so its seats are asked for on a ticket. */
-export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<Session[]> {
-  return askList(url, {}, timeoutMs).then(seatsIn);
+export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS, onNode?: (node: HostNode | undefined) => void): Promise<Session[]> {
+  return askList(url, {}, timeoutMs, (frame) => onNode?.(nodeOf(frame))).then(seatsIn);
 }
 
 // Its own short socket: the daemon answers one socket's frames in order, and a list that

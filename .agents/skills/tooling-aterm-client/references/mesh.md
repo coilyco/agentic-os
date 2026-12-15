@@ -22,6 +22,31 @@ Each host runs its own treehouse daemon, and the daemons link to each other (COI
 * The seat's own daemon applies every close hold: the operator's draft and typing, undelivered messages, and unpushed work unless `--force`. So a stuck seat is `drop`, then `close`.
 * An older daemon on the far end has no such frame and refuses it by name.
 
+## One machine, one host
+
+Two daemons on one machine show as one host holding both their seats (COI-5053). The case it was built for is a server whose own daemon runs beside another in a k3s pod.
+
+### What says which machine
+
+Each daemon publishes a **node key**: a hash of the kernel's boot id (`/proc/sys/kernel/random/boot_id` on Linux, `kern.bootsessionuuid` on a Mac). A container reads its host's boot id, so a pod and its host match with nothing configured. `/etc/machine-id` was rejected: a plain container often has none, and an image can bake one in, which would join unrelated pods.
+
+**Override it** with `treehouse daemon --node VALUE`, or `ATERM_NODE`. Daemons given the same value group, and a value of its own keeps a daemon apart. Set it on every daemon of the group, since one given a value no longer matches one reading the boot id. It is the way to group what the boot id cannot, such as a container inside a virtual machine and the machine around the VM.
+
+The key is new after a reboot. A daemon that has not answered since shows apart until it does.
+
+The `welcome` carries `node`, and `contained` for a daemon in a container. The mesh handshake carries `node` too.
+
+### What groups
+
+* **One Hosts row**, named for the daemon outside a container, then this device's own, then the shortest name. It counts both daemons' seats and names no seat limit, since a limit is one daemon's.
+* **One seat heading** over each daemon's seats. The attached daemon's list comes first, then its neighbor's.
+* **Opening** the row opens the attached or picked daemon. The host page opens the other.
+* **`list_agents`** and `treehouse agents` mark a linked seat on this machine `same_node`.
+
+### What does not change
+
+The daemons stay two. Each has its own seats, settings, limits and placement weight, and `name@host` still names one of them.
+
 ## The stamp
 
 The receiving seat reads `[from <role> <identity>@<host>]`. **The receiving daemon writes it.** `host` is its own name for the peer, from the TLS name it dialed or from `tailscale whois`, never from the message. Role and identity are the sending daemon's word, held to a slug and to characters that cannot close the stamp.

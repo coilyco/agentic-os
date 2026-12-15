@@ -202,6 +202,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
 				Sources: cli.EnvVars(seatLimitEnv),
 			},
+			&cli.StringFlag{
+				Name:    "node",
+				Usage:   "which machine this daemon is on, the kernel's boot id when unset. Daemons given one value show as one host",
+				Sources: cli.EnvVars(nodeEnv),
+			},
 			&cli.StringSliceFlag{
 				Name:    "seat-roles",
 				Usage:   "the only roles this host runs seats of, any role when unset",
@@ -279,6 +284,7 @@ func newDaemonCommand() *cli.Command {
 			}
 			return runDaemon(daemonOptions{
 				Placement:          placement,
+				Node:               cmd.String("node"),
 				PeerPorts:          peerPorts,
 				MeshOff:            mesh == "off",
 				MeshPeers:          cmd.StringSlice("mesh-peers"),
@@ -634,7 +640,11 @@ func newAgentsCommand() *cli.Command {
 				fmt.Fprintf(writer, "%s %-32s %-16s %-8s %s\n", marker, view.Name, view.Identity, view.Seat, agentState(view))
 			}
 			for _, seat := range remote {
-				fmt.Fprintf(writer, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, seat.State)
+				state := seat.State
+				if seat.SameNode {
+					state = strings.TrimSpace(state + " (this machine)")
+				}
+				fmt.Fprintf(writer, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
 			}
 			return nil
 		},

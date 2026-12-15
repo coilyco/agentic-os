@@ -5,7 +5,7 @@
   import Unlock from "../components/Unlock.svelte";
   import Widgets from "../components/Widgets.svelte";
   import { CAN_PASSKEY, EXTERNAL } from "../lib/build";
-  import { machineRows, routeOf } from "../lib/machine-rows";
+  import { daemonsOf, machineRows, routeOf } from "../lib/machine-rows";
   import type { Host } from "../lib/protocol";
   import { typingNotice } from "../lib/typing";
   import { splitSessions } from "../lib/sessions";
@@ -117,6 +117,10 @@
   {:else}
     <h1>{machine?.label ?? host.label}</h1>
     {#if machine?.also.length}<p class="hint">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
+    <!-- The sidebar holds one row per machine, so its other daemons are opened from here (COI-5053). -->
+    {#each machine ? daemonsOf(machine).slice(1) : [] as daemon (daemon.host.id)}
+      <button class="button" onclick={() => selectHost(daemon.host)}>Open {daemon.host.label}, also on this machine</button>
+    {/each}
     {#if host.brokered}{#key host.id}<HostName {host} />{/key}{/if}
     <MachineKindPicker {host} />
     {#if reconnecting() && host.id === app.attachedHostId}

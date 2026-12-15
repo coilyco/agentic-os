@@ -348,6 +348,9 @@ type frame struct {
 	HostKind string `json:"host_kind,omitempty"`
 	// DaemonID is this daemon's Treehouse identity, on a welcome. See daemonID.
 	DaemonID string `json:"daemon_id,omitempty"`
+	// Node is the daemon's machine, and Contained says it runs in a container on it.
+	Node      string `json:"node,omitempty"`
+	Contained bool   `json:"contained,omitempty"`
 	// Placement is this host's weight for a seat started with no host, on a welcome.
 	// A pointer, since 0 means never and absent means a daemon that predates it.
 	Placement *int `json:"placement,omitempty"`

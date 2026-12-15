@@ -1,6 +1,6 @@
 <script lang="ts">
   import { machineRows, routeOf } from "../lib/machine-rows";
-  import { otherSeats, withoutHidden } from "../lib/machine-seats";
+  import { machineKey, otherSeats, withoutHidden } from "../lib/machine-seats";
   import RemoteSeats from "./RemoteSeats.svelte";
   import { onMount } from "svelte";
   import Wordmark from "./Wordmark.svelte";
@@ -34,6 +34,9 @@
   // A pinned row still says what its seat wants of Kai (COI-3908).
   const context = $derived(view.context);
   const groups = $derived(view.groups);
+  // The attached machine's other daemons list under this page's own name for it (COI-5053).
+  const here = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.ids.includes(app.attachedHostId ?? "")));
+  const beside = $derived(here ? others.filter((group) => group.machine === machineKey(here)) : []);
   const running = $derived(splitSessions(app.sessions).running.length);
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
@@ -44,6 +47,8 @@
     query.addEventListener("change", read);
     return () => query.removeEventListener("change", read);
   });
+  // Counted where they are listed, which is under the overview on a narrow screen.
+  const total = $derived(running + (narrow ? beside.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0) : 0));
 
   // Times count up on their own, so the rows are redrawn every ten seconds.
   let now = $state(Date.now());
@@ -89,7 +94,7 @@
   <header>
     <div class="who">
       <h1 id="overview-title">Seats</h1>
-      <p class="host">{machine?.label ?? host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
+      <p class="host">{machine?.label ?? host?.label ?? ""} // {total} {total === 1 ? "seat" : "seats"}</p>
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
@@ -144,7 +149,7 @@
   <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
   {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
   {#if narrow && others.length}
-    <div><RemoteSeats groups={others} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
+    <div><RemoteSeats groups={others} under={here && machineKey(here)} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
   {/if}
 </section>
 
