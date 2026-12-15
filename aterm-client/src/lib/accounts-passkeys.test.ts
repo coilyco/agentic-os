@@ -36,10 +36,16 @@ beforeEach(() => vi.clearAllMocks());
 describe("passkeys on an account", () => {
   it("lists them with a name and a date when there is one", async () => {
     const { client, sent } = await signedIn([200, { credentials: [{ id: "a", label: "Firefox", created: 1_800_000_000, transports: ["internal"], backup_eligible: true, backup_state: true }, { id: "b" }] }]);
-    const list = await client.passkeys();
+    const { passkeys: list, googleLinked } = await client.passkeys();
+    expect(googleLinked).toBe(false);
     expect(sent[0]).toMatchObject({ method: "GET", path: "/v1/auth/credentials", auth: "Bearer tok" });
     expect(list[0]).toEqual({ id: "a", label: "Firefox", created: 1_800_000_000, transports: ["internal"], backupEligible: true, backupState: true });
     expect(list[1]).toEqual({ id: "b", label: "Passkey", transports: [], backupEligible: false, backupState: false });
+  });
+
+  it("reads google_linked from the list", async () => {
+    const { client } = await signedIn([200, { credentials: [], google_linked: true }]);
+    expect((await client.passkeys()).googleLinked).toBe(true);
   });
 
   it("trades one touch on an existing passkey for a code", async () => {

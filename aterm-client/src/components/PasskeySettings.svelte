@@ -7,6 +7,7 @@
   // Passkeys on the account (COI-5249). A code for another browser shows only here, as text and a
   // QR, and never as a link: it lets one passkey be added for two minutes.
   let list = $state<PasskeyInfo[] | null>(null);
+  let googleLinked = $state(false);
   let problem = $state("");
   let unread = $state("");
   // An accounts server without these routes answers 404: show nothing, not a broken list.
@@ -33,7 +34,9 @@
 
   async function load(): Promise<void> {
     try {
-      list = await listPasskeys();
+      const held = await listPasskeys();
+      list = held.passkeys;
+      googleLinked = held.googleLinked;
       unread = "";
     } catch (error) {
       if ((error as { status?: number } | null)?.status === 404) offered = false;
@@ -139,6 +142,9 @@
     <button type="button" disabled={busy !== null} onclick={add}>{busy === "add" ? "Waiting for the passkey prompt" : "Add a passkey on this device"}</button>
     <button type="button" disabled={busy !== null} onclick={other}>{busy === "code" ? "Waiting for the passkey prompt" : "Add a passkey in another browser"}</button>
   </div>
+  {#if googleLinked}
+    <p class="meta">Google is linked here, so any browser can also add a passkey from the accounts page with Continue with Google.</p>
+  {/if}
   {#if shown}
     <div class="code" role="group" aria-label="Code for another browser">
       <p>In the other browser, scan this or open the accounts page and type the code. It works once, for two minutes.</p>
