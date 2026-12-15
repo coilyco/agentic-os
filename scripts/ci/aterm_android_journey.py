@@ -517,6 +517,10 @@ class Journey:
     def widget_reaches_the_app(self) -> None:
         # Not UTC, so a widget worded away from the page shows whether it knows the zone.
         adb("shell", "cmd", "alarm", "set-timezone", ZONE)
+        # The change can restart the page, so attach to whatever it is now.
+        time.sleep(3)
+        self.page = None
+        self.attach_page()
         page = self.page
         assert page
         self.seat_widget(3)
@@ -607,9 +611,23 @@ class Journey:
         """What the launcher shows at a stage, since its screens are not ours to know."""
         words = [n.get("text") or n.get("content-desc") for n in self.nodes()]
         print(f"picker {stage}: {[w for w in words if w][:40]}")
+        ids = [(n.get("resource-id", "").split("/")[-1], n.get("bounds")) for n in self.nodes()]
+        print(f"picker {stage} ids: {[i for i in ids if 'widget' in i[0] or 'preview' in i[0]][:20]}")
 
     def slots(self) -> int:
         return adb("shell", "dumpsys", "appwidget").count("homewidgets.HomeWidgetProvider}")
+
+    def preview_centre(self) -> tuple[int, int]:
+        """Where the widget's preview is: by the launcher's id, else above its lowest name."""
+        boxes = [(n, list(map(int, re.findall(r"\d+", n.get("bounds", ""))))) for n in self.nodes()]
+        for n, (x0, y0, x1, y1) in boxes:
+            if n.get("resource-id", "").endswith(("widget_preview", "widget_preview_container")) and x1 > x0 and y1 > y0:
+                return (x0 + x1) // 2, (y0 + y1) // 2
+        named = [box for n, box in boxes if n.get("text") == "Treehouse widget"]
+        if not named:
+            raise Fail("the opened row shows no preview")
+        x0, y0, x1, _ = max(named, key=lambda box: box[1])
+        return (x0 + x1) // 2, y0 - 150
 
     def widget_from_the_system_picker(self) -> None:
         """Touch and hold the home screen, Widgets, drag ours out, choose a saved copy."""
@@ -625,18 +643,23 @@ class Journey:
         if self.tap_node(lambda n: n.get("class", "").endswith("EditText") or n.get("text", "").startswith("Search"), 10):
             adb("shell", "input", "text", "Treehouse")
             time.sleep(2)
+        # Back hides the keyboard, which would cover the preview.
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
         self.said("search")
-        if not any(n.get("text") == "Treehouse widget" for n in self.nodes()):
-            self.tap_node(lambda n: n.get("text") == "Treehouse", 5)
-            time.sleep(2)
-        named = [n for n in self.nodes() if n.get("text") == "Treehouse widget"]
-        if not named:
+        # The found row is closed. A tap on its subtitle opens the preview.
+        if not self.tap_node(lambda n: n.get("text") == "Treehouse widget", 10):
             self.said("list")
             raise Fail("the picker does not list the Treehouse widget")
+        time.sleep(3)
         self.shot("picker-lists-treehouse")
-        x0, y0, x1, _ = map(int, re.findall(r"\d+", named[0].get("bounds", "")))
-        # The preview sits above the name, and holding it starts the drag.
-        adb("shell", "input", "draganddrop", str((x0 + x1) // 2), str(y0 - 150), "540", "1300", "2500")
+        self.said("expanded")
+        x, y = self.preview_centre()
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(2)
+        # Newer launchers answer a tap with an Add button, older ones only take a drag.
+        if not self.tap_node(lambda n: n.get("text") == "Add", 5):
+            adb("shell", "input", "draganddrop", str(x), str(y), "540", "1300", "2500")
         if not self.tap_node(lambda n: n.get("text") == "CI pull requests" and n.get("resource-id", "").endswith("text1"), 20):
             self.said("after drop")
             raise Fail("dropping the widget opened no list of saved copies")
