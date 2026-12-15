@@ -1,4 +1,4 @@
-// The app's half of a notification with the app closed (COI-3752): the push plugin's FCM
+// The app's half of a notification with the app closed: the push plugin's FCM
 // token, registered with the broker. A browser keeps Web Push (push.ts). The plugin's
 // commands and the broker's shapes: the aterm-client skill's android-push reference.
 import { pageId } from "./page-link";

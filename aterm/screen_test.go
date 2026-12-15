@@ -228,7 +228,7 @@ func TestScreenClaudeStyleRepaint(t *testing.T) {
 }
 
 // Leaving the alternate screen after a resize brought back the main buffer at its old
-// size, so the next scroll indexed outside it and panicked the daemon. COI-2756
+// size, so the next scroll indexed outside it and panicked the daemon.
 func TestLeavingTheAlternateScreenAfterAResizeFitsTheMainBuffer(t *testing.T) {
 	scr := newScreen(2, 8)
 	scr.write([]byte("hi\r\n"))

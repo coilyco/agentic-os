@@ -93,7 +93,7 @@ func newPasskeyCommand() *cli.Command {
 }
 
 // passkeyAdmin sends kind and reports whether the daemon is a personal host, which asks
-// Touch ID first (COI-4014).
+// Touch ID first.
 func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -116,7 +116,7 @@ func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
 }
 
 // publishTarget is where an enroll or revoke publishes, empty for nowhere. Nothing is
-// published unless a parameter is named, since SSM replication is cut (COI-4032).
+// published unless a parameter is named, since SSM replication is cut.
 func publishTarget(cmd *cli.Command) string {
 	name := cmd.String("passkeys-ssm")
 	if cmd.Bool("no-publish") || name == "off" {

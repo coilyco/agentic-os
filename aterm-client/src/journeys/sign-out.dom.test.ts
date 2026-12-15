@@ -1,4 +1,4 @@
-// Journey: sign out of the Treehouse account from Settings (COI-3980). The Treehouse
+// Journey: sign out of the Treehouse account from Settings. The Treehouse
 // build names accounts and a broker that never resolve, so this journey plays both.
 // The 44px target and sideways scroll are layout, so not here.
 import { afterEach, expect, it, vi } from "vitest";

@@ -1,4 +1,4 @@
-// COI-5147: a stopped bed leaves no app listener behind to write into the next test.
+// a stopped bed leaves no app listener behind to write into the next test.
 import { expect, it } from "vitest";
 import { SEATS, startBed } from "./bed.ts";
 

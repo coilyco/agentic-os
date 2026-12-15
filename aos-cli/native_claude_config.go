@@ -148,7 +148,7 @@ func seedNativeClaudeTrustChanged(configPath string, projects []string, external
 }
 
 // nativeClaudeSeedChecks are the waits at which the seed is read back and repaired, since
-// a live claude's write that straddles ours erases it silently (COI-3343).
+// a live claude's write that straddles ours erases it silently.
 var nativeClaudeSeedChecks = []time.Duration{150 * time.Millisecond, 350 * time.Millisecond, time.Second}
 
 // nativeClaudeSeedSleep is where a test puts the other claude's write.

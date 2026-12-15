@@ -3,7 +3,7 @@ package main
 import "sync/atomic"
 
 // linkState names a connection's page and which of its dials this is. TCP can hand over
-// a dead link's buffered input minutes after the page redialed (COI-3994).
+// a dead link's buffered input minutes after the page redialed.
 type linkState struct {
 	name     string
 	dial     int64

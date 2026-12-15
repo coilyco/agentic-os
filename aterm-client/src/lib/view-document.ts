@@ -1,5 +1,5 @@
 // A view's document and its content policy, kept apart from the MCP libraries so the
-// pages list can build one without loading them (COI-4030).
+// pages list can build one without loading them.
 
 export interface ViewCsp {
   connectDomains?: string[];

@@ -4,10 +4,10 @@
   import { unseenPages } from "../lib/page-news";
   import Icon from "./Icon.svelte";
 
-  // A page a seat published since this device last looked: one tap opens it from any screen (COI-4646).
+  // A page a seat published since this device last looked: one tap opens it from any screen.
   const SHOWN = 3;
   // Re-read on each list refresh, which is when a page can turn up.
-  // A page put away on another device is not news here either (COI-4804).
+  // A page put away on another device is not news here either.
   const news = $derived(app.hostedPages.open ? [] : unseenPages(app.hostedPages.list, app.pagesSeen, Date.now()).filter((entry) => !putAway(entry.page, Date.parse(entry.updated))));
   const rest = $derived(Math.max(news.length - SHOWN, 0));
 </script>

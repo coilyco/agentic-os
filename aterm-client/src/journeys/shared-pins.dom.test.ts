@@ -1,4 +1,4 @@
-// COI-3917: the daemon holds the pins, so a pin set on one client shows on another,
+// the daemon holds the pins, so a pin set on one client shows on another,
 // an unpin clears both, and a device's own pins move to the daemon once.
 import { createRequire } from "node:module";
 import { afterEach, expect, it } from "vitest";

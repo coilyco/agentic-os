@@ -1,4 +1,4 @@
-// COI-5075: a seat waiting on the person keeps a mark on its creature, since no word
+// a seat waiting on the person keeps a mark on its creature, since no word
 // on its card says so. Another machine's row has no journey of its own, so it is here.
 import { mount, unmount } from "svelte";
 import { expect, it, vi } from "vitest";

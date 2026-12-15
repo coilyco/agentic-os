@@ -1,4 +1,4 @@
-// COI-3437: a host added by its bare tailnet name is dialled on 443 (Tailscale Serve),
+// a host added by its bare tailnet name is dialled on 443 (Tailscale Serve),
 // and a name with a port keeps the port it was typed with.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, startBed, until, type Bed } from "./bed.ts";
@@ -38,7 +38,7 @@ const stored = () => JSON.parse(localStorage.getItem("aterm.hosts.v1") ?? "[]");
 
 it("a bare tailnet name is saved on 443, and its daemon's own 7419 is tried beside it", async () => {
   const dialled = await add(NAME);
-  // Both paths at once, since same-LAN drops were cut in Serve on 443 (COI-4031).
+  // Both paths at once, since same-LAN drops were cut in Serve on 443.
   await expect.poll(() => new Set(dialled()), { message: `dialled ${dialled().join(", ")}` }).toEqual(new Set([`wss://${NAME}/`, `wss://${NAME}:7419/`]));
   expect(stored()).toEqual([{ label: "mac", address: `wss://${NAME}/` }]);
 });

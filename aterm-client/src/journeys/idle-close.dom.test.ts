@@ -1,4 +1,4 @@
-// COI-3488: a fully idle seat shows Close on its row and in its own view. A seat that
+// a fully idle seat shows Close on its row and in its own view. A seat that
 // works, waits on background work, asks, holds a message or is silent about it does not.
 // A Done card's Close icon and the unpushed refusal are in row-actions.dom.test.ts.
 import { afterEach, expect, it } from "vitest";
@@ -96,8 +96,8 @@ it("gives a fully idle seat the same Close in its own view, on a desktop", async
   await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
 });
 
-// COI-3913: on a phone no Close row sits under the header. Close is in the seat sidebar
-// (COI-4088), and a bottom sheet asks, with Keep as the default.
+// on a phone no Close row sits under the header. Close is in the seat sidebar
+// , and a bottom sheet asks, with Keep as the default.
 async function phoneSheet(name: string): Promise<HTMLElement> {
   await overview("phone");
   fireEvent.click(await until(() => [...document.querySelectorAll<HTMLElement>("li.row button")].find((each) => each.textContent?.includes(name) && !/^Close/.test(each.getAttribute("aria-label") ?? "")), `${name}'s way in`));

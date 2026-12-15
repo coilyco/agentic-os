@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Required gate for the Android release build (COI-3634). A PR that touches it must
+# Required gate for the Android release build. A PR that touches it must
 # see its `apk` job pass, any other passes at once. See references/android.md.
 set -euo pipefail
 

@@ -14,7 +14,7 @@ const daemonHostSocketEnv = "ATERM_HOST_DAEMON_SOCKET"
 const daemonHostStateEnv = "ATERM_HOST_STATE_DIR"
 
 // besideHostDaemon reports a daemon started from inside a seat on a socket other than the
-// host daemon's: a throwaway that must not take over this host's broker link (COI-4851).
+// host daemon's: a throwaway that must not take over this host's broker link.
 func besideHostDaemon(socket string) bool {
 	if os.Getenv(sessionTokenEnv) == "" {
 		return false

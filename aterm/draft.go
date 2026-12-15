@@ -65,7 +65,7 @@ func (s *screen) claudeInput(keys bool) (text string, shell, ok bool) {
 }
 
 // drawnInStyle is whether a row has colour or faint text on it. Asked of the box's own
-// border, since a claude with no TERM still colours some of its transcript (COI-4649).
+// border, since a claude with no TERM still colours some of its transcript.
 func (s *screen) drawnInStyle(row int) bool {
 	return row >= 0 && row < len(s.cells) && slices.ContainsFunc(s.cells[row], func(r rune) bool {
 		return r != tail && r&(faintCell|colorCell) != 0

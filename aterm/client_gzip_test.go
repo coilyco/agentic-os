@@ -36,7 +36,7 @@ func fetchClient(t *testing.T, d *daemon, path, accept string) *http.Response {
 }
 
 // A browser that accepts gzip gets the build's .gz twin, typed as the file it stands for,
-// and one that does not gets the plain file (COI-4034).
+// and one that does not gets the plain file.
 func TestTheClientIsServedFromItsGzipTwinOnlyWhenTheRequestAcceptsGzip(t *testing.T) {
 	script := "console.log('treehouse')"
 	d := newDaemon(func(string, ...any) {})

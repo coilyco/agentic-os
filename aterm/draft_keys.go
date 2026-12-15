@@ -120,7 +120,7 @@ func (s *ptySession) clearDraft() {
 }
 
 // enterOrCancel is Enter or Ctrl+C. In a history search either may only close it
-// and leave a line in the box, and so may either at a popup or dialog (COI-4637).
+// and leave a line in the box, and so may either at a popup or dialog.
 func (s *ptySession) enterOrCancel() {
 	switch {
 	case s.keys.searching:

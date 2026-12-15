@@ -176,7 +176,7 @@ def test_publish_workflow_keeps_resume_inputs_and_non_blocking_alerts() -> None:
 def test_full_image_build_uses_the_hosted_runner_and_never_a_self_hosted_one() -> None:
     publish = PUBLISH.read_text(encoding="utf-8")
 
-    # No job uses a self-hosted runner (COI-2967). The verify job needs docker
+    # No job uses a self-hosted runner. The verify job needs docker
     # too, and plan-draft joined them, so four rather than three.
     assert "kai-server" not in publish
     assert publish.count("runs-on: ubuntu-latest") == 4
@@ -265,7 +265,6 @@ def test_publish_action_verifies_every_toolchain_and_aosguard() -> None:
 
 
 def test_a_payload_gets_one_bounded_retry() -> None:
-    # One transient payload failure used to skip the whole release. agentic-os#987.
     text = PUBLISH.read_text(encoding="utf-8")
     payload = text[text.index("publish-language-payloads:") : text.index("publish-full:")]
 

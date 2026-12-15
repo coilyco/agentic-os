@@ -3,7 +3,7 @@
   import { app, mediaOf } from "../lib/app.svelte";
   import { describe, findShown, type Shown } from "../lib/media";
 
-  // A file a seat shared, under the step that shared it (COI-3458).
+  // A file a seat shared, under the step that shared it.
   let { shown, at, sessionId, onopen }: { shown: Shown; at?: number; sessionId: string; onopen: (id: string) => void } = $props();
 
   // A larger image waits for the viewer.

@@ -1,4 +1,4 @@
-// Published pages this device has not seen, so a new one can offer itself (COI-4646).
+// Published pages this device has not seen, so a new one can offer itself.
 import type { PageEntry } from "./treehouse-pages";
 
 /** Page id to the `updated` stamp that was opened or put away. */

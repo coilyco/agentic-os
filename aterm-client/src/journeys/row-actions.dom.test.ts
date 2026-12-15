@@ -1,4 +1,4 @@
-// COI-4135 and COI-4050: what acts on a row is an icon inside it that keeps its words as
+// what acts on a row is an icon inside it that keeps its words as
 // its name. A sidebar row has no button of its own, and a phone hears a Close's answer.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -69,6 +69,6 @@ it.each(["desktop", "phone"] as const)("leaves a sidebar row as only the way in,
   await bed.openSeat(SEATS.imp);
   await bed.openList();
   const row = await until(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((each) => each.textContent?.includes("Calm-Ox")), "Calm-Ox's row");
-  // The list a row sits in holds the seats and nothing that acts on one (COI-4421).
+  // The list a row sits in holds the seats and nothing that acts on one.
   expect(within(row.closest<HTMLElement>('[role="tablist"]')!).queryAllByRole("button")).toEqual([]);
 });

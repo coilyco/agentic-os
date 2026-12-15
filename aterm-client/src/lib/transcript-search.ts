@@ -1,4 +1,4 @@
-// Search in a seat's whole transcript (COI-3797). The host finds the matches, and this
+// Search in a seat's whole transcript. The host finds the matches, and this
 // steps between them and marks them on screen.
 
 import { wantsFind, type Chord } from "./terminal-extras";

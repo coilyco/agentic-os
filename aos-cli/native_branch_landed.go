@@ -92,7 +92,7 @@ type nativeHistoryCommit struct {
 }
 
 // nativeBranchHeldByHistory reports whether an earlier main commit held the whole
-// branch. Several git calls, so only the dead-session warning asks. COI-4620
+// branch. Several git calls, so only the dead-session warning asks.
 func nativeBranchHeldByHistory(repository, branch string) bool {
 	base, reference := nativeDefaultRemoteRef(repository), "refs/heads/"+branch
 	if base == "" {

@@ -84,13 +84,13 @@
   // A phone on its side lays the panel beside the rail rather than under the bar.
   const reading = $derived(layout.reading && narrow);
 
-  // A shell starts when its pane mounts, so it waits for the sheet to be raised once (COI-4473).
+  // A shell starts when its pane mounts, so it waits for the sheet to be raised once.
   let shown = $state(false);
   $effect(() => {
     if (!narrow || open) shown = true;
   });
 
-  // One button picks what the sidebar shows, never a row of tabs (COI-3865, COI-4144).
+  // One button picks what the sidebar shows, never a row of tabs.
   let menuOpen = $state(false);
 
   function hide(): void {

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// COI-2006: the same rule as agent-compose nativeui, so both launch paths agree.
+// the same rule as agent-compose nativeui, so both launch paths agree.
 func TestClaudeUIGivesOnlyLiveBackendOwnersTheHostCredential(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, ".kube", "aosguard-read")

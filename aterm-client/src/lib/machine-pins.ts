@@ -1,5 +1,5 @@
-// Machines pinned on the overview (COI-5139). Per device, like the shrunk sidebar
-// (COI-4717): nothing here is a default for anyone, so a machine is pinned only by a
+// Machines pinned on the overview. Per device, like the shrunk sidebar
+// : nothing here is a default for anyone, so a machine is pinned only by a
 // person's own choice.
 import { daemonOf, daemonsOf, type MachineRow } from "./machine-rows";
 import { machineKey } from "./machine-seats";

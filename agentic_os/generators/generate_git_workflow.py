@@ -36,7 +36,7 @@ LANES = (PULL_REQUEST, PR_AND_MERGE, BRANCH_ONLY)
 
 _DECLARED = "declared as `ward.workflow` in this file's frontmatter"
 
-# GitHub is the only canonical forge fleet-wide (COI-3083), so the block carries
+# GitHub is the only canonical forge fleet-wide, so the block carries
 # one wording and no per-repo forge option.
 
 # Stands in for the one `_BODY` bullet that names the forge's verbs.

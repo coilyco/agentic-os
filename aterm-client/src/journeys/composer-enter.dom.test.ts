@@ -1,4 +1,4 @@
-// COI-3514: on a touch device the keyboard's return key makes a newline and Send sends.
+// on a touch device the keyboard's return key makes a newline and Send sends.
 // A desktop keeps Enter to send and Shift+Enter for a newline.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, screen, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
@@ -45,7 +45,7 @@ it("on a desktop Enter sends and Shift+Enter makes a newline", async () => {
   expect(sentTo(bed)).toContain("second");
 });
 
-// COI-3515: a per-device switch on the Settings page lets the phone's return key send.
+// a per-device switch on the Settings page lets the phone's return key send.
 const SEATS_BUTTON = "Settings";
 async function openSettings(): Promise<HTMLElement> {
   await bed.reload();

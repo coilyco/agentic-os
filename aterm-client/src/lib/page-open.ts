@@ -1,4 +1,4 @@
-// Which address a page opens at in a browser of its own (COI-4965), and the system share
+// Which address a page opens at in a browser of its own, and the system share
 // sheet for it. Rules: tooling-aterm-client references/page-open.md.
 import { bridge, type Invoke } from "./device-key";
 import { pageId } from "./page-link";

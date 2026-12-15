@@ -5,7 +5,7 @@
   import { loginOver, shownLogins, type OperatorLogin } from "../lib/operator-logins";
   import { cancelLogin, operatorLogins, putOffLogin, refreshOperatorLogins, seenLogins, sendLoginCode, takeLogins } from "../lib/operator-logins.svelte";
 
-  // AWS and gcloud sign-ins the host is running (COI-4701). Not a dialog: it sits at the top,
+  // AWS and gcloud sign-ins the host is running. Not a dialog: it sits at the top,
   // clear of the unlock at the bottom, which a locked phone needs before it gets the link.
   const shown = $derived(shownLogins(operatorLogins.list, seenLogins, operatorLogins.putOff));
   // Locked, they fold into one short card, so the page's own unlock words stay in view.

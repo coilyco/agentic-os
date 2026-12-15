@@ -11,14 +11,14 @@
   import Vine from "./Vine.svelte";
 
   let { session, focus = null }: { session: Session; focus?: { id: string; n: number } | null } = $props();
-  // A view the transcript shows under its step is not shown here as well (COI-3854).
+  // A view the transcript shows under its step is not shown here as well.
   const views = $derived(viewsFor(session.id).filter((view) => !isInline(session.id, view.id)));
   const inTranscript = $derived(viewsFor(session.id).length - views.length);
   // AppView holds AppBridge and its peers (ext-apps, the MCP SDK, zod), which outweigh the rest of
   // the client, so it loads when a view first exists. The two empty states never pay for it.
   const appView = $derived(views.length > 0 ? import("./AppView.svelte") : undefined);
 
-  // A page a seat asked to bring up docks at the top, beside the seat's question (COI-3905).
+  // A page a seat asked to bring up docks at the top, beside the seat's question.
   // A page kept by its host needs the reader's live store, so it offers the reader instead.
   let dockedId = $state<string | null>(null);
   let seen = 0;

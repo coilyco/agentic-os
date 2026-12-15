@@ -1,4 +1,4 @@
-// COI-3773: a hosted page is framed from its signed URL, scripts only, no referrer.
+// a hosted page is framed from its signed URL, scripts only, no referrer.
 // The sign-in, the broker and the sandbox the browser enforces on what runs inside are
 // not here: the build that names them, and a real engine, are what they need.
 import { afterEach, expect, it } from "vitest";

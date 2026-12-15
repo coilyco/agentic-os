@@ -1,4 +1,4 @@
-// COI-3461: a paste lands in the message box every time. A focused box must only leave a
+// a paste lands in the message box every time. A focused box must only leave a
 // paste alone, since the browser inserts it. A paste anywhere else is ours to insert.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, screen, SEATS, startBed, typeInto, until, attachImage, pressSend, sentTo, type Bed } from "./bed.ts";

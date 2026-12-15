@@ -1,4 +1,4 @@
-// COI-3736: Android's Back goes up one level, and only the top level closes the app.
+// Android's Back goes up one level, and only the top level closes the app.
 // The fake shell acts as Tauri's AppPlugin: a listener, else exit. Popping the page's own
 // history is covered by back-to-seats.
 import { afterEach, expect, it } from "vitest";

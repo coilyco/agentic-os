@@ -26,7 +26,7 @@ type claudeLine struct {
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	Attachment    struct {
 		Type string `json:"type"`
-		// Prompt is a string, or a block list when the message carried an image (COI-4160).
+		// Prompt is a string, or a block list when the message carried an image.
 		// Typing it as a string made json.Unmarshal fail and the reader skip the whole line.
 		Prompt json.RawMessage `json:"prompt"`
 		Origin json.RawMessage `json:"origin"`
@@ -301,7 +301,7 @@ func firstNonEmpty(values ...string) string {
 }
 
 // pastedTag is the wrapper claude keeps around a multi-line or long send, a peer's
-// included, so a stamp inside it is not at the start (COI-3912).
+// included, so a stamp inside it is not at the start.
 var pastedTag = regexp.MustCompile(`</?pasted_content(?:\s+id="[^"]*")?\s*>`)
 
 // unwrapPasted drops the wrapper tags as the client's decodeItem does, keeping the words.

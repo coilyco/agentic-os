@@ -9,7 +9,7 @@ func ForSeatProfile(profile, role string) bool {
 	return profile == "" || profile == role
 }
 
-// ForHarness is false for a server limited to other harnesses (COI-4918).
+// ForHarness is false for a server limited to other harnesses.
 func ForHarness(harnesses []string, harness string) bool {
 	return len(harnesses) == 0 || slices.Contains(harnesses, harness)
 }

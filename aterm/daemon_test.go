@@ -65,7 +65,7 @@ func TestTrackDraftFollowsWhatKaiHasNotSent(t *testing.T) {
 		{"one key per frame after a reply, then Enter", []string{"\x1b]11;rgb:0/0/0\x07", "l", "s", "\r"}, 0},
 		{"xterm.js device attributes and a cursor report", []string{"\x1b[?1;2c", "\x1b[12;1R"}, 0},
 		{"typing after a reply still counts", []string{"\x1b]11;rgb:0/0/0\x07", "l", "s"}, 2},
-		// Claude Code pushes the kitty keyboard protocol, so clears arrive as CSI u (COI-3841).
+		// Claude Code pushes the kitty keyboard protocol, so clears arrive as CSI u.
 		{"kitty Ctrl-C clears the line", []string{"abc", "\x1b[99;5u"}, 0},
 		{"kitty Ctrl-U clears the line", []string{"abc", "\x1b[117;5u"}, 0},
 		{"kitty Ctrl-C under caps lock, press then release", []string{"abc", "\x1b[99;69:1u", "\x1b[99;69:3u"}, 0},
@@ -696,7 +696,7 @@ func TestReadyWaitsForTheClaudePromptNotBracketedPaste(t *testing.T) {
 var odOffset = regexp.MustCompile(`^[0-7]{7}$`)
 
 // odRows shows each 16 bytes a seat reads as they arrive. The Rust coreutils od prints
-// nothing until its input ends, so every row gets an od of its own (COI-4768).
+// nothing until its input ends, so every row gets an od of its own.
 func odRows(flags string) string {
 	return "while :; do dd bs=1 count=16 2>/dev/null | od " + flags + "; done"
 }

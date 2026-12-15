@@ -1,4 +1,4 @@
-// COI-3334 and COI-3243 bug 3: the ?taptrace record Kai hands back from her phone. The
+// the ?taptrace record Kai hands back from her phone. The
 // touch events a finger makes are fired by hand here, in the order a phone sends them.
 // Dropped: the three-question submit, the Settings switch's reload, and the app's own
 // "answer" mark, which the bed's reloaded modules do not hand to a trace started here.

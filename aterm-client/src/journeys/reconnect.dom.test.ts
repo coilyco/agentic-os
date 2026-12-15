@@ -1,4 +1,4 @@
-// A phone loses the daemon and gets it back with no tap (COI-3352), one test per way the
+// A phone loses the daemon and gets it back with no tap, one test per way the
 // link was cut, on a faked clock so minutes cost seconds.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
@@ -103,7 +103,7 @@ it("attaches on its own when a daemon unreachable at load comes up", async () =>
   expect(listed(), "the host stayed unreachable until someone pressed Retry").toBeTruthy();
 }, 30_000);
 
-// Kai's cold start (COI-3352): one failed first dial stranded the page until Retry.
+// Kai's cold start: one failed first dial stranded the page until Retry.
 it("attaches within the first backoff when a cold start's first dial fails", async () => {
   bed.mock.refuseNext(1);
   await bed.load();
@@ -112,7 +112,7 @@ it("attaches within the first backoff when a cold start's first dial fails", asy
   expect(await advanceUntil(3000, listed), "one failed first dial stranded the page until Retry").toBe(true);
 }, 30_000);
 
-// COI-3352, found on the emulator: a launch has the host remembered and no tap.
+// a launch has the host remembered and no tap.
 it("attaches with no tap when the remembered host is down at launch and comes up", async () => {
   localStorage.setItem("aterm.last-open.v1", JSON.stringify({ host: "local" }));
   bed.mock.dials("refuse");
@@ -142,7 +142,7 @@ it("rests after an hour with no answer, and dials at once when opened again", as
   }
   const banner = () => screen.queryAllByRole("status").some((each) => each.textContent?.includes("stopped answering"));
   await until(banner, "the banner");
-  // Nothing is scheduled now: another hour of fake time dials nothing (COI-3842).
+  // Nothing is scheduled now: another hour of fake time dials nothing.
   const dials = bed.mock.dialCount();
   for (let spent = 0; spent < 60; spent++) {
     await vi.advanceTimersByTimeAsync(60_000);

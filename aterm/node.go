@@ -13,7 +13,7 @@ const nodeEnv = "ATERM_NODE"
 
 const nodeKeyBytes = 8
 
-// nodeKey names this machine to clients and peers, empty when nothing can (COI-5053).
+// nodeKey names this machine to clients and peers, empty when nothing can.
 // A container reads its host's boot id, and often has no /etc/machine-id.
 func nodeKey(override string) string {
 	source, id := "name", strings.TrimSpace(override)

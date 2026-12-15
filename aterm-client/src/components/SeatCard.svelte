@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import type { Summary } from "../lib/seat-summary";
 
-  // The seat card (COI-5075): creature and name, then the work summary under both at full
+  // The seat card: creature and name, then the work summary under both at full
   // width. Role and harness are in the row's tooltip and the seat's own sidebar.
   // The caller draws the creature and its own rings. The "?" is here, so every list marks
   // a seat waiting on the person the same way.

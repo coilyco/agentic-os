@@ -1,4 +1,4 @@
-// The app window has no browser Reload, so this stands in for it (COI-4800). A native
+// The app window has no browser Reload, so this stands in for it. A native
 // menu item only has to dispatch `RELOAD_EVENT`. A browser keeps its own reload.
 import { app, openHostedPage } from "./app.svelte";
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Host } from "./protocol";
 
-// A start with no host picked (COI-4101), against fake daemons. Each host the app
+// A start with no host picked, against fake daemons. Each host the app
 // attaches to dials a new FakeDaemon, so the last one is the host placement is trying.
 class FakeDaemon {
   static all: FakeDaemon[] = [];

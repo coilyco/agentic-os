@@ -3,7 +3,7 @@
   import { spotSeed } from "../lib/vine";
   import { app, setRoleShown } from "../lib/app.svelte";
 
-  // Seats by role (COI-3346). On means shown. A role stays listed while hidden so it can come back.
+  // Seats by role. On means shown. A role stays listed while hidden so it can come back.
   const rows = $derived(
     app.roles
       .map((role) => ({ role, seats: app.sessions.filter((seat) => seat.role === role.slug && seat.state !== "failed").length }))

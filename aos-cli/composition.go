@@ -36,7 +36,7 @@ type standaloneWorkspace struct {
 }
 
 // Close removes the staged home copy once the launch is over. The session root and
-// any worktrees stay for the sweep, which checks them for unpushed work. COI-2799
+// any worktrees stay for the sweep, which checks them for unpushed work.
 func (workspace standaloneWorkspace) Close() error {
 	if workspace.HomeSource == "" {
 		return nil

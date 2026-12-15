@@ -1,4 +1,4 @@
-// COI-3787: an idle seat offers Reload connectors in its own view, asks once, and says
+// an idle seat offers Reload connectors in its own view, asks once, and says
 // what the daemon answered, with no terminal on the path.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";

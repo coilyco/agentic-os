@@ -1,4 +1,4 @@
-// COI-3519, COI-4717: a seat's activity line sits under its name in the left sidebar. The
+// a seat's activity line sits under its name in the left sidebar. The
 // top band between the sidebars holds nothing a person sees. Layout is not checked here.
 import { afterEach, expect, it } from "vitest";
 import { screen, startBed, until, type Bed, type Seat } from "./bed.ts";

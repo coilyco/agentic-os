@@ -1,4 +1,4 @@
-// Opens an address in the device's own browser (COI-3520). A Tauri window ignores
+// Opens an address in the device's own browser. A Tauri window ignores
 // `window.open`, so the app asks its opener plugin. A browser opens a tab.
 import { bridge, type Invoke } from "./device-key";
 import { pageLabel } from "./pages";

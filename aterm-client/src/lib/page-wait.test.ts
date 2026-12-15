@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// A page link from the address to the reader (COI-4965), with the app layer scripted.
+// A page link from the address to the reader, with the app layer scripted.
 const PAGE = `pg_${"a".repeat(20)}`;
 const DAEMON = "dmn_01HZX3KA4B8N";
 type Row = { id: string; status: { kind: string } };

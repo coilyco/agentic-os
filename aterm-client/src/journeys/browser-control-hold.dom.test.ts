@@ -1,4 +1,4 @@
-// COI-4097: a person who takes control of a seat's browser keeps it until they hand it
+// a person who takes control of a seat's browser keeps it until they hand it
 // back, and a click on a page the seat is driving visibly takes control, never silently.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, openSideTab, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

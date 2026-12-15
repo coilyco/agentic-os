@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// userManagement is the one seam to everything that says who a person is (COI-3358).
+// userManagement is the one seam to everything that says who a person is.
 // The typing gate stays in the core and judges only Unlocked, so a swap cannot widen it.
 type userManagement interface {
 	// ProxiedPolicy admits a request a Serve front proxied to the loopback
@@ -36,7 +36,7 @@ type userManagement interface {
 	Disconnected(cl *client)
 	// PendingApprovals is what waits for an enrolled key, replayed to a new subscriber.
 	PendingApprovals() []approvalView
-	// HandOff leaves what a graceful stop should pass to the next daemon (COI-3991).
+	// HandOff leaves what a graceful stop should pass to the next daemon.
 	HandOff()
 
 	// ResumeEnabled and PushEnabled are the welcome's optional features.
@@ -61,7 +61,7 @@ type userHost struct {
 	// mayPing says whether a role is a coordinator, the only kind that reaches Kai by push.
 	mayPing func(role string) bool
 	// kind is the host kind, and callers names the processes behind a connection, for the
-	// Touch ID gate on a personal host (COI-4014).
+	// Touch ID gate on a personal host.
 	kind    func() hostKind
 	callers func(pids []int) string
 	// toClients offers a frame to subscribed browsers and the app, for the approval list.
@@ -109,7 +109,7 @@ type localUsers struct {
 	// presence raises Touch ID on a personal host. A test swaps it.
 	presence func(reason string) error
 	// approvals hold actions an enrolled key must sign for, and approveEnrollments sends a
-	// personal host's mint there once it holds a key (COI-4014).
+	// personal host's mint there once it holds a key.
 	approvals          *approvalStore
 	approveEnrollments bool
 }
@@ -269,7 +269,7 @@ func (u *localUsers) NotifyAsk(ask choiceAsk) {
 }
 
 func (u *localUsers) NotifyPush(payload pushPayload) {
-	// A phone behind the broker has no subscription here (COI-3557).
+	// A phone behind the broker has no subscription here.
 	if u.brokerEvent != nil {
 		u.brokerEvent(waitEvent{Kind: payload.Kind, Session: payload.Session, Role: payload.Role, Identity: payload.Identity,
 			Title: payload.Title, Body: payload.Body, Page: payload.Page})

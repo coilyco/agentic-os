@@ -1,4 +1,4 @@
-// A command a seat put on the shell beside it, and what clears it (COI-3306).
+// A command a seat put on the shell beside it, and what clears it.
 
 export interface StagedLine {
   /** The shell the line sits in. */

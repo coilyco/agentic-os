@@ -1,4 +1,4 @@
-// COI-3485: an image shared from Android's Share menu. The plugin is faked at
+// an image shared from Android's Share menu. The plugin is faked at
 // `window.__TAURI__` and answers `take` once, like the real one.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, pause, PIXEL, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -68,7 +68,7 @@ it("an image-only host names each file it cannot take, and keeps Send off until 
   expect(bed.mock.uploads).toHaveLength(1);
   expect(Buffer.from(bed.mock.uploads[0]!.bytes).equals(Buffer.from(PIXEL)), "the host received the picture's own bytes").toBe(true);
   await until(() => bed.mock.typed(SEATS.imp.id).join("").includes("this broke after the update"), "the words to reach the seat");
-  // The words' own paste names the file, so a late attachment loses nothing (COI-3496).
+  // The words' own paste names the file, so a late attachment loses nothing.
   const words = bed.mock.typed(SEATS.imp.id).find((frame) => frame.includes("this broke after the update"));
   expect(words).toMatch(/\[Attached image: \/tmp\/aterm\/images\/[^\]]+\] this broke after the update/);
 });
@@ -171,7 +171,7 @@ it("a launch with nothing shared opens no sheet", async () => {
   expect(sheet()).toBeNull();
 });
 
-// COI-4415: the sheet sends as the composer does, so a link lost at Send is seen.
+// the sheet sends as the composer does, so a link lost at Send is seen.
 const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sending-"]');
 const imp = SEATS.imp.id;
 
@@ -202,7 +202,7 @@ it("a share the link lost says so in the transcript, and Retry types it once", a
   await until(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state", 25_000);
   expect(sendingRow()?.textContent).toContain("Not confirmed");
   bed.mock.withholdReceipts(false);
-  // A tap before the redial is refused (COI-4828), so wait for the new link.
+  // A tap before the redial is refused, so wait for the new link.
   await until(() => bed.mock.dialCount() > dialled, "the redial", 25_000);
   await pause(500);
   const retry = await until(() => within(sendingRow()!).queryByRole<HTMLButtonElement>("button", { name: "Retry" })?.matches(":enabled") && within(sendingRow()!).getByRole("button", { name: "Retry" }), "a Retry button that takes a tap", 25_000);

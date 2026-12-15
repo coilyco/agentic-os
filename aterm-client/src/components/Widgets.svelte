@@ -15,7 +15,7 @@
   const from = (session: string) => app.sessions.find((each) => each.id === session)?.identity ?? session;
 
   onMount(() => {
-    // Dev server only, `?widgets=fixtures`, until a daemon sends widgets (COI-4939).
+    // Dev server only, `?widgets=fixtures`, until a daemon sends widgets.
     if (import.meta.env.DEV && new URLSearchParams(location.search).get("widgets") === "fixtures") {
       void import("../testing/widget-frames").then(({ widgetFrames }) => {
         app.widgets = decodeWidgets(widgetFrames(Date.now()));

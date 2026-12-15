@@ -1,4 +1,4 @@
-// Opt-in Web Push for a seat that starts waiting while the app is closed (COI-2559).
+// Opt-in Web Push for a seat that starts waiting while the app is closed.
 // The frames and payload: .agents/skills/tooling-aterm-client/references/web-push.md
 import type { PushChannel } from "./protocol";
 import { fromBase64Url } from "./passkey";

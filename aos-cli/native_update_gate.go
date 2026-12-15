@@ -18,7 +18,7 @@ const atermSessionOriginEnv = "ATERM_SESSION_ORIGIN"
 
 const (
 	// The check cadence Kai set, matching the SYNC_INTERVAL=86400 of the launch
-	// wrapper this gate retires. teable:coilyco-bridge/infrastructure#7054
+	// wrapper this gate retires.
 	nativeUpdateCheckInterval = 24 * time.Hour
 	// A failed check retries on the wrapper's own retry cadence rather than
 	// waiting out the day, so a network blip costs minutes and not a release.
@@ -76,7 +76,7 @@ func defaultNativeUpdateGate() nativeUpdateGate {
 }
 
 // The lock covers the check and the upgrade, never the question: a prompt nobody
-// answers must not queue every other launch on the host (COI-5036).
+// answers must not queue every other launch on the host.
 func gateNativeUpdate(ctx context.Context, runtime nativeRuntime, gate nativeUpdateGate) error {
 	if err := os.MkdirAll(runtime.StateRoot, 0o700); err != nil {
 		return fmt.Errorf("create native state root: %w", err)
@@ -146,7 +146,7 @@ func answerNativeUpdate(
 		return nil
 	}
 	if gate.Headless {
-		// Asking would hang the seat (COI-4816).
+		// Asking would hang the seat.
 		fmt.Fprintf(runtime.Stderr, "%s\naos: warning: headless seat, launching on the stale toolchain\n", message)
 		return nil
 	}

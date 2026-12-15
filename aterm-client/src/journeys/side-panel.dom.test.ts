@@ -1,6 +1,6 @@
-// COI-3238 item 2: the side panel opens put away, one control opens and closes it
-// and the choice is kept, a desktop's control being the rail's button (COI-4717).
-// COI-3820: a visible close, Escape on a desktop, closed per seat across reloads,
+// the side panel opens put away, one control opens and closes it
+// and the choice is kept, a desktop's control being the rail's button.
+// a visible close, Escape on a desktop, closed per seat across reloads,
 // and the Browser tab can close its page. Widths and 44px targets are layout.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, openSideTab, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
@@ -123,8 +123,8 @@ it("offers no Close page on a host without browser-close", async () => {
   expect(closePage()).toBeNull();
 });
 
-// COI-4717: a desktop's head only names the view, Find and More being on the rail.
-// A phone's head holds only the picker, the rest its menu's items (COI-4473).
+// a desktop's head only names the view, Find and More being on the rail.
+// A phone's head holds only the picker, the rest its menu's items.
 it.each(["desktop", "phone"] as const)("keeps one row, and Escape closes More before the panel, on a %s", async (device) => {
   await open(device);
   const own = await bed.sidebar();

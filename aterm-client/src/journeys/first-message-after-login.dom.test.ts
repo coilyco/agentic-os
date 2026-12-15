@@ -1,4 +1,4 @@
-// A first message is typed while the seat waits on Enter (COI-3680).
+// A first message is typed while the seat waits on Enter.
 // The screen is a 2.1.327 capture from a made-up API key's run, laid out again per width.
 import { afterEach, expect, it } from "vitest";
 import { reflowed } from "../testing/scenes.ts";
@@ -15,7 +15,7 @@ it.each(["desktop", "phone"] as const)("holds a first message on the Enter-only 
   within(shown).getByRole("heading", { name: /Security notes/ });
   within(shown).getByRole("button", { name: "Continue" });
   typeInto(composer(), "hello once I am signed in");
-  // On touch Enter is a newline (COI-3514), and a disabled Send is the hold.
+  // On touch Enter is a newline, and a disabled Send is the hold.
   if (device === "phone") await until(() => document.querySelector("form.composer button.primary")?.textContent === "Waits for answer", "Send to say it waits");
   else fireEvent.keyDown(composer(), { key: "Enter" });
   await until(() => document.querySelector("p.hold")?.textContent?.includes("waiting on Enter"), "the hold");

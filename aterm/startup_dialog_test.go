@@ -62,7 +62,7 @@ func TestOnlyACardBeforeThePromptMarkIsAStartupDialog(t *testing.T) {
 }
 
 // A dialog's wake: the fallback clock had run out while it was up, so the message was
-// typed as the dialog cleared, before the harness drew its prompt (COI-3343).
+// typed as the dialog cleared, before the harness drew its prompt.
 func TestAMessageWaitsForThePromptAfterAStartupDialogClears(t *testing.T) {
 	saved := promptWait
 	promptWait = 5 * time.Second
@@ -81,7 +81,7 @@ func TestAMessageWaitsForThePromptAfterAStartupDialogClears(t *testing.T) {
 	target.until("[from eng-platform Beetle-Ox] ping")
 }
 
-// A dialog nobody answers is reported to the sender and never typed into (COI-3343).
+// A dialog nobody answers is reported to the sender and never typed into.
 func TestADialogThatStaysUpIsReportedAndNothingIsTyped(t *testing.T) {
 	s := dialogSeat("claude")
 	s.startupCard, s.cardUp = true, true

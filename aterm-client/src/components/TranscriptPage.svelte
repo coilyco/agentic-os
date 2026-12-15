@@ -3,7 +3,7 @@
   import type { PageShown } from "../lib/page-shown";
   import { onMount } from "svelte";
 
-  // The page a step showed, kept where it was shown so it opens any number of times (COI-4957).
+  // The page a step showed, kept where it was shown so it opens any number of times.
   let { page }: { page: PageShown } = $props();
 
   const published = $derived(page.kind === "published");

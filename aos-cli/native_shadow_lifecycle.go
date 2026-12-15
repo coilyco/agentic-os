@@ -292,7 +292,7 @@ func releaseNativeShadow(runtime nativeRuntime, id string) error {
 }
 
 // finishNativeShadows releases every dead lease pick accepts, skipping the crash grace,
-// and collects them unless dryRun. Unpushed or dirty worktrees stay (COI-3427).
+// and collects them unless dryRun. Unpushed or dirty worktrees stay.
 func finishNativeShadows(runtime nativeRuntime, pick func(nativeLease) bool, dryRun bool) error {
 	leaseDir := nativeStatePath(runtime, "leases")
 	entries, err := os.ReadDir(leaseDir)

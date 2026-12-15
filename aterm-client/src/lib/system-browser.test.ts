@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HandoffError } from "./handoff";
 import { systemBrowser } from "./system-browser";
 
-// The page's half of the `systembrowser` plugin (COI-3657), scripted. Checked: the names
+// The page's half of the `systembrowser` plugin, scripted. Checked: the names
 // agreed with its owner, and what the page says when the plugin answers badly.
 function plugin(answers: { open?: () => Promise<unknown>; take?: () => Promise<unknown> } = {}) {
   const handlers = new Map<string, (payload: unknown) => void>();

@@ -1,4 +1,4 @@
-// On-device record of what a tap did (COI-3334, COI-3243). Off unless flag or switch.
+// On-device record of what a tap did. Off unless flag or switch.
 // Never holds seat content, an address or a token. See the tooling-aterm-client skill.
 
 export const TRACE_FLAG = "taptrace";

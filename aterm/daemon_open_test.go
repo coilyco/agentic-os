@@ -397,7 +397,7 @@ func TestOpenAnImageReachesARealSubscriberFocusedOrElseNative(t *testing.T) {
 }
 
 // A client that has read `subscribed` may ask for an open at once, so it must be
-// counted before the ack is written. The ack is held here so order is tested (COI-4156).
+// counted before the ack is written. The ack is held here so order is tested.
 func TestWatchOpensRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
 	d := &daemon{}
 	release := make(chan struct{})

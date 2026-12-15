@@ -1,4 +1,4 @@
-// COI-4409: a phone's link drops seconds after Send, over and over (the daemon log shows
+// a phone's link drops seconds after Send, over and over (the daemon log shows
 // a redial after most sends). A send is delivered or visibly failed with a Retry, and is
 // never put quietly back in the box. Backgrounding right after Send cannot strand it.
 import { afterEach, expect, it, vi } from "vitest";
@@ -169,7 +169,7 @@ it("lands 10 sends in a row, 3 of them with the app backgrounded right after Sen
   for (let n = 1; n <= 10; n++) expect(landed(`send number ${String(n).padStart(2, "0")}`), `send ${n}`).toBe(true);
 }, 120_000);
 
-// COI-4414: a host that lists `compose` takes the send as one frame and says it holds it.
+// a host that lists `compose` takes the send as one frame and says it holds it.
 // Not confirmed and Retry follow that receipt. A repeated send id types nothing twice.
 const sendIds = () => bed.mock.composeFrames;
 const lastRow = () => [...document.querySelectorAll<HTMLElement>('[data-row^="sending-"]')].at(-1);
@@ -204,7 +204,7 @@ it("a send whose receipt the link lost is not confirmed, and its Retry types it 
   expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
 }, 40_000);
 
-// COI-4828: "reconnecting" is held back over a quick redial, so the link reads live.
+// "reconnecting" is held back over a quick redial, so the link reads live.
 it("a Retry tapped the moment it can be tapped sends", async () => {
   await toSeat(true);
   bed.mock.withholdReceipts(true);

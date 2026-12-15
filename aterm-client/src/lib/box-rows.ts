@@ -1,4 +1,4 @@
-// Rows asked of the PTY for the harness box (COI-3576). A new PTY size makes the harness
+// Rows asked of the PTY for the harness box. A new PTY size makes the harness
 // redraw, so a notice that comes and goes must not move it each time.
 export const SHRINK_HOLD_MS = 20_000;
 

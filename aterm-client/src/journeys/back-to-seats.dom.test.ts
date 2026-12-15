@@ -1,4 +1,4 @@
-// COI-3904: Escape and Back take a seat to Seats. Escape never takes a key the seat
+// Escape and Back take a seat to Seats. Escape never takes a key the seat
 // needs, a draft is let go of first and kept, and what is open over the seat goes first.
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";

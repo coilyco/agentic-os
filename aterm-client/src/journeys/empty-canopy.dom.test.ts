@@ -1,4 +1,4 @@
-// COI-4139: both empty screens carry one hidden canopy, and the words stay a status.
+// both empty screens carry one hidden canopy, and the words stay a status.
 // Where it sits and how faint it is are the engine's, so not here.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";

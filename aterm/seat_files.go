@@ -26,7 +26,7 @@ const (
 	seatFilesFeature = "seat-files"
 	maxSeatFile      = 256 << 10
 	seatFilesBudget  = 5 * time.Second
-	// seatDoc is the whole allowlist: this file at a checkout's root (COI-5029).
+	// seatDoc is the whole allowlist: this file at a checkout's root.
 	seatDoc = "AGENTS.md"
 
 	reasonNoFile     = "no_file"

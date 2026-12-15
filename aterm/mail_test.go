@@ -257,7 +257,7 @@ func TestMailGoesWithASessionThatEnds(t *testing.T) {
 	})
 }
 
-// A goose model answers a peer on its own screen unless the message says how (COI-4653).
+// A goose model answers a peer on its own screen unless the message says how.
 func TestOnlyAGooseSeatIsToldHowToAnswerAPeer(t *testing.T) {
 	rig := newHoldRig(t)
 	rig.startDaemon()

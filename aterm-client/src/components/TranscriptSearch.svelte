@@ -7,7 +7,7 @@
   import type { TranscriptMatch } from "../lib/transcript";
   import { searchStatusText, stepMatch } from "../lib/transcript-search";
 
-  // The host searches the seat's whole transcript, and this bar steps between what it found (COI-3797).
+  // The host searches the seat's whole transcript, and this bar steps between what it found.
   // `initial` opens on a phrase and one match, as a tap in the every-seat search does.
   let { channel, sessionId, initial, onshow, onclose }: { channel: TranscriptChannel; sessionId: string; initial?: { query: string; id: string }; onshow: (match: TranscriptMatch | null, query: string) => void; onclose: () => void } = $props();
 

@@ -9,7 +9,7 @@
   import { refusalText, type SeatSearchResult, type TranscriptMatch } from "../lib/transcript";
   import { matchKindText, splitMarks } from "../lib/transcript-search";
 
-  // One search over every live seat on this host, grouped by seat (COI-3797). A tap opens the seat at the match.
+  // One search over every live seat on this host, grouped by seat. A tap opens the seat at the match.
   const WAIT_MS = 300;
   let query = $state("");
   let results = $state<SeatSearchResult[]>([]);

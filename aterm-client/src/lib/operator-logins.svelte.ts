@@ -2,7 +2,7 @@ import { SvelteSet } from "svelte/reactivity";
 import { app } from "./app.svelte";
 import { loginOver, type OperatorLogin } from "./operator-logins";
 
-// The sign-in cards (COI-4701). The daemon pushes the list as a login moves, and it is
+// The sign-in cards. The daemon pushes the list as a login moves, and it is
 // asked again on connect, on return to the page, and once this device may type.
 export const operatorLogins = $state({
   list: [] as OperatorLogin[],

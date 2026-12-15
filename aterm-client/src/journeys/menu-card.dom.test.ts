@@ -1,4 +1,4 @@
-// COI-3788: the daemon names the resume picker, and every screen size gets a native card.
+// the daemon names the resume picker, and every screen size gets a native card.
 // A 100-column capture does not reflow, and width is layout, so Resume is not pressed.
 import { afterEach, expect, it } from "vitest";
 import { recorded } from "../testing/scenes.ts";

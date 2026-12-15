@@ -1,4 +1,4 @@
-// The enrollment code field (COI-3980). The terminal prints `abcd-2345`.
+// The enrollment code field. The terminal prints `abcd-2345`.
 // In capitals with no dash, or as printed, the field shows the printed form.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

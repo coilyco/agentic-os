@@ -1,4 +1,4 @@
-// COI-4940: what the Android app is told to draw. Kotlin only lays it out.
+// what the Android app is told to draw. Kotlin only lays it out.
 import { describe, expect, it, vi } from "vitest";
 import { homeTiles, wordFrame } from "./home-words";
 import { pinToHome, syncHomeWidgets, widgetsReadUrl } from "./home-widgets";

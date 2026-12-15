@@ -68,7 +68,7 @@
       field?.scrollIntoView({ block: "nearest" });
     });
   });
-  // A screen too short for the dialog scrolls its top away for good (COI-3259).
+  // A screen too short for the dialog scrolls its top away for good.
   const hidden = $derived(choice.hidden ?? 0);
   const lost = $derived(choice.cursor === -1);
   // Nothing on screen says where the highlight is in a multi-select, so no tap can be placed until it shows.
@@ -84,7 +84,7 @@
   // Claude Code draws that row without a number, so the rows after it count one fewer than their place in the list.
   const shown = (index: number): number => choice.options[index]?.number ?? index + 1 - (next !== -1 && next < index ? 1 : 0);
   const rows = $derived(choice.options.flatMap((_, index) => (index === next ? [] : [index])));
-  // A question with previews shows one box, on the option the seat's highlight is on (COI-4045).
+  // A question with previews shows one box, on the option the seat's highlight is on.
   const previews = $derived(choice.options.some((option) => option.preview !== undefined));
   const previewable = (index: number): boolean => choice.options[index]?.held !== undefined || (previews && !choice.multi && !choice.options[index]?.freeText && !isChatRow(choice.options[index]));
   // Which held preview is open. A screen dialog's box follows the seat's highlight instead.
@@ -119,7 +119,7 @@
     card?.querySelector<HTMLInputElement>("#choice-note")?.focus();
   }
 
-  // A press on a button takes focus from the composer, the keyboard closes and the card moves under the tap (COI-3500).
+  // A press on a button takes focus from the composer, the keyboard closes and the card moves under the tap.
   function holdComposer(event: MouseEvent): void {
     if (document.activeElement?.id === "composer-input" && (event.target as Element).closest("button")) event.preventDefault();
   }

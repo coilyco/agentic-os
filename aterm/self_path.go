@@ -8,7 +8,7 @@ import (
 )
 
 // runnableSelf is the path that runs treehouse again. An upgrade removes the versioned
-// file a long-lived process started from, as brew does on Linux (COI-5056).
+// file a long-lived process started from, as brew does on Linux.
 func runnableSelf() (string, error) {
 	self, err := os.Executable()
 	if err != nil {

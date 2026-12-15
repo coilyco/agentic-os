@@ -1,4 +1,4 @@
-// The seats that need Kai (COI-3342). A seat that only finished its turn is not one:
+// The seats that need Kai. A seat that only finished its turn is not one:
 // with many seats cycling, that count was nearly all of the number and told her nothing.
 import type { Ask, SeatArtifact } from "./protocol";
 

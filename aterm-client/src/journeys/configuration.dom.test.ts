@@ -1,4 +1,4 @@
-// COI-3348 slice A: the host's roles beside Settings. COI-3749 named the entry Roles.
+// the host's roles beside Settings. COI-3749 named the entry Roles.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

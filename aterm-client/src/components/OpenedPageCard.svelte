@@ -15,7 +15,7 @@
   const label = $derived(page ? pageLabel(page.url) : "");
   // The device's own browser opens an artifact, where Kai is signed in, since the seat's streamed
   // browser is not and claude.ai refuses framing. It also opens every page when the host serves no browser.
-  // A sign-in page always opens there, since Cloudflare's check never passes in the seat's browser (COI-3803).
+  // A sign-in page always opens there, since Cloudflare's check never passes in the seat's browser.
   const outside = $derived(page !== undefined && (isSignInPage(page.url) || (inApp() && (isArtifactUrl(page.url) || !app.connection?.browser))));
 
   async function openOutside(id: number, url: string): Promise<void> {

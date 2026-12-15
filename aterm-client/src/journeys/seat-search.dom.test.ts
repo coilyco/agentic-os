@@ -1,4 +1,4 @@
-// COI-3797 slice 2: one search over every live seat, grouped by seat, and a tap opens
+// one search over every live seat, grouped by seat, and a tap opens
 // that seat at the match. Whether the match is in view and the field's width are layout.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";

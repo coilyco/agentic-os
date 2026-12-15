@@ -8,7 +8,7 @@
   import type { Session } from "../lib/protocol";
 
   // On a phone, Close lives in the seat menu and asks here, a bottom sheet with Keep as the
-  // default under the thumb (COI-3913). A refusal from the daemon (COI-3856) says why here too.
+  // default under the thumb. A refusal from the daemon says why here too.
   let { session }: { session: Session } = $props();
   const key = $derived(`sheet:${session.id}`);
   let sent = $state(false);

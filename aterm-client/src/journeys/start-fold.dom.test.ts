@@ -1,4 +1,4 @@
-// COI-4154, COI-4933: Start a seat is one folded row holding the hosts and the roles.
+// Start a seat is one folded row holding the hosts and the roles.
 // It is open only when no host is open, since picking one is then the only move.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

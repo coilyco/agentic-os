@@ -255,7 +255,7 @@ func TestNativeLaunchFetchesItsRepositoriesWhenThePassIsNotDue(t *testing.T) {
 	}
 }
 
-// COI-1465: the last fetched origin/main is already local, so an unreachable
+// the last fetched origin/main is already local, so an unreachable
 // origin must not stop the fast-forward, on a pass day or between passes.
 func TestNativeStartupFastForwardsWhenTheFetchFails(t *testing.T) {
 	cases := []struct {

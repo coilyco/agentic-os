@@ -41,7 +41,7 @@ func (p *pendingSend) sendReceipt() {
 }
 
 // deliverReceipt files a daemon-stamped receipt in the sender's inbox, for read_messages.
-// It is never typed into the session, where it landed in dialogs and drafts (COI-3243).
+// It is never typed into the session, where it landed in dialogs and drafts.
 func deliverReceipt(sender *ptySession, message peerMessage) {
 	select {
 	case <-sender.done:

@@ -1,4 +1,4 @@
-// After a launch the client opens the seat that appears (COI-3480). `launched` names
+// After a launch the client opens the seat that appears. `launched` names
 // no session, so the roster is watched for a new one of the role.
 
 /** Past this the new seat stays in the list and is not opened under a person. */

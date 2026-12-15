@@ -8,7 +8,7 @@
   // A reading beside the settings. Mode, model and effort come from a host that reads them.
   let { session }: { session: Session } = $props();
   const reading = $derived(session.context);
-  // The seat card names neither (COI-5075), and dispatch still addresses a seat by its role.
+  // The seat card names neither, and dispatch still addresses a seat by its role.
   const role = $derived(roleFor(session, app.roles.length ? app.roles : app.knownRoles));
   const percent = $derived(reading ? contextPercent(reading) : null);
   const settings = $derived(app.connection?.readsHarness ? harnessRows(session.harness) : []);

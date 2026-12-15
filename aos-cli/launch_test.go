@@ -372,7 +372,7 @@ func TestBuildLaunchPlanMountsCWDAndRunsInternalCompose(t *testing.T) {
 	}
 }
 
-// The image puts /opt/agentic-os/shims first on PATH (COI-2731). A plan that
+// The image puts /opt/agentic-os/shims first on PATH. A plan that
 // set PATH would replace that, so the plan leaves it to the image.
 func TestBuildLaunchPlanLeavesPATHToTheImage(t *testing.T) {
 	t.Parallel()

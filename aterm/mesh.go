@@ -301,7 +301,7 @@ func (d *daemon) configureMesh(options daemonOptions) {
 }
 
 // keepMesh dials every trusted peer daemon that holds no link from here, until done.
-// The peer list and ports are host discovery's own (COI-2494).
+// The peer list and ports are host discovery's own.
 func (d *daemon) keepMesh(done <-chan struct{}) {
 	defer d.guard("mesh")
 	ticker := time.NewTicker(meshPace.sweep)

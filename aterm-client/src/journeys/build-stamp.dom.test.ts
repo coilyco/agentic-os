@@ -1,4 +1,4 @@
-// COI-4028: every screen names its build in the top left until v1. COI-4087: as
+// every screen names its build in the top left until v1. COI-4087: as
 // "client // daemon // time". The mock daemon says `testbed`. The row's place is layout.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

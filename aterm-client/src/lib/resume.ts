@@ -1,5 +1,5 @@
 // Carrying an unlock across a redial. The daemon holds the assertion per connection
-// and hands back a one-use proof (COI-3305). The proof is a bearer secret. It lives in
+// and hands back a one-use proof. The proof is a bearer secret. It lives in
 // the host object's memory, never in storage, a log, or an event.
 
 /** `welcome.features` names this only when the daemon runs with a resume window. */

@@ -1,4 +1,4 @@
-// COI-3905: a seat brings one of its pages up. Beside the seat it docks atop the Views
+// a seat brings one of its pages up. Beside the seat it docks atop the Views
 // tab, under a pinned question. On a phone a question keeps the sheet down, so a row
 // above the card opens the page. The host's frames are scripted here. Where things sit
 // relative to each other is layout, which jsdom does not draw.

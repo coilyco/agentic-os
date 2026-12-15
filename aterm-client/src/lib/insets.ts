@@ -1,5 +1,5 @@
 // The Android app's WebView can report no safe-area insets while it draws under the
-// status bar and the gesture bar (COI-3907), so the app hands over its window's own.
+// status bar and the gesture bar, so the app hands over its window's own.
 
 interface InsetsBridge {
   get?: () => string;

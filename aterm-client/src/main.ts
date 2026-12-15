@@ -22,5 +22,5 @@ if (!target) throw new Error("index.html is missing #app");
 
 export const app = mount(App, { target });
 
-// Off unless the page is opened with ?taptrace (COI-3334).
+// Off unless the page is opened with ?taptrace.
 if (startTrace(window)) mount(TapTraceBar, { target: document.body });

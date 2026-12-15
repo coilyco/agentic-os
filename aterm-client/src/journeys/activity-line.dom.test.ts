@@ -1,4 +1,4 @@
-// COI-3340: the line a seat writes about its work. It is flagged once old. With none,
+// the line a seat writes about its work. It is flagged once old. With none,
 // the last reply or the state stands in. Two lines are layout, not drawn in jsdom.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

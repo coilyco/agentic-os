@@ -9,7 +9,7 @@ import (
 )
 
 // pageReplyFeature is in welcome beside page-store. It tells a client to put its
-// reply box on every hosted page (COI-4786).
+// reply box on every hosted page.
 const pageReplyFeature = "page-reply"
 
 // replyKeyPrefix holds the owner's replies in a page's store. page_store_put refuses

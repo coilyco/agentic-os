@@ -1,4 +1,4 @@
-// Haircap moss (COI-4120): small star rosettes heaped in rounded clumps, lime on each
+// Haircap moss: small star rosettes heaped in rounded clumps, lime on each
 // crown and dark in the creases, laid out from a seed so every load grows the same moss.
 
 export interface Star {

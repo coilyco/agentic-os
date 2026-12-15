@@ -378,7 +378,7 @@ func TestIntegratedStandaloneDryRunMountsSafeHomeProjection(t *testing.T) {
 		t.Fatalf("standalone dry run did not mount the staged home %s:\n%s", lease.SessionHome, rendered)
 	}
 	// The copy is a launch artifact. What it holds is checked where it is staged,
-	// in TestStageStandaloneRoleHome*, and it is gone once the launch returns. COI-2799
+	// in TestStageStandaloneRoleHome*, and it is gone once the launch returns.
 	if _, err := os.Stat(lease.SessionHome); !os.IsNotExist(err) {
 		t.Fatalf("the staged home outlived the launch: %v", err)
 	}

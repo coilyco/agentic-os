@@ -1,4 +1,4 @@
-// COI-3800: the person's own messages render as markdown, and an image they sent shows
+// the person's own messages render as markdown, and an image they sent shows
 // inline. The sending device draws its own copy at once, another reads the host's.
 import { afterEach, expect, it } from "vitest";
 import { attachImage, composer, PIXEL, fireEvent, pressSend, screen, SEATS, startBed, typeInto, until, within, type Bed } from "./bed.ts";

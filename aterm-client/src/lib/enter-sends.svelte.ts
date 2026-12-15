@@ -1,5 +1,5 @@
-// On a touch screen the return key makes a newline and Send sends (COI-3514). This
-// per-device switch makes the return key send there too (COI-3515). Off by default.
+// On a touch screen the return key makes a newline and Send sends. This
+// per-device switch makes the return key send there too. Off by default.
 const STORE = "aterm.enter-sends.v1";
 
 function read(): boolean {

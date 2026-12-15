@@ -6,7 +6,7 @@
   import { dueText } from "../lib/seat-timers";
   import { clockTime, now } from "../lib/when.svelte";
 
-  // A seat's pending daemon timers, with a cancel (COI-4970). A cancel cannot be undone,
+  // A seat's pending daemon timers, with a cancel. A cancel cannot be undone,
   // so one tap asks and a second does it, with Keep holding focus.
   let { session }: { session: Session } = $props();
   const cancel = $derived(app.connection?.cancelTimer);

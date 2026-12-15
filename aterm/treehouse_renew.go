@@ -230,7 +230,7 @@ func (l *brokerLink) emit(e waitEvent) {
 	}()
 }
 
-// emitEnroll tells the broker of a passkey store change, to push the phone (COI-4012).
+// emitEnroll tells the broker of a passkey store change, to push the phone.
 // A broker whose ready lacks enroll-event would end the link on it, so it is skipped.
 func (l *brokerLink) emitEnroll(event string, at time.Time) {
 	msg := brokerMsg{Type: "treehouse.reg.enroll.v1", Event: event, At: at.Unix()}
