@@ -89,11 +89,6 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(sentryDSNEnv),
 			},
 			&cli.StringFlag{
-				Name:    "agent-proxy",
-				Usage:   "Agent Proxy base URL, read for the context of seats that run through it, empty for none",
-				Sources: cli.EnvVars(agentProxyEnv),
-			},
-			&cli.StringFlag{
 				Name:    "vapid-key",
 				Usage:   "VAPID private key that turns on Web Push to a closed browser, empty for none",
 				Sources: cli.EnvVars(vapidKeyEnv),
@@ -313,7 +308,6 @@ func newDaemonCommand() *cli.Command {
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),
-				AgentProxy:         cmd.String("agent-proxy"),
 				SentryDSN:          cmd.String("sentry-dsn"),
 				VAPIDKey:           cmd.String("vapid-key"),
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),

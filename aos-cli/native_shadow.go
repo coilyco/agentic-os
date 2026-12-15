@@ -298,7 +298,6 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	if command, err = applyConfiguredPermissionMode(command, harness); err != nil {
 		return err
 	}
-	applyNativeSessionHeader(harness, workspace.SessionHome, runtime.Stderr)
 	hostHome := os.Getenv(nativeCanonicalHomeEnv)
 	if err := applyNativeGooseShell(harness, hostHome, workspace.SessionHome, os.Getenv("HOME")); err != nil {
 		return err
