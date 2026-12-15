@@ -4,12 +4,13 @@
 
   // The seat card (COI-5075): creature and name, then the work summary under both at full
   // width. Role and harness are in the row's tooltip and the seat's own sidebar.
-  // The caller draws the creature, so its rings and badges stay with the list that owns them.
-  let { name, code = "", summary, creature }: { name: string; code?: string; summary: Summary; creature: Snippet } = $props();
+  // The caller draws the creature and its own rings. The "?" is here, so every list marks
+  // a seat waiting on the person the same way.
+  let { name, code = "", summary, creature, waiting = false }: { name: string; code?: string; summary: Summary; creature: Snippet; waiting?: boolean } = $props();
 </script>
 
 <span class="card">
-  {@render creature()}
+  <span class="mark">{@render creature()}{#if waiting}<span class="ask-badge" aria-hidden="true">?</span>{/if}</span>
   <span class="title"><span class="name">{name}</span>{#if code}<span class="code mono">{code}</span>{/if}</span>
   <span class="summary" data-tone={summary.tone} data-stale={summary.old !== ""}>
     <span class="words">{summary.text}</span>{#if summary.old}<span class="age">{summary.old}</span>{/if}
@@ -18,6 +19,12 @@
 
 <style>
   .card { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 4px; }
+  .mark { position: relative; display: inline-flex; }
+  .ask-badge {
+    position: absolute; top: -6px; right: -6px; z-index: 2; width: 18px; height: 18px;
+    border-radius: 9px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);
+    font: 700 12px/18px var(--font-body); text-align: center;
+  }
   .title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; }
   .code { flex: none; font-size: 11px; color: var(--muted); }

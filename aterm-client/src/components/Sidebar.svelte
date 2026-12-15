@@ -284,9 +284,14 @@
     return parts.join(" // ");
   }
 
+  /** Waiting on the person: its own ask, a card it holds, or a page. */
+  function waiting(session: Session, asking: string | null): boolean {
+    return session.state !== "failed" && (!!asking || opened.has(session.id) || needs.has(session.id));
+  }
+
   function activity(session: Session, asking: string | null): string {
     if (session.state === "failed") return "failed";
-    if (asking || opened.has(session.id)) return "asking";
+    if (waiting(session, asking)) return "asking";
     if (app.unseen[session.id]) return "unseen";
     return session.state;
   }
@@ -311,7 +316,7 @@
     id={`tab-session-${session.id}`}
     aria-selected={selected}
     aria-controls="main-panel"
-    aria-label={sessionLabel(session, role, [pinned ? "pinned" : "", stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
+    aria-label={sessionLabel(session, role, [pinned ? "pinned" : "", waiting(session, asking) && !asking && !opened.has(session.id) ? "needs you" : "", stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
     tabindex={stop ? 0 : -1}
     class="tab seat"
     data-state={session.state}
@@ -328,7 +333,7 @@
     data-tip-side="right"
     use:tip={glowing.has(session.id) ? "" : `${icons ? `${session.identity} // ` : ""}${about(session, asking)}`}
   >
-    <SeatCard name={session.identity} {code} summary={summary(session, asking)}>
+    <SeatCard name={session.identity} {code} summary={summary(session, asking)} waiting={waiting(session, asking)}>
       {#snippet creature()}
         <span class="avatar">
           <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
@@ -591,7 +596,7 @@
   [data-kind="reconnecting"] .dot { background: none; border: 2px solid var(--warn); }
   [data-kind="reconnecting"] .detail { color: var(--warn-text); }
   /* Colour and the glow drain, the words stay at full contrast. The seats are the last known, not live. */
-  [data-link="reconnecting"] .seat .avatar { filter: grayscale(1); opacity: 0.6; }
+  [data-link="reconnecting"] .seat .avatar, [data-link="reconnecting"] .seat :global(.ask-badge) { filter: grayscale(1); opacity: 0.6; }
   [data-link="reconnecting"] .seat[data-glow="true"]:not([aria-selected="true"]) { background: transparent; box-shadow: none; }
   .avatar { position: relative; display: inline-flex; flex: none; border-radius: 26%; }
   [data-activity="working"] .avatar::before {
@@ -605,11 +610,6 @@
     border-radius: 6px; background: var(--text); box-shadow: 0 0 0 2px var(--ground);
   }
   [data-activity="asking"] :global(.name), [data-activity="asking"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
-  [data-activity="asking"] .avatar::after {
-    content: "?"; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px;
-    border-radius: 9px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);
-    font: 700 12px/18px var(--font-body); text-align: center;
-  }
   @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
   @keyframes spin { to { --spin: 360deg; } }
   @media (prefers-reduced-motion: reduce) {
