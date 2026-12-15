@@ -18,17 +18,17 @@ const MOVED = seat("eng-platform-moved-ox", "Moved-Ox", { activity: "Running the
 const SESSIONS = [FRESH, STALE, NONE, MOVED];
 
 const row = (name: string) => document.querySelector<HTMLElement>(`#tab-session-${name}`);
-const line = (name: string) => row(name)?.querySelector<HTMLElement>(".activity") ?? null;
+const line = (name: string) => row(name)?.querySelector<HTMLElement>(".summary") ?? null;
 const open = (identity: string, name: string) => bed.openSeat({ id: name, name: identity } as unknown as Seat);
 
 it("shows a fresh line on the seat's row, and follows the seat", async () => {
   bed = await startBed({ sessions: SESSIONS });
   await open("Fresh-Ox", "eng-platform-fresh-ox");
   const found = await until(() => line(FRESH.name), "the activity line");
-  expect(found.querySelector(".line")?.textContent).toBe(LONG);
+  expect(found.querySelector(".words")?.textContent).toBe(LONG);
   expect(found.getAttribute("data-stale")).toBe("false");
   bed.mock.addSession({ ...FRESH, activity: "Running the gate", activity_age_seconds: 1 } as SessionSpec);
-  await until(() => line(FRESH.name)?.querySelector(".line")?.textContent === "Running the gate", "the line to update with no reload");
+  await until(() => line(FRESH.name)?.querySelector(".words")?.textContent === "Running the gate", "the line to update with no reload");
 });
 
 it("leaves the top band empty but for a heading a screen reader hears", async () => {
@@ -40,7 +40,7 @@ it("leaves the top band empty but for a heading a screen reader hears", async ()
   expect([...header.children], "something else is in the band").toEqual([heading]);
 });
 
-it("says how old an old line is, and leaves no box for a seat with none", async () => {
+it("says how old an old line is, and a seat with none says its state", async () => {
   bed = await startBed({ sessions: SESSIONS });
   await open("Stale-Ox", "eng-platform-stale-ox");
   const stale = await until(() => line(STALE.name), "the stale line");
@@ -48,5 +48,6 @@ it("says how old an old line is, and leaves no box for a seat with none", async 
   expect(stale.querySelector(".age")?.textContent).toBe("3h ago");
   expect(line(MOVED.name)?.querySelector(".age")?.textContent).toBe("2m ago");
   expect(line(MOVED.name)?.getAttribute("data-stale"), "a line from before the present state is current").toBe("true");
-  expect(line(NONE.name), "a box with no line").toBeNull();
+  expect(line(NONE.name)?.getAttribute("data-tone"), "no line of its own, so its state").toBe("quiet");
+  expect(line(NONE.name)?.querySelector(".age")).toBeNull();
 });

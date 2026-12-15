@@ -4,6 +4,9 @@
   import { atPrompt, remoteStateText, type SeatGroup } from "../lib/machine-seats";
   import { activityFlag } from "../lib/seat-activity";
   import { roleFor, sessionLabel, splitSessions } from "../lib/sessions";
+  import { seatSummary } from "../lib/seat-summary";
+  import { tip } from "../lib/tip";
+  import SeatCard from "./SeatCard.svelte";
   import { tablistKeys } from "../lib/tabs";
   import type { Session } from "../lib/protocol";
 
@@ -57,17 +60,18 @@
               class="row"
               data-asking={atPrompt(session)}
               onclick={() => onopen(group, session)}
+              use:tip={`${role.displayName} on ${session.seat} // ${state}`}
             >
-              <Creature role={role.slug} color={role.color} size={28} />
-              <span class="text">
-                <span class="who"><span class="name">{session.identity}</span><span class="harness mono">{session.seat}</span></span>
-                <span class="state">{state}</span>
-                {#if session.activity}
-                  <span class="line" data-stale={flag !== ""}><span class="said-line">{session.activity.text}</span>{#if flag}<span class="age">{flag}</span>{/if}</span>
-                {:else}
-                  <span class="line" data-stale="true"><span class="said-line">{role.displayName}</span></span>
-                {/if}
-              </span>
+              <SeatCard name={session.identity} summary={seatSummary({
+                failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
+                // These rows carry no badge, so what a person acts on is said.
+                blocked: atPrompt(session) || session.limit ? state : undefined,
+                said: session.activity && { text: session.activity.text, old: flag },
+                lastReply: session.lastReply,
+                state,
+              })}>
+                {#snippet creature()}<Creature role={role.slug} color={role.color} size={28} />{/snippet}
+              </SeatCard>
             </button>
           {/each}
         </div>
@@ -81,18 +85,7 @@
   .count { margin-left: 0.35em; color: var(--muted); font-weight: 400; }
   .said { margin: 0 10px; font-size: 13px; color: var(--muted); }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
-  .row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
+  .row { width: 100%; min-height: 44px; display: flex; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .row:hover { background: var(--hover); }
   .row[data-asking="true"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
-  .text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-  /* The tag wraps onto a line the cap clips, so the name and state keep the first line. */
-  .who { flex: 1 1 0; min-width: min(9em, 100%); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2em 6px; max-height: 1.5em; overflow: hidden; }
-  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; }
-  .harness { flex: none; font-size: 11px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--control-line); color: var(--text-soft); }
-  .state { font-size: 12px; color: var(--text-soft); }
-  .row[data-asking="true"] .state { color: var(--warn-text); }
-  .line { flex-basis: 100%; min-width: 0; display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--text-soft); }
-  .said-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .line[data-stale="true"] .said-line { color: var(--muted); }
-  .age { flex: none; color: var(--muted); }
 </style>

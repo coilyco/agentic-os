@@ -1,5 +1,5 @@
-// COI-3340: the line a seat writes about what it is doing. Flagged once old, and absent
-// when the seat sent none. Cutting it to the row is layout, which jsdom does not draw.
+// COI-3340: the line a seat writes about its work. It is flagged once old, and the state
+// stands in when the seat sent none. Its two lines are layout, not drawn in jsdom.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 import type { SessionSpec } from "../testing/mock-daemon.ts";
@@ -32,18 +32,18 @@ async function listed(device: "desktop" | "phone") {
   await bed.openList();
 }
 
-it.each(["desktop", "phone"] as const)("a seat's line is on its row, an old one says how old, and none leaves the row alone, on a %s", async (device) => {
+it.each(["desktop", "phone"] as const)("a seat's line is on its row, an old one says how old, and none says the state, on a %s", async (device) => {
   await listed(device);
   const fresh = await until(() => screen.queryAllByRole("tab", { name: /Fresh-Ox.*says Checking whether/ })[0], "Fresh-Ox's row with its line");
-  expect(fresh.querySelector(".activity .line")?.textContent).toBe(LONG);
+  expect(fresh.querySelector(".summary .words")?.textContent).toBe(LONG);
   expect(fresh.querySelector(".age"), "a recent line carries no age").toBeNull();
 
   const stale = await until(() => screen.queryAllByRole("tab", { name: /Stale-Ox.*set 3h ago/ })[0], "Stale-Ox's row with its age");
-  expect(stale.querySelector(".activity")?.getAttribute("data-stale")).toBe("true");
+  expect(stale.querySelector(".summary")?.getAttribute("data-stale")).toBe("true");
   expect(stale.querySelector(".age")?.textContent, "an old line says how old").toBe("3h ago");
 
   const none = await until(() => rowOf(SEATS.beetle.name), "a row for a seat that sent none");
-  expect(none.querySelector(".activity"), "no field, no box").toBeNull();
+  expect(none.querySelector(".summary")?.getAttribute("data-tone"), "no field, so its state").toBe("quiet");
 });
 
 it("a phone's overview row carries the line", async () => {
@@ -53,5 +53,5 @@ it("a phone's overview row carries the line", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const seats = await screen.findByRole("region", { name: "Seats" });
   const row = await until(() => [...seats.querySelectorAll<HTMLElement>("button")].find((each) => each.textContent?.includes("Fresh-Ox")), "Fresh-Ox on the overview");
-  expect(row.querySelector(".said")?.textContent).toBe(LONG);
+  expect(row.querySelector(".summary .words")?.textContent).toBe(LONG);
 });

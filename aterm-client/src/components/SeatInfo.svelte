@@ -2,18 +2,29 @@
   import { app } from "../lib/app.svelte";
   import { contextPercent, contextText } from "../lib/context";
   import { harnessRows } from "../lib/harness-state";
+  import { roleFor } from "../lib/sessions";
   import type { Session } from "../lib/protocol";
 
   // What the seat header used to carry, as a reading beside the settings (COI-4150).
   // Mode, model and effort join it (COI-4117), from a host that reads them.
   let { session }: { session: Session } = $props();
   const reading = $derived(session.context);
+  // The seat card names neither (COI-5075), and dispatch still addresses a seat by its role.
+  const role = $derived(roleFor(session, app.roles.length ? app.roles : app.knownRoles));
   const percent = $derived(reading ? contextPercent(reading) : null);
   const settings = $derived(app.connection?.readsHarness ? harnessRows(session.harness) : []);
 </script>
 
 <section class="info" aria-label={`${session.identity} info`}>
   <dl>
+    <div class="setting">
+      <dt>Role</dt>
+      <dd>{role.displayName}</dd>
+    </div>
+    <div class="setting">
+      <dt>Harness</dt>
+      <dd class="mono">{session.seat}</dd>
+    </div>
     <div>
       <dt>Context</dt>
       <dd class="mono" title={reading ? `context read from ${reading.source}` : undefined}>

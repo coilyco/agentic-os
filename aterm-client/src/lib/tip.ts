@@ -30,8 +30,10 @@ export function tip(node: HTMLElement, words: string) {
     const own = bubble.getBoundingClientRect();
     const left = at.left + at.width / 2 - own.width / 2;
     const below = at.bottom + 6;
-    bubble.style.left = `${Math.max(8, Math.min(left, window.innerWidth - own.width - 8))}px`;
-    bubble.style.top = `${below + own.height > window.innerHeight ? at.top - own.height - 6 : below}px`;
+    // A list row asks for its side, so the bubble never covers the next row's name.
+    const beside = node.dataset.tipSide === "right" && at.right + 8 + own.width <= window.innerWidth;
+    bubble.style.left = `${beside ? at.right + 8 : Math.max(8, Math.min(left, window.innerWidth - own.width - 8))}px`;
+    bubble.style.top = beside ? `${at.top}px` : `${below + own.height > window.innerHeight ? at.top - own.height - 6 : below}px`;
     window.addEventListener("scroll", hide, true);
   };
 
