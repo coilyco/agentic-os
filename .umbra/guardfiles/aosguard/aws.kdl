@@ -34,10 +34,12 @@ wrap aosguard ops aws {
         allow-flag --description
         describe "write one SecureString that only KMS admins can decrypt"
     }
-    can run ssm delete-parameter {
-        when name matches "/*"
-        allow-flag --name
-        describe "delete one explicitly named SSM parameter"
+    // A deleted parameter cannot be brought back, so no agent deletes one (COI-5072).
+    withhold ssm delete-parameter {
+        reason "A deleted parameter cannot be brought back. A person can run aws ssm delete-parameter outside a seat."
+    }
+    withhold ssm delete-parameters {
+        reason "A deleted parameter cannot be brought back. A person can run aws ssm delete-parameters outside a seat."
     }
     can run s3 ls
     can run s3 cp
