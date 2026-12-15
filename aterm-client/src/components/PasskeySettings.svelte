@@ -9,6 +9,8 @@
   let list = $state<PasskeyInfo[] | null>(null);
   let problem = $state("");
   let unread = $state("");
+  // An accounts server without these routes answers 404: show nothing, not a broken list.
+  let offered = $state(true);
   let busy = $state<"add" | "code" | "remove" | null>(null);
   let label = $state("");
   let note = $state("");
@@ -34,6 +36,7 @@
       list = await listPasskeys();
       unread = "";
     } catch (error) {
+      if ((error as { status?: number } | null)?.status === 404) offered = false;
       unread = words(error);
     }
   }
@@ -99,6 +102,7 @@
   onDestroy(() => clearTimeout(expiry));
 </script>
 
+{#if offered}
 <section class="passkeys" aria-labelledby="passkeys-label">
   <h3 id="passkeys-label">Passkeys</h3>
   {#if list}
@@ -147,6 +151,7 @@
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if problem}<p role="alert" class="bad">{problem}</p>{/if}
 </section>
+{/if}
 
 <style>
   .passkeys { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
