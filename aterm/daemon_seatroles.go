@@ -13,6 +13,11 @@ const seatRolesEnv = "ATERM_SEAT_ROLES"
 // parseSeatRoles refuses a misspelled entry at startup, where it would otherwise block a
 // role without saying why.
 func parseSeatRoles(entries []string) ([]string, error) {
+	return parseRoleList(seatRolesEnv, entries)
+}
+
+// parseRoleList reads a setting that lists roles, named for its error.
+func parseRoleList(setting string, entries []string) ([]string, error) {
 	roles := []string{}
 	for _, entry := range entries {
 		role := strings.TrimSpace(entry)
@@ -20,9 +25,11 @@ func parseSeatRoles(entries []string) ([]string, error) {
 			continue
 		}
 		if !safeRoleSlug(role) {
-			return nil, fmt.Errorf("%s: %q is not a role slug", seatRolesEnv, role)
+			return nil, fmt.Errorf("%s: %q is not a role slug", setting, role)
 		}
-		roles = append(roles, role)
+		if !slices.Contains(roles, role) {
+			roles = append(roles, role)
+		}
 	}
 	return roles, nil
 }

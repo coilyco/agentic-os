@@ -213,6 +213,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(seatRolesEnv),
 			},
 			&cli.StringSliceFlag{
+				Name:    "keep-seats",
+				Usage:   "roles this host keeps one live seat of, opening a headless one whenever a role has none. None when unset",
+				Sources: cli.EnvVars(keepSeatsEnv),
+			},
+			&cli.StringSliceFlag{
 				Name:    "seat-env",
 				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
 				Sources: cli.EnvVars(seatEnvNamesEnv),
@@ -279,6 +284,10 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			keepSeats, err := parseRoleList(keepSeatsEnv, cmd.StringSlice("keep-seats"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			if besideHostDaemon(cmd.String("socket")) && cmd.String("treehouse-broker") == "" && os.Getenv("ATERM_TREEHOUSE_BROKER") != "" {
 				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it ignores the seat's Treehouse identity. Pass --treehouse-broker and --treehouse-dir to dial one")
 			}
@@ -312,6 +321,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeUntilClose:   resumeUntilClose,
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
+				KeepSeats:          keepSeats,
 				SeatEnv:            cmd.StringSlice("seat-env"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),

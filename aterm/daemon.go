@@ -53,6 +53,8 @@ type daemon struct {
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
 	seatRoles []string
+	// keeper opens a seat for each kept role that has none, nil when the host keeps none.
+	keeper *seatKeeper
 	// seatEnv is set once at start. See daemon_seatenv.go.
 	seatEnv []string
 	// sessionWarn is the session root size past which a seat is warned, 0 for never.
@@ -305,6 +307,8 @@ type daemonOptions struct {
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
 	SeatRoles []string
+	// KeepSeats names the roles this host keeps one live seat of, empty for none (COI-5052).
+	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
@@ -516,6 +520,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.startTreehouse(treehouseCtx, options.Treehouse)
 	d.mesh.off = options.MeshOff
 	d.configureMesh(options)
+	if len(options.KeepSeats) > 0 {
+		d.keeper = newSeatKeeper(options.KeepSeats, d.neighborSeatOf, time.Now())
+	}
 	if options.Websocket != "" {
 		server, err := d.listenWebsocket(options.Websocket)
 		if err != nil {
@@ -545,6 +552,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 	}
 	go d.watchIdle(listener, idle)
+	stopKeeper := d.startKeeper()
 	for {
 		raw, err := listener.Accept()
 		if err != nil {
@@ -552,6 +560,8 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 		go d.serve(raw)
 	}
+	// Before the sessions are let go, or their absence would read as seats to open.
+	stopKeeper()
 	_ = os.Remove(socket)
 	d.awake.drop()
 	d.browsers.closeAll()
@@ -577,7 +587,7 @@ func (d *daemon) watchIdle(listener net.Listener, idle time.Duration) {
 		quiet := idle > 0 && len(d.sessions) == 0 && len(d.terminals) == 0 && d.conns == 0 && time.Since(d.lastActive) > idle
 		d.mu.Unlock()
 		// A pending timer has nobody else to fire it.
-		quiet = quiet && d.timers.count() == 0 && !d.widgets.scheduled()
+		quiet = quiet && d.timers.count() == 0 && !d.widgets.scheduled() && d.keeper == nil
 		if quiet {
 			d.logf("idle for %s with no session, exiting", idle)
 			_ = listener.Close()
@@ -740,7 +750,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -1099,6 +1109,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.hosts(cl.c, message)
 	case "host_kind":
 		return d.hostKindFrame(cl, message)
+	case "host_keep":
+		return cl.c.write(frame{Type: "host_keep", ID: message.ID, Kept: d.keeper.report()})
 	case "host_name":
 		return d.hostNameFrame(cl, message)
 	case "pin", "pins_merge":
