@@ -128,7 +128,6 @@
   .hint, .note { font-size: 13px; }
   .note { min-height: 1.4em; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-  .button:disabled { opacity: 0.5; cursor: default; }
   .verdict { margin: 0; min-height: 1.5em; font-size: 17px; font-weight: 600; }
   .verdict.bad { color: var(--danger-text); }
   .hops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

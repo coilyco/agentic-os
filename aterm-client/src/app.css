@@ -4,6 +4,7 @@
 @import "@fontsource/ibm-plex-sans/600.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "./assets/bark/bark.css";
+@import "./brand/controls.css";
 
 :root {
   /* Every surface colour is a token here, and the build reads --ground and --plate. */
@@ -51,6 +52,15 @@
   --danger-detail: #ff9aa5;
   --danger-fill: #2a1419;
   --danger-line: #5a3a41;
+  /* The controls' steps (COI-5276): button hover and press, ink on danger, field wells.
+     --field-line is the 3:1 edge a field needs to be found. */
+  --brand-hover: #7ee79c;
+  --brand-press: #4fc473;
+  --brand-text: #8ff0ad;
+  --danger-ink: #2a0a10;
+  --danger-press: #e8566a;
+  --field: #140c04;
+  --field-line: #8d7b69;
   /* The harness's palette on the --terminal ground. No chrome reads one. */
   --ansi-black: #352513;
   --ansi-red: #ee7769;
@@ -129,6 +139,13 @@
   --danger-detail: #b02a3f;
   --danger-fill: #f9e3e5;
   --danger-line: #e6b8be;
+  --brand-hover: #1d7a3a;
+  --brand-press: #0f5424;
+  --brand-text: #0f5424;
+  --danger-ink: #fbf7f1;
+  --danger-press: #9b1c2f;
+  --field: #fffdf9;
+  --field-line: #857359;
   /* White is the ground here, as black is on the dark one, so a white background draws
      no rectangle. Bright white is the strongest ink, since it is text. */
   --ansi-black: #2a1d10;
@@ -158,20 +175,6 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.button {
-  min-height: 44px; padding: 0 16px; border-radius: 8px;
-  border: 1px solid var(--control-line); background: transparent; color: var(--text-soft);
-  display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
-}
-.button.primary { border: none; background: var(--brand); color: var(--brand-ink); font-weight: 600; }
-.button.square { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; }
-.icon-button {
-  flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-soft);
-}
-.icon-button.outlined { border-color: var(--control-line); }
-.icon-button:hover:not(:disabled), .icon-button:focus-visible { border-color: var(--control-line); color: var(--text); }
-.icon-button:disabled { opacity: 0.45; cursor: default; }
 .tip {
   position: fixed; z-index: 3000; width: max-content; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 6px;
   background: var(--text); color: var(--ground); font: 600 12px/1.4 var(--font-body); pointer-events: none;

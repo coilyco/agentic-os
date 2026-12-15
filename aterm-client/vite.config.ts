@@ -36,6 +36,8 @@ export default defineConfig({
   plugins: [svelte(), osChrome(), appShell(), gzipTwins()],
   server: { port: 5173, strictPort: true },
   test: {
+    // Vitest blanks a CSS import, raw ones too, and artifact-pages.ts reads two raw.
+    css: { include: [/\.css\?raw$/] },
     projects: [
       { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/**/*.dom.test.ts"] } },
       // The whole app in jsdom. Svelte mounts only from its browser build.

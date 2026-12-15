@@ -293,7 +293,6 @@
   /* Send stays in view while the seats and words scroll under it, to the screen's edge. */
   .foot { position: sticky; bottom: 0; margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 var(--bottom-clear); background: var(--ground); }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
-  .button:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (max-width: 720px) {
     .actions .button { flex: 1; justify-content: center; }
   }

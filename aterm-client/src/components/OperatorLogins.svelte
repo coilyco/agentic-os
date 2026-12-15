@@ -95,7 +95,6 @@
   h2 { margin: 0; font-size: 1rem; }
   p { margin: 0; overflow-wrap: anywhere; }
   code { white-space: nowrap; }
-  .button:disabled { opacity: 0.45; }
   form { display: flex; flex-direction: column; gap: 6px; }
   input { font: inherit; min-height: 44px; padding: 8px 10px; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 8px; }
   .foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
