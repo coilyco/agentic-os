@@ -145,6 +145,10 @@ Task and safety rules outrank output shape: explain fully when asked, confirm be
 
 **A branch is not a deliverable.** A pushed branch still owes a pull request whenever the merge is blocked, because the branch is then the only thing carrying the work. When the agent cannot open the pull request itself, that is the blocking wall to report - with the branch name and compare URL - not "pushed and done."
 
+### PR bodies are for agents, not Kai
+
+**PR bodies are for agents, not Kai** (Kai, 2026-12-15). She reviews no pull request and reads no description, so a PR body is the COI ref plus one line of what changed and how it was checked. Reasoning, alternatives and findings go on the tracker record.
+
 ### A deferral owes its issue
 
 **A deferral announced only in chat did not happen** - the conversation does not survive the session. Whenever an agent defers, descopes, or declines part of a task, it files the tracking issue in the same turn: what was not done, why, and what the next agent needs to resume it. This binds hardest right after the human says to proceed - scaling down is their call, not the agent's.

@@ -37,11 +37,6 @@ Each step shows the `gh` way first, then the `git` + `curl` fallback for machine
 - [Merging](references/merging.md) - squash merge, branch cleanup, and auto-merge.
 - [Workflow example and command reference](references/workflow-example-and-commands.md) - end-to-end walkthrough and a gh-vs-curl command table.
 
-### PR body templates
-
-- [Feature PR body](templates/pr-body-feature.md) - scaffold for a feature PR description.
-- [Bugfix PR body](templates/pr-body-bugfix.md) - scaffold for a bug-fix PR description.
-
 ## Routing
 
 - **Git workflow for `coilysiren/*` repos** (commit-to-main default, every-commit-closes-an-issue rule, readonly exceptions) - `coding-core-git-workflow`.
