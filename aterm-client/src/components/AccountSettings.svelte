@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { app, showSignIn, signOut, signOutEverywhere } from "../lib/app.svelte";
+  import PasskeySettings from "./PasskeySettings.svelte";
 
   // The account's place in Settings, so sign-out is reachable from any screen and not only the host picker.
   let busy = $state(false);
@@ -76,6 +77,7 @@
         </div>
       {/if}
       <p class="hint">Signing out ends the sign-in on this device, and your machines leave the host list until you sign in again. This device keeps its passkey and its key, so signing back in needs no new code.</p>
+      <PasskeySettings />
     {:else}
       <p class="who">Not signed in.</p>
       <div class="row">

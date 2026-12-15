@@ -17,6 +17,34 @@ export interface UnlockGrant {
   expiresIn: number;
 }
 
+/** One passkey on the account. `created` is absent for an old one. */
+export interface PasskeyInfo {
+  id: string;
+  label: string;
+  created?: number;
+  transports: string[];
+  backupEligible: boolean;
+  backupState: boolean;
+}
+
+interface CredentialReply {
+  id: string;
+  label?: string;
+  created?: number;
+  transports?: string[];
+  backup_eligible?: boolean;
+  backup_state?: boolean;
+}
+
+const passkeyInfo = (each: CredentialReply): PasskeyInfo => ({
+  id: each.id,
+  label: each.label || "Passkey",
+  ...(typeof each.created === "number" ? { created: each.created } : {}),
+  transports: each.transports ?? [],
+  backupEligible: each.backup_eligible === true,
+  backupState: each.backup_state === true,
+});
+
 export interface OwnedDaemon {
   id: string;
   name: string;
@@ -110,6 +138,37 @@ export class AccountsClient {
     const begin = await this.#post<Ceremony>("/v1/auth/login/begin", {});
     const credential = await this.#ceremony(() => getCredential({ publicKey: begin.options }, this.#hostname));
     return this.#begin(await this.#post<SessionReply>("/v1/auth/login/finish", { ceremony: begin.ceremony, credential }));
+  }
+
+  /** The accounts origin, which a code for another browser is read at. */
+  get origin(): string {
+    return this.#base;
+  }
+
+  /** The passkeys this account holds. */
+  async passkeys(): Promise<PasskeyInfo[]> {
+    return (await this.#authed<{ credentials: CredentialReply[] }>("GET", "/v1/auth/credentials")).credentials.map(passkeyInfo);
+  }
+
+  /** A touch on a held passkey, for a code that adds one passkey for 2 minutes. */
+  async passkeyCode(): Promise<{ code: string; expiresIn: number }> {
+    const begin = await this.#authed<Ceremony>("POST", "/v1/auth/credentials/grant/begin", {});
+    const credential = await this.#ceremony(() => getCredential({ publicKey: begin.options }, this.#hostname));
+    const reply = await this.#authed<{ grant: string; expires_in: number }>("POST", "/v1/auth/credentials/grant/finish", { ceremony: begin.ceremony, credential });
+    return { code: reply.grant, expiresIn: reply.expires_in };
+  }
+
+  /** Makes a passkey here with a code, no session. Refusals: code_invalid, forbidden. */
+  async addPasskey(code: string, label?: string): Promise<PasskeyInfo> {
+    const begin = await this.#post<Ceremony>("/v1/auth/credentials/begin", { grant: code, ...(label ? { label } : {}) });
+    const credential = await this.#ceremony(() => createCredential({ publicKey: begin.options }, this.#hostname));
+    const reply = await this.#post<{ credential: CredentialReply }>("/v1/auth/credentials/finish", { ceremony: begin.ceremony, credential });
+    return passkeyInfo(reply.credential);
+  }
+
+  /** Drops one passkey. Refusal: forbidden (the last, or a session without a passkey). */
+  async removePasskey(id: string): Promise<void> {
+    await this.#authed("DELETE", `/v1/auth/credentials/${encodeURIComponent(id)}`);
   }
 
   /** Trades the hop's one-use code for this window's session. Refusals: code_invalid. */
