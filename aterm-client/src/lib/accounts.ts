@@ -3,6 +3,7 @@
 // An app given a store keeps the refresh token there (references/kept-session.md).
 import type { TokenStore } from "./kept-session";
 import { createCredential, getCredential, PasskeyError } from "./passkey";
+import type { PageDecision } from "./protocol";
 
 export interface AccountsSession {
   accountId: string;
@@ -164,6 +165,14 @@ export class AccountsClient {
     const credential = await this.#ceremony(() => createCredential({ publicKey: begin.options }, this.#hostname));
     const reply = await this.#post<{ credential: CredentialReply }>("/v1/auth/credentials/finish", { ceremony: begin.ceremony, credential });
     return passkeyInfo(reply.credential);
+  }
+
+  /** The account's dismissals. Sending some merges them, and the whole set returns. */
+  async pageDismissals(send: readonly PageDecision[] = []): Promise<PageDecision[]> {
+    const reply = send.length
+      ? await this.#authed<{ dismissals: PageDecision[] }>("POST", "/v1/page-dismissals", { decisions: send })
+      : await this.#authed<{ dismissals: PageDecision[] }>("GET", "/v1/page-dismissals");
+    return reply.dismissals;
   }
 
   /** Drops one passkey. Refusal: forbidden (the last, or a session without a passkey). */

@@ -35,7 +35,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
+import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -812,11 +812,30 @@ function shareDismissals(ids: readonly string[]): void {
 export function dismissPages(rows: Parameters<typeof dismissRows>[0]): void {
   dismissRows(rows);
   shareDismissals(rows.map((row) => row.id));
+  void syncAccountDismissals(rows.map((row) => row.id));
 }
 
 export function restorePage(row: Parameters<typeof restoreRow>[0]): void {
   restoreRow(row);
   shareDismissals([row.id]);
+  void syncAccountDismissals([row.id]);
+}
+
+// Accounts keeps the signed-in account's dismissals too (COI-5257), so a browser with no
+// machine attached agrees with the app. A 404 means this accounts has no such route yet.
+let accountDismissals = true;
+
+/** Sends this device's decisions (or just `ids`) and takes the account's set back. */
+async function syncAccountDismissals(ids?: readonly string[]): Promise<void> {
+  if (!accountsClient || !accountDismissals || app.accounts.status !== "signed-in") return;
+  const held = decisions();
+  const send: PageDecision[] = ids ? held.filter((each) => ids.includes(each.pageId)) : held;
+  try {
+    takeDismissals(await accountsClient.pageDismissals(send));
+  } catch (error) {
+    if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
+    else if (error instanceof AccountsError && error.status === 404) accountDismissals = false;
+  }
 }
 
 /** The daemon's pins are the pins. Its first set sends this device's own, once. */
@@ -1705,6 +1724,8 @@ async function startSignIn(run: () => Promise<{ name: string }>): Promise<void> 
     Object.assign(app.accounts, { status: "signed-out", error: accountsFailure(error) });
     return;
   }
+  accountDismissals = true;
+  void syncAccountDismissals();
   await refreshBrokered();
 }
 
@@ -1789,6 +1810,8 @@ async function finishHandoff(returnUrl: string): Promise<void> {
     return;
   }
   if (app.brokered && !app.typing.allowed) unlockAgain();
+  accountDismissals = true;
+  void syncAccountDismissals();
   await refreshBrokered();
 }
 
@@ -1803,6 +1826,8 @@ async function restoreSession(): Promise<void> {
     if (app.accounts.status === "signed-out") app.accounts.error = isSessionOver(error) ? "Your sign-in ended. Sign in again." : accountsFailure(error);
     return;
   }
+  accountDismissals = true;
+  void syncAccountDismissals();
   await refreshBrokered();
 }
 
@@ -2086,7 +2111,10 @@ export function unlockAgain(): void {
 }
 
 setInterval(() => {
-  if (document.visibilityState === "visible" && app.accounts.status === "signed-in") void refreshBrokered();
+  if (document.visibilityState === "visible" && app.accounts.status === "signed-in") {
+    void refreshBrokered();
+    void syncAccountDismissals();
+  }
 }, BROKERED_REFRESH_MS);
 
 /** Asks each online host that is not attached for its count again. */
