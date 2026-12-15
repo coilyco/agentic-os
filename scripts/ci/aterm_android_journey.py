@@ -597,6 +597,53 @@ class Journey:
             time.sleep(2)
         self.home_shows("2 of 11", 5)
 
+    def nodes(self) -> list[ET.Element]:
+        try:
+            return list(ET.fromstring(self.ui_xml() or "<hierarchy/>").iter("node"))
+        except ET.ParseError:
+            return []
+
+    def said(self, stage: str) -> None:
+        """What the launcher shows at a stage, since its screens are not ours to know."""
+        words = [n.get("text") or n.get("content-desc") for n in self.nodes()]
+        print(f"picker {stage}: {[w for w in words if w][:40]}")
+
+    def slots(self) -> int:
+        return adb("shell", "dumpsys", "appwidget").count("homewidgets.HomeWidgetProvider}")
+
+    def widget_from_the_system_picker(self) -> None:
+        """Touch and hold the home screen, Widgets, drag ours out, choose a saved copy."""
+        adb("shell", "input", "keyevent", "3")
+        adb("shell", "input", "keyevent", "3")
+        time.sleep(2)
+        before = self.slots()
+        adb("shell", "input", "swipe", "540", "1300", "540", "1300", "1500")
+        if not self.tap_node(lambda n: n.get("text") == "Widgets", 10):
+            self.said("menu")
+            raise Fail("touch and hold offered no Widgets")
+        time.sleep(2)
+        if self.tap_node(lambda n: n.get("class", "").endswith("EditText") or n.get("text", "").startswith("Search"), 10):
+            adb("shell", "input", "text", "Treehouse")
+            time.sleep(2)
+        self.said("search")
+        if not any(n.get("text") == "Treehouse widget" for n in self.nodes()):
+            self.tap_node(lambda n: n.get("text") == "Treehouse", 5)
+            time.sleep(2)
+        named = [n for n in self.nodes() if n.get("text") == "Treehouse widget"]
+        if not named:
+            self.said("list")
+            raise Fail("the picker does not list the Treehouse widget")
+        self.shot("picker-lists-treehouse")
+        x0, y0, x1, _ = map(int, re.findall(r"\d+", named[0].get("bounds", "")))
+        # The preview sits above the name, and holding it starts the drag.
+        adb("shell", "input", "draganddrop", str((x0 + x1) // 2), str(y0 - 150), "540", "1300", "2500")
+        if not self.tap_node(lambda n: n.get("text") == "CI pull requests" and n.get("resource-id", "").endswith("text1"), 20):
+            self.said("after drop")
+            raise Fail("dropping the widget opened no list of saved copies")
+        time.sleep(3)
+        if self.slots() <= before:
+            raise Fail("choosing a copy added no widget")
+
     def journey_c_daemon_down(self) -> None:
         """Evidence only: the failure copy is the client's to specify (COI-3485)."""
         page = self.page
@@ -666,6 +713,11 @@ class Journey:
             self.step("widget-cannot-refresh", self.widget_says_when_it_cannot_refresh)
         except SystemExit:
             print("::warning::journey W could not show the unreachable state (COI-4940)")
+        try:
+            self.step("widget-from-picker", self.widget_from_the_system_picker)
+            print("journey W picker: passed")
+        except SystemExit:
+            print("::warning::journey W picker failed, see its FAILED screenshot (COI-4940)")
         self.evidence()
 
 
