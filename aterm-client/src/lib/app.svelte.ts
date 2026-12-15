@@ -908,6 +908,10 @@ function attach(host: Host, connection: HostConnection): void {
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded, endedAt: event.endedAt ?? page.endedAt });
       if (event.seatEnded !== undefined) noteSeatEnded(event.id, event.seatEnded);
     }
+    else if (event.type === "page_store_changed") {
+      const page = app.artifacts[event.id];
+      if (page) page.storeRev = Math.max(page.storeRev ?? 0, event.rev);
+    }
     else if (event.type === "artifact_closed") {
       delete app.artifacts[event.id];
       if (app.pageFocus?.id === event.id) app.pageFocus = null;

@@ -202,6 +202,8 @@ export interface SeatArtifact {
   standing: boolean;
   waiting: boolean;
   seatEnded: boolean;
+  /** The store rev, from `store_rev` then `page_store_changed`. Above 0: a write. */
+  storeRev?: number;
   /** When added or last replaced, and when its seat ended. Older daemons send neither. */
   updatedAt?: number;
   endedAt?: number;
