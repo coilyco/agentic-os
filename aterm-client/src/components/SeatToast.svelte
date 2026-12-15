@@ -162,6 +162,12 @@
   .region[data-reading="true"] { left: auto; right: max(8px, var(--safe-right)); top: 6px; width: min(480px, calc(100vw - 52px - var(--safe-left) - 16px)); }
   .region[data-reading="true"] .toast { min-height: 0; padding: 0 0 0 4px; gap: 6px; border: 1px solid var(--brand); border-radius: 12px; }
   .region[data-reading="true"] .text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Wider than a phone, the popup floats in the canopy band at the top of the main column, so it never covers a sidebar. */
+  @media (min-width: 721px) {
+    .region { position: sticky; top: 0; left: auto; right: auto; width: 100%; height: 0; flex: none; }
+    .toast { align-self: flex-start; width: auto; min-height: 0; margin: calc(var(--top-clear) + 8px) 16px 0; padding: 0 0 0 4px; border: 1px solid var(--brand); border-radius: 12px; }
+    .region[data-reading="true"] { position: fixed; height: auto; }
+  }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
   .toast { animation: bar-down 220ms var(--ease-arrive); }
 </style>

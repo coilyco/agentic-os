@@ -77,8 +77,8 @@
   .stack[hidden] { display: none; }
   /* Tall enough for a few notes, then it scrolls inside itself, so it never takes the seat's whole screen. */
   .stack.filled { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; padding: 8px calc(var(--safe-right) + 12px) 8px 12px; }
-  /* A screen with no text entry keeps the stack in view however far the page above it scrolls. */
-  .stack.floor.filled { position: sticky; bottom: 0; z-index: 4; padding-bottom: calc(var(--bottom-clear) + 8px); background: var(--ground); border-top: 1px solid var(--line); }
+  /* A screen with no text entry heads the page with it, in the flow, so it never covers the list below. */
+  .stack.floor.filled { border-bottom: 1px solid var(--line); }
   .refusal { margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
   .card.failed { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 10px; border: 1px solid var(--danger-text); background: var(--surface); color: var(--text); font-family: var(--font-display); }
   .said { flex: 1; min-width: 0; margin: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }

@@ -3,6 +3,7 @@
 import { ageText } from "./age";
 import { daemonOf, daemonsOf, type DaemonRoutes, type MachineRow } from "./machine-rows";
 import type { Host, Session } from "./protocol";
+import type { Role } from "./roster";
 import { nameSeats } from "./sessions";
 import { limitText } from "./usage-limit";
 
@@ -49,6 +50,9 @@ export function brokeredToAsk(rows: readonly MachineRow[], attached: string | nu
     return brokered ? [brokered] : [];
   });
 }
+
+/** Another machine's seat is pinned by its role's default alone (its pins go unread). */
+export const rolePinned = (session: Pick<Session, "role">, roles: readonly Role[]): boolean => roles.find((role) => role.slug === session.role)?.pinnedByDefault === true;
 
 /** A seat at a prompt wants a person, and says so before anything else. */
 export const atPrompt = (session: Session): boolean => session.screen === "prompt";
