@@ -18,11 +18,16 @@ export interface UnlockGrant {
   expiresIn: number;
 }
 
-/** One passkey on the account. `created` is absent for an old one. */
+/** One passkey on the account. A dated field is absent when accounts cannot say. */
 export interface PasskeyInfo {
   id: string;
   label: string;
+  /** The provider's name, from the authenticator's AAGUID. */
+  provider?: string;
   created?: number;
+  lastUsed?: number;
+  /** The one that signed in this session. */
+  current: boolean;
   transports: string[];
   backupEligible: boolean;
   backupState: boolean;
@@ -31,7 +36,10 @@ export interface PasskeyInfo {
 interface CredentialReply {
   id: string;
   label?: string;
+  provider?: string;
   created?: number;
+  last_used?: number;
+  current?: boolean;
   transports?: string[];
   backup_eligible?: boolean;
   backup_state?: boolean;
@@ -40,7 +48,10 @@ interface CredentialReply {
 const passkeyInfo = (each: CredentialReply): PasskeyInfo => ({
   id: each.id,
   label: each.label || "Passkey",
+  ...(each.provider ? { provider: each.provider } : {}),
   ...(typeof each.created === "number" ? { created: each.created } : {}),
+  ...(typeof each.last_used === "number" ? { lastUsed: each.last_used } : {}),
+  current: each.current === true,
   transports: each.transports ?? [],
   backupEligible: each.backup_eligible === true,
   backupState: each.backup_state === true,
@@ -141,31 +152,15 @@ export class AccountsClient {
     return this.#begin(await this.#post<SessionReply>("/v1/auth/login/finish", { ceremony: begin.ceremony, credential }));
   }
 
-  /** The accounts origin, which a code for another browser is read at. */
-  get origin(): string {
-    return this.#base;
-  }
-
   /** The passkeys this account holds, and whether a Google sign-in is linked to it. */
   async passkeys(): Promise<{ passkeys: PasskeyInfo[]; googleLinked: boolean }> {
     const reply = await this.#authed<{ credentials: CredentialReply[]; google_linked?: boolean }>("GET", "/v1/auth/credentials");
     return { passkeys: reply.credentials.map(passkeyInfo), googleLinked: reply.google_linked === true };
   }
 
-  /** A touch on a held passkey, for a code that adds one passkey for 2 minutes. */
-  async passkeyCode(): Promise<{ code: string; expiresIn: number }> {
-    const begin = await this.#authed<Ceremony>("POST", "/v1/auth/credentials/grant/begin", {});
-    const credential = await this.#ceremony(() => getCredential({ publicKey: begin.options }, this.#hostname));
-    const reply = await this.#authed<{ grant: string; expires_in: number }>("POST", "/v1/auth/credentials/grant/finish", { ceremony: begin.ceremony, credential });
-    return { code: reply.grant, expiresIn: reply.expires_in };
-  }
-
-  /** Makes a passkey here with a code, no session. Refusals: code_invalid, forbidden. */
-  async addPasskey(code: string, label?: string): Promise<PasskeyInfo> {
-    const begin = await this.#post<Ceremony>("/v1/auth/credentials/begin", { grant: code, ...(label ? { label } : {}) });
-    const credential = await this.#ceremony(() => createCredential({ publicKey: begin.options }, this.#hostname));
-    const reply = await this.#post<{ credential: CredentialReply }>("/v1/auth/credentials/finish", { ceremony: begin.ceremony, credential });
-    return passkeyInfo(reply.credential);
+  /** Renames one passkey. Needs a session made with a passkey. */
+  async renamePasskey(id: string, label: string): Promise<PasskeyInfo> {
+    return passkeyInfo(await this.#authed<CredentialReply>("PATCH", `/v1/auth/credentials/${encodeURIComponent(id)}`, { label }));
   }
 
   /** The account's dismissals. Sending some merges them, and the whole set returns. */
