@@ -1,4 +1,4 @@
-// COI-3614: reopening a seat draws what its terminal held at once and asks the host only
+// reopening a seat draws what its terminal held at once and asks the host only
 // for what came after, by offset. The mock counts its stream, and sends nothing for it.
 import { afterEach, expect, it } from "vitest";
 import { screenText, SEATS, startBed, until, type Bed } from "./bed.ts";

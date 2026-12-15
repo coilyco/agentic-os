@@ -38,10 +38,10 @@ import { flushHeld, later } from "../lib/send-outbox";
   // `sessions` is the list the sidebar holds, so `@` completion adds no daemon verb.
   // `offline` is the host not answering: the draft stays editable and Send waits, since a frame typed into a dead link is lost.
   // `draft` and `ondraft` keep the text outside this component, so a seat change or a remount does not take it. `onsent` says a send left.
-  // `dialogOpen` is a dialog open on the seat: typed text would answer it or dismiss it, so Send waits and the message stays as a draft (COI-3322).
-  // `reading` is a phone on its side, where height is scarce: the composer is one row (COI-3371).
-  // `saveddraft` reads a newer copy of the words once, for a draft local storage lost (COI-3619).
-  // `savedimages` reads the images kept for this draft once, and `onimages` hands over the chips each time they change (COI-3582).
+  // `dialogOpen` is a dialog open on the seat: typed text would answer it or dismiss it, so Send waits and the message stays as a draft.
+  // `reading` is a phone on its side, where height is scarce: the composer is one row.
+  // `saveddraft` reads a newer copy of the words once, for a draft local storage lost.
+  // `savedimages` reads the images kept for this draft once, and `onimages` hands over the chips each time they change.
   let { connection, session, sessions = [], refusedAt = 0, typing = { allowed: true }, offline = false, dialogOpen = false, enterOnly = false, reading = false, draft = "", ondraft, saveddraft, savedimages, onimages, onsent, onfocuschange, place, working = false, busy = false, pending, hostId = "" }: {
     connection: HostConnection;
     session: Session;
@@ -74,7 +74,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     hostId?: string;
   } = $props();
 
-  // The page backed out of, which this send is about (COI-4957).
+  // The page backed out of, which this send is about.
   const about = $derived(pageRef.current && (pageRef.current.session ?? session.id) === session.id ? pageRef.current : null);
   // The same reader the page's card opens. The draft stays here under it.
   function reopenAbout(): void {
@@ -82,7 +82,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     else if (about) openPage(about.page);
   }
   let text = $state(untrack(() => draft));
-  // Saving waits for the saved words, so an empty box at mount never clears their mirror (COI-3619).
+  // Saving waits for the saved words, so an empty box at mount never clears their mirror.
   let wordsRead = $state(!untrack(() => saveddraft));
   $effect(() => {
     if (wordsRead) ondraft?.(text);
@@ -147,7 +147,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   // The `@` whose menu Escape closed. Typing again opens it, so a dismissal is never a lockout.
   let dismissedAt = $state<number | null>(null);
   let field = $state<HTMLTextAreaElement>();
-  // Words put back from a send the link dropped come in ahead of anything typed since (COI-3987).
+  // Words put back from a send the link dropped come in ahead of anything typed since.
   $effect(() => {
     const back = takeBack(cacheKey(hostId, session.id));
     if (back === undefined) return;
@@ -196,7 +196,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   });
   // The long hint wraps to four lines at 320px and, since the field sizes to its placeholder, takes the terminal's room. Its keys are no use on a touch screen.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
-  // Touch is how a phone is told, not width: a narrow desktop window keeps Enter to send (COI-3514).
+  // Touch is how a phone is told, not width: a narrow desktop window keeps Enter to send.
   let touch = $state(typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
   const returnSends = $derived(!touch || enterSends.on);
   onMount(() => {
@@ -218,7 +218,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   const HELD_NOTE = $derived(enterOnly ? "Not sent. The seat is waiting on Enter, and your message stays here until you press Continue." : "Not sent. A question is waiting for your answer, and your message stays here until you answer it.");
 
   const mention = $derived(findMention(text, caret));
-  // Other hosts' seats, asked for as each `@` opens (COI-4787).
+  // Other hosts' seats, asked for as each `@` opens.
   let linked = $state.raw<{ from: unknown; seats: LinkedSeat[] } | null>(null);
   const mentionStart = $derived(mention?.start ?? null);
   $effect(() => {
@@ -229,7 +229,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   type Offer = { id: string; identity: string; role: string; host?: string };
   // This host's first, so a late answer never moves the highlighted row.
   const matches = $derived<Offer[]>(mention ? [...mentionMatches(sessions, mention.query), ...mentionMatches(linked?.from === connection ? linked.seats : [], mention.query)] : []);
-  // `#channel`, asked for as each `#` opens and for a restored draft that holds one (COI-4508).
+  // `#channel`, asked for as each `#` opens and for a restored draft that holds one.
   const tag = $derived(mention ? null : findChannel(text, caret));
   let listed = $state.raw<{ from: unknown; channels: DiscordChannel[] } | null>(null);
   const tagStart = $derived(tag?.start ?? null);
@@ -243,13 +243,13 @@ import { flushHeld, later } from "../lib/send-outbox";
   const tagged = $derived(tag ? channelMatches(channels, tag.query) : []);
   // Which of two same-named channels was meant.
   const meantById = new Map<string, string>();
-  // `:sparkles`, `#channel` and `@seat` share one list over the field and one set of keys (COI-4102).
+  // `:sparkles`, `#channel` and `@seat` share one list over the field and one set of keys.
   const shortcode = $derived(mention || tag ? null : findEmoji(text, caret));
   const emojis = $derived(shortcode ? emojiMatches(shortcode.query) : []);
   const token = $derived(mention ?? tag ?? shortcode);
   const count = $derived(mention ? matches.length : tag ? tagged.length : emojis.length);
   const open = $derived(token !== null && count > 0 && dismissedAt !== token.start);
-  // Where a "!" draft runs, while it starts with one and no list is over the field (COI-3802).
+  // Where a "!" draft runs, while it starts with one and no list is over the field.
   const bang = $derived(startsWithBang(text) && !open ? seatHint(session.seat, session.identity) : "");
   const current = $derived(Math.min(active, Math.max(count - 1, 0)));
   // Every host's seats overflow the list, so it follows the arrow keys.
@@ -300,7 +300,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     if (ready.length) status = `Added ${what(ready)}. ${chips.length} waiting.`;
   }
 
-  // A pending image opens in the media viewer from this device's own file, and the chips stay as they are (COI-4009).
+  // A pending image opens in the media viewer from this device's own file, and the chips stay as they are.
   let previewing = $state<string | null>(null);
   const previewItems = $derived<MediaItem[]>(chips.flatMap((chip, index) => (chip.url ? [{ id: String(chip.id), session: session.id, name: `Image ${index + 1}`, mime: chip.file.type, kind: "image" as const, size: chip.file.size }] : [])));
   const pendingFiles: MediaChannel = {
@@ -322,7 +322,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     void tick().then(() => field?.focus());
   }
 
-  // The field is read only while images upload, so words pasted then wait and land after (COI-3461).
+  // The field is read only while images upload, so words pasted then wait and land after.
   let waiting = $state("");
   $effect(() => {
     if (uploading !== null || !waiting) return;
@@ -346,7 +346,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   }
 
   // A paste with nowhere to go, after a click on the transcript or a button moved focus, lands in
-  // the message box rather than being dropped (COI-3461). Dictation tools type by pasting.
+  // the message box rather than being dropped. Dictation tools type by pasting.
   async function strayPaste(event: ClipboardEvent): Promise<void> {
     if (!field || event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target : null;
@@ -417,14 +417,14 @@ import { flushHeld, later } from "../lib/send-outbox";
   // A program in bracketed-paste mode takes the text as one paste, then the
   // Enter a beat later so it submits instead of landing as a newline.
   // Images upload first, one after another, and only then does anything reach the seat: a failed upload sends nothing and keeps the draft.
-  // A press on a button takes focus from the field, the keyboard closes, the layout moves and the tap is lost (COI-3500).
+  // A press on a button takes focus from the field, the keyboard closes, the layout moves and the tap is lost.
   const keepFocus = (event: MouseEvent): void => event.preventDefault();
 
   async function send(): Promise<void> {
     const typed = text.trim();
     if (!typed && chips.length === 0) return;
     if (uploading || resizing) return;
-    // The recall copy of the images, which the upload waits on so a reload never loses it (COI-3832).
+    // The recall copy of the images, which the upload waits on so a reload never loses it.
     let kept: Promise<unknown> = Promise.resolve();
     // At the press and before any guard: whatever happens to the delivery, the words are kept.
     const files = pictures(chips.map((chip) => chip.file));
@@ -483,7 +483,7 @@ import { flushHeld, later } from "../lib/send-outbox";
       }
     }
     if (!typed && paths.length === 0) return;
-    // The seat reads which channel each `#name` is. History keeps what was typed (COI-4508).
+    // The seat reads which channel each `#name` is. History keeps what was typed.
     let said = withChannelRefs(typed, channels, meantById);
     const referred = about ? withPageRef(said, about.title) : null;
     if (referred !== null) {
@@ -491,7 +491,7 @@ import { flushHeld, later } from "../lib/send-outbox";
       forgetPageRef();
     }
     // Before the first byte leaves, so it shows in the transcript on the next frame.
-    // A host with `compose` types it itself, so one frame is the whole send (COI-4414).
+    // A host with `compose` types it itself, so one frame is the whole send.
     const sendId = connection.canCompose && connection.compose ? newSendId() : undefined;
     lastPending = said || paths.length > 0 ? pending?.note(target.id, said, paths.length, paths, sendId) : undefined;
     const outboxKey = cacheKey(hostId, target.id);

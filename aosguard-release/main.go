@@ -48,7 +48,7 @@ func main() {
 }
 
 // run returns the exit code rather than exiting, because os.Exit skips the deferred
-// removal and a failed command would leave its payload in temp (COI-4682).
+// removal and a failed command would leave its payload in temp.
 func run(args []string) int {
 	temporary, err := os.MkdirTemp("", "aosguard-")
 	if err != nil {

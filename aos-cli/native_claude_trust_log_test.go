@@ -61,7 +61,7 @@ func TestARecheckBeforeTheHandoffWritesAgainASeedErasedSinceStaging(t *testing.T
 	}
 }
 
-// COI-3343: one launch in six lost the seed to another claude's stale write, some of them
+// one launch in six lost the seed to another claude's stale write, some of them
 // after the hand-off. The guard keeps repairing for the whole window.
 func TestTheGuardRepairsASeedErasedAgainAndAgainAfterTheHandoff(t *testing.T) {
 	config := filepath.Join(t.TempDir(), ".claude.json")

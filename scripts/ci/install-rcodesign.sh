@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the pinned rcodesign on a hosted Linux runner, for the macOS signing
-# step of the aterm release (COI-50). See docs/aos-cli.md.
+# step of the aterm release. See docs/aos-cli.md.
 
 set -euo pipefail
 

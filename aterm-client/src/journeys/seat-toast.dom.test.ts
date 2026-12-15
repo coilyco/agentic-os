@@ -1,4 +1,4 @@
-// COI-3906: on a phone the toast floated 64px down, could not be swiped away, and was
+// on a phone the toast floated 64px down, could not be swiped away, and was
 // gone before Kai could tap Open. It now follows a swipe, and stays 8 seconds, longer
 // while held. Where it sits and the 44px targets are layout, so not here.
 import { afterEach, expect, it, vi } from "vitest";

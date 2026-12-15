@@ -1,6 +1,6 @@
 // Images in the composer: what is accepted, the words when one is not, and how a
 // path reaches the seat. `ImageChannel` in protocol.ts is the seam, and the daemon's
-// side is references/image-upload.md (COI-3239).
+// side is references/image-upload.md.
 import type { ImageChannel } from "./protocol";
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;

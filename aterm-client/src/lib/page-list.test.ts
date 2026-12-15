@@ -1,4 +1,4 @@
-// COI-4790: the one list of pages, and when a row is put away.
+// the one list of pages, and when a row is put away.
 import { describe, expect, it } from "vitest";
 import { agoText, listRows, whyHidden, type ListRow, type PageMemory } from "./page-list";
 import type { SeatArtifact } from "./protocol";

@@ -1,5 +1,5 @@
-// COI-3742: a running seat starts another like it: same role, same harness, no
-// conversation, and the app lands on the new seat as a launch does (COI-3480).
+// a running seat starts another like it: same role, same harness, no
+// conversation, and the app lands on the new seat as a launch does.
 // The 44px target is layout, so not here.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -38,7 +38,7 @@ it("holds Duplicate while the host is reconnecting", async () => {
   expect(duplicate.disabled).toBe(false);
   bed.mock.dials("refuse");
   bed.mock.dropClients();
-  // A drop shows nothing in the quiet window (COI-4029), so fake time passes it.
+  // A drop shows nothing in the quiet window, so fake time passes it.
   for (let left = 15_000; left > 0; left -= 1000) {
     await vi.advanceTimersByTimeAsync(1000);
     await pause(15);

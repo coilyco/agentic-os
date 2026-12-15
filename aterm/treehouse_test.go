@@ -199,7 +199,7 @@ func (a *fakeAccounts) handleRenew(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleName reads or sets the host name on a renewal's proof, and answers with a fresh
-// certificate carrying it, as accounts does (COI-3957).
+// certificate carrying it, as accounts does.
 func (a *fakeAccounts) handleName(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Cert, Proof string
@@ -1188,7 +1188,7 @@ func localWelcomeLine(t *testing.T, d *daemon, format string) map[string]any {
 }
 
 // A client merges its routes to one daemon by daemon_id, so a direct connection has to
-// name the same one a brokered channel does, which is the one accounts lists (COI-4802).
+// name the same one a brokered channel does, which is the one accounts lists.
 func TestEveryWelcomeNamesAnEnrolledDaemon(t *testing.T) {
 	r := newBrokeredRig(t)
 	if _, welcome := r.openLocked(t, "c1"); welcome.DaemonID != testDaemonID {

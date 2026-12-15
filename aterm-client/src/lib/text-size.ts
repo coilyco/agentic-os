@@ -1,4 +1,4 @@
-// The terminal's text size, remembered on this device (COI-3481). Not per seat.
+// The terminal's text size, remembered on this device. Not per seat.
 const KEY = "aterm.terminal-text-size.v1";
 
 export const TEXT_SIZES = [9, 10, 11, 12, 13, 14, 16, 18] as const;

@@ -1,5 +1,5 @@
-// COI-3518: a host with no seat open rests on the overview. The logo is its own screen.
-// COI-4717: coilyco's mark is on Settings only. COI-4133: a phone with one host
+// a host with no seat open rests on the overview. The logo is its own screen.
+// coilyco's mark is on Settings only. COI-4133: a phone with one host
 // repeats neither the host chip nor Roles and Settings. Font size, where a mark sits and
 // whether it decoded are the engine's, so not here.
 import { afterEach, expect, it, vi } from "vitest";

@@ -1,6 +1,6 @@
 import type { SeatTimer } from "./protocol";
 
-// The daemon's timers on a seat (COI-4886), as the client reads and words them.
+// The daemon's timers on a seat, as the client reads and words them.
 
 /** A timer with no id or a due time the clock cannot read is dropped, never guessed. */
 export function toTimers(views: { id?: unknown; due?: unknown; note?: unknown }[]): SeatTimer[] {

@@ -191,7 +191,7 @@ func boxTextHolds(box, text string, folded *regexp.Regexp) bool {
 }
 
 // labeledRule is claude's top rule with the session's name in it, which is mostly
-// name on a narrow screen (COI-4430).
+// name on a narrow screen.
 var labeledRule = regexp.MustCompile(`^─{2,} [^─]+ ─+$`)
 
 // isRule is a row drawn as a horizontal rule.

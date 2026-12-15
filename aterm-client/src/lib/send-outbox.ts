@@ -1,4 +1,4 @@
-// The steps of a send that fall due after its first frame (COI-4409). A phone freezes
+// The steps of a send that fall due after its first frame. A phone freezes
 // its timers in the background and its link dies under them, so a step waits for a link
 // that can type, never for a timer alone. A final Enter whose link died unconfirmed goes
 // again, since pasted words wait in the seat's box until something submits them.

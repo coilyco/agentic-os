@@ -1,4 +1,4 @@
-// COI-4800: no standing Reload on a page. A quiet chip shows once it is published over,
+// no standing Reload on a page. A quiet chip shows once it is published over,
 // and the app, which has no browser Reload, keeps one behind More.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";

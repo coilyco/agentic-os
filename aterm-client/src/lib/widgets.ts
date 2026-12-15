@@ -1,4 +1,4 @@
-// A seat's widget, `treehouse.widget.v1` (COI-4938): what the daemon sends, decoded,
+// A seat's widget, `treehouse.widget.v1`: what the daemon sends, decoded,
 // and what a tile draws from it. references/widgets.md holds the rules Android matches.
 
 export const WIDGET_FORMAT = "treehouse.widget.v1";

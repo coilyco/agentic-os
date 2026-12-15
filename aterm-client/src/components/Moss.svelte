@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { paintMoss, type MossPalette } from "../lib/moss";
 
-  // Moss over a whole strip, behind its controls (COI-4120). Hidden, still, no pointer.
+  // Moss over a whole strip, behind its controls. Hidden, still, no pointer.
   let { seed }: { seed: number } = $props();
   let box = $state<HTMLSpanElement>();
   let canvas = $state<HTMLCanvasElement>();

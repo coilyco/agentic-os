@@ -1,4 +1,4 @@
-// COI-5135: a Treehouse page address in a message draws a card from this device's own
+// a Treehouse page address in a message draws a card from this device's own
 // connection, in a seat's words as in yours, and a tap opens the page in place.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, SEATS, startBed, until, type Bed } from "./bed.ts";

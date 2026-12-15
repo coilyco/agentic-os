@@ -59,7 +59,7 @@ type nativeMCPServer struct {
 
 type nativeClaudePolicy struct {
 	// ToolTimeoutSec bounds one tool call. Unset, Claude gives an HTTP server
-	// 60s to start answering, which a slow tool never does (COI-1947).
+	// 60s to start answering, which a slow tool never does.
 	ToolTimeoutSec int `json:"toolTimeoutSec"`
 }
 

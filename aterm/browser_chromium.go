@@ -22,7 +22,7 @@ const browserEnv = "ATERM_BROWSER"
 const browserViewportEnv = "ATERM_BROWSER_VIEWPORT"
 
 // Portrait and phone-sized by default: a person watches from a phone, and a desktop
-// page scaled into a phone pane made every control tiny (COI-3450).
+// page scaled into a phone pane made every control tiny.
 const (
 	defaultViewportWidth  = 390
 	defaultViewportHeight = 844

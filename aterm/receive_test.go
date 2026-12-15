@@ -9,7 +9,7 @@ import (
 const receiveWait = 30 * time.Second
 
 // receive is a channel receive with a deadline, so one missed event fails its test
-// instead of hanging the whole suite until Go kills it (COI-4803).
+// instead of hanging the whole suite until Go kills it.
 func receive[T any](t testing.TB, events <-chan T, what string) T {
 	t.Helper()
 	select {

@@ -7,7 +7,7 @@
   import { agoText, listRows, whyHidden, type ListRow } from "../lib/page-list";
   import { tip } from "../lib/tip";
 
-  // Pages seats left for Kai (COI-3330), and every published one (COI-4790). Waiting ones come first.
+  // Pages seats left for Kai, and every published one. Waiting ones come first.
   let { headingId }: { headingId: string } = $props();
 
   const signedIn = $derived(app.accounts.status === "signed-in");

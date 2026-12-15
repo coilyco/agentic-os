@@ -158,7 +158,7 @@
         later: (run: () => void, ms: number, final?: boolean) => later(key, run, ms, () => connection.canType !== false, final),
       };
       const to = { id: target.id, seat: target.seat, paste: target.paste };
-      // Sent as the composer sends (COI-4415): one `compose` frame where the host takes it, and
+      // Sent as the composer sends: one `compose` frame where the host takes it, and
       // an entry in the seat's transcript that says what became of it.
       const hand = (words: string, paths: string[]) => {
         // The link may have gone while the files went up. Nothing has left yet.

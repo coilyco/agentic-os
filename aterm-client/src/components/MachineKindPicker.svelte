@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The host's kind (COI-3778): set on the attached host, shown on any other that named one.
+  // The host's kind: set on the attached host, shown on any other that named one.
   import { app, reconnecting, setMachineKind } from "../lib/app.svelte";
   import { MACHINE_KIND_LABEL, MACHINE_KIND_MEANING, MACHINE_KINDS, parseMachineKind, type MachineKind } from "../lib/machine-kind";
   import type { Host } from "../lib/protocol";

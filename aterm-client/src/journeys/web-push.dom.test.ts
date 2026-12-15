@@ -1,4 +1,4 @@
-// Journey: the Notify when closed switch (COI-2559), worst states first. Delivery to a
+// Journey: the Notify when closed switch, worst states first. Delivery to a
 // phone is COI-2568 and is not here.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
@@ -10,7 +10,7 @@ afterEach(() => bed.stop());
 
 const notify = () => screen.queryAllByRole("switch", { name: "Notify when closed" })[0] as HTMLInputElement | undefined;
 
-// Alerts live in Settings (COI-3521), one tap from the host page.
+// Alerts live in Settings, one tap from the host page.
 async function openAlerts(): Promise<void> {
   await bed.reload();
   fireEvent.click(await bed.host());

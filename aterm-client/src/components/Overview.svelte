@@ -27,23 +27,23 @@
   import SeatCard from "./SeatCard.svelte";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
 
-  // Where the app rests (COI-3518): every seat, sorted by what it wants of Kai. The host is a label.
+  // Where the app rests: every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
   const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
-  // Shared with keyboard paging, so the two orders never drift (COI-3946).
-  // A phone has no sidebar list beside this, so other machines' seats are listed here (COI-4933).
+  // Shared with keyboard paging, so the two orders never drift.
+  // A phone has no sidebar list beside this, so other machines' seats are listed here.
   const others = $derived(withoutHidden(otherSeats(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId), app.hiddenRoles).groups);
   const view = $derived(seatsOverview());
   const needs = $derived(view.needs);
   const split = $derived(view.split);
-  // A pinned row still says what its seat wants of Kai (COI-3908).
+  // A pinned row still says what its seat wants of Kai.
   const context = $derived(view.context);
   const groups = $derived(view.groups);
-  // The attached machine's other daemons list under this page's own name for it (COI-5053).
+  // The attached machine's other daemons list under this page's own name for it.
   const here = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.ids.includes(app.attachedHostId ?? "")));
   const beside = $derived(here ? others.filter((group) => group.machine === machineKey(here)) : []);
   const running = $derived(splitSessions(app.sessions).running.length);
-  // Machines are pinned open or folded away (COI-5139). One flat page while this is the only machine.
+  // Machines are pinned open or folded away. One flat page while this is the only machine.
   const answering = (row: MachineRow): boolean => daemonsOf(row).some((daemon) => [daemon.host, ...daemon.also].some((each) => each.kind === "daemon" && each.status.kind === "online"));
   const sections = $derived(machineSections(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId, machinePins.list, answering));
   const multi = $derived(hasOtherMachines(sections));

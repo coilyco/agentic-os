@@ -1,4 +1,4 @@
-// A page a seat shows: found in its transcript, named in the reply (COI-4957).
+// A page a seat shows: found in its transcript, named in the reply.
 import type { ToolStep } from "./transcript";
 
 export interface PageShown {

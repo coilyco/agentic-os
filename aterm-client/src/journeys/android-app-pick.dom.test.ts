@@ -1,4 +1,4 @@
-// COI-3739: the app's picker has no type filter, so Android opens its file browser and
+// the app's picker has no type filter, so Android opens its file browser and
 // not the Photo Picker. The app is faked at `window.__TAURI__`.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";

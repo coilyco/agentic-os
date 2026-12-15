@@ -1,4 +1,4 @@
-// COI-3334: one tap on a choice-card option selects it. Kai needed two on her Pixel,
+// one tap on a choice-card option selects it. Kai needed two on her Pixel,
 // which emulation never reproduced. jsdom has no touch, so this guards what a press does.
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -46,7 +46,7 @@ it("one press on a native question's option answers it", async () => {
   expect(dialog.answers).toEqual(["Teal"]);
 });
 
-// COI-3500: a press takes focus, the keyboard closes and the layout moves under the tap.
+// a press takes focus, the keyboard closes and the layout moves under the tap.
 // The card holds the composer's focus by cancelling the press's mousedown.
 it("a press on an option leaves focus in the composer, so the keyboard stays", async () => {
   await seat("phone");

@@ -502,14 +502,14 @@ type treehouseOptions struct {
 	ProvisionSecretFile, Name, Substrate string
 	// ConfigDir holds the configuration snapshot, empty for the default place.
 	ConfigDir string
-	// RemoteSeats are the seats a remote MCP client may drive, none by default (COI-3455).
+	// RemoteSeats are the seats a remote MCP client may drive, none by default.
 	RemoteSeats []string
 }
 
 func (o treehouseOptions) on() bool { return o.Broker != "" || o.Accounts != "" || o.Dir != "" }
 
 // daemonID is the Treehouse identity accounts lists, empty with no broker path. Every
-// welcome carries it, so a client can tell that two routes reach one daemon (COI-4802).
+// welcome carries it, so a client can tell that two routes reach one daemon.
 func (d *daemon) daemonID() string {
 	if link := d.treehouse.Load(); link != nil {
 		return link.identity.ID

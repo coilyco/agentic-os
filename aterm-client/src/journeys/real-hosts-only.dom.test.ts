@@ -1,4 +1,4 @@
-// COI-3743: a fresh client lists only real hosts. The shipped build has no Demo host, no
+// a fresh client lists only real hosts. The shipped build has no Demo host, no
 // "Try the demo", and no dev Mock host, and the test bed's daemon is the one row.
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, startBed, type Bed } from "./bed.ts";

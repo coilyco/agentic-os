@@ -62,7 +62,7 @@ func (c *profileClaims) release(dir, session string) {
 // The files are Kai's per-host input, so they are read here and never embedded.
 
 // playwrightConfigNames is newest first. The second is the pre-COI-4073 name,
-// read until every host's agentic-os-kai checkout has the rename (COI-4075).
+// read until every host's agentic-os-kai checkout has the rename.
 var playwrightConfigNames = []string{"playwright_%s.json", "local_coilyco_playwright_%s.json"}
 
 func playwrightConfigDir() string {

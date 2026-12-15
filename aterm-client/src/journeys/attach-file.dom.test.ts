@@ -1,4 +1,4 @@
-// COI-4928: the composer takes any file, by its button and by a drop, sends it in pieces,
+// the composer takes any file, by its button and by a drop, sends it in pieces,
 // and says what became of it.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, pressSend, screen, SEATS, sentTo, startBed, until, type Bed } from "./bed.ts";

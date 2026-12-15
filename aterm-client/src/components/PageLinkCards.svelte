@@ -4,7 +4,7 @@
   import { pageAddresses } from "../lib/link-preview";
   import { pageCardFacts } from "../lib/page-card";
 
-  // A Treehouse page named in a message, drawn from this device's own connection (COI-5135).
+  // A Treehouse page named in a message, drawn from this device's own connection.
   // Anyone may write the address, because nothing here leaves the device.
   let { source }: { source: string } = $props();
 

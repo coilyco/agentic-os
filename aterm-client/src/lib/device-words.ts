@@ -1,5 +1,5 @@
-// The words for the device the app runs on, so the Mac app never says "phone" (COI-4111).
-// A Mac browser reads `approving` and `verifies` too (COI-4192).
+// The words for the device the app runs on, so the Mac app never says "phone".
+// A Mac browser reads `approving` and `verifies` too.
 
 export interface DeviceWords {
   device: "phone" | "Mac";
@@ -45,7 +45,7 @@ export const MAC: DeviceWords = {
   asks: "Your Mac asks for Touch ID or its login password. Right after an app update it asks for the password.",
   unlockWith: "Touch ID or your login password",
   lockout: "Too many tries. Wait a moment, or unlock the Mac with its login password, then try again.",
-  // The Mac's key is software, so none of these is a fingerprint (COI-4187).
+  // The Mac's key is software, so none of these is a fingerprint.
   noneEnrolled: "This Mac has no login password, so it cannot ask for one. Set a login password in System Settings, then come back.",
   unsupported: "This Mac cannot ask for Touch ID or a login password, so it can watch but not type. The Treehouse app on an Android device can type.",
   invalidated: "This Mac's key is gone from its keychain, so it stopped working. Set it up again with a new code.",

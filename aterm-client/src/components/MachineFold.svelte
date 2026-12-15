@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
 
-  // One machine on the overview (COI-5139): pinned is open, any other is a fold.
+  // One machine on the overview: pinned is open, any other is a fold.
   // The fold says its seat count and waiting seats, so shutting it hides none.
   let { id, label, detail, waiting = 0, pinned, locked, open, ontoggle, onpin, children }: {
     id: string;

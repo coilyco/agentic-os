@@ -17,7 +17,7 @@ import (
 )
 
 // imageThumbFeature is how a client knows the daemon answers `image_thumb`: an image
-// Kai sent, read back by its upload path so another device can show it (COI-3800).
+// Kai sent, read back by its upload path so another device can show it.
 const imageThumbFeature = "image-thumb"
 
 const (

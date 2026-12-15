@@ -1,4 +1,4 @@
-// What a seat card says under its name (COI-5075): one summary, never a row of labels.
+// What a seat card says under its name: one summary, never a row of labels.
 
 export interface Summary {
   text: string;

@@ -76,7 +76,7 @@ def test_missing_pre_push_ids_is_empty_once_declared(tmp_path, monkeypatch) -> N
     assert hook_catalog.missing_pre_push_ids(path) == []
 
 
-# A rebase can land a red main past a commit-only stage (COI-1052), so the
+# A rebase can land a red main past a commit-only stage, so the
 # shipped catalog must declare pre-push on every cheap whole-repo validator.
 def test_shipped_catalog_declares_pre_push_for_the_cheap_validators() -> None:
     assert hook_catalog.missing_pre_push_ids() == []

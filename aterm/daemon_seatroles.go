@@ -7,7 +7,7 @@ import (
 )
 
 // seatRolesEnv names the only roles a host runs seats of, comma-separated. It is
-// operator-local like the seat limit, and unset means any role (COI-4764).
+// operator-local like the seat limit, and unset means any role.
 const seatRolesEnv = "ATERM_SEAT_ROLES"
 
 // parseSeatRoles refuses a misspelled entry at startup, where it would otherwise block a

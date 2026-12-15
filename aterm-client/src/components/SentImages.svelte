@@ -9,7 +9,7 @@
   import Vine from "./Vine.svelte";
 
   // The attachments of one sent message. A picture shows from this device's copy at once, else the
-  // host's thumbnail (COI-3800). Any other file shows its name, since the host serves only pictures back.
+  // host's thumbnail. Any other file shows its name, since the host serves only pictures back.
   let { paths, sessionId, channel }: { paths: string[]; sessionId: string; channel: ImageChannel | undefined } = $props();
 
   type Shown = { url?: string; error?: string };

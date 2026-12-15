@@ -4,7 +4,7 @@
   import type { Session } from "../lib/protocol";
   import { tip } from "../lib/tip";
 
-  // Duplicate starts another seat with this one's role and harness, on the same host (COI-3742).
+  // Duplicate starts another seat with this one's role and harness, on the same host.
   // It copies no conversation, and the app moves to the new seat as any launch does.
   // The label carries no name, so a row's name stays one button to find (as PinSeat does).
   let { session }: { session: Session } = $props();

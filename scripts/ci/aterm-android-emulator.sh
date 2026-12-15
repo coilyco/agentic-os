@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The emulator job's steps (COI-3485), one verb per workflow step. What each does and
+# The emulator job's steps, one verb per workflow step. What each does and
 # what it cannot prove: tooling-aterm-client references/android.md.
 
 set -euo pipefail
@@ -54,7 +54,7 @@ avd() {
   yes | sdkmanager --licenses >/dev/null || true
   sdkmanager "emulator" "$IMAGE"
   echo no | avdmanager create avd --force --name "$AVD" --package "$IMAGE" --device pixel_6
-  # The 2 GB default let lmkd kill system apps (COI-3591).
+  # The 2 GB default let lmkd kill system apps.
   local config="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$AVD.avd/config.ini"
   sed -i '/^hw.ramSize/d' "$config"
   echo "hw.ramSize=4096" >>"$config"
@@ -85,7 +85,7 @@ boot() {
   echo "emulator booted after ~${waited}s: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 }
 
-# daemon: a real aterm daemon on 7420 with the tailnet off, the COI-3494 relay on 7419
+# daemon: a real aterm daemon on 7420 with the tailnet off, the relay on 7419
 # (the app's origin is refused by the loopback listener), and the stub seat.
 daemon() {
   mkdir -p "$out" "$state"

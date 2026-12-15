@@ -1,4 +1,4 @@
-// What a person sent to a seat, kept on the device and walked with arrows (COI-3691).
+// What a person sent to a seat, kept on the device and walked with arrows.
 // Recorded at the press, before delivery, so a send a dialog swallowed is still here.
 const KEY = "aterm.send-history.v1";
 

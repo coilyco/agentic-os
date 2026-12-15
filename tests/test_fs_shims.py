@@ -163,7 +163,7 @@ def test_rm_still_runs_when_the_caller_passes_no_path(world, tmp_path: Path) -> 
     assert result.returncode == 0 and not victim.exists(), result.stderr
 
 
-# macOS mktemp ignores TMPDIR for the bare and -t forms (COI-3177), so the stub
+# macOS mktemp ignores TMPDIR for the bare and -t forms, so the stub
 # exists there only. GNU mktemp honours TMPDIR and gets no stub.
 darwin_only = pytest.mark.skipif(sys.platform != "darwin", reason="the mktemp stub is macOS only")
 

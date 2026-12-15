@@ -82,7 +82,7 @@ DOC_REF_RE = re.compile(
 )
 
 # A line number moves as the repo does, so citing a file of this repo by line
-# names the commit it was read at (COI-1545). `repo:path` cites another repo.
+# names the commit it was read at. `repo:path` cites another repo.
 CITED_EXTS = "|".join(
     sorted(ext[1:] for ext in {*LINE_COMMENT_PREFIXES, *BLOCK_COMMENT_EXTS, ".md", ".svelte"})
 )

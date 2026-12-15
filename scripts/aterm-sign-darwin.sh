@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wrap the darwin treehouse binary in a signed app bundle and archive it (COI-50).
+# Wrap the darwin treehouse binary in a signed app bundle and archive it.
 # Usage: aterm-sign-darwin.sh <treehouse-darwin-arm64> <out.app.tar.gz>
 #
 # A bundle is keyed by identifier and a certificate signature pins no build hash,

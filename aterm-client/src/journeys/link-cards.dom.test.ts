@@ -1,4 +1,4 @@
-// COI-4509: a ref in a message gets a row from the user's connector, over the daemon's
+// a ref in a message gets a row from the user's connector, over the daemon's
 // `link_resolve` frame (references/link-resolve.md).
 import { afterEach, expect, it, vi } from "vitest";
 import type { MockLinks } from "../testing/mock-daemon.ts";

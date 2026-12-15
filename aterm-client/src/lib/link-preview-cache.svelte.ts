@@ -1,4 +1,4 @@
-// One connection's previews, shared by messages that name the same address (COI-4809).
+// One connection's previews, shared by messages that name the same address.
 import type { LinkPreview, PreviewChannel } from "./link-preview";
 
 /** The daemon reuses an answer this long, so asking sooner learns nothing. */

@@ -1,4 +1,4 @@
-// What the reader shows of a seat's page (COI-3330): its rows, and the sandbox its source
+// What the reader shows of a seat's page: its rows, and the sandbox its source
 // is drawn in. The source is the seat's own file, so it runs with no origin of its own.
 import { viewDocument } from "./view-document";
 import { isArtifactUrl } from "./open-external";

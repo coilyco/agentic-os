@@ -4,7 +4,7 @@ Thirteen hooks kept a private SKIP_DIR_NAMES and rglob, and the copies had
 drifted into five different sets (agentic-os#1062). The gate is two questions
 rather than one: SKIP_DIR_NAMES covers caches and vendored trees git may carry,
 is_build_output covers what git does not carry at all, and neither subsumes the
-other. See docs/build-output-is-not-content.md.
+other.
 """
 
 from __future__ import annotations

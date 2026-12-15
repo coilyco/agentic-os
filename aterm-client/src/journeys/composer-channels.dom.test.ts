@@ -1,4 +1,4 @@
-// `#` offers Discord channels, and the seat is told which each name is (COI-4508).
+// `#` offers Discord channels, and the seat is told which each name is.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, screen, sentTo, startBed, typeInto, until, within, SEATS, type Bed } from "./bed.ts";
 

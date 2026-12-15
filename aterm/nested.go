@@ -63,7 +63,7 @@ func refuseNestedLaunch() error {
 }
 
 // checkDefaultWorkingDirectory fails a launch whose fallback root does not exist,
-// naming the variables that should have settled it (COI-2668).
+// naming the variables that should have settled it.
 func checkDefaultWorkingDirectory() error {
 	dir := defaultWorkingDirectory()
 	if info, err := os.Stat(dir); err == nil && info.IsDir() {

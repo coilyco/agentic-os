@@ -1,4 +1,4 @@
-// Paging through seats from the keyboard (COI-3946), in the Seats view's order.
+// Paging through seats from the keyboard, in the Seats view's order.
 // Plain Shift+Tab stays the browser's reverse focus and Claude Code's mode cycle.
 
 export type Step = 1 | -1;

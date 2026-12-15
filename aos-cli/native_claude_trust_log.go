@@ -32,7 +32,7 @@ func openNativeLog(path string) (*os.File, error) {
 }
 
 // logNativeClaudeTrust appends what was seeded and whether it held to claude-trust.log,
-// so a dialog that still shows has a record to read (COI-3343).
+// so a dialog that still shows has a record to read.
 func logNativeClaudeTrust(runtime nativeRuntime, stage string, plan nativeTrustPlan, result nativeSeedResult, err error) {
 	file, openErr := openNativeLog(nativeStatePath(runtime, "claude-trust.log"))
 	if openErr != nil {

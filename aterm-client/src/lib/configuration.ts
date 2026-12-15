@@ -1,5 +1,5 @@
 // What the Configuration Roles tab shows, from the roster the host already sends
-// (COI-3348). Read only: nothing here writes to the host.
+// . Read only: nothing here writes to the host.
 import type { Role, Seat } from "./roster";
 
 export interface RoleRow {

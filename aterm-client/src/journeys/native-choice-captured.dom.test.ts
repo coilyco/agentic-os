@@ -42,14 +42,14 @@ it("shows Submit answers on the review screen, which has no footer", async () =>
   await button(/Submit answers/, "Submit answers");
 });
 
-// COI-4044: a question with previews draws a box beside its options, on the same rows.
+// a question with previews draws a box beside its options, on the same rows.
 it("makes a card of a question with previews, focus on Chat about this", async () => {
   await show("80-preview-chat-row", "2.1.332");
   await heading(/blip is in flight/);
   await button(/^Hold, then send \(Recommended\)$/, "the recommended option");
 });
 
-// COI-4419: 2.1.341 prints its footer in lowercase, and it has to stay a card.
+// 2.1.341 prints its footer in lowercase, and it has to stay a card.
 it.each([
   ["80-single", "2.1.340", /Which store/],
   ["80-single", "2.1.341", /Which store/],

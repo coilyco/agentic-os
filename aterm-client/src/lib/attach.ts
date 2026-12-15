@@ -1,6 +1,6 @@
 // The one upload path for a message's attachments, shared by the composer and the share
 // sheet. A picture goes as `image_upload` so a harness can attach it, and everything else
-// goes in pieces as `file_upload`. Design: references/attachments.md (COI-4928).
+// goes in pieces as `file_upload`. Design: references/attachments.md.
 import { fitImage, formatSize, IMAGE_TYPES, MAX_IMAGES } from "./images";
 import type { FileChannel, ImageChannel } from "./protocol";
 

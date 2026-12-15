@@ -1,4 +1,4 @@
-// COI-3681: while the open seat works, the composer shows the sidebar's spinner, from the
+// while the open seat works, the composer shows the sidebar's spinner, from the
 // same state value and stays typable. One burst drives both, and quiet clears both.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, pause, SEATS, startBed, typeInto, until, type Bed } from "./bed.ts";

@@ -1,5 +1,5 @@
 // A seat's last transcript page outlives a closed app, so reopening it paints at once
-// and catches up (COI-3534). Per device, by host and session, for a day. It keeps what
+// and catches up. Per device, by host and session, for a day. It keeps what
 // was said and a line per tool, never a tool's output.
 import type { TranscriptItem } from "./transcript";
 

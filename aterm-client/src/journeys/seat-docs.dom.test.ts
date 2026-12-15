@@ -1,4 +1,4 @@
-// COI-4979: Kai opens a seat's AGENTS.md from her phone or Mac and sees which host,
+// Kai opens a seat's AGENTS.md from her phone or Mac and sees which host,
 // repo and file it is. Read at each ask, so an edit shows on the next one.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, openSideTab, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";

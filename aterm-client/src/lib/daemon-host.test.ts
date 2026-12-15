@@ -911,7 +911,7 @@ describe("typed input that goes nowhere", () => {
     host.close();
   });
 
-  // COI-3987: a send into a link that died silently looked sent and could vanish.
+  // a send into a link that died silently looked sent and could vanish.
   describe("a send the host never confirmed", () => {
     const unconfirmed = (events: HostEvent[]) => events.filter((event) => event.type === "input_unconfirmed");
     const lists = (socket: StubSocket) => socket.sent.map((line) => JSON.parse(line)).filter((frame) => frame.type === "list");
@@ -1424,7 +1424,7 @@ describe("the image channel", () => {
     host.close();
   });
 
-  // COI-3800: a sent image read back by its path, for a device that did not send it.
+  // a sent image read back by its path, for a device that did not send it.
   it("reads a sent image back only with image-thumb, typed from its bytes, and names a refusal", async () => {
     const { host, socket } = connect();
     socket.receive({ type: "welcome", format: "aterm.daemon.v1", features: ["image-upload"] });
@@ -1606,7 +1606,7 @@ describe("the feedback channel", () => {
   });
 });
 
-// COI-3305: the daemon holds an unlock per connection, so a locked phone redials locked.
+// the daemon holds an unlock per connection, so a locked phone redials locked.
 // A held proof asks the daemon to restore it before a button shows.
 describe("resuming an unlock after a redial", () => {
   const LOCKED = { allowed: false, reason: "passkey_required", device_key: "enrolled" };
@@ -1660,7 +1660,7 @@ describe("resuming an unlock after a redial", () => {
     expect(resumes(next)[0]).toMatchObject({ resume: "T1" });
     next.receive({ type: "resumed", id: resumes(next)[0]!.id, resume: "T2", expires_in: 600 });
     await Promise.resolve();
-    // Still resuming until typing is back, so no Unlock shows in between (COI-4029).
+    // Still resuming until typing is back, so no Unlock shows in between.
     expect(states(events)).toEqual(["resuming"]);
     next.receive({ type: "typing", typing: OPEN });
     expect(states(events)).toEqual(["resuming", null]);
@@ -1839,7 +1839,7 @@ describe("a seat's transcript", () => {
     host.close();
   });
 
-  // COI-3988: a read asked between the loss and the welcome never settled, so the
+  // a read asked between the loss and the welcome never settled, so the
   // view's poll waited on it forever and showed a stale page until a reload.
   it("fails a read asked while the link is down, and reads again once it is back", async () => {
     vi.useFakeTimers();

@@ -1,4 +1,4 @@
-// COI-3760: a durable host's page opens live and answers through window.treehouse.
+// a durable host's page opens live and answers through window.treehouse.
 // What runs inside the sandboxed frame (the bridge, what the page sends and the policy
 // blocking a request) needs a real engine, so only the frame's attributes and policy, and
 // what the reader says around it, are checked here.
@@ -39,7 +39,7 @@ it("a hosted page opens live, with the bridge, in a script-only sandbox, and no 
 
 it("an offline machine says so in the reader", async () => {
   const open = await openHosted();
-  // It stays down, so the redial outlasts the quiet window (COI-4029).
+  // It stays down, so the redial outlasts the quiet window.
   bed.mock.dials("refuse");
   bed.mock.dropClients();
   await until(() => open.textContent?.includes("The machine that keeps this page is offline"), "the offline note", 20_000);
@@ -53,7 +53,7 @@ it("an unlock that lapses says answers are not saved, and the reader offers Unlo
   expect(bed.mock.storeOf(ID)).toEqual({});
 });
 
-// COI-4786: a page with no form of its own still takes free text.
+// a page with no form of its own still takes free text.
 const BARE = "<!doctype html><p>Nothing to fill in.</p>";
 
 async function openBare() {

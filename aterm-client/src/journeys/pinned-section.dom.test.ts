@@ -1,4 +1,4 @@
-// COI-3908: the Seats view gives pinned seats their own section above Needs you. A pinned
+// the Seats view gives pinned seats their own section above Needs you. A pinned
 // seat shows there once, whatever its state, and its card still says what it wants.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";

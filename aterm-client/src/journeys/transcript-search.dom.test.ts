@@ -1,4 +1,4 @@
-// COI-3797: search a seat's whole transcript, at every size, and jump to a match the
+// search a seat's whole transcript, at every size, and jump to a match the
 // client had not loaded. That a match is in view, and the field's place over the count,
 // are scroll and layout, so a match is checked as a row held in the feed.
 import { afterEach, expect, it } from "vitest";

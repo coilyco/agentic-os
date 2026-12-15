@@ -1,4 +1,4 @@
-// COI-3320 item 1: on a phone the card can fold to a bar. The share of the screen it
+// on a phone the card can fold to a bar. The share of the screen it
 // leaves, the hint's fit and the card's width are layout, which jsdom does not draw.
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";

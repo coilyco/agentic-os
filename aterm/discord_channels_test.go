@@ -122,7 +122,7 @@ func TestOnlyTheServersTheUserNamesAreListed(t *testing.T) {
 	}
 }
 
-// A value that is no server id once matched nothing and served an empty list (COI-4829).
+// A value that is no server id once matched nothing and served an empty list.
 func TestAServerThatIsNotADiscordIDTurnsTheFeatureOff(t *testing.T) {
 	path := discordConfigFile(t, map[string]any{"url": "https://mcp.example.test/mcp", "servers": []string{"AQICAHnotAnId+/=="}})
 	source, err := loadDiscord(path, t.Logf)

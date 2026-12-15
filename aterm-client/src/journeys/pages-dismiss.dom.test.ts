@@ -1,5 +1,5 @@
-// COI-4790: a page can be dismissed, an ended seat's page leaves by itself, and published
-// pages share the list. A daemon that holds dismissals shares them (COI-4804).
+// a page can be dismissed, an ended seat's page leaves by itself, and published
+// pages share the list. A daemon that holds dismissals shares them.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

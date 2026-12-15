@@ -96,9 +96,9 @@
   // Measured in pixels, not columns: a smaller size adds columns and must not take its own button away.
   let narrow = $state(false);
   const NARROW_PX = 360;
-  // Long lines fold to the screen's width in this client alone. The daemon is told nothing, so no other view of the seat moves (COI-3544).
+  // Long lines fold to the screen's width in this client alone. The daemon is told nothing, so no other view of the seat moves.
   let wrapping = $state(false);
-  // What a person chose with the button, or nothing. Without a choice the device default wraps a seat once it overflows (COI-3612).
+  // What a person chose with the button, or nothing. Without a choice the device default wraps a seat once it overflows.
   let wrapPick = $state<boolean | undefined>(undefined);
   // Offered where dragging sideways is the tedious part: a touch screen or a narrow window, and only while the
   // PTY is wider than the box or the switch is on. A desktop pane scrolls its long lines.
@@ -106,7 +106,7 @@
   let overflows = $state(false);
   const canWrap = $derived((handheld && overflows) || wrapping);
   const showSize = $derived(narrow || sizing || textSize !== DEFAULT_TEXT_SIZE);
-  // A card overlays the terminal, and on a short screen it reaches the top where these controls sit, over its Hide question (COI-3574).
+  // A card overlays the terminal, and on a short screen it reaches the top where these controls sit, over its Hide question.
   // A new size also resizes the PTY, which makes the harness redraw the menu the card was read from, so they wait for the card.
   $effect(() => {
     if (covered) sizing = false;
@@ -257,7 +257,7 @@
 
   // Whether text lies past either side, for the cue a phone's hidden scroll bar cannot give.
   let past = $state({ left: false, right: false });
-  // The PTY is smaller than this box, as when another client's box holds it (COI-4197).
+  // The PTY is smaller than this box, as when another client's box holds it.
   let boxed = $state(false);
   // Where the visible part sits along the full width, in percent, for the thin position bar.
   let thumb = $state({ x: 0, w: 100 });
@@ -364,7 +364,7 @@
     terminal.open(host);
     // Above the end when xterm's own view or the pan box is scrolled away from the newest row.
     const above = () => linesAbove(terminal.buffer.active) + (panning && !atBottom() ? 1 : 0);
-    // One layout read per frame: a replay scrolls xterm thousands of times (COI-3422).
+    // One layout read per frame: a replay scrolls xterm thousands of times.
     let tracking = 0;
     trackView = () => {
       if (tracking) return;
@@ -392,7 +392,7 @@
     });
     const drawn = host.querySelector(".xterm-screen");
     if (drawn) grown.observe(drawn);
-    // A finger's vertical drag scrolls the history: xterm reads wheels and keys, not touch (COI-3253).
+    // A finger's vertical drag scrolls the history: xterm reads wheels and keys, not touch.
     const rowPx = () => (host.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0) / Math.max(terminal.rows, 1);
     let fingerY = 0;
     let carry = 0;
@@ -478,7 +478,7 @@
     let hidden = 0;
     // Blank rows under a floating box hide with it, but only its height is asked of the PTY.
     let boxRows = 0;
-    // Rows asked beyond the box while a dialog is taller than the screen (COI-3447).
+    // Rows asked beyond the box while a dialog is taller than the screen.
     // A frame can land after the terminal is gone, when its pane closes.
     let gone = false;
     let tall = 0;
@@ -568,7 +568,7 @@
       const found = harnessBox(rows);
       const now = performance.now();
       if (found) boxSeenAt = now;
-      // A frame the harness is still drawing is not the box leaving. A menu is, and lets go at once (COI-3576).
+      // A frame the harness is still drawing is not the box leaving. A menu is, and lets go at once.
       else if (hidden > 0 && now - boxSeenAt < BOX_GRACE_MS && detectChoice(rows) === null) {
         settle = setTimeout(checkHarness, BOX_GRACE_MS - (now - boxSeenAt) + HIDE_SETTLE_MS);
         return;

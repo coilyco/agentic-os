@@ -1,4 +1,4 @@
-// COI-3458: files a seat shares open in a viewer over the seat, as a sequence, with a
+// files a seat shares open in a viewer over the seat, as a sequence, with a
 // fallback for what the client cannot show. The host's `media` frames are scripted here.
 // Decoded size, where things sit, 44px targets and a real video's metadata are the
 // engine's, and so are not here. Chunked reads are checked through the Download button.
@@ -245,7 +245,7 @@ it("opens a tapped file full screen on a phone while a question holds the sheet 
   await until(() => inViewer().queryByRole("img", { name: "frame1.png" }), "the picture in the viewer");
 });
 
-// COI-4718: every preview has a way out, and Escape closes it, not the seat.
+// every preview has a way out, and Escape closes it, not the seat.
 it.each(["desktop", "phone"] as const)("closes the preview a tap opened, by its Close button and by Escape, on a %s", async (device) => {
   await start(device);
   bed.mock.shareMedia(imp, frame(1));

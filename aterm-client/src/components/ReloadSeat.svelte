@@ -4,7 +4,7 @@
   import { app, reloadable, reloadSeatNow } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
 
-  // Reload connectors for an idle seat (COI-3787). One tap asks, a second restarts it on its own conversation.
+  // Reload connectors for an idle seat. One tap asks, a second restarts it on its own conversation.
   let { session }: { session: Session } = $props();
   let asking = $state(false);
   const offered = $derived(reloadable(session));

@@ -16,7 +16,7 @@ export function keepsRows(asked: Box, reported: Box | undefined, covered: boolea
   return covered && reported !== undefined && asked.cols === reported.cols && asked.rows < reported.rows;
 }
 
-// Rows asked beyond the box while a dialog is clipped (COI-3447). See sizing.md.
+// Rows asked beyond the box while a dialog is clipped. See sizing.md.
 export const TALL_STEP = 24;
 export const TALL_MAX = 96;
 export const TALL_RELEASE_MS = 1500;

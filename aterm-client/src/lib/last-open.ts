@@ -1,4 +1,4 @@
-// The host this device last had open, so a reload returns to it. No seat (COI-3518).
+// The host this device last had open, so a reload returns to it. No seat.
 const KEY = "aterm.last-open.v1";
 
 export interface LastOpen {

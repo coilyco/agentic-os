@@ -1,4 +1,4 @@
-// Files a seat shares with the client (COI-3458): images, video, and anything else.
+// Files a seat shares with the client: images, video, and anything else.
 // The daemon owns the frames. The client shows them and never decides what a file is.
 import { formatSize } from "./images";
 

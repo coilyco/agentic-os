@@ -1,4 +1,4 @@
-// COI-4921: every transcript entry says when, a tap or key swaps all to clock times, and
+// every transcript entry says when, a tap or key swaps all to clock times, and
 // a late arrival is marked. That it fits a phone's width is layout, not drawn in jsdom.
 import { afterEach, expect, it, vi } from "vitest";
 import { SEATS, startBed, until, type Bed } from "./bed.ts";
@@ -32,7 +32,7 @@ it.each(["desktop", "phone"] as const)("on a %s: each entry says when, and a lat
   expect(buttons()[0]!.title, "a hover gives the whole time").toMatch(/2\d{3}/);
 
   const late = feed.querySelectorAll(".late");
-  // A composer send and a peer message are marked alike (COI-4922).
+  // A composer send and a peer message are marked alike.
   expect([...late].map((each) => each.textContent), "only the daemon's late ones are marked").toEqual(["Delivered 1h late", "Delivered 4h late"]);
 
   vi.advanceTimersByTime(60_000);

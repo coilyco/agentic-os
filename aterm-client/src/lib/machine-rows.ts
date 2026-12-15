@@ -1,7 +1,7 @@
-// One Hosts row per daemon, however many routes reach it (COI-4788). Only the daemon's
+// One Hosts row per daemon, however many routes reach it. Only the daemon's
 // own id joins two routes. A route that never gave one, because it does not answer, folds
-// into the one machine of its short name as `stale` (COI-4933). Daemons whose welcomes
-// name one machine then share its row, each still opened on its own (COI-5053).
+// into the one machine of its short name as `stale`. Daemons whose welcomes
+// name one machine then share its row, each still opened on its own.
 import type { Host } from "./protocol";
 
 /** One daemon's routes: the one that is opened, and the ones folded away. */

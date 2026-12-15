@@ -1,4 +1,4 @@
-// COI-4938: the pinned tiles, mounted alone on fixture frames until a daemon sends them.
+// the pinned tiles, mounted alone on fixture frames until a daemon sends them.
 import { flushSync, mount, tick, unmount } from "svelte";
 import { screen, within } from "@testing-library/dom";
 import { afterEach, expect, it, vi } from "vitest";

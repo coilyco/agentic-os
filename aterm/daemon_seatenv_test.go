@@ -26,7 +26,7 @@ func TestSeatEnvFillsOnlyWhatTheLauncherLacks(t *testing.T) {
 }
 
 // A seat carries the sessions dir it started with, so a seat it opens would keep it after
-// the host's setting changed, and so on down the chain (COI-4823).
+// the host's setting changed, and so on down the chain.
 func TestTheDaemonsSessionsDirReplacesTheLaunchers(t *testing.T) {
 	const stale, host = nativeSessionsDirEnv + "=/tmp/aos/native", nativeSessionsDirEnv + "=/disk/aos-native"
 	for name, tc := range map[string]struct {

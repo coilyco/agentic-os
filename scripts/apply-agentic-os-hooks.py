@@ -84,7 +84,7 @@ GITATTRIBUTES_RULES = [
 ]
 
 # Hook source. GitHub, because Forgejo is deleted and a hosted runner could never clone
-# it (COI-2943). A rev must be a tag on GitHub.
+# it. A rev must be a tag on GitHub.
 AGENTIC_OS_REPO_URL = "https://github.com/coilyco/agentic-os"
 
 # Upstream check-merge-conflict, displaced from the agentic-os catalog
@@ -116,7 +116,7 @@ GITHUB_WORKFLOW_FILES = r"^\.github/workflows/.*\.(ya?ml)$"
 ACTIONLINT_CONFIG_REL = ".github/actionlint.yaml"
 
 # No longer emitted. Still stripped so a consumer's old pin on the deleted Forgejo host
-# goes away on the next apply (COI-3127).
+# goes away on the next apply.
 RETIRED_REPO_URLS = ["https://code.forgejo.org/forgejo/runner"]
 
 SHELLCHECK_REPO_URL = "https://github.com/shellcheck-py/shellcheck-py"

@@ -1,88 +1,57 @@
 roles {
     role eng-platform {
-        composed-skill writing-system-improvement-vocab
-        composed-skill design-system
         composed-skill "coding-*"
     }
 
     role eng-junior {
-        composed-skill writing-system-improvement-vocab
-        composed-skill design-system
         composed-skill "coding-*"
     }
 
     role sysadmin-senior {
-        composed-skill writing-system-improvement-vocab
-        composed-skill "tooling-sysadmin-*"
         composed-skill "coding-*"
     }
 
     role sysadmin-junior {
-        composed-skill writing-system-improvement-vocab
-        composed-skill "tooling-sysadmin-*"
         composed-skill "coding-*"
     }
 
     role sysadmin-access {
-        composed-skill writing-system-improvement-vocab
-        composed-skill "tooling-sysadmin-*"
         composed-skill "coding-*"
     }
 
     role scientist {
-        composed-skill design-system
         composed-skill "coding-*"
     }
 
     role frontend-eng {
-        composed-skill design-system
         composed-skill tooling-tpm-product-brainstorming
-        composed-skill tooling-tpm-product-signal-triangulation
-        composed-skill tooling-tpm-program-decomposition
         composed-skill coding-python
-        composed-skill "coding-javascript*"
         composed-skill "coding-core-*"
-        composed-skill "tooling-frontend-*"
         composed-skill "personal-preference-*"
         composed-skill "personal-preferences"
     }
 
     role game-dev {
-        composed-skill design-system
-        composed-skill tooling-discord-emoji-assets
-        composed-skill coding-csharp
         composed-skill coding-rust
         composed-skill coding-python
-        composed-skill coding-javascript
         composed-skill "coding-core-*"
-        composed-skill "tooling-frontend-*"
         composed-skill "personal-preference-*"
         composed-skill "personal-preferences"
     }
 
     role prod-director {
-        composed-skill tooling-code-review
         composed-skill tooling-skill-authoring
-        composed-skill writing-system-improvement-vocab
         composed-skill coding-python
         composed-skill "tooling-tpm-*"
         composed-skill "tooling-issue-*"
         composed-skill "tooling-scout-*"
-        composed-skill "coding-shape-*"
         composed-skill "coding-core-*"
     }
 
     role dev-advocate {
-        // The rubric, not the build: website and aosx stay with frontend.
-        composed-skill design-system
         composed-skill tooling-discord-community-host
-        composed-skill tooling-discord-emoji-assets
-        // Was "writing-*". The social register skills moved to voice-corpus,
-        // beside the evidence base and the sibling this repo never held.
-        composed-skill writing-system-improvement-vocab
         composed-skill coding-python
         composed-skill "coding-core-*"
-        composed-skill "tooling-devrel-*"
         composed-skill "personal-preference-*"
         composed-skill "personal-preferences"
     }

@@ -1,4 +1,4 @@
-// COI-5009: a seat on screen always has a plain control back to the overview.
+// a seat on screen always has a plain control back to the overview.
 import { flushSync, mount, unmount } from "svelte";
 import { screen } from "@testing-library/dom";
 import { afterEach, expect, it, vi } from "vitest";

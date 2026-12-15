@@ -1,4 +1,4 @@
-// COI-3854: a seat's MCP App opens under the transcript step that produced it, and the
+// a seat's MCP App opens under the transcript step that produced it, and the
 // side panel does not show it twice. The app's own engine (sandboxed iframe, postMessage)
 // is jsdom's stand-in here, so this checks where it sits, not what it draws.
 import { flushSync, mount, tick, unmount } from "svelte";

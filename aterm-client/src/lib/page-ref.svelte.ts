@@ -1,4 +1,4 @@
-// The page the person last backed out of, which the next message is about (COI-4957).
+// The page the person last backed out of, which the next message is about.
 
 export interface PageRef {
   page: string;

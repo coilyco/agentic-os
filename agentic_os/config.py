@@ -4,8 +4,7 @@ These hooks use always_run with pass_filenames false and walk the tree
 themselves, so pre-commit's own `exclude:` is bypassed. Config comes from
 [tool.agentic-os.<hook_id>] in pyproject.toml, or [<hook_id>] in .agentic-os.toml.
 Patterns are gitignore-style globs over repo-relative POSIX paths, and
-`is_build_output` covers what no exclude should have to name. Full grammar:
-docs/build-output-is-not-content.md.
+`is_build_output` covers what no exclude should have to name.
 """
 from __future__ import annotations
 
@@ -265,7 +264,6 @@ def is_excluded(rel_path: Path | str, patterns: Iterable[str]) -> bool:
         pattern = raw.replace("\\", "/")
         if pattern.endswith("/**"):
             # The prefix goes through the glob grammar, so `foo*/**` matches.
-            # Read as literal text it matched nothing, silently (COI-1744).
             prefix = _glob_to_regex(pattern[:-3])
             parts = s.split("/")
             if any(prefix.match("/".join(parts[:n])) for n in range(1, len(parts) + 1)):
@@ -281,7 +279,7 @@ def is_excluded(rel_path: Path | str, patterns: Iterable[str]) -> bool:
     return False
 
 
-# Build output is never repository content. See docs/build-output-is-not-content.md.
+# Build output is never repository content.
 
 _UNSET = object()
 _TREE_CACHE: dict[Path, object] = {}
@@ -348,7 +346,7 @@ def is_build_output(rel_path: Path | str, repo_root: Path | None = None) -> bool
 
 
 # Central ratification of documentation exclusions, so the escape hatch does not
-# live in the repo under pressure. See docs/ratifying-an-exclusion.md.
+# live in the repo under pressure.
 
 _RATIFIED_PATH = Path(__file__).with_name("documentation_policy.yaml")
 _RATIFIED_CACHE: dict[str, object] = {}

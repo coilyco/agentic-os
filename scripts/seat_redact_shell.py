@@ -37,7 +37,7 @@ FORWARDED = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT)
 # Hooks and MCP starts go to sh and never reach Python. A missing script or python3
 # runs the command plain, since a shell that fails would stop every seat.
 LAUNCHER = """#!/bin/sh
-# Written by seat_redact_shell.py (COI-4860). Named bash, since goose tells the model the name.
+# Written by seat_redact_shell.py. Named bash, since goose tells the model the name.
 s={script}
 case "$1" in
   -c|*/shell-snapshots/snapshot-*)

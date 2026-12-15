@@ -41,10 +41,10 @@ release_families="aos aos-bundle aoscompose aosguard"
 family_count=$(printf '%s\n' $release_families | wc -l | tr -d ' ')
 target_count=$(count_targets "$repo_root/aos-cli/release-targets.txt")
 aterm_target_count=$(count_targets "$repo_root/aterm/release-targets.txt")
-# Each darwin aterm also ships as a signed app bundle archive (COI-50).
+# Each darwin aterm also ships as a signed app bundle archive.
 aterm_app_count=$(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { count++ } END { print count+0 }' \
     "$repo_root/aterm/release-targets.txt")
-# Each linux treehouse also ships as aterm for the alias window (COI-3950).
+# Each linux treehouse also ships as aterm for the alias window.
 alias_count=$(awk '!/^[[:space:]]*(#|$)/ && /^linux\// { count++ } END { print count+0 }' \
     "$repo_root/aterm/release-targets.txt")
 expected_count=$((target_count * family_count + aterm_target_count + aterm_app_count + alias_count))
@@ -78,7 +78,7 @@ if grep -E '(aterm|treehouse)-windows-amd64.exe' "$dist/aos.json" >/dev/null 2>&
     exit 1
 fi
 
-# The darwin aterm ships as a signed bundle (COI-50), read back for its identifier
+# The darwin aterm ships as a signed bundle, read back for its identifier
 # and a requirement with no build hash. AOS_RELEASE_UNSIGNED=1 is never a release.
 app_identifier=dev.coilyco.treehouse
 for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
@@ -243,7 +243,7 @@ if [ -n "$native_aos" ]; then
         "$native_treehouse" --help >/dev/null
         "$native_treehouse" --version |
             grep -Fx "treehouse version $version" >/dev/null
-        # The old name still runs, and says it is the old name (COI-3950).
+        # The old name still runs, and says it is the old name.
         ln -s "$native_treehouse" "$smoke_dir/aterm"
         "$smoke_dir/aterm" --version 2>alias-note.txt |
             grep -Fx "treehouse version $version" >/dev/null

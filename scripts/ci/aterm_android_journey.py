@@ -188,7 +188,7 @@ class Journey:
             try:
                 page.tap(by_text("frontend-eng", ".overview button.open, nav button"))
             except Fail:
-                # A slow cold start can rest on the host list with no seat row (COI-3622).
+                # A slow cold start can rest on the host list with no seat row.
                 print(f"open_seat: no seat row, the page says {page.text()[:160]!r}")
                 if attempt == 3:
                     raise

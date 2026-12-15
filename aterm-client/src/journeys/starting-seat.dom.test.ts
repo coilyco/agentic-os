@@ -1,4 +1,4 @@
-// COI-4376: a seat that has printed nothing says one whole sentence, with or without a
+// a seat that has printed nothing says one whole sentence, with or without a
 // name and a harness to put in it.
 import { afterEach, expect, it, vi } from "vitest";
 import { pause, startBed, until, type Bed } from "./bed.ts";

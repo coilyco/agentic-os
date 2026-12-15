@@ -24,8 +24,7 @@ like a missing declaration. Non-Python repos use `.agentic-os.toml`.
 **The declaration is a request, not the decision.** A band applies only where it
 matches the repo's entry in the policy file, copied by hand into both repos, so a
 repo outgrowing `small` argues there rather than raising its own caps.
-Disagreement falls it back to `small`:
-[ratifying a band or an exclusion](ratifying-an-exclusion.md).
+Disagreement falls it back to `small`.
 
 ## guides/ is the procedure shelf, for flagship repos only
 
@@ -40,8 +39,7 @@ the reader is Kai or an agent, and that reader wants `docs/` or a skill. This
 repo holds one only for what a human does day to day in the treehouse client, not the commands an agent types. A guide takes twice its
 band's per-doc caps, the shelves count separately, and it cross-links out as
 `../docs/<name>.md`. There is no guide count cap, which is why **opening a shelf
-is ratified rather than a mkdir**. Which page is which:
-[writing-a-guide.md](writing-a-guide.md).
+is ratified rather than a mkdir**.
 
 ## The cap arithmetic
 
@@ -98,15 +96,13 @@ Markdown lives at the root allowlist, in a flat `docs/` or `guides/`, or in a
 skill dir, and takes its band's caps. `docs/FEATURES.md` is not special. The
 carve-outs are the sections above plus these:
 
-- **Gitignored paths and `SKIP_DIR_NAMES`** - never scanned
-  ([why](build-output-is-not-content.md)).
+- **Gitignored paths and `SKIP_DIR_NAMES`** - never scanned.
 - **`band`, `excludes` and `size_excludes`** - requests rather than grants. A pattern
   applies only when it appears both in the repo's own config and in this repo's
   `agentic_os/documentation_policy.yaml`, and an unratified local pattern
   fails the hook by name rather than silently not applying. `excludes` reaches
   placement and flatness only, never either size cap. `vendored` is not
   ratified, since it asserts provenance rather than asking for an exemption.
-  Both directions: [ratifying an exclusion](ratifying-an-exclusion.md).
 - **`SIZE_CAP_EXEMPT_BASENAMES`** - `CODE_OF_CONDUCT.md`, verbatim upstream,
   plus the two skill entrypoints. **`examples/`** - any `*.md` under one, at
   any depth, the Go and Rust idiom.

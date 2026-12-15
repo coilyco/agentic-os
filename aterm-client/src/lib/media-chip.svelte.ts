@@ -1,4 +1,4 @@
-// The shared-files bubble can be put away until the seat shares something new (COI-4789).
+// The shared-files bubble can be put away until the seat shares something new.
 // Only the bubble is hidden: the files stay on the shelf and in the Files view.
 import type { MediaItem } from "./media";
 

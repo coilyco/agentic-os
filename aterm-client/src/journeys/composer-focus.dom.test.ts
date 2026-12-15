@@ -1,4 +1,4 @@
-// COI-3500: with the keyboard up, a tap on Send, Add image or an image's remove button
+// with the keyboard up, a tap on Send, Add image or an image's remove button
 // must not take focus from the field, or the keyboard closes and the first tap is lost.
 // A browser takes focus on the pointer going down, so each control must cancel that.
 import { afterEach, expect, it } from "vitest";

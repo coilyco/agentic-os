@@ -60,7 +60,7 @@ func TestAnUnfixedDrawNeverTakesALiveName(t *testing.T) {
 	}
 }
 
-// Records pile up until every name is held, and a new seat must still differ (COI-4736).
+// Records pile up until every name is held, and a new seat must still differ.
 func TestChooseIdentityReusesTheOldestHeldNameRatherThanTheBareOne(t *testing.T) {
 	inOrder(t)
 	ran := map[string]time.Time{

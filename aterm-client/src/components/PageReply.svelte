@@ -6,7 +6,7 @@
 <script lang="ts">
   import { PageStoreRefused } from "../lib/page-bridge";
 
-  // The reply box under every hosted page (COI-4786). It sits outside the page's frame,
+  // The reply box under every hosted page. It sits outside the page's frame,
   // so nothing the page runs can type here or send as the person.
   let {
     page,

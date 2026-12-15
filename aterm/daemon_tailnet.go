@@ -49,7 +49,7 @@ var defaultAllowOrigins = []string{"https://coilyco.dev"}
 const appOrigin = "https://tauri.localhost"
 
 // desktopOrigin is the Treehouse Mac app's webview, served from a custom scheme
-// a web page cannot send. Every other origin still needs https (COI-3645).
+// a web page cannot send. Every other origin still needs https.
 const desktopOrigin = "tauri://localhost"
 
 var tailscaleBin = "tailscale"
@@ -80,7 +80,7 @@ func vpnGate(statusLine string) error {
 	}
 }
 
-// This device's tailnet as a loopback welcome reports it (COI-4099).
+// This device's tailnet as a loopback welcome reports it.
 const (
 	tailnetUp      = "up"
 	tailnetDown    = "down"

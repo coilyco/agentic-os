@@ -1,4 +1,4 @@
-// The seat overview (COI-3518): seats sorted by what they want of Kai, not by role.
+// The seat overview: seats sorted by what they want of Kai, not by role.
 // Pinned, then needs you, then working, then done. The host is a label, never a group.
 import type { Session } from "./protocol";
 

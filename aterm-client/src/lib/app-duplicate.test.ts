@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Duplicate is held by the rules a launch is held by (COI-3742). app.svelte.ts dials on
+// Duplicate is held by the rules a launch is held by. app.svelte.ts dials on
 // import, so the browser globals it reads are stubbed first.
 class FakeDaemon {
   static all: FakeDaemon[] = [];

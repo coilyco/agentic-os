@@ -20,7 +20,7 @@ pub struct Status {
 }
 
 /// `enroll`. Every string is base64url without padding, the attestation chain leaf first.
-/// A Mac key has an empty chain and the two fields below (COI-4187), Android neither.
+/// A Mac key has an empty chain and the two fields below, Android neither.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Enrolled {
   pub key_id: String,
@@ -39,7 +39,7 @@ pub struct Signed {
   pub signature: String,
 }
 
-/// `label` names the trust domain whose key a call reads or makes (COI-4006).
+/// `label` names the trust domain whose key a call reads or makes.
 #[cfg(mobile)]
 #[derive(Debug, Serialize)]
 pub(crate) struct LabelArgs {
@@ -116,7 +116,7 @@ mod tests {
   }
 }
 
-/// `session_read`. The refresh token resting in the secure store, or null (COI-4667).
+/// `session_read`. The refresh token resting in the secure store, or null.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Session {
   pub value: Option<String>,

@@ -166,7 +166,7 @@ func TestTheTouchIDScriptReachesLocalAuthenticationWithoutAPrompt(t *testing.T) 
 }
 
 // Nothing is published unless a parameter is named, on every host kind, since SSM
-// replication is cut (COI-4032).
+// replication is cut.
 func TestAnEnrollPublishesOnlyWhenTheParameterIsNamed(t *testing.T) {
 	t.Setenv("ATERM_PASSKEYS_SSM", "")
 	os.Unsetenv("ATERM_PASSKEYS_SSM")

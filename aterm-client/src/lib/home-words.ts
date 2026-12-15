@@ -1,4 +1,4 @@
-// Words each widget for the Android home screen (COI-4940). The page calls it, and the
+// Words each widget for the Android home screen. The page calls it, and the
 // background refresh runs it alone in a bare JS isolate, so it imports only pure code.
 import { decodeWidgets, drawWidget, widgetStatus, type DrawnBlock, type Widget } from "./widgets";
 

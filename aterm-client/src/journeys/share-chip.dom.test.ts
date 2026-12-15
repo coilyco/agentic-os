@@ -1,4 +1,4 @@
-// COI-3896: shared files are one small chip showing the newest file. COI-4789: it can be
+// shared files are one small chip showing the newest file. COI-4789: it can be
 // put away until the next file, and has its own row, so it covers no transcript text.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";

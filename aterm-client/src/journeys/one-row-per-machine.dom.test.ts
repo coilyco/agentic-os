@@ -1,4 +1,4 @@
-// Two routes to one daemon are one Hosts row, told apart only by its id (COI-4788).
+// Two routes to one daemon are one Hosts row, told apart only by its id.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, type Bed } from "./bed.ts";
 

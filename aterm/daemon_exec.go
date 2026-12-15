@@ -16,7 +16,7 @@ import (
 )
 
 // daemonExecEnv is a command prefix that reaches a daemon running where no socket here
-// can, a container for one. docs/aterm-daemon.md, COI-3949
+// can, a container for one. docs/aterm-daemon.md
 const daemonExecEnv = "ATERM_DAEMON_EXEC"
 
 // daemonExecTTY in the prefix becomes -t when stdin is a terminal and drops otherwise,
@@ -75,7 +75,7 @@ const startingWindow = 10 * time.Minute
 var hostUptime = readHostUptime
 
 // startingOrDown names which a daemon that does not answer is, from this host's uptime,
-// and empty when the uptime cannot be read. COI-4003
+// and empty when the uptime cannot be read.
 func startingOrDown() string {
 	up, ok := hostUptime()
 	if !ok {
@@ -103,7 +103,7 @@ func dialFailure(socket string, err error) error {
 }
 
 // hopDiagnosed are the verbs whose exec hop runs as a child, so a hop that fails before
-// treehouse runs on the far side is told apart as starting or down. COI-4003
+// treehouse runs on the far side is told apart as starting or down.
 func hopDiagnosed() bool { return len(os.Args) > 1 && os.Args[1] == "passkey" }
 
 // exitProcess ends this process with a child's code. A test swaps it.

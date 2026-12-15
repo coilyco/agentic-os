@@ -1,4 +1,4 @@
-// An icon button's words, on mouse hover and keyboard focus, never on touch (COI-4135).
+// An icon button's words, on mouse hover and keyboard focus, never on touch.
 // The bubble is for the eye only: the button's own accessible name is what is announced.
 
 // A dialog focuses its own button on open, so focus alone does not prove a keyboard.

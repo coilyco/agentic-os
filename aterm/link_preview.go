@@ -1,6 +1,6 @@
 package main
 
-// Reads a web address's OpenGraph card for a message the operator sent (COI-4809).
+// Reads a web address's OpenGraph card for a message the operator sent.
 // The frame and the limits: tooling-aterm-client/references/link-preview.md.
 
 import (

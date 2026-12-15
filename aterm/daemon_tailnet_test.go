@@ -471,7 +471,7 @@ func spawnAnswer(t *testing.T, base string, client *http.Client, marker string) 
 }
 
 // A peer on this host that dials the node's own tailnet name has a local source address,
-// which once made it count as a browser on this host and skip the passkey (COI-3498).
+// which once made it count as a browser on this host and skip the passkey.
 func TestTailnetPeerOnThisHostCannotSpawnWithoutUnlocking(t *testing.T) {
 	base, client, _ := tailnetServer(t, func(string) (tailnetPeer, error) { return peerWith("kai@example.com"), nil })
 	marker := filepath.Join(t.TempDir(), "ran")

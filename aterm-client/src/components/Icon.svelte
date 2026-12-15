@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  // One picture, one meaning: Copy is two sheets and Duplicate is a new one (COI-4135).
+  // One picture, one meaning: Copy is two sheets and Duplicate is a new one.
   const PATHS = {
     close: "M4 4l8 8M12 4l-8 8",
     home: "M2 7.5l6-5 6 5M3.5 6.5v7h9v-7",

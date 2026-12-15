@@ -1,4 +1,4 @@
-// COI-4970: the seat sidebar lists a seat's daemon timers and cancels one after asking.
+// the seat sidebar lists a seat's daemon timers and cancels one after asking.
 import { fireEvent } from "@testing-library/dom";
 import { afterEach, expect, it } from "vitest";
 import { SEATS, startBed, until, within, type Bed } from "./bed.ts";

@@ -1,4 +1,4 @@
-// COI-5139: a pinned machine is open on the overview, the rest fold, and it persists.
+// a pinned machine is open on the overview, the rest fold, and it persists.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
 

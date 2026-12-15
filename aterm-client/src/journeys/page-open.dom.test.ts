@@ -1,4 +1,4 @@
-// COI-4965: the page More menu opens and shares a page, and its address opens it again.
+// the page More menu opens and shares a page, and its address opens it again.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

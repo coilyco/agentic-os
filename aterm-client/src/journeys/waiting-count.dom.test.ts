@@ -1,4 +1,4 @@
-// COI-3342: the count names only seats that need Kai. 20 seats, 5 of them finished a turn
+// the count names only seats that need Kai. 20 seats, 5 of them finished a turn
 // she has not seen, 2 on a choice card and 1 with a page waiting: she is told 3.
 import { afterEach, expect, it } from "vitest";
 import { screen, SEATS, startBed, until, type Bed } from "./bed.ts";

@@ -1,4 +1,4 @@
-// Who a transcript message is addressed to (COI-4168). Each header draws
+// Who a transcript message is addressed to. Each header draws
 // `sender -> recipient`, and this module decides the two ends.
 
 /** One end of a header: you, a seat, or the daemon. An unlisted seat keeps its name. */

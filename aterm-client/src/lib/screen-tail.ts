@@ -1,6 +1,6 @@
-// The last bytes a seat's terminal drew, kept in memory per seat (COI-3614). Reopening a
+// The last bytes a seat's terminal drew, kept in memory per seat. Reopening a
 // seat writes them back at once and asks the daemon only for what came after, by offset.
-// Each chunk keeps the size it was drawn at (COI-3246). Nothing is stored on the device.
+// Each chunk keeps the size it was drawn at. Nothing is stored on the device.
 
 export const TAIL_BYTES = 1024 * 1024;
 export const MAX_SEATS = 6;

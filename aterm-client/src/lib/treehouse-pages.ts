@@ -1,4 +1,4 @@
-// Treehouse pages client (COI-3773): the account's hosted pages and a signed URL to open
+// Treehouse pages client: the account's hosted pages and a signed URL to open
 // one. The list needs no machine online, and the URL is never stored.
 
 export interface PageEntry {
