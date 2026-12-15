@@ -181,7 +181,17 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
-	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers)})
+	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers), URL: d.hostedAddress(id)})
+}
+
+// hostedAddress is the account route that renders a page and takes answers, empty without
+// a client address or a Treehouse id. Docs: tooling-aterm-client references/page-open.md.
+func (d *daemon) hostedAddress(page string) string {
+	id := d.daemonID()
+	if id == "" {
+		return ""
+	}
+	return pageAddress(d.pageLink, page, id)
 }
 
 // storeLocked loads a page's store from disk on first use. Caller holds apps.mu.

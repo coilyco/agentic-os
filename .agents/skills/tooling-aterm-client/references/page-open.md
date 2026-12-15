@@ -12,13 +12,18 @@ A person wants longer with a page a seat just made (COI-4965). The page reader's
 * **A page a machine keeps** (`host_page`) - when that machine is on the signed-in account, the client's address plus `?page=<id>&host=<dmn id>`, where it renders and takes answers. Otherwise the hosting daemon's own `https` address plus `?page=<id>`, which needs no account and reaches only devices that reach the daemon.
 * **A claude.ai artifact** - its own address.
 
+The daemon builds the same addresses for the tools (`pageAddress` in `aterm/treehouse_pages.go`, mirroring `atClient` here, with `page` before `host`). `publish_page` returns the client address when the deployment names one. `host_page` returns the account route with `&host=<dmn id>` when it names a client and the daemon has a Treehouse identity, and no address otherwise, since only a client knows which daemon address it dialed.
+
+**Cite a page by that full URL, never a bare `pg_` id** (COI-5135). The client hydrates the URL for the reader, and an id alone sends them hunting. With no URL returned, say so and give the id.
+
 A loopback address is never offered to Share, since no other device reaches it.
 
 ## Opening the address
 
 `?page=` is read at launch and dropped from the address bar. It is held for the tab across a sign-in redirect (`page-link.ts`).
 
-* **Signed out on a hosted client** - the client goes straight to accounts, where the person presses one passkey button, and comes back to the page. A card with the same button stays up if they return without signing in.
+* **Signed out on a hosted client** (COI-5136) - the load starts sign-in itself, once. A build that signs in through accounts' own page redirects there, the person presses one passkey button, and they come back to the page. A build that signs in with a passkey on this page asks for the prompt at once. A card with the same button stays up if they return without signing in, close the prompt, or the browser refuses it, and it shows the reason. Nothing asks twice, since the address is dropped at load. The app keeps its button, since it restores a stored sign-in first.
+* **Which browsers allow the prompt with no tap** - Chrome and Firefox do. Safari from iOS 17.4 does, with a rate limit. Safari 16 to 17.3 allows one per page load, and this is it. Safari 14 and 15 refuse, so they land on the card and its button, which is a tap. WebKit's source on main has no gesture check on a get (`AuthenticatorCoordinator.cpp`, 2026-12-15), and the history is Corbado's write-up. The Android app never takes this path, since an app build signs in through the system browser.
 * **A page address in a message** - drawn as a card from this device's own connection, with a tap that opens the page in place by this same route ([link-preview.md](link-preview.md)).
 * **A machine's page** - the client picks that machine, waits for its page list, then opens the reader. After 8 seconds attached with no such page, the card says it may have been removed.
 * **A daemon-served client** - there is no account, so the page opens from that daemon with nothing to tap. A remote device reads it and cannot run the passkey unlock there, so it cannot answer.

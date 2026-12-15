@@ -509,7 +509,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"png, jpg, webp, gif, woff2, txt), under your working directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
 			"its own files and common CDN hosts, and cannot call any API. Pass `page` to replace a page you published " +
 			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
-			"it when this host names a client. A coordinator seat's new page pings the owner by itself.",
+			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page pings the owner by itself.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page)
 		if err != nil {
@@ -560,13 +560,15 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"sends there is typed to you as `[from the owner, on page \"title\"] text` and kept in the store under " +
 			"`treehouse.reply.` keys. " +
 			"Pass `page` to replace a page in place and keep its store. The page and its store stay after you exit, " +
-			"so hand its id to whoever reads the answers. A file holding a session token is refused.",
+			"so hand its URL to whoever reads the answers. Returns the page id, and the URL that opens it when this host " +
+			"names a client and has a Treehouse identity. Cite the page by that full URL, never a bare pg_ id. " +
+			"A file holding a session token is refused.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input hostPageInput) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.hostPage(input.Title, input.Source, input.Page, input.Waiting, input.Standing)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered), false)
+		return textResult(hostedLine(reply), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
