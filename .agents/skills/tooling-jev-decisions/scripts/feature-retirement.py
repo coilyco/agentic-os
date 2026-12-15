@@ -6,7 +6,7 @@ Usage: feature-retirement.py ROOT OUT [--skip REPO ...]
 ROOT holds repository checkouts, each read at <repo>/docs/FEATURES.md. OUT is a
 run directory: answers append to OUT/answers.jsonl as they land, so a rerun
 skips what already answered, and OUT/ranked.json sorts by P(retire)+P(shrink).
-JEV_PROXY_URL is the Agent Proxy base URL serving /v1/systemone.
+JEV_URL plus JEV_API_KEY is LiteLLM, else JEV_PROXY_URL (Agent Proxy, no key).
 """
 import argparse
 import json
@@ -73,9 +73,17 @@ def parse_features(md: str) -> list[dict]:
     return [f for f in out if len(f["text"]) > 25 and not re.fullmatch(r"\[[^\]]+\]\([^)]+\)\s*-?.{0,60}", f["text"])]
 
 
-def ask(proxy: str, body: dict) -> dict:
-    req = urllib.request.Request(proxy.rstrip("/") + "/v1/systemone", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json", "x-agent-origin": "feature-retirement"})
+def endpoint(env) -> tuple[str, str | None]:
+    if url := env.get("JEV_URL"):
+        return url, env.get("JEV_API_KEY") or sys.exit("JEV_URL needs JEV_API_KEY")
+    return env.get("JEV_PROXY_URL") or sys.exit("set JEV_URL and JEV_API_KEY"), None
+
+
+def ask(base: str, body: dict, key: str | None = None) -> dict:
+    headers = {"Content-Type": "application/json", "x-agent-origin": "feature-retirement"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    req = urllib.request.Request(base.rstrip("/") + "/v1/systemone", json.dumps(body).encode(), headers)
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.load(r)
 
@@ -99,7 +107,7 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--skip", nargs="*", default=[], help="repository directory names to leave out")
     a = ap.parse_args()
-    proxy = os.environ.get("JEV_PROXY_URL") or sys.exit("JEV_PROXY_URL is not set")
+    base, key = endpoint(os.environ)
     a.out.mkdir(parents=True, exist_ok=True)
 
     items = []
@@ -119,9 +127,9 @@ def main() -> None:
             done[rec["id"]] = rec
     todo = [it for it in items if "error" in done.get(it["id"], {"answer": {"error": 1}})["answer"]]
     with ThreadPoolExecutor(WIDTH) as ex, answers.open("a") as fh:
-        futs = {ex.submit(ask, proxy, {"model": MODEL, "questions": QUESTIONS, "state": {
+        futs = {ex.submit(ask, base, {"model": MODEL, "questions": QUESTIONS, "state": {
             "fleet": FLEET_FACTS, "repository": it["repo"], "repository_purpose": it["purpose"],
-            "feature_section": it["section"], "feature_description": it["text"]}}): it for it in todo}
+            "feature_section": it["section"], "feature_description": it["text"]}}, key): it for it in todo}
         for fut in as_completed(futs):
             it = futs[fut]
             try:
