@@ -3,6 +3,10 @@
     <string name="hw_name">Treehouse widget</string>
     <string name="hw_description">Something a seat keeps up to date for you.</string>
     <string name="hw_pick">Choose a widget</string>
+    <string name="hw_sample_title">Pull requests</string>
+    <string name="hw_sample_label">Waiting for review</string>
+    <string name="hw_sample_value">3</string>
+    <string name="hw_sample_status">Example</string>
     <string name="hw_none">No widgets yet. Ask a seat for one, then open Treehouse once.</string>
     <string name="hw_how_often">They refresh about every 15 minutes when this phone can reach the computer.</string>
     <string name="hw_refresh">Refresh</string>
