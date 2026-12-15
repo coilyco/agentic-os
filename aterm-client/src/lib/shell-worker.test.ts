@@ -32,6 +32,7 @@ function boot(network: (url: string) => Promise<Response>) {
     registration: { scope: SCOPE, navigationPreload: { enable: async () => void preloads.push("enable") } },
     location: new URL(SCOPE),
     clients: { claim: async () => {} },
+    skipWaiting: async () => void preloads.push("skipWaiting"),
     addEventListener: (type: string, handler: Handler) => void (handlers[type] = handler),
   };
   const fetcher = (input: string | Request) => network(typeof input === "string" ? input : input.url);
@@ -58,6 +59,15 @@ describe("the app-shell worker", () => {
     const worker = boot(async (url) => page(url));
     await worker.settle("install");
     expect([...worker.stores.get("aterm-shell-v1")!.keys()]).toEqual([`${SCOPE}`, `${SCOPE}assets/app.js`]);
+  });
+
+  it("takes over from an older worker once its shell is cached, and not before (COI-5226)", async () => {
+    const worker = boot(async (url) => page(url));
+    await worker.settle("install");
+    expect(worker.preloads).toEqual(["skipWaiting"]);
+    const failing = boot(async () => new Response("no", { status: 500 }));
+    await expect(failing.settle("install")).rejects.toThrow();
+    expect(failing.preloads).toEqual([]);
   });
 
   it("refuses to install when the shell came back through a redirect", async () => {
