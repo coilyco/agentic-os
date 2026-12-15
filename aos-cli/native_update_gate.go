@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+// Set by the daemon to "headless" on a seat no window is watching.
+const atermSessionOriginEnv = "ATERM_SESSION_ORIGIN"
+
 const (
 	// The check cadence Kai set, matching the SYNC_INTERVAL=86400 of the launch
 	// wrapper this gate retires. teable:coilyco-bridge/infrastructure#7054

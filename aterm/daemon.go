@@ -184,8 +184,6 @@ type daemon struct {
 	// reopen resumes a closed seat from its ledger entry, and entries reads the ledger.
 	reopen  func(ledgerEntry) error
 	entries func() []ledgerEntry
-	// proxyFetch reads Agent Proxy's session usage. Nil when no proxy is configured.
-	proxyFetch proxyFetcher
 	// browsers holds a session's streamed Chromium. browserLaunch replaces the
 	// real one in tests.
 	browsers      browserHub
@@ -289,8 +287,6 @@ type daemonOptions struct {
 	EndSessions bool
 	// SentryDSN turns on check-ins and panic capture, empty for none. Never logged.
 	SentryDSN string
-	// AgentProxy is the proxy base URL for proxy-backed seats' context, empty for none.
-	AgentProxy string
 	// VAPIDKey turns on Web Push, empty for none. Never logged.
 	VAPIDKey string
 	// ApproveEnrollments sends a personal host's mint to approval (COI-4014).
@@ -412,11 +408,6 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 		_ = listener.Close()
 	}()
-	if options.AgentProxy != "" {
-		if d.proxyFetch, err = newProxyFetcher(options.AgentProxy); err != nil {
-			logf("no context for proxy-backed seats: %v", err)
-		}
-	}
 	contextDone := make(chan struct{})
 	defer close(contextDone)
 	go d.watchContext(contextDone, contextEvery)

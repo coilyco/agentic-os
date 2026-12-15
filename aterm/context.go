@@ -5,10 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -23,17 +20,9 @@ const (
 	contextRetry = 30 * time.Second
 	// contextTail is how much of a transcript's end is searched for the latest usage line.
 	contextTail = 2 << 20
-	// proxyUsageFormat is what Agent Proxy's session usage route answers.
-	proxyUsageFormat = "agent-proxy.session-usage.v1"
-	// proxyBatch is the proxy's cap on id parameters per read.
-	proxyBatch = 64
 	// claudeWideWindow is the window of a claude model chosen with the [1m] suffix.
 	claudeWideWindow = 1_000_000
 )
-
-// agentProxyEnv is the proxy base URL, fed by daemon.env since a tailnet host is not
-// tracked config. Unset turns the proxy source off.
-const agentProxyEnv = "ATERM_AGENT_PROXY_URL"
 
 // contextView is how full a seat's context is. Window is absent where the source
 // does not know it, and a client shows a percent only when it is present.
@@ -205,69 +194,6 @@ func stampOf(stamp, path string) time.Time {
 	return time.Time{}
 }
 
-// proxyUsage is one session in Agent Proxy's usage answer.
-type proxyUsage struct {
-	ContextTokens int       `json:"context_tokens"`
-	ContextWindow *int      `json:"context_window"`
-	Model         string    `json:"model"`
-	LastSeen      time.Time `json:"last_seen"`
-}
-
-// proxyFetcher reads usage for session names, absent names left out.
-type proxyFetcher func(names []string) (map[string]proxyUsage, error)
-
-// newProxyFetcher asks the proxy at base, one read per proxyBatch names.
-func newProxyFetcher(base string) (proxyFetcher, error) {
-	parsed, err := url.Parse(strings.TrimSpace(base))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, fmt.Errorf("%s is not an http(s) URL", agentProxyEnv)
-	}
-	client := &http.Client{Timeout: 3 * time.Second}
-	endpoint := strings.TrimRight(parsed.String(), "/") + "/v1/sessions/usage"
-	return func(names []string) (map[string]proxyUsage, error) {
-		found := map[string]proxyUsage{}
-		for start := 0; start < len(names); start += proxyBatch {
-			query := url.Values{}
-			for _, name := range names[start:min(start+proxyBatch, len(names))] {
-				query.Add("id", name)
-			}
-			response, err := client.Get(endpoint + "?" + query.Encode())
-			if err != nil {
-				return nil, err
-			}
-			var body struct {
-				Format   string                `json:"format"`
-				Sessions map[string]proxyUsage `json:"sessions"`
-			}
-			err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&body)
-			_ = response.Body.Close()
-			if response.StatusCode != http.StatusOK {
-				return nil, fmt.Errorf("agent proxy answered %s", response.Status)
-			}
-			if err != nil || body.Format != proxyUsageFormat {
-				return nil, fmt.Errorf("agent proxy answered no %s", proxyUsageFormat)
-			}
-			for name, usage := range body.Sessions {
-				found[name] = usage
-			}
-		}
-		return found, nil
-	}, nil
-}
-
-// proxyContext drops a reading from before the session began, since a resume
-// reuses the name of the session that made it.
-func proxyContext(usage proxyUsage, started time.Time) *contextView {
-	if usage.ContextTokens <= 0 || usage.LastSeen.Before(started) {
-		return nil
-	}
-	view := &contextView{Tokens: usage.ContextTokens, Source: "proxy", Model: usage.Model, Updated: usage.LastSeen.UTC()}
-	if usage.ContextWindow != nil && *usage.ContextWindow > 0 {
-		view.Window = *usage.ContextWindow
-	}
-	return view
-}
-
 // contextSource is what a session remembers between reads, so an unchanged file is
 // not parsed again and a codex rollout is not searched for twice.
 type contextSource struct {
@@ -356,14 +282,13 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 }
 
 // refreshContexts reads every live seat once and pushes the roster if a reading
-// moved. Seats other than claude and codex are asked of Agent Proxy.
+// moved. Only claude and codex seats have a transcript to read.
 func (d *daemon) refreshContexts() {
 	d.mu.Lock()
 	sessions := make([]*ptySession, 0, len(d.sessions))
 	for _, s := range d.sessions {
 		sessions = append(sessions, s)
 	}
-	fetch := d.proxyFetch
 	ledger := d.ledgerDir
 	d.mu.Unlock()
 	var recorded []ledgerEntry
@@ -371,7 +296,6 @@ func (d *daemon) refreshContexts() {
 		recorded = readLedger(ledger)
 	}
 	changed := false
-	var proxied []*ptySession
 	for _, s := range sessions {
 		switch s.seat {
 		case "claude", "codex":
@@ -386,23 +310,6 @@ func (d *daemon) refreshContexts() {
 			}
 			changed = s.setContext(view) || limitMoved || changed
 			changed = s.refreshReply(entry, recorded) || changed
-		default:
-			proxied = append(proxied, s)
-		}
-	}
-	if fetch != nil && len(proxied) > 0 {
-		names := make([]string, 0, len(proxied))
-		for _, s := range proxied {
-			names = append(names, s.name)
-		}
-		found, err := fetch(names)
-		if err != nil {
-			d.logf("context from agent proxy: %v", err)
-		}
-		for _, s := range proxied {
-			if usage, ok := found[s.name]; ok {
-				changed = s.setContext(proxyContext(usage, s.started)) || changed
-			}
 		}
 	}
 	if changed {
