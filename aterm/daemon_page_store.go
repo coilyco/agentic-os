@@ -131,6 +131,32 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
+	return d.hostSource(cl, s, message, source, 0)
+}
+
+// pageAsk hosts a question page: the daemon renders the form itself, so the seat's
+// strings are the only thing of its own on the page (COI-5275).
+func (d *daemon) pageAsk(cl *client, message frame) error {
+	s := d.byToken(message.Token)
+	if s == nil {
+		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+	}
+	if err := d.requireDurable(); err != nil {
+		return err
+	}
+	if err := checkArtifactTitle(message.Title); err != nil {
+		return err
+	}
+	form, err := questionFormFrom(message.Form)
+	if err != nil {
+		return withExit(exitUsage, err)
+	}
+	return d.hostSource(cl, s, message, form.render(message.Title), len(form.Questions))
+}
+
+// hostSource keeps one page's source, new or replacing, and tells the clients. A
+// page_host reads it from a file and a page_ask renders it.
+func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source string, questions int) error {
 	if d.leaksToken([]pageFile{{data: []byte(source)}}) {
 		return withReason(reasonSecretInPage, errors.New("the page holds a session token, so it is not hosted"))
 	}
@@ -140,7 +166,7 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	}
 	entry := &artifactEntry{
 		artifactView: artifactView{Origin: originTreehouse, Title: message.Title, Standing: message.Standing, HTML: source, UpdatedAt: pageStamp(time.Now())},
-		Owner:        s.name, Started: s.started, Role: s.role,
+		Owner:        s.name, Started: s.started, Role: s.role, Questions: questions,
 	}
 	if message.Waiting != nil {
 		entry.Waiting = *message.Waiting
@@ -165,6 +191,9 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	}
 	entry.ID = id
 	if store := d.storeLocked(id); store != nil {
+		if questions > 0 && earlier != nil {
+			d.clearAnswersLocked(id, store)
+		}
 		entry.StoreRev = store.Rev
 	}
 	if err := d.artifactRoomLocked(entry, s); err != nil {
@@ -192,6 +221,29 @@ func (d *daemon) hostedAddress(page string) string {
 		return ""
 	}
 	return pageAddress(d.pageLink, page, id)
+}
+
+// clearAnswersLocked tombstones every answer but the owner's replies, since a new form's
+// question 1 is not the old one's. Caller holds apps.mu.
+func (d *daemon) clearAnswersLocked(id string, store *pageStore) {
+	var gone []storeEntry
+	now := time.Now().UTC()
+	for key, entry := range store.Entries {
+		if entry.deleted() || strings.HasPrefix(key, replyKeyPrefix) {
+			continue
+		}
+		store.Rev++
+		entry = storeEntry{Key: key, Value: json.RawMessage("null"), Rev: store.Rev, UpdatedAt: now, By: bySeat}
+		store.Entries[key] = entry
+		gone = append(gone, entry)
+	}
+	if len(gone) == 0 {
+		return
+	}
+	slices.SortFunc(gone, func(a, b storeEntry) int { return int(a.Rev - b.Rev) })
+	store.pruneTombstones()
+	d.persistStore(id, store)
+	d.apps.emit(frame{Type: "page_store_changed", ArtifactID: id, Rev: store.Rev, Entries: gone})
 }
 
 // storeLocked loads a page's store from disk on first use. Caller holds apps.mu.
@@ -420,19 +472,47 @@ func (d *daemon) storeWrite(id, key string, value json.RawMessage, ifRev *int64,
 	d.apps.emit(frame{Type: "page_store_changed", ArtifactID: id, Rev: store.Rev, Entries: []storeEntry{written}})
 	// A reply is typed into the seat itself, so it earns no second notice.
 	if by == byPerson && !strings.HasPrefix(key, replyKeyPrefix) {
-		d.scheduleNoticeLocked(entry, store, key)
+		if entry.Questions > 0 {
+			d.questionSubmitLocked(entry, store, key)
+		} else {
+			d.scheduleNoticeLocked(entry, store, key)
+		}
 	}
 	return store.Rev, nil
 }
 
-// scheduleNoticeLocked groups a person's writes to one page into one inbox line for
-// its seat, keys only and never values. Caller holds apps.mu.
-func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, key string) {
-	if store.notice != nil {
-		store.notice.keys[key] = true
+// questionSubmitLocked counts only `submitted`, as answers come a key at a time.
+// Caller holds apps.mu.
+func (d *daemon) questionSubmitLocked(entry *artifactEntry, store *pageStore, key string) {
+	if key != questionSubmittedKey {
 		return
 	}
-	notice := &answerNotice{keys: map[string]bool{key: true}}
+	if entry.Waiting {
+		entry.Waiting = false
+		d.persistArtifact(entry)
+		off := false
+		d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: entry.ID, Waiting: &off})
+	}
+	keys := make([]string, 0, entry.Questions+1)
+	for number := 1; number <= entry.Questions; number++ {
+		keys = append(keys, questionKey(number))
+	}
+	d.scheduleNoticeLocked(entry, store, append(keys, questionSubmittedKey)...)
+}
+
+// scheduleNoticeLocked groups a person's writes to one page into one inbox line for
+// its seat, keys only and never values. Caller holds apps.mu.
+func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, keys ...string) {
+	if store.notice != nil {
+		for _, key := range keys {
+			store.notice.keys[key] = true
+		}
+		return
+	}
+	notice := &answerNotice{keys: map[string]bool{}}
+	for _, key := range keys {
+		notice.keys[key] = true
+	}
 	store.notice = notice
 	id := entry.ID
 	notice.timer = time.AfterFunc(answerNoticeDelay, func() {

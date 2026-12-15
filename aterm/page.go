@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,6 +71,40 @@ func newPageCommand() *cli.Command {
 						return err
 					}
 					_, err = fmt.Fprintln(cmd.Root().Writer, hostedLine(reply))
+					return err
+				},
+			},
+			{
+				Name:  "ask",
+				Usage: "host a question page the daemon renders from ask_choice's schema, or replace one with --page",
+				Description: "The file is JSON, or - for stdin: {\"questions\": [ask_choice questions], \"sections\": [{\"heading\", \"markdown\", \"before\"}]}.\n" +
+					"Answers land in the page store as q1 to qN, then submitted.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
+					&cli.StringFlag{Name: "form", Required: true, Usage: "the questions as a JSON file, or - for stdin"},
+					&cli.StringFlag{Name: "page", Usage: "the id of a question page to replace, which clears its answers"},
+					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
+				},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					var raw []byte
+					var err error
+					if cmd.String("form") == "-" {
+						raw, err = io.ReadAll(cmd.Root().Reader)
+					} else {
+						raw, err = os.ReadFile(cmd.String("form"))
+					}
+					if err != nil {
+						return withExit(exitUsage, err)
+					}
+					var body askPageBody
+					if err := json.Unmarshal(raw, &body); err != nil {
+						return withExit(exitUsage, fmt.Errorf("the form does not parse: %w", err))
+					}
+					reply, err := askPage(cmd.String("title"), body, cmd.String("page"), cmd.Bool("standing"))
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintln(cmd.Root().Writer, askedLine(reply, len(body.Questions)))
 					return err
 				},
 			},
@@ -165,6 +200,21 @@ func hostPage(title, source, page string, waiting, standing bool) (frame, error)
 		return frame{}, withExit(exitUsage, err)
 	}
 	return pageStoreCall(frame{Type: "page_host", Title: title, Path: abs, PageID: page, Waiting: &waiting, Standing: standing})
+}
+
+// askPage is the path the CLI and ask_page share. The daemon validates and renders the
+// form, and the page is marked waiting so the owner is pinged.
+func askPage(title string, body askPageBody, page string, standing bool) (frame, error) {
+	form := body.form()
+	if err := form.validate(); err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	raw, err := json.Marshal(form)
+	if err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	waiting := true
+	return pageStoreCall(frame{Type: "page_ask", Title: title, Form: raw, PageID: page, Waiting: &waiting, Standing: standing})
 }
 
 // pageStoreCall sends one hosted-page request, to a daemon that advertises page-store.

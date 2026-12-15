@@ -64,6 +64,9 @@ type artifactEntry struct {
 	// Role is who first hosted the page. A replacement keeps it, so taking a page
 	// over never widens who reads its answers. See the page-store reference.
 	Role string `json:"role,omitempty"`
+	// Questions is how many a page_ask page holds, 0 for any other page. It lets a person's
+	// submit clear the page's waiting mark, which is the only thing the daemon reads of it.
+	Questions int `json:"questions,omitempty"`
 }
 
 // pageStamp writes a page time as clients read it.
