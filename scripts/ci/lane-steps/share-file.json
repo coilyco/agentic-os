@@ -6,7 +6,7 @@
     {"op": "adb", "name": "listed-in-share-sheet", "check": true, "args": ["shell", "for type in video/mp4 application/pdf application/zip text/plain; do for action in SEND SEND_MULTIPLE; do cmd package query-activities --brief -a android.intent.action.$action -t $type | grep -q dev.coilyco.treehouse || exit 1; done; done; echo listed"]},
     {"op": "adb", "name": "seed-files", "check": true, "args": ["shell", "mkdir -p /sdcard/Movies && dd if=/dev/urandom of=/sdcard/Movies/lane-video.mp4 bs=1048576 count=5 2>/dev/null && truncate -s 105M /sdcard/Movies/lane-huge.mp4 && for name in lane-video lane-huge; do am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/$name.mp4 >/dev/null; done"]},
     {"op": "sleep", "seconds": 8},
-    {"op": "adb", "name": "share-video", "check": true, "args": ["shell", "row=$(content query --uri content://media/external/video/media --projection _id --where \"_display_name='lane-video.mp4'\" | sed -n 's/.*_id=\\([0-9]*\\).*/\\1/p' | head -1); test -n \"$row\" && am start -a android.intent.action.SEND -t video/mp4 --eu android.intent.extra.STREAM content://media/external/video/media/$row --grant-read-uri-permission -p dev.coilyco.treehouse"]},
+    {"op": "adb", "name": "share-video", "check": true, "args": ["shell", "row=$(content query --uri content://media/external/video/media --projection _id --where \"_display_name='lane-video.mp4'\" | sed -n 's/.*_id=\\([0-9]*\\).*/\\1/p' | head -1); test -n \"$row\" && am start -a android.intent.action.SEND -t video/mp4 -d content://media/external/video/media/$row --eu android.intent.extra.STREAM content://media/external/video/media/$row --grant-read-uri-permission -n dev.coilyco.treehouse/.MainActivity"]},
     {"op": "wait", "pattern": "lane-video\\.mp4", "timeout": 60},
     {"op": "shot", "name": "video-in-sheet"},
     {"op": "tap", "selector": "dialog.sheet .foot button.primary"},
@@ -19,7 +19,7 @@
     {"op": "shot", "name": "link-in-sheet"},
     {"op": "tap", "selector": "dialog.sheet .foot button:not(.primary)"},
     {"op": "sleep", "seconds": 3},
-    {"op": "adb", "name": "share-huge", "check": true, "args": ["shell", "row=$(content query --uri content://media/external/video/media --projection _id --where \"_display_name='lane-huge.mp4'\" | sed -n 's/.*_id=\\([0-9]*\\).*/\\1/p' | head -1); test -n \"$row\" && am start -a android.intent.action.SEND -t video/mp4 --eu android.intent.extra.STREAM content://media/external/video/media/$row --grant-read-uri-permission -p dev.coilyco.treehouse"]},
+    {"op": "adb", "name": "share-huge", "check": true, "args": ["shell", "row=$(content query --uri content://media/external/video/media --projection _id --where \"_display_name='lane-huge.mp4'\" | sed -n 's/.*_id=\\([0-9]*\\).*/\\1/p' | head -1); test -n \"$row\" && am start -a android.intent.action.SEND -t video/mp4 -d content://media/external/video/media/$row --eu android.intent.extra.STREAM content://media/external/video/media/$row --grant-read-uri-permission -n dev.coilyco.treehouse/.MainActivity"]},
     {"op": "wait", "pattern": "over the .*this host takes", "timeout": 90},
     {"op": "shot", "name": "huge-refused"}
   ]
