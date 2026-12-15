@@ -46,6 +46,7 @@ type mcpBackend struct {
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, page string, waiting, standing bool) (frame, error)
+	askPage   func(title string, body askPageBody, page string, standing bool) (frame, error)
 	pageStore func(frame) (frame, error)
 	// widget saves, fills, lists and removes this host's widgets as the seat.
 	widget func(frame) (frame, error)
@@ -80,6 +81,7 @@ var liveBackend = mcpBackend{
 	publishPage: publishPage,
 	page:        pageCall,
 	hostPage:    hostPage,
+	askPage:     askPage,
 	pageStore:   pageStoreCall,
 	widget:      widgetRequest,
 	ask:         askChoice,
@@ -170,6 +172,13 @@ type hostPageInput struct {
 	Page     string `json:"page,omitempty" jsonschema:"the id of a page you hosted before, to replace it and keep its id and its store"`
 	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner, which also pings them"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its store after this seat ends, and across a daemon restart"`
+}
+
+type askPageInput struct {
+	Title string `json:"title" jsonschema:"the name shown above the page, one line"`
+	askPageBody
+	Page     string `json:"page,omitempty" jsonschema:"the id of a question page you asked before, to replace it. Its answers are cleared"`
+	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its answers after this seat ends, and across a daemon restart"`
 }
 
 type readPageStoreInput struct {
@@ -592,6 +601,25 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(hostedLine(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "ask_page",
+		Description: "Ask the operator a set of questions on one branded page, where ask_choice puts one card up. It takes ask_choice's " +
+			"question schema (question, header, options with label and description, recommended, multiSelect, allow_other), " +
+			"up to 32 questions instead of four, and optional markdown context `sections`. A question with no options and " +
+			"allow_other is free text. The daemon renders the page, so you write no HTML or CSS, and it looks the same every time. " +
+			"It needs a durable host, as host_page does. It does not wait: it returns the page id and its URL, and marks the " +
+			"page waiting. The answers land in the page store, one key a question, q1 to qN, each " +
+			"{question, picks (your option order, from 0), labels, text}, then `submitted`. When they submit you get one " +
+			"read_messages line naming those keys, and read_page_store returns them. Resubmitting overwrites. `page` replaces a " +
+			"question page and clears its answers. Cite the page by its full URL.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input askPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.askPage(input.Title, input.askPageBody, input.Page, input.Standing)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(askedLine(reply, len(input.Questions)), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

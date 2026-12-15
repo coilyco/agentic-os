@@ -16,6 +16,8 @@ A seat on a durable host can host a page on its own daemon, with a small store t
 * **The answer notice.** When a person writes, the owning seat, if it is still live, gets one `read_messages` line per page within 5 seconds: `page <id> "<title>": <keys> changed, rev <n>`. It names keys and never values.
 * `set_artifact_waiting` and `remove_artifact` take a page id. Removing a page deletes its store.
 
+A seat that wants answers to questions writes no page at all: [`ask_page`](page-ask.md) renders one from ask_choice's schema.
+
 ## Who reads the answers
 
 The daemon that keeps the page decides (COI-5107), so a seat can host a page and exit.

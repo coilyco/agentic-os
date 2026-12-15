@@ -955,6 +955,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pageCall(cl, message)
 	case "page_host":
 		return d.pageHost(cl, message)
+	case "page_ask":
+		return d.pageAsk(cl, message)
 	case "page_store_read", "page_store_write":
 		return d.pageStoreSeat(cl, message)
 	case "page_store_get":
