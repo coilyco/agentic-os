@@ -452,7 +452,8 @@
     {#if onScreen || (app.attachedHostId && !overviewShown())}
       <div class="bar" class:on-seat={onScreen}>
         {#if onScreen}
-          {#if app.attachedHostId}{@render homeButton(false)}{/if}
+          <!-- A phone on its side keeps a two-button rail, so Home is in the menu there. -->
+          {#if app.attachedHostId && !reading}{@render homeButton(false)}{/if}
           <button
             type="button"
             class="switcher"
@@ -478,8 +479,8 @@
     <!-- Settings is the page on a phone, so the host menu is not stacked above it. -->
     {#if (!onScreen && !app.settingsOpen && !app.configurationOpen) || menuOpen}
       <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
-        <!-- A host page other than the attached one has no other way back. -->
-        {#if !onScreen && app.attachedHostId && app.selectedHostId !== app.attachedHostId}{@render homeButton(true)}{/if}
+        <!-- Where the bar has no Home button, and on another host's page. -->
+        {#if app.attachedHostId && (reading ? !underOverview : !onScreen && app.selectedHostId !== app.attachedHostId)}{@render homeButton(true)}{/if}
         <!-- Over a seat the menu is the seat switcher too, since the bar names only the one on screen. -->
         {#if onScreen}
           {#if app.attachedHostId || others.groups.length}{@render runningGroup(true)}{@render failedGroup()}{/if}
