@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -350,14 +351,23 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 
 // linked gives a page the address that opens it, when this deployment names a client.
 func (d *daemon) linked(item pageItem) pageItem {
-	if d.pageLink != nil {
-		link := *d.pageLink
-		query := link.Query()
-		query.Set("page", item.Page)
-		link.RawQuery = query.Encode()
-		item.URL = link.String()
-	}
+	item.URL = pageAddress(d.pageLink, item.Page, "")
 	return item
+}
+
+// pageAddress mirrors atClient in aterm-client page-open.ts, and is empty with no client.
+// Query order is fixed (page, host) because Values.Encode would sort host first.
+func pageAddress(client *url.URL, page, daemonID string) string {
+	if client == nil {
+		return ""
+	}
+	link := *client
+	link.Fragment, link.RawFragment = "", ""
+	link.RawQuery = "page=" + url.QueryEscape(page)
+	if daemonID != "" {
+		link.RawQuery += "&host=" + url.QueryEscape(daemonID)
+	}
+	return link.String()
 }
 
 var pageIDPattern = regexp.MustCompile(`^pg_[a-z2-7]{20}$`)
