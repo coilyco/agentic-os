@@ -251,7 +251,7 @@ func dialTest(t *testing.T) *testClient {
 	return &testClient{t: t, c: c}
 }
 
-var freshTime = regexp.MustCompile(`, sent \d\d:\d\dZ, <1m ago`)
+var freshTime = regexp.MustCompile(`, sent ` + sentPattern + `, <1m ago`)
 
 // undated takes the time of a just-sent message back out of what a seat read, so a
 // test names the line by sender and body. An older age is left, to be asserted.
