@@ -4,6 +4,8 @@
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import PageMenu from "./PageMenu.svelte";
+  import PageReply from "./PageReply.svelte";
+  import QuoteButton from "./QuoteButton.svelte";
   import { app, closeHostedPage, publishedPageAddress } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
@@ -18,6 +20,14 @@
   const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
   const address = $derived(open ? publishedPageAddress(open.page) : null);
   let failed = $state({ message: "", address: "" });
+  // The seat that published a page is on a machine, which may not be this one. The reply box
+  // shows where this machine can type to a seat, and says so when it cannot.
+  const reply = $derived(app.connection?.publishedReply);
+  const offline = $derived(app.link.state !== "live");
+  let refusedLocked = $state(false);
+  const locked = $derived(refusedLocked || !app.typing.allowed);
+  let frame = $state<HTMLIFrameElement>();
+  let replyBox = $state<{ quote(text: string): Promise<void> }>();
   function reload(): void {
     reloadHere();
     back?.focus();
@@ -32,6 +42,7 @@
     const page = shown;
     if (page === null) return;
     failed = { message: "", address: "" };
+    refusedLocked = false;
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
     // After a tick, since the shell behind is inert until the reader is gone.
@@ -52,7 +63,7 @@
 
   function keys(event: KeyboardEvent): void {
     if (event.key !== "Tab" || !dialog) return;
-    const items = [...dialog.querySelectorAll<HTMLElement>("button, iframe")].filter((item) => !item.hasAttribute("disabled"));
+    const items = [...dialog.querySelectorAll<HTMLElement>("button, iframe, textarea")].filter((item) => !item.hasAttribute("disabled"));
     const first = items[0];
     const last = items[items.length - 1];
     if (!first || !last) return;
@@ -86,8 +97,19 @@
       <p class="failure" role="alert">{failed.message} <code>{failed.address}</code></p>
     {/if}
     {#key open.load}
-      <iframe title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
+      <iframe bind:this={frame} title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
     {/key}
+    <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
+    {#if reply}
+      {#if offline}
+        <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
+      {:else if locked}
+        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
+      {/if}
+      {#key open.page}
+        <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={offline || locked} send={(text) => reply(open.page, text)} onlocked={() => (refusedLocked = true)} />
+      {/key}
+    {/if}
   </div>
 {/if}
 
@@ -98,6 +120,7 @@
   }
   header { display: flex; align-items: center; gap: 10px; }
   h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note { margin: 0; font-size: 13px; color: var(--muted); }
   .failure { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--danger-text); background: var(--danger-fill); }
   /* No fill of our own: a page on the dark scheme draws light text, and the engine paints
      white behind a light page itself (COI-4859). */

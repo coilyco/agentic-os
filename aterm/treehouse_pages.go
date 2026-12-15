@@ -341,6 +341,7 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 		return err
 	}
 	d.logf("%s published page %s, %d files", s.name, item.Page, item.Files)
+	d.notePublished(s, item.Page, message.Title)
 	item = d.linked(item)
 	// A new page only, so a seat that keeps replacing one never pings again. COI-4648
 	if message.PageID == "" && d.mayPing(s.role) {
@@ -400,5 +401,6 @@ func (d *daemon) pageCall(cl *client, message frame) error {
 	if err := d.pages.remove(ctx, message.PageID); err != nil {
 		return err
 	}
+	d.forgetPublished(message.PageID)
 	return cl.c.write(frame{Type: "page_removed", ID: message.ID, PageID: message.PageID})
 }

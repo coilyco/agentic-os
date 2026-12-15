@@ -10,7 +10,7 @@
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
   import { focusComposer } from "../lib/page-ref.svelte";
-  import { buttonPlace, selectionFrom, type Selected } from "../lib/page-quote";
+  import QuoteButton from "./QuoteButton.svelte";
 
   // A page this host keeps opens live, answering through window.treehouse. A
   // claude.ai page shows the source it was published from, with a link out to the real one.
@@ -24,30 +24,7 @@
   // Kept while offline, so the box and its draft do not vanish with the socket.
   const reply = $derived(row?.hosted ? app.connection?.pageReply : undefined);
 
-  // What the person has selected in the page, from its own script, while a reply box can take a quote.
-  let picked = $state<Selected | null>(null);
   let replyBox = $state<{ quote(text: string): Promise<void> }>();
-  let quoteButton = $state<HTMLButtonElement>();
-  let place = $state({ left: 0, top: 0 });
-
-  function selecting(event: MessageEvent): void {
-    if (!frame || event.source !== frame.contentWindow) return;
-    picked = reply ? selectionFrom(event.data) : null;
-  }
-
-  $effect(() => {
-    if (!picked || !frame || !dialog) return;
-    const at = frame.getBoundingClientRect();
-    const size = quoteButton?.getBoundingClientRect();
-    place = buttonPlace(picked.box, at, { width: size?.width || 72, height: size?.height || 40 }, { width: dialog.clientWidth, height: dialog.clientHeight });
-  });
-
-  function quoteIt(): void {
-    if (!picked) return;
-    void replyBox?.quote(picked.text);
-    picked = null;
-    frame?.contentWindow?.postMessage({ treehouse: "clear-selection" }, "*");
-  }
 
   // One bridge per hosted page, so a store read for one page never answers another.
   const bridge = $derived(page && row?.hosted ? bridgeFor(page.id) : null);
@@ -97,7 +74,6 @@
   // Focus moves in when it opens. On close it goes to the message box, else back where it came from.
   $effect(() => {
     if (app.pageOpen === null) return;
-    picked = null;
     failed = "";
     menuFailed = { message: "", address: "" };
     refusedLocked = false;
@@ -141,7 +117,7 @@
   }
 </script>
 
-<svelte:window onkeydown={escape} onmessage={selecting} />
+<svelte:window onkeydown={escape} />
 
 {#if app.pageOpen !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -183,10 +159,7 @@
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
       {/if}
-      {#if picked}
-        <!-- Pressing it must not drop the selection or take focus before the quote is read. -->
-        <button type="button" class="quote button primary" bind:this={quoteButton} style:left="{place.left}px" style:top="{place.top}px" onmousedown={(event) => event.preventDefault()} onclick={quoteIt}>Quote</button>
-      {/if}
+      <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
       {#if reply}
         {#key page.id}
           <PageReply bind:this={replyBox} page={page.id} from={row.from} disabled={offline || locked} send={(text) => reply(page.id, text)} onlocked={() => (refusedLocked = true)} />
@@ -239,6 +212,5 @@
   .address { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   code { font-family: var(--font-mono); user-select: all; }
   iframe { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
-  .quote { position: absolute; z-index: 2; min-height: 40px; min-width: 64px; justify-content: center; box-shadow: 0 6px 24px var(--shade); }
   .reader { animation: swell-in 200ms var(--ease-arrive); }
 </style>

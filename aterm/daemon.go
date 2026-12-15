@@ -126,6 +126,9 @@ type daemon struct {
 	endedMedia  map[string]*endedRing
 	// artifactDir keeps standing artifacts across a restart, empty for none.
 	artifactDir string
+	// published is the seat that published each page, by page id, guarded by publishedMu.
+	publishedMu sync.Mutex
+	published   map[string]publishedPage
 	// feedbackDir keeps each feedback report. It sits in the state directory and not
 	// beside the socket, since /tmp is cleared daily. Empty means none is taken.
 	feedbackDir string
@@ -456,6 +459,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.handWaitingFeedback()
 	}
 	d.restoreArtifacts()
+	d.restorePublished()
 	if os.Getenv(keepAwakeEnv) != "off" {
 		// After the host kind loads and holders are adopted. Under mu, since an adopted
 		// seat ending nudges from its own goroutine.
@@ -746,6 +750,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
+	}
+	if d.pages != nil {
+		welcome.Features = append(welcome.Features, publishedReplyFeature)
 	}
 	if d.browserServed() {
 		welcome.Features = append(welcome.Features, browserFeature, browserCloseFeature)
