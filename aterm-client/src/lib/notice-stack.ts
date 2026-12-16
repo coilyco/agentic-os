@@ -1,4 +1,4 @@
-// The notification area: a stack of mixed items under the text entry (COI-5213).
+// The notification area: mixed items heading the main column (COI-5213, COI-5263).
 // A new kind is one more union member and one branch in NoticeStack.svelte.
 import type { Note } from "./protocol";
 

@@ -14,7 +14,6 @@
   import { terminalFor } from "../lib/terminals";
   import SideRail from "../components/SideRail.svelte";
   import Composer from "../components/Composer.svelte";
-  import NoticeStack from "../components/NoticeStack.svelte";
   import LastReply from "../components/LastReply.svelte";
   import MediaChip from "../components/MediaChip.svelte";
   import { chipPutAway, putChipAway } from "../lib/media-chip.svelte";
@@ -109,6 +108,10 @@
     return () => removeEventListener("resize", read);
   });
   const keyboard = $derived(app.composing && tallest.height - height > 150);
+  $effect(() => {
+    app.keyboardUp = keyboard;
+    return () => (app.keyboardUp = false);
+  });
   const messages = $derived(messagesFor(session));
   // The seat's own screen stays mounted under the transcript, so dialog cards still read from it.
   const transcripts = $derived(app.connection?.transcripts);
@@ -818,8 +821,6 @@
             hostId={app.selectedHostId ?? ""}
             pending={{ note: (id, text, images, paths, sendId) => notePending(cacheKey(app.selectedHostId ?? "", id), text, Date.now(), images, paths, sendId), cancel: cancelPending }}
           />
-          <!-- Everything that wants the person sits under the text entry, never over it (COI-5213). -->
-          <NoticeStack away={keyboard} />
           <!-- Gives way to the keyboard, so the pin never takes the terminal's last lines. -->
           {#if narrow && !layout.reading && showRaw}<LastReply {session} connection={app.connection} hidden={app.composing} />{/if}
           </div>

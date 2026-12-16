@@ -202,6 +202,8 @@ export const app = $state({
   askShown: {} as Record<string, string>,
   /** The composer has focus. On a phone that is the soft keyboard being up. */
   composing: false,
+  /** The soft keyboard is up over a seat, so the top notice stack folds. */
+  keyboardUp: false,
   /** What was typed and not sent, by seat, so a lock or a seat change never takes it. */
   drafts: {} as Record<string, string>,
   /** Why typed input was not taken. Stays until dismissed or the next send. */

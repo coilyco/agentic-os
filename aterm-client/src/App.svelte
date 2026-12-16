@@ -90,11 +90,11 @@
   <Sidebar />
   <Vine seed={spotSeed(1)} />
   <main>
-    <!-- A popup lives in the canopy band at the top of this column. The note and page stack stays under the text entry (COI-5263, COI-5213). -->
-    <SeatToast />
+    <!-- Every notice, persistent or popup, lives in the canopy band at the top of this column on every view, never over a text entry (COI-5263, COI-5213). -->
     {#if !seatShown}<LinkBanner />{/if}
-    <!-- A seat with a text entry carries the stack itself, right under it. A screen with none heads it, in the flow, never over content (COI-5213, COI-5263). -->
-    {#if !(seatShown && app.connection)}<NoticeStack floor />{/if}
+    <NoticeStack />
+    <!-- After the stack, so a popup drops over the page below it and not over the cards. -->
+    <SeatToast />
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}
       <SettingsPanel />
