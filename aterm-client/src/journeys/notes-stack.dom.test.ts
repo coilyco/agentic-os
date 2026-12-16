@@ -27,6 +27,16 @@ it("a note shows whole above the text entry, with who left it, and Dismiss puts 
   expect(bed.mock.notesNow(), "the daemon dropped it").toEqual([]);
 });
 
+it("on a seat the stack sits inside the header band, so it moves nothing below it", async () => {
+  bed = await startBed({ notes: true });
+  await bed.openSeat(SEATS.imp);
+  const band = document.querySelector("header.banded")!;
+  bed.mock.addNote({ text: "in the band", identity: "Beetle-Ox", role: "eng-platform" });
+  const shown = await until(() => note(/^Note from Beetle-Ox/), "the note");
+  expect(band.contains(shown), "inside the band").toBe(true);
+  expect(document.querySelectorAll(".stack").length, "one stack, not two").toBe(1);
+});
+
 it("notes stack newest first, each with its own Dismiss, and focus moves on to the next one", async () => {
   bed = await startBed({ notes: true });
   await bed.openSeat(SEATS.imp);

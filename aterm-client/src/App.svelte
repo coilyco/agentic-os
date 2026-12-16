@@ -92,7 +92,7 @@
   <main>
     <!-- Every notice, persistent or popup, lives in the canopy band at the top of this column on every view, never over a text entry (COI-5263, COI-5213). -->
     {#if !seatShown}<LinkBanner />{/if}
-    <NoticeStack />
+    {#if !(seatShown && app.connection && app.noticeInBand)}<NoticeStack />{/if}
     <!-- After the stack, so a popup drops over the page below it and not over the cards. -->
     <SeatToast />
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>

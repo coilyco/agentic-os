@@ -204,6 +204,8 @@ export const app = $state({
   composing: false,
   /** The soft keyboard is up over a seat, so the top notice stack folds. */
   keyboardUp: false,
+  /** A seat's header band carries the notice stack, so the column's own stands down. */
+  noticeInBand: false,
   /** What was typed and not sent, by seat, so a lock or a seat change never takes it. */
   drafts: {} as Record<string, string>,
   /** Why typed input was not taken. Stays until dismissed or the next send. */

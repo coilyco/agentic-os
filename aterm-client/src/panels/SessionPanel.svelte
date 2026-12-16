@@ -10,6 +10,7 @@
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
+  import NoticeStack from "../components/NoticeStack.svelte";
   import LinkBanner from "../components/LinkBanner.svelte";
   import { terminalFor } from "../lib/terminals";
   import SideRail from "../components/SideRail.svelte";
@@ -111,6 +112,10 @@
   $effect(() => {
     app.keyboardUp = keyboard;
     return () => (app.keyboardUp = false);
+  });
+  $effect(() => {
+    app.noticeInBand = !phone;
+    return () => (app.noticeInBand = false);
   });
   const messages = $derived(messagesFor(session));
   // The seat's own screen stays mounted under the transcript, so dialog cards still read from it.
@@ -676,8 +681,9 @@
         <!-- A seat started with no host picked names the host it landed on (COI-4101). -->
         <p class="placed" role="status">{app.placement.text}</p>
       {/if}
-      <!-- Empty on purpose: the left sidebar already says which seat this is, and the band is the canopy's. -->
-      <header class:folded={phone}>
+      <!-- The left sidebar says which seat this is, so the band is the canopy's, and the notices sit inside it (COI-5263). -->
+      <header class:folded={phone} class:banded={!phone}>
+        {#if !phone}<NoticeStack band />{/if}
         <h1 class="visually-hidden">{session.identity}</h1>
         <!-- A phone asks Close in a sheet, with Keep under the thumb (COI-3913). -->
         {#if phone}<CloseSheet {session} />{/if}
@@ -880,6 +886,7 @@
   .body.wide { --side: minmax(360px, 50%); }
   .body.away { grid-template-columns: minmax(0, 1fr); }
   .body :global(.panel) { border-left: none; }
+  header.banded { position: relative; }
   header.folded { min-height: 0; padding: 0; border-bottom-width: 2px; }
   /* A phone: the seat's name and state on one row, its role and context on the next, so the header does not cost the terminal a third of the screen. */
   @media (max-width: 720px) {
