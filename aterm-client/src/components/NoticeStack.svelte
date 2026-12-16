@@ -13,6 +13,8 @@
 
   // The notification area: everything that wants the person, newest first, heading the main column on every view (COI-5263).
   // It folds while the soft keyboard is up, so the seat keeps its output.
+  // `band` is the seat's empty header: the stack fills it and scrolls inside, so it never moves what is below.
+  let { band = false }: { band?: boolean } = $props();
   const away = $derived(app.keyboardUp);
 
   // Re-read on each list refresh, which is when a page can turn up.
@@ -53,7 +55,7 @@
 </script>
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
-<div use:keepFocus class="stack" class:filled={items.length > 0 && !away} hidden={away} role="status" aria-live="polite">
+<div use:keepFocus class="stack" class:band class:filled={items.length > 0 && !away} hidden={away} role="status" aria-live="polite">
   {#if app.noteNotice}<p class="refusal" role="alert">{app.noteNotice}</p>{/if}
   {#each items as item (item.key)}
     {#if item.kind === "note"}
@@ -78,6 +80,14 @@
   .stack.filled { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; padding: 8px calc(var(--safe-right) + 12px) 8px 12px; }
   /* In the flow at the head of the column, so it never covers the list or the text entry below. */
   .stack.filled { border-bottom: 1px solid var(--line); }
+  .stack.band.filled { position: absolute; inset: 4px 12px; max-height: none; padding: 0; gap: 4px; border-bottom: none; z-index: 2; }
+  /* One row for the pages card: its title, the buttons, then Dismiss. */
+  .stack.band :global(section[aria-label="New pages for you"]) { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 8px; padding: 2px 2px 2px 12px; overflow: hidden; }
+  .stack.band :global(section[aria-label="New pages for you"] .head) { display: contents; }
+  .stack.band :global(section[aria-label="New pages for you"] .who) { flex: none; }
+  .stack.band :global(section[aria-label="New pages for you"] .open) { flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stack.band :global(section[aria-label="New pages for you"] .icon-button) { order: 9; margin-left: auto; }
+  .stack.band :global(section[aria-label="New pages for you"] .more) { white-space: nowrap; }
   .refusal { margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
   .card.failed { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 10px; border: 1px solid var(--danger-text); background: var(--surface); color: var(--text); font-family: var(--font-display); }
   .said { flex: 1; min-width: 0; margin: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }

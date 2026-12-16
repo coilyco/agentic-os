@@ -37,7 +37,9 @@ it("leaves the top band empty but for a heading a screen reader hears", async ()
   const heading = await until(() => screen.queryByRole("heading", { name: "Fresh-Ox", level: 1 }), "the seat's name");
   expect(heading.className).toContain("visually-hidden");
   const header = heading.closest("header")!;
-  expect([...header.children], "something else is in the band").toEqual([heading]);
+  // The notice stack lives in the band (COI-5263) and shows nothing while it is empty.
+  const others = [...header.children].filter((child) => child !== heading && !child.matches(".stack:not(.filled)"));
+  expect(others, "something else is in the band").toEqual([]);
 });
 
 it("says how old an old line is, and a seat with none says its state", async () => {
