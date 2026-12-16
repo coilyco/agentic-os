@@ -11,10 +11,9 @@
   import { putAway } from "../lib/page-dismissals.svelte";
   import { unseenPages } from "../lib/page-news";
 
-  // The notification area: everything that wants the person, newest first, under the text entry and never over it (COI-5213).
-  // `floor` is the stack on a screen with no text entry, which stays at the bottom of the scrolling page.
-  // `away` folds it while the soft keyboard is up, so the seat keeps its output.
-  let { floor = false, away = false }: { floor?: boolean; away?: boolean } = $props();
+  // The notification area: everything that wants the person, newest first, heading the main column on every view (COI-5263).
+  // It folds while the soft keyboard is up, so the seat keeps its output.
+  const away = $derived(app.keyboardUp);
 
   // Re-read on each list refresh, which is when a page can turn up.
   // A page put away on another device is not news here either (COI-4804).
@@ -54,7 +53,7 @@
 </script>
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
-<div use:keepFocus class="stack" class:floor class:filled={items.length > 0 && !away} hidden={away} role="status" aria-live="polite">
+<div use:keepFocus class="stack" class:filled={items.length > 0 && !away} hidden={away} role="status" aria-live="polite">
   {#if app.noteNotice}<p class="refusal" role="alert">{app.noteNotice}</p>{/if}
   {#each items as item (item.key)}
     {#if item.kind === "note"}
@@ -77,8 +76,8 @@
   .stack[hidden] { display: none; }
   /* Tall enough for a few notes, then it scrolls inside itself, so it never takes the seat's whole screen. */
   .stack.filled { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; padding: 8px calc(var(--safe-right) + 12px) 8px 12px; }
-  /* A screen with no text entry heads the page with it, in the flow, so it never covers the list below. */
-  .stack.floor.filled { border-bottom: 1px solid var(--line); }
+  /* In the flow at the head of the column, so it never covers the list or the text entry below. */
+  .stack.filled { border-bottom: 1px solid var(--line); }
   .refusal { margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
   .card.failed { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 10px; border: 1px solid var(--danger-text); background: var(--surface); color: var(--text); font-family: var(--font-display); }
   .said { flex: 1; min-width: 0; margin: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
