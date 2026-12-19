@@ -83,7 +83,7 @@ func (d *daemon) closeSelf(cl *client, message frame) error {
 		return err
 	}
 	d.logf("closing session %s (pid %d) for itself", s.name, s.pid)
-	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name}); err != nil {
+	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Text: d.timersLeft(s)}); err != nil {
 		return err
 	}
 	go func() {

@@ -42,11 +42,11 @@ func fakeBackend() mcpBackend {
 		clear: func(target string, force bool) (string, string, error) {
 			return target, "/clear", nil
 		},
-		close: func(target string, force bool) (string, int, error) {
-			return target, 0, nil
+		close: func(target string, force bool) (string, int, string, error) {
+			return target, 0, "", nil
 		},
-		closeSelf: func(force bool) (string, error) {
-			return "eng-platform-beetle-ox", nil
+		closeSelf: func(force bool) (string, string, error) {
+			return "eng-platform-beetle-ox", "", nil
 		},
 		stage: func(command, note string) (stageResult, error) {
 			if strings.Contains(command, "\n") {

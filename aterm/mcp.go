@@ -33,8 +33,8 @@ type mcpBackend struct {
 	send         func(target, body string, opts sendOptions) (peerMessage, error)
 	status       func(target string, lines int) (sessionStatus, error)
 	clear        func(target string, force bool) (string, string, error)
-	close        func(target string, force bool) (string, int, error)
-	closeSelf    func(force bool) (string, error)
+	close        func(target string, force bool) (string, int, string, error)
+	closeSelf    func(force bool) (string, string, error)
 	stage        func(command, note string) (stageResult, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
@@ -422,20 +422,20 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			if input.To != "" {
 				return nil, nil, errors.New("give either self or to, not both")
 			}
-			name, err := backend.closeSelf(input.Force)
+			name, left, err := backend.closeSelf(input.Force)
 			if err != nil {
 				return nil, nil, err
 			}
-			return textResult(fmt.Sprintf("closing %s", name), false)
+			return textResult(fmt.Sprintf("closing %s%s", name, left), false)
 		}
 		if input.To == "" {
 			return nil, nil, errors.New("close_session needs to, or self to end your own session")
 		}
-		name, code, err := backend.close(input.To, input.Force)
+		name, code, left, err := backend.close(input.To, input.Force)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("closed %s (exit %d)", name, code), false)
+		return textResult(fmt.Sprintf("closed %s (exit %d)%s", name, code, left), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
