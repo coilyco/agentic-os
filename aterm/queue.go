@@ -20,8 +20,8 @@ const (
 	redirectFeature = "redirect"
 )
 
-// seat armed for itself, and Operator is Kai's composed words, shown only to her client.
-// seat armed for itself, and Operator is Kai's composed words, read only by her client.
+// heldMessage is one undelivered message as `queue` shows it. Own is a timer or answer
+// the seat armed for itself, and Operator is Kai's words, shown only to her client.
 type heldMessage struct {
 	ID       string    `json:"id"`
 	From     string    `json:"from"`
