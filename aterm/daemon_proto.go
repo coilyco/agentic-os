@@ -172,6 +172,10 @@ type frame struct {
 	NotifyIdle bool `json:"notify_idle,omitempty"`
 	// Operator is a mesh close or drop asked by the operator's client, not by a seat.
 	Operator bool `json:"operator,omitempty"`
+	// To is the seat a redirect moves Target's undelivered messages to, and Queued
+	// what a queue read answers (COI-5354).
+	To     string        `json:"to,omitempty"`
+	Queued []heldMessage `json:"queued,omitempty"`
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`

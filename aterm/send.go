@@ -736,6 +736,9 @@ func agentStateWord(view sessionView) string {
 
 // limitWords is a usage limit in the reader's local time, empty for none.
 func limitWords(limit *limitView, zone *time.Location) string {
+	if limit != nil && limit.Card {
+		return "at the usage-limit menu" + limitReset(limit, zone)
+	}
 	switch {
 	case limit == nil:
 		return ""
@@ -745,6 +748,17 @@ func limitWords(limit *limitView, zone *time.Location) string {
 		return "usage limit over at " + limit.Until.In(zone).Format(time.Kitchen)
 	}
 	return "usage limit until " + limit.Until.In(zone).Format(time.Kitchen)
+}
+
+// limitReset is when a limit menu's limit resets, and whether that has passed.
+func limitReset(limit *limitView, zone *time.Location) string {
+	switch {
+	case limit.Until == nil:
+		return ", reset time unknown"
+	case limit.Over:
+		return ", limit over at " + limit.Until.In(zone).Format(time.Kitchen)
+	}
+	return ", limit until " + limit.Until.In(zone).Format(time.Kitchen)
 }
 
 func listAgents() ([]sessionView, error) {

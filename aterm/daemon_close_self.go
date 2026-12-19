@@ -33,7 +33,7 @@ func closeHeld(s *ptySession) error {
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)
-			way = fmt.Sprintf(". The operator or the director can discard them with `treehouse drop %s`", s.name)
+			way = fmt.Sprintf(". The operator or the director can read them with `treehouse queue %[1]s`, move them with `treehouse redirect %[1]s <seat>`, or discard them with `treehouse drop %[1]s`", s.name)
 		}
 	}
 	if held == "" {

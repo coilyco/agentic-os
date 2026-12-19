@@ -1506,6 +1506,15 @@ func (s *ptySession) statusAs(lines int, show func([]string) []string) sessionSt
 	}
 }
 
+// limitNow is the usage limit a client sees: a codex seat's rollout, or a claude
+// seat's menu while it sits on one. Caller holds mu.
+func (s *ptySession) limitNow(now time.Time, state string, lines []string) *limitView {
+	if view := s.limit.view(now); view != nil || s.seat != "claude" || state != statePrompt {
+		return view
+	}
+	return claudeLimitCard(lines, s.stateSince).view(now)
+}
+
 func (s *ptySession) view() sessionView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1555,7 +1564,7 @@ func (s *ptySession) view() sessionView {
 		Pending:      len(s.pending),
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,
-		Limit:        s.limit.view(now),
+		Limit:        s.limitNow(now, state, lines),
 		LastReply:    s.lastReply,
 		LastReplyAt:  repliedAt,
 		Ref:          sessionRef(s.name, s.started),

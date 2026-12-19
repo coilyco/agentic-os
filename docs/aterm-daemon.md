@@ -14,7 +14,7 @@
 
 **A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` is opaque. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 
-**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `treehouse drop`.
+**Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `redirect` or `drop` clears it.
 
 **A holder owns each session's terminal**, so a daemon crash leaves sessions running ([holders](aterm-bundles.md#daemon-internals-launch-holders-and-sentry)).
 

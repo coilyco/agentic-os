@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -11,11 +14,14 @@ import (
 type limitView struct {
 	Until *time.Time `json:"until,omitempty"`
 	Over  bool       `json:"over,omitempty"`
+	// Card is a claude seat sitting at the usage-limit menu, which no one has answered.
+	Card bool `json:"card,omitempty"`
 }
 
 // limitReading is what the rollout said, kept on the session until it is read again.
 type limitReading struct {
 	until time.Time
+	card  bool
 }
 
 // view is the reading as a client sees it at now, nil for no limit.
@@ -24,17 +30,17 @@ func (r *limitReading) view(now time.Time) *limitView {
 		return nil
 	}
 	if r.until.IsZero() {
-		return &limitView{}
+		return &limitView{Card: r.card}
 	}
 	until := r.until.UTC()
-	return &limitView{Until: &until, Over: !now.Before(r.until)}
+	return &limitView{Until: &until, Over: !now.Before(r.until), Card: r.card}
 }
 
 func sameLimit(a, b *limitReading) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.until.Equal(b.until)
+	return a.until.Equal(b.until) && a.card == b.card
 }
 
 // codexUsageLimitExceeded is codex's error code for a turn its plan's limit stopped.
@@ -105,4 +111,81 @@ func latest(a, b time.Time) time.Time {
 		return b
 	}
 	return a
+}
+
+// claudeLimitMenu is the row claude's usage-limit menu leads with. It never times out
+// (COI-5354).
+const claudeLimitMenu = "Stop and wait for limit to reset"
+
+// claudeLimitReset reads the line the menu sits under: "resets Dec 18, 10pm (UTC)", or
+// "resets 3pm (UTC)" for a limit that clears the same day.
+var claudeLimitReset = regexp.MustCompile(`resets (?:([A-Z][a-z]{2}) (\d{1,2}), )?(\d{1,2})(?::(\d{2}))?\s?([ap]m)(?: \(([^)]+)\))?`)
+
+// claudeLimitCard reads whether the screen is the usage-limit menu, and when it resets.
+// since is when the seat reached it, which a reset with no date counts forward from.
+func claudeLimitCard(lines []string, since time.Time) *limitReading {
+	var menu bool
+	var reset []string
+	for _, line := range lines {
+		if strings.Contains(line, claudeLimitMenu) {
+			menu = true
+		}
+		if m := claudeLimitReset.FindStringSubmatch(line); m != nil {
+			reset = m
+		}
+	}
+	if !menu {
+		return nil
+	}
+	reading := &limitReading{card: true}
+	if reset != nil {
+		reading.until = claudeResetTime(reset, since)
+	}
+	return reading
+}
+
+// claudeResetTime is the moment a match of claudeLimitReset names, zero when its zone is
+// not one this host knows.
+func claudeResetTime(m []string, since time.Time) time.Time {
+	zone := time.UTC
+	if m[6] != "" {
+		loaded, err := time.LoadLocation(m[6])
+		if err != nil {
+			return time.Time{}
+		}
+		zone = loaded
+	}
+	hour, _ := strconv.Atoi(m[3])
+	minute, _ := strconv.Atoi(m[4])
+	hour %= 12
+	if m[5] == "pm" {
+		hour += 12
+	}
+	local := since.In(zone)
+	if m[1] == "" {
+		at := time.Date(local.Year(), local.Month(), local.Day(), hour, minute, 0, 0, zone)
+		if at.Before(since) {
+			at = at.AddDate(0, 0, 1)
+		}
+		return at.UTC()
+	}
+	month, ok := monthNumber(m[1])
+	if !ok {
+		return time.Time{}
+	}
+	day, _ := strconv.Atoi(m[2])
+	at := time.Date(local.Year(), month, day, hour, minute, 0, 0, zone)
+	if at.Before(since.AddDate(0, 0, -1)) {
+		at = at.AddDate(1, 0, 0)
+	}
+	return at.UTC()
+}
+
+func monthNumber(abbreviation string) (time.Month, bool) {
+	for month := time.January; month <= time.December; month++ {
+		if month.String()[:3] == abbreviation {
+			return month, true
+		}
+	}
+	return 0, false
 }
