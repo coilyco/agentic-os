@@ -124,22 +124,14 @@ var claudeLimitReset = regexp.MustCompile(`resets (?:([A-Z][a-z]{2}) (\d{1,2}), 
 // claudeLimitCard reads whether the screen is the usage-limit menu, and when it resets.
 // since is when the seat reached it, which a reset with no date counts forward from.
 func claudeLimitCard(lines []string, since time.Time) *limitReading {
-	var menu bool
-	var reset []string
-	for _, line := range lines {
-		if strings.Contains(line, claudeLimitMenu) {
-			menu = true
-		}
-		if m := claudeLimitReset.FindStringSubmatch(line); m != nil {
-			reset = m
-		}
-	}
-	if !menu {
+	// Joined, since a narrow screen wraps "resets Dec" from "18, 10pm (UTC)".
+	text := strings.Join(strings.Fields(strings.Join(lines, " ")), " ")
+	if !strings.Contains(text, claudeLimitMenu) {
 		return nil
 	}
 	reading := &limitReading{card: true}
-	if reset != nil {
-		reading.until = claudeResetTime(reset, since)
+	if all := claudeLimitReset.FindAllStringSubmatch(text, -1); len(all) > 0 {
+		reading.until = claudeResetTime(all[len(all)-1], since)
 	}
 	return reading
 }

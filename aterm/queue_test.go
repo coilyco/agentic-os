@@ -128,3 +128,12 @@ func TestAResetWithNoDateCountsForwardFromWhenTheSeatReachedTheMenu(t *testing.T
 		}
 	}
 }
+
+// Seen live on a seat at 136 columns: the harness wrapped the reset line after "Dec".
+func TestAResetLineTheScreenWrappedIsStillRead(t *testing.T) {
+	screen := []string{"  \u23bf  You've hit your weekly limit \u00b7 resets Dec", "     18, 10pm (UTC)", "", "  \u276f 1. Stop and wait for limit to reset"}
+	got := claudeLimitCard(screen, time.Date(2026, 12, 18, 21, 0, 0, 0, time.UTC))
+	if want := time.Date(2026, 12, 18, 22, 0, 0, 0, time.UTC); got == nil || !got.until.Equal(want) {
+		t.Fatalf("reading = %+v, want the reset at %s", got, want)
+	}
+}
