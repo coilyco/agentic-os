@@ -25,8 +25,11 @@ roles:
         model: claude-sonnet-5-5
         effort: high
   sysadmin-access:
-    agent: codex
+    agent: goose
     harnesses:
+      goose:
+        provider: openai
+        model: chat/default
       codex:
         model: gpt-6-sol
   scientist:
