@@ -1627,11 +1627,12 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if caller != nil {
 		by = caller.name
 	}
+	left := d.timersLeft(s)
 	code, err := d.endSession(s, message.Force, by)
 	if err != nil {
 		return err
 	}
-	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code})
+	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code, Text: left})
 }
 
 // endSession closes s for by under every close hold, and reports its exit code.

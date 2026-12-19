@@ -36,7 +36,7 @@ It is your own note coming back, not Kai and not a peer. Its [age](message-text.
 * **Host sleep** - due times are wall-clock, checked each second, so a missed one fires on the first tick after wake.
 * **A failed or cut-off delivery** - a timer is forgotten only once delivered, so it is sent again after 30 seconds. A prompt can arrive twice, so make the step safe to repeat.
 
-`treehouse drop` on the seat cancels a queued timer with its other messages. A pending timer keeps an idle daemon running.
+`treehouse drop` on the seat cancels a queued timer with its other messages. `treehouse close` leaves an armed one for the conversation, so a reopen takes it, and its reply names each one left with `treehouse timer cancel <id>` (COI-5370). A closed seat's timer with no seat shows `no live seat` in `treehouse timer list`. A pending timer keeps an idle daemon running.
 
 ## When it is missed
 

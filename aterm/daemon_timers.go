@@ -518,3 +518,19 @@ func (d *daemon) withdrawQueued(id string) {
 		}
 	}
 }
+
+// timersLeft is a sentence naming the armed timers a close of s leaves for its
+// conversation, or "" for none (COI-5370).
+func (d *daemon) timersLeft(s *ptySession) string {
+	var left []string
+	for _, t := range d.timers.snapshot() {
+		if t.Answer == "" && t.follows(s) {
+			left = append(left, fmt.Sprintf("%s due %s %q", t.ID, t.Due.UTC().Format("01-02 15:04Z"), cleanLine(t.Prompt, 48)))
+		}
+	}
+	if len(left) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(". It left %d armed timer(s) for its conversation, which `treehouse timer cancel <id>` cancels: %s",
+		len(left), strings.Join(left, "; "))
+}
