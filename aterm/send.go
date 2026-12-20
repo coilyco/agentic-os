@@ -733,7 +733,11 @@ func agentState(view sessionView) string {
 		parts = append(parts, "operator drafting")
 	}
 	if view.Pending > 0 {
-		parts = append(parts, fmt.Sprintf("%d pending", view.Pending))
+		held := fmt.Sprintf("%d pending", view.Pending)
+		if len(view.PendingFrom) > 0 {
+			held += " from " + strings.Join(view.PendingFrom, ", ")
+		}
+		parts = append(parts, held)
 	}
 	if len(view.Timers) > 0 {
 		parts = append(parts, fmt.Sprintf("%d timer(s), next %s", len(view.Timers), view.Timers[0].Due.UTC().Format("15:04Z")))

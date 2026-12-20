@@ -99,6 +99,44 @@ func TestAQueuedMessageSurvivesADaemonRestart(t *testing.T) {
 	}
 }
 
+// COI-3615: a restart names who to ask again, and the agents line says who is waiting.
+func TestTheRosterNamesWhoSentWhatIsQueuedBeforeAndAfterARestart(t *testing.T) {
+	rig := newHoldRig(t)
+	rig.startDaemon()
+	_, senderToken := mailSeat(t, "prod-director-owl", "prod-director", "Owl", "sleep 60")
+	gate := filepath.Join(rig.dir, "ready")
+	mailSeat(t, "goose-evie", "goose", "Evie",
+		"while [ ! -f "+gate+" ]; do sleep 0.1; done; printf 'READY\\033[?2004h\\n'; cat")
+	sendAs(t, senderToken, "goose-evie", "dispatch COI-1")
+	sendAs(t, senderToken, "goose-evie", "dispatch COI-2")
+	seat := func() sessionView {
+		views, _, err := listLive()
+		if err != nil {
+			t.Fatalf("roster: %v\n%s", err, rig.log.String())
+		}
+		for _, view := range views {
+			if view.Name == "goose-evie" {
+				return view
+			}
+		}
+		t.Fatalf("no goose-evie in %+v", views)
+		return sessionView{}
+	}
+	for _, when := range []string{"before", "after"} {
+		view := seat()
+		if view.Pending != 2 || len(view.PendingFrom) != 1 || !strings.Contains(view.PendingFrom[0], "Owl") {
+			t.Fatalf("%s the restart: pending %d from %v, want 2 from the one sender", when, view.Pending, view.PendingFrom)
+		}
+		if got := agentState(view); !strings.Contains(got, "2 pending from "+view.PendingFrom[0]) {
+			t.Fatalf("%s the restart the agents line is %q", when, got)
+		}
+		if when == "before" {
+			rig.killDaemon(syscall.SIGTERM)
+			rig.startDaemon()
+		}
+	}
+}
+
 func TestAReadMessageStaysReadOverARestart(t *testing.T) {
 	rig := newHoldRig(t)
 	rig.startDaemon()
