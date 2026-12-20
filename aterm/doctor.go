@@ -203,7 +203,7 @@ func checkTerminal(
 	report *doctorReport,
 ) {
 	name := strings.TrimSpace(cmd.String("terminal-bin"))
-	terminal, err := requireBinary(deps.lookPath, name)
+	terminal, err := requireTerminal(deps.lookPath, name)
 	if err != nil {
 		report.add("terminal", doctorFail, "%v", err)
 		report.add("terminal config", doctorFail, "not read, %s is missing", name)

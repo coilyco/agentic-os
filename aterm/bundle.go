@@ -283,7 +283,7 @@ func buildBundlePlan(ctx context.Context, deps commandDeps, cmd *cli.Command) (b
 	if err != nil {
 		return bundlePlan{}, fmt.Errorf("aos binary: %w", err)
 	}
-	terminal, err := requireBinary(deps.lookPath, cmd.String("terminal-bin"))
+	terminal, err := requireTerminal(deps.lookPath, cmd.String("terminal-bin"))
 	if err != nil {
 		return bundlePlan{}, fmt.Errorf("terminal binary: %w", err)
 	}
