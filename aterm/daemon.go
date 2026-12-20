@@ -1044,7 +1044,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "stage":
 		return d.stage(cl, message)
 	case "status":
-		if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
+		name, host, addressed := strings.Cut(message.Target, "@")
+		if addressed {
 			if name == "" || host == "" {
 				return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
 			}
@@ -1054,7 +1055,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 			}
 			message.Target = name
 		}
-		s, err := d.oneTarget(message.Target)
+		s, err := d.oneNamed(message.Target, addressed)
 		if err != nil {
 			if linked := d.mesh.hostNames(); exitCodeFor(err) == exitOffRoster && linked != "none" {
 				return withExit(exitOffRoster, fmt.Errorf("%w. `name@host` reads a seat on a linked host (%s)", err, linked))
@@ -1662,6 +1663,7 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if message.Self {
 		return d.closeSelf(cl, message)
 	}
+	_, onHost := splitHost(message.Target)
 	if relayed, err := d.relayEnd(cl, &message, meshClose); relayed || err != nil {
 		return err
 	}
@@ -1669,7 +1671,7 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 		return d.closeTerminal(cl, message, shell)
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, onHost != "" || ref != "")
 	if err != nil {
 		return err
 	}
@@ -1739,7 +1741,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 		}
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, ref != "")
 	if err != nil {
 		return err
 	}

@@ -226,6 +226,8 @@ func ownMessage(p *pendingSend) bool {
 
 // redirectSession moves one seat's undelivered messages to another seat of its role.
 func (d *daemon) redirectSession(cl *client, message frame) error {
+	_, fromHost := splitHost(message.Target)
+	_, toHost := splitHost(message.To)
 	if rest, host := splitHost(message.Target); host != "" {
 		if !d.isSelfHost(host) {
 			return withExit(exitUsage, fmt.Errorf("%s is on %s, and a redirect runs on the host that holds the seat. "+
@@ -234,7 +236,7 @@ func (d *daemon) redirectSession(cl *client, message frame) error {
 		message.Target = rest
 	}
 	fromName, fromRef := splitRef(message.Target)
-	from, err := d.oneTarget(fromName)
+	from, err := d.oneNamed(fromName, fromHost != "" || fromRef != "")
 	if err != nil {
 		return err
 	}
@@ -252,7 +254,7 @@ func (d *daemon) redirectSession(cl *client, message frame) error {
 		message.To = rest
 	}
 	toName, toRef := splitRef(message.To)
-	to, err := d.oneTarget(toName)
+	to, err := d.oneNamed(toName, toHost != "" || toRef != "")
 	if err != nil {
 		return err
 	}
