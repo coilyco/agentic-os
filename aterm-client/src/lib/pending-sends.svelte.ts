@@ -177,14 +177,34 @@ export function markLost(key: string, sendId: string): void {
 // Words a person took back from a dropped send, for the seat's composer to pick up.
 const returned = $state<Record<string, string>>({});
 
+// The send id of each dropped compose send whose words went back, by seat then words.
+// The host may have typed it from the dead link, so an unchanged resend repeats the id.
+const putBackIds = new Map<string, Map<string, string>>();
+const PUT_BACK_IDS_KEPT = 16;
+
 /** Takes the send out of the transcript and hands its words to the composer. */
 export function putBack(id: number): void {
   for (const key of Object.keys(held)) {
     const send = held[key]?.find((one) => one.id === id);
     if (!send) continue;
     if (send.text) returned[key] = returned[key] ? `${returned[key]}\n${send.text}` : send.text;
+    if (send.sendId && send.state === "dropped" && send.text.trim() && send.paths.length === 0) {
+      const ids = putBackIds.get(key) ?? new Map<string, string>();
+      ids.set(send.text.trim(), send.sendId);
+      if (ids.size > PUT_BACK_IDS_KEPT) ids.delete(ids.keys().next().value as string);
+      putBackIds.set(key, ids);
+    }
     drop(key, new Set([id]));
   }
+}
+
+/** The id a put-back send went under, once, for unchanged words with no file (COI-4880).
+ * The host types a repeated id once. Edited words are a new message. */
+export function reuseSendId(key: string, words: string, paths: readonly string[]): string | undefined {
+  const ids = putBackIds.get(key);
+  const sendId = paths.length === 0 ? ids?.get(words.trim()) : undefined;
+  if (sendId) ids?.delete(words.trim());
+  return sendId;
 }
 
 /** The words put back for this seat, once. */

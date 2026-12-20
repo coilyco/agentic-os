@@ -32,7 +32,7 @@
   import { newSendId } from "../lib/compose";
 import { flushHeld, later } from "../lib/send-outbox";
   import { inAndroidApp } from "../lib/open-external";
-  import { takeBack } from "../lib/pending-sends.svelte";
+  import { reuseSendId, takeBack } from "../lib/pending-sends.svelte";
   import { cacheKey } from "../lib/transcript-cache";
 
   // `sessions` is the list the sidebar holds, so `@` completion adds no daemon verb.
@@ -492,7 +492,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     }
     // Before the first byte leaves, so it shows in the transcript on the next frame.
     // A host with `compose` types it itself, so one frame is the whole send.
-    const sendId = connection.canCompose && connection.compose ? newSendId() : undefined;
+    const sendId = connection.canCompose && connection.compose ? (reuseSendId(cacheKey(hostId, target.id), said, paths) ?? newSendId()) : undefined;
     lastPending = said || paths.length > 0 ? pending?.note(target.id, said, paths.length, paths, sendId) : undefined;
     const outboxKey = cacheKey(hostId, target.id);
     if (sendId) connection.compose?.(target.id, said, paths, sendId);
