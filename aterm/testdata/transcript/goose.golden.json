@@ -1,0 +1,133 @@
+{
+  "reader": "goose",
+  "items": [
+    {
+      "id": "msg_1",
+      "kind": "peer",
+      "text": "Do these four steps in order, one tool call each: 1) use write to create notes.txt containing two lines, alpha and beta. 2) use edit to replace beta with gamma and delta on two lines. 3) use shell to run: cat notes.txt. 4) use shell to run: false. Then reply in one short sentence.",
+      "at": "2026-11-06T21:20:00Z",
+      "from": {
+        "role": "prod-director",
+        "identity": "Demo-Ox"
+      }
+    },
+    {
+      "id": "msg_3:call_1",
+      "kind": "tool",
+      "at": "2026-11-06T21:20:02Z",
+      "model": "model-test",
+      "for": "msg_1",
+      "tool": {
+        "name": "write",
+        "class": "edit",
+        "summary": "Wrote notes.txt +2 -0",
+        "ok": true,
+        "diff": {
+          "files": 1,
+          "added": 2,
+          "removed": 0
+        }
+      }
+    },
+    {
+      "id": "msg_6:call_2",
+      "kind": "tool",
+      "at": "2026-11-06T21:20:04Z",
+      "model": "model-test",
+      "for": "msg_1",
+      "tool": {
+        "name": "edit",
+        "class": "edit",
+        "summary": "Edited notes.txt +2 -1",
+        "ok": true,
+        "diff": {
+          "files": 1,
+          "added": 2,
+          "removed": 1
+        }
+      }
+    },
+    {
+      "id": "msg_9:call_3",
+      "kind": "tool",
+      "at": "2026-11-06T21:20:08Z",
+      "model": "model-test",
+      "for": "msg_1",
+      "tool": {
+        "name": "shell",
+        "class": "shell",
+        "summary": "Ran cat notes.txt",
+        "ok": true,
+        "output": "alpha\ngamma\ndelta"
+      }
+    },
+    {
+      "id": "msg_12:call_4",
+      "kind": "tool",
+      "at": "2026-11-06T21:20:11Z",
+      "model": "model-test",
+      "for": "msg_1",
+      "tool": {
+        "name": "shell",
+        "class": "shell",
+        "summary": "Ran false",
+        "ok": false,
+        "output": "(no output)\n\nCommand exited with code 1"
+      }
+    },
+    {
+      "id": "msg_15",
+      "kind": "reply",
+      "text": "All four steps have been executed in order as requested.",
+      "at": "2026-11-06T21:20:13Z",
+      "model": "model-test",
+      "complete": true,
+      "for": "msg_1"
+    },
+    {
+      "id": "msg_18",
+      "kind": "note",
+      "text": "Context compacted",
+      "at": "2026-11-06T21:20:21Z",
+      "for": "msg_1"
+    },
+    {
+      "id": "msg_19",
+      "kind": "prompt",
+      "text": "Look up the demo record and run the tests",
+      "at": "2026-11-06T21:20:30Z"
+    },
+    {
+      "id": "msg_20",
+      "kind": "reply",
+      "text": "Looking it up.",
+      "at": "2026-11-06T21:20:31Z",
+      "model": "model-test"
+    },
+    {
+      "id": "msg_20:call_5",
+      "kind": "tool",
+      "at": "2026-11-06T21:20:31Z",
+      "model": "model-test",
+      "tool": {
+        "name": "linear__get_issue",
+        "class": "mcp",
+        "summary": "Called linear.get_issue",
+        "ok": true,
+        "output": "{\"id\":\"DEMO-1\"}"
+      }
+    },
+    {
+      "id": "msg_20:call_6",
+      "kind": "tool",
+      "at": "2026-11-06T21:20:31Z",
+      "model": "model-test",
+      "tool": {
+        "name": "shell",
+        "class": "shell",
+        "summary": "Ran just test"
+      }
+    }
+  ],
+  "more": false
+}

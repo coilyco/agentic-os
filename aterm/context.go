@@ -56,6 +56,18 @@ func sigOf(path string) (fileSig, bool) {
 	return fileSig{info.Size(), info.ModTime()}, true
 }
 
+// walSig is a SQLite database with its write-ahead log, where a write lands first.
+func walSig(db string) (fileSig, bool) {
+	sig, ok := sigOf(db)
+	if wal, has := sigOf(db + "-wal"); has {
+		sig.size += wal.size
+		if wal.mod.After(sig.mod) {
+			sig.mod = wal.mod
+		}
+	}
+	return sig, ok
+}
+
 // fileTailLines is the whole lines in the last `window` bytes of a file, oldest first.
 func fileTailLines(path string, window int64) ([][]byte, error) {
 	file, err := os.Open(path)
@@ -199,6 +211,8 @@ func stampOf(stamp, path string) time.Time {
 type contextSource struct {
 	path string
 	sig  fileSig
+	// session is a goose seat's id, whose database is shared by every session of its home.
+	session string
 }
 
 // setContext keeps a new reading and says whether it differs. A round with no
@@ -232,6 +246,9 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 			source.path, err = transcriptPath(entry)
 		case "codex":
 			source.path, err = codexRollout(entry, all)
+		case "goose":
+			source.path = gooseDB(entry)
+			source.session, err = gooseSession(source.path, entry, all)
 		}
 		if err != nil || source.path == "" {
 			s.mu.Lock()
@@ -244,6 +261,9 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 		}
 	}
 	sig, ok := sigOf(source.path)
+	if s.seat == "goose" {
+		sig, ok = walSig(source.path)
+	}
 	if !ok {
 		s.mu.Lock()
 		s.contextFile = contextSource{}
@@ -257,7 +277,9 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 	var limit *limitReading
 	var err error
 	settingsMoved := false
-	if s.seat == "claude" {
+	if s.seat == "goose" {
+		view, err = gooseContext(source.path, source.session)
+	} else if s.seat == "claude" {
 		var lines [][]byte
 		if lines, err = fileTailLines(source.path, contextTail); err == nil {
 			view = claudeContextOf(lines, source.path, claudeWindow(entry.Argv))
@@ -282,7 +304,7 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 }
 
 // refreshContexts reads every live seat once and pushes the roster if a reading
-// moved. Only claude and codex seats have a transcript to read.
+// moved. A claude, codex or goose seat has one to read.
 func (d *daemon) refreshContexts() {
 	d.mu.Lock()
 	sessions := make([]*ptySession, 0, len(d.sessions))
@@ -298,7 +320,7 @@ func (d *daemon) refreshContexts() {
 	changed := false
 	for _, s := range sessions {
 		switch s.seat {
-		case "claude", "codex":
+		case "claude", "codex", "goose":
 			entry, err := findRecorded(recorded, s.name)
 			if err != nil {
 				continue
