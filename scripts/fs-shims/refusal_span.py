@@ -1,15 +1,9 @@
-"""One OTLP span per guard refusal, sent so that telemetry can never touch the guard.
+"""One OTLP span per guard refusal, sent so that telemetry never touches the guard.
 
-The Python guards (the PATH shims and the Claude hooks) call `emit` where they
-refuse. It does nothing unless OTEL_EXPORTER_OTLP_ENDPOINT names a collector,
-then starts a detached child that posts the span and returns at once, so a dead
-collector costs the guard one process start and nothing else (COI-5420).
-
-The attribute keys match umbra's audit spans, so one board query covers every
-layer: `umbra.refused` is true and `umbra.outcome` is `refused`. Seat and role
-come from the variables UMBRA_OTEL_ATTR_ENV names, the same config the Go
-binaries read, never from a literal here. Stdlib only, because the shims run
-under `python3 -I`.
+`emit` does nothing unless OTEL_EXPORTER_OTLP_ENDPOINT names a collector. Then it
+starts a detached child that posts the span and returns at once (COI-5420). Stdlib
+only, because the shims run under `python3 -I`. Config, keys and contract:
+.agents/skills/tooling-aosguard/references/refusal-telemetry.md
 """
 
 from __future__ import annotations
