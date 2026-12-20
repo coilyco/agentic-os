@@ -6,7 +6,7 @@ A seat on a durable host can host a page on its own daemon, with a small store t
 
 ## The seat side
 
-* **`host_page`** `{title, source, page?, waiting?, standing?}`, or `treehouse page host --title --source [--page] [--waiting] [--standing]`. It answers `page_hosted` `{page_id, delivered, url?}`, the url being the [address that opens it](page-open.md).
+* **`host_page`** `{title, source | html, page?, waiting?, standing?}`, or `treehouse page host --title --source [--page] [--waiting] [--standing]`. `html` is the page itself, for a seat that cannot write a file (COI-5174). It answers `page_hosted` `{page_id, delivered, url?}`, the url being the [address that opens it](page-open.md).
   * The source follows the [artifact](artifacts.md) rules: one file under the seat's roots, at most 2 MiB of UTF-8.
   * The daemon mints the id, `pg_` plus 20 base32 characters. Passing `page` replaces that page in place and keeps its store and its role.
   * A source holding any live `ATERM_SESSION_TOKEN` is refused with `secret_in_page`.

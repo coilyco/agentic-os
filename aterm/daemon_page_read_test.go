@@ -264,7 +264,7 @@ func TestTheClientReadsAnEndedSeatsAnswersAsAnotherSeatOfItsRole(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Remove(path) })
 	t.Setenv(sessionTokenEnv, publisher)
-	hosted, err := hostPage("Which", path, "", false, false)
+	hosted, err := hostPage("Which", path, "", "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

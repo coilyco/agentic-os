@@ -66,7 +66,7 @@ func newPageCommand() *cli.Command {
 					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					reply, err := hostPage(cmd.String("title"), cmd.String("source"), cmd.String("page"), cmd.Bool("waiting"), cmd.Bool("standing"))
+					reply, err := hostPage(cmd.String("title"), cmd.String("source"), "", cmd.String("page"), cmd.Bool("waiting"), cmd.Bool("standing"))
 					if err != nil {
 						return err
 					}
@@ -193,13 +193,17 @@ func publishPage(title, path, html, page string) (frame, error) {
 	return pageCall(frame{Type: "page_publish", Title: title, Path: path, HTML: html, PageID: page})
 }
 
-// hostPage is the path the CLI and host_page share. The daemon reads the file.
-func hostPage(title, source, page string, waiting, standing bool) (frame, error) {
-	abs, err := filepath.Abs(source)
-	if err != nil {
-		return frame{}, withExit(exitUsage, err)
+// hostPage is the path the CLI and host_page share. The daemon reads a named file.
+// Only the MCP tool sends html inline.
+func hostPage(title, source, html, page string, waiting, standing bool) (frame, error) {
+	if source != "" {
+		abs, err := filepath.Abs(source)
+		if err != nil {
+			return frame{}, withExit(exitUsage, err)
+		}
+		source = abs
 	}
-	return pageStoreCall(frame{Type: "page_host", Title: title, Path: abs, PageID: page, Waiting: &waiting, Standing: standing})
+	return pageStoreCall(frame{Type: "page_host", Title: title, Path: source, HTML: html, PageID: page, Waiting: &waiting, Standing: standing})
 }
 
 // askPage is the path the CLI and ask_page share. The daemon validates and renders the

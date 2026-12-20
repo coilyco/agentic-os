@@ -127,11 +127,24 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	if err := checkArtifactTitle(message.Title); err != nil {
 		return err
 	}
-	source, err := readArtifactSource(s, message.Path)
+	source, err := hostedSource(s, message)
 	if err != nil {
 		return err
 	}
 	return d.hostSource(cl, s, message, source, 0)
+}
+
+// hostedSource is a page_host's page: the html it carries, or the file it names.
+func hostedSource(s *ptySession, message frame) (string, error) {
+	switch {
+	case (message.HTML == "") == (message.Path == ""):
+		return "", withExit(exitUsage, errors.New("give source or html, one of the two"))
+	case len(message.HTML) > maxArtifactBytes:
+		return "", withReason(reasonTooLarge, fmt.Errorf("the html is over %d bytes", maxArtifactBytes))
+	case message.HTML != "":
+		return message.HTML, nil
+	}
+	return readArtifactSource(s, message.Path)
 }
 
 // pageAsk hosts a question page: the daemon renders the form itself, so the seat's
@@ -155,7 +168,7 @@ func (d *daemon) pageAsk(cl *client, message frame) error {
 }
 
 // hostSource keeps one page's source, new or replacing, and tells the clients. A
-// page_host reads it from a file and a page_ask renders it.
+// page_host carries or names it and a page_ask renders it.
 func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source string, questions int) error {
 	if d.leaksToken([]pageFile{{data: []byte(source)}}) {
 		return withReason(reasonSecretInPage, errors.New("the page holds a session token, so it is not hosted"))

@@ -103,7 +103,7 @@ func TestABarePageProvesTheReplyBoxEndToEnd(t *testing.T) {
 	seat.until("READY")
 
 	t.Setenv(sessionTokenEnv, token)
-	hosted, err := hostPage("Bare", source, "", false, false)
+	hosted, err := hostPage("Bare", source, "", "", false, false)
 	if err != nil {
 		t.Fatalf("host: %v", err)
 	}
