@@ -261,3 +261,14 @@ def test_the_env_file_drops_a_find_function_and_fronts_the_guards(tmp_path: Path
     script = f'find() {{ echo function; }}; PATH=/usr/bin:/bin; . "{shims}/claude-env.sh"; command -v find git'
     out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
     assert out.stdout.split() == [str(shims / "find"), str(shims / "git")]
+
+
+def test_a_skipped_tool_keeps_the_binary_already_installed(tmp_path: Path) -> None:
+    shims = tmp_path / "shims"
+    shims.mkdir()
+    (shims / "rm").write_text("built guard binary")
+    env = {**os.environ, "AOS_SHIM_SKIP": "rm git"}
+    subprocess.run(["sh", str(INSTALL), str(shims)], check=True, capture_output=True, env=env)
+    assert (shims / "rm").read_text() == "built guard binary"
+    assert not (shims / "git").exists()
+    assert "fs_guard.py" in (shims / "mv").read_text()
