@@ -22,8 +22,7 @@ export interface PreviewChannel {
 /** A phone: the width where the session header folds too (SessionPanel). */
 export const COMPACT_QUERY = "(max-width: 720px)";
 
-/** What a card spells out. The real host stays on every card, since a page names its own site.
- *  A compact card drops what the page says about itself, the site name and the description. */
+/** A compact card keeps the real host (a page names its own site) and drops the rest. */
 export function cardWords(card: LinkPreview, host: string, compact: boolean): { site: string; title: string; about?: string } {
   const title = card.title ?? "";
   if (compact) return { site: host, title };
