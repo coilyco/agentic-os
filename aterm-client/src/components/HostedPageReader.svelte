@@ -4,6 +4,7 @@
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import PageMenu from "./PageMenu.svelte";
+  import PageLinks from "./PageLinks.svelte";
   import PageReply from "./PageReply.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { app, closeHostedPage, publishedPageAddress } from "../lib/app.svelte";
@@ -90,6 +91,7 @@
       </span>
       <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onfail={(message, address) => (failed = { message, address })} />
     </header>
+    <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
     {#if app.hostedPages.openError}
       <p class="failure" role="alert">{app.hostedPages.openError}</p>
     {/if}

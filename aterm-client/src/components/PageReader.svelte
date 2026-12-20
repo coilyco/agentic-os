@@ -10,6 +10,7 @@
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
   import { focusComposer } from "../lib/page-ref.svelte";
+  import PageLinks from "./PageLinks.svelte";
   import QuoteButton from "./QuoteButton.svelte";
 
   // A page this host keeps opens live, answering through window.treehouse. A
@@ -131,6 +132,7 @@
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
+    <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
     {#if menuFailed.message}
       <p class="warn" role="alert">{menuFailed.message}</p>
       <p class="address"><code>{menuFailed.address}</code></p>
@@ -184,7 +186,7 @@
         <p class="address">Copy this address instead: <code>{page.url}</code></p>
       {/if}
       {#if doc}
-        <iframe title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
+        <iframe bind:this={frame} title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
       {/if}
