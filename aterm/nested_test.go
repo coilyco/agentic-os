@@ -298,3 +298,46 @@ func TestSendNewFailsBeforeDialingWhenTheDefaultDirectoryIsGone(t *testing.T) {
 		}
 	}
 }
+
+// A test daemon driven from a seat points its override variables under the
+// shadow, which a nested launch drops. COI-3673
+func TestNestedLaunchRefusesWhenAnOverrideWouldBeDropped(t *testing.T) {
+	for _, name := range []string{daemonSocketEnv, daemonHostSocketEnv, stateDirEnv, composeRosterEnv} {
+		t.Run(name, func(t *testing.T) {
+			var spawns []recordedSpawn
+			launch := shadowEnv(t)
+			t.Setenv(name, launch.Root+"/test-daemon/value")
+			out, err := runAtermRaw(t, stubDeps(t, &spawns, true), "eng-platform", "claude")
+			if err == nil {
+				t.Fatalf("a launch that drops %s should refuse\n%s", name, out)
+			}
+			if code := exitCodeFor(err); code != exitNested {
+				t.Fatalf("exit code = %d, want %d: %v", code, exitNested, err)
+			}
+			if !strings.Contains(err.Error(), name) {
+				t.Fatalf("the refusal should name %s: %v", name, err)
+			}
+			if len(spawns) != 0 {
+				t.Fatalf("spawned %d windows before refusing", len(spawns))
+			}
+		})
+	}
+}
+
+func TestNestedLaunchKeepsAnOverrideOutsideTheShadow(t *testing.T) {
+	var spawns []recordedSpawn
+	shadowEnv(t)
+	t.Setenv(daemonSocketEnv, "/run/user/1000/aterm/daemon.sock")
+	if _, err := runAtermRaw(t, stubDeps(t, &spawns, true), "eng-platform", "claude"); err != nil {
+		t.Fatalf("an override the filter keeps is no reason to refuse: %v", err)
+	}
+}
+
+func TestRunSelfRefusesWhenAnOverrideWouldBeDropped(t *testing.T) {
+	launch := shadowEnv(t)
+	t.Setenv(daemonSocketEnv, launch.Root+"/test-daemon/d.sock")
+	err := runSelf([]string{"--headless", "eng-platform"})
+	if err == nil || exitCodeFor(err) != exitNested || !strings.Contains(err.Error(), daemonSocketEnv) {
+		t.Fatalf("runSelf should refuse naming %s with exit %d, got %v", daemonSocketEnv, exitNested, err)
+	}
+}

@@ -605,6 +605,9 @@ func reopenSeat(entry ledgerEntry) error {
 }
 
 func runSelf(args []string) error {
+	if err := refuseDroppedOverrides(os.Environ()); err != nil {
+		return err
+	}
 	self, err := runnableSelf()
 	if err != nil {
 		return err
