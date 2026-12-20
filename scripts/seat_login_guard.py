@@ -181,6 +181,17 @@ def refusal(command: str) -> str:
     return REASON.format(why=found[0]) if found else ""
 
 
+def span(rule):
+    """Report a refusal to telemetry. A failure to do so never changes the refusal."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "fs-shims"))
+        from refusal_span import emit
+
+        emit("login-guard", rule, "claude-hook", "Bash")
+    except BaseException:  # noqa: BLE001 - telemetry is best effort
+        pass
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -193,6 +204,7 @@ def main() -> int:
         return 0
     if reason:
         print(reason, file=sys.stderr)
+        span("login-var")
         return 2
     return 0
 

@@ -48,11 +48,29 @@ def refusal(args, env):
             "be brought back. A person can run it outside a seat.")
 
 
+def span(layer, rule, tool="", verb="", reason=False):
+    """Report a refusal to telemetry. refusal_span.py sits beside this file; any failure is dropped.
+
+    With reason set, rule is the free-text refusal reason and becomes a stable slug.
+    """
+    try:
+        import importlib.util
+
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "refusal_span.py")
+        spec = importlib.util.spec_from_file_location("refusal_span", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.emit(layer, mod.classify(layer, rule) if reason else rule, tool, verb)
+    except BaseException:  # noqa: BLE001 - telemetry never changes a refusal
+        pass
+
+
 def main(argv):
     args = argv[2:]
     reason = refusal(args, os.environ)
     if reason:
         sys.stderr.write(f"aws: refused by umbra aws guard, {reason} (COI-5072)\n")
+        span("aws", "ssm-delete-parameter", "aws", "ssm")
         return 2
     real = real_tool("aws")
     if real is None:
