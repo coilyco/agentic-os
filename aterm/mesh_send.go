@@ -526,6 +526,41 @@ func statusFromPeer(status sessionStatus, name string) sessionStatus {
 	return status
 }
 
+// namesSeat is whether target is a seat's own name or its identity, the two ways a bare
+// word picks out one seat and not a role or a harness.
+func namesSeat(name, identity, target string) bool {
+	return name == target || (slugify(identity) == slugify(target) && slugify(target) != "")
+}
+
+// refuseSharedName stops a bare name a local seat and a linked host's seat both answer
+// to, which reached the local one, delivered (COI-5443). Roles stay local-first.
+func (d *daemon) refuseSharedName(message frame) error {
+	target := strings.TrimSpace(message.Target)
+	if message.New || message.Launch || d.mesh.hostNames() == "none" {
+		return nil
+	}
+	local := d.resolve(target)
+	if len(local) != 1 || !namesSeat(local[0].name, local[0].identity, target) {
+		return nil
+	}
+	var others []string
+	for _, seat := range d.remoteSeats() {
+		if namesSeat(seat.Name, seat.Identity, target) {
+			others = append(others, seat.To)
+		}
+	}
+	if len(others) == 0 {
+		return nil
+	}
+	here := local[0].name
+	if d.mesh.self != nil {
+		if self, err := d.mesh.self(); err == nil {
+			here += "@" + shortName(self)
+		}
+	}
+	return withExit(exitUsage, fmt.Errorf("%q matches %s and %s, name one", target, here, strings.Join(others, ", ")))
+}
+
 var errMeshTargetNotFound = errors.New("no linked host has that session")
 
 // remoteTarget finds the one linked session an unqualified target names.
