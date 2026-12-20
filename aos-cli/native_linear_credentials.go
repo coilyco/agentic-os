@@ -50,12 +50,27 @@ func applyNativeLaunchCredentials(ctx context.Context, stderr io.Writer, role st
 // applyNativeLinearEnvironment exports the Linear key for linear.
 // A failed read never blocks the launch. See docs/aos-auth.md.
 func applyNativeLinearEnvironment(ctx context.Context, stderr io.Writer, role string) {
-	ambient, _ := os.LookupEnv(linearMCPAuthorizationEnv)
-	applyLinearEnvironment(ctx, stderr, os.LookupEnv, os.Setenv, fetchLinearKey)
-	if strings.TrimSpace(ambient) != "" || role == "" {
+	applyLinearLaunch(ctx, stderr, role, os.LookupEnv, os.Setenv,
+		fetchLinearKey, fetchLinearAppCredentials, mintLinearAppToken)
+}
+
+// applyLinearLaunch exports the shared key, then the role's app token over it. The app
+// beats an ambient value, which on a seat host is that shared key (COI-5579).
+func applyLinearLaunch(
+	ctx context.Context,
+	stderr io.Writer,
+	role string,
+	lookup environmentLookup,
+	set func(key, value string) error,
+	fetchKey linearKeyFetch,
+	fetchApp linearAppFetch,
+	mint linearAppMint,
+) {
+	applyLinearEnvironment(ctx, stderr, lookup, set, fetchKey)
+	if role == "" {
 		return
 	}
-	applyLinearRoleApp(ctx, stderr, role, os.Setenv, fetchLinearAppCredentials, mintLinearAppToken)
+	applyLinearRoleApp(ctx, stderr, role, set, fetchApp, mint)
 }
 
 // applyLinearRoleApp swaps the MCP authorization for the role's app token, so its
@@ -89,17 +104,20 @@ func applyLinearRoleApp(
 func fetchLinearAppCredentials(ctx context.Context, role string) (linearAppCredentials, bool, error) {
 	awsPath, err := exec.LookPath("aws")
 	if err != nil {
-		return linearAppCredentials{}, false, fmt.Errorf("find AWS CLI: %w", err)
+		// A host with no AWS CLI has no app to read, and may hold its own ambient key.
+		return linearAppCredentials{}, false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, linearKeyFetchTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, awsPath, "ssm", "get-parameters-by-path",
-		"--path", linearAppParameterRoot+role, "--with-decryption",
+	// By exact name: seat IAM users are denied by-path reads. A missing name is no error.
+	base := linearAppParameterRoot + role
+	command := exec.CommandContext(ctx, awsPath, "ssm", "get-parameters", "--with-decryption",
+		"--names", base+"/client-id", base+"/client-secret",
 		"--query", "Parameters[].[Name,Value]", "--output", "text")
 	var output bytes.Buffer
 	command.Stdout = &output
 	if err := command.Run(); err != nil {
-		return linearAppCredentials{}, false, fmt.Errorf("aws ssm get-parameters-by-path: %w", err)
+		return linearAppCredentials{}, false, fmt.Errorf("aws ssm get-parameters: %w", err)
 	}
 	return parseLinearAppCredentials(role, output.String())
 }
