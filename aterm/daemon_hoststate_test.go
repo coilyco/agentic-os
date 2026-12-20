@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/urfave/cli/v3"
 )
 
 func TestADaemonBesideTheHostsKeepsItsOwnState(t *testing.T) {
@@ -85,6 +88,52 @@ func TestTheDaemonVerbRunFromASeatLeavesTheLiveLedgerAlone(t *testing.T) {
 	}
 	if found := written(live); len(found) != 0 {
 		t.Fatalf("the daemon wrote the live ledger: %v", found)
+	}
+}
+
+// Parsed by the daemon verb's own flags, with the action swapped out so nothing dials.
+func TestADaemonBesideTheHostsLinksNoMeshPeersUnlessAFlagAsks(t *testing.T) {
+	const host, own = "/tmp/host/daemon.sock", "/tmp/own/daemon.sock"
+	for _, test := range []struct {
+		name, token, socket, env, wanted string
+		flags, peers                     []string
+	}{
+		{name: "the host's own service", socket: own, env: "on", wanted: "on", peers: []string{"tag:seats"}},
+		{name: "a seat restarting the host daemon", token: "t", socket: host, env: "on", wanted: "on", peers: []string{"tag:seats"}},
+		{name: "a seat's second daemon", token: "t", socket: own, env: "on", wanted: "off"},
+		{name: "one asked by flag", token: "t", socket: own, env: "off", flags: []string{"--mesh", "on"}, wanted: "on"},
+		{name: "one given peers by flag too", token: "t", socket: own, flags: []string{"--mesh", "on", "--mesh-peers", "other"}, wanted: "on", peers: []string{"other"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(sessionTokenEnv, test.token)
+			t.Setenv(daemonHostSocketEnv, host)
+			if test.token == "" {
+				t.Setenv(daemonHostSocketEnv, "")
+				t.Setenv(daemonSocketEnv, "")
+			}
+			t.Setenv(daemonMeshEnv, test.env)
+			if test.env == "" {
+				if err := os.Unsetenv(daemonMeshEnv); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv(daemonMeshPeersEnv, "tag:seats")
+			command := newDaemonCommand()
+			var mesh string
+			var peers []string
+			command.Action = func(_ context.Context, cmd *cli.Command) (err error) {
+				peers = cmd.StringSlice("mesh-peers")
+				mesh, err = meshChoice(cmd)
+				return err
+			}
+			args := append([]string{"daemon", "--socket", test.socket}, test.flags...)
+			if err := command.Run(context.Background(), args); err != nil {
+				t.Fatal(err)
+			}
+			if mesh != test.wanted || !slices.Equal(peers, test.peers) {
+				t.Fatalf("mesh = %s peers = %v, wanted %s %v", mesh, peers, test.wanted, test.peers)
+			}
+		})
 	}
 }
 
