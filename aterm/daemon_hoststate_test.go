@@ -68,11 +68,8 @@ func TestTheDaemonVerbRunFromASeatLeavesTheLiveLedgerAlone(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = daemon.Process.Signal(os.Interrupt); _ = daemon.Wait() })
 	t.Setenv(daemonSocketEnv, socket)
-	for waited := 0; waited < 250; waited++ {
-		if _, err := os.Stat(socket); err == nil {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
+	if err := awaitListening(socket, 10*time.Second); err != nil {
+		t.Fatalf("the daemon never listened: %v", err)
 	}
 	dialTest(t).spawnSeat("frontend-eng-sprite", "frontend-eng", "Sprite", "claude", `printf 'UP\033[?2004h\n'; cat`)
 	own := filepath.Join(root, "state", "sessions")
