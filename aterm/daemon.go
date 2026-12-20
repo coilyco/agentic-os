@@ -69,6 +69,9 @@ type daemon struct {
 	timers     timerStore
 	dismissals dismissalStore
 	notes      noteStore
+	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
+	drafts     draftStore
+	draftAfter time.Duration
 	github     *githubBroker
 	sessions   map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
@@ -317,6 +320,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// IdleLock is how long a remote device stays unlocked with no action, 0 for no limit.
 	IdleLock time.Duration
+	// DraftStashAfter stashes a draft left untouched this long, 0 for never (COI-5489).
+	DraftStashAfter time.Duration
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
@@ -472,6 +477,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 			logf("no page starts dismissed: %v", err)
 		}
 		d.loadNotes(logf)
+		if err := d.drafts.load(filepath.Join(filepath.Dir(d.ledgerDir), draftsFile)); err != nil {
+			logf("stashed drafts: %v", err)
+		}
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
@@ -521,6 +529,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.idleLimit = options.IdleLock
+	d.draftAfter = options.DraftStashAfter
 	d.seatEnv = options.SeatEnv
 	d.guardShims = options.GuardShims
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
@@ -775,7 +784,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -1040,6 +1049,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.send(cl.c, message)
 	case "compose":
 		return d.compose(cl, message)
+	case "draft_stash":
+		return d.draftStashFrame(cl, message)
+	case "drafts", "draft_restore", "draft_discard", "draft_seen":
+		return d.draftsFrame(cl, message)
 	case "close":
 		return d.closeSession(cl, message)
 	case "stage":

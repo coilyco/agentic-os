@@ -13,6 +13,7 @@
   import CloseSheet from "../components/CloseSheet.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import NoticeStack from "../components/NoticeStack.svelte";
+  import SeatDrafts from "../components/SeatDrafts.svelte";
   import LinkBanner from "../components/LinkBanner.svelte";
   import { terminalFor } from "../lib/terminals";
   import SideRail from "../components/SideRail.svelte";
@@ -844,6 +845,7 @@
             </div>
           {/if}
           <p class="visually-hidden" role="status">{chipSaid}</p>
+          <SeatDrafts {session} />
           <Composer
             connection={app.connection}
             {session}

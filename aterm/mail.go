@@ -37,6 +37,8 @@ type savedMail struct {
 	Typed []typedSend `json:"typed,omitempty"`
 	// Echoes keeps a quoted card from holding the seat again (card_echo.go).
 	Echoes []string `json:"echoes,omitempty"`
+	// Draft keeps the age and keys of an unsent draft (draft_stash.go).
+	Draft *savedDraft `json:"draft,omitempty"`
 }
 
 // savedSend is a message not yet final. Typing marks one the daemon was writing,
@@ -82,7 +84,7 @@ func saveSend(p *pendingSend) savedSend {
 // writeMail replaces path whole, or removes it when there is nothing to keep. It
 // holds message bodies, so only the owner may read it.
 func writeMail(path string, mail savedMail) error {
-	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 && len(mail.Echoes) == 0 {
+	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 && len(mail.Echoes) == 0 && mail.Draft == nil {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -131,13 +133,14 @@ func (s *ptySession) writeMailLocked() {
 	queue := slices.Clone(s.pending)
 	typed, echoes := slices.Clone(s.composerSends), slices.Clone(s.echoes)
 	sending, parked := s.sending, s.parked
+	draft := s.savedDraftLocked()
 	var before int
 	if parked != nil {
 		before = parked.before
 		queue = append([]*pendingSend{parked.p}, queue...)
 	}
 	s.mu.Unlock()
-	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all(), Composed: s.d.composedFor(s.name), Typed: typed, Echoes: echoes}
+	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all(), Composed: s.d.composedFor(s.name), Typed: typed, Echoes: echoes, Draft: draft}
 	for _, p := range queue {
 		saved := saveSend(p)
 		if finalState(saved.Msg.State) || saved.Msg.From == feedbackFrom {
@@ -254,6 +257,10 @@ func (d *daemon) restoreSession(s *ptySession) []*pendingSend {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		d.logf("could not read %s's kept messages: %v", s.name, err)
 	}
+	// Until the kept record or an empty box says otherwise (draft_stash.go).
+	s.mu.Lock()
+	s.life.blind = true
+	s.mu.Unlock()
 	var queue, typed []*pendingSend
 	var parked *parkedSend
 	if err == nil && mail.Started.Equal(s.started) {
@@ -261,6 +268,7 @@ func (d *daemon) restoreSession(s *ptySession) []*pendingSend {
 		d.restoreComposed(s.name, mail.Composed)
 		s.mu.Lock()
 		s.composerSends, s.echoes = mail.Typed, mail.Echoes
+		s.restoreDraftLocked(mail.Draft)
 		s.mu.Unlock()
 		now := time.Now()
 		for _, saved := range mail.Pending {

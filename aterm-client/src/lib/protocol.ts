@@ -226,6 +226,23 @@ export interface Note {
   at: number;
 }
 
+/** An unsent draft the daemon stashed out of a seat's box (COI-5489). */
+export interface StashedDraft {
+  id: string;
+  session: string;
+  /** Tells the seat from a later one under the same name. */
+  ref: string;
+  role: string;
+  identity: string;
+  /** The seat that stashed it, "auto", or "operator". */
+  by: string;
+  text: string;
+  typedAt: number;
+  stashedAt: number;
+  /** The person put the line about it away. */
+  seen: boolean;
+}
+
 /** One key of a hosted page's store. A null value is a deletion. */
 export interface PageStoreEntry {
   key: string;
@@ -300,6 +317,9 @@ export type HostEvent =
   // The daemon's whole set of notes, newest first.
   | { type: "notes"; notes: Note[] }
   | { type: "note_refused"; text: string }
+  // The daemon's whole stash, newest first.
+  | { type: "drafts"; drafts: StashedDraft[] }
+  | { type: "draft_refused"; text: string }
   | { type: "artifact_closed"; id: string }
   // A seat asked to bring one of its pages up (COI-3905). `session` is the page's owner.
   | { type: "artifact_focus"; session: string; id: string }
@@ -600,6 +620,11 @@ export interface HostConnection {
   mergeDismissals?(decisions: PageDecision[]): void;
   /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
+  /** Types a stashed draft back into its seat's box, unsent (`draft-stash`). */
+  restoreDraft?(draftId: string): void;
+  discardDraft?(draftId: string): void;
+  /** Puts the line about a stash away, keeping the draft. */
+  seeDraft?(draftId: string): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss`, COI-4018. */

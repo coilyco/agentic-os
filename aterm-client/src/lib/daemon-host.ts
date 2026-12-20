@@ -38,6 +38,7 @@ import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
 import { pinsFrom, type Pins } from "./pins";
 import { decodeNotes } from "./notes";
+import { decodeDrafts } from "./stash";
 import { decodeWidgets } from "./widgets";
 import type { PageStoreChannel, PageStoreEntry } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
@@ -339,6 +340,8 @@ interface Frame {
   dismissals?: unknown;
   /** `notes`, the daemon's whole set of notes, newest first (COI-5213). */
   notes?: unknown;
+  /** `drafts`, the daemon's whole stash, newest first (COI-5489). */
+  drafts?: unknown;
   /** A `note_dismiss`'s target. */
   note_id?: string;
   tool_result?: ToolResult;
@@ -375,6 +378,8 @@ export const PUSH_FEATURE = "web-push";
 
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
+/** `welcome.features` names this when the daemon stashes unsent drafts (COI-5489). */
+export const DRAFT_STASH_FEATURE = "draft-stash";
 
 /** Replies that unlock a connection. Each names the next resume proof (COI-3305). */
 const UNLOCKED_REPLIES = new Set(["passkey_enrolled", "passkey_asserted", "device_asserted", "resumed"]);
@@ -678,10 +683,12 @@ export class DaemonHost implements HostConnection {
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
   private confirmAskedAt?: number;
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; notes?: HostEvent; widgets?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; notes?: HostEvent; drafts?: HostEvent; widgets?: HostEvent } = {};
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private noteWrites = new Set<string>();
+  private draftReads = new Set<string>();
+  private draftWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof, replaced on every use. An app also rests it in its
   // secure store, so a discarded page still holds it (COI-5411).
@@ -923,6 +930,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.widgets) tell(this.last.widgets);
     if (this.last.dismissals) tell(this.last.dismissals);
     if (this.last.notes) tell(this.last.notes);
+    if (this.last.drafts) tell(this.last.drafts);
     return () => this.listeners.delete(listener);
   }
 
@@ -1588,6 +1596,23 @@ export class DaemonHost implements HostConnection {
     this.noteWrites.add(this.request({ type: "note_dismiss", note_id: noteId }));
   }
 
+  restoreDraft(draftId: string): void {
+    this.draftWrites.add(this.request({ type: "draft_restore", draft_id: draftId }));
+  }
+
+  discardDraft(draftId: string): void {
+    this.draftWrites.add(this.request({ type: "draft_discard", draft_id: draftId }));
+  }
+
+  seeDraft(draftId: string): void {
+    this.draftWrites.add(this.request({ type: "draft_seen", draft_id: draftId }));
+  }
+
+  /** A locked device is refused this, and asks again once it may type. */
+  private readDrafts(): void {
+    if (this.features.has(DRAFT_STASH_FEATURE)) this.draftReads.add(this.request({ type: "drafts" }));
+  }
+
   mergeDismissals(decisions: PageDecision[]): void {
     const dismissals = decisions.map((each) => ({ page_id: each.pageId, at: new Date(each.at).toISOString(), dismissed: each.dismissed }));
     this.dismissWrites.set(this.request({ type: "page_dismissals_merge", dismissals }), "");
@@ -1781,6 +1806,7 @@ export class DaemonHost implements HostConnection {
         if (this.features.has(OPEN_URL_FEATURE) && (this.features.has(BROWSER_FEATURE) || inAndroidApp())) this.request({ type: "subscribe", channel: "open_url" });
         // The daemon replays each seat's shelf on subscribe, so a reconnect restores it.
         if (this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+        this.readDrafts();
         for (const line of this.outbox.splice(0)) this.socket?.send(this.ptySize ? withScales(line) : line);
         if (this.via && frame.unlock?.daemon_id && frame.unlock.nonce && this.features.has(UNLOCK_FEATURE)) {
           this.channel = { daemonId: frame.unlock.daemon_id, nonce: frame.unlock.nonce, refusals: 0 };
@@ -1848,6 +1874,17 @@ export class DaemonHost implements HostConnection {
         this.emit(this.last.notes);
         return;
       }
+      case "drafts": {
+        if (frame.id) {
+          this.draftReads.delete(frame.id);
+          this.draftWrites.delete(frame.id);
+        }
+        this.last.drafts = { type: "drafts", drafts: decodeDrafts(frame.drafts) };
+        this.emit(this.last.drafts);
+        return;
+      }
+      case "drafts_changed":
+        return this.readDrafts();
       case "spawned": {
         const label = frame.id ? this.pendingOpens.get(frame.id) : undefined;
         if (label === undefined || !frame.session) return;
@@ -2083,6 +2120,11 @@ export class DaemonHost implements HostConnection {
         const refused = refusalOf(frame);
         if (frame.reason === "unlock_refused" && this.channel) this.channel.refusals += 1;
         this.setTyping(refused);
+        if (frame.id && this.draftReads.delete(frame.id)) return;
+        if (frame.id && this.draftWrites.delete(frame.id)) {
+          this.emit({ type: "draft_refused", text: refused ? typingNotice(refused) : (frame.error ?? "The daemon would not change the stashed draft.") });
+          return;
+        }
         // A refused dismissal goes over again at the next unlock, so nothing is said.
         if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
         if (frame.id && this.noteWrites.delete(frame.id)) {
@@ -2293,6 +2335,7 @@ export class DaemonHost implements HostConnection {
     this.emit({ type: "typing", typing: this.last.typing });
     // A client that may not type is refused the media channel, so ask again.
     if (!could && this.last.typing.allowed && this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+    if (!could && this.last.typing.allowed) this.readDrafts();
   }
 
   // A listener that throws must not keep the others, a terminal included, from the frame.

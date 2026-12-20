@@ -37,7 +37,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session, StashedDraft } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -202,6 +202,9 @@ export const app = $state({
   notes: {} as Record<string, Note[]>,
   /** Why the last note dismissal did not land, in words. Cleared by the next try. */
   noteNotice: "",
+  /** Each daemon's stashed drafts, and why the last change to them was refused. */
+  stash: {} as Record<string, StashedDraft[]>,
+  stashNotice: "",
   /** What each seat shared, oldest first, and the last one looked at (COI-3458). */
   media: {} as Record<string, MediaItem[]>,
   mediaSeen: {} as Record<string, string | undefined>,
@@ -787,6 +790,7 @@ function hideLockedView(): void {
   app.terminals = [];
   app.widgets = [];
   app.notes = {};
+  app.stash = {};
 }
 
 /** Drops the attached host's state, so the next screen starts clean. */
@@ -996,6 +1000,11 @@ function attach(host: Host, connection: HostConnection): void {
       app.noteNotice = "";
     }
     else if (event.type === "note_refused") app.noteNotice = event.text;
+    else if (event.type === "drafts") {
+      app.stash[host.id] = event.drafts;
+      app.stashNotice = "";
+    }
+    else if (event.type === "draft_refused") app.stashNotice = event.text;
     else if (event.type === "artifact_update") {
       const page = app.artifacts[event.id];
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded, endedAt: event.endedAt ?? page.endedAt });
@@ -2229,6 +2238,25 @@ export function attachedNotes(): Note[] {
 export function dismissNote(id: string): void {
   app.noteNotice = "";
   app.connection?.dismissNote?.(id);
+}
+
+/** The attached daemon's stashed drafts, newest first. Only it can act on them. */
+export function attachedDrafts(): StashedDraft[] {
+  return (app.attachedHostId && app.stash[app.attachedHostId]) || [];
+}
+
+export function restoreDraft(id: string): void {
+  app.stashNotice = "";
+  app.connection?.restoreDraft?.(id);
+}
+
+export function discardDraft(id: string): void {
+  app.stashNotice = "";
+  app.connection?.discardDraft?.(id);
+}
+
+export function seeDrafts(drafts: readonly StashedDraft[]): void {
+  for (const draft of drafts) app.connection?.seeDraft?.(draft.id);
 }
 
 export function dismissPageNews(entries: readonly PageEntry[]): void {

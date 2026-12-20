@@ -224,6 +224,8 @@ type ptySession struct {
 	// conversation is the harness conversation this seat holds, empty when unknown.
 	// A timer follows it across a relaunch. See daemon_timers.go.
 	conversation string
+	// life dates the draft in the box and holds what a stash of it needs.
+	life draftLife
 }
 
 // keyState carries a partly read escape sequence across input chunks.
@@ -233,6 +235,7 @@ type keyState struct {
 	ss3     bool
 	params  []byte
 	inPaste bool
+	paste   []byte
 	// str is an OSC, DCS, APC, PM or SOS string, which runs to BEL or ST.
 	str    bool
 	strEsc bool
@@ -915,6 +918,7 @@ func (s *ptySession) typeInput(data []byte) error {
 	}
 	s.draftShown = s.unsentDraft() != draftNone
 	flipped := drafting != s.draftShown
+	s.noteDraftLocked(s.lastInput)
 	s.mu.Unlock()
 	s.nudge()
 	if flipped {
@@ -957,8 +961,11 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 				switch string(keys.params) {
 				case "200~":
 					keys.inPaste, edited = true, true
+					keys.paste = keys.paste[:0]
 				case "201~":
 					keys.inPaste = false
+					s.notePaste(string(keys.paste))
+					keys.paste = nil
 				case "M":
 					keys.skip = 3
 				default:
@@ -998,6 +1005,9 @@ func (s *ptySession) trackDraft(data []byte) (edited bool) {
 		case b == 0x1b:
 			keys.escape, keys.escCounted = true, false
 		case keys.inPaste:
+			if len(keys.paste) <= maxKeptPasteBytes {
+				keys.paste = append(keys.paste, b)
+			}
 			switch {
 			case b >= 0x80 && b < 0xc0:
 				s.continued(b)
@@ -1181,6 +1191,7 @@ func (s *ptySession) deliverLoop() {
 		}
 		s.deliverNext(time.Now())
 		s.sampleState(time.Now())
+		s.autoStash(time.Now())
 	}
 }
 
@@ -1222,7 +1233,12 @@ func (s *ptySession) sampleState(now time.Time) {
 	if drafted := s.unsentDraft() != draftNone; drafted != s.draftShown {
 		s.draftShown, flipped = drafted, true
 	}
+	s.noteDraftLocked(now)
+	unsaved := s.draftUnsavedLocked(now)
 	s.mu.Unlock()
+	if unsaved {
+		s.saveMail()
+	}
 	if flipped && s.d != nil {
 		s.d.pushSessions()
 	}
