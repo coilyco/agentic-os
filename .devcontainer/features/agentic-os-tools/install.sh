@@ -23,8 +23,8 @@ umbra|0.309.0|amd64|https://github.com/coilyco/umbra/releases/download/v0.309.0/
 umbra|0.309.0|arm64|https://github.com/coilyco/umbra/releases/download/v0.309.0/umbra-linux-arm64|002cf1e64862ff3bab87cda29eecaece188ec0478c78bff40209a3f8788cdbe8|-
 codex|0.146.0|amd64|https://github.com/openai/codex/releases/download/rust-v0.146.0/codex-x86_64-unknown-linux-musl.tar.gz|5ba3b9405543953081f661d0854d266f76e2abbe51d41349355a36de7673776a|codex-x86_64-unknown-linux-musl>codex
 codex|0.146.0|arm64|https://github.com/openai/codex/releases/download/rust-v0.146.0/codex-aarch64-unknown-linux-musl.tar.gz|975bac91562abeedeb8f79636d51a86649b31f34a9de6a3bcb059565b6cf1f87|codex-aarch64-unknown-linux-musl>codex
-goose|1.45.0|amd64|https://github.com/block/goose/releases/download/v1.45.0/goose-x86_64-unknown-linux-musl.tar.gz|d7aac29ae244ac5a16ea97b205ff463d63a5525f5791d3581d2cea2fc9840d59|goose
-goose|1.45.0|arm64|https://github.com/block/goose/releases/download/v1.45.0/goose-aarch64-unknown-linux-musl.tar.gz|91d56b48abbf6869c6c2e2a47491e085dbde537a3c39b04d97f07291cdaec18c|goose
+goose|1.63.0|amd64|https://github.com/block/goose/releases/download/v1.63.0/goose-x86_64-unknown-linux-musl.tar.gz|802eb4904901987f5e1729dcc71af9c40be4f4adc42c26d17b8f2551cb7d80f6|goose
+goose|1.63.0|arm64|https://github.com/block/goose/releases/download/v1.63.0/goose-aarch64-unknown-linux-musl.tar.gz|57a07d3ab07b18437fa2f85ad3a92157976564b6492f1e22bafcd494fa33bd77|goose
 PINS
 }
 
