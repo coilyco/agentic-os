@@ -11,6 +11,7 @@
 * **Path resolution** follows symlinks in the parent and leaves the leaf alone, since `rm` and `mv` act on the link. A `..` applies after the symlinks before it, a relative path is resolved against the working directory, and `--` hides no operand.
 * **Claude Code** defines `find` as a shell function running its embedded `bfs`, which outranks `PATH`. `install.sh` writes `claude-env.sh`, which drops the function and puts the shim directory first. The launcher and the image name it in `CLAUDE_ENV_FILE`, so a Claude seat started any other way runs `find` unguarded.
 
+* **Seat-only PATH.** The daemon leads every seat's `PATH` with `ATERM_GUARD_SHIMS` (`treehouse daemon --guard-shims`) and names `claude-env.sh` beside it as `CLAUDE_ENV_FILE`. A plain terminal and a process the daemon did not spawn as a seat get neither, so a CI job in the same image runs the real tools (COI-5450).
 Refusal is exit 2 with the path named. A passing call `exec`s the first matching tool after the guard's own `PATH` entry, with a `PATH` that no longer holds it. Resolving only past its own entry is what stops two installs of the guard, or a wrapper, finding each other forever.
 
 ## Temp files in a seat (COI-3177)
