@@ -46,12 +46,16 @@ RUN set -eux; \
 COPY --from=aosguard-spec . /tmp/aosguard-spec
 COPY --from=aosguard-python . /tmp/aosguard-python/agentic_os
 COPY --from=fs-shims . /tmp/fs-shims
-# The git/rm/find/mv script guards, into one dir the final stage puts first on
-# PATH. There is no gh guard: seats run the real gh (COI-3072).
+COPY --from=seatguard-src . /tmp/seatguard-src
+# The git/rm/find/mv script guards and the Go kube and ssh guard, into one dir the
+# final stage puts first on PATH. There is no gh guard: seats run the real gh (COI-3072).
 RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
-    chmod -R a+rX /opt/agentic-os/shims; rm -rf /tmp/fs-shims
+    (cd /tmp/seatguard-src && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+      -o /opt/agentic-os/shims/kubectl ./seatguard); \
+    for t in helm ssh scp sftp; do ln /opt/agentic-os/shims/kubectl "/opt/agentic-os/shims/$t"; done; \
+    chmod -R a+rX /opt/agentic-os/shims; rm -rf /tmp/fs-shims /tmp/seatguard-src
 RUN set -eux; \
     umbra --project-root /tmp/aosguard-spec/guardfiles \
       --skills-out /opt/agentic-os/aosguard-skill build \
@@ -191,7 +195,7 @@ RUN node --version && go version && dotnet --list-sdks && cargo --version && \
 ENV PATH=/opt/agentic-os/shims:${PATH}
 ENV CLAUDE_ENV_FILE=/opt/agentic-os/shims/claude-env.sh
 RUN set -eux; \
-    for t in git rm find mv; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
+    for t in git rm find mv kubectl helm ssh scp sftp; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
     scratch="$(mktemp -d)"; cd "${scratch}"; \
     git init -q .; git config user.email a@b.invalid; git config user.name t; \
     echo x > f; git add f; \

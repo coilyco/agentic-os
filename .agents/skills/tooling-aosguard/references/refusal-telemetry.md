@@ -8,7 +8,7 @@ population an operator reads and no longer a line in one host's audit log
 
 * **aosguard and umbra binaries** - `otelsink.FromEnv`, wired into every binary umbra generates. [Audit spans](https://github.com/coilyco/umbra/blob/main/docs/audit-spans.md).
 * **mcp-beaver** - an `mcp refused` child span at each policy refusal, beside its existing request spans. [Telemetry](https://github.com/coilyco/mcp-beaver/blob/main/docs/telemetry.md). The caller's seat is not known server side, so these spans carry the tool and the server's `service.name` only.
-* **PATH shims** (`rm`, `find`, `mv`, `git`, `aws`, `kubectl`, `helm`, `ssh`, `scp`, `sftp`) - [`scripts/fs-shims/refusal_span.py`](../../../../scripts/fs-shims/refusal_span.py), copied beside the guards by `install.sh`. The Go build of the kube and ssh guards sends the same span from [`seatguard/span.go`](../../../../aosguard-release/seatguard/span.go).
+* **PATH shims** (`rm`, `find`, `mv`, `git`, `aws`, `kubectl`, `helm`, `ssh`, `scp`, `sftp`) - [`scripts/fs-shims/refusal_span.py`](../../../../scripts/fs-shims/refusal_span.py), copied beside the guards by `install.sh`. The Go kube and ssh guard sends the same span from [`seatguard/span.go`](../../../../aosguard-release/seatguard/span.go).
 * **Claude hooks** (`seat_login_guard.py`, `seat_secret_guard.py`, and `seat_rule_claim_guard.py` for its stop block) - the same module, imported from `fs-shims/`.
 
 ## Config

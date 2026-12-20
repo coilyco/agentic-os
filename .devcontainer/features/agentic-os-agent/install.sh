@@ -50,6 +50,9 @@ build_shims() {
   local src="$work/bundle/share/aos/shim-src"
   [ -d "$src" ] || { echo "the aos $AOSVERSION bundle carries no shim-src" >&2; exit 1; }
   sh "$src/fs-shims/install.sh" /opt/agentic-os/shims
+  (cd "$src/seatguard" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+    -o /opt/agentic-os/shims/kubectl ./seatguard)
+  for tool in helm ssh scp sftp; do ln -f /opt/agentic-os/shims/kubectl "/opt/agentic-os/shims/$tool"; done
   chmod -R a+rX /opt/agentic-os/shims
 }
 

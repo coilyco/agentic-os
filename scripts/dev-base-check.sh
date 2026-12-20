@@ -47,6 +47,7 @@ docker buildx build \
   --build-context aosguard-python=agentic_os \
   --build-context repo-lists=aos-cli/repositories \
   --build-context fs-shims=scripts/fs-shims \
+  --build-context seatguard-src=aosguard-release \
   --target dev-base-full \
   --file docker/dev-base/full/Dockerfile \
   docker/dev-base

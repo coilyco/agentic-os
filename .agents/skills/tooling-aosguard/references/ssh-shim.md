@@ -1,8 +1,8 @@
 # The guarded `ssh`
 
-`ssh`, `scp` and `sftp` on an agent session's PATH are stubs that run [`scripts/fs-shims/ssh_guard.py`](../../../../scripts/fs-shims/ssh_guard.py) before the real tool, placed the same way as the [fs guard](fs-shims.md). It keeps a seat that may not change running systems from reaching one over a shell, where no local guard or cloud credential fence follows it (COI-4819).
+`ssh`, `scp` and `sftp` on an agent session's PATH are the Go guard [`aosguard-release/seatguard/`](../../../../aosguard-release/seatguard/main.go), run before the real tool and placed beside the [fs guard](fs-shims.md) stubs. It keeps a seat that may not change running systems from reaching one over a shell, where no local guard or cloud credential fence follows it (COI-4819).
 
-A Go build of this guard replaces the Python one on a seat host, shipped and installed as described under [two builds](kube-shim.md#two-builds).
+It is the same program as the kube guard, shipped and installed as described under [the Go build](kube-shim.md#the-go-build).
 
 ## Config
 

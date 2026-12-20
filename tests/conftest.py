@@ -34,20 +34,17 @@ def seatguard_binary(tmp_path_factory):
     return out
 
 
-@pytest.fixture(params=["python", "go"])
-def install_guards(request):
-    """Install a shim dir with the Python kube and ssh guards, or the Go ones over them."""
-    binary = request.getfixturevalue("seatguard_binary") if request.param == "go" else None
+@pytest.fixture
+def install_guards(seatguard_binary):
+    """Install a shim dir with the stubs, and the Go kube and ssh guard beside them."""
 
     def install(dest, copy=False):
-        env = {**os.environ, "AOS_SHIM_SKIP": " ".join(SEATGUARD_TOOLS) if binary else ""}
         script = ROOT / "scripts" / "fs-shims" / "install.sh"
-        subprocess.run(["sh", str(script), str(dest)], check=True, capture_output=True, env=env)
-        if binary:
-            # Links, since a copy per name per case filled gigabytes. `copy` makes a
-            # second install a different file, as two real installs are.
-            source = shutil.copy2(binary, dest / "seatguard") if copy else binary
-            for tool in SEATGUARD_TOOLS:
-                os.link(source, dest / tool)
+        subprocess.run(["sh", str(script), str(dest)], check=True, capture_output=True)
+        # Links, since a copy per name per case filled gigabytes. `copy` makes a
+        # second install a different file, as two real installs are.
+        source = shutil.copy2(seatguard_binary, dest / "seatguard") if copy else seatguard_binary
+        for tool in SEATGUARD_TOOLS:
+            os.link(source, dest / tool)
 
     return install
