@@ -1720,7 +1720,10 @@ export class DaemonHost implements HostConnection {
         this.resync = redialed;
         if (redialed) this.emit({ type: "reconnected", newerBuild: differentBuild(this.servedBy, frame.version) });
         this.browser = frame.features?.includes(BROWSER_FEATURE) ? this.browserChannel(frame.features) : undefined;
-        this.setTyping(parseTyping(frame.typing));
+        const standing = parseTyping(frame.typing);
+        // A locked device is refused every read, so subscribes are sent again on unlock.
+        this.startupRefused = standing !== null && !standing.allowed;
+        this.setTyping(standing);
         this.features = new Set(frame.features ?? []);
         this.fileMaxBytes = typeof frame.file_max_bytes === "number" && frame.file_max_bytes > 0 ? frame.file_max_bytes : undefined;
         this.fileBudgetBytes = typeof frame.file_budget_bytes === "number" && frame.file_budget_bytes > 0 ? frame.file_budget_bytes : undefined;
@@ -1744,12 +1747,7 @@ export class DaemonHost implements HostConnection {
         const feedback = this.features.has(FEEDBACK_FEATURE);
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(NOTES_FEATURE) ? { notes: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
-        if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
-        // A client that can show a page subscribes. Without a host browser it stays out,
-        // but the Android app takes it: no host's browser opens on a phone (COI-3559).
-        if (this.features.has(OPEN_URL_FEATURE) && (this.features.has(BROWSER_FEATURE) || inAndroidApp())) this.request({ type: "subscribe", channel: "open_url" });
-        // The daemon replays each seat's shelf on subscribe, so a reconnect restores it.
-        if (this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+        this.subscribeChannels();
         for (const line of this.outbox.splice(0)) this.socket?.send(this.ptySize ? withScales(line) : line);
         if (this.via && frame.unlock?.daemon_id && frame.unlock.nonce && this.features.has(UNLOCK_FEATURE)) {
           this.channel = { daemonId: frame.unlock.daemon_id, nonce: frame.unlock.nonce, refusals: 0 };
@@ -2222,6 +2220,17 @@ export class DaemonHost implements HostConnection {
     }, 500);
   }
 
+  private startupRefused = false;
+
+  private subscribeChannels(): void {
+    if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
+    // A client that can show a page subscribes. Without a host browser it stays out,
+    // but the Android app takes it: no host's browser opens on a phone (COI-3559).
+    if (this.features.has(OPEN_URL_FEATURE) && (this.features.has(BROWSER_FEATURE) || inAndroidApp())) this.request({ type: "subscribe", channel: "open_url" });
+    // The daemon replays each seat's shelf on subscribe, so a reconnect restores it.
+    if (this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+  }
+
   // Runs `then` once typing is allowed, at the latest after RESUME_SETTLE_MS.
   private whenTyping(then: () => void): void {
     if (this.last.typing?.allowed) return then();
@@ -2246,8 +2255,11 @@ export class DaemonHost implements HostConnection {
     // Allowed before the event, so the lock and the resume clear in one paint.
     if (this.last.typing.allowed) this.settleTyping();
     this.emit({ type: "typing", typing: this.last.typing });
-    // A client that may not type is refused the media channel, so ask again.
-    if (!could && this.last.typing.allowed && this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+    if (!could && this.last.typing.allowed && this.startupRefused) {
+      this.startupRefused = false;
+      for (const frame of [{ type: "subscribe", channel: "sessions", delta: true }, { type: "roster" }]) this.request(frame);
+      this.subscribeChannels();
+    }
   }
 
   // A listener that throws must not keep the others, a terminal included, from the frame.

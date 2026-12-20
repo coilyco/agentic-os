@@ -744,6 +744,27 @@ function keepCount(): void {
   if (sessionsIn) left.seats = app.sessions.map((seat) => ({ ...seat, identity: seat.given ?? seat.identity, given: undefined }));
 }
 
+/** A locked device is shown nothing (COI-5387), so what a redial kept goes. */
+function hideLockedView(): void {
+  app.sessions = [];
+  sessionsIn = false;
+  app.messages = [];
+  app.asks = {};
+  app.artifacts = {};
+  app.staged = {};
+  app.stageFocus = null;
+  app.pageOpen = null;
+  app.pageFocus = null;
+  app.media = {};
+  app.mediaSeen = {};
+  app.mediaFocus = {};
+  app.views = {};
+  app.browsers = {};
+  app.terminals = [];
+  app.widgets = [];
+  app.notes = {};
+}
+
 /** Drops the attached host's state, so the next screen starts clean. */
 function resetAttached(): void {
   app.connection?.close();
@@ -892,8 +913,11 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "typing") {
       app.typing = event.typing;
       if (event.typing.allowed) app.resume = null;
-      // A refused kept key is dropped, which offers the sign-in that types.
-      else if (accountsClient) app.accounts.restored = accountsClient.readOnly;
+      else {
+        // A refused kept key is dropped, which offers the sign-in that types.
+        if (accountsClient) app.accounts.restored = accountsClient.readOnly;
+        if (event.typing.reason === "passkey_required") hideLockedView();
+      }
       handOverDismissals(connection);
     }
     else if (event.type === "resume") {

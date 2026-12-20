@@ -8,12 +8,10 @@ import (
 )
 
 // lockedOpen are the frames a locked remote device may send besides the ones d.users
-// handles, which carry the unlock itself. Every other frame is refused until it is
-// unlocked, reads included, so a locked device is shown nothing of the host (COI-5387).
-// Nothing is pushed to it either: each channel registers it through a frame refused here.
+// handles. Every other frame is refused, reads included (COI-5387).
 var lockedOpen = map[string]bool{"conn_log": true, "ping": true}
 
-// lockedShut are d.users frames that aim alerts at the device, so a locked one is refused.
+// lockedShut are d.users frames that aim alerts at a device, refused while locked.
 var lockedShut = map[string]bool{"push_subscribe": true, "push_unsubscribe": true}
 
 // lockedOut reports whether a locked remote device is refused frameType.
