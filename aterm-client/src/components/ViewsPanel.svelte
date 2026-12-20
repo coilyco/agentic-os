@@ -3,6 +3,7 @@
   import { tip } from "../lib/tip";
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
+  import PageLinks from "./PageLinks.svelte";
   import PagesList from "./PagesList.svelte";
   import { app, openPage, viewsFor } from "../lib/app.svelte";
   import { isInline } from "../lib/inline-views.svelte";
@@ -21,11 +22,14 @@
   // A page a seat asked to bring up docks at the top, beside the seat's question.
   // A page kept by its host needs the reader's live store, so it offers the reader instead.
   let dockedId = $state<string | null>(null);
+  let frame = $state<HTMLIFrameElement>();
+  let linkFailed = $state({ message: "", address: "" });
   let seen = 0;
   $effect(() => {
     if (!focus || focus.n === seen) return;
     seen = focus.n;
     dockedId = focus.id;
+    linkFailed = { message: "", address: "" };
   });
   const docked = $derived(dockedId ? app.artifacts[dockedId] : undefined);
   const dockedRow = $derived(docked ? pageRows([docked], app.sessions)[0] : undefined);
@@ -48,7 +52,9 @@
       {:else if dockedRow?.hosted || !docked.html}
         <p class="empty">This page opens full size{dockedRow?.hosted ? ", where its answers are kept" : ""}.</p>
       {:else}
-        <iframe title={dockedRow?.title ?? "A seat's page"} sandbox={PAGE_SANDBOX} srcdoc={pageDocument(docked.html)}></iframe>
+        <PageLinks {frame} onfail={(message, address) => (linkFailed = { message, address })} />
+        {#if linkFailed.message}<p class="empty" role="alert">{linkFailed.message} <code>{linkFailed.address}</code></p>{/if}
+        <iframe bind:this={frame} title={dockedRow?.title ?? "A seat's page"} sandbox={PAGE_SANDBOX} srcdoc={pageDocument(docked.html)}></iframe>
       {/if}
     </section>
   {/if}
@@ -84,6 +90,7 @@
   .docked .from { margin: 0; font-size: 12px; color: var(--muted); }
   iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 8px; background: transparent; }
   .empty { margin: 0; color: var(--muted); font-size: 13px; }
+  .empty code { font-family: var(--font-mono); overflow-wrap: anywhere; user-select: all; }
   .retry { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font-size: 12px; }
   .docked { animation: rise-in 180ms var(--ease-arrive); }
 </style>
