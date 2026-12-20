@@ -8,12 +8,14 @@ takes it.
 
 ## What the seat sees
 
-The hook adds who holds the profile under the error. `treehouse browser holders
-<role>` says since when and whether that seat is idle. Ask the holder to run
-`browser_close`, and do not retry before then.
+Who holds the profile, under the error. `treehouse browser holders` says since when
+and whether that seat is idle. Ask the holder to run `browser_close`, and do not
+retry before then.
 
-A goose seat is counted but not told. goose ignores what a `PostToolUseFailure`
-hook prints ([goose hooks](https://goose-docs.ai/docs/guides/context-engineering/hooks)).
+`playwright_seat_profile.py` writes this into the refused result, so every harness
+reads it. goose ignores what a `PostToolUseFailure` hook prints
+([goose hooks](https://goose-docs.ai/docs/guides/context-engineering/hooks)). Claude
+Code's hook adds it only for a server launched without the wrapper.
 
 ## What it records
 
