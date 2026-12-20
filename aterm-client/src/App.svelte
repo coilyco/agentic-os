@@ -18,6 +18,8 @@
   import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
   import OperatorLogins from "./components/OperatorLogins.svelte";
   import { app, sessionById, startRoles, viewUp, waitingSeats, selectedHost } from "./lib/app.svelte";
+  import { pageFromLocation, pageId, pagePath } from "./lib/page-link";
+  import { pageWait } from "./lib/push.svelte";
   import { androidBack, closeNewest, overlayUp } from "./lib/back.svelte";
   import { approvals, currentApproval } from "./lib/approvals.svelte";
   import { roleFor } from "./lib/sessions";
@@ -32,11 +34,41 @@
   const waiting = $derived(waitingSeats());
   // A seat on screen draws the link banner itself, between its two full-height sidebars.
   const seatShown = $derived(!app.settingsOpen && !app.configurationOpen && !!role && !!session && session.state !== "failed");
-  // The title is what the Windows alt-tab switcher shows, so it names who is waiting.
+  // The page on screen, or on its way, which the address and the tab name (COI-5509).
+  const shownPage = $derived(pageId(app.hostedPages.open?.page ?? app.pageOpen ?? pageWait.page));
+  const pageTitle = $derived.by(() => {
+    const open = app.hostedPages.open;
+    if (open) return app.hostedPages.list.find((each) => each.page === open.page)?.title ?? open.title;
+    return shownPage && app.pageOpen ? app.artifacts[app.pageOpen]?.title : undefined;
+  });
+  $effect(() => {
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", pageTitle || "Treehouse");
+  });
+
+  // Null until a page shows, so the address a launch names is read before anything rewrites it.
+  let addressed: string | null = null;
+  $effect(() => {
+    if (IN_APP || shownPage === addressed) return;
+    addressed = shownPage;
+    history.replaceState(history.state, "", shownPage ? pagePath(import.meta.env.BASE_URL, shownPage) : import.meta.env.BASE_URL);
+  });
+  // A step through history can land on an entry that names another page, or one now closed.
+  $effect(() => {
+    const restate = () => {
+      if (IN_APP) return;
+      if (shownPage) history.replaceState(history.state, "", pagePath(import.meta.env.BASE_URL, shownPage));
+      else if (pageFromLocation("", location.pathname)) history.replaceState(history.state, "", import.meta.env.BASE_URL);
+    };
+    window.addEventListener("popstate", restate);
+    return () => window.removeEventListener("popstate", restate);
+  });
+
+  // The title is what the Windows alt-tab switcher shows, so it names who is waiting. An open
+  // page names itself instead, for its tab and bookmarks.
   $effect(() => {
     const first = waiting[0];
     const title = first ? `(${waiting.length}) ${first.identity} ${first.kind === "asking" ? "asking" : first.kind === "opened" ? "opened a page" : "left a page"} // Treehouse` : "Treehouse";
-    document.title = title;
+    document.title = pageTitle || title;
     const badge = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (waiting.length) void badge.setAppBadge?.(waiting.length).catch(() => {});
     else void badge.clearAppBadge?.().catch(() => {});

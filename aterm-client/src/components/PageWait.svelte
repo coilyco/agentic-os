@@ -4,7 +4,13 @@
 
   // What a page link shows until its page can: never a blank app.
   const host = $derived(
-    !app.hostedPages.configured ? app.hosts.find((each) => each.id === "local") : pageWait.host ? brokeredHostOf(pageWait.host) : undefined,
+    !app.hostedPages.configured
+      ? app.hosts.find((each) => each.id === "local")
+      : pageWait.host
+        ? brokeredHostOf(pageWait.host)
+        : pageWait.found
+          ? app.hosts.find((each) => each.id === pageWait.found)
+          : undefined,
   );
   const needsSignIn = $derived(app.hostedPages.configured && app.accounts.status === "signed-out");
   const attached = $derived(host !== undefined && app.attachedHostId === host.id);
@@ -23,8 +29,13 @@
   const words = $derived.by(() => {
     if (needsSignIn) return "Sign in to open the page this link names.";
     if (app.accounts.status === "signing-in") return "Waiting for your passkey.";
-    if (!host) {
+    if (!host && pageWait.host) {
       return app.hostedPages.configured && app.accounts.listed ? "The machine that keeps this page is not on your account." : "Looking for the machine that keeps this page.";
+    }
+    if (!host) {
+      if (pageWait.missing === null) return "Looking for this page.";
+      if (pageWait.missing.length) return `This page did not open. ${pageWait.missing.join(", ")} could not say whether it keeps it.`;
+      return app.hostedPages.openError || "There is no page at this address. It may have been removed.";
     }
     if (host.status.kind === "unreachable") return `${host.label} is not answering, so the page cannot open yet.`;
     if (missing) return `${host.label} has no such page. It may have been removed.`;

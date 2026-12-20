@@ -40,7 +40,7 @@ it("opens a kept page at the hosting daemon's own address", async () => {
   const items = await menu(reader);
   expect(within(items).queryByRole("menuitem", { name: "Share" }), "no share sheet off Android").toBeNull();
   fireEvent.click(within(items).getByRole("menuitem", { name: "Open in browser" }));
-  expect(opened).toHaveBeenCalledWith(`${bed.mock.url.replace(/^ws/, "http").replace(/\/$/, "")}/?page=${PAGE}`, "_blank", "noopener,noreferrer");
+  expect(opened).toHaveBeenCalledWith(`${bed.mock.url.replace(/^ws/, "http").replace(/\/$/, "")}/p/${PAGE}`, "_blank", "noopener,noreferrer");
   await until(() => !within(reader).queryByRole("menu"), "the menu to close");
 });
 

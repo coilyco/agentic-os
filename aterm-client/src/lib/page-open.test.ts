@@ -6,9 +6,10 @@ const DAEMON = "dmn_01HZX3KA4B8N";
 const CLIENT = "https://client.example.test/aterm/";
 
 describe("a published page's address", () => {
-  it("is this client with the page named, its path kept", () => {
-    expect(publishedAddress(PAGE, CLIENT)).toBe(`${CLIENT}?page=${PAGE}`);
-    expect(publishedAddress(PAGE, `${CLIENT}?code=spent#top`)).toBe(`${CLIENT}?page=${PAGE}`);
+  it("is the page's own path under this client, the client's path kept", () => {
+    expect(publishedAddress(PAGE, CLIENT)).toBe(`${CLIENT}p/${PAGE}`);
+    expect(publishedAddress(PAGE, `${CLIENT}?code=spent#top`)).toBe(`${CLIENT}p/${PAGE}`);
+    expect(publishedAddress(PAGE, "https://client.example.test")).toBe(`https://client.example.test/p/${PAGE}`);
   });
 
   it("is nothing where the build knows no client, or for what is not a page", () => {
@@ -19,13 +20,13 @@ describe("a published page's address", () => {
 
 describe("a kept page's address", () => {
   it("takes the account route first, which renders and answers", () => {
-    expect(keptAddress({ page: PAGE, accountDaemonId: DAEMON, hostAddress: "wss://box.example.test:7419/" }, CLIENT)).toBe(`${CLIENT}?page=${PAGE}&host=${DAEMON}`);
+    expect(keptAddress({ page: PAGE, accountDaemonId: DAEMON, hostAddress: "wss://box.example.test:7419/" }, CLIENT)).toBe(`${CLIENT}p/${PAGE}`);
   });
 
   it("is the hosting daemon's own address with no account for that machine", () => {
-    expect(keptAddress({ page: PAGE, hostAddress: "wss://box.example.test:7419/" }, CLIENT)).toBe(`https://box.example.test:7419/?page=${PAGE}`);
-    expect(keptAddress({ page: PAGE, hostAddress: "ws://127.0.0.1:7419/" }, null)).toBe(`http://127.0.0.1:7419/?page=${PAGE}`);
-    expect(keptAddress({ page: PAGE, accountDaemonId: DAEMON, hostAddress: "wss://box.example.test/" }, null)).toBe(`https://box.example.test/?page=${PAGE}`);
+    expect(keptAddress({ page: PAGE, hostAddress: "wss://box.example.test:7419/" }, CLIENT)).toBe(`https://box.example.test:7419/p/${PAGE}`);
+    expect(keptAddress({ page: PAGE, hostAddress: "ws://127.0.0.1:7419/" }, null)).toBe(`http://127.0.0.1:7419/p/${PAGE}`);
+    expect(keptAddress({ page: PAGE, accountDaemonId: DAEMON, hostAddress: "wss://box.example.test/" }, null)).toBe(`https://box.example.test/p/${PAGE}`);
   });
 
   it("is nothing when there is no address to give", () => {
@@ -34,8 +35,8 @@ describe("a kept page's address", () => {
   });
 
   it("knows an address only its own machine reaches", () => {
-    expect(isLocalAddress(`http://127.0.0.1:7419/?page=${PAGE}`)).toBe(true);
-    expect(isLocalAddress(`${CLIENT}?page=${PAGE}`)).toBe(false);
+    expect(isLocalAddress(`http://127.0.0.1:7419/p/${PAGE}`)).toBe(true);
+    expect(isLocalAddress(`${CLIENT}p/${PAGE}`)).toBe(false);
   });
 });
 

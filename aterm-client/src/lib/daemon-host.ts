@@ -224,6 +224,8 @@ interface Frame {
   preview?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
+  /** The reply to `page_find` (COI-5509). */
+  held?: boolean;
   /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
   daemon_id?: string;
   /** The daemon's machine, on a welcome, and whether a container holds it (COI-5053). */
@@ -2329,6 +2331,11 @@ export function seatLimitOf(frame: Frame): number | undefined {
 /** One list on its own socket, closed once answered. It gets the dial's budget: at 1s
  * latency the round trip takes over 4s (COI-3989). */
 function askList(url: string, list: Record<string, unknown>, timeoutMs: number, onWelcome?: (frame: Frame) => void): Promise<Frame> {
+  return askOnce(url, { type: "list", id: "probe", ...list }, "sessions", timeoutMs, onWelcome);
+}
+
+/** One request on its own short socket, answered by the first frame of `reply`. */
+function askOnce(url: string, request: Record<string, unknown>, reply: string, timeoutMs: number, onWelcome?: (frame: Frame) => void): Promise<Frame> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
@@ -2355,7 +2362,7 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
     // a round trip (COI-4033).
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" }));
-      socket.send(JSON.stringify({ type: "list", id: "probe", ...list }));
+      socket.send(JSON.stringify(request));
     });
     socket.addEventListener("error", () => finish(new Error("no answer")));
     socket.addEventListener("message", (event) => {
@@ -2363,10 +2370,16 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
       if (frame.type === "welcome") {
         if (frame.error) finish(new Error(frame.error));
         else onWelcome?.(frame);
-      } else if (frame.type === "sessions") finish(frame);
+      } else if (frame.type === reply) finish(frame);
       else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
     });
   });
+}
+
+/** Whether the daemon keeps this hosted page, which a locked device may ask (COI-5509).
+ * A daemon too old to say rejects. */
+export function holdsPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<boolean> {
+  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs).then((frame) => frame.held === true);
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */

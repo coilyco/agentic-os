@@ -216,11 +216,23 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 // hostedAddress is the account route that renders a page and takes answers, empty without
 // a client address or a Treehouse id. Docs: tooling-aterm-client references/page-open.md.
 func (d *daemon) hostedAddress(page string) string {
-	id := d.daemonID()
-	if id == "" {
+	if d.daemonID() == "" {
 		return ""
 	}
-	return pageAddress(d.pageLink, page, id)
+	return pageAddress(d.pageLink, page)
+}
+
+// pageFind says whether this daemon keeps a hosted page (COI-5509). A locked device may
+// ask: the reply is one bit about an id the caller holds, and nothing of the page.
+func (d *daemon) pageFind(cl *client, message frame) error {
+	if !pageIDPattern.MatchString(message.PageID) {
+		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
+	}
+	d.apps.mu.Lock()
+	entry := d.apps.artifacts[message.PageID]
+	held := entry != nil && entry.Origin == originTreehouse
+	d.apps.mu.Unlock()
+	return cl.c.write(frame{Type: "page_found", ID: message.ID, PageID: message.PageID, Held: held})
 }
 
 // clearAnswersLocked tombstones every answer but the owner's replies, since a new form's

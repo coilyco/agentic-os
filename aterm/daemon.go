@@ -1030,6 +1030,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pageStorePut(cl, message)
 	case "page_reply":
 		return d.pageReply(cl, message)
+	case "page_find":
+		return d.pageFind(cl, message)
 	case "resize":
 		if s := cl.attached[message.Session]; s != nil && d.mayResize(cl) {
 			s.report(cl.c, message.Rows, message.Cols, nil)
