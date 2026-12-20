@@ -13,8 +13,8 @@ for tool in rm mv find; do
   (cd "$work/proj-$tool" && umbra lock && umbra controls && umbra install --shim-dir "$work/shims") || exit 2
 done
 
-# controls must fail on a broken gate, or a pass proves nothing. Widened: a temp-dir parent
-# is a root, so the outside case is admitted. Narrowed: the shadow root is gone.
+# controls must fail on a broken gate, or a pass proves nothing. Widened: a temp parent
+# dir is a root, so the outside case is admitted. Narrowed: the shadow root is gone.
 mutate() {
   label=$1 sedexpr=$2 want=$3
   /bin/rm -rf "$work/proj-mut" && mkdir -p "$work/proj-mut" && cp -R "$here/rm/.umbra" "$work/proj-mut/"
