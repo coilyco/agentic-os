@@ -9,6 +9,9 @@ The same Tauri project as [the Mac app](desktop.md) and the Android app, built f
 * **Sign-in** - the plugin opens the default browser. The return, `dev.coilyco.treehouse:/signin`, is a URL scheme the installer registers (`src-tauri/windows/hooks.nsh`). Windows starts the app again with the address, and the single-instance plugin hands it to the running one. A closed app reads it from its own arguments at start.
 * **Kept sign-in** - the refresh token rests in Windows Credential Manager, so a relaunch reads seats at once and typing asks for a sign-in ([kept-session.md](kept-session.md), COI-4742).
 * **No seat is opened** - the Mac keeps a director live on its own daemon. Windows has none.
+* **Open at sign-in** - off until chosen, asked once on first run and kept in Settings (COI-5626).
+  `tauri-plugin-autostart` writes the `Treehouse` value under `HKCU\...\Run`, which Tauri's
+  uninstaller removes. The client shows it only where the plugin answers.
 * **The origin** is `https://tauri.localhost`, as on Android, so accounts and the broker need no change. `desktop.rs` asks for it, since a window built in code defaults to `http`.
 
 ## Build and update

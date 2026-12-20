@@ -18,6 +18,7 @@
   import PageWait from "./components/PageWait.svelte";
   import ApprovalPrompt from "./components/ApprovalPrompt.svelte";
   import OperatorLogins from "./components/OperatorLogins.svelte";
+  import OpenAtLoginAsk from "./components/OpenAtLoginAsk.svelte";
   import { app, sessionById, startRoles, viewUp, waitingSeats, selectedHost } from "./lib/app.svelte";
   import { pageFromLocation, pageId, pagePath } from "./lib/page-link";
   import { pageWait } from "./lib/push.svelte";
@@ -133,6 +134,7 @@
     {#if !(seatShown && app.connection && app.noticeInBand)}<NoticeStack />{/if}
     <!-- After the stack, so a popup drops over the page below it and not over the cards. -->
     <SeatToast />
+    <OpenAtLoginAsk />
     <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}
       <SettingsPanel />
