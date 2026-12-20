@@ -528,7 +528,7 @@ def test_the_block_a_repo_gets_follows_its_origin_owner(tmp_path: Path, monkeypa
     script = _load_script()
     monkeypatch.setitem(script.PER_REPO_HOOK_SKIPS, "coilyco/lore", {"repo-pointer-skills"})
     ours = _origin_repo(tmp_path / "coilyco-bridge" / "lore", "coilyco")
-    theirs = _origin_repo(tmp_path / "coilyco" / "lore", "someone-else")
+    theirs = _origin_repo(tmp_path / "coilyco" / "lore", "coilysiren")
 
     assert script.apply_to_repo(ours, "v1.0.0", dry_run=False)[0] == "applied"
     assert script.apply_to_repo(theirs, "v1.0.0", dry_run=False)[0] == "applied"
@@ -565,3 +565,14 @@ def test_the_source_repo_pins_every_shared_hook_repo_like_its_consumers() -> Non
             f"{url}: this repo pins {mine[url]['rev']}, the generator sends "
             f"consumers {rev}. Bump both or neither."
         )
+
+
+def test_a_third_party_clone_beside_owned_repos_is_never_written_to(tmp_path: Path) -> None:
+    script = _load_script()
+    repo = _origin_repo(tmp_path / "coilyco" / "Eco", "StrangeLoopGames")
+
+    status, detail = script.apply_to_repo(repo, "v1.0.0", dry_run=False)
+
+    assert (status, detail) == ("skipped", "not an estate owner (StrangeLoopGames)")
+    assert not (repo / ".gitattributes").exists()
+    assert (repo / ".pre-commit-config.yaml").read_text() == "repos: []\n"

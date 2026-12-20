@@ -57,7 +57,7 @@ Major shipped capabilities, not files.
   leaving the repo, driven by a retired-name and retired-path table, plus a
   report-only liveness CLI.
 - [Managed line endings](pre-commit-hygiene.md) - generated `.gitattributes`
-  block pinning the working tree to LF, with vendored trees and vendor orgs
+  block pinning the working tree to LF, with vendored trees and other owners
   left alone.
 - [Context measurement](context-budget.md) - harness-neutral role
   capture, multi-provider attribution, and deterministic component diffs.
