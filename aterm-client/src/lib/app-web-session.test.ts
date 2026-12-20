@@ -20,6 +20,7 @@ vi.mock("./broker", async (original) => {
 vi.mock("./treehouse-pages", async (original) => {
   const real = await original<typeof import("./treehouse-pages")>();
   class FakePages {
+    forget() {}
     async list() {
       return [{ page: PAGE, title: "Balance calls", updated: 1 }];
     }
