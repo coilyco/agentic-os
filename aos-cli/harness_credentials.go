@@ -1,5 +1,11 @@
 package main
 
+import (
+	"context"
+	"os"
+	"path/filepath"
+)
+
 // harnessCredential is what one harness reads from the launch environment.
 // Accepting a key and forwarding it share this entry.
 type harnessCredential struct {
@@ -9,6 +15,8 @@ type harnessCredential struct {
 	// auth keys are logins, forwarded only under --auth. Any one set means no
 	// credential file is projected.
 	auth []string
+	// project stages the host's login file for a container, nil for none.
+	project func(context.Context, codexKeyringReader) (authProjection, error)
 }
 
 // harnessCredentials is ordered because forwardedEnvironment keeps this order,
@@ -41,4 +49,36 @@ func forwardedCredentialKeys(includeAuth bool) []string {
 		}
 	}
 	return keys
+}
+
+// Set in init because each projection reads the key lists above, and a variable
+// naming them in its own initializer would be an initialization cycle.
+func init() {
+	for i := range harnessCredentials {
+		switch harnessCredentials[i].harness {
+		case "goose":
+			harnessCredentials[i].project = discoverGooseAuthProjection
+		case "claude":
+			harnessCredentials[i].project = func(ctx context.Context, _ codexKeyringReader) (authProjection, error) {
+				return discoverClaudeAuthProjection(ctx, readClaudeKeyringSecret)
+			}
+		case "codex":
+			harnessCredentials[i].project = discoverCodexAuthProjection
+		}
+	}
+}
+
+func discoverGooseAuthProjection(context.Context, codexKeyringReader) (authProjection, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return authProjection{}, nil
+	}
+	source := filepath.Join(home, ".config", "goose", "config.yaml")
+	info, err := os.Stat(source)
+	if err != nil || !info.Mode().IsRegular() {
+		return authProjection{}, nil
+	}
+	return authProjection{Mounts: []authMount{{
+		HostPath: source, ContainerPath: containerAuthRoot + "/goose.yaml",
+	}}}, nil
 }
