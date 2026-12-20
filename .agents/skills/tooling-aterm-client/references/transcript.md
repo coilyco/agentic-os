@@ -12,7 +12,7 @@
 
 ## From a script
 
-`treehouse transcript <seat> [--limit N] [--since C | --before C] [--json]` (COI-5605) sends this frame and prints the reply, the same items for every harness. It is not a security scan: thinking, subagent lines and attachments are left out and text is cut at 64 KiB.
+`treehouse transcript <seat> [--limit N] [--since C | --before C] [--json]` (COI-5605) sends this frame and prints the reply, the same items for every harness. It is not a security scan: thinking, subagent lines and attachments are left out and text is cut at 64 KiB. `treehouse transcript --stores --json` names each recorded seat's raw store instead: a claude or codex file, or an opencode or goose database with the seat's session id. It reads the ledger, not a seat, so a security scan can walk every harness's unredacted bytes.
 
 ## An item
 
