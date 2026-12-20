@@ -788,7 +788,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
-	if d.pages != nil {
+	if d.pages != nil || !d.mesh.off {
 		welcome.Features = append(welcome.Features, publishedReplyFeature)
 	}
 	if d.browserServed() {
@@ -2084,6 +2084,8 @@ type pendingSend struct {
 	sender      *ptySession
 	armed       bool
 	receiptSent bool
+	// lost runs when a queued message fails. See whenLost.
+	lost func()
 	// notifyIdle asks for one line in the sender when the target goes idle.
 	notifyIdle bool
 	// remote is a sender on another host, told over the mesh in sender's place.
@@ -2105,11 +2107,18 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
+	var lost func()
+	if state == "failed" {
+		lost, p.lost = p.lost, nil
+	}
 	snapshot := p.msg
 	snapshot.SentAt = snapshot.sentAt()
 	p.mu.Unlock()
 	if finalState(state) {
 		p.once.Do(func() { close(p.done) })
+	}
+	if lost != nil {
+		go lost()
 	}
 	if changed && p.d != nil && !p.human {
 		p.d.broadcastMessage(snapshot, p.shown, p.cut)
@@ -2122,6 +2131,15 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	if changed && state == "delivered" && p.notifyIdle {
 		p.watchIdle()
+	}
+}
+
+// whenLost runs then if the message fails later. One failed now is the caller's to see.
+func (p *pendingSend) whenLost(then func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !finalState(p.msg.State) {
+		p.lost = then
 	}
 }
 

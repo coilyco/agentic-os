@@ -539,6 +539,15 @@ export interface LinkedSeat {
   state: string;
 }
 
+/** What a reply box hears back. A daemon that names the seat says which one has it. */
+export interface ReplyReceipt {
+  readonly delivered: boolean;
+  /** The seat that has it, `name@host` from a linked host. */
+  readonly seat?: string;
+  /** Held for the seat, which has not read it yet. */
+  readonly queued?: boolean;
+}
+
 /** A Discord channel the daemon lists. `name` has no `#`. */
 export interface DiscordChannel {
   id: string;
@@ -598,7 +607,7 @@ export interface HostConnection {
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
   readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
   /** Types a published page reply into its publishing seat, behind `published-reply`. */
-  readonly publishedReply?: (page: string, text: string) => Promise<{ delivered: boolean }>;
+  readonly publishedReply?: (page: string, text: string) => Promise<ReplyReceipt>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
   retry?(): void;

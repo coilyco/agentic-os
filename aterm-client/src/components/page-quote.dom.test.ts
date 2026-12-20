@@ -5,6 +5,8 @@ import { expect, it, vi } from "vitest";
 import HostedPageReader from "./HostedPageReader.svelte";
 import PageReader from "./PageReader.svelte";
 import { app } from "../lib/app.svelte";
+import { PageStoreRefused } from "../lib/page-bridge";
+import type { ReplyReceipt } from "../lib/protocol";
 
 // Importing the app checks its hosts, which would dial a real daemon.
 vi.hoisted(() => {
@@ -89,7 +91,7 @@ it("ignores a selection from any window but the page's own, and a page with no r
 
 const PUBLISHED = "pg_jbljfcu2r44afjrekhaf";
 
-function openPublished(send: (page: string, text: string) => Promise<{ delivered: boolean }>) {
+function openPublished(send: (page: string, text: string) => Promise<ReplyReceipt>) {
   app.hostedPages.open = { page: PUBLISHED, title: "Income plan", url: `https://pages.example/s/1/sig/${PUBLISHED}/index.html`, expires: 1, load: 1 };
   app.connection = { publishedReply: send, subscribe: () => () => {} } as never;
 }
@@ -127,6 +129,27 @@ it("quotes into a published page's draft, and a reply nobody got keeps the draft
   await tick();
   expect(document.querySelector("textarea")!.value).toBe("");
   expect(app.hostedPages.open?.page).toBe(PUBLISHED);
+  void unmount(view);
+  document.body.innerHTML = "";
+});
+
+it.each([
+  [{ delivered: true, seat: "eng-platform-ada@kserv" }, '[role="status"]', "Sent to eng-platform-ada@kserv."],
+  [{ delivered: true, seat: "eng-platform-ada", queued: true }, '[role="status"]', "Queued for eng-platform-ada, which has not read it yet."],
+  [new PageStoreRefused("no_publisher", "no machine that answered published this page"), '[role="alert"]', "Not sent. no machine that answered published this page"],
+])("shows a receipt or a plain error under a published page", async (answer, where, words) => {
+  openPublished(async () => {
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  const view = mount(HostedPageReader, { target: document.body });
+  await tick();
+  const box = document.querySelector("textarea")!;
+  box.value = "ship it";
+  box.dispatchEvent(new Event("input"));
+  await tick();
+  document.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
+  await vi.waitFor(() => expect(document.querySelector(`.reply ${where}`)?.textContent).toBe(words));
   void unmount(view);
   document.body.innerHTML = "";
 });
