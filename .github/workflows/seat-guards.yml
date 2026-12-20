@@ -35,10 +35,6 @@ jobs:
           go-version: stable
           cache: false
       - name: Install the released umbra
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/umbra" https://github.com/coilyco/umbra/releases/latest/download/umbra-linux-amd64
-          chmod +x "$RUNNER_TEMP/umbra"
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/umbra" --version
+        run: scripts/ci/install-umbra.sh
       - name: Build the guardfiles and run the cases
         run: scripts/ci/seat-guards-test.sh
