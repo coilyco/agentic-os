@@ -65,3 +65,20 @@ pub(crate) async fn session_write<R: Runtime>(app: AppHandle<R>, value: String) 
 pub(crate) async fn session_clear<R: Runtime>(app: AppHandle<R>) -> Result<()> {
   app.devicekey().session_clear()
 }
+
+// A direct connection's unlock proof (COI-5411). Commands, not a slot argument, so an old
+// plugin that ignored one could not read or erase the sign-in.
+#[command]
+pub(crate) async fn resume_read<R: Runtime>(app: AppHandle<R>) -> Result<Session> {
+  app.devicekey().resume_read()
+}
+
+#[command]
+pub(crate) async fn resume_write<R: Runtime>(app: AppHandle<R>, value: String) -> Result<()> {
+  app.devicekey().resume_write(value)
+}
+
+#[command]
+pub(crate) async fn resume_clear<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+  app.devicekey().resume_clear()
+}

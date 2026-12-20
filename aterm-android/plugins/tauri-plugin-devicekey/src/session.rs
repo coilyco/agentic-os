@@ -9,9 +9,13 @@ use crate::error::Result;
 use crate::files;
 
 pub const ACCOUNT: &str = "refresh-token";
+/// The direct-connection unlock proof's own item, beside the sign-in (COI-5411).
+#[cfg(target_os = "macos")]
+pub const RESUME_ACCOUNT: &str = "resume-proof";
 
 pub struct SignIn {
   item: Box<dyn Vault>,
+  account: &'static str,
   file: PathBuf,
   in_file: bool,
   // One call at a time, so a launch asks once and an old token never lands last.
@@ -20,7 +24,12 @@ pub struct SignIn {
 
 impl SignIn {
   pub fn new(item: Box<dyn Vault>, file: PathBuf, in_file: bool) -> Self {
-    Self { item, file, in_file, turn: Mutex::default() }
+    Self::named(item, ACCOUNT, file, in_file)
+  }
+
+  /// Another slot under the same service and switch, so it moves with the sign-in.
+  pub fn named(item: Box<dyn Vault>, account: &'static str, file: PathBuf, in_file: bool) -> Self {
+    Self { item, account, file, in_file, turn: Mutex::default() }
   }
 
   fn turn(&self) -> MutexGuard<'_, ()> {
@@ -28,7 +37,7 @@ impl SignIn {
   }
 
   fn from_item(&self) -> Result<Option<String>> {
-    Ok(self.item.get(ACCOUNT)?.and_then(|bytes| String::from_utf8(bytes).ok()))
+    Ok(self.item.get(self.account)?.and_then(|bytes| String::from_utf8(bytes).ok()))
   }
 
   fn from_file(&self) -> Result<Option<String>> {
@@ -39,14 +48,14 @@ impl SignIn {
   fn read_into_file(&self) -> Result<Option<String>> {
     if let Some(token) = self.from_file()? {
       // By search, so removing a leftover item shows no prompt.
-      let _ = self.item.delete(ACCOUNT);
+      let _ = self.item.delete(self.account);
       return Ok(Some(token));
     }
     let token = self.from_item()?;
     if let Some(token) = &token
       && files::write(&self.file, token.as_bytes()).is_ok()
     {
-      let _ = self.item.delete(ACCOUNT);
+      let _ = self.item.delete(self.account);
     }
     Ok(token)
   }
@@ -59,7 +68,7 @@ impl SignIn {
     }
     let token = self.from_file()?;
     if let Some(token) = &token
-      && self.item.put(ACCOUNT, token.as_bytes()).is_ok()
+      && self.item.put(self.account, token.as_bytes()).is_ok()
     {
       let _ = files::remove(&self.file);
     }
@@ -75,9 +84,9 @@ impl SignIn {
     let _turn = self.turn();
     if self.in_file {
       files::write(&self.file, value.as_bytes())?;
-      let _ = self.item.delete(ACCOUNT);
+      let _ = self.item.delete(self.account);
     } else {
-      self.item.put(ACCOUNT, value.as_bytes())?;
+      self.item.put(self.account, value.as_bytes())?;
       let _ = files::remove(&self.file);
     }
     Ok(())
@@ -87,7 +96,7 @@ impl SignIn {
   pub fn clear(&self) -> Result<()> {
     let _turn = self.turn();
     let file = files::remove(&self.file);
-    self.item.delete(ACCOUNT)?;
+    self.item.delete(self.account)?;
     file
   }
 }
@@ -234,6 +243,44 @@ mod tests {
       store.clear().unwrap();
       store.clear().unwrap();
       assert_eq!((item.held(), path.exists()), (None, false));
+    }
+  }
+
+  /// A keychain that tells accounts apart, which `Item` does not.
+  #[derive(Clone, Default)]
+  struct ByAccount(Arc<Mutex<std::collections::HashMap<String, Vec<u8>>>>);
+
+  impl Vault for ByAccount {
+    fn quiet(&self, _account: &str) -> Result<Quiet> {
+      unreachable!("the sign-in is never read quietly")
+    }
+    fn get(&self, account: &str) -> Result<Option<Vec<u8>>> {
+      Ok(self.0.lock().unwrap().get(account).cloned())
+    }
+    fn put(&self, account: &str, key: &[u8]) -> Result<()> {
+      self.0.lock().unwrap().insert(account.into(), key.into());
+      Ok(())
+    }
+    fn delete(&self, account: &str) -> Result<()> {
+      self.0.lock().unwrap().remove(account);
+      Ok(())
+    }
+  }
+
+  #[test]
+  fn a_named_slot_rests_beside_the_sign_in_and_never_touches_it() {
+    for in_file in [false, true] {
+      let (keys, path, other) = (ByAccount::default(), file("slots"), file("slots-resume"));
+      let sign_in = SignIn::new(Box::new(keys.clone()), path.clone(), in_file);
+      let resume = SignIn::named(Box::new(keys.clone()), "resume-proof", other.clone(), in_file);
+      sign_in.write("refresh").unwrap();
+      assert_eq!(resume.read().unwrap(), None);
+      resume.write("proof").unwrap();
+      assert_eq!((sign_in.read().unwrap(), resume.read().unwrap()), (some("refresh"), some("proof")));
+      resume.clear().unwrap();
+      assert_eq!((sign_in.read().unwrap(), resume.read().unwrap()), (some("refresh"), None));
+      sign_in.clear().unwrap();
+      assert_eq!((sign_in.read().unwrap(), keys.0.lock().unwrap().len()), (None, 0));
     }
   }
 }

@@ -15,6 +15,7 @@ import { accountPath, machineFor, type AccountPath } from "./account-path";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { nativeTokenStore } from "./kept-session";
 import { nativeCore } from "./native-notify";
+import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe, listSeats } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
@@ -65,6 +66,7 @@ import { cacheKey } from "./transcript-cache";
 // Treehouse accounts and the broker, when this build names both. Otherwise none of this.
 const treehouse = treehouseConfig();
 const appCore = IN_APP ? nativeCore() : null;
+const appProofs = appCore ? nativeProofStore(appCore) : undefined;
 const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined }) : null;
 const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: treehouse.brokerUrl, accessToken: () => accountsClient.accessToken() }) : null;
 const BROKER_PREFIX = "broker:";
@@ -732,7 +734,7 @@ export function selectHost(host: Host): void {
   keepCount();
   resetAttached();
   // DEV first, so a production build folds the branch away and ships no mock.
-  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined);
+  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined, appProofs);
   attach(host, connection);
 }
 

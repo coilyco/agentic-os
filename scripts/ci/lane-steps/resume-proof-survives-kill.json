@@ -1,0 +1,14 @@
+{
+  "name": "the devicekey resume slot holds a proof across a killed app, apart from the sign-in slot (COI-5411)",
+  "start": "launch",
+  "steps": [
+    {"op": "wait", "pattern": "Add a host", "timeout": 60},
+    {"op": "eval", "js": "window.__TAURI__.core.invoke('plugin:devicekey|session_write',{value:'SIGNIN-KEPT'}).then(()=>window.__TAURI__.core.invoke('plugin:devicekey|resume_write',{value:'{\"ws://lane\":\"PROOF-1\"}'})).then(()=>'written',(e)=>'REJECTED '+JSON.stringify(e))", "expect": "^written$"},
+    {"op": "kill-app"},
+    {"op": "launch"},
+    {"op": "eval", "js": "Promise.all([window.__TAURI__.core.invoke('plugin:devicekey|resume_read'),window.__TAURI__.core.invoke('plugin:devicekey|session_read')]).then(([r,s])=>JSON.stringify([r.value,s.value]),(e)=>'REJECTED '+JSON.stringify(e))", "expect": "^\\[\"\\{\\\\\"ws://lane\\\\\":\\\\\"PROOF-1\\\\\"\\}\",\"SIGNIN-KEPT\"\\]$"},
+    {"op": "eval", "js": "window.__TAURI__.core.invoke('plugin:devicekey|resume_clear').then(()=>Promise.all([window.__TAURI__.core.invoke('plugin:devicekey|resume_read'),window.__TAURI__.core.invoke('plugin:devicekey|session_read')])).then(([r,s])=>JSON.stringify([r.value,s.value]),(e)=>'REJECTED '+JSON.stringify(e))", "expect": "^\\[null,\"SIGNIN-KEPT\"\\]$"},
+    {"op": "eval", "js": "window.__TAURI__.core.invoke('plugin:devicekey|session_clear').then(()=>'cleared')", "expect": "^cleared$"},
+    {"op": "shot", "name": "resume-slot-checked"}
+  ]
+}
