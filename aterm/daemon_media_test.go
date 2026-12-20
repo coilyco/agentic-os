@@ -629,12 +629,19 @@ func TestWelcomeOffersMediaFocusWithMedia(t *testing.T) {
 	}
 }
 
+// mediaDaemon admits a named peer: an empty process table puts nothing under a seat.
+func mediaDaemon(t *testing.T) *daemon {
+	return &daemon{mediaRoot: t.TempDir(), processes: func() ([]processEntry, error) { return nil, nil }}
+}
+
 func TestWatchMediaRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
-	d := &daemon{mediaRoot: t.TempDir()}
+	d := mediaDaemon(t)
 	release := make(chan struct{})
 	c := &conn{writeLine: func([]byte) error { <-release; return nil }}
 	done := make(chan error, 1)
-	go func() { done <- d.watchMedia(&client{c: c}, frame{ID: "1", Channel: "media"}) }()
+	go func() {
+		done <- d.watchMedia(&client{c: c, pids: []int{os.Getpid()}}, frame{ID: "1", Channel: "media"})
+	}()
 	registered := func() bool {
 		d.mu.Lock()
 		defer d.mu.Unlock()
@@ -648,10 +655,11 @@ func TestWatchMediaRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
 }
 
 func TestWatchMediaForgetsAClientWhoseAckFailed(t *testing.T) {
-	d := &daemon{mediaRoot: t.TempDir()}
-	c := &conn{writeLine: func([]byte) error { return errors.New("gone") }}
-	if err := d.watchMedia(&client{c: c}, frame{ID: "1", Channel: "media"}); err == nil {
-		t.Fatal("a failed ack should be reported")
+	d := mediaDaemon(t)
+	gone := errors.New("gone")
+	c := &conn{writeLine: func([]byte) error { return gone }}
+	if err := d.watchMedia(&client{c: c, pids: []int{os.Getpid()}}, frame{ID: "1", Channel: "media"}); !errors.Is(err, gone) {
+		t.Fatalf("a failed ack should be reported, got %v", err)
 	}
 	if d.mediaWatchers[c] != nil {
 		t.Fatal("a client that never got its ack must not be counted as a watcher")
