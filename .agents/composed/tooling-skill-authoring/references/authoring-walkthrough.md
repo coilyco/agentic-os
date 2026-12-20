@@ -23,7 +23,7 @@ Five questions to pin down before writing:
 
 Ask about edge cases, input/output, example artifacts, success criteria, dependencies. Don't write test prompts until this part is settled.
 
-If research helps (existing similar skills, related docs, prior investigations), use the Agent tool with `subagent_type=Explore` for read-only codebase exploration. Reference existing skills before authoring a new one. There's almost always prior art worth cross-linking.
+If research helps (existing similar skills, related docs, prior investigations), use your harness's read-only helper (Claude's `Agent` with `subagent_type=Explore`, goose's `delegate`) or a `treehouse send --new` seat for read-only codebase exploration. Reference existing skills before authoring a new one. There's almost always prior art worth cross-linking.
 
 ## Write the SKILL.md
 
