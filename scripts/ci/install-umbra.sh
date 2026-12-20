@@ -8,5 +8,5 @@ curl -fsSL -o "$dest/umbra" "https://github.com/coilyco/umbra/releases/latest/do
 chmod +x "$dest/umbra"
 echo "$dest" >> "$GITHUB_PATH"
 "$dest/umbra" --version
-# v0.296.0: paths-within protect, after the v0.294.0 find and git guards.
-[ "$(printf 'v0.296.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.296.0 ] || { echo "umbra older than v0.296.0" >&2; exit 1; }
+# v0.298.0: find skips protected runs before -delete, after the v0.296.0 protect.
+[ "$(printf 'v0.298.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.298.0 ] || { echo "umbra older than v0.298.0" >&2; exit 1; }

@@ -99,6 +99,13 @@ expect "mv over a git hook is refused" 2 "$projects/x" 1 -- "$shadow" mv "$proje
 expect "mv of a git hook is refused" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" mv "$projects/repo/.git/hooks/pre-commit" "$projects/x"
 expect "rm beside the hooks still runs" 0 "$projects/repo/notes" 0 -- "$shadow" rm -f "$projects/repo/notes"
 
+# COI-5526: a find that starts above a repository skips the hooks it walks into.
+: >"$projects/repo/empty1"
+expect "find -delete from above a repo runs" 0 "$projects/repo/empty1" 0 -- "$shadow" find "$projects/repo" -type f -empty -delete
+expect "find -delete leaves the git hook" 0 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" find "$projects/repo" -type f -empty -delete
+expect "find -delete of the hooks directory is refused" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" find "$projects/repo/.git/hooks" -delete
+needle="inside .git/hooks" expect "find -delete from the repo root is refused over .git" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$projects/repo" find .git -delete
+
 # COI-5494: the command a find -exec runs, and links a find or mv follows (COI-5495).
 mkdir -p "$outside/decoy2" && : >"$outside/decoy2/d1"
 expect "find -exec rm outside is refused" 2 "$outside/decoy2" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec rm -rf "$outside/decoy2" ';'
