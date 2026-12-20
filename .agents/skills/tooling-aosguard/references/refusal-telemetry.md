@@ -29,7 +29,7 @@ A seat host sets `treehouse_linux_otlp_endpoint` in the infrastructure inventory
 * **Never blocks.** The Go binaries export in a batch and drain at exit for at most 750ms. The Python layers start a detached child and return, so a dead collector costs one process start.
 * **Never fails a call.** An unreachable collector, a bad config and a missing module all fall through to the refusal the guard already gave. Export errors are not printed.
 * **A refusal is not an error.** Status is OK, `umbra.refused` is true and `umbra.outcome` is `refused`. A board that filters on error status shows zero refusals.
-* **Same keys everywhere.** `umbra.verb`, `umbra.outcome`, `umbra.refused`, `umbra.exit_code`. The Python layers add `guard.layer` and `guard.rule`, and `service.name` names the layer.
+* **Same keys everywhere.** `umbra.verb`, `umbra.outcome`, `umbra.refused`, `umbra.exit_code`. The Python layers add `guard.layer` and `guard.rule`, and `service.name` names the layer. `host.name` is lowercase from every layer, so one host is one row (COI-5471).
 
 ## Not covered
 
