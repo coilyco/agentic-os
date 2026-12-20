@@ -64,6 +64,7 @@ def test_full_image_owns_the_common_and_internal_tool_surface() -> None:
 
     assert text.count("source=install-common.sh,target=/tmp/install-common.sh") == 1
     assert text.count("source=verify-common.sh,target=/tmp/verify-common.sh") == 1
+    assert text.count("source=verify-roster.sh,target=/tmp/verify-roster.sh") == 1
     assert "from=repo-lists,source=substrate-repos.txt" in text
     assert '["/opt/agentic-os/shell-entrypoint.sh"]' in text
     assert "COPY --from=aosguard-spec" in text
@@ -108,7 +109,7 @@ def test_common_verification_covers_the_composed_runtime_surface() -> None:
         "aosguard --version",
         "agent-compose version",
         "agent-compose roster",
-        "person.json",
+        "verify-roster.sh",
     ):
         assert command in text
     # Ward's verification went at #1299 for breaking the build, and the install
