@@ -287,6 +287,7 @@ interface Frame {
   pins?: unknown;
   widgets?: unknown;
   ask_id?: string;
+  picks?: number[];
   state?: string;
   typing?: unknown;
   reason?: unknown;
@@ -1764,7 +1765,7 @@ export class DaemonHost implements HostConnection {
         if (frame.ask) this.emit({ type: "ask", ask: toAsk(frame.ask) });
         return;
       case "asked":
-        if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome });
+        if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome, ...(frame.picks ? { picks: frame.picks } : {}), ...(frame.text ? { text: frame.text } : {}) });
         return;
       case "sessions_delta": {
         const at = Date.now();

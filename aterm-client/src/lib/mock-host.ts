@@ -303,7 +303,7 @@ export class MockHost implements HostConnection {
     this.asks = this.asks.filter((each) => each.id !== askId);
     const labels = picks.map((pick) => ask.options[pick]?.label ?? text ?? "");
     this.write(ask.session, `\r\n${DIM}● ask_choice answered: ${labels.join(", ")}${RESET}${PROMPT}`);
-    this.emit({ type: "asked", id: askId, outcome: "answered" });
+    this.emit({ type: "asked", id: askId, outcome: "answered", picks, ...(text ? { text } : {}) });
   }
 
   cancelAsk(askId: string): void {

@@ -1,11 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import AskNotice from "./AskNotice.svelte";
   import NewPageCard from "./NewPageCard.svelte";
   import NoteCard from "./NoteCard.svelte";
   import OpenedPageCard from "./OpenedPageCard.svelte";
   import { tip } from "../lib/tip";
-  import { app, attachedNotes } from "../lib/app.svelte";
+  import { app, attachedNotes, unopenedAsks } from "../lib/app.svelte";
   import { clearLinkNotice, linkNotice } from "../lib/link-notice.svelte";
   import { newestOf, orderStack, type StackItem } from "../lib/notice-stack";
   import { putAway } from "../lib/page-dismissals.svelte";
@@ -23,6 +24,7 @@
   const opened = $derived(app.openedPages.at(-1));
   const items = $derived(
     orderStack([
+      ...unopenedAsks().map((ask): StackItem => ({ kind: "ask", key: `ask-${ask.id}`, at: app.askAt[ask.id] ?? 0, ask })),
       ...attachedNotes().map((note): StackItem => ({ kind: "note", key: `note-${note.id}`, at: note.at, note })),
       ...(news.length ? [{ kind: "pages", key: "pages", at: newestOf(news.map((entry) => entry.updated)) } satisfies StackItem] : []),
       ...(opened ? [{ kind: "opened", key: `opened-${opened.id}`, at: opened.at } satisfies StackItem] : []),
@@ -60,6 +62,8 @@
   {#each items as item (item.key)}
     {#if item.kind === "note"}
       <NoteCard note={item.note} />
+    {:else if item.kind === "ask"}
+      <AskNotice ask={item.ask} />
     {:else if item.kind === "pages"}
       <NewPageCard {news} />
     {:else if item.kind === "opened" && opened}

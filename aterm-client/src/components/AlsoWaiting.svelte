@@ -11,7 +11,9 @@
   const words = $derived(others.length === 1 ? `${others[0]!.identity} is waiting too` : `${others.length} more seats are waiting`);
 
   function mineNext(): void {
-    app.askShown[sessionId] = mine[(at + 1) % mine.length]!.id;
+    const next = mine[(at + 1) % mine.length]!;
+    app.askOpen[next.id] = true;
+    app.askShown[sessionId] = next.id;
   }
 
   function seatNext(): void {

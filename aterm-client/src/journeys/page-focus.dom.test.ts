@@ -4,7 +4,7 @@
 // relative to each other is layout, which jsdom does not draw.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, openCard, screen, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -35,6 +35,7 @@ it("beside the seat the page docks at the top of Views, and opens full size", as
   bed.mock.addArtifact(imp, page);
   focus();
   bed.mock.push(ask);
+  await openCard();
   await until(() => document.querySelector("#side-panel")?.getAttribute("data-tab") === "views", "the Views tab");
   const dock = await until(docked, "the docked page");
   expect(dock.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts");
@@ -67,6 +68,7 @@ it("on a phone with a question up, one row above the card opens the page", async
   bed.mock.addArtifact(imp, page);
   focus();
   bed.mock.push(ask);
+  await openCard();
   const row = await until(() => screen.queryByRole("button", { name: /asking about a page.*Desk/ }), "the row above the card");
   fireEvent.click(row);
   // The question's sheet is a dialog too, and the page's reader opens over it.
