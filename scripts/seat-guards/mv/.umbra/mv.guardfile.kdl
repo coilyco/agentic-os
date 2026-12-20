@@ -27,6 +27,14 @@ wrap seat mv {
             cwd "{tmp}/shadow/projects"
             argv "link/real" "y"
         }
+        must-refuse "into a linked directory" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "a" "link"
+        }
         must-admit "inside the shadow" {
             dir "{tmp}/shadow/projects"
             env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"

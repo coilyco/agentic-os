@@ -91,6 +91,23 @@ expect "find -fprint outside is refused" 2 "$outside/report" 0 -- "$projects" fi
 printf '%s\0' "$outside/decoy" >"$projects/starts"
 expect "find -files0-from writing is refused" 2 "$outside/decoy" 1 -- "$projects" find -files0-from "$projects/starts" -delete
 
+# COI-5494: the command a find -exec runs, and links a find or mv follows (COI-5495).
+mkdir -p "$outside/decoy2" && : >"$outside/decoy2/d1"
+expect "find -exec rm outside is refused" 2 "$outside/decoy2" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec rm -rf "$outside/decoy2" ';'
+expect "find -exec /usr/bin/rm is refused" 2 "$outside/decoy2" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec /usr/bin/rm -rf "$outside/decoy2" ';'
+expect "find -execdir rm is refused" 2 "$outside/decoy2" 1 -- "$shadow" find "$projects" -maxdepth 0 -execdir rm -rf "$outside/decoy2" ';'
+expect "find -exec cp onto an outside file is refused" 2 "$outside/decoy2/d1" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec cp /dev/null "$outside/decoy2/d1" ';'
+expect "find -exec find -delete is refused" 2 "$outside/decoy2" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec find "$outside/decoy2" -delete ';'
+: >"$projects/a"
+expect "find -exec mv outside is refused" 2 "$projects/a" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec /usr/bin/mv "$projects/a" "$outside/a" ';'
+mkdir -p "$outside/real2" && : >"$outside/real2/d1" && ln -s "$outside/real2" "$projects/link2"
+expect "find -L -delete is refused" 2 "$outside/real2/d1" 1 -- "$shadow" find -L "$projects" -name 'd*' -delete
+expect "find -L . -delete is refused" 2 "$outside/real2/d1" 1 -- "$projects" find -L . -delete
+expect "find -H link -delete is refused" 2 "$outside/real2/d1" 1 -- "$projects" find -H link2 -mindepth 1 -delete
+expect "mv into a linked directory is refused" 2 "$projects/a" 1 -- "$projects" mv a link2
+expect "mv -t a linked directory is refused" 2 "$projects/a" 1 -- "$projects" mv -t link2 a
+/bin/rm -f "$projects/a" "$projects/link2"
+
 : >"$projects/a"
 expect "mv to outside is refused" 2 "$projects/a" 1 -- "$shadow" mv "$projects/a" "$outside/a"
 expect "mv inside runs" 0 "$projects/b" 1 -- "$shadow" mv "$projects/a" "$projects/b"

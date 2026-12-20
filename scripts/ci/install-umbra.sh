@@ -8,5 +8,5 @@ curl -fsSL -o "$dest/umbra" "https://github.com/coilyco/umbra/releases/latest/do
 chmod +x "$dest/umbra"
 echo "$dest" >> "$GITHUB_PATH"
 "$dest/umbra" --version
-# v0.294.0 is the first git-guard that refuses remote deletes, aliases and plumbing.
+# v0.294.0: find -exec limits, links followed by find and mv, git remote deletes.
 [ "$(printf 'v0.294.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.294.0 ] || { echo "umbra older than v0.294.0" >&2; exit 1; }
