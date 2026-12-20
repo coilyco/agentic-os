@@ -2,6 +2,14 @@
 
 `kubectl` and `helm` on an agent session's PATH are stubs that run [`scripts/fs-shims/kube_guard.py`](../../../../scripts/fs-shims/kube_guard.py) before the real tool, placed the same way as the [fs guard](fs-shims.md). A seat that may not change running systems launches with a read-only `KUBECONFIG`. This guard refuses the ordinary ways of naming an admin one instead (COI-4923).
 
+## Two builds
+
+The same guard is also a Go program, [`aosguard-release/seatguard/`](../../../../aosguard-release/seatguard/main.go), which replaces the Python one on a seat host (COI-5451). It reads the same config, gives the same refusals and sends the same span, and one set of tests runs both. It serves the five names `kubectl`, `helm`, `ssh`, `scp` and `sftp`, and dispatches on the name it was called by.
+
+* **Shipped** - in `seat-guards-<os>-<arch>.tar.gz` on each aos release, five hard links to one binary.
+* **Installed** - run `install.sh` with `AOS_SHIM_SKIP="kubectl helm ssh scp sftp"`, then copy those names from the tarball into the shim dir. The program finds the real tool from the dir it sits in, so copy it there and do not link it from elsewhere.
+* **One difference** - a `host` pattern with a reversed range such as `[b-a]` matches nothing in Python. Go treats the config as unreadable and refuses.
+
 It **narrows** that gap and does not close it. Seats run as the operator's user, so the admin file stays readable.
 
 ## Config

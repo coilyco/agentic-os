@@ -2,6 +2,8 @@
 
 `ssh`, `scp` and `sftp` on an agent session's PATH are stubs that run [`scripts/fs-shims/ssh_guard.py`](../../../../scripts/fs-shims/ssh_guard.py) before the real tool, placed the same way as the [fs guard](fs-shims.md). It keeps a seat that may not change running systems from reaching one over a shell, where no local guard or cloud credential fence follows it (COI-4819).
 
+A Go build of this guard replaces the Python one on a seat host, shipped and installed as described under [two builds](kube-shim.md#two-builds).
+
 ## Config
 
 `~/.config/agentic-os/ssh-guard.txt`, one directive per line. Any other line is ignored.
