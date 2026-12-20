@@ -686,6 +686,7 @@ func (d *daemon) endAll() {
 			case <-s.forgotten:
 			case <-time.After(forgetGrace):
 			}
+			s.loopsStopped(forgetGrace)
 		})
 	}
 	group.Wait()
