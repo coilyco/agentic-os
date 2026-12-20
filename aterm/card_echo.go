@@ -25,7 +25,7 @@ func glyph(r rune) rune {
 
 // quotesCard says whether text holds any of the seat's card words.
 func quotesCard(seat, text string) bool {
-	for _, sig := range heldScreens[seat] {
+	for _, sig := range heldScreensOf(seat) {
 		for _, mark := range sig.marks {
 			if mark.MatchString(text) {
 				return true

@@ -1,0 +1,5 @@
+  ⏱ 13.15s
+  ━━━━━━╌╌╌╌╌╌╌╌╌╌╌╌╌╌ 28% 36k/128k
+> a question typed into the box
+
+o  Analyzing conversation flow...  (Ctrl+C to interrupt)

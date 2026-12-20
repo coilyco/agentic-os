@@ -1,0 +1,148 @@
+claude claude-footers/background-monitor.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode:bypassPermissions Model: Effort:} background=1/true box=true/true/false
+claude claude-footers/background-shell.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode:bypassPermissions Model: Effort:} background=1/true box=true/true/false
+claude claude-footers/cut-footer.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode:bypassPermissions Model: Effort:} background=0/false box=true/true/false
+claude claude-footers/no-background.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode:bypassPermissions Model: Effort:} background=0/true box=true/true/false
+claude claude-notices/model-switched.txt detect=idle/busy/starting held="" prompt=0 notices=["1 MCP server needs authentication · run /mcp"]/true settings={Mode:bypassPermissions Model:Sonnet 5.5 Effort:medium} background=0/true box=true/true/false
+claude claude-notices/scrolled.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode:plan Model: Effort:} background=0/false box=true/true/false
+claude claude-notices/startup-both.txt detect=idle/busy/starting held="" prompt=0 notices=["1 MCP server needs authentication · run /mcp" "3 instruction files add up to 157.7k chars, over the 150.0k-char total limit"]/true settings={Mode:bypassPermissions Model:Opus 5.5 Effort:} background=0/true box=true/true/false
+claude claude-notices/startup-mcp-auth.txt detect=idle/busy/starting held="" prompt=0 notices=["1 MCP server needs authentication · run /mcp"]/true settings={Mode:bypassPermissions Model:Opus 5.5 Effort:} background=0/true box=true/true/false
+claude claude-screens/busy-hooks.txt detect=busy/busy/starting held="" prompt=0 notices=[]/true settings={Mode:default Model:Fable 5.2 Effort:} background=0/false box=true/true/false
+claude claude-screens/idle-fresh.txt detect=idle/busy/starting held="" prompt=0 notices=[]/true settings={Mode:default Model:Fable 5.2 Effort:medium} background=0/false box=true/true/false
+claude claude-screens/idle-named-rule.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode:bypassPermissions Model: Effort:} background=0/true box=true/true/false
+claude claude-screens/idle-no-rule.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude claude-screens/idle-ready.txt detect=idle/busy/starting held="" prompt=0 notices=[]/true settings={Mode:auto Model:Haiku 5.5 Effort:medium} background=0/true box=true/true/false
+claude claude-screens/idle-slash-menu.txt detect=idle/busy/starting held="" prompt=0 notices=[]/true settings={Mode:default Model:Fable 5.2 Effort:} background=0/false box=true/true/false
+claude claude-screens/login-method.txt detect=login/login/login held="login" prompt=10 notices=[]/true settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude claude-screens/login-theme.txt detect=login/login/login held="login" prompt=16 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude claude-screens/mcp-menu-connectors.txt detect=mcp_menu/mcp_menu/mcp_menu held="mcp_menu" prompt=15 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude claude-screens/mcp-menu.txt detect=mcp_menu/mcp_menu/mcp_menu held="mcp_menu" prompt=15 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude claude-screens/mcp-server.txt detect=mcp_menu/mcp_menu/mcp_menu held="mcp_menu" prompt=16 notices=[]/true settings={Mode: Model:Fable 5.2 Effort:} background=0/false box=true/false/false
+claude claude-screens/permission-create.txt detect=permission/permission/permission held="permission" prompt=12 notices=[]/false settings={Mode: Model:Fable 5.2 Effort:} background=0/false box=true/false/false
+claude claude-screens/q-preview-chat-row.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q-preview.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q1-free-text-row.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q1-typing-other.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q1.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q2-multi.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q2-next-row.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q3.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/resume-picker-empty.txt detect=resume_picker/resume_picker/resume_picker held="resume_picker" prompt=14 notices=[]/true settings={Mode: Model:Fable 5.2 Effort:} background=0/false box=true/true/false
+claude claude-screens/resume-picker.txt detect=resume_picker/resume_picker/resume_picker held="resume_picker" prompt=16 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/true/false
+claude claude-screens/review-cancel-row.txt detect=choice/choice/choice held="choice" prompt=9 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/false/false
+claude claude-screens/review.txt detect=choice/choice/choice held="choice" prompt=9 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/false/false
+claude claude-screens/trust-folder.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude claude-screens/usage-limit.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude goose-screens/busy.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+claude goose-screens/idle.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+codex claude-footers/background-monitor.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-footers/background-shell.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-footers/cut-footer.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-footers/no-background.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-notices/model-switched.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-notices/scrolled.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-notices/startup-both.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-notices/startup-mcp-auth.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/busy-hooks.txt detect=busy/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/idle-fresh.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/idle-named-rule.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/idle-no-rule.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/idle-ready.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/idle-slash-menu.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/login-method.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/login-theme.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/mcp-menu-connectors.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/mcp-menu.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/mcp-server.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/permission-create.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q-preview-chat-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q-preview.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q1-free-text-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q1-typing-other.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q1.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q2-multi.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q2-next-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q3.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/resume-picker-empty.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/resume-picker.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/review-cancel-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/review.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/trust-folder.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/usage-limit.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex goose-screens/busy.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex goose-screens/idle.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-footers/background-monitor.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-footers/background-shell.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-footers/cut-footer.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-footers/no-background.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-notices/model-switched.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-notices/scrolled.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-notices/startup-both.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-notices/startup-mcp-auth.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/busy-hooks.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/idle-fresh.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/idle-named-rule.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/idle-no-rule.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/idle-ready.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/idle-slash-menu.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/login-method.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/login-theme.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/mcp-menu-connectors.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/mcp-menu.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/mcp-server.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/permission-create.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q-preview-chat-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q-preview.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q1-free-text-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q1-typing-other.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q1.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q2-multi.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q2-next-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q3.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/resume-picker-empty.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/resume-picker.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/review-cancel-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/review.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/trust-folder.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/usage-limit.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose goose-screens/busy.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose goose-screens/idle.txt detect=idle/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+opencode claude-footers/background-monitor.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-footers/background-shell.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-footers/cut-footer.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-footers/no-background.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-notices/model-switched.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-notices/scrolled.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-notices/startup-both.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-notices/startup-mcp-auth.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/busy-hooks.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/idle-fresh.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/idle-named-rule.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/idle-no-rule.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/idle-ready.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/idle-slash-menu.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/login-method.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/login-theme.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/mcp-menu-connectors.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/mcp-menu.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/mcp-server.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/permission-create.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q-preview-chat-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q-preview.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q1-free-text-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q1-typing-other.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q1.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q2-multi.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q2-next-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q3.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/resume-picker-empty.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/resume-picker.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/review-cancel-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/review.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/trust-folder.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/usage-limit.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode goose-screens/busy.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode goose-screens/idle.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+words claude exit="/exit" clear="/clear"
+words codex exit="" clear=""
+words goose exit="" clear=""
+words opencode exit="" clear=""

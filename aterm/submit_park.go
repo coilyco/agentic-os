@@ -50,8 +50,8 @@ func (s *ptySession) busyNow() bool {
 	if s.scr == nil {
 		return false
 	}
-	mark, ok := busyScreens[s.seat]
-	return ok && mark.MatchString(strings.Join(s.scr.text(), "\n"))
+	mark := busyMarkOf(s.seat)
+	return mark != nil && mark.MatchString(strings.Join(s.scr.text(), "\n"))
 }
 
 // park keeps a message that submit gave up on, and tells the sender it is held.

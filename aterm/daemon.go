@@ -1753,10 +1753,6 @@ func (d *daemon) endSession(s *ptySession, force bool, by string) (int, error) {
 	return s.exitCode, nil
 }
 
-// clearCommands is the line each harness reads as "start over", typed unstamped.
-// A seat not listed cannot be cleared, since the line would arrive as text.
-var clearCommands = map[string]string{"claude": "/clear"}
-
 // clearRoles may clear another seat. Kai's own client always may, and clearing
 // discards a seat's context, so no other role does.
 var clearRoles = map[string]bool{"prod-director": true}
@@ -1786,7 +1782,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	if err := d.staleTarget(caller, ref, s); err != nil {
 		return err
 	}
-	command, known := clearCommands[s.seat]
+	command, known := clearCommandOf(s.seat)
 	if !known {
 		return withExit(exitUsage, fmt.Errorf("%s runs the %s harness, which has no clear command treehouse knows", s.name, s.seat))
 	}
