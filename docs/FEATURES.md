@@ -49,9 +49,9 @@ Major shipped capabilities, not files.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
 - [AGENTS git-workflow block](build-file-headers.md) - generated per-lane standing authorization to commit, branch, push, and open a PR. One fleet lane, `pull-request-and-merge`.
-- **Brand case** - the brand name is lowercase in prose, or all caps
-  (`COILYCO`) as a standalone title. Code, URLs and link targets are exempt, and
-  a literal external identifier takes an `allow` entry.
+- **Brand case** - the brand name lowercase in prose, or all caps
+  (`COILYCO`) as a title. Code, URLs and `allow` entries are exempt.
+- [Kit token drift](../agentic_os/pre_commit/check_kit_tokens.py).
 - [Encoded leak guard](pre-commit-hygiene.md) - hex-encoded leak-term detector.
 - [Outbound link hygiene](pre-commit-hygiene.md) - offline validator for links
   leaving the repo, driven by a retired-name and retired-path table, plus a

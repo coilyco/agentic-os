@@ -15,7 +15,9 @@ import (
 func remoteRig(t *testing.T, seats ...string) (*brokeredRig, *websocket.Conn) {
 	t.Helper()
 	r := prepareBrokeredRig(t, time.Hour)
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir, RemoteSeats: seats})
+	o := r.options()
+	o.RemoteSeats = seats
+	r.d.startTreehouse(r.ctx, o)
 	var ws *websocket.Conn
 	select {
 	case ws = <-r.b.up:

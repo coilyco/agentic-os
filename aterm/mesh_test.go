@@ -241,7 +241,10 @@ func TestMeshOpensASeatOnTheOtherHost(t *testing.T) {
 	directorToken, _ := mac.seatOn(t, "prod-director-griffin", "prod-director", "Griffin")
 	opener := pod.client(t)
 	launched := make(chan [2]string, 1)
+	// Each launch waits for its reply, since a quick one answers its outcome instead.
+	answered := make(chan struct{}, 1)
 	pod.d.launch = func(role, seat string) error {
+		<-answered
 		opener.spawn("eng-platform-moth", role, "Moth", `printf 'READY\033[?2004h\n'; cat`)
 		launched <- [2]string{role, seat}
 		return nil
@@ -251,16 +254,21 @@ func TestMeshOpensASeatOnTheOtherHost(t *testing.T) {
 	if err != nil || state.State != "launching" || state.Target != "eng-platform@pod" {
 		t.Fatalf("a remote launch answers launching: %+v, %v", state, err)
 	}
+	answered <- struct{}{}
 	if got := <-launched; got != [2]string{"eng-platform", "goose"} {
 		t.Fatalf("launched %v", got)
 	}
 	opener.until("[from prod-director Griffin@mac] start on this")
 
-	pod.d.launch = func(string, string) error { return errors.New("no such role here") }
+	pod.d.launch = func(string, string) error {
+		<-answered
+		return errors.New("no such role here")
+	}
 	state, err = mac.send(t, frame{Token: directorToken, Target: "scientist@pod", Body: "hello", Launch: true})
 	if err != nil || state.State != "launching" {
 		t.Fatalf("launch: %+v, %v", state, err)
 	}
+	answered <- struct{}{}
 	eventually(t, "the failed launch is receipted", func() bool {
 		for _, message := range mac.d.session("prod-director-griffin").inbox.all() {
 			if strings.Contains(message.Text, "failed: opening it failed: no such role here") {

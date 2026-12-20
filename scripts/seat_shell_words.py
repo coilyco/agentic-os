@@ -161,9 +161,21 @@ def expands_nothing(command: str) -> bool:
     return not quote
 
 
+CASE_HEAD = re.compile(r"case\s+(\"[^\"]*\"|'[^']*'|\$\([^()]*\)|\S+)\s+in(?=\s|$)")
+ESAC = re.compile(r"esac(?![\w-])")
+AFTER_KEYWORD = re.compile(r"(?<![\w-])(then|do|else)$")
+
+
+def _starts_command(before: str) -> bool:
+    before = before.rstrip(" \t")
+    return not before or before[-1] in "\n;&|({)" or bool(AFTER_KEYWORD.search(before))
+
+
 def _closing(command: str, start: int) -> int:
     """The index of the `)` that closes a substitution opened just before start, else 0."""
     depth, quote, index = 1, "", start
+    # One entry per open `case`, true while the next bare `)` ends one of its patterns.
+    cases: list[bool] = []
     while index < len(command):
         char = command[index]
         if char == "\\" and quote != "'":
@@ -173,7 +185,26 @@ def _closing(command: str, start: int) -> int:
             quote = "" if char == quote else quote
         elif char in "'\"":
             quote = char
+        elif char == "#" and (index == start or command[index - 1] in " \t\n;&|()"):
+            index = command.find("\n", index)
+            if index < 0:
+                return 0
+            continue
+        elif (head := CASE_HEAD.match(command, index)) and _starts_command(command[start:index]):
+            cases.append(True)
+            index = head.end()
+            continue
+        elif cases and ESAC.match(command, index) and _starts_command(command[start:index]):
+            cases.pop()
+        elif cases and command.startswith((";;", ";&"), index):
+            cases[-1] = True
+            index += 2
+            continue
+        elif char == ")" and cases and cases[-1]:
+            cases[-1] = False
         else:
+            if char == "(" and cases:
+                cases[-1] = False
             depth += {"(": 1, ")": -1}.get(char, 0)
             if depth == 0:
                 return index
