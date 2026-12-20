@@ -23,6 +23,7 @@ on:
       - "scripts/render-aos-packaging.sh"
       - "scripts/seat-guards/**"
       - "scripts/ci/seat-guards-package.sh"
+      - "scripts/ci/install-umbra.sh"
       - "scripts/stage-shim-src.sh"
   workflow_dispatch:
     inputs:
