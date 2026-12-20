@@ -48,6 +48,8 @@ jobs:
         run: bash scripts/ci/install-agent-compose.sh
       - name: Test the AOS CLI
         run: just aos-test
+      - name: Make sure sqlite3 is present for the real-database tests
+        run: command -v sqlite3 >/dev/null || sudo apt-get install -y sqlite3
       - name: Test the native terminal companion
         env:
           ATERM_LIVE_ROSTER: "1"
@@ -80,6 +82,8 @@ jobs:
         env:
           AGENT_COMPOSE_BASE: ${{ runner.temp }}/agent-compose-release
         run: bash scripts/ci/install-agent-compose.sh
+      - name: Make sure sqlite3 is present for the real-database tests
+        run: command -v sqlite3 >/dev/null || sudo apt-get install -y sqlite3
       - name: Test the native terminal companion under the race detector
         env:
           ATERM_TEST_RACE: "1"

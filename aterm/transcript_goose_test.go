@@ -13,9 +13,7 @@ import (
 // added by hand for a compaction, an extension call and a tool still running.
 func gooseFixtureDB(t *testing.T) (ledgerEntry, func(string)) {
 	t.Helper()
-	if _, err := exec.LookPath("sqlite3"); err != nil {
-		t.Skip("sqlite3 is not on PATH, so the real-database test cannot run")
-	}
+	needSqlite(t)
 	home := t.TempDir()
 	dir := filepath.Join(home, ".local", "share", "goose", "sessions")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
