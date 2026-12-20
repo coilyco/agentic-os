@@ -8,6 +8,8 @@
   const hop = $derived(app.accounts.hop);
   const unsupported = $derived(hop ? null : passkeySupport());
   const busy = $derived(app.accounts.status === "signing-in");
+  // A page still asking its cookie offers no sign-in yet.
+  const held = $derived(busy || app.accounts.checking || unsupported !== null);
   const machines = $derived(app.hosts.filter((host) => host.brokered));
 
   let name = $state("");
@@ -45,7 +47,7 @@
       {#if unsupported}
         <p class="alert" role="status">{unsupported}</p>
       {/if}
-      <button class="button primary" type="button" disabled={busy || unsupported !== null} onclick={() => (hop ? signInThroughBrowser() : signIn())}>
+      <button class="button primary" type="button" disabled={held} onclick={() => (hop ? signInThroughBrowser() : signIn())}>
         {busy ? (hop ? "Waiting for your browser" : "Waiting for your device") : "Sign in with a passkey"}
       </button>
       {#if busy && hop}
@@ -60,7 +62,7 @@
         <summary>No account yet? Create one</summary>
         <form class="row" onsubmit={create}>
           <label for="account-name" class="visually-hidden">Account name</label>
-          <input id="account-name" bind:value={name} placeholder="Account name" autocomplete="username webauthn" spellcheck="false" disabled={busy || unsupported !== null} />
+          <input id="account-name" bind:value={name} placeholder="Account name" autocomplete="username webauthn" spellcheck="false" disabled={held} />
           <button class="button" type="submit" disabled={busy || unsupported !== null || !name.trim()}>Create account with a passkey</button>
         </form>
       </details>

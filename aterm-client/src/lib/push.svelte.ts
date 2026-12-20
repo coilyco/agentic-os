@@ -1,4 +1,5 @@
 import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
@@ -90,10 +91,15 @@ export function openPageFromNotification(page: string, host: string | null = nul
   reached = null;
   keepPage(page, host);
   settlePage();
-  // Signed out in a browser, sign-in starts here, once per call. The app restores first.
+  // Signed out in a browser, sign-in starts here, once per call, after any restore.
   // Which browsers allow it: .agents/skills/tooling-aterm-client/references/page-open.md
-  if (IN_APP || !pageWait.page || !app.hostedPages.configured || app.accounts.status !== "signed-out") return;
-  void (app.accounts.hop ? signInThroughBrowser() : signIn());
+  const signInIfOut = () => {
+    if (IN_APP || pageWait.page !== page || !app.hostedPages.configured || app.accounts.status !== "signed-out") return;
+    void (app.accounts.hop ? signInThroughBrowser() : signIn());
+  };
+  const restore = restoreUnderway();
+  if (restore) void restore.then(signInIfOut);
+  else signInIfOut();
 }
 
 export function stopPageWait(): void {

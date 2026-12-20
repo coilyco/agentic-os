@@ -6,7 +6,7 @@
   const host = $derived(
     !app.hostedPages.configured ? app.hosts.find((each) => each.id === "local") : pageWait.host ? brokeredHostOf(pageWait.host) : undefined,
   );
-  const needsSignIn = $derived(app.hostedPages.configured && app.accounts.status === "signed-out");
+  const needsSignIn = $derived(app.hostedPages.configured && app.accounts.status === "signed-out" && !app.accounts.checking);
   const attached = $derived(host !== undefined && app.attachedHostId === host.id);
 
   // A machine sends its pages at once, so one still missing after this was removed.
@@ -23,6 +23,7 @@
   const words = $derived.by(() => {
     if (needsSignIn) return "Sign in to open the page this link names.";
     if (app.accounts.status === "signing-in") return "Waiting for your passkey.";
+    if (app.accounts.checking) return "Checking your sign-in.";
     if (!host) {
       return app.hostedPages.configured && app.accounts.listed ? "The machine that keeps this page is not on your account." : "Looking for the machine that keeps this page.";
     }

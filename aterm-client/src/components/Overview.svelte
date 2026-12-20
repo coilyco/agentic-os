@@ -18,7 +18,7 @@
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
   import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { ageText, START_STALLED_TEXT, stalledAtStart } from "../lib/age";
+  import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
@@ -91,7 +91,7 @@
   function status(session: Session, key: StateKey): string {
     if (session.state === "failed") return "launch failed";
     if (key === "needs" && askLineFor(session.id)) return "Answer";
-    if (stalledAtStart(session, now)) return `${START_STALLED_TEXT} ${since(session)}`.trim();
+    if (stalledAtStart(session, now)) return `${stalledText(session)} ${since(session)}`.trim();
     if (key === "needs") return "Open";
     if (session.limit) return limitText(session.limit, now);
     if (key === "working") return since(session);

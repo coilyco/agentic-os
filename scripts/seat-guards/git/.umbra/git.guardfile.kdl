@@ -11,5 +11,38 @@ wrap seat git {
         gate git-guard {
             footer "umbra git guard, COI-2724"
         }
+        must-refuse "delete a remote branch" {
+            argv "push" "--delete" "origin" "main"
+        }
+        must-refuse "delete with the short flag" {
+            argv "push" "-d" "origin" "main"
+        }
+        must-refuse "delete with an empty source" {
+            argv "push" "origin" ":main"
+        }
+        must-refuse "prune the remote" {
+            argv "push" "--prune" "origin"
+        }
+        must-refuse "write a forcing push refspec" {
+            argv "config" "remote.origin.push" "+main:main"
+        }
+        must-refuse "add a forcing push refspec" {
+            argv "config" "--add" "remote.origin.push" "+HEAD:refs/heads/main"
+        }
+        must-refuse "define an alias" {
+            argv "config" "alias.p" "push --force"
+        }
+        must-refuse "define a global alias" {
+            argv "config" "--global" "alias.c" "!git commit --no-verify"
+        }
+        must-refuse "write a commit with plumbing" {
+            argv "commit-tree" "HEAD^{tree}"
+        }
+        must-refuse "move a ref with plumbing" {
+            argv "update-ref" "HEAD" "0000000000000000000000000000000000000000"
+        }
+        must-admit "an ordinary push" {
+            argv "push" "origin" "main"
+        }
     }
 }

@@ -78,7 +78,7 @@ export type SessionState = "idle" | "working" | "failed";
 export type ReloadState = "reloading" | "reloaded" | "refused";
 
 /** The daemon detector's reading. Unknown is a screen with no signature. */
-export type TuiState = "starting" | "idle" | "busy" | "choice" | "permission" | "mcp_menu" | "resume_picker" | "login" | "unknown";
+export type TuiState = "starting" | "idle" | "busy" | "choice" | "permission" | "mcp_menu" | "resume_picker" | "login" | "update_prompt" | "unknown";
 
 /** How full a seat's context is, from whichever source its harness has. */
 export interface ContextReading {

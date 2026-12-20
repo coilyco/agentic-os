@@ -28,7 +28,7 @@ const (
 )
 
 // heldKinds are the screen readings that wait on a person.
-var heldKinds = []string{screenChoice, screenPermission, screenMCP, screenResume, screenLogin}
+var heldKinds = []string{screenChoice, screenPermission, screenMCP, screenResume, screenLogin, screenUpdate}
 
 // screenExcerpt is a held prompt's words, else the screen's last rows, on one line.
 func screenExcerpt(seat string, lines []string) string {

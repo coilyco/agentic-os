@@ -14,6 +14,7 @@ import { machineRows } from "./machine-rows";
 import { accountPath, machineFor, type AccountPath } from "./account-path";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { nativeTokenStore } from "./kept-session";
+import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
@@ -67,7 +68,9 @@ import { cacheKey } from "./transcript-cache";
 const treehouse = treehouseConfig();
 const appCore = IN_APP ? nativeCore() : null;
 const appProofs = appCore ? nativeProofStore(appCore) : undefined;
-const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined }) : null;
+// Only a hosted page on the hop keeps the cookie. An app keeps its own store.
+const webSession = treehouse?.sessionUrl && treehouse.hop && !IN_APP && !appCore ? browserSessionHost(treehouse.sessionUrl) : undefined;
+const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined, web: webSession }) : null;
 const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: treehouse.brokerUrl, accessToken: () => accountsClient.accessToken() }) : null;
 const BROKER_PREFIX = "broker:";
 // What a press of "Unlock with your account" still owes, kept across the sign-in hop.
@@ -98,8 +101,8 @@ export const app = $state({
   selectedHostId: null as string | null,
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
-  /** The signed-in account. The session lives in the accounts client, in memory. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, codeDue: false },
+  /** The signed-in account. `checking` is a page asking its cookie. */
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, codeDue: false, checking: false },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -1966,7 +1969,8 @@ export async function signInThroughBrowser(again = false, intent?: "add" | "code
   try {
     const browser = IN_APP ? systemBrowser() : null;
     if (IN_APP && !browser) throw new HandoffError(NO_BROWSER);
-    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + location.pathname, intent === "add" ? intent : undefined);
+    // The base path: accounts allows exact return addresses only.
+    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + import.meta.env.BASE_URL, intent === "add" ? intent : undefined);
     pending = { verifier: hop.verifier, state: hop.state, ...(intent ? { intent } : {}) };
     keepPending(pending);
     if (browser) {
@@ -1995,7 +1999,16 @@ if (accountsClient && app.accounts.hop && !IN_APP && isHandoffReturn(location.se
   app.accounts.status = "signing-in";
   const returned = location.href;
   history.replaceState(null, "", location.pathname);
-  void finishHandoff(returned);
+  // A sign-in that fails leaves the one the browser already holds.
+  void finishHandoff(returned).then(() => (webSession ? restoreSession() : undefined));
+} else if (webSession) {
+  app.accounts.checking = true;
+  void trackRestore(restoreSession().finally(() => (app.accounts.checking = false)).then(() => undefined));
+}
+if (accountsClient && webSession) {
+  accountsClient.onElsewhere((news) => (news === "signed-out" ? endSignIn("") : void restoreSession()));
+  // For a launch with no network, and for a browser that carries no message between tabs.
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => void (document.visibilityState === "visible" && restoreSession()));
 }
 
 // An app starts with its stored sign-in. One killed while the browser was open also

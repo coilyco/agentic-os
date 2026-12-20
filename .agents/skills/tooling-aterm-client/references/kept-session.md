@@ -1,6 +1,6 @@
 # The kept sign-in
 
-The Mac, Windows and Android apps stay signed in across launches and page links (COI-4667). A browser page does not yet.
+The Mac, Windows and Android apps stay signed in across launches and page links (COI-4667). A hosted browser page does it [with a cookie](web-session.md).
 
 ## What happens
 

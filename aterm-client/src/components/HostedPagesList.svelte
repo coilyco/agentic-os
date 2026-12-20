@@ -10,7 +10,7 @@
   const NEWEST = 5;
   let all = $state(false);
   const listed = $derived(compact && !all ? pages.list.slice(0, NEWEST) : pages.list);
-  const busy = $derived(app.accounts.status === "signing-in");
+  const busy = $derived(app.accounts.status === "signing-in" || app.accounts.checking);
 
   function when(iso: string): string {
     const at = new Date(iso);
