@@ -94,20 +94,24 @@ func (r *mediaRig) client(peer peerStanding) *conn {
 	return c
 }
 
+// watcher subscribes and drops the replay, so an item shown afterwards arrives once.
 func (r *mediaRig) watcher() *conn {
 	r.t.Helper()
-	c := r.client(peerStanding{pids: []int{os.Getpid()}})
-	listed := func() int {
-		r.d.mu.Lock()
-		defer r.d.mu.Unlock()
-		return len(r.d.mediaWatchers)
+	c := r.replayWatcher()
+	// A conn's frames are handled in order, so the pong follows the whole replay.
+	if _, err := c.request(frame{Type: "ping"}); err != nil {
+		r.t.Fatalf("ping: %v", err)
 	}
-	before := listed()
+	return c
+}
+
+// replayWatcher subscribes and leaves the replay on the conn to be read.
+func (r *mediaRig) replayWatcher() *conn {
+	r.t.Helper()
+	c := r.client(peerStanding{pids: []int{os.Getpid()}})
 	if _, err := c.request(frame{Type: "subscribe", Channel: "media"}); err != nil {
 		r.t.Fatalf("subscribe: %v", err)
 	}
-	// The daemon answers subscribed before it lists the watcher, so a push could miss it.
-	waitFor(r.t, "the watcher to be listed", 10*time.Second, func() bool { return listed() > before })
 	return c
 }
 
@@ -382,7 +386,7 @@ func TestAnEndedSeatsFilesStayOpenableUnderItsName(t *testing.T) {
 		}
 	case <-time.After(300 * time.Millisecond):
 	}
-	late := r.watcher()
+	late := r.replayWatcher()
 	if f := nextFrame(t, late, "media"); f.Session != "scientist-evie" || f.Media.ID != reply.MediaID {
 		t.Fatalf("a late subscriber is replayed the ended seat's file under its name: %+v", f)
 	}
@@ -576,7 +580,7 @@ func TestMediaFocusReachesSubscribersForTheSeatsOwnLiveItemOnly(t *testing.T) {
 	if reply, err := focus(first.MediaID); err != nil || reply.Type != "media_focused" || reply.Delivered != 0 || reply.Session != r.seat.name {
 		t.Fatalf("no subscriber yet, so none took it: %+v, %v", reply, err)
 	}
-	w := r.watcher()
+	w := r.replayWatcher()
 	nextFrame(t, w, "media")
 	reply, err := focus(first.MediaID)
 	if err != nil || reply.Delivered != 1 || reply.MediaID != first.MediaID {
