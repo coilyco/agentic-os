@@ -18,7 +18,7 @@
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
   import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { ageText } from "../lib/age";
+  import { ageText, START_STALLED_TEXT, stalledAtStart } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
@@ -93,7 +93,7 @@
     if (session.state === "failed") return "launch failed";
     if (key === "needs") return askLineFor(session.id) ? "Answer" : "Open";
     if (session.limit) return limitText(session.limit, now);
-    if (key === "working") return since(session);
+    if (key === "working") return stalledAtStart(session, now) ? `${START_STALLED_TEXT} ${since(session)}`.trim() : since(session);
     const age = since(session);
     if (app.unseen[session.id]) return age ? `your turn ${age}` : "your turn";
     return age ? `idle ${age}` : "idle";
@@ -107,7 +107,7 @@
       blocked: key !== "needs" && session.limit ? limitText(session.limit, now) : undefined,
       said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
       lastReply: session.lastReply,
-      state: asking ?? (key === "working" ? `working ${since(session)}`.trim() : status(session, key)),
+      state: asking ?? (key === "working" && !stalledAtStart(session, now) ? `working ${since(session)}`.trim() : status(session, key)),
     });
   }
 

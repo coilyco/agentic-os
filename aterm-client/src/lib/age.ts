@@ -26,3 +26,14 @@ export function stateWithAge(state: string, since: number | undefined, now: numb
   const age = ageText(quiet);
   return age ? `${state} ${age}` : state;
 }
+
+/** The daemon's `startGrace`: past it a director hears the seat has no input box. */
+const START_STALL_S = 180;
+
+/** What a stalled seat reads as, so the sidebar and the overview say the same words. */
+export const START_STALLED_TEXT = "waiting at its start screen";
+
+/** Starting past the grace means a screen holds it, such as the update prompt. */
+export function stalledAtStart(seat: { state: string; starting?: boolean | undefined; stateSince?: number | undefined }, now: number): boolean {
+  return !!seat.starting && seat.state !== "failed" && seat.stateSince !== undefined && now - seat.stateSince >= START_STALL_S * 1000;
+}
