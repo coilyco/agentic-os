@@ -67,12 +67,12 @@ func newDaemonCommand() *cli.Command {
 				Name:    "mesh",
 				Value:   "on",
 				Usage:   "links to other hosts' daemons, so seats send across hosts. off neither dials nor accepts one",
-				Sources: cli.EnvVars(daemonMeshEnv),
+				Sources: hostIdentity(daemonMeshEnv),
 			},
 			&cli.StringSliceFlag{
 				Name:    "mesh-peers",
 				Usage:   "tailnet names or tag:x of peers to link with besides those allowed to attach, such as a tagged service node",
-				Sources: cli.EnvVars(daemonMeshPeersEnv),
+				Sources: hostIdentity(daemonMeshPeersEnv),
 			},
 			&cli.StringSliceFlag{
 				Name:    "allow-origins",
@@ -296,9 +296,9 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
-			mesh := cmd.String("mesh")
-			if mesh != "on" && mesh != "off" {
-				return withExit(exitUsage, fmt.Errorf("--mesh is on or off, not %q", mesh))
+			mesh, err := meshChoice(cmd)
+			if err != nil {
+				return withExit(exitUsage, err)
 			}
 			placement, err := parsePlacement(cmd.String("placement"))
 			if err != nil {
@@ -318,6 +318,9 @@ func newDaemonCommand() *cli.Command {
 			}
 			if own != "" {
 				fmt.Fprintf(cmd.Root().ErrWriter, "not this host's daemon, so its state is in %s. %s chooses another\n", own, stateDirEnv)
+			}
+			if besideHostDaemon(cmd.String("socket")) && !cmd.IsSet("mesh") {
+				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it links no mesh peers. Pass --mesh on to link them")
 			}
 			if besideHostDaemon(cmd.String("socket")) && cmd.String("treehouse-broker") == "" && os.Getenv("ATERM_TREEHOUSE_BROKER") != "" {
 				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it ignores the seat's Treehouse identity. Pass --treehouse-broker and --treehouse-dir to dial one")
