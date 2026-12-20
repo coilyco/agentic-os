@@ -12,5 +12,26 @@ wrap seat mv {
             root "/tmp/claude-{uid}"
             reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
         }
+        must-refuse "outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/x" "{tmp}/shadow/projects/y"
+        }
+        must-refuse "link out of the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside/real"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "link/real" "y"
+        }
+        must-admit "inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/shadow/projects/x" "{tmp}/shadow/projects/y"
+        }
     }
 }
