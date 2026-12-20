@@ -393,3 +393,96 @@ def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
 
     assert run("get", "pods") == f"config={read_config}"
     assert run("apply", "-f", "x.yml") == "config=none"
+
+
+def _run_cluster_tool(
+    aosguard_binary: Path, tmp_path: Path, *args: str
+) -> tuple[subprocess.CompletedProcess[str], bool]:
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir(exist_ok=True)
+    reached = tmp_path / "reached"
+    reached.unlink(missing_ok=True)
+    for tool in ("kubectl", "helm"):
+        (fake_bin / tool).write_text(f'#!/bin/sh\n: > "{reached}"\n', encoding="utf-8")
+        (fake_bin / tool).chmod(0o755)
+    env = os.environ.copy()
+    env.update(
+        CLIGUARD_NO_SANDBOX="1",
+        HOME=str(tmp_path),
+        KUBECONFIG=os.devnull,
+        PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
+    )
+    command = [str(aosguard_binary), "ops", *args]
+    done = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+    return done, reached.exists()
+
+
+def _granted_leaves(aosguard_binary: Path, *path: str) -> list[tuple[str, ...]]:
+    """The verbs the built binary says it grants, so a new grant is covered too."""
+    done = subprocess.run(
+        [str(aosguard_binary), "ops", *path, "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    listing = done.stdout.partition("COMMANDS:\n")[2].partition("\nOPTIONS:")[0]
+    leaves: list[tuple[str, ...]] = []
+    for name, summary in re.findall(r"^ {3}(\S+) +(.+)$", listing, flags=re.M):
+        if summary.startswith("exec:"):
+            leaves.append((*path, name))
+        elif summary.endswith("operations"):
+            leaves.extend(_granted_leaves(aosguard_binary, *path, name))
+    return leaves
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake tools are shell scripts")
+@pytest.mark.parametrize(
+    ("tool", "selector", "redirects"),
+    [
+        (
+            "kubectl",
+            "--context",
+            (("--kubeconfig=x",), ("--server=x",), ("-s", "x"), ("-sx",), ("--cluster=x",)),
+        ),
+        ("helm", "--kube-context", (("--kubeconfig=x",), ("--kube-apiserver=x",))),
+    ],
+)
+def test_no_granted_verb_lets_a_flag_redirect_a_pinned_call(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    tool: str,
+    selector: str,
+    redirects: tuple[tuple[str, ...], ...],
+) -> None:
+    leaves = _granted_leaves(aosguard_binary, tool)
+    assert leaves
+
+    got_through = []
+    for leaf in leaves:
+        for redirect in redirects:
+            args = (*leaf, selector, "kai-server", *redirect)
+            done, reached = _run_cluster_tool(aosguard_binary, tmp_path, *args)
+            if reached or done.returncode == 0:
+                got_through.append(" ".join(args))
+
+    assert got_through == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake tools are shell scripts")
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("kubectl", "get", "pods", "--context", "kai-server", "-n", "x", "-o", "json"),
+        ("kubectl", "apply", "--context", "kai-server", "--server-side", "-f", "x.yml"),
+        ("helm", "list", "--kube-context", "kai-server", "-A"),
+    ],
+)
+def test_the_redirect_refusals_leave_ordinary_cluster_calls_alone(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    args: tuple[str, ...],
+) -> None:
+    done, reached = _run_cluster_tool(aosguard_binary, tmp_path, *args)
+
+    assert done.returncode == 0, done.stderr
+    assert reached
