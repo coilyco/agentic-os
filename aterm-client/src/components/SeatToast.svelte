@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount } from "svelte";
@@ -140,7 +141,7 @@
       onfocusout={() => hold(false)}
     >
       <button type="button" class="open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
-      <span class="text">{toast.text}</span>
+      <span class="text"><UtcText text={toast.text} /></span>
       <button type="button" class="dismiss" aria-label="Dismiss" use:tip={"Dismiss"} onclick={hide}><Icon name="close" /></button>
     </div>
   {/if}

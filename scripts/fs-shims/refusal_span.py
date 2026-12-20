@@ -67,6 +67,8 @@ def payload(layer: str, rule: str, tool: str = "", verb: str = "", env=None) -> 
     now = time.time_ns()
     resource = {"service.name": f"aos-guard-{layer}", "host.name": socket.gethostname()}
     resource.update(attrs_from_env(env))
+    # One host is one row on a board, whichever source spelled its name (COI-5471).
+    resource["host.name"] = resource["host.name"].lower()
     span_attrs = {
         "umbra.verb": ".".join(part for part in (layer, tool, verb) if part),
         "umbra.outcome": "refused",

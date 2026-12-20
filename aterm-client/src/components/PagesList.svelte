@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { fadeInNew } from "../lib/motion";
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
@@ -90,7 +91,7 @@
           <li class:waiting={row.waiting}>
             <button type="button" class="page" data-page={row.id} aria-label={name(row)} aria-busy={app.hostedPages.opening === row.id} onclick={() => open(row)}>
               <span class="text">
-                <span class="title">{row.title}</span>
+                <span class="title"><UtcText text={row.title} /></span>
                 <span class="from">{row.from}{#if row.at !== null}, <time datetime={new Date(row.at).toISOString()}>{when(row)}</time>{/if}</span>
               </span>
               {#if row.waiting}<span class="chip">Waiting</span>{:else}<span class="act">{app.hostedPages.opening === row.id ? "Opening" : "Open"}</span>{/if}

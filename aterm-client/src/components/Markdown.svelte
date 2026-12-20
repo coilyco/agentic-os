@@ -3,14 +3,14 @@
   import CodeBlock from "./CodeBlock.svelte";
   import InlineText from "./InlineText.svelte";
 
-  let { source, onlink }: { source: string; onlink?: (href: string) => void } = $props();
+  let { source, onlink, at: written }: { source: string; onlink?: (href: string) => void; at?: number } = $props();
   const blocks = $derived(parseBlocks(source));
 </script>
 
 {#snippet render(list: Block[])}
   {#each list as block, at (at)}
-    {#if block.t === "p"}<p><InlineText nodes={block.c} {onlink} /></p>
-    {:else if block.t === "h"}<p class="h h{block.level}" role="heading" aria-level={block.level}><InlineText nodes={block.c} {onlink} /></p>
+    {#if block.t === "p"}<p><InlineText nodes={block.c} {onlink} at={written} /></p>
+    {:else if block.t === "h"}<p class="h h{block.level}" role="heading" aria-level={block.level}><InlineText nodes={block.c} {onlink} at={written} /></p>
     {:else if block.t === "code"}<CodeBlock text={block.v} />
     {:else if block.t === "quote"}<blockquote>{@render render(block.c)}</blockquote>
     {:else if block.t === "hr"}<hr />
@@ -25,8 +25,8 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div class="wide" tabindex="0" role="region" aria-label="Table">
         <table>
-          <thead><tr>{#each block.head as cell, col (col)}<th><InlineText nodes={cell} {onlink} /></th>{/each}</tr></thead>
-          <tbody>{#each block.rows as row, r (r)}<tr>{#each row as cell, col (col)}<td><InlineText nodes={cell} {onlink} /></td>{/each}</tr>{/each}</tbody>
+          <thead><tr>{#each block.head as cell, col (col)}<th><InlineText nodes={cell} {onlink} at={written} /></th>{/each}</tr></thead>
+          <tbody>{#each block.rows as row, r (r)}<tr>{#each row as cell, col (col)}<td><InlineText nodes={cell} {onlink} at={written} /></td>{/each}</tr>{/each}</tbody>
         </table>
       </div>
     {/if}

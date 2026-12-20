@@ -34,7 +34,8 @@ wrap seat find {
             exec-allow "false"
             exec-allow "echo"
             exec-allow "printf"
-            reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
+            protect ".git/hooks"
+            reason "outside the session shadow, or inside .git/hooks: work on a copy inside the shadow, or hand the operation to Kai"
         }
         must-refuse "outside the shadow" {
             dir "{tmp}/shadow/projects"
@@ -82,6 +83,18 @@ wrap seat find {
             env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
             cwd "{tmp}/shadow/projects"
             argv "-H" "link" "-delete"
+        }
+        must-refuse "the hooks directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "repo/.git/hooks" "-delete"
+        }
+        must-refuse "the git directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects/repo"
+            argv ".git" "-delete"
         }
         must-admit "exec of test inside" {
             dir "{tmp}/shadow/projects"

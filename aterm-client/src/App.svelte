@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toggleUtc, UTC_CSS } from "./lib/utc-times.js";
   import { IN_APP } from "./lib/build";
   import { RELOAD_EVENT, reloadHere } from "./lib/reload";
   import { isReloadKey } from "./lib/reload-key";
@@ -102,7 +103,12 @@
       window.removeEventListener(RELOAD_EVENT, asked);
     };
   });
+  // The one copy of the local-time rules, which a page frame carries too.
+  const utcStyle = `<style>${UTC_CSS}</style>`;
 </script>
+
+<svelte:document onclick={toggleUtc} />
+<svelte:head>{@html utcStyle}</svelte:head>
 
 <Attention />
 <BuildStamp />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { tick } from "svelte";
   import { app } from "../lib/app.svelte";
   import { backCloses } from "../lib/back.svelte";
@@ -64,7 +65,7 @@
           <li>
             <div class="what">
               <span class="when">{dueText(timer.due, now())} <span class="clock mono">{at}</span></span>
-              {#if timer.note}<span class="first">{timer.note}</span>{/if}
+              {#if timer.note}<span class="first"><UtcText text={timer.note} /></span>{/if}
             </div>
             {#if asking === timer.id}
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import Icon from "./Icon.svelte";
   import When from "./When.svelte";
   import { app, dismissNote } from "../lib/app.svelte";
@@ -16,7 +17,7 @@
     {#if note.at}<When at={note.at} tap />{/if}
     <button type="button" class="icon-button" aria-label={`Dismiss the note from ${who}`} onclick={() => dismissNote(note.id)}><Icon name="close" /></button>
   </div>
-  <p class="text">{note.text}</p>
+  <p class="text"><UtcText text={note.text} at={note.at || undefined} /></p>
 </section>
 
 <style>

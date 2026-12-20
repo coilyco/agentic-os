@@ -81,6 +81,10 @@ type frame struct {
 	// and on each terminals entry. The daemon attaches no meaning to it.
 	Label string `json:"label,omitempty"`
 
+	// Stashed drafts (draft_stash.go): DraftID names one, Drafts answers a `drafts`.
+	DraftID string          `json:"draft_id,omitempty"`
+	Drafts  *[]stashedDraft `json:"drafts,omitempty"`
+
 	// attach. Scales says this client renders a PTY larger than its box by panning.
 	Replay bool `json:"replay,omitempty"`
 	Scales bool `json:"scales,omitempty"`

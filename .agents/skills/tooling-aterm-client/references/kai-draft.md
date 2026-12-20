@@ -1,12 +1,12 @@
 # Kai's draft in a treehouse seat
 
 How the daemon decides a seat holds Kai's unsent draft, the `kai_drafting` flag on a session row.
-A draft holds peer messages back for as long as it is there, and it makes
+A draft holds peer messages back until it is sent, cleared or [stashed](draft-stash.md), and it makes
 [`treehouse close`](../../../../docs/aterm-daemon.md), `treehouse reload` and `treehouse clear` refuse.
 
 **No `--force` lifts Kai's hold (COI-3856).** A seat passes that flag, so it overrides unpushed work only. A keystroke from any client in the last 30s (`closeTypingHold`) holds a close, reload or clear even when the count reads zero, since Ctrl+U or Esc Esc mid-thought leaves her typing. The close re-reads the hold under the write lock just before it ends the session, not only when the request arrives.
 
-**A send never goes in on top of a draft (COI-4597, COI-4618).** The Enter that submits a message would submit the draft too, so no age lifts the hold. That includes a composer send, which the client shows held with the reason. A box in shell mode (`!`) holds even when empty, composer sends included, since Enter there runs the line. A close or reload refuses on either reading below.
+**A send never goes in on top of a draft (COI-4597, COI-4618).** The Enter that submits a message would submit the draft too, so no age lifts the hold. A composer send too, which the client shows held with the reason. A box in shell mode (`!`) holds even when empty, composer sends included, since Enter there runs the line. A close or reload refuses on either reading below.
 
 **Whitespace alone, non-breaking spaces included, holds no close, reload or send**, unless a moved cursor, Tab or recall hides what the box holds. `clear` and the typed `/exit` still count it, since a command typed behind a blank goes as a prompt.
 
@@ -49,7 +49,7 @@ The keys cannot tell these apart, so the daemon keeps the count and reads the bo
 * **codex** - the cursor at the box's start, on a row whose only text is faint (the placeholder).
 * **opencode** - the cursor at the start of a box one blank row tall, or showing `Ask anything`. A dialog takes the cursor, so it never reads as empty.
 
-**A box never read empty is not held this way.** A harness version that draws it differently would otherwise leave a seat held, and refusing to close, with nothing able to release it. Such a seat behaves as before COI-4637.
+**A box never read empty is not held this way.** A harness version that draws it differently would otherwise leave a seat held, and refusing to close, with nothing able to release it. It behaves as before COI-4637.
 
 ## Keys during a delivery
 
@@ -58,6 +58,6 @@ The keys cannot tell these apart, so the daemon keeps the count and reads the bo
 * **A key that can change the box ends the daemon's Enters**, since an Enter would send the person's text with the message. It is `delivered` if their own Enter sends it, else `failed` with the text left in the box. Typed before the first byte, it only holds the message.
 * **Some input changes nothing**: Escape, anything typed while a card is on screen, and the terminal's focus, mouse and query reports.
 * **A typed `/clear` or `/exit` is refused during a delivery**, so no client waits on it.
-* **Only Escape and Ctrl+C at a card are logged**, as `<key> received at a card in <session> from <device>` under the log's UTC stamp. It is logged on arrival, even if the typing guard then refuses it. No other key is logged, since keystroke timing would time a password.
+* **Only Escape and Ctrl+C at a card are logged**, as `<key> received at a card in <session> from <device>` under the log's UTC stamp. It is logged on arrival, even if the typing guard then refuses it. No other key is logged, since timing would time a password.
 
 **What the count cannot see.** An Enter that keeps text in a box never read empty, or with none of the marks above in the draft, still sets the count to zero. A harness that clears its line some other way, a slash command that empties the box, or a click in a client's own composer leaves the count where it was, which now holds a send only where no box can be read.

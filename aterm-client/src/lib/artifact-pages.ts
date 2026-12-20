@@ -6,6 +6,7 @@ import { brandedDocument, brandSheet } from "./brand-sheet";
 import { viewDocument } from "./view-document";
 import { isArtifactUrl } from "./open-external";
 import { withLinkScript } from "./page-links";
+import { withUtcScript } from "./utc-page";
 import type { SeatArtifact } from "./protocol";
 
 /** The frame's `sandbox`. Never allow-same-origin: that would give a page our storage. */
@@ -24,10 +25,10 @@ export const PAGE_HOSTS = [
 
 const BRAND = brandSheet(appCss, controlsCss);
 
-/** The page source: policy, link reporter (COI-5431), then th- classes (COI-5276). */
+/** The source: policy, links (COI-5431), local times (COI-5514), classes (COI-5276). */
 export function pageDocument(html: string): string {
   const theme = typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  return brandedDocument(withLinkScript(viewDocument(html, { resourceDomains: PAGE_HOSTS })), BRAND, theme);
+  return brandedDocument(withUtcScript(withLinkScript(viewDocument(html, { resourceDomains: PAGE_HOSTS }))), BRAND, theme);
 }
 
 /** A page that calls window.claude reads and saves state a sandbox here does not have. */
