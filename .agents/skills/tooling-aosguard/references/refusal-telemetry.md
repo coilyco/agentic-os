@@ -1,0 +1,31 @@
+# Refusal telemetry
+
+Every guard layer sends one span per refusal to Honeycomb, so a refusal is a
+population an operator reads and no longer a line in one host's audit log
+(COI-5420). Allowed calls are sampled for a denominator, and refusals never are.
+
+## Layers
+
+* **aosguard and umbra binaries** - `otelsink.FromEnv`, wired into every binary umbra generates. [Audit spans](https://github.com/coilyco/umbra/blob/main/docs/audit-spans.md).
+* **PATH shims** (`rm`, `find`, `mv`, `git`, `aws`, `kubectl`, `helm`, `ssh`, `scp`, `sftp`) - [`scripts/fs-shims/refusal_span.py`](../../../../scripts/fs-shims/refusal_span.py), copied beside the guards by `install.sh`.
+* **Claude hooks** (`seat_login_guard.py`, `seat_secret_guard.py`) - the same module, imported from `fs-shims/`.
+
+## Config
+
+One set of variables serves every layer, and none is a literal in code.
+
+* `OTEL_EXPORTER_OTLP_ENDPOINT` - the collector. Unset means no export and no child process. `OTEL_SDK_DISABLED=true` or `OTEL_TRACES_EXPORTER=none` also turns it off.
+* `OTEL_EXPORTER_OTLP_HEADERS` - an ingest key header when a collector wants one. The estate's `otel-gateway` holds the key itself, so a seat that sends to it carries none.
+* `UMBRA_OTEL_ATTR_ENV` - `seat.name=<VAR>,seat.role=<VAR>`, naming the variables that hold each value. Values resolve per call, and an unset variable adds nothing.
+* `UMBRA_OTEL_OK_SAMPLE` - the share of allowed calls the Go binaries export, default 0.1.
+
+## Contract
+
+* **Never blocks.** The Go binaries export in a batch and drain at exit for at most 750ms. The Python layers start a detached child and return, so a dead collector costs one process start.
+* **Never fails a call.** An unreachable collector, a bad config and a missing module all fall through to the refusal the guard already gave. Export errors are not printed.
+* **A refusal is not an error.** Status is OK, `umbra.refused` is true and `umbra.outcome` is `refused`. A board that filters on error status shows zero refusals.
+* **Same keys everywhere.** `umbra.verb`, `umbra.outcome`, `umbra.refused`, `umbra.exit_code`. The Python layers add `guard.layer` and `guard.rule`, and `service.name` names the layer.
+
+## Not covered
+
+An umbra replacement binary exits inside the library without a flush. The `rule_claim` and redaction hooks emit nothing.

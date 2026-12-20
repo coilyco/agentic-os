@@ -255,6 +255,17 @@ def redacted_response(response: object, command: str = "") -> dict | None:
     return None if cleaned == response else cleaned
 
 
+def span(rule):
+    """Report a refusal to telemetry. A failure to do so never changes the refusal."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "fs-shims"))
+        from refusal_span import emit
+
+        emit("secret-guard", rule, "claude-hook", "Bash")
+    except BaseException:  # noqa: BLE001 - telemetry is best effort
+        pass
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -274,6 +285,7 @@ def main() -> int:
         return 0
     if reason:
         print(reason, file=sys.stderr)
+        span("secret-read")
         return 2
     return 0
 

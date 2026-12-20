@@ -11,7 +11,7 @@ dest=${1:?usage: install.sh <shim-dir>}
 mkdir -p "$dest"
 dest=$(CDPATH= cd -- "$dest" && pwd)
 cp "$here/fs_guard.py" "$here/git_guard.py" "$here/ssh_guard.py" "$here/kube_guard.py" \
-    "$here/aws_guard.py" "$dest/"
+    "$here/aws_guard.py" "$here/refusal_span.py" "$dest/"
 stub() {
     printf '#!/bin/sh\nexec python3 -I "$(dirname "$0")/%s" %s "$@"\n' "$2" "$1" > "$dest/$1"
     chmod 0755 "$dest/$1"

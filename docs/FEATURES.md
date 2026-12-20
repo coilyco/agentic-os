@@ -37,6 +37,7 @@ Major shipped capabilities, not files.
   line to run outside a session shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
   `git`, filesystem, secret, SSM delete and role-gated `ssh`/`kubectl` guards on seats.
+  Each refusal is a [Honeycomb span](../.agents/skills/tooling-aosguard/references/refusal-telemetry.md).
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
