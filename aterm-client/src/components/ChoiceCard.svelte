@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { onMount, tick, type Snippet } from "svelte";
   import { backCloses } from "../lib/back.svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
@@ -189,7 +190,7 @@
       {#if foldable}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
   {@render also?.()}
-  <h2 id="choice-question" class:peek={folded}>{choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")}</h2>
+  <h2 id="choice-question" class:peek={folded}><UtcText text={choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")} /></h2>
   {#if !folded}
   {#if hidden}<p class="notice" role="note">{notice}{stuck ? " The highlight is up there too." : ""}</p>{/if}
   {#if tabs}
@@ -221,8 +222,8 @@
           <button class="option" disabled={locked || (lost && option.freeText)} aria-pressed={choice.multi ? memo.picked.includes(index) : undefined} onclick={() => pick(index)} onkeydown={keys}>
             <span class="number" aria-hidden="true">{choice.multi && memo.picked.includes(index) ? "✓" : shown(index)}</span>
             <span class="text">
-              <span class="label">{option.freeText ? "Something else…" : option.label}{#if option.recommended}<span class="chip">Recommended</span>{/if}</span>
-              {#if option.description}<span class="description">{option.description}</span>{:else if lost && option.freeText}<span class="description">Move the highlight onto this row to type.</span>{/if}
+              <span class="label"><UtcText text={option.freeText ? "Something else…" : option.label} />{#if option.recommended}<span class="chip">Recommended</span>{/if}</span>
+              {#if option.description}<span class="description"><UtcText text={option.description} /></span>{:else if lost && option.freeText}<span class="description">Move the highlight onto this row to type.</span>{/if}
             </span>
           </button>
           {#if previewable(index)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { tick } from "svelte";
   import { openExternal } from "../lib/open-external";
   import { drawWidget, widgetStatus, type Widget } from "../lib/widgets";
@@ -41,7 +42,7 @@
 
 <article class="tile" aria-labelledby={heading} data-tone={status.tone}>
   <div class="head">
-    <h3 id={heading}>{widget.title}</h3>
+    <h3 id={heading}><UtcText text={widget.title} /></h3>
     {#if onremove && !asking}
       <button type="button" class="tool" bind:this={remove} aria-label={`Remove widget ${widget.title}`} onclick={ask}>Remove</button>
     {/if}
@@ -57,14 +58,14 @@
   {:else}
     {#each blocks as block}
       {#if block.type === "stat"}
-        <p class="stat"><span class="label">{block.label}</span> <span class="value">{block.value}</span></p>
+        <p class="stat"><span class="label">{block.label}</span> <span class="value"><UtcText text={String(block.value)} /></span></p>
       {:else if block.type === "text"}
-        <p class="text">{block.text}</p>
+        <p class="text"><UtcText text={block.text} /></p>
       {:else if block.type === "rows"}
         {#if block.rows.length}
           <ul>
             {#each block.rows as row}
-              <li><span class="title">{row.title}</span> {#if row.detail}<span class="detail">{row.detail}</span>{/if}</li>
+              <li><span class="title"><UtcText text={row.title} /></span> {#if row.detail}<span class="detail"><UtcText text={row.detail} /></span>{/if}</li>
             {/each}
           </ul>
           {#if block.more}<p class="more">+{block.more} more</p>{/if}

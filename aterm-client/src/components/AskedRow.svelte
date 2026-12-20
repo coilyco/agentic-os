@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import type { AskDone } from "../lib/app.svelte";
 
   // A question that ended, left in the transcript where it was asked, and what was
@@ -14,9 +15,9 @@
 </script>
 
 <div class="asked" data-ask={done.ask.id} data-outcome={done.outcome}>
-  <p class="who">{identity} asked{#if done.ask.header}<span class="chip">{done.ask.header}</span>{/if}</p>
-  <p class="question">{done.ask.question}</p>
-  <p class="outcome">{outcome}</p>
+  <p class="who">{identity} asked{#if done.ask.header}<span class="chip"><UtcText text={done.ask.header} at={done.at} /></span>{/if}</p>
+  <p class="question"><UtcText text={done.ask.question} at={done.at} /></p>
+  <p class="outcome"><UtcText text={outcome} at={done.at} /></p>
 </div>
 
 <style>

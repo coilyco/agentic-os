@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { app } from "../lib/app.svelte";
   import { openPageFromNotification } from "../lib/push.svelte";
   import { pageAddresses } from "../lib/link-preview";
@@ -20,7 +21,7 @@
       <li>
         <a class="card" data-page={address.page} data-state={card.state} href={address.href} onclick={(event) => { event.preventDefault(); openPageFromNotification(address.page, address.host); }}>
           <span class="where">{[card.from, card.where].filter(Boolean).join(" // ") || "Treehouse page"}</span>
-          <span class="title">{card.title}</span>
+          <span class="title"><UtcText text={card.title} /></span>
           <span class="state">{card.stateText}</span>
         </a>
       </li>

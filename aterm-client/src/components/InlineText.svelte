@@ -1,15 +1,16 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import type { Inline } from "../lib/markdown";
 
   // `onlink` set makes a link tappable. Unset, a link reads as a link and nothing more,
   // which is what a line inside a button or a tooltip needs.
-  let { nodes, onlink }: { nodes: Inline[]; onlink?: (href: string) => void } = $props();
+  let { nodes, onlink, at: written }: { nodes: Inline[]; onlink?: (href: string) => void; at?: number } = $props();
 </script>
 
 {#snippet render(list: Inline[])}
   {#each list as node, at (at)}
-    {#if node.t === "text"}{node.v}
-    {:else if node.t === "code"}<code>{node.v}</code>
+    {#if node.t === "text"}<UtcText text={node.v} at={written} />
+    {:else if node.t === "code"}<code><UtcText text={node.v} at={written} /></code>
     {:else if node.t === "strong"}<strong>{@render render(node.c)}</strong>
     {:else if node.t === "em"}<em>{@render render(node.c)}</em>
     {:else if node.t === "del"}<del>{@render render(node.c)}</del>
