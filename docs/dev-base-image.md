@@ -104,7 +104,8 @@ first, and skips any payload or full image whose exact checkpoint exists.
 Selecting `full` builds missing payloads before the fan-in image, and selecting
 one language rebuilds only that payload. An `all` or `full` resume continues
 into the root release after the full draft verifies, while a single-language
-resume stops there.
+resume stops there. The checkpoint needs the Docker CLI, which
+`install-docker.sh` pins, so a failed install fails the job before any skip.
 
 Promote verifies the draft manifest by its source tag, then stamps the version
 tag and the moving `release` and `latest` aliases onto it. The draft is already

@@ -207,11 +207,11 @@ def test_shared_docker_bootstrap_retries_downloads_without_partial_files() -> No
     ):
         assert option in script
     for source in (
-        "download.docker.com/linux/static/stable/x86_64/",
         "download.docker.com/linux/static/stable/x86_64/docker-${docker_cli_ver}.tgz",
         "github.com/docker/buildx/releases/download/${BUILDX_VERSION}/",
     ):
         assert source in script
+    assert re.search(r'^docker_cli_ver="\d+\.\d+\.\d+"$', script, re.MULTILINE)
     assert "actions/install-docker-buildx" not in PUBLISH_ACTION.read_text(
         encoding="utf-8"
     )

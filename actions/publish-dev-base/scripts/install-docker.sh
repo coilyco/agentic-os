@@ -20,12 +20,8 @@ download() {
     -o "${destination}"
 }
 
-download \
-  "https://download.docker.com/linux/static/stable/x86_64/" \
-  /tmp/docker-index.html
-docker_cli_ver=$(grep -oE 'docker-[0-9]+\.[0-9]+\.[0-9]+\.tgz' /tmp/docker-index.html \
-  | sort -V | tail -1 \
-  | sed -E 's/^docker-(.*)\.tgz$/\1/')
+# Pinned: the newest listed version moved a publish with no commit, and cost a fetch.
+docker_cli_ver="29.10.2"
 download \
   "https://download.docker.com/linux/static/stable/x86_64/docker-${docker_cli_ver}.tgz" \
   /tmp/docker.tgz
@@ -36,6 +32,6 @@ download \
   "https://github.com/docker/buildx/releases/download/${BUILDX_VERSION}/buildx-${BUILDX_VERSION}.linux-amd64" \
   ~/.docker/cli-plugins/docker-buildx
 chmod +x ~/.docker/cli-plugins/docker-buildx
-rm -rf /tmp/docker /tmp/docker-index.html /tmp/docker.tgz
+rm -rf /tmp/docker /tmp/docker.tgz
 docker buildx version
 docker --version
