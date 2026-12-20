@@ -8,5 +8,5 @@ curl -fsSL -o "$dest/umbra" "https://github.com/coilyco/umbra/releases/latest/do
 chmod +x "$dest/umbra"
 echo "$dest" >> "$GITHUB_PATH"
 "$dest/umbra" --version
-# umbra controls proves a paths-within gate from v0.290.0.
-[ "$(printf 'v0.290.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.290.0 ] || { echo "umbra older than v0.290.0" >&2; exit 1; }
+# find -exec limits and links followed by find and mv need v0.294.0.
+[ "$(printf 'v0.294.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.294.0 ] || { echo "umbra older than v0.294.0" >&2; exit 1; }

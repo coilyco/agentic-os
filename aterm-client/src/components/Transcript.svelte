@@ -159,10 +159,12 @@
     // The same send id goes again, so a host that already holds it types nothing twice.
     if (sent.sendId && connection.canCompose && connection.compose) return connection.compose(to.id, sent.text, sent.paths, sent.sendId);
     deliver(
-      { input: (target, data) => connection.input(target, data), later: (run, ms, final) => later(key, run, ms, () => connection.canType !== false, final) },
+      { input: (target, data, inputId) => connection.input(target, data, inputId), later: (run, ms, final) => later(key, run, ms, () => connection.canType !== false, final) },
       to,
       sent.text,
       sent.paths,
+      undefined,
+      connection.canInputId ? sent.inputBase : undefined,
     );
   }
   const canRetry = $derived(app.typing.allowed && !reconnecting() && !app.linkDown);

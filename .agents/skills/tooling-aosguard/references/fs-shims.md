@@ -38,3 +38,4 @@ umbra cannot say "inside a directory known only at runtime". A `can run "*"` fun
 * **Other deleters.** `cp`, `tee`, `dd of=`, `truncate`, `shred`, `rsync --delete`, `git clean`, `git reset --hard`, and any interpreter calling `unlink` or `rmtree`.
 * **The variable.** `AOS_NATIVE_SESSION_PROJECTS=/ rm ...` is a bad root and is dropped, but a caller can still point it at another real directory. The environment is the caller's.
 * **A shim is not an enforcement floor.** `/bin/rm` walks around it.
+* **It runs after Claude Code's own removal check.** A critical-path prompt on `rm -rf /x` appears before any shell starts, so it says nothing about this guard. The shim answers when the call reaches `rm` (COI-5506).

@@ -64,3 +64,34 @@ describe("deliver", () => {
     expect(sent).not.toContain("\r");
   });
 });
+
+/** A rig that keeps the id each frame carried. */
+function idRig() {
+  const typed: [string, string, string | undefined][] = [];
+  const queue: { run: () => void }[] = [];
+  const io: SendIo = { input: (id, data, inputId) => typed.push([id, data, inputId]), later: (run) => queue.push({ run }) };
+  return { io, typed, queue };
+}
+
+describe("deliver with an input base", () => {
+  it("gives each frame of one send its own id, and the same ones on a resend", () => {
+    const frames = () => {
+      const { io, typed, queue } = idRig();
+      deliver(io, { id: "s1", seat: "claude", paste: true }, "hi", ["/images/a.png"], () => true, "base-0001");
+      queue.forEach((step) => step.run());
+      return typed;
+    };
+    const first = frames();
+    expect(first.length).toBeGreaterThan(1);
+    expect(frames()).toEqual(first);
+    expect(new Set(first.map((one) => one[2])).size).toBe(first.length);
+    expect(first.every((one) => String(one[2]).startsWith("base-0001-"))).toBe(true);
+  });
+
+  it("sends no id when there is no base", () => {
+    const { io, typed, queue } = idRig();
+    deliver(io, { id: "s1", seat: "claude", paste: true }, "hi", []);
+    queue.forEach((step) => step.run());
+    expect(typed.every((one) => one[2] === undefined)).toBe(true);
+  });
+});

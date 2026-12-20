@@ -880,6 +880,22 @@ describe("typed input that goes nowhere", () => {
     host.close();
   });
 
+  it("names a raw input frame with the caller's id only when the host lists input_id", () => {
+    const frameOf = (socket: StubSocket) => JSON.parse(socket.sent.at(-1)!) as { type: string; input_id?: string };
+    const old = connect();
+    old.socket.receive({ ...WELCOME, typing: { allowed: true } });
+    old.host.input("seat", "hello", "input-0001-0");
+    expect(frameOf(old.socket)).not.toHaveProperty("input_id");
+    old.host.close();
+    const { host, socket } = connect();
+    socket.receive({ ...WELCOME, features: ["input_id"], typing: { allowed: true } });
+    host.input("seat", "hello", "input-0001-0");
+    expect(frameOf(socket)).toMatchObject({ type: "input", input_id: "input-0001-0" });
+    host.input("seat", "again");
+    expect(frameOf(socket)).not.toHaveProperty("input_id");
+    host.close();
+  });
+
   it("leaves a refusal the lock already shows to the lock", () => {
     const { host, events, socket } = connect();
     socket.receive({ ...WELCOME, typing: { allowed: true } });
