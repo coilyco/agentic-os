@@ -57,6 +57,8 @@ type daemon struct {
 	keeper *seatKeeper
 	// seatEnv is set once at start. See daemon_seatenv.go.
 	seatEnv []string
+	// guardShims leads every seat's PATH, never a terminal's (COI-5450).
+	guardShims string
 	// sessionWarn is the session root size past which a seat is warned, 0 for never.
 	sessionWarn int64
 	seatMu      sync.Mutex
@@ -317,6 +319,8 @@ type daemonOptions struct {
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
+	// GuardShims leads every seat's PATH with its directory, empty for none.
+	GuardShims string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
 	// never (COI-4808).
 	SessionWarnGB int
@@ -512,6 +516,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.idleLimit = options.IdleLock
 	d.seatEnv = options.SeatEnv
+	d.guardShims = options.GuardShims
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget

@@ -223,6 +223,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
 				Sources: cli.EnvVars(seatEnvNamesEnv),
 			},
+			&cli.StringFlag{
+				Name:    "guard-shims",
+				Usage:   "directory of guarded replacement binaries that every seat's PATH leads with, so the guard binds a seat and no other process. Plain terminals get none",
+				Sources: cli.EnvVars(guardShimsEnv),
+			},
 			&cli.IntFlag{
 				Name:    "session-warn-gb",
 				Value:   defaultSessionWarn,
@@ -335,6 +340,7 @@ func newDaemonCommand() *cli.Command {
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,
 				SeatEnv:            cmd.StringSlice("seat-env"),
+				GuardShims:         cmd.String("guard-shims"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
 				FileMax:            cmd.Int64("file-max-bytes"),
