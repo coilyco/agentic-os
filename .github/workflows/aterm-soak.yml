@@ -1,4 +1,4 @@
-# Manual soak: every aterm test repeated under the race detector (COI-2442).
+# Manual aterm soak under -race (COI-2442), all of it or what `run` matches (COI-4400).
 # Run with `gh workflow run aterm-soak.yml`. Hosted runners, so it costs no seat host.
 name: aterm-soak
 
@@ -8,6 +8,12 @@ on:
       count:
         description: How many times each test runs
         default: "20"
+      run:
+        description: A go test -run pattern, empty for the whole package
+        default: ""
+      cpu:
+        description: A go test -cpu list for a run pattern, such as 1,8
+        default: ""
 
 permissions:
   contents: read
@@ -19,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(inputs.run != '' && '[1]' || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -51,4 +57,6 @@ jobs:
           ATERM_TEST_SHARDS: ${{ strategy.job-total }}
           ATERM_TEST_SHARD: ${{ matrix.shard }}
           ATERM_TEST_COUNT: ${{ inputs.count }}
-        run: just aterm-test
+          SOAK_RUN: ${{ inputs.run }}
+          SOAK_CPU: ${{ inputs.cpu }}
+        run: bash scripts/ci/aterm-soak.sh
