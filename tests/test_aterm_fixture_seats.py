@@ -80,12 +80,13 @@ class Watcher:
     def send(self, frame: dict) -> None:
         self.wire.write(json.dumps(frame) + "\n")
 
-    def frames(self):
-        while True:
-            line = self.wire.readline()
-            if not line:
-                return
+    def frames(self, within: float = 60):
+        # The daemon keeps pushing, so the 40s socket timeout alone never ends a wait.
+        deadline = time.monotonic() + within
+        while line := self.wire.readline():
             yield json.loads(line)
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"the wanted frame did not arrive within {within}s")
 
 
 @needs_aterm
