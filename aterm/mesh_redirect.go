@@ -193,7 +193,7 @@ func (d *daemon) moveOver(link *meshLink, from, caller *ptySession, target, by s
 	return text, nil
 }
 
-// queuedPending is the queued messages keep names, in order, that a run may take.
+// queuedPending is the queued messages keep selects, in order, that a run may take.
 func (s *ptySession) queuedPending(keep func(*pendingSend) bool) []*pendingSend {
 	s.mu.Lock()
 	defer s.mu.Unlock()
