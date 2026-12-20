@@ -1,4 +1,4 @@
-import { app, appRegistrar, beforeSignOut, brokeredHostOf, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { app, appRegistrar, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
@@ -7,7 +7,7 @@ import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
 import { askedBefore, askPermission, listenForTaps, nativeCore, permissionOf, rememberAsked, showNative, type Tapped } from "./native-notify";
 import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
-import { dropPage, hostFromLocation, keepPage, keptHost, keptPage, pageFromLocation } from "./page-link";
+import { dropPage, hostFromLocation, keepPage, keptHost, keptPage, pageFromLocation, pagePath } from "./page-link";
 import type { Notify } from "./protocol";
 import { disablePush, enablePush, liveBrowser, loadPushHosts, lockedMessage, PushError, pushIsOn, pushUnavailable, resolveSeat, seatFromLocation, storePushHosts, type PendingSeat } from "./push";
 import { needsPasskey } from "./typing";
@@ -81,8 +81,11 @@ export function openSeatFromNotification(session: string): void {
   settleSeat();
 }
 
-/** A page a link named, while it is not on screen yet. PageWait says why. */
-export const pageWait = $state({ page: null as string | null, host: null as string | null });
+/** A page a link named, not on screen yet. `found` is the machine that said it keeps it,
+ * and `missing` means nothing opened, naming who could not say (COI-5509). */
+export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null });
+// The page and machines last searched, so one change of roster searches once.
+let sought = "";
 // Each waiting page picks its machine once, so a person can still go elsewhere.
 let reached: string | null = null;
 
@@ -104,8 +107,13 @@ export function openPageFromNotification(page: string, host: string | null = nul
 
 export function stopPageWait(): void {
   dropPage();
-  pageWait.page = null;
-  pageWait.host = null;
+  endPageWait();
+}
+
+/** The wait is over and the kept page stays, so a reload comes back to it. */
+function endPageWait(): void {
+  Object.assign(pageWait, { page: null, host: null, found: null, missing: null });
+  sought = "";
 }
 
 /** Selects the machine that keeps the waiting page, once it can be. */
@@ -121,7 +129,10 @@ function reachPageHost(id: string | undefined, page: string): void {
 export function settlePage(): void {
   const page = keptPage();
   const host = keptHost();
-  pageWait.page = page;
+  if (pageWait.page !== page) {
+    endPageWait();
+    pageWait.page = page;
+  }
   pageWait.host = host;
   if (!page) return;
   // The attached machine keeps it and has just listed it.
@@ -134,10 +145,39 @@ export function settlePage(): void {
   if (!app.hostedPages.configured) return reachPageHost("local", page);
   if (app.accounts.status !== "signed-in") return;
   if (host) return reachPageHost(brokeredHostOf(host)?.id, page);
-  stopPageWait();
   // Already on screen: opening it again would reload what the person is doing in it.
-  if (app.hostedPages.open?.page === page) return;
-  void refreshHostedPages().then(() => openHostedPage(page));
+  if (app.hostedPages.open?.page === page) return endPageWait();
+  if (pageWait.found) return reachPageHost(pageWait.found, page);
+  void seekPage(page);
+}
+
+/** A page whose address names no machine is a published one, or one a machine says it
+ * keeps (COI-5509). */
+async function seekPage(page: string): Promise<void> {
+  // The machines must be listed and past their first check before one can be ruled out.
+  if (!app.accounts.listed || app.hosts.some((each) => each.status.kind === "checking")) return;
+  const online = app.hosts.filter((each) => each.status.kind === "online").map((each) => each.id);
+  const search = [page, ...online.sort()].join(" ");
+  if (search === sought) return;
+  sought = search;
+  const moved = (): boolean => sought !== search || keptPage() !== page;
+  pageWait.missing = null;
+  await refreshHostedPages();
+  if (moved()) return;
+  let silent: string[] = [];
+  if (!app.hostedPages.list.some((each) => each.page === page)) {
+    const answer = await findPageHost(page);
+    if (moved()) return;
+    silent = answer.silent;
+    if (answer.found) {
+      pageWait.found = answer.found;
+      return reachPageHost(answer.found, page);
+    }
+  }
+  await openHostedPage(page);
+  if (moved()) return;
+  if (app.hostedPages.open?.page === page) return endPageWait();
+  pageWait.missing = silent;
 }
 
 const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
@@ -158,9 +198,10 @@ export function settleSeat(): void {
 /** Takes the seat a tapped notification launched with out of the address. */
 export function takeLaunchSeat(): void {
   const seat = seatFromLocation(location.search);
-  const page = pageFromLocation(location.search);
+  const page = pageFromLocation(location.search, location.pathname);
   const host = page ? hostFromLocation(location.search) : null;
-  if (seat || page) history.replaceState(null, "", location.pathname + location.hash);
+  // The older `?page=` form lands on the page's own path (COI-5509).
+  if (seat || page) history.replaceState(null, "", (page ? pagePath(import.meta.env.BASE_URL, page) : location.pathname) + location.hash);
   if (!page) {
     if (seat) openSeatFromNotification(seat);
     return;

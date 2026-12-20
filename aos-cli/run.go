@@ -204,10 +204,12 @@ func runRun(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("run needs a just verb")
 	}
 	verb, rest := args[0], args[1:]
-	plan, err := loadAOSRepositoryPlan(resolveRunPlanPath(cmd.String("plan"), os.Getenv))
+	planFile := resolveRunPlanPath(cmd.String("plan"), os.Getenv)
+	plan, err := loadAOSRepositoryPlan(planFile)
 	if err != nil {
 		return err
 	}
+	plan.warnAhead(cmd.Root().ErrWriter, planFile)
 	owners := resolveVerbOwners(ctx, plan, verb)
 	if selected := strings.TrimSpace(cmd.String("repo")); selected != "" {
 		owners = filterOwners(owners, selected)

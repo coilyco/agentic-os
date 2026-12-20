@@ -352,22 +352,19 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 
 // linked gives a page the address that opens it, when this deployment names a client.
 func (d *daemon) linked(item pageItem) pageItem {
-	item.URL = pageAddress(d.pageLink, item.Page, "")
+	item.URL = pageAddress(d.pageLink, item.Page)
 	return item
 }
 
-// pageAddress mirrors atClient in aterm-client page-open.ts, and is empty with no client.
-// Query order is fixed (page, host) because Values.Encode would sort host first.
-func pageAddress(client *url.URL, page, daemonID string) string {
+// pageAddress is a page's own path under the client's address, `p/<id>` (COI-5509), and
+// is empty with no client. It mirrors atClient in aterm-client page-open.ts.
+func pageAddress(client *url.URL, page string) string {
 	if client == nil {
 		return ""
 	}
 	link := *client
-	link.Fragment, link.RawFragment = "", ""
-	link.RawQuery = "page=" + url.QueryEscape(page)
-	if daemonID != "" {
-		link.RawQuery += "&host=" + url.QueryEscape(daemonID)
-	}
+	link.Fragment, link.RawFragment, link.RawQuery, link.RawPath = "", "", "", ""
+	link.Path = strings.TrimRight(link.Path, "/") + "/p/" + page
 	return link.String()
 }
 

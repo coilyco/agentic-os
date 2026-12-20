@@ -15,7 +15,9 @@ import (
 func remoteRig(t *testing.T, seats ...string) (*brokeredRig, *websocket.Conn) {
 	t.Helper()
 	r := prepareBrokeredRig(t, time.Hour)
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir, RemoteSeats: seats})
+	o := r.options()
+	o.RemoteSeats = seats
+	r.d.startTreehouse(r.ctx, o)
 	var ws *websocket.Conn
 	select {
 	case ws = <-r.b.up:
@@ -158,7 +160,7 @@ func scratchSeat(t *testing.T, d *daemon) *ptySession {
 	d.sessions[s.name] = s
 	d.mu.Unlock()
 	s.watch()
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		s.mu.Lock()
 		ready := s.ready(time.Now())

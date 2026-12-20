@@ -95,6 +95,14 @@ def test_endpoint_follows_the_standard_variables() -> None:
     assert refusal_span.endpoint({**on, "OTEL_TRACES_EXPORTER": "none"}) == ""
 
 
+def test_endpoint_falls_back_to_the_umbra_variable() -> None:
+    fallback = {"UMBRA_OTEL_ENDPOINT": "http://u:2/"}
+    assert refusal_span.endpoint(fallback) == "http://u:2/v1/traces"
+    assert refusal_span.endpoint({**fallback, "OTEL_TRACES_EXPORTER": "none"}) == "http://u:2/v1/traces"
+    assert refusal_span.endpoint({**fallback, "OTEL_EXPORTER_OTLP_ENDPOINT": "http://h:1"}) == "http://h:1/v1/traces"
+    assert refusal_span.endpoint({**fallback, "OTEL_SDK_DISABLED": "true"}) == ""
+
+
 def test_payload_marks_a_refusal_the_way_umbra_does() -> None:
     env = telemetry_env("http://127.0.0.1:1")
     body = refusal_span.payload("git", "no-verify", "git", "commit", env)
@@ -198,6 +206,24 @@ def test_an_fs_shim_refusal_reaches_the_collector_and_keeps_exit_2(collector, sh
     assert resource(collector.bodies[0])["seat.name"] == "keen-beetle"
 
 
+def test_a_shim_in_a_seat_without_otel_endpoint_still_reaches_the_collector(collector, shims, tmp_path) -> None:
+    (tmp_path / "shadow" / "projects").mkdir(parents=True)
+    victim = tmp_path / "elsewhere" / "decoy"
+    victim.mkdir(parents=True)
+    seat = telemetry_env(collector.url)
+    seat["UMBRA_OTEL_ENDPOINT"] = seat.pop("OTEL_EXPORTER_OTLP_ENDPOINT")
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("OTEL_")},
+        **seat,
+        "OTEL_TRACES_EXPORTER": "none",
+        "AOS_NATIVE_SESSION_PROJECTS": str(tmp_path / "shadow" / "projects"),
+        "PATH": f"{shims}{os.pathsep}/usr/bin:/bin",
+    }
+    run = subprocess.run([str(shims / "rm"), "-rf", str(victim)], env=env, capture_output=True, text=True)
+    assert run.returncode == 2 and victim.exists()
+    assert attrs(collector.wait())["guard.layer"] == "fs"
+
+
 def test_an_aws_shim_refusal_reaches_the_collector(collector, shims, tmp_path) -> None:
     fake = tmp_path / "bin"
     fake.mkdir()
@@ -215,6 +241,34 @@ def test_an_aws_shim_refusal_reaches_the_collector(collector, shims, tmp_path) -
     )
     assert run.returncode == 2 and "RAN" not in run.stdout
     assert attrs(collector.wait())["guard.rule"] == "ssm-delete-parameter"
+
+
+@pytest.mark.parametrize("variable", ["OTEL_EXPORTER_OTLP_ENDPOINT", "UMBRA_OTEL_ENDPOINT"])
+def test_the_go_seat_guard_sends_the_same_span(collector, seatguard_binary, tmp_path, variable) -> None:
+    config = tmp_path / ".config" / "agentic-os" / "kube-guard.txt"
+    config.parent.mkdir(parents=True)
+    config.write_text("role keeper\ncontext boss-context\n")
+    (tmp_path / "kubectl").symlink_to(seatguard_binary)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "kubectl").write_text("#!/bin/sh\necho RAN\n")
+    (fake / "kubectl").chmod(0o755)
+    env = {**telemetry_env(collector.url), "HOME": str(tmp_path), "PATH": str(fake)}
+    env[variable] = env.pop("OTEL_EXPORTER_OTLP_ENDPOINT")
+    if variable == "UMBRA_OTEL_ENDPOINT":
+        env["OTEL_TRACES_EXPORTER"] = "none"  # as a claude seat's launcher sets it
+    run = subprocess.run(
+        [str(tmp_path / "kubectl"), "-v=1", "get", "--context", "boss-context"],
+        env=env, capture_output=True, text=True,
+    )
+    assert run.returncode == 2 and "RAN" not in run.stdout
+    body = collector.wait()
+    expected = refusal_span.payload("kube", "admin-credential", "kubectl", "get", env)
+    assert attrs(body) == attrs(expected)
+    assert resource(body) == resource(expected)
+    span = body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    assert span["status"] == {"code": 1} and span["name"] == "kube refused"
+    assert collector.headers[0]["x-honeycomb-team"] == "test-key"
 
 
 def test_a_claude_hook_refusal_reaches_the_collector(collector) -> None:

@@ -7,9 +7,9 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// lockedOpen are the frames a locked remote device may send besides the ones d.users
-// handles. Every other frame is refused, reads included (COI-5387).
-var lockedOpen = map[string]bool{"conn_log": true, "ping": true}
+// lockedOpen are a locked remote device's frames besides d.users' own. All else is shut
+// (COI-5387). page_find is one bit about an id the caller already holds (COI-5509).
+var lockedOpen = map[string]bool{"conn_log": true, "ping": true, "page_find": true}
 
 // lockedShut are d.users frames that aim alerts at a device, refused while locked.
 var lockedShut = map[string]bool{"push_subscribe": true, "push_unsubscribe": true}

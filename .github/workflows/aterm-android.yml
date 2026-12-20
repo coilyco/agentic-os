@@ -97,6 +97,15 @@ jobs:
       - uses: ./actions/setup-ci
         with:
           tools: just
+      - name: Keep the Gradle downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('aterm-android/src-tauri/Cargo.lock', 'scripts/ci/aterm-android.sh') }}
+          restore-keys: android-gradle-
+
       - name: Install the Android toolchain
         run: mkdir -p "$GITHUB_WORKSPACE/aterm-android-out" && bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android.sh" toolchain
       - name: Build the debuggable APK
@@ -151,6 +160,15 @@ jobs:
       - uses: ./actions/setup-ci
         with:
           tools: just
+
+      - name: Keep the Gradle downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('aterm-android/src-tauri/Cargo.lock', 'scripts/ci/aterm-android.sh') }}
+          restore-keys: android-gradle-
 
       - name: Install the Android toolchain
         run: mkdir -p "$GITHUB_WORKSPACE/aterm-android-out" && bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android.sh" toolchain

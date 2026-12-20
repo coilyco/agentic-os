@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/urfave/cli/v3"
 )
 
 // daemonHostSocketEnv names the socket of the daemon that started a seat. Unlike
@@ -53,8 +55,8 @@ func isolateBesideHost(socket string) (string, error) {
 	return own, os.Setenv(stateDirEnv, own)
 }
 
-// hostIdentityEnv is an environment source for the host's broker identity, which a daemon
-// beside the host's does not read. A flag on the command line still works.
+// hostIdentityEnv is an environment source for the host's broker and mesh settings, which
+// a daemon beside the host's does not read. A command line flag still works.
 type hostIdentityEnv struct {
 	name   string
 	socket func() string
@@ -72,3 +74,16 @@ func (s hostIdentityEnv) IsFromEnv() bool  { return true }
 func (s hostIdentityEnv) Key() string      { return s.name }
 func (s hostIdentityEnv) String() string   { return fmt.Sprintf("environment variable %q", s.name) }
 func (s hostIdentityEnv) GoString() string { return fmt.Sprintf("hostIdentityEnv{%q}", s.name) }
+
+// meshChoice reads --mesh. Beside the host's daemon only a flag links peers, since the
+// tailnet identity it would dial from is the host daemon's (COI-5124).
+func meshChoice(cmd *cli.Command) (string, error) {
+	mesh := cmd.String("mesh")
+	if mesh != "on" && mesh != "off" {
+		return "", fmt.Errorf("--mesh is on or off, not %q", mesh)
+	}
+	if besideHostDaemon(cmd.String("socket")) && !cmd.IsSet("mesh") {
+		return "off", nil
+	}
+	return mesh, nil
+}

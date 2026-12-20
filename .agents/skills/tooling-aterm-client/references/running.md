@@ -37,4 +37,5 @@ MIT.
 
 `just aterm-test` runs the Go side, and fails if a test reaches into a real home folder
 ([go-test-homes.md](go-test-homes.md)). A slow test is read against
-[go-test-waits.md](go-test-waits.md).
+[go-test-waits.md](go-test-waits.md). `ATERM_TEST_RACE=1 just aterm-test` adds the race
+detector, which CI runs as the `aterm-race` job and which takes several times a plain run.

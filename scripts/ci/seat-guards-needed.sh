@@ -15,7 +15,8 @@ for prev in $(git tag --list 'aos-v*' --sort=-v:refname | grep -vx "$tag" | head
   if printf '%s\n' "$names" | grep -qx "$asset"; then carrier=$prev; break; fi
 done
 
-if [ -n "$carrier" ] && git diff --quiet "$carrier" HEAD -- scripts/seat-guards scripts/ci/seat-guards-package.sh scripts/ci/install-umbra.sh; then
+if [ -n "$carrier" ] && git diff --quiet "$carrier" HEAD -- scripts/seat-guards scripts/ci/seat-guards-package.sh scripts/ci/install-umbra.sh \
+  aosguard-release/seatguard aosguard-release/go.mod; then
   echo no
 else
   echo yes

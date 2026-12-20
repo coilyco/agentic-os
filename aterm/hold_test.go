@@ -54,6 +54,7 @@ func newHoldRig(t *testing.T) *holdRig {
 	}
 	rig := &holdRig{t: t, dir: dir, socket: filepath.Join(dir, "d.sock")}
 	t.Setenv(daemonSocketEnv, rig.socket)
+	ownState(t, dir)
 	t.Cleanup(func() {
 		rig.killDaemon(syscall.SIGKILL)
 		rig.killServing()

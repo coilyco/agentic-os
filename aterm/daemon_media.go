@@ -299,10 +299,8 @@ func (d *daemon) watchMedia(cl *client, message frame) error {
 	if err := d.typingRefusal(cl, mediaGuard); err != nil {
 		return err
 	}
-	if err := cl.c.write(frame{Type: "subscribed", ID: message.ID, Channel: "media"}); err != nil {
-		return err
-	}
-	// Registered before the replay, so an item shown meanwhile may arrive twice.
+	// Registered before the ack, as watchOpens is (COI-4166). An item shown meanwhile
+	// may arrive twice, and a client keys its shelf by id.
 	d.mu.Lock()
 	if d.mediaWatchers == nil {
 		d.mediaWatchers = map[*conn]*client{}
@@ -315,6 +313,12 @@ func (d *daemon) watchMedia(cl *client, message frame) error {
 		}
 	}
 	d.mu.Unlock()
+	if err := cl.c.write(frame{Type: "subscribed", ID: message.ID, Channel: "media"}); err != nil {
+		d.mu.Lock()
+		delete(d.mediaWatchers, cl.c)
+		d.mu.Unlock()
+		return err
+	}
 	slices.SortFunc(sessions, func(a, b *ptySession) int { return strings.Compare(a.name, b.name) })
 	for _, s := range sessions {
 		for _, item := range s.mediaItems() {

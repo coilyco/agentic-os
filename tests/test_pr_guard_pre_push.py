@@ -378,3 +378,78 @@ def test_an_unreadable_compare_keeps_the_refusal(tmp_path: Path) -> None:
     got = _run(tmp_path, open_prs=[], closed_prs=[], ahead_by=None)
 
     assert got.returncode == 1
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    return subprocess.run(
+        ["git", *identity, *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def _push_new_ref(tmp_path: Path, *, carries_merged: bool, on_main: bool = False):
+    """Push an unpublished branch whose PR 7 merged, with a stub that lists its commit."""
+    repo = tmp_path / "work"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "base")
+    _git(repo, "switch", "-q", "-c", BRANCH)
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "merged work")
+    merged = _git(repo, "rev-parse", "HEAD")
+    if not carries_merged:
+        _git(repo, "switch", "-q", "-C", BRANCH, "main")
+    base = merged if on_main else _git(repo, "rev-parse", "main")
+    _git(repo, "update-ref", "refs/remotes/origin/main", base)
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "follow-up")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(
+        f"""#!/usr/bin/env bash
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "api repos/"*) exit 1 ;;
+  "pr list") printf '%s 7\\n' {merged} ;;
+esac
+""",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    return subprocess.run(
+        ["bash", str(GUARD)],
+        cwd=repo,
+        check=False,
+        capture_output=True,
+        text=True,
+        env=os.environ
+        | {
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "PRE_COMMIT_REMOTE_NAME": "origin",
+            "PRE_COMMIT_REMOTE_URL": REMOTE_URL,
+            "PRE_COMMIT_REMOTE_BRANCH": f"refs/heads/{BRANCH}",
+            "PRE_COMMIT_TO_REF": _git(repo, "rev-parse", "HEAD"),
+        },
+    )
+
+
+def test_a_follow_up_that_revives_a_deleted_merged_branch_is_refused(
+    tmp_path: Path,
+) -> None:
+    got = _push_new_ref(tmp_path, carries_merged=True)
+    assert got.returncode == 1
+    assert "PR #7" in got.stderr
+
+
+def test_a_fresh_branch_reusing_a_merged_name_is_allowed(tmp_path: Path) -> None:
+    got = _push_new_ref(tmp_path, carries_merged=False)
+    assert got.returncode == 0, got.stderr
+
+
+def test_merged_commits_already_on_main_do_not_refuse(tmp_path: Path) -> None:
+    got = _push_new_ref(tmp_path, carries_merged=True, on_main=True)
+    assert got.returncode == 0, got.stderr

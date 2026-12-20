@@ -52,8 +52,8 @@ class Fixture:
 
 
 def flip(period: int) -> str:
-    """Asks for `period` seconds, then ends the ask by killing the asker, then rests as long."""
-    return f'while :; do aterm ask --header Fixture "Flip {period}" one two & asker=$!; sleep {period}; kill $asker 2>/dev/null; wait $asker 2>/dev/null; sleep {period}; done'
+    """Asks for `period` seconds, then withdraws the ask and rests as long. Killing the asker leaves the card up (COI-5008)."""
+    return f'while :; do aterm ask --header Fixture "Flip {period}" one two & asker=$!; sleep {period}; aterm ask --withdraw all; kill $asker 2>/dev/null; wait $asker 2>/dev/null; sleep {period}; done'
 
 
 # Three togglers at unrelated periods, so the roster reorders on its own.

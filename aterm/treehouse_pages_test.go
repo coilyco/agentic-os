@@ -307,7 +307,7 @@ func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
 		}
 	}
 
-	const want = "https://client.example/aterm/?page=pg_abcdefghijklmnopqrst"
+	const want = "https://client.example/aterm/p/pg_abcdefghijklmnopqrst"
 	if got := publish(worker, workerDir, "").Page.URL; got != want {
 		t.Fatalf("url = %q, want %q", got, want)
 	}

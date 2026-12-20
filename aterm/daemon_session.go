@@ -819,7 +819,7 @@ func (s *ptySession) detachAll(clients []*conn) {
 
 // attach registers a client and replays the scrollback. From is a stream offset
 // a client already drew, so a reconnecting window gets only what it missed.
-func (s *ptySession) attach(c *conn, replay bool, from int64) {
+func (s *ptySession) attach(c *conn, replay bool, from int64) (sent int, failed bool) {
 	s.stream.Lock()
 	s.mu.Lock()
 	s.clients[c] = true
@@ -833,9 +833,11 @@ func (s *ptySession) attach(c *conn, replay bool, from int64) {
 		if lost = writeTo([]*conn{c}, message); lost != nil {
 			break
 		}
+		sent += len(message.Data)
 	}
 	s.stream.Unlock()
 	s.detachAll(lost)
+	return sent, lost != nil
 }
 
 // replayFrames is the history after from, with a `size` ahead of each part drawn at
@@ -1150,6 +1152,8 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	p.mu.Lock()
 	p.msg.Session = s.name
 	p.text = withReplyLine(s.seat, p.replyTo, p.text)
+	// Read here, before the delivery loop can restamp it (COI-2442).
+	text := p.text
 	p.mu.Unlock()
 	s.mu.Lock()
 	// The seat can end between the send resolving it and here (COI-4771).
@@ -1164,7 +1168,7 @@ func (s *ptySession) enqueue(p *pendingSend) {
 	queued := p.snapshot()
 	// Kept before the sender hears queued. The inbox's own save carries the queue.
 	if !p.human {
-		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC(), SentAt: queued.sentAt()})
+		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: text, Received: time.Now().UTC(), SentAt: queued.sentAt()})
 	}
 	p.setState("queued", "")
 	s.nudge()

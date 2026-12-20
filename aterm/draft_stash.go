@@ -430,11 +430,12 @@ func (d *daemon) stashFor(s *ptySession, caller *ptySession, role, by string) (s
 
 // draftStashFrame is `draft_stash`, from a seat's tool or the operator's client.
 func (d *daemon) draftStashFrame(cl *client, message frame) error {
+	_, onHost := splitHost(message.Target)
 	if relayed, err := d.relayEnd(cl, &message, meshStash); relayed || err != nil {
 		return err
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, onHost != "" || ref != "")
 	if err != nil {
 		return err
 	}

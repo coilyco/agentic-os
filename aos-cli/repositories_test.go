@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -74,20 +75,67 @@ func TestLoadAOSRepositoryPlanRejectsUnsortedResidency(t *testing.T) {
 	}
 }
 
-func TestLoadAOSRepositoryPlanRejectsUnknownFields(t *testing.T) {
+var selectionScope = regexp.MustCompile(`(?m)^( *)scope: role-union$`)
+
+func TestLoadAOSRepositoryPlanToleratesANewerProducersFields(t *testing.T) {
 	root := t.TempDir()
-	path := writeRepositoryPlan(t, root, "owner/one")
+	for name, edit := range map[string]func(string) string{
+		"top level": func(plan string) string { return "invented: true\n" + plan },
+		"inside a selection": func(plan string) string {
+			return selectionScope.ReplaceAllString(plan, "${0}\n${1}invented: [a]")
+		},
+	} {
+		path := editRepositoryPlan(t, writeRepositoryPlan(t, root, "owner/one"), edit)
+		plan, err := loadAOSRepositoryPlan(path)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(plan.Residency) != 1 || plan.Residency[0].Identity != "owner/one" {
+			t.Fatalf("%s: residency = %+v", name, plan.Residency)
+		}
+		if !plan.Unverified {
+			t.Fatalf("%s: a partly understood plan must not authorize cleanup", name)
+		}
+		var stderr strings.Builder
+		plan.warnAhead(&stderr, path)
+		if !strings.Contains(stderr.String(), "invented") {
+			t.Fatalf("%s: warning does not name the field: %q", name, stderr.String())
+		}
+	}
+}
+
+func TestLoadAOSRepositoryPlanStillRejectsWhatItCannotTrust(t *testing.T) {
+	root := t.TempDir()
+	for name, edit := range map[string]func(string) string{
+		"a known field of the wrong type": func(plan string) string {
+			return "invented: true\n" + strings.Replace(plan, "residency:", "residency: nope\nwas:", 1)
+		},
+		"a newer format": func(plan string) string {
+			return "invented: true\n" + strings.Replace(plan, "repositories.v2", "repositories.v3", 1)
+		},
+		"a duplicate key": func(plan string) string { return "format: again\n" + plan },
+	} {
+		path := editRepositoryPlan(t, writeRepositoryPlan(t, root, "owner/one"), edit)
+		if plan, err := loadAOSRepositoryPlan(path); err == nil {
+			t.Fatalf("%s: loaded %+v", name, plan)
+		}
+	}
+}
+
+func editRepositoryPlan(t *testing.T, path string, edit func(string) string) string {
+	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw = append([]byte("unknown: true\n"), raw...)
-	if err := os.WriteFile(path, raw, 0o644); err != nil {
+	edited := edit(string(raw))
+	if edited == string(raw) {
+		t.Fatalf("edit left the plan unchanged:\n%s", raw)
+	}
+	if err := os.WriteFile(path, []byte(edited), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadAOSRepositoryPlan(path); err == nil || !strings.Contains(err.Error(), "unknown") {
-		t.Fatalf("unknown-field error = %v", err)
-	}
+	return path
 }
 
 func TestLoadAOSRepositoryPlanAcceptsLegacyJSON(t *testing.T) {

@@ -204,9 +204,9 @@ export async function until<T>(find: () => T | null | undefined | false, what: s
 
 const click = (element: Element) => fireEvent.click(element);
 
-// Takes back the app's window and document listeners, which outlive an unmount.
+// Takes back the app's listeners and intervals, which outlive an unmount.
 // .agents/skills/tooling-aterm-client/references/app-tests.md says why.
-function recordListeners(): () => void {
+function recordLeftovers(): () => void {
   const added: [EventTarget, string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined][] = [];
   const patched = [window, document].map((target) => {
     const own = Object.hasOwn(target, "addEventListener");
@@ -217,7 +217,16 @@ function recordListeners(): () => void {
     };
     return { target, own, add };
   });
+  const every = globalThis.setInterval;
+  const ticking: ReturnType<typeof setInterval>[] = [];
+  globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+    const id = every(...args);
+    ticking.push(id);
+    return id;
+  }) as typeof setInterval;
   return () => {
+    globalThis.setInterval = every;
+    for (const id of ticking) clearInterval(id);
     for (const { target, own, add } of patched) {
       if (own) target.addEventListener = add;
       else delete (target as { addEventListener?: unknown }).addEventListener;
@@ -245,7 +254,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
 
   async function load(): Promise<void> {
     await leave?.();
-    const release = recordListeners();
+    const release = recordLeftovers();
     vi.resetModules();
     const { mount, unmount } = await import("svelte");
     const { default: App } = await import("../App.svelte");

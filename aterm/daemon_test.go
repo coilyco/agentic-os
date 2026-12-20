@@ -195,6 +195,15 @@ func testDaemon(t *testing.T) string {
 	return testDaemonWith(t, daemonOptions{})
 }
 
+// ownState keeps a -count repeat from finding the last run's names and timers. A state
+// directory the test chose itself stays.
+func ownState(t *testing.T, dir string) {
+	t.Helper()
+	if os.Getenv(stateDirEnv) == sharedStateDir {
+		t.Setenv(stateDirEnv, filepath.Join(dir, "state"))
+	}
+}
+
 // testDaemonWith is testDaemon with options the test needs set. Socket, Idle,
 // EndSessions and Stop stay the harness's.
 func testDaemonWith(t *testing.T, options daemonOptions) string {
@@ -208,6 +217,7 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 	}
 	socket := filepath.Join(dir, "d.sock")
 	t.Setenv(daemonSocketEnv, socket)
+	ownState(t, dir)
 	// The fakes draw no box to read, so their sends skip the real grace.
 	grace := boxGrace
 	t.Cleanup(func() { boxGrace = grace })
@@ -219,12 +229,6 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 		options.Socket, options.Idle, options.EndSessions, options.Stop = socket, time.Hour, true, stop
 		_ = runDaemon(options, io.Discard)
 	}()
-	for waited := 0; waited < 100; waited++ {
-		if _, err := os.Stat(socket); err == nil {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
 	t.Cleanup(func() {
 		close(stop)
 		select {
@@ -233,7 +237,36 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 		}
 		_ = os.RemoveAll(dir)
 	})
+	if err := awaitListening(socket, 10*time.Second); err != nil {
+		t.Fatalf("the test daemon never listened: %v", err)
+	}
 	return socket
+}
+
+// awaitListening waits for a dial to succeed. The socket file is not enough, since it
+// appears at bind and a dial before listen is refused (COI-5546).
+func awaitListening(socket string, within time.Duration) error {
+	deadline := time.Now().Add(within)
+	for {
+		probe, err := net.Dial("unix", socket)
+		if err == nil {
+			return probe.Close()
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// endOnCleanup ends a session the test spawned and waits for its delivery loop, which
+// can still be reading package settings (boxGrace) that the next test rewrites.
+func endOnCleanup(t *testing.T, s *ptySession) {
+	t.Helper()
+	t.Cleanup(func() {
+		s.end()
+		s.loopsStopped(5 * time.Second)
+	})
 }
 
 type testClient struct {

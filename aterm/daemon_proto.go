@@ -133,7 +133,9 @@ type frame struct {
 	ArtifactID string        `json:"artifact_id,omitempty"`
 	// Treehouse pages (treehouse_pages.go): PageID names a page, Page is one published,
 	// Pages answers a page_list.
-	PageID  string     `json:"page_id,omitempty"`
+	PageID string `json:"page_id,omitempty"`
+	// Held answers a page_find: this daemon keeps the page.
+	Held    bool       `json:"held,omitempty"`
 	Page    *pageItem  `json:"page,omitempty"`
 	Pages   []pageItem `json:"pages,omitempty"`
 	Waiting *bool      `json:"waiting,omitempty"`
@@ -187,6 +189,8 @@ type frame struct {
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// Interrupt stops the target's turn with Esc before the message is queued.
+	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
 	// her recent typing and undelivered messages still hold a close (COI-3856).
 	Force bool `json:"force,omitempty"`
@@ -777,8 +781,8 @@ var daemonStartArgs []string
 // startDaemon runs this binary's daemon verb detached, logging beside the
 // socket. A second start loses the lock race and exits on its own.
 func startDaemon(socket string) error {
-	if startViaLaunchd(socket) {
-		return nil
+	if handled, err := startViaLaunchd(socket); handled {
+		return err
 	}
 	dir := filepath.Dir(socket)
 	if err := ensureSocketDir(dir); err != nil {

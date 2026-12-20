@@ -94,7 +94,7 @@ FLEET_SECRETS = {"SENTRY_CI_DSN": "/coilysiren/sentry/dsn/fleet-heartbeats"}
 WORKFLOW_REPOS = tuple(
     slug(repo)
     for repo in (
-        "agent-compose", "agent-proxy", "agentic-os", "agentic-os-hardware",
+        "agent-compose", "agentic-os", "agentic-os-hardware",
         "agentic-os-kai", "agentic-os-xxx", "big-type", "bluesky-mcp", "deploy",
         "eco-app", "eco-mods", "eco-ops", "enshrouded", "factorio-mods",
         "factory-game-v3", "galaxy-gen", "homebrew-tap",

@@ -49,6 +49,41 @@ jobs:
       - name: Test the AOS CLI
         run: just aos-test
       - name: Test the native terminal companion
+        env:
+          ATERM_LIVE_ROSTER: "1"
+        run: just aterm-test
+
+  aterm-race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: aos-cli/go.mod
+          cache-dependency-path: aterm/go.sum
+      - uses: ./actions/setup-ci
+        with:
+          tools: just
+      - name: Name the pinned agent-compose release
+        id: acompose
+        run: echo "tag=$(bash scripts/ci/install-agent-compose.sh tag)" >> "$GITHUB_OUTPUT"
+      - name: Fetch the private agent-compose release
+        uses: coilyco/.github/actions/fetch-release@f45ce248324c000f311419e5d39d96b16c57c266
+        with:
+          app_id: ${{ secrets.COILYCO_TREEHOUSE_READ_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_TREEHOUSE_READ_APP_PRIVATE_KEY_BASE64 }}
+          tag: ${{ steps.acompose.outputs.tag }}
+          assets: agent-compose-linux-amd64 agent-compose-roster.tar.gz
+          dest: ${{ runner.temp }}/agent-compose-release
+      - name: Install the pinned agent-compose for the roster guard
+        env:
+          AGENT_COMPOSE_BASE: ${{ runner.temp }}/agent-compose-release
+        run: bash scripts/ci/install-agent-compose.sh
+      - name: Test the native terminal companion under the race detector
+        env:
+          ATERM_TEST_RACE: "1"
+          ATERM_LIVE_ROSTER: "1"
         run: just aterm-test
 
   gate:

@@ -57,6 +57,8 @@ type aosRepositoryPlan struct {
 	// caller cannot hold a plan and forget how much of it was proven.
 	Legacy     bool `json:"-" yaml:"-"`
 	Unverified bool `json:"-" yaml:"-"`
+	// Ahead is the decoder's complaint about a field this binary does not know yet.
+	Ahead string `json:"-" yaml:"-"`
 }
 
 func defaultRepositoryPlanPath() string {
@@ -100,11 +102,15 @@ func loadAOSRepositoryPlan(filename string) (aosRepositoryPlan, error) {
 		if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 			return aosRepositoryPlan{}, fmt.Errorf("decode Agent Compose repository plan %s: trailing JSON", filename)
 		}
-	} else if err := yaml.UnmarshalWithOptions(raw, &plan, yaml.Strict()); err != nil {
-		return aosRepositoryPlan{}, fmt.Errorf("decode Agent Compose repository plan %s: %w", filename, err)
+	} else {
+		var err error
+		if plan, err = decodeYAMLRepositoryPlan(raw); err != nil {
+			return aosRepositoryPlan{}, fmt.Errorf("decode Agent Compose repository plan %s: %w", filename, err)
+		}
 	}
 	if plan.Format != expectedFormat {
-		return aosRepositoryPlan{}, fmt.Errorf("Agent Compose repository plan format is %q, want %q", plan.Format, expectedFormat)
+		return aosRepositoryPlan{}, fmt.Errorf("Agent Compose repository plan format is %q, want %q, so update aos or agent-compose",
+			plan.Format, expectedFormat)
 	}
 	if !filepath.IsAbs(plan.ProjectsRoot) {
 		return aosRepositoryPlan{}, fmt.Errorf("Agent Compose repository plan projects_root must be absolute")
@@ -121,8 +127,34 @@ func loadAOSRepositoryPlan(filename string) (aosRepositoryPlan, error) {
 		}
 	}
 	plan.Legacy = expectedFormat == agentComposeRepositoryPlanJSONFormat
-	plan.Unverified = plan.Legacy
+	plan.Unverified = plan.Legacy || plan.Ahead != ""
 	return plan, nil
+}
+
+// decodeYAMLRepositoryPlan tolerates a newer producer's added fields, and nothing else.
+// The producer releases on its own, so a new field must not stop every launch.
+func decodeYAMLRepositoryPlan(raw []byte) (aosRepositoryPlan, error) {
+	var plan aosRepositoryPlan
+	err := yaml.UnmarshalWithOptions(raw, &plan, yaml.Strict())
+	var unknown *yaml.UnknownFieldError
+	if !errors.As(err, &unknown) {
+		return plan, err
+	}
+	plan = aosRepositoryPlan{}
+	if err := yaml.Unmarshal(raw, &plan); err != nil {
+		return plan, err
+	}
+	plan.Ahead = unknown.GetMessage()
+	return plan, nil
+}
+
+func (plan aosRepositoryPlan) warnAhead(stderr io.Writer, filename string) {
+	if plan.Ahead == "" {
+		return
+	}
+	fmt.Fprintf(stderr,
+		"aos: %s is newer than this aos (%s). Launching with shadow cleanup off. Update aos.\n",
+		filename, plan.Ahead)
 }
 
 func validateAOSRepositorySelections(root, owner string, selections []aosRepositorySelection) error {
@@ -149,6 +181,7 @@ func runRepositories(_ context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	plan.warnAhead(cmd.Root().ErrWriter, cmd.String("plan"))
 	switch cmd.String("format") {
 	case "lines":
 		for _, repository := range plan.Residency {

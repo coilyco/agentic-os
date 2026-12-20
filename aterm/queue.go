@@ -175,7 +175,7 @@ func (d *daemon) queueCaller(cl *client, token, what string) (*ptySession, error
 // queueSession answers a read of a seat's undelivered messages.
 func (d *daemon) queueSession(cl *client, message frame) error {
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, ref != "")
 	if err != nil {
 		return err
 	}

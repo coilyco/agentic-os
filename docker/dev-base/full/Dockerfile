@@ -10,7 +10,7 @@ FROM ${LANG_DOTNET_IMAGE} AS dev-base-lang-dotnet-graft
 FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 
 FROM ubuntu:24.04 AS dev-base-tool-builder
-ARG UMBRA_VERSION=0.285.0
+ARG UMBRA_VERSION=0.303.0
 ARG AOS_VERSION=0.491.0
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
@@ -130,6 +130,7 @@ RUN set -eux; \
     rmdir /tmp/agentic-os-python; \
     python3 -c 'import agentic_os; print(agentic_os.__file__)'
 RUN --mount=type=bind,source=verify-common.sh,target=/tmp/verify-common.sh \
+    --mount=type=bind,source=verify-roster.sh,target=/tmp/verify-roster.sh \
     bash /tmp/verify-common.sh
 
 # install-hooks needs a work tree, so it gets a throwaway one. Consumer repos

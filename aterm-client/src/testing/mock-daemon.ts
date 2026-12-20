@@ -224,6 +224,8 @@ export interface Mock {
   transcriptCalls: { session: string; since?: string; before?: string; limit?: number }[];
   /** The address of each `link_preview`, in order. */
   previewCalls: string[];
+  /** The page ids a client asked whether this daemon keeps (COI-5509). */
+  pageFinds: string[];
   /** The refs of each `link_resolve`, in order. */
   linkCalls: string[][];
   /** Every `transcript_search` the client sent, in order. */
@@ -318,7 +320,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -574,6 +576,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           // `mesh` adds the linked hosts' seats, apart, as the daemon does.
           send(socket, { ...sessionsFrame(), ...(frame.mesh ? { remote: (options.linked ?? []).map((seat) => ({ ...seat, to: `${seat.name}@${seat.host}` })) } : {}), id: frame.id });
           return;
+        case "page_find":
+          mock.pageFinds.push(String(frame.page_id));
+          return void send(socket, { type: "page_found", id: frame.id, page_id: frame.page_id, held: artifactFrames.has(String(frame.page_id)) });
         case "link_preview":
           mock.previewCalls.push(String(frame.url));
           send(socket, { type: "link_preview", id: frame.id, preview: { url: frame.url, state: "none", ...options.previews?.[String(frame.url)] } });
@@ -1127,6 +1132,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     transcriptCalls: mock.transcriptCalls,
     searchCalls: mock.searchCalls,
     previewCalls: mock.previewCalls,
+    pageFinds: mock.pageFinds,
     linkCalls: mock.linkCalls,
     setTranscript: (session, items) => void transcripts.set(session, items),
     appendTranscript: (session, items) => void transcripts.set(session, [...(transcripts.get(session) ?? []), ...items]),

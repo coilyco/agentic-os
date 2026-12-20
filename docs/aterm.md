@@ -37,7 +37,7 @@ The window opens fullscreen at font size 14.5, which `--start-as` and `--font-si
 
 **A launch from inside a native session shadow opens on the canonical environment, not on this session's.** It drops every path under the shadow, so a test-daemon override there refuses the launch (exit 6). See [nested launches](aterm-nested-launch.md).
 
-**It decodes the whole identity overlay, and renders rather than derives.** A struct naming fewer fields than the overlay ships drops the rest in silence, so `aterm/overlay.go` declares every leaf and a round-trip test fails on any that does not. The window background is the roster's `background`, and treehouse tints only for an agent-compose too old to ship one (agent-compose#358).
+**It decodes the whole identity overlay, and renders rather than derives.** A struct naming fewer fields than the overlay ships drops the rest in silence, so `aterm/overlay.go` declares every leaf and a round-trip test fails on any that does not. The role catalogue has the same guard, so a field `rosterRole` drops needs a waiver with its reason. The window background is the roster's `background`, and treehouse tints only for an agent-compose too old to ship one (agent-compose#358).
 
 **The fixtures do not catch upstream drift, so `just aterm-contract` walks the live roster.** Every launchable seat resolves, every unlaunchable one refuses with exit 3, every timbre has a sample, and the closest background pair holds a dE 3.0 floor. `ATERM_LIVE_ROSTER` makes a missing `agent-compose` fail rather than skip.
 

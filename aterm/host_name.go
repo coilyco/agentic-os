@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/urfave/cli/v3"
 )
@@ -24,8 +25,9 @@ var errNoTreehouse = errors.New("this daemon is not enrolled with Treehouse, so 
 	"Enroll it with `treehouse treehouse enroll`")
 
 // checkHostName matches the contract's host_name, so a bad name fails before accounts.
+// The contract counts characters, so this counts runes and not bytes.
 func checkHostName(name string) error {
-	if name == "" || len(name) > hostNameMax {
+	if name == "" || utf8.RuneCountInString(name) > hostNameMax {
 		return fmt.Errorf("a host name is 1 to %d characters", hostNameMax)
 	}
 	if strings.IndexFunc(name, unicode.IsControl) >= 0 {

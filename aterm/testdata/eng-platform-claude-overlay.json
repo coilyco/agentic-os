@@ -14,6 +14,17 @@
     "tier": "frontier"
   },
   "annotation": "Angie [she] (Platform Engineer)",
+  "carried": {
+    "clause": "a heavy timber-framing hammer hafted along its carapace, the head carried forward and raised to strike, the whole tool inside the frame",
+    "stance": "planted low and squared, weight settled forward over its front legs, unhurried",
+    "only": true,
+    "materials": [
+      {
+        "noun": "hammer",
+        "material": "steel and timber"
+      }
+    ]
+  },
   "expression": "acting",
   "favorite_color": "#9c8b31",
   "background": "#1f2000",
