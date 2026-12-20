@@ -159,7 +159,7 @@ def test_an_unreadable_config_refuses_every_call(seat):
 
 def test_two_installs_do_not_find_each_other(seat, install_guards, tmp_path):
     second = tmp_path / "second"
-    install_guards(second)
+    install_guards(second, copy=True)
     path = f"{seat.shims}:{second}:{seat.fake}:/usr/bin:/bin"
     done = seat(["kubectl", "get", "pods"], extra={"PATH": path})
     assert done.stdout == "RAN kubectl get pods\n"
