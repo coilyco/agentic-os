@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// status, close, drop, clear and redirect resolved a bare name here first, so a name a
-// linked host shares reached the local seat unseen (COI-5521).
+// A bare name a linked host shares reached the local seat unseen (COI-5521, COI-5529).
 func TestMeshRefusesASharedNameOnTheVerbsThatTakeOne(t *testing.T) {
 	mac, pod := linkedPair(t)
 	mac.seatOn(t, "eng-platform-hearty-beetle", "eng-platform", "Hearty Beetle")
@@ -23,6 +22,9 @@ func TestMeshRefusesASharedNameOnTheVerbsThatTakeOne(t *testing.T) {
 		"clear":         {Type: "clear", Target: "hearty-beetle"},
 		"redirect from": {Type: "redirect", Target: "hearty-beetle", To: "keen-beetle"},
 		"redirect to":   {Type: "redirect", Target: "keen-beetle", To: "hearty-beetle"},
+		"reload":        {Type: "reload", Target: "hearty-beetle"},
+		"queue":         {Type: "queue", Target: "hearty-beetle"},
+		"draft stash":   {Type: "draft_stash", Target: "hearty-beetle"},
 	}
 	for verb, ask := range asks {
 		ask.ID = randomID(4)
@@ -55,5 +57,19 @@ func TestMeshStatusOfAQualifiedOrUnsharedNameStillReads(t *testing.T) {
 	reply, err := pod.client(t).c.request(frame{Type: "status", ID: randomID(4), Target: "eng-platform-hearty-beetle@mac"})
 	if err != nil || reply.Status == nil {
 		t.Errorf("a status qualified with the other host: %+v, %v", reply, err)
+	}
+}
+
+// A web client names a session it holds, so last_reply stays local (COI-5529).
+func TestMeshLastReplyOfAClientHeldSessionStaysLocal(t *testing.T) {
+	mac, pod := linkedPair(t)
+	mac.seatOn(t, "eng-platform-hearty-beetle", "eng-platform", "Hearty Beetle")
+	pod.seatOn(t, "eng-platform-hearty-beetle", "eng-platform", "Hearty Beetle")
+	eventually(t, "the pod sees the Mac's seat", func() bool { return len(pod.d.remoteSeats()) > 0 })
+	time.Sleep(1600 * time.Millisecond)
+
+	reply, err := pod.client(t).c.request(frame{Type: "last_reply", ID: randomID(4), Target: "eng-platform-hearty-beetle"})
+	if err != nil || reply.Session != "eng-platform-hearty-beetle" {
+		t.Errorf("last_reply of a session the client holds: %+v, %v", reply, err)
 	}
 }
