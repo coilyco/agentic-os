@@ -1,0 +1,17 @@
+description "A seat's aws cannot delete an SSM parameter."
+
+wrap seat aws {
+    exec aws
+    replace
+    default-allow {
+        reason "aws has one boundary here, so the rest of the tool is forwarded as it is"
+    }
+    withhold ssm delete-parameter {
+        match-anywhere
+        reason "a deleted parameter cannot be brought back. A person can run it outside a seat"
+    }
+    withhold ssm delete-parameters {
+        match-anywhere
+        reason "a deleted parameter cannot be brought back. A person can run it outside a seat"
+    }
+}
