@@ -9,9 +9,10 @@ afterEach(async () => {
   await bed.stop();
 });
 
-const seat = (n: string, identity: string, stateSeconds: number) => ({
+const seat = (n: string, identity: string, stateSeconds: number, tui?: string) => ({
   name: `eng-platform-${n}`, role: "eng-platform", identity, seat: "claude", ready: false, bracketed_paste: true, kai_drafting: false,
   pending: 0, scene: "blank", state: "starting", ref: n.padEnd(8, "0").slice(0, 8), background: 0, state_seconds: stateSeconds,
+  ...(tui ? { tui } : {}),
 });
 
 it("says a seat held past the start grace is waiting at its start screen, and a fresh start is working", async () => {
@@ -45,4 +46,18 @@ it("groups a stalled start under Needs you and stops the open composer working, 
   await until(() => document.querySelector("#composer-input"), "the composer");
   expect(ring(), "a stalled seat's field shows the working ring").toBeNull();
   expect(document.querySelector("#composer-working"), "a stalled seat's field says it is working").toBeNull();
+});
+
+it("names the update prompt when the daemon found a seat parked there, within a minute of its start", async () => {
+  bed = await startBed({ sessions: [seat("upd00001", "Update-Ox", 60, "update_prompt"), seat("slow0001", "Slow-Ox", 60, "starting")] as never });
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const home = await until(() => screen.queryByRole("region", { name: "Seats" }), "the overview");
+  const row = (name: string) => within(home).getAllByRole("listitem").find((each) => each.textContent?.includes(name))!;
+  await until(() => within(home).queryAllByRole("listitem").length === 2, "both rows");
+  expect(row("Update-Ox").textContent).toContain("waiting at the update prompt");
+  expect(row("Slow-Ox").textContent).toMatch(/working/i);
+  expect(row("Slow-Ox").textContent).not.toContain("update prompt");
+  const group = home.querySelector<HTMLElement>('section.group[data-group="needs"]');
+  expect(group?.textContent).toContain("Update-Ox");
 });
