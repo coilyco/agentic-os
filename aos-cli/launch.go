@@ -352,18 +352,10 @@ func readClaudeKeyringSecret(ctx context.Context, service, account string) ([]by
 	return readClaudeKeyring(ctx, service, account)
 }
 
-// Accepting a key and forwarding it are one decision. A key accepted but not
-// forwarded projects nothing, so the harness starts logged out.
+// The login keys per harness live in harness_credentials.go.
 var (
-	claudeEnvironmentAuthKeys = []string{
-		"ANTHROPIC_AUTH_TOKEN",
-		"CLAUDE_CODE_OAUTH_TOKEN",
-	}
-	codexEnvironmentAuthKeys = []string{
-		"CODEX_API_KEY",
-		"CODEX_ACCESS_TOKEN",
-		"OPENAI_API_KEY",
-	}
+	claudeEnvironmentAuthKeys = environmentAuthKeys("claude")
+	codexEnvironmentAuthKeys  = environmentAuthKeys("codex")
 )
 
 // withheldAnthropicKeys never reach a harness, because an Anthropic API key is
@@ -639,15 +631,7 @@ func codexEnvironmentAuthPresent() bool {
 }
 
 func forwardedEnvironment(includeAuth bool) []string {
-	keys := []string{
-		"GOOSE_PROVIDER",
-		"GOOSE_MODEL",
-		"OLLAMA_HOST",
-	}
-	if includeAuth {
-		keys = append(keys, claudeEnvironmentAuthKeys...)
-		keys = append(keys, codexEnvironmentAuthKeys...)
-	}
+	keys := forwardedCredentialKeys(includeAuth)
 	var present []string
 	for _, key := range keys {
 		if _, ok := os.LookupEnv(key); ok {

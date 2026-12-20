@@ -1,0 +1,13 @@
+forwarded auth=true: GOOSE_PROVIDER GOOSE_MODEL OLLAMA_HOST ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CODEX_API_KEY CODEX_ACCESS_TOKEN OPENAI_API_KEY
+forwarded auth=false: GOOSE_PROVIDER GOOSE_MODEL OLLAMA_HOST
+only GOOSE_PROVIDER: claude=false codex=false
+only GOOSE_MODEL: claude=false codex=false
+only OLLAMA_HOST: claude=false codex=false
+only ANTHROPIC_AUTH_TOKEN: claude=true codex=false
+only CLAUDE_CODE_OAUTH_TOKEN: claude=true codex=false
+only CODEX_API_KEY: claude=false codex=true
+only CODEX_ACCESS_TOKEN: claude=false codex=true
+only OPENAI_API_KEY: claude=false codex=true
+only ANTHROPIC_API_KEY: claude=false codex=false
+only ANTHROPIC_MODELS_API_KEY: claude=false codex=false
+harness environment: ANTHROPIC_API_KEY_FILE=c PATH=/bin
