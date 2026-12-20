@@ -8,7 +8,7 @@ trap '/bin/rm -rf "$work"' EXIT
 fails=0
 
 # One project per tool: umbra refuses to merge two replacements into one binary.
-for tool in rm mv find aws git; do
+for tool in rm mv find chmod aws git; do
   mkdir -p "$work/proj-$tool" && cp -R "$here/$tool/.umbra" "$work/proj-$tool/" || exit 2
   (cd "$work/proj-$tool" && umbra lock && umbra controls && umbra install --shim-dir "$work/$([ "$tool" = git ] && echo gitshims || echo shims)") || exit 2
 done
@@ -105,6 +105,20 @@ expect "find -delete from above a repo runs" 0 "$projects/repo/empty1" 0 -- "$sh
 expect "find -delete leaves the git hook" 0 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" find "$projects/repo" -type f -empty -delete
 expect "find -delete of the hooks directory is refused" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" find "$projects/repo/.git/hooks" -delete
 needle="inside .git/hooks" expect "find -delete from the repo root is refused over .git" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$projects/repo" find .git -delete
+
+# COI-5523: chmod judges the files, not the mode, and may not switch a hook off.
+chmod 755 "$projects/repo/.git/hooks/pre-commit" && : >"$projects/plain" && : >"$outside/cmfile" && ln -s "$projects/repo/.git/hooks/pre-commit" "$projects/hooklink"
+expect "chmod -x of a git hook is refused" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" chmod -x "$projects/repo/.git/hooks/pre-commit"
+[ -x "$projects/repo/.git/hooks/pre-commit" ] && echo "ok   the hook stayed executable" || { echo "FAIL the hook lost its bit"; fails=$((fails + 1)); }
+expect "chmod through a link to a hook is refused" 2 "" 0 -- "$shadow" chmod -x "$projects/hooklink"
+expect "chmod a-x of the hooks directory is refused" 2 "" 0 -- "$shadow" chmod a-x "$projects/repo/.git/hooks"
+expect "chmod -R from above a repo is refused" 2 "" 0 -- "$projects" chmod -R a-x .
+expect "chmod outside is refused" 2 "$outside/cmfile" 1 -- "$shadow" chmod +x "$outside/cmfile"
+[ ! -x "$outside/cmfile" ] && echo "ok   the outside file stayed as it was" || { echo "FAIL the outside file changed"; fails=$((fails + 1)); }
+expect "chmod +x of a file inside runs" 0 "" 0 -- "$shadow" chmod +x "$projects/plain"
+[ -x "$projects/plain" ] && echo "ok   chmod +x took effect" || { echo "FAIL chmod +x did not run"; fails=$((fails + 1)); }
+expect "chmod with a dash mode inside runs" 0 "" 0 -- "$projects" chmod -x plain
+[ ! -x "$projects/plain" ] && echo "ok   chmod -x took effect" || { echo "FAIL chmod -x did not run"; fails=$((fails + 1)); }
 
 # COI-5494: the command a find -exec runs, and links a find or mv follows (COI-5495).
 mkdir -p "$outside/decoy2" && : >"$outside/decoy2/d1"
