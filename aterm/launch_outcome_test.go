@@ -47,7 +47,10 @@ func TestMeshReportsASeatThatDiedOnTheOtherHost(t *testing.T) {
 	mac, pod := linkedPair(t)
 	token, _ := mac.seatOn(t, "prod-director-griffin", "prod-director", "Griffin")
 	opener := pod.client(t)
+	// The launch waits for the reply, since a quick seat answers its death instead.
+	answered := make(chan struct{})
 	pod.d.launch = func(role, _ string) error {
+		<-answered
 		opener.spawn("game-dev-whale", role, "Whale", dyingSeat)
 		return nil
 	}
@@ -59,6 +62,7 @@ func TestMeshReportsASeatThatDiedOnTheOtherHost(t *testing.T) {
 	if err != nil || asked.State != "launching" {
 		t.Fatalf("a remote launch answers launching: %+v, %v", asked, err)
 	}
+	close(answered)
 	heard := awaitSession(watch.c, asked, 15*time.Second, 0)
 	wantRefusal(t, heard, "game-dev-whale")
 	if heard.Target != "game-dev@pod" || heard.Session != "game-dev-whale@pod" {
