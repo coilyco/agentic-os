@@ -9,6 +9,8 @@ labels until the repo flips. See docs/dev-container.md.
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,9 +75,32 @@ def runs_on_labels(node: Node) -> list[ScalarNode]:
     return []
 
 
-def label_reason(label: str, contract: Contract) -> str | None:
+def repo_is_public(root: Path) -> bool:
+    """True only when GitHub says the origin repo is public. Unknown reads as private."""
+    try:
+        url = subprocess.run(
+            ["git", "-C", str(root), "remote", "get-url", "origin"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        slug = url.removesuffix(".git").split("github.com")[-1].lstrip(":/")
+        out = subprocess.run(
+            ["gh", "api", f"repos/{slug}"], capture_output=True, text=True, check=True
+        ).stdout
+        return json.loads(out).get("private") is False
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        return False
+
+
+def label_reason(label: str, contract: Contract, public: bool = False) -> str | None:
     if label in contract.hosted:
         return None
+    if label in contract.hosted_public_only:
+        if public:
+            return None
+        return (
+            f"runs-on `{label}` is for public repos only, because it bills a private "
+            "repo's Actions budget at 10x. This repo is private or GitHub did not say."
+        )
     if "${{" in label:
         return (
             f"runs-on `{label}` is an expression the checker cannot resolve. "
@@ -93,7 +118,10 @@ def label_reason(label: str, contract: Contract) -> str | None:
 
 
 def check_file(
-    path: Path, root: Path | None = None, contract: Contract | None = None
+    path: Path,
+    root: Path | None = None,
+    contract: Contract | None = None,
+    public: bool | None = None,
 ) -> list[Violation]:
     repo_root = root or REPO_ROOT
     rules = contract or load_contract()
@@ -134,7 +162,9 @@ def check_file(
             if isinstance(runs_on, MappingNode) and mapping_value(runs_on, "group"):
                 add(runs_on, "runs-on names a runner group, which needs a self-hosted runner.")
             for label in runs_on_labels(runs_on):
-                reason = label_reason(label.value, rules)
+                if label.value in rules.hosted_public_only and public is None:
+                    public = repo_is_public(repo_root)
+                reason = label_reason(label.value, rules, bool(public))
                 if reason is not None:
                     add(label, reason)
     return violations
