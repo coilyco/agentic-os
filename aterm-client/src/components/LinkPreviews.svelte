@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { previewUrls, type PreviewChannel } from "../lib/link-preview";
+  import { onMount } from "svelte";
+  import { layout } from "../lib/app.svelte";
+  import { cardWords, COMPACT_QUERY, previewUrls, type PreviewChannel } from "../lib/link-preview";
   import { previewOf, wantPreview } from "../lib/link-preview-cache.svelte";
   import type { LinkPattern } from "../lib/link-refs";
 
@@ -24,19 +26,30 @@
   });
 
   const host = (url: string) => new URL(url).host;
+
+  // A phone, upright or on its side, gets short cards: the title and a small picture.
+  let narrow = $state(typeof matchMedia === "function" && matchMedia(COMPACT_QUERY).matches);
+  const compact = $derived(narrow || layout.reading);
+  onMount(() => {
+    const query = matchMedia(COMPACT_QUERY);
+    const read = () => (narrow = query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  });
 </script>
 
 {#if cards.length}
   <ul class="previews" aria-label="Previews of addresses in this message">
     {#each cards as card (card.url)}
+      {@const words = cardWords(card, host(card.url), compact)}
       <li>
-        <a class="card" data-picture={!!card.image} href={card.url} rel="noopener noreferrer" onclick={(event) => { event.preventDefault(); onopen(card.url); }}>
+        <a class="card" data-picture={!!card.image} data-compact={compact} href={card.url} rel="noopener noreferrer" onclick={(event) => { event.preventDefault(); onopen(card.url); }}>
           {#if card.image}<img src={card.image} alt="" />{/if}
           <span class="words">
-            <!-- The real host is always shown: the page names its own site. -->
-            <span class="site">{card.site ? `${card.site} // ${host(card.url)}` : host(card.url)}</span>
-            <span class="title">{card.title}</span>
-            {#if card.description}<span class="about">{card.description}</span>{/if}
+            <span class="site">{words.site}</span>
+            <span class="title">{words.title}</span>
+            {#if words.about}<span class="about">{words.about}</span>{/if}
           </span>
         </a>
       </li>
@@ -50,6 +63,9 @@
   .card[data-picture="true"] { grid-template-columns: 64px minmax(0, 1fr); }
   .card:hover { background: var(--hover); }
   .card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .card[data-compact="true"] { gap: 8px; padding: 6px 8px; }
+  .card[data-compact="true"][data-picture="true"] { grid-template-columns: 40px minmax(0, 1fr); }
+  .card[data-compact="true"] img { width: 40px; height: 40px; }
   img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; }
   .words { display: grid; gap: 2px; align-content: center; overflow-wrap: anywhere; }
   .site { font-size: 12px; color: var(--muted); }
