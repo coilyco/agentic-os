@@ -100,12 +100,13 @@ func newPageCommand() *cli.Command {
 			},
 			{
 				Name:  "typed",
-				Usage: "publish a checklist or form the daemon renders from data, or replace one with --page",
-				Description: "The file is the spec as JSON, or - for stdin: {\"sections\", \"groups\"} for a checklist, {\"sections\", \"fields\"} for a form.\n" +
+				Usage: "publish a checklist, decision list or form the daemon renders from data, or replace one with --page",
+				Description: "The file is the spec as JSON, or - for stdin: {\"sections\", \"groups\"} for a checklist, {\"sections\", \"items\", \"deadline\"} for decisions,\n" +
+					"{\"sections\", \"fields\"} for a form.\n" +
 					"`treehouse page answers` reads what the owner gave.",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
-					&cli.StringFlag{Name: "kind", Required: true, Usage: "checklist or form"},
+					&cli.StringFlag{Name: "kind", Required: true, Usage: "checklist, decisions or form"},
 					&cli.StringFlag{Name: "file", Required: true, Usage: "the spec as a JSON file, or - for stdin"},
 					&cli.StringFlag{Name: "page", Usage: "the id of a typed page to replace, which clears its answers"},
 					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},

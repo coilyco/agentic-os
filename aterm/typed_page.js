@@ -17,6 +17,18 @@
     const box = unit.querySelector(".th-check");
     const input = unit.querySelector("[data-value]");
     if (type === "item") return { checked: box.checked, note: input.value.trim() };
+    if (type === "decision") {
+      const picked = unit.querySelector('input[type="radio"]:checked');
+      const custom = unit.querySelector("[data-custom]");
+      const words = custom ? custom.value.trim() : "";
+      const note = input.value.trim();
+      // A note on a defaulted item leaves it a default, until the choice changes.
+      const value = { by: unit.dataset.by || "person" };
+      if (words) value.custom = words;
+      else if (picked) value.option = picked.value;
+      if (note) value.note = note;
+      return value.option || value.custom || note ? value : null;
+    }
     if (type === "bool") return box.checked;
     const text = input.value.trim();
     if (!text) return null;
@@ -28,6 +40,11 @@
     unit.querySelector("[data-add-note]").hidden = true;
   };
 
+  const defaulted = (unit, yes) => {
+    unit.dataset.by = yes ? "default" : "";
+    unit.querySelector("[data-defaulted]").hidden = !yes;
+  };
+
   const apply = (unit, value) => {
     const type = unit.dataset.type;
     const box = unit.querySelector(".th-check");
@@ -36,6 +53,13 @@
       box.checked = !!(value && value.checked);
       input.value = (value && value.note) || "";
       if (input.value) showNote(unit);
+    } else if (type === "decision") {
+      for (const radio of unit.querySelectorAll('input[type="radio"]')) radio.checked = !!value && value.option === radio.value;
+      const custom = unit.querySelector("[data-custom]");
+      if (custom) custom.value = (value && value.custom) || "";
+      input.value = (value && value.note) || "";
+      if (input.value) showNote(unit);
+      defaulted(unit, !!value && value.by === "default");
     } else if (type === "bool") {
       box.checked = value === true;
     } else {
@@ -122,10 +146,22 @@
   };
   const again = " Change an answer and submit again to update it.";
 
+  // A choice and custom words replace each other, and either ends a default.
+  const chose = (unit, target) => {
+    const custom = unit.querySelector("[data-custom]");
+    if (target.type === "radio") {
+      if (custom) custom.value = "";
+    } else if (target === custom) {
+      for (const radio of unit.querySelectorAll('input[type="radio"]')) radio.checked = false;
+    } else return;
+    defaulted(unit, false);
+  };
+
   for (const unit of units) {
     unit.addEventListener("input", (event) => {
+      if (unit.dataset.type === "decision") chose(unit, event.target);
       gate();
-      if (event.target.type === "checkbox") return;
+      if (event.target.type === "checkbox" || event.target.type === "radio") return;
       clearTimeout(timers.get(unit));
       timers.set(unit, setTimeout(() => save(unit), 600));
     });

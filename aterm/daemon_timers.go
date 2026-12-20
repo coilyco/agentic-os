@@ -401,6 +401,7 @@ func (d *daemon) watchTimers(done <-chan struct{}, every time.Duration) {
 			return
 		case <-ticker.C:
 			d.fireTimers(time.Now())
+			d.fireDeadlines(time.Now())
 		}
 	}
 }
