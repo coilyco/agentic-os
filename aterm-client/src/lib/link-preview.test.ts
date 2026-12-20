@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodePreview, pageAddress, pageAddresses, previewUrls, PREVIEW_MAX } from "./link-preview";
+import { cardWords, decodePreview, pageAddress, pageAddresses, previewUrls, PREVIEW_MAX } from "./link-preview";
 
 const PAGE = "pg_na46knbsq4tovobkcia2";
 const DAEMON = "dmn_abcdefghij0123";
@@ -61,5 +61,18 @@ describe("decodePreview", () => {
   });
   it("reads an odd answer as no answer", () => {
     expect(decodePreview(url, undefined)).toEqual({ url, state: "unavailable" });
+  });
+});
+
+describe("cardWords", () => {
+  const card = { url: "https://a.example/x", state: "ok" as const, title: "A title", description: "About it.", site: "Site" };
+  it("spells out the site name and the description on a wide card", () => {
+    expect(cardWords(card, "a.example", false)).toEqual({ site: "Site // a.example", title: "A title", about: "About it." });
+  });
+  it("keeps only the title and the real host on a compact card", () => {
+    expect(cardWords(card, "a.example", true)).toEqual({ site: "a.example", title: "A title" });
+  });
+  it("shows the host alone when a wide card has no site name or description", () => {
+    expect(cardWords({ ...card, site: undefined, description: "" }, "a.example", false)).toEqual({ site: "a.example", title: "A title", about: undefined });
   });
 });

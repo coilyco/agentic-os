@@ -11,10 +11,12 @@ const PAGE = "https://pages.example/post";
 const EMPTY = "https://pages.example/empty";
 const answers: MockPreviews = { [PAGE]: { state: "ok", title: "A page about vines", description: "How they climb.", site: "Pages", image: { type: "image/png", data: "iVBORw0KGgo=" } } };
 
-async function open(previews: MockPreviews | undefined, prompt: string, reply = "Done."): Promise<void> {
-  bed = await startBed({ device: "phone", transcript: true, previews });
+async function open(previews: MockPreviews | undefined, prompt: string, reply = "Done.", device: "desktop" | "phone" = "phone"): Promise<void> {
+  bed = await startBed({ device, transcript: true, previews });
   bed.mock.setTranscript(SEATS.imp.id, [{ id: "p1", kind: "prompt", text: prompt }]);
   await bed.openSeat(SEATS.imp);
+  // Desktop opens on Focus, which shows only the newest turn.
+  if (device === "desktop") await bed.pickView("Default");
   bed.mock.appendTranscript(SEATS.imp.id, [{ id: "r1", kind: "reply", text: reply, complete: true }]);
   await until(() => document.querySelectorAll(".transcript .turn").length === 2, "the reply", 8000);
 }
@@ -28,10 +30,29 @@ it("draws a card under your message, with the real host, and opens it on a tap",
   await open(answers, `Read ${PAGE}`);
   const card = await until(() => cards()[0], "the card");
   expect(card.textContent).toContain("A page about vines");
-  expect(card.textContent).toContain("Pages // pages.example");
+  expect(card.textContent).toContain("pages.example");
   expect(card.querySelector("img")!.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
   fireEvent.click(within(card).getByRole("link"));
   expect(seen).toEqual([PAGE]);
+});
+
+it("keeps a phone's card to the title, the real host and a small picture", async () => {
+  await open(answers, `Read ${PAGE}`);
+  const card = await until(() => cards()[0], "the card");
+  expect(card.querySelector<HTMLElement>("a")!.dataset.compact).toBe("true");
+  expect(card.textContent).toContain("A page about vines");
+  expect(card.textContent).toContain("pages.example");
+  expect(card.textContent, "the site's own name goes with its description").not.toContain("Pages //");
+  expect(card.textContent).not.toContain("How they climb.");
+  expect(card.querySelector("img")).not.toBeNull();
+});
+
+it("keeps the description and site name on a desktop card", async () => {
+  await open(answers, `Read ${PAGE}`, "Done.", "desktop");
+  const card = await until(() => cards()[0], "the card");
+  expect(card.querySelector<HTMLElement>("a")!.dataset.compact).toBe("false");
+  expect(card.textContent).toContain("Pages // pages.example");
+  expect(card.textContent).toContain("How they climb.");
 });
 
 it("draws a card for an address a seat wrote, with no tap", async () => {
