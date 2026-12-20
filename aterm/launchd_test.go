@@ -150,33 +150,83 @@ func TestIdleZeroNeverExits(t *testing.T) {
 	_ = raw.Close()
 }
 
-func TestStartDaemonAsksLaunchdOnlyForTheSocketItServes(t *testing.T) {
-	var calls [][]string
-	earlier := launchctl
+// fakeLaunchd stands in for a macOS host, failing the named launchctl verbs.
+func fakeLaunchd(t *testing.T, failing ...string) *[][]string {
+	t.Helper()
+	calls := &[][]string{}
+	ctl, goos, path := launchctl, launchdGOOS, launchdPlistPath
+	launchdGOOS = "darwin"
+	launchdPlistPath = func() (string, error) { return "/Users/x/agent.plist", nil }
 	launchctl = func(args ...string) error {
-		calls = append(calls, args)
-		return nil
-	}
-	t.Cleanup(func() { launchctl = earlier })
-	if startViaLaunchd(filepath.Join(t.TempDir(), "other.sock")) || len(calls) != 0 {
-		t.Fatalf("a daemon on another socket is not the agent's, so launchd stays out: %v", calls)
-	}
-	if !startViaLaunchd(defaultDaemonSocket()) {
-		t.Fatal("the agent's own socket should start through launchd when it is loaded")
-	}
-	want := []string{"kickstart", launchdTarget()}
-	if len(calls) != 2 || !slices.Equal(calls[1], want) {
-		t.Fatalf("launchctl calls = %v, want a print then %v", calls, want)
-	}
-	launchctl = func(args ...string) error {
-		if args[0] == "print" {
+		*calls = append(*calls, args)
+		if slices.Contains(failing, args[0]) {
 			return syscall.ENOENT
 		}
-		t.Fatalf("an agent that is not loaded must not be kickstarted: %v", args)
 		return nil
 	}
-	if startViaLaunchd(defaultDaemonSocket()) {
-		t.Fatal("an unloaded agent leaves the caller to start the daemon")
+	t.Cleanup(func() { launchctl, launchdGOOS, launchdPlistPath = ctl, goos, path })
+	return calls
+}
+
+func launchctlVerbs(calls [][]string) []string {
+	verbs := []string{}
+	for _, call := range calls {
+		verbs = append(verbs, call[0])
+	}
+	return verbs
+}
+
+func TestStartViaLaunchd(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		failing []string
+		verbs   []string
+		refused string
+	}{
+		{"loaded", nil, []string{"print", "kickstart"}, ""},
+		{"unloaded", []string{"print"}, []string{"print", "bootstrap", "kickstart"}, ""},
+		{"not installed", []string{"print", "bootstrap"}, []string{"print", "bootstrap"}, "daemon launchd >"},
+		{"will not start", []string{"kickstart"}, []string{"print", "kickstart"}, "did not start"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := fakeLaunchd(t, test.failing...)
+			handled, err := startViaLaunchd(defaultDaemonSocket())
+			if !handled {
+				t.Fatal("the agent's socket must never fall back to a detached start")
+			}
+			if got := launchctlVerbs(*calls); !slices.Equal(got, test.verbs) {
+				t.Fatalf("launchctl verbs = %v, want %v", got, test.verbs)
+			}
+			if test.refused == "" && err != nil {
+				t.Fatal(err)
+			}
+			if test.refused != "" && (err == nil || !strings.Contains(err.Error(), test.refused) || !strings.Contains(err.Error(), launchdLabel)) {
+				t.Fatalf("the refusal should name the agent and say %q: %v", test.refused, err)
+			}
+		})
+	}
+}
+
+func TestStartViaLaunchdStaysOutOfOtherSocketsAndHosts(t *testing.T) {
+	calls := fakeLaunchd(t, "print", "bootstrap")
+	if handled, err := startViaLaunchd(filepath.Join(t.TempDir(), "other.sock")); handled || err != nil {
+		t.Fatalf("another socket is not the agent's: %v %v", handled, err)
+	}
+	launchdGOOS = "linux"
+	if handled, err := startViaLaunchd(defaultDaemonSocket()); handled || err != nil || len(*calls) != 0 {
+		t.Fatalf("only macOS has launchd: %v %v %v", handled, err, *calls)
+	}
+}
+
+func TestDoctorFailsADaemonOutsideItsLaunchdAgent(t *testing.T) {
+	current := &conn{features: []string{holdFeature}, peerVersion: version}
+	fakeLaunchd(t, "print")
+	if got := daemonStatus(current, defaultDaemonSocket(), 1); got != doctorFail {
+		t.Fatalf("an unloaded agent under a running daemon = %s", got)
+	}
+	fakeLaunchd(t)
+	if got := daemonStatus(current, defaultDaemonSocket(), 1); got != doctorOK {
+		t.Fatalf("a loaded agent = %s", got)
 	}
 }
 
@@ -185,14 +235,14 @@ func TestDoctorWarnsWhenStoppingTheDaemonWouldEndItsSessions(t *testing.T) {
 	launchctl = func(...string) error { return syscall.ENOENT }
 	t.Cleanup(func() { launchctl = earlier })
 	old := &conn{features: []string{sendNewFeature, closeFeature}, peerVersion: "aos-v0.404.0"}
-	if daemonStatus(old, 3) != doctorWarn || !strings.Contains(daemonDetail(old, "/s", 3), "predates session holders") {
+	if daemonStatus(old, "/s", 3) != doctorWarn || !strings.Contains(daemonDetail(old, "/s", 3), "predates session holders") {
 		t.Fatalf("a daemon without holders and with sessions should warn: %q", daemonDetail(old, "/s", 3))
 	}
-	if daemonStatus(old, 0) != doctorOK {
+	if daemonStatus(old, "/s", 0) != doctorOK {
 		t.Fatal("a daemon with no sessions loses nothing when it stops")
 	}
 	current := &conn{features: []string{holdFeature}, peerVersion: version}
-	if daemonStatus(current, 3) != doctorOK {
+	if daemonStatus(current, "/s", 3) != doctorOK {
 		t.Fatal("a daemon with holders is safe to stop")
 	}
 }
