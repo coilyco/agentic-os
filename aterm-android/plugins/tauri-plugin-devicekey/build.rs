@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const COMMANDS: &[&str] = &["status", "enroll", "sign", "sign_approval", "forget", "session_read", "session_write", "session_clear"];
+const COMMANDS: &[&str] = &["status", "enroll", "sign", "sign_approval", "forget", "session_read", "session_write", "session_clear", "resume_read", "resume_write", "resume_clear"];
 
 fn run(command: &mut Command) -> String {
   let out = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));

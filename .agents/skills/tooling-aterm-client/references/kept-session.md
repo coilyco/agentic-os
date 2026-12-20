@@ -21,6 +21,16 @@ The Mac, Windows and Android apps stay signed in across launches and page links 
 * **Windows** - a Credential Manager generic credential, `dev.coilyco.treehouse.session`, read without a prompt by this user. Any process running as them can read it too. Jev picked it over the `keyring` crate and a DPAPI file (p=0.57, a mild lean).
 * **Other desktops** - nothing is stored, so they sign in on each launch.
 
+## The direct-connection unlock proof (COI-5411)
+
+On a direct connection (device key or passkey, no broker) the daemon hands back a one-use resume proof, and the client rests it in the plugin's own slot so a discarded page or WebView still presents it. A browser page has no store and keeps none.
+
+* **Slot** - `resume_read`, `resume_write` and `resume_clear`, commands of their own beside `session_*`. Same stores (Mac item `resume-proof` or the switch's file, Android AES-GCM under the same key, Windows `dev.coilyco.treehouse.resume`), same no-prompt rule. A slot argument on `session_*` was rejected: a shell whose plugin ignored it would read or erase the sign-in.
+* **Shape** - one JSON map from saved host address to proof, changed one call at a time (`resume-store.ts`), so two hosts keep their own.
+* **Read** - `DaemonHost` reads its proof beside the first dial, never ahead of it, so a cold Keystore or a keychain prompt cannot hold the connection. A proof that lands after the welcome is presented then.
+* **Removed** - on `locked`, on `resume_ended`, on a welcome without `resume`, and on an unlock reply with no proof. The daemon's idle limit revokes it too, so a stored proof cannot outlive an ended unlock.
+* **Not covered** - a reply lost after the daemon spent the proof still costs an unlock. Removing a saved host leaves its proof until the daemon expires it.
+
 ## The Mac switch (COI-5009)
 
 **Off by default.** `just treehouse-mac-enclave-sign-in on|off|status`, run with the real `HOME`, and it applies at the next launch. On, the token rests in `session-token`, mode `0600`, in the app's Application Support folder, and the device key moves to [the Secure Enclave](mac-devicekey.md#in-the-secure-enclave).

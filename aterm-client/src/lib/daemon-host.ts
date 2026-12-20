@@ -32,6 +32,7 @@ import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyErr
 import { parseApprovals, pickSigner } from "./approvals";
 import { parseOperatorLogins } from "./operator-logins";
 import { RESUME_ENDED_REASON, RESUME_FEATURE, ResumeEndedError, resumeProof } from "./resume";
+import type { ProofStore } from "./resume-store";
 import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typing } from "./typing";
 import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
@@ -682,7 +683,8 @@ export class DaemonHost implements HostConnection {
   private dismissWrites = new Map<string, string>();
   private noteWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
-  // The daemon's one-use unlock proof. Memory only, replaced on every use.
+  // The daemon's one-use unlock proof, replaced on every use. An app also rests it in its
+  // secure store, so a discarded page still holds it (COI-5411).
   private resumeToken: string | undefined;
   // An unlock the daemon ended (idle, or the Lock button) waits for its person, so
   // neither a proof nor a kept sign-in lifts it behind their back (COI-5407).
@@ -713,8 +715,11 @@ export class DaemonHost implements HostConnection {
     private via?: Brokered,
     // Serve, when `url` is the daemon's own listener. Taken after a few lost redials.
     private fallback?: string,
+    // A direct connection's secure store, in an app. A brokered one has none.
+    private proofs?: ProofStore,
   ) {
     this.saved = fallback ?? url;
+    if (proofs && !via) this.restoreProof(proofs);
     this.stopShown = onShown(() => this.postConnLogSoon());
     this.connect();
     this.ticker = setInterval(() => this.settle(), 500);
@@ -741,6 +746,24 @@ export class DaemonHost implements HostConnection {
 
   linkedSeats(): Promise<LinkedSeat[]> {
     return this.via ? this.via.dial().then(listLinked) : listLinked(this.url);
+  }
+
+  // Read beside the first dial, never ahead of it: a cold Keystore or a keychain prompt
+  // must not hold the connection. A proof that lands after the welcome is presented then.
+  private restoreProof(proofs: ProofStore): void {
+    proofs.read(this.saved).then((proof) => {
+      if (!proof || this.resumeToken || this.halted) return;
+      this.resumeToken = proof;
+      if (this.open && this.last.typing) this.resumeUnlock(this.last.typing);
+    }, () => undefined);
+  }
+
+  // Memory first, then the store. A failed write costs only a later unlock.
+  private holdProof(proof: string | undefined): void {
+    this.resumeToken = proof;
+    if (this.via) return;
+    const stored = proof ? this.proofs?.write(this.saved, proof) : this.proofs?.clear(this.saved);
+    stored?.catch(() => undefined);
   }
 
   private connect(): void {
@@ -1901,7 +1924,7 @@ export class DaemonHost implements HostConnection {
       case "conn_logged":
       case "host_kind": {
         // Only unlock replies carry a proof. Absent means no resume window.
-        if (UNLOCKED_REPLIES.has(frame.type)) this.resumeToken = resumeProof(frame);
+        if (UNLOCKED_REPLIES.has(frame.type)) this.holdProof(resumeProof(frame));
         // A push has no id, and a reply to a set names the kind held, so either redraws.
         if (frame.type === "host_kind" && this.features.has(HOST_KIND_FEATURE)) {
           const kind = parseMachineKind(frame.host_kind);
@@ -1959,7 +1982,7 @@ export class DaemonHost implements HostConnection {
       case "locked":
         // The socket closes next and redials into a locked welcome.
         this.relocked = true;
-        this.resumeToken = undefined;
+        this.holdProof(undefined);
         this.setTyping({ allowed: false, reason: "passkey_required" });
         return;
       case "size":
@@ -2164,7 +2187,7 @@ export class DaemonHost implements HostConnection {
   private resumeUnlock(typing: Typing | null): void {
     if (!this.resumeToken) return;
     if (!this.features.has(RESUME_FEATURE)) {
-      this.resumeToken = undefined;
+      this.holdProof(undefined);
       return;
     }
     if (!typing || typing.allowed || typing.reason !== "passkey_required") return;
@@ -2176,7 +2199,7 @@ export class DaemonHost implements HostConnection {
       () => this.whenTyping(() => this.emit({ type: "resume", state: null })),
       (error: unknown) => {
         const ended = error instanceof ResumeEndedError;
-        if (ended) this.resumeToken = undefined;
+        if (ended) this.holdProof(undefined);
         this.emit({ type: "resume", state: ended ? "ended" : null });
       },
     );

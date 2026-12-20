@@ -11,6 +11,7 @@ use windows_sys::Win32::Security::Credentials::{
 use crate::error::{Code, Error, Result};
 
 pub const SESSION_TARGET: &str = "dev.coilyco.treehouse.session";
+pub const RESUME_TARGET: &str = "dev.coilyco.treehouse.resume";
 
 fn wide(text: &str) -> Vec<u16> {
   text.encode_utf16().chain(Some(0)).collect()
