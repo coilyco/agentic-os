@@ -174,6 +174,9 @@ type daemon struct {
 	// so two launches at once never settle on one name.
 	claims      map[string]time.Time
 	subscribers map[*conn]*client
+	// idleClients are the unlocked remote devices the idle sweep watches, guarded by mu.
+	idleClients map[*client]struct{}
+	idleLimit   time.Duration
 	// pushMu orders roster pushes, so a delta never overtakes the one before it.
 	pushMu     sync.Mutex
 	conns      int
@@ -227,6 +230,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		claims:      map[string]time.Time{},
 		askWait:     defaultAskWait,
 		subscribers: map[*conn]*client{},
+		idleClients: map[*client]struct{}{},
 		lastActive:  time.Now(),
 		clientFS:    embeddedClient(),
 		processes:   func() ([]processEntry, error) { return processLister() },
@@ -303,6 +307,8 @@ type daemonOptions struct {
 	// connection, and ResumeUntilClose lifts the limit. Neither keeps it on one connection.
 	ResumeWindow     time.Duration
 	ResumeUntilClose bool
+	// IdleLock is how long a remote device stays unlocked with no action, 0 for no limit.
+	IdleLock time.Duration
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
@@ -416,6 +422,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	defer close(contextDone)
 	go d.watchContext(contextDone, contextEvery)
 	go d.watchDeltas(contextDone)
+	if d.idleLimit > 0 {
+		go d.watchIdleLimit(contextDone)
+	}
 	if d.users.PushEnabled() {
 		go d.users.WatchWaiting(contextDone, pushWatchEvery)
 	}
@@ -501,6 +510,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
+	d.idleLimit = options.IdleLock
 	d.seatEnv = options.SeatEnv
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
@@ -694,6 +704,10 @@ type client struct {
 	asserted bool
 	// held are the reads a locked device asked for, run once it unlocks. See hold.
 	held []frame
+	// lastUser is when a person last acted through this connection, and idleWatched is
+	// whether the idle sweep has it. See daemon_idle.go.
+	lastUser    atomic.Int64
+	idleWatched bool
 	// unlockNonce is the one a brokered channel's unlock token must carry, and
 	// unlockFails counts the tokens refused on it.
 	unlockNonce    string
@@ -822,6 +836,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		d.conns--
 		d.lastActive = time.Now()
 		delete(d.subscribers, c)
+		delete(d.idleClients, cl)
 		delete(d.openers, c)
 		delete(d.mediaWatchers, c)
 		d.mu.Unlock()
@@ -842,7 +857,11 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		if cl.link.replaced.Load() {
 			return
 		}
+		if userFrame(message.Type) {
+			cl.lastUser.Store(time.Now().UnixNano())
+		}
 		run(message)
+		d.watchUnlock(cl)
 		// Only this loop unlocks cl, so the frame just handled is the one that did.
 		if len(cl.held) > 0 && d.users.Unlocked(cl) {
 			held := cl.held
@@ -869,6 +888,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 	switch message.Type {
 	case "conn_log":
 		return d.connLogFrame(cl, message)
+	case "lock":
+		return d.lockFrame(cl, message)
 	case "spawn":
 		var s *ptySession
 		var err error

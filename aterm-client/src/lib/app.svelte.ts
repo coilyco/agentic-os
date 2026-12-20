@@ -2170,6 +2170,11 @@ export function closeHostedPage(): void {
   app.hostedPages.openError = "";
 }
 
+/** The Lock button: ends this device's unlock and hides the host until the next one. */
+export function lockNow(): void {
+  app.connection?.lock?.();
+}
+
 /** Asks accounts for a new unlock token, for a brokered connection left locked. */
 export function unlockAgain(): void {
   app.connection?.unlockAgain?.();
