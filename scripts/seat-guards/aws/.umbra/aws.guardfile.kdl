@@ -1,4 +1,4 @@
-description "A seat's aws cannot delete an SSM parameter."
+description "A seat's aws cannot delete an SSM parameter by name. A ~/.aws/cli/alias entry expands after the guard and is not seen (COI-5497, accepted)."
 
 wrap seat aws {
     exec aws
