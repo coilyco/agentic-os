@@ -286,3 +286,41 @@ func TestTheClientReadsAnEndedSeatsAnswersAsAnotherSeatOfItsRole(t *testing.T) {
 		t.Fatalf("another role is refused: %+v, %v", reply, err)
 	}
 }
+
+// COI-5636: a page a linked host keeps is removed there once its hosting seat ended.
+func TestMeshRemovesAPageOnlyOnceItsHostingSeatEnded(t *testing.T) {
+	artifacts := t.TempDir()
+	mac, pod := linkedPair(t)
+	pod.d.artifactDir = artifacts
+	if err := pod.d.setHostKind(hostDurable); err != nil {
+		t.Fatal(err)
+	}
+	publisher, _ := pod.seatOn(t, "eng-platform-ada", "eng-platform", "Ada")
+	peer, _ := mac.seatOn(t, "eng-platform-bo", "eng-platform", "Bo")
+	page := hostOnMesh(t, pod, publisher)
+
+	remove := func(ref string) (frame, error) {
+		return mac.client(t).c.request(frame{Type: "page_remove", ID: randomID(4), Token: peer, PageID: ref})
+	}
+	if reply, err := remove(page); err == nil || reply.Reason != reasonArtifactOwned || !strings.Contains(err.Error(), "eng-platform-ada") {
+		t.Fatalf("its hosting seat is live: %+v, %v", reply, err)
+	}
+	if _, err := mac.client(t).c.request(frame{Type: "close", ID: randomID(4), Target: "eng-platform-ada@pod", Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	reply, err := remove(page)
+	for err != nil && reply.Reason == reasonArtifactOwned && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+		reply, err = remove(page)
+	}
+	if err != nil || reply.Type != "page_removed" || reply.PageID != page {
+		t.Fatalf("once it ended = %+v, %v", reply, err)
+	}
+	if !pod.d.wasRemoved(page) {
+		t.Fatal("the pod should keep that the page was removed")
+	}
+	if reply, err := remove(page + "@pod"); err == nil || reply.Reason == reasonArtifactOwned {
+		t.Fatalf("a page nobody keeps: %+v, %v", reply, err)
+	}
+}

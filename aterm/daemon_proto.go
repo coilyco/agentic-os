@@ -136,6 +136,8 @@ type frame struct {
 	PageID string `json:"page_id,omitempty"`
 	// Held answers a page_find: this daemon keeps the page.
 	Held bool `json:"held,omitempty"`
+	// Gone answers a page_find: this daemon hosted the page and it was removed.
+	Gone bool `json:"gone,omitempty"`
 	// PublishedAt answers a mesh_page_owner beside held.
 	PublishedAt *time.Time `json:"published_at,omitempty"`
 	Page        *pageItem  `json:"page,omitempty"`

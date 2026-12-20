@@ -32,6 +32,9 @@ const (
 	maxInlinePage = 2 << 20
 )
 
+// errPageMissing is the pages host holding no such page to delete.
+var errPageMissing = errors.New("A host_page page is removed on the host that hosts it")
+
 const (
 	reasonNoPages      = "no_pages"
 	reasonSecretInPage = "secret_in_page"
@@ -132,7 +135,7 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 		}
 		answered := fmt.Errorf("the pages host answered %d %s: %s", resp.StatusCode, e.Error, e.Message)
 		if method == http.MethodDelete && resp.StatusCode == http.StatusNotFound {
-			answered = fmt.Errorf("%w. A host_page page is removed on the host that hosts it", answered)
+			answered = fmt.Errorf("%w. %w", answered, errPageMissing)
 		}
 		return withReason(reason, answered)
 	}
@@ -380,38 +383,24 @@ func (d *daemon) pageCall(cl *client, message frame) error {
 		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Type == "page_remove" {
-		if held, err := d.removeHosted(s, message.PageID); err != nil {
-			return err
-		} else if held {
-			return cl.c.write(frame{Type: "page_removed", ID: message.ID, PageID: message.PageID})
-		}
+		return d.pageRemove(cl, s, message)
 	}
 	if d.pages == nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if message.Type == "page_list" {
-		pages, err := d.pages.list(ctx)
-		if err != nil {
-			return err
-		}
-		if pages == nil {
-			pages = []pageItem{}
-		}
-		for index := range pages {
-			pages[index] = d.linked(pages[index])
-		}
-		return cl.c.write(frame{Type: "page_listed", ID: message.ID, Pages: pages})
-	}
-	if !pageIDPattern.MatchString(message.PageID) {
-		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
-	}
-	if err := d.pages.remove(ctx, message.PageID); err != nil {
+	pages, err := d.pages.list(ctx)
+	if err != nil {
 		return err
 	}
-	d.forgetPublished(message.PageID)
-	return cl.c.write(frame{Type: "page_removed", ID: message.ID, PageID: message.PageID})
+	if pages == nil {
+		pages = []pageItem{}
+	}
+	for index := range pages {
+		pages[index] = d.linked(pages[index])
+	}
+	return cl.c.write(frame{Type: "page_listed", ID: message.ID, Pages: pages})
 }
 
 // removeHosted drops a page this daemon hosts. held is false when it hosts no such page.

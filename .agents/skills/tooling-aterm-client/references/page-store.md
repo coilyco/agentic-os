@@ -14,7 +14,7 @@ A seat on a durable host can host a page on its own daemon, with a small store t
 * **`read_page_store`** `{page, since_rev?}`, or `treehouse page store <page> [--since N]`, returns `{rev, full, entries}`. [Who reads it](#who-reads-the-answers) is judged by role.
 * **`write_page_store`** `{page, key, value, if_rev?}`, or `treehouse page set <page> <key> <json> [--if-rev N]`. The entry is marked `by: "seat"`.
 * **The answer notice.** When a person writes, the hosting seat, while it is still live, gets one `read_messages` line per page within 5 seconds: `page <id> "<title>": <keys> changed, rev <n>`. It names keys and never values. Once that seat has ended or reloaded, one live seat of the page's role gets it, else the director (COI-5109). With neither up the answer waits in the store.
-* `set_artifact_waiting` and `remove_artifact` take a page id. Removing a page deletes its store, and `remove_page` and `treehouse page remove` reach a hosted page too (COI-5059).
+* `set_artifact_waiting` and `remove_artifact` take a page id. Removing a page deletes its store, and `remove_page` and `treehouse page remove` reach a hosted page too (COI-5059). One a linked host keeps is removed there, by id or `page@host`, once its hosting seat has ended. A removed page leaves `artifacts/removed/<id>`, which `page_find` reports as `gone` (COI-5636).
 
 A seat that wants answers to questions writes no page at all: [`ask_page`](page-ask.md) renders one from ask_choice's schema.
 

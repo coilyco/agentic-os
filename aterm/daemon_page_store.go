@@ -235,8 +235,8 @@ func (d *daemon) hostedAddress(page string) string {
 	return pageAddress(d.pageLink, page)
 }
 
-// pageFind says whether this daemon keeps a hosted page (COI-5509). A locked device may
-// ask: the reply is one bit about an id the caller holds, and nothing of the page.
+// pageFind says whether this daemon keeps a hosted page (COI-5509), or removed it. A
+// locked device may ask: the reply is two bits about an id the caller holds.
 func (d *daemon) pageFind(cl *client, message frame) error {
 	if !pageIDPattern.MatchString(message.PageID) {
 		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
@@ -245,7 +245,7 @@ func (d *daemon) pageFind(cl *client, message frame) error {
 	entry := d.apps.artifacts[message.PageID]
 	held := entry != nil && entry.Origin == originTreehouse
 	d.apps.mu.Unlock()
-	return cl.c.write(frame{Type: "page_found", ID: message.ID, PageID: message.PageID, Held: held})
+	return cl.c.write(frame{Type: "page_found", ID: message.ID, PageID: message.PageID, Held: held, Gone: !held && d.wasRemoved(message.PageID)})
 }
 
 // clearAnswersLocked tombstones every answer but the owner's replies, since a new form's
