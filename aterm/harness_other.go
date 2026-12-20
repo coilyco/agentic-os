@@ -35,6 +35,10 @@ func (gooseAdapter) heldScreens() []screenSignature { return gooseHeld }
 func (gooseAdapter) busyMark() *regexp.Regexp       { return nil }
 func (gooseAdapter) idleMark() *regexp.Regexp       { return gooseIdle }
 
+// goose lists both as slash commands (goose-docs.ai/docs/guides/goose-cli-commands).
+func (gooseAdapter) exitCommand() string  { return "/exit" }
+func (gooseAdapter) clearCommand() string { return "/clear" }
+
 var (
 	opencodeHeld = []screenSignature{
 		signature(screenPermission, `(?i)permission required`),
