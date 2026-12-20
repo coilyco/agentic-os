@@ -113,26 +113,6 @@ def array_spans(command: str) -> list[tuple[int, int, str, str]]:
     return spans
 
 
-def backtick_bodies(command: str) -> list[str]:
-    """What each backtick pair outside single quotes runs."""
-    ticks: list[int] = []
-    single = double = False
-    index = 0
-    while index < len(command):
-        char = command[index]
-        if char == "\\" and not single:
-            index += 2
-            continue
-        if char == "'" and not double:
-            single = not single
-        elif char == '"' and not single:
-            double = not double
-        elif char == "`" and not single:
-            ticks.append(index)
-        index += 1
-    return [command[a + 1 : b] for a, b in zip(ticks[::2], ticks[1::2])]
-
-
 def _closing(command: str, start: int) -> int:
     """The index of the `)` that closes a substitution opened just before start, else 0."""
     depth, quote, index = 1, "", start
