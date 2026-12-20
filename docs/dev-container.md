@@ -95,7 +95,8 @@ architectures without installing: `VERIFY_ONLY=1 ARCH=amd64 bash install.sh`, th
 labels. No job uses a self-hosted runner (COI-2967, COI-3042), so the hook rejects
 `kai-server` and every other label outside the hosted list. `macos-15` is the one
 hosted label for public repos only, since it bills a private repo at 10x. The hook
-reads visibility from `gh api`, and unknown reads as private.
+reads visibility from the GitHub REST API (a token header when `GITHUB_TOKEN` or
+`GH_TOKEN` is set), and unknown reads as private.
 
 - **By hand** - put `actions/setup-ci` first, then `actions/setup-go` with
   `go-version-file` where the repo builds Go, a `~/.cache/pre-commit` cache, and

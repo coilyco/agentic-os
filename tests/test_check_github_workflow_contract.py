@@ -143,6 +143,27 @@ def test_invalid_yaml_is_a_violation(tmp_path: Path) -> None:
     assert len(violations(tmp_path, "jobs: [unclosed\n")) == 1
 
 
+class _Response:
+    def __init__(self, body: str) -> None:
+        self.body = body
+
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self.body.encode()
+
+
+def _git_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(_cmd: list[str], **_kw: object) -> object:
+        return type("Done", (), {"stdout": "https://github.com/o/r.git\n"})()
+
+    monkeypatch.setattr(check.subprocess, "run", run)
+
+
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [('{"private": false}', True), ('{"private": true}', False), ("{}", False)],
@@ -150,19 +171,36 @@ def test_invalid_yaml_is_a_violation(tmp_path: Path) -> None:
 def test_repo_is_public_reads_github_and_defaults_to_private(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool
 ) -> None:
-    def run(cmd: list[str], **_kw: object) -> object:
-        out = "https://github.com/o/r.git\n" if cmd[0] == "git" else answer
-        return type("Done", (), {"stdout": out})()
-
-    monkeypatch.setattr(check.subprocess, "run", run)
+    _git_origin(monkeypatch)
+    monkeypatch.setattr(
+        check.urllib.request, "urlopen", lambda *_a, **_k: _Response(answer)
+    )
     assert check.repo_is_public(tmp_path) is expected
 
 
-def test_repo_is_public_is_false_when_gh_fails(
+def test_repo_is_public_is_false_when_github_does_not_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def run(cmd: list[str], **_kw: object) -> object:
-        raise check.subprocess.CalledProcessError(1, cmd)
+    _git_origin(monkeypatch)
 
-    monkeypatch.setattr(check.subprocess, "run", run)
+    def refuse(*_a: object, **_k: object) -> object:
+        raise OSError("404 for a private repo, or no network")
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", refuse)
     assert check.repo_is_public(tmp_path) is False
+
+
+def test_repo_is_public_sends_a_token_when_one_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    seen: list[str | None] = []
+
+    def urlopen(request: object, **_k: object) -> _Response:
+        seen.append(request.get_header("Authorization"))  # type: ignore[attr-defined]
+        return _Response('{"private": false}')
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", urlopen)
+    assert check.repo_is_public(tmp_path) is True
+    assert seen == ["Bearer t"]
