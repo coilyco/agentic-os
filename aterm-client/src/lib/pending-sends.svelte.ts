@@ -24,6 +24,9 @@ export interface PendingSend {
   state: "pending" | "unsent" | "dropped" | "failed";
   /** Set when the send went as a `compose` frame. A retry repeats it and types once. */
   sendId?: string;
+  /** Set when the send went as raw `input` frames on a host with `input_id`. Each frame's
+   * id is this and its step, so a resend repeats them. */
+  inputBase?: string;
   /** What the host last said of a compose send. Unset until its receipt arrives. */
   receipt?: ComposeReceipt;
 }
@@ -90,9 +93,9 @@ function arm(key: string, id: number): void {
   );
 }
 
-export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = [], sendId?: string): number {
+export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = [], sendId?: string, inputBase?: string): number {
   const id = nextId++;
-  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending", ...(sendId ? { sendId } : {}) }];
+  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending", ...(sendId ? { sendId } : {}), ...(inputBase ? { inputBase } : {}) }];
   arm(key, id);
   return id;
 }
@@ -188,9 +191,10 @@ export function putBack(id: number): void {
     const send = held[key]?.find((one) => one.id === id);
     if (!send) continue;
     if (send.text) returned[key] = returned[key] ? `${returned[key]}\n${send.text}` : send.text;
-    if (send.sendId && send.state === "dropped" && send.text.trim() && send.paths.length === 0) {
+    const kept = send.sendId ?? send.inputBase;
+    if (kept && send.state === "dropped" && send.text.trim() && send.paths.length === 0) {
       const ids = putBackIds.get(key) ?? new Map<string, string>();
-      ids.set(send.text.trim(), send.sendId);
+      ids.set(send.text.trim(), kept);
       if (ids.size > PUT_BACK_IDS_KEPT) ids.delete(ids.keys().next().value as string);
       putBackIds.set(key, ids);
     }

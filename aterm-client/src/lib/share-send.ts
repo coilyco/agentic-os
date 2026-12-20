@@ -16,23 +16,25 @@ export interface Target {
 }
 
 export interface SendIo {
-  input(sessionId: string, data: string): void;
+  input(sessionId: string, data: string, inputId?: string): void;
   /** `final` is the Enter that submits. It goes again if its link died unconfirmed. */
   later(run: () => void, ms: number, final?: boolean): void;
 }
 
 /** Pastes each path as its own attachment, then the words. `enterOk` guards the Enter. */
-export function deliver(io: SendIo, target: Target, typed: string, paths: readonly string[], enterOk: () => boolean = () => true): void {
+export function deliver(io: SendIo, target: Target, typed: string, paths: readonly string[], enterOk: () => boolean = () => true, inputBase?: string): void {
+  // Each frame takes `<base>-<step>`, so a resend of the same send repeats the ids.
+  const idOf = (step: number) => (inputBase ? `${inputBase}-${step}` : undefined);
   if (target.paste) {
     const steps = pasteSteps(paths, typed, PASTE_OPEN, PASTE_CLOSE);
     for (const [index, step] of steps.entries()) {
-      if (index === 0) io.input(target.id, step);
-      else io.later(() => io.input(target.id, step), index * STEP_MS);
+      if (index === 0) io.input(target.id, step, idOf(index));
+      else io.later(() => io.input(target.id, step, idOf(index)), index * STEP_MS);
     }
-    io.later(() => enterOk() && io.input(target.id, "\r"), (steps.length - 1) * STEP_MS + 300, true);
+    io.later(() => enterOk() && io.input(target.id, "\r", idOf(steps.length)), (steps.length - 1) * STEP_MS + 300, true);
   } else {
     // No bracketed paste, so a path is only text. The harness may still open the file.
-    io.input(target.id, `${withImagePaths(typed, paths).replace(/\r?\n/g, " ")}\r`);
+    io.input(target.id, `${withImagePaths(typed, paths).replace(/\r?\n/g, " ")}\r`, idOf(0));
   }
 }
 
