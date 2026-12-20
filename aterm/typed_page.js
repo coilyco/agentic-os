@@ -134,12 +134,12 @@
     if (add) add.addEventListener("click", () => { showNote(unit); unit.querySelector("[data-value]").focus(); });
   }
 
-  // Enter in a note must not submit the whole page.
+  // The frame has no allow-forms, so a submit event never fires: Submit is a click.
   form.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.tagName === "INPUT") event.preventDefault();
   });
 
-  form.addEventListener("submit", async (event) => {
+  submit.addEventListener("click", async () => {
     event.preventDefault();
     if (busy || submit.disabled) return;
     busy = true;

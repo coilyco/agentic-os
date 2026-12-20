@@ -46,7 +46,7 @@ function open(name: string, held: Record<string, unknown> = {}) {
     fire(input, "change");
   };
   const tick = (key: string) => unit(key).querySelector<HTMLInputElement>(".th-check")!.click();
-  const send = () => document.getElementById("th-typed")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  const send = () => submit.click();
   return { store, unit, submit, status, fill, tick, send, fire };
 }
 
@@ -57,6 +57,7 @@ let page: ReturnType<typeof open> | undefined;
 describe("a checklist page", () => {
   it("stores each tick and note as it is given, then submits and says where it went", async () => {
     page = open("typed-checklist.html");
+    expect(page.submit.type).toBe("button"); // a sandboxed frame never submits a form
     page.tick("c.ser8");
     await settled(() => expect(page!.store.writes).toEqual([["c.ser8", { checked: true, note: "" }]]));
     const item = page.unit("c.kserv");
@@ -75,6 +76,7 @@ describe("a checklist page", () => {
 
   it("sends a note still being typed before the submit", async () => {
     page = open("typed-checklist.html");
+    expect(page.submit.type).toBe("button"); // a sandboxed frame never submits a form
     const input = page.unit("c.notes").querySelector<HTMLInputElement>("[data-value]")!;
     input.value = "half typed";
     page.fire(input, "input");
@@ -96,6 +98,7 @@ describe("a checklist page", () => {
 
   it("keeps an answer a locked device could not save, and sends it on Submit", async () => {
     page = open("typed-checklist.html");
+    expect(page.submit.type).toBe("button"); // a sandboxed frame never submits a form
     page.store.refuse = "locked";
     page.tick("c.ser8");
     await settled(() => expect(page!.status()).toContain("Unlock this device"));

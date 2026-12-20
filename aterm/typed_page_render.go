@@ -29,7 +29,7 @@ func (p typedPage) render(title string) string {
 	case pageKindForm:
 		p.Spec.renderForm(&b)
 	}
-	b.WriteString("<div class=\"th-button-row\"><button type=\"submit\" id=\"th-submit\" class=\"th-button th-button--primary\" disabled>Submit</button></div>")
+	b.WriteString("<div class=\"th-button-row\"><button type=\"button\" id=\"th-submit\" class=\"th-button th-button--primary\" disabled>Submit</button></div>")
 	b.WriteString("<p id=\"th-status\" class=\"th-muted\" role=\"status\" aria-live=\"polite\"></p></form>")
 	b.WriteString("</main><script>" + typedPageScript + "</script></body></html>\n")
 	return b.String()
