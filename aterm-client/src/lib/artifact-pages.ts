@@ -27,7 +27,7 @@ const BRAND = brandSheet(appCss, controlsCss);
 /** The page source: policy, link reporter (COI-5431), then th- classes (COI-5276). */
 export function pageDocument(html: string): string {
   const theme = typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  return withLinkScript(brandedDocument(viewDocument(html, { resourceDomains: PAGE_HOSTS }), BRAND, theme));
+  return brandedDocument(withLinkScript(viewDocument(html, { resourceDomains: PAGE_HOSTS })), BRAND, theme);
 }
 
 /** A page that calls window.claude reads and saves state a sandbox here does not have. */
