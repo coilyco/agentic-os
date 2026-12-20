@@ -288,7 +288,7 @@ func (s *ptySession) readContext(entry ledgerEntry, all []ledgerEntry) (*context
 	} else {
 		var lines [][]byte
 		if lines, err = fileTailLines(source.path, contextTail); err == nil {
-			view, limit = codexContextOf(lines, source.path), codexLimit(lines)
+			view, limit = codexContextOf(lines, source.path), usageLimitsFor(s.seat).fromRollout(lines)
 		}
 	}
 	s.mu.Lock()

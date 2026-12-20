@@ -81,11 +81,10 @@ install_harnesses() {
 install_identity_and_settings() {
   git config --system user.name "$git_name"
   git config --system user.email "$git_email"
-  install -d /etc/claude-code /opt/agentic-os/statusline.d
+  install -d /etc/claude-code /opt/agentic-os
   install -m 0644 "$feature_dir/files/claude-managed-settings.json" /etc/claude-code/managed-settings.json
   install -m 0755 "$feature_dir"/files/session-name.sh "$feature_dir"/files/git-identity.sh \
-    "$feature_dir"/files/statusline.sh "$feature_dir"/files/shell-entrypoint.sh /opt/agentic-os/
-  install -m 0755 "$feature_dir"/files/statusline.d/* /opt/agentic-os/statusline.d/
+    "$feature_dir"/files/shell-entrypoint.sh /opt/agentic-os/
 }
 
 install_uv_pythons() {

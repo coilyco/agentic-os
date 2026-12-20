@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move web-mcp to the newest Playwright release and merge it once green. docs/web-mcp.md."""
+"""Move web-mcp to the newest Playwright and SearXNG, merging once green. docs/web-mcp.md."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASES_URL = "https://pypi.org/pypi/playwright/json"
 MANIFEST_URL = "https://mcr.microsoft.com/v2/playwright/python/manifests/v{}-{}"
 MANIFEST_TYPES = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
+TAGS_URL = "https://hub.docker.com/v2/repositories/searxng/searxng/tags?page_size=100&ordering=last_updated"
 MIN_AGE_DAYS = 3
 REQUIRED_CHECKS = {("web-mcp", "gate"), ("ci", "gate")}
 PASSING = {"SUCCESS", "SKIPPED", "NEUTRAL"}
@@ -26,6 +27,8 @@ FROM_LINE = re.compile(
     r"(?m)^(FROM mcr\.microsoft\.com/playwright/python:v)(\d+\.\d+\.\d+)-(\w+)@sha256:([0-9a-f]{64})$"
 )
 PIN_LINE = re.compile(r'("playwright==)(\d+\.\d+\.\d+)(")')
+SEARXNG_FROM = re.compile(r"(?m)^(FROM searxng/searxng:)(\d{4}\.\d{2}\.\d{2}-[0-9a-f]+)@sha256:([0-9a-f]{64})$")
+SEARXNG_TAG = re.compile(r"\d{4}\.\d{2}\.\d{2}-[0-9a-f]+")
 
 
 def order(version: str) -> tuple[int, ...]:
@@ -142,39 +145,104 @@ def land(branch: str, title: str, body: str, prepare, run=sh, sleep=time.sleep) 
     raise AssertionError("unreachable")
 
 
-def push(branch: str, title: str, version: str, digest: str) -> None:
+def searxng_pinned(dockerfile: str) -> str:
+    found = SEARXNG_FROM.findall(dockerfile)
+    if len(found) != 1:
+        raise SystemExit("web-mcp: expected one SearXNG base image")
+    return found[0][1]
+
+
+def newest_searxng(payload: dict, now: dt.datetime, min_age_days: int) -> tuple[str, str] | None:
+    """The newest dated tag old enough to trust, as (tag, digest). Tags like latest are skipped."""
+    ready = []
+    for entry in payload["results"]:
+        digest = entry.get("digest") or ""
+        if not SEARXNG_TAG.fullmatch(entry["name"]) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            continue
+        pushed = dt.datetime.fromisoformat(entry["tag_last_pushed"].replace("Z", "+00:00"))
+        if now - pushed >= dt.timedelta(days=min_age_days):
+            ready.append((entry["name"], digest.removeprefix("sha256:")))
+    return max(ready, default=None)
+
+
+def rewrite_searxng(dockerfile: str, tag: str, digest: str) -> str:
+    return SEARXNG_FROM.sub(lambda m: f"{m[1]}{tag}@sha256:{digest}", dockerfile)
+
+
+def push(branch: str, title: str, change, files: tuple[str, ...]) -> None:
+    """Commit one bump on its own branch, then return to the ref the run started on."""
+    start = sh("git", "rev-parse", "HEAD").strip()
     sh("git", "switch", "-c", branch)
-    apply(ROOT, version, digest)
-    sh("git", "config", "user.name", "coilyco-ops")
-    sh("git", "config", "user.email", "coilyco-ops@coilysiren.me")
-    sh("git", "commit", "-m", title, "web-mcp/Dockerfile", "web-mcp/pyproject.toml", "web-mcp/uv.lock")
-    helper = '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
-    sh("git", "-c", f"credential.helper={helper}", "push", "origin", branch)
+    try:
+        change()
+        sh("git", "config", "user.name", "coilyco-ops")
+        sh("git", "config", "user.email", "coilyco-ops@coilysiren.me")
+        sh("git", "commit", "-m", title, *files)
+        helper = '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+        sh("git", "-c", f"credential.helper={helper}", "push", "origin", branch)
+    finally:
+        sh("git", "switch", "--detach", start)
 
 
-def main(argv: list[str]) -> int:
+def fetch(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+
+def bump_playwright(argv: list[str], age: int) -> None:
     current, suite = pinned(
         (ROOT / "web-mcp" / "Dockerfile").read_text(), (ROOT / "web-mcp" / "pyproject.toml").read_text()
     )
-    with urllib.request.urlopen(RELEASES_URL, timeout=30) as response:
-        payload = json.load(response)
-    age = int(os.environ.get("WEB_MCP_BUMP_MIN_AGE_DAYS") or MIN_AGE_DAYS)
-    target = newest_release(payload, dt.datetime.now(dt.timezone.utc), age)
+    target = newest_release(fetch(RELEASES_URL), dt.datetime.now(dt.timezone.utc), age)
     if target is None or order(target) <= order(current):
         print(f"web-mcp: Playwright {current} is current for releases at least {age} days old")
-        return 0
+        return
     digest = base_digest(target, suite)
     if digest is None:
         print(f"web-mcp: waiting, the v{target}-{suite} base image is not published yet")
-        return 0
+        return
     if "--dry-run" in argv:
         print(f"web-mcp: would move Playwright {current} -> {target} at sha256:{digest}")
-        return 0
+        return
     branch = f"bot/playwright-{target}"
     title = f"chore(web-mcp): Playwright {target} (COI-4615)"
     body = f"Moves the base image, the `playwright` pin and the lock from {current} to {target}."
-    print(land(branch, title, body, lambda: push(branch, title, target, digest)))
-    return 0
+    files = ("web-mcp/Dockerfile", "web-mcp/pyproject.toml", "web-mcp/uv.lock")
+    print(land(branch, title, body, lambda: push(branch, title, lambda: apply(ROOT, target, digest), files)))
+
+
+def bump_searxng(argv: list[str], age: int) -> None:
+    dockerfile = ROOT / "web-mcp" / "searxng" / "Dockerfile"
+    current = searxng_pinned(dockerfile.read_text())
+    found = newest_searxng(fetch(TAGS_URL), dt.datetime.now(dt.timezone.utc), age)
+    if found is None or found[0].split("-")[0] <= current.split("-")[0]:
+        print(f"web-mcp: SearXNG {current} is current for tags at least {age} days old")
+        return
+    tag, digest = found
+    if "--dry-run" in argv:
+        print(f"web-mcp: would move SearXNG {current} -> {tag} at sha256:{digest}")
+        return
+    branch = f"bot/searxng-{tag}"
+    title = f"chore(web-mcp): SearXNG {tag} (COI-4642)"
+    body = f"Moves the SearXNG base image from {current} to {tag}."
+
+    def change() -> None:
+        dockerfile.write_text(rewrite_searxng(dockerfile.read_text(), tag, digest))
+
+    print(land(branch, title, body, lambda: push(branch, title, change, ("web-mcp/searxng/Dockerfile",))))
+
+
+def main(argv: list[str]) -> int:
+    age = int(os.environ.get("WEB_MCP_BUMP_MIN_AGE_DAYS") or MIN_AGE_DAYS)
+    failures = []
+    for bump in (bump_playwright, bump_searxng):
+        try:
+            bump(argv, age)
+        except SystemExit as error:
+            failures.append(str(error.code))
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
