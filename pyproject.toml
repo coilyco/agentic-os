@@ -111,7 +111,6 @@ excludes = [
 [tool.agentic-os.code-comments]
 excludes = [
     ".agents/skills/categories.yaml",
-    ".pre-commit-config.yaml",
     ".pre-commit-hooks.yaml",
     "docs/skill-discipline-example-categories.yaml",
     "docs/skill-discipline-example-pre-commit-config.yaml",
