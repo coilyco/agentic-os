@@ -63,14 +63,28 @@ type overlayDocument struct {
 	Annotation      string      `json:"annotation"`
 	// The four-part sentence a seat answers "who are you" with, and the
 	// creature pair inside it. Derived from the meld: agent-compose#7485.
-	Identity      string        `json:"identity,omitempty"`
-	Creature      string        `json:"creature,omitempty"`
-	Outro         *overlayOutro `json:"outro,omitempty"`
-	Expression    string        `json:"expression"`
-	FavoriteColor string        `json:"favorite_color"`
+	Identity string `json:"identity,omitempty"`
+	Creature string `json:"creature,omitempty"`
+	// Nothing here draws it, and the contract is that nothing shipped is dropped.
+	Carried       *overlayCarried `json:"carried,omitempty"`
+	Outro         *overlayOutro   `json:"outro,omitempty"`
+	Expression    string          `json:"expression"`
+	FavoriteColor string          `json:"favorite_color"`
 	// Solved across the whole roster upstream, which one overlay cannot do.
 	Background    string               `json:"background"`
 	Personalities []overlayPersonality `json:"personalities"`
+}
+
+type overlayCarried struct {
+	Clause    string            `json:"clause"`
+	Stance    string            `json:"stance,omitempty"`
+	Only      bool              `json:"only,omitempty"`
+	Materials []overlayMaterial `json:"materials,omitempty"`
+}
+
+type overlayMaterial struct {
+	Noun     string `json:"noun"`
+	Material string `json:"material"`
 }
 
 func loadOverlay(
