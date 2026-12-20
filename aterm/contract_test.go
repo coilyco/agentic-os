@@ -107,6 +107,18 @@ func TestLiveOverlayDiscardsNoField(t *testing.T) {
 	}
 }
 
+// The same check for the catalogue, where a dropped `archived` kept retired seats live.
+func TestLiveRosterDiscardsNoField(t *testing.T) {
+	deps, agentCompose := liveDeps(t)
+	raw, err := deps.output(context.Background(), agentCompose, "catalog", "roles", "--json")
+	if err != nil {
+		t.Fatalf("read the live catalogue: %v", err)
+	}
+	for _, field := range droppedRosterFields(t, raw) {
+		t.Errorf("the live catalogue ships %s and aterm does not keep it", field)
+	}
+}
+
 func TestLiveRosterEveryLaunchableSeatResolvesToAPlan(t *testing.T) {
 	deps, agentCompose, roster := liveRoster(t)
 	launchable := 0

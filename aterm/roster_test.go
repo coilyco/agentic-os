@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -194,4 +198,50 @@ func transpose(value string, index int) string {
 func drop(value string, index int) string {
 	runes := []rune(value)
 	return string(append(runes[:index:index], runes[index+1:]...))
+}
+
+// Catalogue fields aterm reads nowhere, each with why. A new field fails the round trip
+// until rosterRole declares it or it earns a line here.
+var rosterWaived = map[string]string{
+	"items[].background":         "the window paints from the overlay's background",
+	"items[].derives":            "each catalogue role already arrives complete",
+	"items[].model_tiers[]":      "a launch reads the tier on each seat",
+	"items[].seats[].legal_name": "no aterm surface shows a seat's legal name",
+	"items[].skill":              "agent-compose installs the role skill at launch",
+	"items[].skill_digest":       "agent-compose installs the role skill at launch",
+	"items[].skill_source":       "agent-compose installs the role skill at launch",
+}
+
+var listIndex = regexp.MustCompile(`\[\d+\]`)
+
+// droppedRosterFields decodes past parseRoster, which would hide the archived roles.
+func droppedRosterFields(t *testing.T, raw []byte) []string {
+	t.Helper()
+	var document rosterDocument
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatalf("decode the catalogue: %v", err)
+	}
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("re-encode the catalogue: %v", err)
+	}
+	decoded := leaves(t, encoded)
+	dropped := map[string]bool{}
+	for path, want := range leaves(t, raw) {
+		field := listIndex.ReplaceAllString(path, "[]")
+		if _, excused := rosterWaived[field]; excused {
+			continue
+		}
+		if got, present := decoded[path]; !present || got != want {
+			dropped[field] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(dropped))
+}
+
+// Runs without agent-compose. contract_test.go walks the live catalogue for new fields.
+func TestRosterFixtureDiscardsNoField(t *testing.T) {
+	for _, field := range droppedRosterFields(t, fixture(t, "roster.json")) {
+		t.Errorf("the catalogue fixture ships %s and aterm does not keep it", field)
+	}
 }
