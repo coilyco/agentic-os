@@ -1,5 +1,7 @@
 # A seat's artifact in the client
 
+**Seats publish no claude.ai artifacts or Claude Docs (COI-5467).** A page for the human goes on a Treehouse page ([hosted](page-store.md) or `publish_page`), and a large reference doc goes to Notion. This page describes the client path for artifacts that already exist.
+
 A seat can put a claude.ai artifact in front of Kai without her leaving aterm. claude.ai refuses to be framed (`frame-ancestors 'self'`, measured in COI-3325), so the [host daemon](../../../../docs/aterm-daemon.md) pushes the seat's own source file and the client draws that, with a link out to the page. This page is the daemon half (COI-3329) and the client's reader (COI-3330).
 
 **`treehouse artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `treehouse artifact waiting <url|id> [--off]`, `treehouse artifact focus <url|id>` and `treehouse artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.

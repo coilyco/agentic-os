@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -214,8 +215,8 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 		if err != nil {
 			return nil, err
 		}
-		if len(scope.Allow) > 0 {
-			settings, err = writeConnectorSettings(filepath.Join(nativeSpecStateDir(spec), "mcp"), role, settings, scope.Allow, scope.Deny)
+		if deny := append(slices.Clone(spec.DeniedTools), scope.Deny...); len(scope.Allow) > 0 || len(deny) > 0 {
+			settings, err = writeConnectorSettings(filepath.Join(nativeSpecStateDir(spec), "mcp"), role, settings, scope.Allow, deny)
 			if err != nil {
 				return nil, err
 			}

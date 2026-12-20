@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -265,6 +265,33 @@ func TestSpecLaunchUsesTheSharedSeatsConfigDir(t *testing.T) {
 	}
 	if got := os.Getenv("HOME"); got != spec.RuntimeHome {
 		t.Errorf("HOME = %q, want the runtime home", got)
+	}
+}
+
+// The generated settings carry the deny too, with or without a connector grant.
+func TestSpecLaunchWritesDeniedToolsIntoTheGeneratedSettings(t *testing.T) {
+	spec := specFixture(t, "claude")
+	spec.DeniedTools = []string{"One", "mcp__two"}
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(got[indexOf(t, got, "--settings")+1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if _, set := settings["allowedMcpServers"]; set {
+		t.Errorf("a launch with no connector grant must name no allowlist: %s", raw)
+	}
+	permissions, _ := settings["permissions"].(map[string]any)
+	if want := []any{"One", "mcp__two"}; !reflect.DeepEqual(permissions["deny"], want) {
+		t.Errorf("permissions.deny = %v, want %v", permissions["deny"], want)
 	}
 }
 
