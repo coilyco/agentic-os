@@ -779,8 +779,8 @@ var daemonStartArgs []string
 // startDaemon runs this binary's daemon verb detached, logging beside the
 // socket. A second start loses the lock race and exits on its own.
 func startDaemon(socket string) error {
-	if startViaLaunchd(socket) {
-		return nil
+	if handled, err := startViaLaunchd(socket); handled {
+		return err
 	}
 	dir := filepath.Dir(socket)
 	if err := ensureSocketDir(dir); err != nil {

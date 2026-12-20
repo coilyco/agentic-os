@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -96,13 +97,45 @@ func launchdTarget() string {
 // launchdLoaded is whether the agent is loaded in this user's login domain.
 func launchdLoaded() bool { return launchctl("print", launchdTarget()) == nil }
 
-// startViaLaunchd asks the loaded agent to start the daemon, but only for the
-// socket that agent serves. A false answer leaves the caller to start one itself.
-func startViaLaunchd(socket string) bool {
-	if socket != defaultDaemonSocket() || !launchdLoaded() {
-		return false
+// launchdGOOS is a variable so a test can walk the macOS paths on any host.
+var launchdGOOS = runtime.GOOS
+
+// launchdPlistPath reads the account's home, since a session may stage $HOME elsewhere.
+var launchdPlistPath = func() (string, error) {
+	account, err := user.Current()
+	if err != nil {
+		return "", err
 	}
-	return launchctl("kickstart", launchdTarget()) == nil
+	return filepath.Join(account.HomeDir, "Library", "LaunchAgents", launchdLabel+".plist"), nil
+}
+
+// launchdServes is whether the agent owns the daemon on this socket.
+func launchdServes(socket string) bool {
+	return launchdGOOS == "darwin" && socket == defaultDaemonSocket()
+}
+
+// startViaLaunchd loads and starts the agent's daemon. handled is false where launchd has
+// no say. A detached fallback would cost every seat its DNS and clipboard (COI-4103).
+func startViaLaunchd(socket string) (handled bool, err error) {
+	if !launchdServes(socket) {
+		return false, nil
+	}
+	if !launchdLoaded() {
+		plist, err := launchdPlistPath()
+		if err != nil {
+			return true, fmt.Errorf("find the launchd agent %s: %w", launchdLabel, err)
+		}
+		domain := "gui/" + strconv.Itoa(os.Getuid())
+		if err := launchctl("bootstrap", domain, plist); err != nil {
+			return true, fmt.Errorf("the launchd agent %s is not loaded and could not be loaded (%w). "+
+				"Install it with `treehouse daemon launchd > %s && launchctl bootstrap %s %s`",
+				launchdLabel, err, shellQuote(plist), domain, shellQuote(plist))
+		}
+	}
+	if err := launchctl("kickstart", launchdTarget()); err != nil {
+		return true, fmt.Errorf("the launchd agent %s did not start the daemon: %w", launchdLabel, err)
+	}
+	return true, nil
 }
 
 // stableBinary is the path for a plist. An upgrade removes the Cellar path
