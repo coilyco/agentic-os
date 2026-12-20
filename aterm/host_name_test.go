@@ -74,7 +74,8 @@ func TestARenameOnTheHostReachesAccountsTheCertificateAndTheBroker(t *testing.T)
 // A brokered or browser client renames through accounts, not the daemon.
 func TestABrokeredClientCannotRenameThroughTheDaemon(t *testing.T) {
 	r := newBrokeredRig(t)
-	c, _ := r.openLocked(t, "c1")
+	c, welcome := r.openLocked(t, "c1")
+	r.unlock(t, c, welcome.Unlock.Nonce)
 	c.send(frame{Type: "host_name", ID: "n1", HostName: "stolen"})
 	if reply := c.next("error"); !strings.Contains(reply.Error, "host list") {
 		t.Fatalf("a brokered rename is refused with where to rename: %+v", reply)

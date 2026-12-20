@@ -241,17 +241,14 @@ func TestALockedRemoteDeviceNeverChangesASeatsSize(t *testing.T) {
 	deviceConn, deviceSink := pipeConn(t)
 	device := &client{c: deviceConn, peerStanding: peerStanding{web: true, remote: true}, owned: map[string]bool{}, attached: map[string]*ptySession{}}
 	// Raw and small, so it would cap the PTY to 40 columns if it counted.
-	if err := d.handle(device, frame{Type: "attach", Session: "claude-a", Rows: 10, Cols: 40}); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.handle(device, frame{Type: "resize", Session: "claude-a", Rows: 5, Cols: 20}); err != nil {
-		t.Fatal(err)
+	for _, f := range []frame{{Type: "attach", Session: "claude-a", Rows: 10, Cols: 40}, {Type: "resize", Session: "claude-a", Rows: 5, Cols: 20}} {
+		if err := d.handle(device, f); reasonFor(err) != reasonPasskeyRequired {
+			t.Fatalf("a locked device is refused %s: %v", f.Type, err)
+		}
 	}
 	if holder.count("resize") != 1 {
 		t.Fatalf("a locked device resized the PTY %d times, want only the desktop's", holder.count("resize"))
 	}
-	// It still watches: it is told the size the seat has.
-	deviceSink.wait(t, "size", 50, 200)
 	if frame, ok := s.sizeFrame(); !ok || frame.Rows != 50 || frame.Cols != 200 {
 		t.Fatalf("size = %+v", frame)
 	}
@@ -265,6 +262,10 @@ func TestALockedRemoteDeviceNeverChangesASeatsSize(t *testing.T) {
 
 	// Once it unlocks, its box counts like any client's.
 	device.asserted = true
+	if err := d.handle(device, frame{Type: "attach", Session: "claude-a", Rows: 50, Cols: 200}); err != nil {
+		t.Fatal(err)
+	}
+	deviceSink.wait(t, "size", 50, 200)
 	if err := d.handle(device, frame{Type: "resize", Session: "claude-a", Rows: 30, Cols: 100}); err != nil {
 		t.Fatal(err)
 	}

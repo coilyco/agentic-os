@@ -744,6 +744,17 @@ function keepCount(): void {
   if (sessionsIn) left.seats = app.sessions.map((seat) => ({ ...seat, identity: seat.given ?? seat.identity, given: undefined }));
 }
 
+// Long enough for a resume proof to land, so a look-away redial does not blank the list.
+const HIDE_LOCKED_MS = 2500;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function hideLockedViewSoon(): void {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    if (!app.typing.allowed) hideLockedView();
+  }, HIDE_LOCKED_MS);
+}
+
 /** A locked device is shown nothing (COI-5387), so what a redial kept goes. */
 function hideLockedView(): void {
   app.sessions = [];
@@ -912,11 +923,14 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "message") app.messages = upsertMessage(app.messages, event.message);
     else if (event.type === "typing") {
       app.typing = event.typing;
-      if (event.typing.allowed) app.resume = null;
+      if (event.typing.allowed) {
+        app.resume = null;
+        clearTimeout(hideTimer);
+      }
       else {
         // A refused kept key is dropped, which offers the sign-in that types.
         if (accountsClient) app.accounts.restored = accountsClient.readOnly;
-        if (event.typing.reason === "passkey_required") hideLockedView();
+        if (event.typing.reason === "passkey_required") hideLockedViewSoon();
       }
       handOverDismissals(connection);
     }

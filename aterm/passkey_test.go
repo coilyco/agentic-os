@@ -258,10 +258,8 @@ func TestRemoteDeviceTypesOnlyAfterAPasskeyAssertion(t *testing.T) {
 		t.Fatalf("a remote device starts locked and unenrolled: %+v", welcome.Typing)
 	}
 	attach := frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}
-	if _, err := device.request(attach); err != nil {
-		t.Fatal(err)
-	}
 	for _, refused := range []frame{
+		attach,
 		{Type: "input", Session: "scientist-evie", Data: []byte("x")},
 		{Type: "launch", Role: "scientist"},
 		{Type: "clear", Target: "scientist-evie"},
@@ -299,6 +297,9 @@ func TestRemoteDeviceTypesOnlyAfterAPasskeyAssertion(t *testing.T) {
 		t.Fatalf("enrolling should unlock the connection: %+v", standing.Typing)
 	}
 	// A successful input has no reply, so the screen below is the evidence.
+	if _, err := device.request(attach); err != nil {
+		t.Fatalf("an unlocked device attaches: %v", err)
+	}
 	if err := device.write(frame{Type: "input", Session: "scientist-evie", Data: []byte("typed-after-enroll\r")}); err != nil {
 		t.Fatalf("an unlocked device types: %v", err)
 	}
@@ -330,6 +331,9 @@ func TestRemoteDeviceTypesOnlyAfterAPasskeyAssertion(t *testing.T) {
 	}
 	if standing := nextFrame(t, second, "typing"); !standing.Typing.Allowed {
 		t.Fatalf("asserting should unlock the connection: %+v", standing.Typing)
+	}
+	if _, err := second.request(attach); err != nil {
+		t.Fatalf("an asserted device attaches: %v", err)
 	}
 	if err := second.write(frame{Type: "input", Session: "scientist-evie", Data: []byte("typed-after-assert\r")}); err != nil {
 		t.Fatalf("an asserted device types: %v", err)

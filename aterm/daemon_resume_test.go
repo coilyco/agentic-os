@@ -98,11 +98,8 @@ func redial(t *testing.T, d *daemon) (*conn, *typingStanding) {
 // stillLocked asserts locked and typing frames are refused as passkey_required.
 func stillLocked(t *testing.T, device *conn) {
 	t.Helper()
-	// input checks attachment before the typing gate, and attach is open to a locked device.
-	if _, err := device.request(frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}); err != nil {
-		t.Fatal(err)
-	}
 	for _, refused := range []frame{
+		{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80},
 		{Type: "input", Session: "scientist-evie", Data: []byte("x")},
 		{Type: "launch", Role: "scientist"},
 		{Type: "spawn", Kind: kindTerminal},

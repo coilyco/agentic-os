@@ -97,7 +97,7 @@ func TestAFullRosterClientStillGetsEveryPushWhole(t *testing.T) {
 func TestTheDaemonSendsADeltaSubscriberOnlyWhatChanged(t *testing.T) {
 	d, _ := wsDaemon(t)
 	wsSession(t, d, false)
-	watcher := pipeClient(t, d, peerStanding{web: true, remote: true})
+	watcher := pipeClient(t, d, peerStanding{web: true})
 	if welcome := nextFrame(t, watcher, "welcome"); !containsString(welcome.Features, sessionsDeltaFeature) {
 		t.Fatalf("the welcome should offer %s", sessionsDeltaFeature)
 	}
