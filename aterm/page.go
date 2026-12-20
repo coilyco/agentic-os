@@ -200,7 +200,7 @@ func newPageCommand() *cli.Command {
 			},
 			{
 				Name:      "remove",
-				Usage:     "remove a page",
+				Usage:     "remove a published page, or one this host hosts",
 				ArgsUsage: "<page id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {

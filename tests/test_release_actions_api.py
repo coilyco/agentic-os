@@ -177,6 +177,73 @@ def test_tag_bump_changelog_keeps_the_newest_100_commits(api: FakeApi, repo: Pat
     assert len(lines) == 101
 
 
+@pytest.mark.parametrize(
+    ("run_sha", "head_sha", "drift", "stale"),
+    [
+        ("a", "b", ".github/workflows/ci.yml", True),
+        ("a", "b", "", False),
+        ("a", "a", ".github/workflows/ci.yml", False),
+        ("a", "a", "", False),
+    ],
+)
+def test_a_tag_is_stale_only_behind_the_head_with_other_workflows(
+    run_sha: str, head_sha: str, drift: str, stale: bool
+) -> None:
+    done = subprocess.run(
+        ["bash", "-c", 'source "$0"; release_tag_would_be_stale "$@"', str(ACTIONS / "_lib" / "release.sh")]
+        + [run_sha, head_sha, drift],
+        check=False,
+    )
+    assert (done.returncode == 0) is stale
+
+
+def advance_main(repo: Path, path: str) -> tuple[str, str]:
+    """Publish the first commit, then move origin's main past it by one file."""
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    old = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text("y")
+    subprocess.run([*git, "add", path], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "next", "--no-gpg-sign"], check=True)
+    subprocess.run([*git, "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
+    new = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    return old, new
+
+
+def test_tag_bump_skips_a_stale_commit_whose_workflows_differ(api: FakeApi, repo: Path) -> None:
+    old, _ = advance_main(repo, ".github/workflows/ci.yml")
+    done, out = run_action("tag-bump", repo, **tag_env(api, RELEASE_SHA=old, SKIP_STALE="true"))
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert "::notice::not tagging v1.2.0" in done.stdout
+    assert out["new_tag"] == ""
+    assert api.calls == []
+
+
+@pytest.mark.parametrize(
+    ("path", "tag_head", "skip"),
+    [("f2", False, "true"), (".github/workflows/ci.yml", True, "true"), (".github/workflows/ci.yml", False, "false")],
+)
+def test_tag_bump_still_tags_when_not_stale_or_not_asked(
+    api: FakeApi, repo: Path, path: str, tag_head: bool, skip: str
+) -> None:
+    old, new = advance_main(repo, path)
+    api.route("POST", "/repos/owner/name/git/refs", (201, {}))
+    done, out = run_action("tag-bump", repo, **tag_env(api, RELEASE_SHA=new if tag_head else old, SKIP_STALE=skip))
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert out["new_tag"] == "v1.2.0"
+    assert len(api.sent("POST", "/repos/owner/name/git/refs")) == 1
+
+
+def test_tag_bump_does_not_skip_a_stale_retry_of_an_existing_tag(api: FakeApi, repo: Path) -> None:
+    old, _ = advance_main(repo, ".github/workflows/ci.yml")
+    subprocess.run(["git", "-C", str(repo), "tag", "v1.2.0", old], check=True)
+    subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", "v1.2.0"], check=True, capture_output=True)
+    api.route("POST", "/repos/owner/name/git/refs", (422, {"message": "Reference already exists"}))
+    done, out = run_action("tag-bump", repo, **tag_env(api, RELEASE_SHA=old, SKIP_STALE="true"))
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert out["new_tag"] == "v1.2.0"
+
+
 def test_missing_token_fails_before_any_call(api: FakeApi, repo: Path) -> None:
     done, _ = run_action("tag-bump", repo, **tag_env(api, RELEASE_TOKEN_INPUT=""))
     assert done.returncode == 1

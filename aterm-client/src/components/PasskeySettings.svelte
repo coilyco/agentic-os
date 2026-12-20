@@ -1,20 +1,17 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onMount } from "svelte";
   import type { PasskeyInfo } from "../lib/accounts";
-  import { accountsFailure, app, createPasskeyOnAccounts, listPasskeys, passkeyCodeForAnotherBrowser, removePasskey, renamePasskey } from "../lib/app.svelte";
+  import { accountsFailure, addPasskeyOnAnotherBrowser, app, createPasskeyOnAccounts, listPasskeys, removePasskey, renamePasskey } from "../lib/app.svelte";
   import { PROVIDER_ICONS } from "../lib/passkey-providers";
 
   // The passkeys on the account, one card each (COI-5249). Passkeys are made on accounts' own
-  // page, since the relying party is its domain, so Create only sends the person there.
+  // page, since the relying party is its domain, so both buttons send the person there.
   let list = $state<PasskeyInfo[] | null>(null);
   let googleLinked = $state(false);
   let unread = $state("");
   // An accounts server without these routes answers 404: show nothing, not a broken list.
   let offered = $state(true);
   let busy = $state<"create" | "code" | "remove" | "rename" | null>(null);
-  let shown = $state<{ code: string; origin: string; until: number } | null>(null);
-  let now = $state(Date.now());
-  let tick: ReturnType<typeof setInterval> | undefined;
   let asking = $state<PasskeyInfo | null>(null);
   let renaming = $state<{ id: string; text: string } | null>(null);
   let removed = $state<string | null>(null);
@@ -33,7 +30,6 @@
     const status = (error as { status?: number } | null)?.status;
     const code = (error as { code?: string } | null)?.code;
     if (status === 404 && busy === "rename") return "That passkey is no longer on this account.";
-    if (code === "forbidden" && busy === "code") return "Accounts would not make a code. Sign in again, then try once more.";
     if (code === "forbidden") return "Accounts changes passkeys only from a sign-in made with a passkey. Sign out, sign in with a passkey, then try again.";
     return accountsFailure(error);
   }
@@ -60,41 +56,14 @@
     busy = null;
   }
 
-  async function showCode(mayLeave = true): Promise<void> {
+  async function another(): Promise<void> {
     busy = "code";
     problem = "";
     note = "";
-    try {
-      const made = await passkeyCodeForAnotherBrowser(mayLeave);
-      if (made.kind === "left") return;
-      shown = { code: made.code, origin: made.origin, until: Date.now() + made.expiresIn * 1000 };
-      now = Date.now();
-      clearInterval(tick);
-      tick = setInterval(() => {
-        now = Date.now();
-        if (shown && now >= shown.until) {
-          shown = null;
-          clearInterval(tick);
-          note = "The code ran out. Make a new one to add a passkey in another browser.";
-        }
-      }, 1000);
-    } catch (error) {
-      problem = words(error);
-    } finally {
-      busy = null;
-    }
+    await addPasskeyOnAnotherBrowser();
+    problem = app.accounts.error;
+    busy = null;
   }
-
-  function done(): void {
-    clearInterval(tick);
-    shown = null;
-    void load();
-  }
-
-  const left = (until: number) => {
-    const seconds = Math.max(0, Math.ceil((until - now) / 1000));
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  };
 
   async function rename(each: PasskeyInfo): Promise<void> {
     const text = renaming?.text.trim();
@@ -133,13 +102,7 @@
       note = "Back from the accounts page. The list below is up to date.";
     }
     void load();
-    if (app.accounts.codeDue) {
-      app.accounts.codeDue = false;
-      void showCode(false);
-    }
-  });
-  onDestroy(() => clearInterval(tick));
-</script>
+  });</script>
 
 {#if offered}
 <section class="passkeys" aria-labelledby="passkeys-label">
@@ -215,17 +178,9 @@
   </div>
   <p class="meta">This opens the accounts page, where you confirm with a passkey you already have, then create the new one. Your browser can also use a phone.</p>
   <div class="row">
-    <button type="button" disabled={busy !== null} onclick={() => showCode()}>{busy === "code" ? "Getting a code" : "Add a passkey on another browser"}</button>
+    <button type="button" disabled={busy !== null} onclick={another}>{busy === "code" ? "Opening the accounts page" : "Add a passkey on another browser"}</button>
   </div>
-  {#if shown}
-    <div class="code" role="group" aria-label="Code for another browser">
-      <p>In the other browser, open the accounts page below, choose Add this browser to my account, and type this code. It works once.</p>
-      <p class="digits" aria-label="Code">{shown.code}</p>
-      <p class="meta">Expires in {left(shown.until)}</p>
-      <p class="meta">{shown.origin}</p>
-      <div class="row"><button type="button" onclick={done}>Done</button></div>
-    </div>
-  {/if}
+  <p class="meta">This opens the accounts page, where you confirm with a passkey you already have, then read the code for the other browser.</p>
   {#if googleLinked}
     <p class="meta">Google is linked here, so any browser can also add a passkey from the accounts page with Continue with Google.</p>
   {/if}
@@ -255,9 +210,6 @@
   .confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
   .confirm p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
   .confirm .title { font-weight: 600; }
-  .code { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--control-line); }
-  .code p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
-  .digits { font: 600 30px var(--font-mono, monospace); letter-spacing: 0.12em; user-select: all; }
   .note { margin: 0; color: var(--text); font-size: 14px; }
   .bad { margin: 0; color: var(--warn-text); font-size: 14px; }
 </style>

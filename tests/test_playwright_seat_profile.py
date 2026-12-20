@@ -165,3 +165,15 @@ def test_a_mac_profile_path_moves_to_the_data_home_on_linux(monkeypatch, tmp_pat
     assert WRAPPER.host_profile(named, "linux") == str(tmp_path / "app" / "role")
     assert WRAPPER.host_profile(named, "darwin") == named
     assert WRAPPER.host_profile("/srv/profiles/role", "linux") == "/srv/profiles/role"
+
+
+def test_a_refused_call_is_kept_before_the_harness_reads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list = []
+    out = io.BytesIO()
+    monkeypatch.setattr(WRAPPER, "note_refusal", lambda text: seen.append((text, out.getvalue())))
+    link = WRAPPER.Relay(None, WRAPPER.Traffic(0, Clock()), out)
+    failed = {"id": 1, "result": {"isError": True, "content": [{"type": "text", "text": "held"}]}}
+    link.server_line(json.dumps(failed).encode() + b"\n")
+
+    assert seen == [("held", b"")]
+    assert WRAPPER.error_text({"id": 2, "result": {"content": [{"type": "text", "text": "held"}]}}) == ""

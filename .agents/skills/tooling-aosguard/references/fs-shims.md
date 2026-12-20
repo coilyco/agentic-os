@@ -15,6 +15,16 @@
 
 Refusal is exit 2 with the path named. A passing call `exec`s the first matching tool after the guard's own `PATH` entry, with a `PATH` that no longer holds it. Resolving only past its own entry is what stops two installs of the guard, or a wrapper, finding each other forever.
 
+## Role grants for one file (COI-5152)
+
+`~/.config/agentic-os/fs-guard.txt` lets one role reach one file outside the roots. Each line is `write <role> <until> <absolute path>` or `delete <role> <until> <absolute path>`. `<role>` is matched against `AGENT_GIT_ATTRIBUTION_ROLE`, and `<until>` is a UTC time such as `2030-01-31T18:00Z` at which the grant ends. Every grant is temporary, and a line without a readable end grants nothing. With no file, nothing changes.
+
+* **`write`** admits the file as the destination of a two-operand `mv`. It admits no `rm` and no move away.
+* **`delete`** admits the file as an `rm` operand or as the source of a two-operand `mv`.
+* **Narrow on purpose.** The match is the exact file after symlinked parents, never a directory. Only `-f` and `-v` (and `mv -n`) may ride along, `find` gets no grant, and `mv` moves only a regular file.
+
+The role and `HOME` come from the environment, so a grant is as strong as the roots above, not stronger.
+
 ## Temp files in a seat (COI-3177)
 
 The guard allows only the shadow, and the macOS default `TMPDIR` under `/var/folders` is outside it, so a script's `mktemp` succeeded and its `rm` cleanup was refused. Under `set -e` the script stopped halfway. Two parts close it.
