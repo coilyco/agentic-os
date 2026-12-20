@@ -138,6 +138,8 @@ type ptySession struct {
 	blockedTried time.Time
 	// alert is what the operator has heard about mail held here, see daemon_queued_alert.go.
 	alert queueAlert
+	// limitDone is what the daemon did about a usage-limit menu, see usage_limit_answer.go.
+	limitDone limitAnswered
 	// promptSeen is when the seat's promptMarks text first showed, and promptTail
 	// keeps a mark split across two chunks.
 	promptSeen time.Time
@@ -271,7 +273,7 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		suffix = randomID(3)
 	} else {
 		token = randomID(24)
-		env, suffix = d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token)), token[:6]
+		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token))), token[:6]
 	}
 	env = withSessionOrigin(env, message.Origin)
 	spec := frame{

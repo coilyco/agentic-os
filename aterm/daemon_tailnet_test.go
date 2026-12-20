@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
 	"math/big"
@@ -717,5 +718,122 @@ func TestOnlyALoopbackWelcomeCarriesTheTailnet(t *testing.T) {
 		if welcome.Tailnet != tc.want || slices.Contains(welcome.Features, tailnetStateFeature) != (tc.want != "") {
 			t.Fatalf("%s: tailnet %q, features %v, want %q", name, welcome.Tailnet, welcome.Features, tc.want)
 		}
+	}
+}
+
+// writeCertPair writes a self-signed tls.crt and tls.key for name into dir, the
+// way the root job's `tailscale cert` leaves them, and returns the certificate.
+func writeCertPair(t *testing.T, dir, name string, serial int64) *x509.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(serial), Subject: pkix.Name{CommonName: name}, DNSNames: []string{name},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPath, keyPath := filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A rewrite inside one mtime tick would read as unchanged.
+	later := time.Now().Add(time.Duration(serial) * time.Minute)
+	for _, path := range []string{certPath, keyPath} {
+		if err := os.Chtimes(path, later, later); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return leaf
+}
+
+// servedSerial handshakes with the listener as a browser on the tailnet would and
+// returns the serial of the certificate it presented, trusting only trusted.
+func servedSerial(t *testing.T, port string, trusted *x509.Certificate) int64 {
+	t.Helper()
+	pool := x509.NewCertPool()
+	pool.AddCert(trusted)
+	conn, err := tls.Dial("tcp", net.JoinHostPort("127.0.0.1", port), &tls.Config{ServerName: testFQDN, RootCAs: pool})
+	if err != nil {
+		t.Fatalf("handshake: %v", err)
+	}
+	defer conn.Close()
+	return conn.ConnectionState().PeerCertificates[0].SerialNumber.Int64()
+}
+
+func freeLoopbackPort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	return port
+}
+
+func TestRootFetchedCertificateServesRenewalsAndNeverRunsTailscaleCert(t *testing.T) {
+	calls := fakeTailscaleAt(t, "Running", "127.0.0.1")
+	fetched := t.TempDir()
+	first := writeCertPair(t, fetched, testFQDN, 1)
+	port := freeLoopbackPort(t)
+	serving, err := newDaemon(func(string, ...any) {}).listenTailnet(port, t.TempDir(), fetched)
+	if err != nil {
+		t.Fatalf("listenTailnet: %v", err)
+	}
+	t.Cleanup(func() { serving.server.Close() })
+	if got := servedSerial(t, port, first); got != 1 {
+		t.Fatalf("served serial %d, want the fetched pair's 1", got)
+	}
+	second := writeCertPair(t, fetched, testFQDN, 2)
+	if got := servedSerial(t, port, second); got != 2 {
+		t.Fatalf("served serial %d after the root job renewed, want 2 with no rebind", got)
+	}
+	// A pair caught half-swapped keeps the last good one.
+	if err := os.WriteFile(filepath.Join(fetched, "tls.key"), []byte("torn"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := servedSerial(t, port, second); got != 2 {
+		t.Fatalf("served serial %d from a torn pair, want the last good 2", got)
+	}
+	log, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(log)), "\n") {
+		if strings.HasPrefix(line, "cert") {
+			t.Fatalf("the daemon ran tailscale %s, which needs the operator grant", line)
+		}
+	}
+}
+
+func TestRootFetchedCertificateMustNameThisNode(t *testing.T) {
+	fakeTailscaleAt(t, "Running", "127.0.0.1")
+	fetched := t.TempDir()
+	writeCertPair(t, fetched, "other.example.ts.net", 1)
+	_, err := newDaemon(func(string, ...any) {}).listenTailnet(freeLoopbackPort(t), t.TempDir(), fetched)
+	if err == nil || !strings.Contains(err.Error(), "does not name this node") {
+		t.Fatalf("a pair for another name should be refused by name, got %v", err)
+	}
+	_, err = newDaemon(func(string, ...any) {}).listenTailnet(freeLoopbackPort(t), t.TempDir(), t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "no certificate") {
+		t.Fatalf("an empty directory should say no certificate, got %v", err)
 	}
 }

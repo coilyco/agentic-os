@@ -46,7 +46,9 @@ type meshSeat struct {
 type remoteSender struct{ host string }
 
 type owedReceipt struct {
-	sender     *ptySession
+	sender *ptySession
+	// remote is a sender on another host, for a message this daemon moved on to a third.
+	remote     *remoteSender
 	notifyIdle bool
 	expires    time.Time
 	// from, target and accepted name the message to clients watching for its outcome.
@@ -301,6 +303,15 @@ func (d *daemon) meshNotice(link *meshLink, message frame) {
 	}
 	state := peerState(*message.Message, link.host)
 	state.ID = message.SendID
+	if owed.remote != nil {
+		if (message.Kind == eventReceipt && (!owed.notifyIdle || state.State == "failed")) || (message.Kind != eventReceipt && message.Kind != eventPrompt) {
+			d.mesh.settle(key)
+		}
+		if message.Kind == eventReceipt || owed.notifyIdle {
+			go d.tellRemote(owed.remote, message.Kind, state)
+		}
+		return
+	}
 	where := state.Session
 	if where == "" {
 		where = "the session on " + link.host

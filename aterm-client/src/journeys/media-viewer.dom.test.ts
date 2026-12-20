@@ -4,7 +4,7 @@
 // engine's, and so are not here. Chunked reads are checked through the Download button.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+import { fireEvent, openCard, pause, screen, SEATS, startBed, type Bed, type Device, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -239,6 +239,7 @@ it("opens a tapped file full screen on a phone while a question holds the sheet 
   await bed.openSeat(SEATS.imp);
   const picture = await until(() => within(transcript()).queryByRole("button", { name: /^Open frame1\.png/ }), "the picture");
   bed.mock.push({ type: "ask", ask: { id: "q1", session: imp, header: "Pick", question: "Use this banner?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false } });
+  await openCard();
   await until(() => screen.queryByText("Use this banner?"), "the question");
   fireEvent.click(picture);
   await until(viewer, "the viewer");

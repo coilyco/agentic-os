@@ -291,7 +291,7 @@ export type HostEvent =
   // The link died before the host's receipt for this send, so it may not hold it.
   | { type: "compose_lost"; session: string; sendId: string }
   | { type: "ask"; ask: Ask }
-  | { type: "asked"; id: string; outcome: AskOutcome }
+  | { type: "asked"; id: string; outcome: AskOutcome; picks?: number[]; text?: string }
   | { type: "artifact"; artifact: SeatArtifact }
   | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean; endedAt?: number }
   // The daemon's whole set of dismissals. `own` is the page this client just decided.

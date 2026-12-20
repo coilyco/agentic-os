@@ -4,7 +4,7 @@
 // "answer" mark, which the bed's reloaded modules do not hand to a trace started here.
 import { afterEach, expect, it } from "vitest";
 import type { TraceEvent } from "../lib/tap-trace.ts";
-import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, screen, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 let stopTrace: (() => void) | null = null;
@@ -63,7 +63,7 @@ function tap(element: Element): void {
 it("with no flag nothing is recorded and no bar shows", async () => {
   await openTraced("");
   bed.mock.push(ask);
-  const shown = await until(card, "the card");
+  const shown = await openCard();
   fireEvent.click(within(shown).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   expect(trace(), "the page offers a record with no flag").toBeNull();
@@ -73,7 +73,7 @@ it("with no flag nothing is recorded and no bar shows", async () => {
 it("one tap on a daemon card's option leaves an ordered record", async () => {
   await openTraced("?taptrace=1");
   bed.mock.push(ask);
-  const shown = await until(card, "the card");
+  const shown = await openCard();
   tap(within(shown).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   await until(() => kinds(trace() ?? []).includes("card-gone"), "the card to leave");
@@ -97,7 +97,7 @@ it("the record holds no seat words, address or token, and one tap copies it", as
   await openTraced("?taptrace=1");
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => (copied = text) }, configurable: true });
   bed.mock.push(ask);
-  tap(within(await until(card, "the card")).getByRole("button", { name: /Behind a button/ }));
+  tap(within(await openCard()).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   fireEvent.click(await screen.findByRole("button", { name: /Copy trace/ }));
   await screen.findByRole("button", { name: "Trace copied" });
@@ -113,7 +113,7 @@ it("the record holds no seat words, address or token, and one tap copies it", as
 it("a saved switch records on a phone with no flag in the address", async () => {
   await openTraced("", true);
   bed.mock.push(ask);
-  tap(within(await until(card, "the card")).getByRole("button", { name: /Behind a button/ }));
+  tap(within(await openCard()).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   expect(trace()).not.toBeNull();
   await screen.findByRole("button", { name: /Copy trace/ });

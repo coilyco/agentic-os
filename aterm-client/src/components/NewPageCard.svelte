@@ -2,6 +2,7 @@
   import { app, dismissPageNews, openHostedPage } from "../lib/app.svelte";
   import type { PageEntry } from "../lib/treehouse-pages";
   import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
 
   // A page a seat published since this device last looked: one tap opens it from any screen.
   // The stack hands over the unseen pages, so it can place this card among the other kinds (COI-5213).
@@ -16,7 +17,7 @@
     <button type="button" class="icon-button" aria-label={news.length === 1 ? "Dismiss the new page" : "Dismiss the new pages"} onclick={() => dismissPageNews(news)}><Icon name="close" /></button>
   </div>
   {#each news.slice(0, SHOWN) as entry (entry.page)}
-    <button type="button" class="button primary open" onclick={() => openHostedPage(entry.page)} aria-busy={app.hostedPages.opening === entry.page}>{entry.title}</button>
+    <button type="button" class="button primary open" onclick={() => openHostedPage(entry.page)} aria-busy={app.hostedPages.opening === entry.page} use:tip={entry.title}><span class="label">{entry.title}</span></button>
   {/each}
   {#if app.hostedPages.openError}<p class="failure" role="alert">{app.hostedPages.openError}</p>{/if}
   {#if rest}<p class="more">{rest} more under Your pages</p>{/if}
@@ -30,5 +31,6 @@
   .failure, .open { margin-right: 10px; }
   .failure { color: var(--danger-text); font-size: 13px; }
   .open { min-height: 44px; justify-content: center; text-align: center; overflow-wrap: anywhere; }
+  .label { min-width: 0; }
   .more { color: var(--text-soft); font-size: 13px; }
 </style>

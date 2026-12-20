@@ -70,6 +70,37 @@ def test_label_expression_fails(tmp_path: Path) -> None:
     assert "expression" in found[0].reason
 
 
+MAC = CONTRACT.hosted_public_only[0]
+
+
+def test_macos_label_passes_in_a_public_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows/t.yml", workflow(f"runs-on: {MAC}"))
+    assert check.check_file(path, tmp_path, public=True) == []
+
+
+def test_macos_label_is_refused_in_a_private_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows/t.yml", workflow(f"runs-on: {MAC}"))
+    found = check.check_file(path, tmp_path, public=False)
+    assert len(found) == 1
+    assert "public repos only" in found[0].reason and "10x" in found[0].reason
+
+
+def test_macos_label_is_refused_when_visibility_is_unknown(tmp_path: Path) -> None:
+    # No git remote here, so visibility cannot be read, and unknown reads as private.
+    path = write(tmp_path / ".github/workflows/t.yml", workflow(f"runs-on: {MAC}"))
+    assert len(check.check_file(path, tmp_path)) == 1
+
+
+def test_visibility_is_only_looked_up_for_a_macos_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_root: Path) -> bool:
+        raise AssertionError("looked up visibility without a macOS label")
+
+    monkeypatch.setattr(check, "repo_is_public", boom)
+    assert violations(tmp_path, workflow()) == []
+
+
 def test_forgejo_host_in_a_step_fails(tmp_path: Path) -> None:
     found = violations(tmp_path, workflow(step=f"run: curl https://{FORGEJO_HOST}/x"))
     assert len(found) == 1
@@ -110,3 +141,28 @@ def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
 
 def test_invalid_yaml_is_a_violation(tmp_path: Path) -> None:
     assert len(violations(tmp_path, "jobs: [unclosed\n")) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [('{"private": false}', True), ('{"private": true}', False), ("{}", False)],
+)
+def test_repo_is_public_reads_github_and_defaults_to_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool
+) -> None:
+    def run(cmd: list[str], **_kw: object) -> object:
+        out = "https://github.com/o/r.git\n" if cmd[0] == "git" else answer
+        return type("Done", (), {"stdout": out})()
+
+    monkeypatch.setattr(check.subprocess, "run", run)
+    assert check.repo_is_public(tmp_path) is expected
+
+
+def test_repo_is_public_is_false_when_gh_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def run(cmd: list[str], **_kw: object) -> object:
+        raise check.subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr(check.subprocess, "run", run)
+    assert check.repo_is_public(tmp_path) is False

@@ -584,6 +584,8 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshReadStore(link, message), true
 	case meshClose, meshDrop:
 		return d.meshEnd(link, message), true
+	case meshRedirect:
+		return d.meshRedirected(link, message), true
 	case meshBlocked:
 		return d.meshBlockedNotice(link, message), true
 	case meshEvent:

@@ -36,7 +36,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -153,6 +153,12 @@ export const app = $state({
   alerts: { ...loadAttention(), soundBlocked: false } as AttentionSettings & { soundBlocked: boolean },
   /** ask_choice calls waiting on a person, by ask id. */
   asks: {} as Record<string, Ask>,
+  /** Questions opened to the full card, by ask id. New ones start unopened (COI-5442). */
+  askOpen: {} as Record<string, true>,
+  /** When each waiting question reached this device, so the notice stack can order it. */
+  askAt: {} as Record<string, number>,
+  /** Questions that ended here, newest last, so the transcript shows what was picked. */
+  askDone: [] as AskDone[],
   /** The control asking "Close it?" (row:id or view:id), and the last result. */
   /** Seats pinned and unpinned by a person on this device. */
   pins: loadPins(),
@@ -421,11 +427,11 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
 }
 
 /** The Seats view's rows, shared with paging so the two orders never drift (COI-3946). */
-export function seatsOverview() {
+export function seatsOverview(now = Date.now()) {
   const needs = needsKaiIds();
   // A hidden role's quiet seats stay off screen. A pinned one stays, and pins lead.
   const split = splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id));
-  const context = { needs, unseen: app.unseen, pinned: pinnedNow };
+  const context = { needs, unseen: app.unseen, pinned: pinnedNow, now };
   return { needs, split, context, groups: groupSeats(split.shown, context) };
 }
 
@@ -763,6 +769,8 @@ function hideLockedView(): void {
   sessionsIn = false;
   app.messages = [];
   app.asks = {};
+  app.askOpen = {};
+  app.askAt = {};
   app.artifacts = {};
   app.staged = {};
   app.stageFocus = null;
@@ -797,6 +805,8 @@ function resetAttached(): void {
   sessionsIn = false;
   app.messages = [];
   app.asks = {};
+  app.askOpen = {};
+  app.askAt = {};
   app.artifacts = {};
   app.staged = {};
   app.stageFocus = null;
@@ -966,8 +976,12 @@ function attach(host: Host, connection: HostConnection): void {
       else app.notice = event.text;
       if (daemonPins) app.pins = daemonPins;
     }
-    else if (event.type === "ask") app.asks[event.ask.id] = event.ask;
-    else if (event.type === "asked") delete app.asks[event.id];
+    else if (event.type === "ask") {
+      app.asks[event.ask.id] = event.ask;
+      app.askAt[event.ask.id] ??= Date.now();
+      // The next question of a call she is answering stays in the card she is in.
+      if ((event.ask.position ?? 1) > 1 && Date.now() - (continuing.get(event.ask.session) ?? 0) < CONTINUE_MS) app.askOpen[event.ask.id] = true;
+    } else if (event.type === "asked") finishAsk(event);
     else if (event.type === "artifact") {
       app.artifacts[event.artifact.id] = event.artifact;
       noteSeatEnded(event.artifact.id, event.artifact.seatEnded);
@@ -1095,6 +1109,10 @@ function attach(host: Host, connection: HostConnection): void {
       app.resume = null;
       // The new connection re-sends pending asks. The old ones belong to a dead daemon.
       app.asks = {};
+      app.askOpen = {};
+      app.askAt = {};
+  app.askOpen = {};
+  app.askAt = {};
       app.artifacts = {};
       app.pageOpen = null;
       // The daemon replays each shelf on the new connection.
@@ -1383,6 +1401,48 @@ export function asksOf(sessionId: string): Ask[] {
   return Object.values(app.asks).filter((ask) => ask.session === sessionId);
 }
 
+/** One ended question, with what this device knows of the pick. */
+export interface AskDone {
+  ask: Ask;
+  outcome: AskOutcome;
+  picks: number[];
+  text?: string;
+  at: number;
+}
+
+const KEEP_DONE = 20;
+const CONTINUE_MS = 15_000;
+// When a card she had open was answered, by seat, so the call's next question follows it.
+const continuing = new Map<string, number>();
+// What this device sent, for a host that settles without echoing the pick.
+const sentHere = new Map<string, { picks: number[]; text?: string }>();
+
+/** Answers a daemon ask. The card and the transcript's copy both come here. */
+export function answerAsk(ask: Ask, picks: number[], text?: string): void {
+  sentHere.set(ask.id, { picks, ...(text ? { text } : {}) });
+  app.connection?.answer(ask.id, picks, text);
+}
+
+/** A question settled, here or elsewhere: it leaves, a copy stays in the transcript. */
+function finishAsk(event: { id: string; outcome: AskOutcome; picks?: number[]; text?: string }): void {
+  const ask = app.asks[event.id];
+  const wasOpen = !!app.askOpen[event.id];
+  delete app.asks[event.id];
+  delete app.askOpen[event.id];
+  delete app.askAt[event.id];
+  const mine = sentHere.get(event.id);
+  sentHere.delete(event.id);
+  if (ask && event.outcome === "answered" && wasOpen) continuing.set(ask.session, Date.now());
+  // The host sends two frames to the device that answered, and the second finds nothing.
+  if (!ask) return;
+  const picks = event.picks ?? mine?.picks ?? [];
+  const text = event.text ?? mine?.text;
+  app.askDone = [...app.askDone, { ask, outcome: event.outcome, picks, ...(text ? { text } : {}), at: Date.now() }].slice(-KEEP_DONE);
+}
+
+/** Questions in no card yet: in the notice stack and transcript, not over the seat. */
+export const unopenedAsks = (): Ask[] => Object.values(app.asks).filter((ask) => !app.askOpen[ask.id]);
+
 /** Workers' asks this director's pane points to, each with the seat that asked. */
 export function pointersOn(sessionId: string): { ask: Ask; seat: Session }[] {
   const live = liveIds();
@@ -1396,6 +1456,7 @@ export function pointersOn(sessionId: string): { ask: Ask; seat: Session }[] {
 
 /** The director's "Go to" tap: the asking seat, its card unfolded and focused. */
 export function goToAsk(ask: Ask): void {
+  app.askOpen[ask.id] = true;
   app.askShown[ask.session] = ask.id;
   cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []).collapsed = false;
   openByPerson(ask.session);
@@ -1472,10 +1533,10 @@ export function showPage(id: number): void {
 }
 
 // A person opened this seat by click or tap, the only way one is selected.
-// A pending ask takes the keyboard, as it does for anyone who opens its seat.
 export function openByPerson(id: string): void {
   selectSession(id);
-  if (asksOf(id).length) {
+  // Only a card she opened takes the keyboard. A question in the transcript waits.
+  if (asksOf(id).some((ask) => app.askOpen[ask.id])) {
     app.focusAsk = id;
     app.focusCard++;
   }
