@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -162,6 +163,7 @@ def _git_origin(monkeypatch: pytest.MonkeyPatch) -> None:
         return type("Done", (), {"stdout": "https://github.com/o/r.git\n"})()
 
     monkeypatch.setattr(check.subprocess, "run", run)
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
 
 
 @pytest.mark.parametrize(
@@ -204,3 +206,61 @@ def test_repo_is_public_sends_a_token_when_one_is_set(
     monkeypatch.setattr(check.urllib.request, "urlopen", urlopen)
     assert check.repo_is_public(tmp_path) is True
     assert seen == ["Bearer t"]
+
+
+def _event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo: object) -> None:
+    path = tmp_path / "event.json"
+    path.write_text(json.dumps({"repository": repo}))
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
+
+
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*_a: object, **_k: object) -> object:
+        raise AssertionError("looked up visibility over the network")
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", boom)
+
+
+@pytest.mark.parametrize(("private", "expected"), [(False, True), (True, False)])
+def test_repo_is_public_reads_the_event_payload_before_the_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, private: bool, expected: bool
+) -> None:
+    _git_origin(monkeypatch)
+    _event(tmp_path, monkeypatch, {"full_name": "O/R", "private": private})
+    _no_network(monkeypatch)
+    assert check.repo_is_public(tmp_path) is expected
+
+
+def test_an_event_payload_for_another_repo_is_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+    _event(tmp_path, monkeypatch, {"full_name": "other/repo", "private": True})
+    monkeypatch.setattr(
+        check.urllib.request, "urlopen", lambda *_a, **_k: _Response('{"private": false}')
+    )
+    assert check.repo_is_public(tmp_path) is True
+
+
+def test_an_unreadable_event_payload_falls_back_to_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
+    monkeypatch.setattr(
+        check.urllib.request, "urlopen", lambda *_a, **_k: _Response('{"private": false}')
+    )
+    assert check.repo_is_public(tmp_path) is True
+
+
+def test_a_failed_lookup_says_why_on_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git_origin(monkeypatch)
+
+    def refuse(*_a: object, **_k: object) -> object:
+        raise OSError("HTTP Error 403: rate limit exceeded")
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", refuse)
+    assert check.repo_is_public(tmp_path) is False
+    assert "403" in capsys.readouterr().err
