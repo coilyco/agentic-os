@@ -1,5 +1,6 @@
 // The seat overview: seats sorted by what they want of Kai, not by role.
 // Pinned, then needs you, then working, then done. The host is a label, never a group.
+import { stalledAtStart } from "./age";
 import type { Session } from "./protocol";
 
 /** What a seat wants of Kai. A row says it whichever group holds the row. */
@@ -22,11 +23,14 @@ export interface OverviewContext {
   unseen: Readonly<Record<string, boolean>>;
   /** Pinned seats lead, whatever their state (COI-3908). */
   pinned?: (session: Session) => boolean;
+  /** The clock a start is judged stalled against. Without one, the wall clock. */
+  now?: number;
 }
 
-/** Which group a seat is in. A seat that asks is Kai's first, whatever its state says. */
-export function groupOf(session: Session, { needs }: OverviewContext): StateKey {
-  if (needs.has(session.id)) return "needs";
+/** Which group a seat is in. A seat that asks is Kai's first, whatever its state says.
+ * A start past its grace is parked at a screen only a person answers (COI-5394). */
+export function groupOf(session: Session, { needs, now = Date.now() }: OverviewContext): StateKey {
+  if (needs.has(session.id) || stalledAtStart(session, now)) return "needs";
   return session.state === "working" ? "working" : "done";
 }
 
