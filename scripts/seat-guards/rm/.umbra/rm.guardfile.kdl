@@ -1,0 +1,16 @@
+description "A seat's rm stays inside the session shadow and the Claude scratchpad."
+
+wrap seat rm {
+    exec rm
+    replace
+    can run "*" {
+        gate paths-within {
+            operands "positional"
+            root-parent-env "AOS_NATIVE_SESSION_PROJECTS"
+            root-env "AOS_FS_GUARD_ROOTS"
+            root "/private/tmp/claude-{uid}"
+            root "/tmp/claude-{uid}"
+            reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
+        }
+    }
+}

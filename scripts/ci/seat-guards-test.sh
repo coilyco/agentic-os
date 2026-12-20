@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Builds the seat guardfiles with umbra and runs the fs guard cases against the binaries.
+# Needs umbra and Go on PATH. Ports tests/test_fs_shims.py, which stays until this passes.
+set -u
+here=$(cd "$(dirname "$0")/../seat-guards" && pwd)
+work=$(mktemp -d)
+trap '/bin/rm -rf "$work"' EXIT
+fails=0
+
+# One project per tool: umbra refuses to merge two replacements into one binary.
+for tool in rm mv find; do
+  mkdir -p "$work/proj-$tool" && cp -R "$here/$tool/.umbra" "$work/proj-$tool/" || exit 2
+  (cd "$work/proj-$tool" && umbra lock && umbra install --shim-dir "$work/shims") || exit 2
+done
+
+shadow="$work/private/tmp/u1/sess"
+projects="$shadow/projects"
+outside="$work/private/tmp/elsewhere"
+mkdir -p "$projects" "$outside"
+SAFE_PATH="$work/shims:/usr/bin:/bin"
+
+# call <dir> <tool> args...: runs the built binary with the shadow named, stderr in $err.
+call() {
+  dir=$1 tool=$2
+  shift 2
+  err=$(cd "$dir" && env AOS_NATIVE_SESSION_PROJECTS="$projects" PATH="$SAFE_PATH" "$work/shims/$tool" "$@" 2>&1 >/dev/null)
+  rc=$?
+}
+
+# expect <label> <rc> <path or empty> <exists 0/1> -- <dir> <tool> args...
+expect() {
+  label=$1 want=$2 path=$3 exists=$4
+  shift 5
+  call "$@"
+  ok=1
+  [ "$rc" -eq "$want" ] || ok=0
+  if [ -n "$path" ]; then
+    if [ -e "$path" ] || [ -L "$path" ]; then [ "$exists" -eq 1 ] || ok=0; else [ "$exists" -eq 0 ] || ok=0; fi
+  fi
+  if [ "$want" -eq 2 ] && ! printf '%s' "$err" | grep -qF "${needle-outside the session shadow}"; then ok=0; fi
+  if [ "$ok" -eq 1 ]; then printf 'ok   %s\n' "$label"; else printf 'FAIL %s (rc=%s, wanted %s): %s\n' "$label" "$rc" "$want" "$err"; fails=$((fails + 1)); fi
+}
+
+mkdir -p "$projects/tree/sub"
+expect "rm inside the shadow runs" 0 "$projects/tree" 0 -- "$shadow" rm -rf "$projects/tree"
+
+mkdir -p "$outside/decoy"
+expect "rm outside is refused and leaves the decoy" 2 "$outside/decoy" 1 -- "$shadow" rm -rf "$outside/decoy"
+rel=$(python3 -c 'import os,sys;print(os.path.relpath(sys.argv[1],sys.argv[2]))' "$outside/decoy" "$projects")
+expect "rm relative escape is refused" 2 "$outside/decoy" 1 -- "$projects" rm -rf "$rel"
+
+mkdir -p "$outside/real" && ln -s "$outside" "$projects/link"
+expect "rm through a symlink parent is refused" 2 "$outside/real" 1 -- "$shadow" rm -rf "$projects/link/real"
+expect "rm of a symlink inside removes the link only" 0 "$projects/link" 0 -- "$shadow" rm "$projects/link"
+
+: >"$outside/-rf"
+expect "double dash hides no operand" 2 "$outside/-rf" 1 -- "$shadow" rm -- "$outside/-rf"
+
+: >"$outside/a.tmp"
+expect "find -delete outside is refused" 2 "$outside/a.tmp" 1 -- "$shadow" find "$outside" -name '*.tmp' -delete
+expect "read-only find outside passes" 0 "" 0 -- "$shadow" find "$outside" -name '*.tmp'
+# umbra's metacharacter gate refuses {} and ; first, inside the shadow too (see COI-5437).
+needle="" expect "find -exec outside is refused" 2 "$outside/a.tmp" 1 -- "$shadow" find "$outside" -exec rm '{}' ';'
+for flag in -L -H -P -O2; do
+  expect "find $flag does not hide the start point" 2 "$outside/decoy" 1 -- "$projects" find "$flag" "$outside/decoy" -delete
+done
+expect "find -fprint outside is refused" 2 "$outside/report" 0 -- "$projects" find . -fprint "$outside/report"
+printf '%s\0' "$outside/decoy" >"$projects/starts"
+expect "find -files0-from writing is refused" 2 "$outside/decoy" 1 -- "$projects" find -files0-from "$projects/starts" -delete
+
+: >"$projects/a"
+expect "mv to outside is refused" 2 "$projects/a" 1 -- "$shadow" mv "$projects/a" "$outside/a"
+expect "mv inside runs" 0 "$projects/b" 1 -- "$shadow" mv "$projects/a" "$projects/b"
+: >"$outside/keep"
+expect "mv -t inside of an outside file is refused" 2 "$outside/keep" 1 -- "$shadow" mv -t "$projects" "$outside/keep"
+for spelling in "-t$outside" "-vt$outside" "--target=$outside" "--target-dir=$outside"; do
+  : >"$projects/file"
+  expect "mv $spelling is checked" 2 "$projects/file" 1 -- "$shadow" mv "$spelling" "$projects/file"
+done
+: >"$projects/c"
+expect "mv -S value is not read as a path" 0 "$projects/d" 1 -- "$projects" mv -S /bak c d
+
+mkdir -p "$outside/sub" && : >"$outside/victim" && ln -s "$outside/sub" "$projects/dl"
+for operand in "dl/../victim" "$projects/dl/../victim" "dl/.." "dl/../"; do
+  expect "rm $operand is judged where the kernel goes" 2 "$outside/victim" 1 -- "$projects" rm -rf "$operand"
+done
+
+# Inert with no roots named, and bound by AOS_FS_GUARD_ROOTS alone.
+mkdir -p "$work/free/v"
+err=$(env -u AOS_NATIVE_SESSION_PROJECTS -u AOS_FS_GUARD_ROOTS PATH="$SAFE_PATH" "$work/shims/rm" -rf "$work/free/v" 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && [ ! -e "$work/free/v" ]; then echo "ok   inert with no roots named"; else echo "FAIL inert with no roots named: $err"; fails=$((fails + 1)); fi
+mkdir -p "$work/free/keep"
+err=$(env -u AOS_NATIVE_SESSION_PROJECTS AOS_FS_GUARD_ROOTS="$projects" PATH="$SAFE_PATH" "$work/shims/rm" -rf "$work/free/keep" 2>&1); rc=$?
+if [ "$rc" -eq 2 ] && [ -e "$work/free/keep" ]; then echo "ok   AOS_FS_GUARD_ROOTS alone binds"; else echo "FAIL AOS_FS_GUARD_ROOTS alone binds (rc=$rc): $err"; fails=$((fails + 1)); fi
+
+printf '\n%s case(s) failed\n' "$fails"
+[ "$fails" -eq 0 ]
