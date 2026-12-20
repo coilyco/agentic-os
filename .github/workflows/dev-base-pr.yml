@@ -6,7 +6,6 @@ on:
     paths:
       - "docker/**"
       - "scripts/fs-shims/**"
-      - "aosguard-release/**"
 
 permissions:
   contents: read

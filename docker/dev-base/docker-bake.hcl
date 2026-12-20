@@ -84,6 +84,5 @@ target "full" {
     aosguard-python                   = "agentic_os"
     repo-lists                        = "aos-cli/repositories"
     fs-shims                          = "scripts/fs-shims"
-    seatguard-src                     = "aosguard-release"
   }
 }

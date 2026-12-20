@@ -12,6 +12,8 @@ FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 FROM ubuntu:24.04 AS dev-base-tool-builder
 ARG UMBRA_VERSION=0.309.0
 ARG AOS_VERSION=0.491.0
+# The first release that carries the Go kube and ssh guard tarball (COI-5451).
+ARG SEAT_GUARDS_RELEASE=aos-v0.1011.0
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
 ENV PATH=/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
@@ -46,16 +48,21 @@ RUN set -eux; \
 COPY --from=aosguard-spec . /tmp/aosguard-spec
 COPY --from=aosguard-python . /tmp/aosguard-python/agentic_os
 COPY --from=fs-shims . /tmp/fs-shims
-COPY --from=seatguard-src . /tmp/seatguard-src
-# The git/rm/find/mv script guards and the Go kube and ssh guard, into one dir the
-# final stage puts first on PATH. There is no gh guard: seats run the real gh (COI-3072).
+# The git/rm/find/mv script guards and the released Go kube and ssh guard, into one dir
+# the final stage puts first on PATH. There is no gh guard: seats run the real gh (COI-3072).
 RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
-    (cd /tmp/seatguard-src && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
-      -o /opt/agentic-os/shims/kubectl ./seatguard); \
-    for t in helm ssh scp sftp; do ln /opt/agentic-os/shims/kubectl "/opt/agentic-os/shims/$t"; done; \
-    chmod -R a+rX /opt/agentic-os/shims; rm -rf /tmp/fs-shims /tmp/seatguard-src
+    guards_asset="seat-guards-linux-${TARGETARCH}.tar.gz"; \
+    guards_base="https://github.com/coilyco/agentic-os/releases/download/${SEAT_GUARDS_RELEASE}"; \
+    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+      "${guards_base}/${guards_asset}" -o "/tmp/${guards_asset}"; \
+    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+      "${guards_base}/${guards_asset}.sha256" -o "/tmp/${guards_asset}.sha256"; \
+    (cd /tmp && sha256sum -c "${guards_asset}.sha256"); \
+    tar -xzf "/tmp/${guards_asset}" -C /opt/agentic-os/shims ./kubectl ./helm ./ssh ./scp ./sftp; \
+    rm "/tmp/${guards_asset}" "/tmp/${guards_asset}.sha256"; \
+    chmod -R a+rX /opt/agentic-os/shims; rm -rf /tmp/fs-shims
 RUN set -eux; \
     umbra --project-root /tmp/aosguard-spec/guardfiles \
       --skills-out /opt/agentic-os/aosguard-skill build \

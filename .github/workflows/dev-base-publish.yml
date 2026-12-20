@@ -8,7 +8,6 @@ on:
     paths:
       - "docker/**"
       - "scripts/fs-shims/**"
-      - "aosguard-release/**"
       - "actions/publish-dev-base/**"
       - "actions/dev-base-read-token/**"
       - "scripts/ci/derive-draft-tag.sh"
