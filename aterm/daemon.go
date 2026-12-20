@@ -943,7 +943,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if err := cl.c.write(frame{Type: "spawned", ID: message.ID, Session: s.name, PID: s.pid, Kind: s.kind, Label: s.label}); err != nil {
 			return err
 		}
-		s.attach(cl.c, true, 0)
+		d.attachLogged(cl, s, true, 0)
 		d.pushSessions()
 		return nil
 	case "attach":
@@ -966,7 +966,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
-		s.attach(cl.c, message.Replay, message.Offset)
+		d.attachLogged(cl, s, message.Replay, message.Offset)
 		d.pushSessions()
 		return nil
 	case "detach":
