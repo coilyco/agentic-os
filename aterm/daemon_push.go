@@ -155,7 +155,7 @@ func (u *localUsers) setupPush(encoded string, store *pushStore) error {
 }
 
 // pushFrame answers the push_* frames. The key is public, but subscribing aims
-// alerts at a device, so a remote one needs its passkey (remoteLocked).
+// alerts at a device, so a remote one needs its passkey (lockedOut).
 func (u *localUsers) pushFrame(cl *client, message frame) error {
 	if !u.push.enabled() {
 		return withExit(exitUsage, errors.New("this daemon has no VAPID key, so it sends no push"))

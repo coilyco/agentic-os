@@ -47,7 +47,7 @@ func transcriptRefusal(err error) error {
 }
 
 // transcript answers a transcript request: the seat's conversation, oldest first. It is
-// gated like typing, since tool output can hold secrets (remoteLocked).
+// gated like typing, since tool output can hold secrets (lockedOut).
 func (d *daemon) transcript(cl *client, message frame) error {
 	s, err := d.oneTarget(firstNonEmpty(message.Session, message.Target))
 	if err != nil {

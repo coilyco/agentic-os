@@ -7,16 +7,21 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// remoteLocked are the frames a remote device needs a passkey for, besides the ones
-// that type (see typingRefusal). The rest only read, or resize a view.
-var remoteLocked = map[string]bool{
-	"spawn": true, "close": true, "drop": true, "queue": true, "redirect": true, "send": true, "stage": true, "claim": true, "ask": true, "cancel_ask": true, "withdraw_ask": true,
-	"grant_request": true, "grant_check": true,
-	"gateway_add": true, "view_call": true, "view_close": true, "push_subscribe": true, "push_unsubscribe": true,
-	"image_upload": true, "file_upload": true, "feedback_image": true, "feedback": true, "transcript": true, "transcript_search": true, "link_resolve": true, "discord_channels": true, "link_preview": true, "media_read": true, "image_thumb": true,
-	"seat_files": true, "seat_file": true,
-	"login_start": true, "login_code": true, "login_cancel": true,
-	"timer_add": true, "timer_cancel": true,
+// lockedOpen are the frames a locked remote device may send besides the ones d.users
+// handles, which carry the unlock itself. Every other frame is refused until it is
+// unlocked, reads included, so a locked device is shown nothing of the host (COI-5387).
+// Nothing is pushed to it either: each channel registers it through a frame refused here.
+var lockedOpen = map[string]bool{"conn_log": true, "ping": true}
+
+// lockedShut are d.users frames that aim alerts at the device, so a locked one is refused.
+var lockedShut = map[string]bool{"push_subscribe": true, "push_unsubscribe": true}
+
+// lockedOut reports whether a locked remote device is refused frameType.
+func (d *daemon) lockedOut(frameType string) bool {
+	if lockedOpen[frameType] {
+		return false
+	}
+	return lockedShut[frameType] || !d.users.Handles(frameType)
 }
 
 // passkeyCeremony is the one challenge a connection has open, spent by the

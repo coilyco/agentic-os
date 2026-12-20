@@ -365,16 +365,14 @@ func TestLockedRemoteDeviceCannotSpawnCloseSendClaimOrAsk(t *testing.T) {
 	wsSession(t, d, false)
 	device := pipeClient(t, d, peerStanding{web: true, remote: true})
 	nextFrame(t, device, "welcome")
-	for kind := range remoteLocked {
-		reply, err := device.request(frame{Type: kind, Target: "scientist-evie", Session: "x", AskID: "x"})
+	for _, kind := range []string{"spawn", "close", "send", "claim", "ask", "transcript", "list", "roster", "status", "subscribe", "hosts", "pins", "push_subscribe"} {
+		reply, err := device.request(frame{Type: kind, Target: "scientist-evie", Session: "x", AskID: "x", Channel: "sessions"})
 		if err == nil || reply.Reason != reasonPasskeyRequired {
 			t.Fatalf("%s should be refused as %s while locked: %+v, %v", kind, reasonPasskeyRequired, reply, err)
 		}
 	}
-	for _, read := range []frame{{Type: "list"}, {Type: "roster"}, {Type: "status", Target: "scientist-evie"}} {
-		if reply, err := device.request(read); err != nil || reply.Reason != "" {
-			t.Fatalf("%s only reads, so a locked device may: %+v, %v", read.Type, reply, err)
-		}
+	if reply, err := device.request(frame{Type: "ping"}); err != nil || reply.Reason != "" {
+		t.Fatalf("a ping tells the daemon the device is there, so a locked one may: %+v, %v", reply, err)
 	}
 	if d.session("scientist-evie") == nil {
 		t.Fatal("a refused close must leave the session alive")

@@ -846,7 +846,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 	if message.Type == "input" {
 		d.noteCancelKey(cl, message.Session, message.Data)
 	}
-	if cl.remote && !d.users.Unlocked(cl) && remoteLocked[message.Type] {
+	if cl.remote && !d.users.Unlocked(cl) && d.lockedOut(message.Type) {
 		return d.typingRefusal(cl, "")
 	}
 	if d.users.Handles(message.Type) {
