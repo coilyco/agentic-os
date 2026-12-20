@@ -22,6 +22,8 @@ pub fn run() {
     .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| win::second_launch(app, &args)))
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_autostart::Builder::new().build());
+  #[cfg(windows)]
+  let builder = builder.invoke_handler(tauri::generate_handler![win::take_crash_report]);
   let builder = builder
     .plugin(tauri_plugin_devicekey::init())
     .plugin(tauri_plugin_speak::init())

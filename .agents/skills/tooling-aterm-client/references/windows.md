@@ -14,6 +14,15 @@ The same Tauri project as [the Mac app](desktop.md) and the Android app, built f
   uninstaller removes. The client shows it only where the plugin answers.
 * **The origin** is `https://tauri.localhost`, as on Android, so accounts and the broker need no change. `desktop.rs` asks for it, since a window built in code defaults to `http`.
 
+## Crash reports
+
+A first-run choice with nothing pre-selected, kept in Settings (COI-5644). Nothing leaves
+without a yes. A panic or a cut-off run waits in `logs\report`, and the next start's page
+takes it and sends it through the bundled client's Sentry, scrubbed of hosts, queries and
+home folder names. A crash before the page loads stays in the log. A cut-off run may be a
+logoff, so it is sent as information and not as a crash. A build with no
+`TREEHOUSE_APP_SENTRY_DSN` secret asks nothing and sends nothing.
+
 ## Build and update
 
 The [`treehouse-windows` workflow](../../../../.github/workflows/treehouse-windows.yml) builds on a GitHub-hosted Windows runner, since the repository is public. A push to main publishes. The version is the newest `aterm-android` tag's major.minor with the run number as the patch.

@@ -12,6 +12,9 @@ const LOG: &str = "treehouse.log";
 const OLD: &str = "treehouse.1.log";
 /// Present while the app runs, so a start that finds it knows the last run was cut off.
 const MARKER: &str = "running";
+/// A panic or cut-off run, held for the page to send only on a yes (COI-5644).
+const REPORT: &str = "report";
+const LONGEST_REPORT: usize = 2000;
 const LIMIT: u64 = 256 * 1024;
 const WIDEST: usize = 300;
 
@@ -35,9 +38,32 @@ pub fn line(dir: &Path, event: &str) {
 pub fn started(dir: &Path, version: &str) {
   if let Ok(previous) = fs::read_to_string(dir.join(MARKER)) {
     line(dir, &format!("the previous run was cut off with no exit line: {previous}"));
+    // A panic's own report says more, so it is not written over.
+    if !dir.join(REPORT).exists() {
+      keep(dir, "cut-off", &previous);
+    }
   }
   line(dir, &format!("start version {version}"));
   let _ = fs::write(dir.join(MARKER), format!("pid {} version {version} started {}", std::process::id(), now()));
+}
+
+pub fn panicked(dir: &Path, panic: &str) {
+  line(dir, panic);
+  let run = fs::read_to_string(dir.join(MARKER)).unwrap_or_default();
+  keep(dir, "panic", &format!("{panic}\n{run}"));
+}
+
+fn keep(dir: &Path, kind: &str, text: &str) {
+  let text: String = text.chars().take(LONGEST_REPORT).collect();
+  let _ = fs::create_dir_all(dir);
+  let _ = fs::write(dir.join(REPORT), format!("{kind}\n{text}"));
+}
+
+/// The waiting report as its kind and text, once.
+pub fn take_report(dir: &Path) -> Option<(String, String)> {
+  let report = fs::read_to_string(dir.join(REPORT)).ok()?;
+  let _ = fs::remove_file(dir.join(REPORT));
+  report.split_once('\n').map(|(kind, text)| (kind.to_owned(), text.to_owned()))
 }
 
 pub fn ended(dir: &Path, reason: &str) {
@@ -96,6 +122,21 @@ mod tests {
     line(&dir, "after");
     assert_eq!(fs::metadata(dir.join(OLD)).unwrap().len(), LIMIT);
     assert!(fs::read_to_string(dir.join(LOG)).unwrap().contains("after"));
+  }
+
+  #[test]
+  fn a_report_waits_once_and_a_panic_outranks_the_cut_off_it_causes() {
+    let dir = scratch("report");
+    started(&dir, "1.0.0");
+    assert_eq!(take_report(&dir), None);
+    started(&dir, "1.0.1");
+    let (kind, text) = take_report(&dir).unwrap();
+    assert!(kind == "cut-off" && text.contains("version 1.0.0"), "{kind} {text}");
+    assert_eq!(take_report(&dir), None);
+    panicked(&dir, "panicked at src/win.rs:1:1:\nboom");
+    started(&dir, "1.0.2");
+    let (kind, text) = take_report(&dir).unwrap();
+    assert!(kind == "panic" && text.contains("boom") && text.contains("version 1.0.1"), "{kind} {text}");
   }
 
   #[test]
