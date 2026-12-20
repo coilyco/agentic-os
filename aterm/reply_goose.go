@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -69,4 +70,40 @@ func gooseShadowCode(db, session string) string {
 		return found[1]
 	}
 	return ""
+}
+
+// gooseReplyItems is how many of a goose seat's latest items a reply is looked for in.
+const gooseReplyItems = 20
+
+// gooseReply is the text goose wrote since its last prompt or tool step, and whether the
+// turn ended. It reads the items the phone transcript shows.
+func gooseReply(entry ledgerEntry, all []ledgerEntry) (replyView, error) {
+	page, err := gooseTranscript(entry, all, transcriptRequest{Limit: gooseReplyItems})
+	if err != nil {
+		return replyView{}, err
+	}
+	text, complete, at := lastGooseReply(page.Items)
+	return replyView{Session: entry.Name, Text: text, Complete: complete, Source: gooseDB(entry), At: at}, nil
+}
+
+// lastGooseReply joins the replies that end the items. A tool step after a reply drops
+// it, as a claude tool result does, so narration before a call is never the answer.
+func lastGooseReply(items []transcriptItem) (text string, complete bool, at time.Time) {
+	start := len(items)
+	for start > 0 && items[start-1].Kind == transcriptKindReply {
+		start--
+	}
+	if start == len(items) {
+		return "", false, time.Time{}
+	}
+	var parts []string
+	for _, item := range items[start:] {
+		parts = append(parts, item.Text)
+	}
+	last := items[len(items)-1]
+	if last.Complete != nil && *last.Complete {
+		complete = true
+		at, _ = time.Parse(time.RFC3339Nano, last.At)
+	}
+	return strings.Join(parts, "\n\n"), complete, at
 }
