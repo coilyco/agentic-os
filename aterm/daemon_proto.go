@@ -163,7 +163,9 @@ type frame struct {
 	New bool `json:"new,omitempty"`
 	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
 	// uploaded images, Duplicate says the send was already held. See references/compose.md.
-	SendID    string   `json:"send_id,omitempty"`
+	SendID string `json:"send_id,omitempty"`
+	// InputID is the client's id for one raw input frame, repeated by a resend. COI-5474
+	InputID   string   `json:"input_id,omitempty"`
 	Paths     []string `json:"paths,omitempty"`
 	Duplicate bool     `json:"duplicate,omitempty"`
 	// Wait is seconds a send holds its reply for the final state, 3 when absent.

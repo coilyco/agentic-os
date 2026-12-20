@@ -614,7 +614,9 @@ export interface HostConnection {
   /** Asks again for a seat's screen when its replay never drew. No new reference. */
   replay(sessionId: string): void;
   detach(sessionId: string): void;
-  input(sessionId: string, data: string): void;
+  /** `inputId` lets a host that lists `input_id` drop a resend it already typed. */
+  input(sessionId: string, data: string, inputId?: string): void;
+  readonly canInputId?: boolean;
   /** The host takes a composer send as one frame (`compose`). It answers `composed`. */
   readonly canCompose?: boolean;
   compose?(sessionId: string, body: string, paths: readonly string[], sendId: string): void;
