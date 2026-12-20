@@ -75,6 +75,7 @@ A director seat hears about a seat waiting on a person, so it does not sit unsee
 A card takes no input, since the Enter that submits a message would answer it. So mail behind one waits, and the daemon alerts the operator instead. It goes out as a notify does: attached clients, Web Push and the broker, titled for the seat, so a tap opens the card.
 
 * **Pressing mail.** A send marked `urgent`, or carrying a `deadline` (`--urgent`, `--deadline 16:31Z`, or the `send_message` fields, feature `send-alert`). It alerts for a seat of any role once the card has stood 15 seconds, and each newer pressing message alerts again.
+* **Interrupting send.** `treehouse send --interrupt <seat> <msg>` (feature `send-interrupt`, director only) types Esc into a busy seat, waits up to 8 seconds for it to leave busy, then queues the message as the next prompt. It refuses a seat on a prompt (Esc would answer it) or holding Kai's draft, and refuses `--new`, `--launch` and `name@host`. A seat still busy after Esc fails the send with nothing queued. Mail already queued on that seat still lands first.
 * **Ordinary mail.** Alerts only for a coordinator seat (`pinned_by_default`), whose card already pushed once, so the first summary waits 10 minutes.
 * **Repeats.** While mail still waits, again after 10 minutes, then 30, then hourly. Nothing queued means no repeat.
 * **The words.** `Deadline 16:31Z passed. 3 queued, 1 urgent, from Whale, Vera +1. Card up 2h5m.` It carries no message text, so no body reaches a lock screen.

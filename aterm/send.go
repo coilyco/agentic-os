@@ -400,6 +400,7 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
+			&cli.BoolFlag{Name: "interrupt", Usage: "stop a busy target's turn with Esc first, so the message is its next prompt. Director only, one live seat on this host"},
 			&cli.StringFlag{Name: "deadline", Usage: "when the message stops being useful (15m, 16:31Z, or a full time), which alerts like --urgent"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
@@ -425,7 +426,7 @@ func newSendCommand() *cli.Command {
 			}
 			state, err := sendMessage(args[0], body, sendOptions{Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
 				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat"),
-				Urgent: cmd.Bool("urgent"), Deadline: deadline})
+				Urgent: cmd.Bool("urgent"), Deadline: deadline, Interrupt: cmd.Bool("interrupt")})
 			if err != nil {
 				return err
 			}
@@ -451,8 +452,9 @@ type sendOptions struct {
 	// Seat is the harness a launch opens, empty for the role's own.
 	Seat string
 	// Urgent and Deadline alert the operator while the target waits at a card.
-	Urgent   bool
-	Deadline *time.Time
+	Urgent    bool
+	Deadline  *time.Time
+	Interrupt bool
 }
 
 // parseDeadline reads a deadline as a timer reads its due time, nil for none.
@@ -514,9 +516,13 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates urgent sends and would alert nobody. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if opts.Interrupt && !slices.Contains(c.features, sendInterruptFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --interrupt and would only queue. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
 		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat,
-		Urgent: opts.Urgent, Deadline: opts.Deadline})
+		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)
