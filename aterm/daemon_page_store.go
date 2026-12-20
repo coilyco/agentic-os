@@ -500,6 +500,27 @@ func (d *daemon) questionSubmitLocked(entry *artifactEntry, store *pageStore, ke
 	d.scheduleNoticeLocked(entry, store, append(keys, questionSubmittedKey)...)
 }
 
+// noticeSeat is the seat that hears a person's answer on a hosted page. The hosting seat
+// instance does while it lives. Once it has ended or reloaded, a live seat of the page's
+// role does, since the role reads the answers, and with none up the director does, who
+// reads every page's. Nil means nobody is up, and the answer waits in the store.
+func (d *daemon) noticeSeat(owner string, started time.Time, role string) *ptySession {
+	if seat := d.session(owner); seat != nil && seat.started.Equal(started) {
+		return seat
+	}
+	for _, want := range []string{role, directorRole} {
+		if want == "" {
+			continue
+		}
+		if name := d.liveSeatOf(want, nil); name != "" {
+			if seat := d.session(name); seat != nil {
+				return seat
+			}
+		}
+	}
+	return nil
+}
+
 // scheduleNoticeLocked groups a person's writes to one page into one inbox line for
 // its seat, keys only and never values. Caller holds apps.mu.
 func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, keys ...string) {
@@ -527,12 +548,10 @@ func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, ke
 			return
 		}
 		keys := slices.Sorted(maps.Keys(notice.keys))
-		title, owner, started, rev := current.Title, current.Owner, current.Started, store.Rev
+		title, owner, started, role, rev := current.Title, current.Owner, current.Started, current.Role, store.Rev
 		d.apps.mu.Unlock()
-		d.mu.Lock()
-		seat := d.sessions[owner]
-		d.mu.Unlock()
-		if seat == nil || !seat.started.Equal(started) {
+		seat := d.noticeSeat(owner, started, role)
+		if seat == nil {
 			return
 		}
 		text := fmt.Sprintf("page %s %q: %s changed, rev %d", id, title, strings.Join(keys, ", "), rev)
