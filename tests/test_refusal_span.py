@@ -243,7 +243,8 @@ def test_an_aws_shim_refusal_reaches_the_collector(collector, shims, tmp_path) -
     assert attrs(collector.wait())["guard.rule"] == "ssm-delete-parameter"
 
 
-def test_the_go_seat_guard_sends_the_same_span(collector, seatguard_binary, tmp_path) -> None:
+@pytest.mark.parametrize("variable", ["OTEL_EXPORTER_OTLP_ENDPOINT", "UMBRA_OTEL_ENDPOINT"])
+def test_the_go_seat_guard_sends_the_same_span(collector, seatguard_binary, tmp_path, variable) -> None:
     config = tmp_path / ".config" / "agentic-os" / "kube-guard.txt"
     config.parent.mkdir(parents=True)
     config.write_text("role keeper\ncontext boss-context\n")
@@ -253,6 +254,9 @@ def test_the_go_seat_guard_sends_the_same_span(collector, seatguard_binary, tmp_
     (fake / "kubectl").write_text("#!/bin/sh\necho RAN\n")
     (fake / "kubectl").chmod(0o755)
     env = {**telemetry_env(collector.url), "HOME": str(tmp_path), "PATH": str(fake)}
+    env[variable] = env.pop("OTEL_EXPORTER_OTLP_ENDPOINT")
+    if variable == "UMBRA_OTEL_ENDPOINT":
+        env["OTEL_TRACES_EXPORTER"] = "none"  # as a claude seat's launcher sets it
     run = subprocess.run(
         [str(tmp_path / "kubectl"), "-v=1", "get", "--context", "boss-context"],
         env=env, capture_output=True, text=True,

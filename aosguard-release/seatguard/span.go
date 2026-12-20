@@ -40,13 +40,23 @@ func classify(layer, reason string) string {
 
 func spanEndpoint() string {
 	env := func(name string) string { return strings.TrimSpace(os.Getenv(name)) }
-	if strings.EqualFold(env("OTEL_SDK_DISABLED"), "true") || strings.EqualFold(env("OTEL_TRACES_EXPORTER"), "none") {
+	if strings.EqualFold(env("OTEL_SDK_DISABLED"), "true") {
+		return ""
+	}
+	// umbra's name for the endpoint, which survives a launcher clearing the OTEL_ ones.
+	fallback := env("UMBRA_OTEL_ENDPOINT")
+	// A launcher sets exporter=none for its own telemetry, not for this one.
+	if fallback == "" && strings.EqualFold(env("OTEL_TRACES_EXPORTER"), "none") {
 		return ""
 	}
 	if direct := env("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"); direct != "" {
 		return direct
 	}
-	if base := env("OTEL_EXPORTER_OTLP_ENDPOINT"); base != "" {
+	base := env("OTEL_EXPORTER_OTLP_ENDPOINT")
+	if base == "" {
+		base = fallback
+	}
+	if base != "" {
 		return strings.TrimRight(base, "/") + "/v1/traces"
 	}
 	return ""
