@@ -80,8 +80,6 @@ def _run(
     remote_url: str = REMOTE_URL,
     with_gh: bool = True,
     ahead_by: int | None = 2,
-    local_ahead: int | None = None,
-    tracked: bool = False,
 ):
     """Run the guard against a `gh` stub serving fixed PR listings.
 
@@ -112,9 +110,6 @@ def _run(
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
-    pushed = {}
-    if local_ahead is not None:
-        pushed = _checkout_with_branch(repo, local_ahead, tracked)
 
     return subprocess.run(
         ["bash", str(GUARD)],
@@ -128,37 +123,8 @@ def _run(
             "PRE_COMMIT_REMOTE_NAME": "origin",
             "PRE_COMMIT_REMOTE_URL": remote_url,
             "PRE_COMMIT_REMOTE_BRANCH": f"refs/heads/{branch}",
-        }
-        | pushed,
+        },
     )
-
-
-def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
-        cwd=repo,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-
-
-def _checkout_with_branch(repo: Path, ahead: int, tracked: bool) -> dict[str, str]:
-    """`main` with one commit, mirrored as origin/main, and BRANCH `ahead` commits beyond it.
-
-    Returns the env pre-commit exports for a push of BRANCH. `tracked` also records
-    origin/BRANCH, which is what a branch this clone already pushed looks like.
-    """
-    _git(repo, "commit", "-q", "--allow-empty", "-m", "base")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    _git(repo, "switch", "-q", "-c", BRANCH)
-    for n in range(ahead):
-        _git(repo, "commit", "-q", "--allow-empty", "-m", f"work {n}")
-    tip = _git(repo, "rev-parse", "HEAD")
-    if tracked:
-        _git(repo, "update-ref", f"refs/remotes/origin/{BRANCH}", tip)
-    return {"PRE_COMMIT_LOCAL_BRANCH": f"refs/heads/{BRANCH}", "PRE_COMMIT_TO_REF": tip}
 
 
 def _pr(number: int, *, merged: bool, state: str) -> dict:
@@ -367,42 +333,12 @@ def test_the_pr_half_is_untouched_on_a_merge_remote_main_repo(tmp_path: Path) ->
 # the push that follows must not strand it.
 
 
-def test_the_first_push_of_a_branch_with_no_commits_is_refused(tmp_path: Path) -> None:
-    got = _run(tmp_path, open_prs=[], closed_prs=[], published=False, local_ahead=0)
-
-    assert got.returncode == 1
-    assert "no commits beyond 'main'" in got.stderr
-    assert "Commit first" in got.stderr
 
 
-def test_the_first_push_of_a_branch_with_a_commit_is_allowed(tmp_path: Path) -> None:
-    got = _run(tmp_path, open_prs=[], closed_prs=[], published=False, local_ahead=1)
-
-    assert got.returncode == 0, got.stderr
 
 
-def test_an_empty_branch_this_clone_already_pushed_is_not_refused_as_new(tmp_path: Path) -> None:
-    # The remote-tracking ref says it is published, so the empty-push rule steps
-    # aside and the published-branch rules decide.
-    got = _run(
-        tmp_path, open_prs=[], closed_prs=[], local_ahead=0, tracked=True, ahead_by=0
-    )
-
-    assert got.returncode == 0, got.stderr
 
 
-def test_the_empty_branch_rule_needs_no_gh_and_no_github(tmp_path: Path) -> None:
-    got = _run(
-        tmp_path,
-        open_prs=[],
-        closed_prs=[],
-        local_ahead=0,
-        with_gh=False,
-        remote_url="https://git.example.invalid/o/r.git",
-    )
-
-    assert got.returncode == 1
-    assert "no commits beyond 'main'" in got.stderr
 
 
 def test_a_published_empty_branch_with_no_pr_may_be_pushed_to(tmp_path: Path) -> None:

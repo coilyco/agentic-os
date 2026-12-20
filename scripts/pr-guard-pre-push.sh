@@ -13,11 +13,12 @@
 #      allowing further pushes to it. GitHub remotes only, through `gh`; it
 #      degrades to a notice when `gh` is missing or unauthenticated so that
 #      never blocks a push.
-#   3. Refuse the first push of a branch that carries no commits beyond the
-#      default branch, and allow a push to an already-published branch whose tip
-#      is no commits ahead of it. A commit whose hook failed leaves exactly this
-#      branch, and GitHub cannot open a PR on it ("No commits between"), so rule 2
-#      would otherwise refuse the only push that can ever fix it (COI-5384).
+#   3. Allow a push to an already-published branch whose tip is no commits ahead
+#      of the default branch. A commit whose hook failed leaves exactly this branch,
+#      and GitHub cannot open a PR on it ("No commits between"), so rule 2 would
+#      otherwise refuse the only push that can ever fix it (COI-5384). Refusing the
+#      first push of such a branch cannot live here: pre-commit runs no pre-push hook
+#      when every pushed commit is already on the remote, which an empty branch is.
 #   4. Name the merged PR when one exists, because "no open PR" and "its PR
 #      already merged" want opposite next moves: open one, versus branch again
 #      from main. Asking the forge is the only way to see a squash or rebase
@@ -97,25 +98,6 @@ if [ "$branch" = "$default_branch" ]; then
        No lane exempts a repo from this: 'merge-remote-main' was the one that
        did and it is retired. This repo declares ${lane:-no lane}.
        Deliberate override: git push --no-verify"
-fi
-
-# Commits the pushed tip carries beyond the default branch's remote-tracking ref.
-# Prints nothing when either end cannot be resolved, which callers read as unknown.
-commits_ahead() {
-  local tip="${PRE_COMMIT_TO_REF:-}"
-  [ -n "$tip" ] || tip="$(git rev-parse --verify --quiet "${PRE_COMMIT_LOCAL_BRANCH:-}^{commit}" 2>/dev/null)"
-  [ -n "$tip" ] || return 0
-  git rev-list --count "refs/remotes/$remote_name/$default_branch..$tip" 2>/dev/null
-}
-
-# Local data only, so it needs no gh. A branch another clone published is rejected by
-# git as a non-fast-forward anyway, so a wrong "unpublished" costs one step.
-if ! git show-ref --verify --quiet "refs/remotes/$remote_name/$branch" &&
-  [ "$(commits_ahead)" = 0 ]; then
-  die "'$branch' has no commits beyond '$default_branch'. Pushing it would publish
-       an empty branch that GitHub cannot open a PR on, and that this guard then
-       refuses to update. A commit whose hook failed leaves exactly this.
-       Commit first, then push again."
 fi
 
 case "$remote_url" in
