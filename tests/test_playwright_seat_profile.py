@@ -156,3 +156,12 @@ def test_an_idle_browser_is_closed_and_the_harness_sees_only_its_own_answers(tmp
     out, _ = seat.communicate(json.dumps(call(2, "browser_snapshot")) + "\n", timeout=30)
 
     assert [json.loads(line)["id"] for line in out.splitlines()] == [2]
+
+
+def test_a_mac_profile_path_moves_to_the_data_home_on_linux(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    named = "/Users/someone/Library/Application Support/app/role"
+
+    assert WRAPPER.host_profile(named, "linux") == str(tmp_path / "app" / "role")
+    assert WRAPPER.host_profile(named, "darwin") == named
+    assert WRAPPER.host_profile("/srv/profiles/role", "linux") == "/srv/profiles/role"

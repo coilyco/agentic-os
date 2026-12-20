@@ -54,6 +54,15 @@ def config_profile(command: list[str]) -> str:
     return ""
 
 
+def host_profile(named: str, platform: str = sys.platform) -> str:
+    """Where this host keeps a profile the config names by its macOS path."""
+    _, found, rest = named.partition("/Library/Application Support/")
+    if not (found and named.startswith("/Users/") and platform.startswith("linux")):
+        return named
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(data, rest)
+
+
 def claim_slot(profile: str) -> tuple[str, object]:
     """The first free profile directory of the role, and the open lock that holds it.
 
@@ -205,21 +214,21 @@ def main() -> int:
     command = [shutil.which(command[0]) or command[0], *command[1:]]
 
     # A browser reached over CDP belongs to someone else, so it is left alone.
-    profile = config_profile(command)
+    named = config_profile(command)
     shared = os.environ.get(CDP_ENV) or any(a.startswith("--cdp-endpoint") for a in command)
-    if fcntl is None or shared or not profile:
+    if fcntl is None or shared or not named:
         return subprocess.call(command)
 
+    profile = directory = host_profile(named)
     held = None
     if args.slots:
         try:
             directory, held = claim_slot(profile)
         except OSError as error:
             print(f"playwright_seat_profile: no slot, using the role's profile: {error}", file=sys.stderr)
-        else:
-            if directory != profile:
-                command = [*command, "--user-data-dir", directory]
-                print(f"playwright_seat_profile: profile {directory}", file=sys.stderr, flush=True)
+    if directory != named:
+        command = [*command, "--user-data-dir", directory]
+        print(f"playwright_seat_profile: profile {directory}", file=sys.stderr, flush=True)
     return relay(command, args.idle_minutes * 60, held)
 
 
