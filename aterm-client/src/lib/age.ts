@@ -30,10 +30,25 @@ export function stateWithAge(state: string, since: number | undefined, now: numb
 /** The daemon's `startGrace`: past it a director hears the seat has no input box. */
 const START_STALL_S = 180;
 
+/** The daemon's `heldGrace`: a screen it has named holds a seat this soon. */
+const HELD_STALL_S = 45;
+
 /** What a stalled seat reads as, so the sidebar and the overview say the same words. */
 export const START_STALLED_TEXT = "waiting at its start screen";
 
-/** Starting past the grace means a screen holds it, such as the update prompt. */
-export function stalledAtStart(seat: { state: string; starting?: boolean | undefined; stateSince?: number | undefined }, now: number): boolean {
-  return !!seat.starting && seat.state !== "failed" && seat.stateSince !== undefined && now - seat.stateSince >= START_STALL_S * 1000;
+/** What a seat the daemon found at the launcher's update prompt reads as (COI-5463). */
+export const UPDATE_PROMPT_TEXT = "waiting at the update prompt";
+
+type StartSeat = { state: string; tui?: string | undefined; starting?: boolean | undefined; stateSince?: number | undefined };
+
+/** Starting past the grace means a screen holds it. The update prompt, which the daemon
+ * names, counts at its own shorter grace. */
+export function stalledAtStart(seat: StartSeat, now: number): boolean {
+  const grace = seat.tui === "update_prompt" ? HELD_STALL_S : START_STALL_S;
+  return !!seat.starting && seat.state !== "failed" && seat.stateSince !== undefined && now - seat.stateSince >= grace * 1000;
+}
+
+/** The words for a stalled start, naming the screen when the daemon did. */
+export function stalledText(seat: StartSeat): string {
+  return seat.tui === "update_prompt" ? UPDATE_PROMPT_TEXT : START_STALLED_TEXT;
 }

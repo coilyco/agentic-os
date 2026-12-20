@@ -25,7 +25,9 @@ const (
 	screenMCP        = "mcp_menu"
 	screenResume     = "resume_picker"
 	screenLogin      = "login"
-	screenUnknown    = "unknown"
+	// screenUpdate is the launcher's own update y/N prompt, which no harness draws.
+	screenUpdate  = "update_prompt"
+	screenUnknown = "unknown"
 )
 
 // busyWindow is how recent output counts as work. A harness repaints its
@@ -78,6 +80,17 @@ var heldScreens = map[string][]screenSignature{
 		signature(screenPermission, `(?i)permission required`),
 		signature(screenPermission, `(?i)allow once`),
 	},
+}
+
+// launcherScreens are the launcher's own prompts, tried for every seat (COI-5463). The
+// mark ends the screen, so an answered prompt is history. aos-cli/native_update_gate.go
+var launcherScreens = []screenSignature{
+	signature(screenUpdate, `apply the update and close this launch\? \[y/N\]\s*\z`),
+}
+
+// heldSignatures are the screens that can hold seat for a person, launcher's first.
+func heldSignatures(seat string) []screenSignature {
+	return append(slices.Clone(launcherScreens), heldScreens[seat]...)
 }
 
 // busyScreens are the texts a harness shows only while a turn runs, for the
@@ -145,7 +158,7 @@ func heldScreen(seat, text string) string {
 	if seat == "claude" && liveInputBox(text) {
 		return ""
 	}
-	for _, sig := range heldScreens[seat] {
+	for _, sig := range heldSignatures(seat) {
 		matched := true
 		for _, mark := range sig.marks {
 			if !mark.MatchString(text) {
@@ -243,7 +256,7 @@ func promptLines(seat string, lines []string) []string {
 		return nil
 	}
 	for index, line := range lines {
-		for _, sig := range heldScreens[seat] {
+		for _, sig := range heldSignatures(seat) {
 			for _, mark := range sig.marks {
 				if mark.MatchString(line) {
 					return lines[max(index-promptBefore, 0):min(index+promptAfter, len(lines))]
