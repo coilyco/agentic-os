@@ -17,6 +17,7 @@ CONTRACT_PATH = Path(__file__).resolve().parent / "workflow_contract.json"
 @dataclass(frozen=True)
 class Contract:
     hosted: tuple[str, ...]
+    hosted_public_only: tuple[str, ...]
     forgejo_to_github: dict[str, str]
     needs_redesign: dict[str, str]
     forbidden_hosts: tuple[str, ...]
@@ -32,6 +33,7 @@ def load_contract(path: Path | None = None) -> Contract:
     data = json.loads((path or CONTRACT_PATH).read_text(encoding="utf-8"))
     return Contract(
         hosted=tuple(data["hosted"]),
+        hosted_public_only=tuple(data["hosted_public_only"]),
         forgejo_to_github=dict(data["forgejo_to_github"]),
         needs_redesign=dict(data["needs_redesign"]),
         forbidden_hosts=tuple(data["forbidden_hosts"]),
