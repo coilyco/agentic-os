@@ -38,6 +38,8 @@ This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, doc
 
 Keep every artifact public-safe: messages, chat, code, commits, PRs, public text. No private identity labels in public-facing content, no opaque ids, tokens, or host/network identifiers in tracked files. trufflehog runs at commit time as the secret-scan backstop, but the discipline is upstream of the hook.
 
+Leak tolerance says what it would cost if a repository's contents escaped, never what belongs in them. Another person's identity (name, handle, their messages) does not go into a tracked file, tracker record, commit message, or agent-to-agent message just because that surface is private. A message is the strictest of these, since it cannot be edited or scrubbed afterwards. Reference the store that already holds it.
+
 ## Cross-repo contracts
 
 ### Authoring vs rollout
