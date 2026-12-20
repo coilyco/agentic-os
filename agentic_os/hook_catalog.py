@@ -58,7 +58,12 @@ DEFAULT_HOOK_IDS = [
 
 # Per-repo opt-outs, keyed `<owner>/<repo>` since a basename is not unique
 # (agentic-os#7635). eco-* skips are prefix-keyed below.
-PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {}
+PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {
+    # Both monorepos keep the docs shape of the repos they absorbed, so the two docs
+    # hooks wait on a layout migration (COI-5480).
+    "coilyco/eco-app": {"documentation-placement", "documentation-size"},
+    "coilyco/eco-ops": {"documentation-placement", "documentation-size"},
+}
 # typos is absent by design: managed_block() emits it unconditionally, so an
 # entry here never fires (#1155). Vendored trees go in the repo's _typos.toml.
 ECO_HOOK_SKIPS = {"code-comments"}
