@@ -1,9 +1,9 @@
-// Sentry for crashes only (teable:coilyco/deploy#8347): uncaught errors and
-// unhandled rejections, fully annotated, with user-data keys and url hosts scrubbed.
+// Sentry for uncaught errors, unhandled rejections and page-load traces, with
+// user-data keys and url hosts scrubbed from both.
 import * as Sentry from "@sentry/svelte";
-import type { Breadcrumb, ErrorEvent } from "@sentry/svelte";
+import type { Breadcrumb, ErrorEvent, Event } from "@sentry/svelte";
 
-const EVENTS_PER_MINUTE = 20;
+const TRACES_SAMPLE_RATE = 1.0;
 const SCRUBBED = "[Filtered]";
 
 // Names that hold terminal traffic, peer messages, or credentials.
@@ -24,15 +24,6 @@ export const USER_DATA_KEYS = new Set([
   "authorization",
   "cookie",
 ]);
-
-const sent: number[] = [];
-
-export function withinBudget(now: number): boolean {
-  while ((sent[0] ?? Infinity) < now - 60_000) sent.shift();
-  if (sent.length >= EVENTS_PER_MINUTE) return false;
-  sent.push(now);
-  return true;
-}
 
 export function scrub(value: unknown, depth = 0): unknown {
   if (depth > 8 || value === null || typeof value !== "object") return value;
@@ -72,21 +63,65 @@ export function beforeBreadcrumb(input: Breadcrumb): Breadcrumb {
 }
 
 // Only the parts that can carry user data are scrubbed, so the exception stays readable.
-export function beforeSend(event: ErrorEvent): ErrorEvent | null {
-  if (!withinBudget(Date.now())) return null;
-  if (event.request) event.request = scrub(event.request) as ErrorEvent["request"];
-  if (event.extra) event.extra = scrub(event.extra) as ErrorEvent["extra"];
-  if (event.contexts) event.contexts = scrub(event.contexts) as ErrorEvent["contexts"];
+function scrubEvent<T extends Event>(event: T): T {
+  if (event.request) event.request = scrub(event.request) as Event["request"];
+  if (event.extra) event.extra = scrub(event.extra) as Event["extra"];
+  if (event.contexts) event.contexts = scrub(event.contexts) as Event["contexts"];
   if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.map(beforeBreadcrumb);
   return scrubUrls(event);
+}
+
+export function beforeSend(event: ErrorEvent): ErrorEvent {
+  return scrubEvent(event);
+}
+
+// Span attributes that hold a bare host or a query, which no url pattern catches.
+const SPAN_DROP = /^(server\.|net\.|url\.domain$|http\.host$)|(^|\.)(query|fragment)$/;
+
+function withoutQuery(text: string): string {
+  return /^([A-Z]+ )?([a-z][a-z0-9+.-]*:\/\/|\/)/i.test(text) ? text.split("?")[0]! : text;
+}
+
+function scrubAttributes<T extends object>(data: T): T {
+  const kept = Object.entries(data)
+    .filter(([key]) => !SPAN_DROP.test(key))
+    .map(([key, item]) => [key, typeof item === "string" ? withoutQuery(item) : item]);
+  return scrub(Object.fromEntries(kept)) as T;
+}
+
+export function beforeSendTransaction<T extends Event>(event: T): T {
+  for (const span of event.spans ?? []) {
+    span.data = scrubAttributes(span.data);
+    if (span.description) span.description = withoutQuery(span.description);
+  }
+  // Taken before scrubEvent, where "data" is itself a user-data key.
+  const data = event.contexts?.trace?.data;
+  // A timing trace needs neither, and both repeat urls with their queries.
+  delete event.breadcrumbs;
+  delete event.request?.headers?.["Referer"];
+  if (event.request?.url) event.request.url = withoutQuery(event.request.url);
+  const out = scrubEvent(event);
+  if (data && out.contexts?.trace) out.contexts.trace.data = scrubUrls(scrubAttributes(data));
+  return out;
 }
 
 export function initCrashReporting(dsn: string | undefined): boolean {
   if (!dsn) return false;
   try {
     // Default integrations stay on for annotation. None of them turns a handled
-    // error or a console line into an event, and no tracing or replay is added.
-    Sentry.init({ dsn, sendDefaultPii: false, tracesSampleRate: 0, beforeSend, beforeBreadcrumb });
+    // error or a console line into an event, and no replay is added.
+    Sentry.init({
+      dsn,
+      sendDefaultPii: false,
+      // Interaction spans go out on their own and name the element's labels.
+      integrations: [Sentry.browserTracingIntegration({ enableInp: false })],
+      tracesSampleRate: TRACES_SAMPLE_RATE,
+      // No sentry-trace headers: no daemon reads them.
+      tracePropagationTargets: [],
+      beforeSend,
+      beforeSendTransaction,
+      beforeBreadcrumb,
+    });
     return true;
   } catch (error) {
     // The name only: a DSN parse error can carry the DSN.
