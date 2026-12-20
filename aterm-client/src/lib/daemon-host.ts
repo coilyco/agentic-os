@@ -1,7 +1,7 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
 import { widgetsReadUrl } from "./home-widgets";
-import { COMPOSE_FEATURE, newSendId } from "./compose";
+import { COMPOSE_FEATURE, INPUT_ID_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
@@ -1457,14 +1457,14 @@ export class DaemonHost implements HostConnection {
     this.request({ type: "detach", session: sessionId });
   }
 
-  input(sessionId: string, data: string): void {
+  input(sessionId: string, data: string, inputId?: string): void {
     this.lastPoke.set(sessionId, Date.now());
     // A closed socket drops what is sent. Say so rather than lose it unseen.
     if (!this.open && this.answered) {
       this.emit({ type: "input_refused", text: NOT_SENT_CLOSED });
       return;
     }
-    this.inputIds.set(this.request({ type: "input", session: sessionId, data: encode(data) }), sessionId);
+    this.inputIds.set(this.request({ type: "input", session: sessionId, data: encode(data), ...(inputId && this.canInputId ? { input_id: inputId } : {}) }), sessionId);
     if (this.inputIds.size > INPUT_IDS_KEPT) this.inputIds.delete(this.inputIds.keys().next().value as string);
     this.unconfirmed.set(this.nextId, { session: sessionId, at: Date.now() });
     clearTimeout(this.confirmTimer);
@@ -1472,6 +1472,10 @@ export class DaemonHost implements HostConnection {
       if (this.open) this.confirmAskedAt ??= Date.now();
       this.probe();
     }, CONFIRM_AFTER_MS);
+  }
+
+  get canInputId(): boolean {
+    return this.features.has(INPUT_ID_FEATURE);
   }
 
   get canCompose(): boolean {

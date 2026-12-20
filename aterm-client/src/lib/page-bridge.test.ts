@@ -95,17 +95,101 @@ describe("PageBridge", () => {
     await send(rpc(2, "store.list"));
     await send(rpc(3, "store.get", { key: "a" }));
     expect(calls).toEqual([["read", "pg_mine", undefined], ["read", "pg_mine", 3], ["read", "pg_mine", 5]]);
-    expect((posted[1]!.result as { key: string }[]).map((item) => item.key)).toEqual(["a", "c", "d"]);
+    expect(posted[1]!.result).toEqual({ a: 1, c: 3, d: 4 });
     expect(posted[2]).toEqual({ jsonrpc: "2.0", id: 3, result: null });
   });
 
-  it("pushes a change to the page, and a later read starts after it", async () => {
-    const { bridge, posted, calls, send } = setup([{ rev: 4, entries: [], full: false }]);
+  it("pushes a change to the page without counting it as read, so the next read is still full", async () => {
+    const { bridge, posted, calls, send } = setup([{ rev: 4, entries: [entry("pick", "b", 4)], full: true }]);
     bridge.changed(4, [entry("pick", "b", 4)]);
     expect(posted[0]).toEqual({ jsonrpc: "2.0", method: "store.changed", params: { rev: 4, entries: [{ key: "pick", value: "b", by: "person", updated_at: "2026-11-28T17:00:00Z" }] } });
     await send(rpc(1, "store.get", { key: "pick" }));
-    expect(calls).toEqual([["read", "pg_mine", 4]]);
+    expect(calls).toEqual([["read", "pg_mine", undefined]]);
     expect(posted[1]).toEqual({ jsonrpc: "2.0", id: 1, result: "b" });
+  });
+});
+
+interface Store {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown): Promise<{ rev: number }>;
+  list(): Promise<Record<string, unknown>>;
+}
+
+// The page's own script and the real bridge, over a store that reads and writes as
+// daemon_page_store.go does, pushing each change before it answers the write.
+function hostedPage() {
+  const kept = new Map<string, PageStoreEntry>();
+  let rev = 0;
+  let pushing = true;
+  const heard: ((event: MessageEvent) => void)[] = [];
+  const parent = { postMessage: (data: unknown) => bridge.handle({ source: frame, data: structuredClone(data) } as MessageEvent) };
+  const frame = {
+    postMessage: (data: unknown) => {
+      const copy = structuredClone(data);
+      queueMicrotask(() => heard.forEach((listener) => listener({ source: parent, data: copy } as unknown as MessageEvent)));
+    },
+  } as unknown as Window;
+
+  const write = (key: string, value: unknown) => {
+    const saved = entry(key, value, ++rev);
+    kept.set(key, saved);
+    if (pushing) bridge.changed(rev, [saved]);
+    return { rev };
+  };
+  const handle = {
+    read: async (since?: number) => ({
+      rev,
+      full: since === undefined,
+      entries: [...kept.values()].filter((held) => (since === undefined ? held.value !== null : held.rev > since)),
+    }),
+    write: async (key: string, value: unknown) => write(key, value),
+  };
+  const build = () => new PageBridge(() => frame, () => handle);
+  let bridge = build();
+
+  const script = [...bridgedDocument("<html></html>", { id: "pg_mine", title: "T" }).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((code) => code.includes('"treehouse"'))!;
+  const view = {} as { treehouse: { store: Store } };
+  const listen = (type: string, listener: (event: MessageEvent) => void) => void (type === "message" && heard.push(listener));
+  new Function("window", "parent", "addEventListener", "document", script)(view, parent, listen, { addEventListener: () => {} });
+
+  return {
+    store: view.treehouse.store,
+    rebuild: () => void (bridge = build()),
+    /** A seat's write. With `lost`, no push reaches this device. */
+    seatWrites: (key: string, value: unknown, { lost = false } = {}) => {
+      pushing = !lost;
+      write(key, value);
+      pushing = true;
+    },
+  };
+}
+
+describe("window.treehouse.store on a hosted page", () => {
+  it("lists {key: value}, leaving out what was deleted", async () => {
+    const { store } = hostedPage();
+    await store.set("tick.a", true);
+    await store.set("note", { text: "hi" });
+    await store.set("tick.a", null);
+    expect(await store.list()).toEqual({ note: { text: "hi" } });
+  });
+
+  it("lists every key after the bridge is rebuilt between writes", async () => {
+    const { store, rebuild } = hostedPage();
+    await store.set("tick.a", true);
+    await store.set("tick.b", true);
+    rebuild();
+    await store.set("tick.c", true);
+    expect(await store.list()).toEqual({ "tick.a": true, "tick.b": true, "tick.c": true });
+    expect(await store.get("tick.a")).toBe(true);
+  });
+
+  it("catches up on a missed push even after a later one arrives", async () => {
+    const { store, seatWrites } = hostedPage();
+    await store.set("tick.a", true);
+    await store.list();
+    seatWrites("missed", 1, { lost: true });
+    seatWrites("later", 2);
+    expect(await store.list()).toEqual({ "tick.a": true, missed: 1, later: 2 });
   });
 });
 

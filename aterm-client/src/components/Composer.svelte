@@ -69,7 +69,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     /** The seat's `state` is working, the value the sidebar's spinner reads. The field stays open to typing. */
     busy?: boolean;
     /** Where a send shows in the transcript before the harness writes it (COI-3690). */
-    pending?: { note(session: string, text: string, images: number, paths: string[], sendId?: string): number; cancel(id: number): void };
+    pending?: { note(session: string, text: string, images: number, paths: string[], sendId?: string, inputBase?: string): number; cancel(id: number): void };
     /** Keys this device's send history with the seat's, as drafts are (COI-3691). */
     hostId?: string;
   } = $props();
@@ -492,20 +492,24 @@ import { flushHeld, later } from "../lib/send-outbox";
     }
     // Before the first byte leaves, so it shows in the transcript on the next frame.
     // A host with `compose` types it itself, so one frame is the whole send.
-    const sendId = connection.canCompose && connection.compose ? (reuseSendId(cacheKey(hostId, target.id), said, paths) ?? newSendId()) : undefined;
-    lastPending = said || paths.length > 0 ? pending?.note(target.id, said, paths.length, paths, sendId) : undefined;
+    const canCompose = connection.canCompose && connection.compose;
+    const sendId = canCompose ? (reuseSendId(cacheKey(hostId, target.id), said, paths) ?? newSendId()) : undefined;
+    // A host with `input_id` and no `compose` drops a resend of the same raw frames. The id is kept like a send id.
+    const inputBase = !canCompose && connection.canInputId ? (reuseSendId(cacheKey(hostId, target.id), said, paths) ?? newSendId()) : undefined;
+    lastPending = said || paths.length > 0 ? pending?.note(target.id, said, paths.length, paths, sendId, inputBase) : undefined;
     const outboxKey = cacheKey(hostId, target.id);
-    if (sendId) connection.compose?.(target.id, said, paths, sendId);
+    if (sendId && canCompose) connection.compose?.(target.id, said, paths, sendId);
     else {
       deliver(
         {
-          input: (id, data) => connection.input(id, data),
+          input: (id, data, inputId) => connection.input(id, data, inputId),
           later: (run, ms, final) => later(outboxKey, run, ms, () => connection.canType !== false, final),
         },
         target,
         said,
         paths,
         () => !dialogOpen,
+        inputBase,
       );
     }
     lastSent = { body: said, at: Date.now() };
