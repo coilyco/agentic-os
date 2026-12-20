@@ -31,10 +31,16 @@
   // Where the app rests: every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
   const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
-  // Shared with keyboard paging, so the two orders never drift.
   // A phone has no sidebar list beside this, so other machines' seats are listed here.
   const others = $derived(withoutHidden(otherSeats(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId), app.hiddenRoles).groups);
-  const view = $derived(seatsOverview());
+  // Times count up on their own, so the rows are redrawn every ten seconds.
+  let now = $state(Date.now());
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  // Shared with keyboard paging, so the two orders never drift.
+  const view = $derived(seatsOverview(now));
   const needs = $derived(view.needs);
   const split = $derived(view.split);
   // A pinned row still says what its seat wants of Kai.
@@ -76,13 +82,6 @@
   // Counted where they are listed, which is under the overview on a narrow screen.
   const total = $derived(running + (narrow || multi ? beside.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0) : 0));
 
-  // Times count up on their own, so the rows are redrawn every ten seconds.
-  let now = $state(Date.now());
-  $effect(() => {
-    const timer = setInterval(() => (now = Date.now()), 10_000);
-    return () => clearInterval(timer);
-  });
-
   function since(session: Session): string {
     const from = session.stateSince ?? session.quietSince;
     return from === undefined ? "" : ageText(Math.max(0, (now - from) / 1000));
@@ -91,9 +90,11 @@
   /** What Kai can do, else how long the seat has been so. Read aloud and in the tooltip. */
   function status(session: Session, key: StateKey): string {
     if (session.state === "failed") return "launch failed";
-    if (key === "needs") return askLineFor(session.id) ? "Answer" : "Open";
+    if (key === "needs" && askLineFor(session.id)) return "Answer";
+    if (stalledAtStart(session, now)) return `${START_STALLED_TEXT} ${since(session)}`.trim();
+    if (key === "needs") return "Open";
     if (session.limit) return limitText(session.limit, now);
-    if (key === "working") return stalledAtStart(session, now) ? `${START_STALLED_TEXT} ${since(session)}`.trim() : since(session);
+    if (key === "working") return since(session);
     const age = since(session);
     if (app.unseen[session.id]) return age ? `your turn ${age}` : "your turn";
     return age ? `idle ${age}` : "idle";
@@ -107,7 +108,7 @@
       blocked: key !== "needs" && session.limit ? limitText(session.limit, now) : undefined,
       said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
       lastReply: session.lastReply,
-      state: asking ?? (key === "working" && !stalledAtStart(session, now) ? `working ${since(session)}`.trim() : status(session, key)),
+      state: asking ?? (key === "working" ? `working ${since(session)}`.trim() : status(session, key)),
     });
   }
 
