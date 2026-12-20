@@ -144,6 +144,7 @@ func (d *daemon) watchBlocked(done <-chan struct{}, every time.Duration) {
 			for _, s := range seats {
 				d.reportBlocked(s, now)
 				d.alertQueued(s, now)
+				d.answerLimit(s, now)
 			}
 		}
 	}
