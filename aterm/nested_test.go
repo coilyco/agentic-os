@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -339,5 +341,28 @@ func TestRunSelfRefusesWhenAnOverrideWouldBeDropped(t *testing.T) {
 	err := runSelf([]string{"--headless", "eng-platform"})
 	if err == nil || exitCodeFor(err) != exitNested || !strings.Contains(err.Error(), daemonSocketEnv) {
 		t.Fatalf("runSelf should refuse naming %s with exit %d, got %v", daemonSocketEnv, exitNested, err)
+	}
+}
+
+func TestDroppedStandInsNamesOnlyHarnessBinariesUnderTheShadow(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	write := func(dir, name string, mode os.FileMode) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	standIn := write(root, "claude", 0o755)
+	write(root, "git", 0o755)
+	write(root, "codex", 0o644)
+	write(outside, "claude", 0o755)
+	launch := canonicalLaunch{Session: "s", Root: root, Home: "/home/x", Projects: "/home/x/projects"}
+	path := strings.Join([]string{root, outside}, string(os.PathListSeparator))
+	if got := droppedStandIns(path, launch); !slices.Equal(got, []string{standIn}) {
+		t.Fatalf("droppedStandIns = %v, want %v", got, []string{standIn})
+	}
+	if got := droppedStandIns(path, canonicalLaunch{}); got != nil {
+		t.Fatalf("outside a shadow nothing is dropped, got %v", got)
 	}
 }

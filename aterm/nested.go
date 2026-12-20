@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -99,6 +100,27 @@ func refuseDroppedOverrides(environ []string) error {
 			"or drive it with a spawn frame (docs/aterm.md)",
 		readCanonicalLaunch().Session, strings.Join(dropped, ", "), pluralVerb(len(dropped)),
 	))
+}
+
+// droppedStandIns names each harness binary on a PATH entry a nested launch drops,
+// so a stand-in is not swapped for the real harness without a word. COI-5488
+func droppedStandIns(path string, launch canonicalLaunch) []string {
+	if !launch.inShadow() || !launch.complete() {
+		return nil
+	}
+	var found []string
+	for _, entry := range filepath.SplitList(path) {
+		if !underRoot(entry, launch.Root) {
+			continue
+		}
+		for _, harness := range nativeHarnesses {
+			candidate := filepath.Join(entry, harness)
+			if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+				found = append(found, candidate)
+			}
+		}
+	}
+	return found
 }
 
 func pluralVerb(count int) string {
