@@ -72,11 +72,11 @@ func TestAReplyIsNotDeliveredOnceThePublishingSeatHasEnded(t *testing.T) {
 	r, _ := pagesRig(t)
 	s, cwd := r.seat("eng-platform-test")
 	page := publishedBy(t, r, s, cwd, "Income plan")
-	// A seat of the same name started later is a different seat.
+	// A later seat of the name is another one, and no seat of the role or director is up.
 	d := r.d
 	d.publishedMu.Lock()
 	entry := d.published[page]
-	entry.Started = entry.Started.Add(-time.Hour)
+	entry.Started, entry.Role = entry.Started.Add(-time.Hour), "reporter"
 	d.published[page] = entry
 	d.publishedMu.Unlock()
 
