@@ -1,0 +1,3 @@
+  ⏱ 10.04s
+  ━━━━━━╌╌╌╌╌╌╌╌╌╌╌╌╌╌ 29% 37k/128k
+> Enter to send · Ctrl+J newline

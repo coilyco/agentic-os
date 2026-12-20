@@ -547,7 +547,7 @@ func (s *ptySession) output(chunk []byte) {
 // noteCard follows whether a card is on the screen, chunk by chunk, so the moment one
 // leaves is known even when nothing asks during it. Caller holds mu.
 func (s *ptySession) noteCard() {
-	if len(heldScreens[s.seat]) == 0 {
+	if len(heldScreensOf(s.seat)) == 0 {
 		return
 	}
 	up := showsCard(s.seat, strings.Join(s.cardLines(s.scr.text()), "\n"))
@@ -650,17 +650,13 @@ func (s *ptySession) letGo() {
 	_ = s.holder.Close()
 }
 
-// exitCommands is the line each harness reads as "quit cleanly", typed like a clear.
-// A seat not listed gets the signal alone. See docs/aterm-daemon.md.
-var exitCommands = map[string]string{"claude": "/exit"}
-
 // cleanExitGrace is how long a typed exit gets before the signal.
 var cleanExitGrace = 10 * time.Second
 
 // askToExit types the harness's own exit and waits, only at an idle prompt with no
 // draft, since elsewhere the line would answer a card or join the draft.
 func (s *ptySession) askToExit() bool {
-	command, known := exitCommands[s.seat]
+	command, known := exitCommandOf(s.seat)
 	if !known {
 		return false
 	}
@@ -1258,7 +1254,7 @@ var promptMarks = map[string][]byte{"opencode": []byte("Ask anything"), "claude"
 
 // promptScreens is a seat's drawn input box, which also counts as its mark. Claude paints
 // `Try "` only some launches, and text typed before its box lands unsent (COI-3966).
-var promptScreens = map[string]*regexp.Regexp{"claude": idleScreens["claude"]}
+var promptScreens = map[string]*regexp.Regexp{"claude": claudeIdle}
 
 // promptSettle is the beat after the mark, so the input is mounted.
 const promptSettle = 250 * time.Millisecond

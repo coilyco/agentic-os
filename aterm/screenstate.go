@@ -49,39 +49,6 @@ func signature(kind string, marks ...string) screenSignature {
 	return screenSignature{kind: kind, marks: compiled}
 }
 
-// heldScreens are each harness's words while it waits on a person, tried in order. A
-// reworded one reads unknown until added. Claude's come from testdata/claude-screens.
-var heldScreens = map[string][]screenSignature{
-	"claude": {
-		signature(screenPermission, `(?i)do you want to (proceed|make this edit|create|allow|run)`),
-		// The menu and one server's page under it. A heading row, so the slash-command
-		// hint "Manage MCP servers" never reads as the menu.
-		signature(screenMCP, `(?m)^\s{0,4}MCP servers?$`, `(?i)esc to (close|go back)`),
-		signature(screenResume, `(?m)^\s{0,4}Resume session\b`, `(?i)esc to close`),
-		// A short terminal scrolls the heading away, and the footer stays on the last rows.
-		signature(screenMCP, `(?i)enter to view`, `(?i)esc to close`),
-		signature(screenResume, `(?i)enter to resume`, `(?i)esc to close`),
-		signature(screenLogin, `(?i)select login method|paste code here if prompted|oauth error:|login successful|choose the text style that looks best`),
-		signature(screenChoice, `(?i)enter to (select|confirm)`),
-		// The review page that ends a multi-question AskUserQuestion draws no footer,
-		// and Enter on it submits the answers. testdata/claude-screens/review.txt
-		signature(screenChoice, `(?i)ready to submit your answers`),
-		signature(screenChoice, `(?i)esc to cancel`),
-	},
-	"codex": {
-		signature(screenPermission, `(?i)would you like to (run|make|allow)`),
-		signature(screenPermission, `(?i)yes, proceed`),
-	},
-	// cliclack marks a waiting prompt ◆ and an answered one ◇, which stays on screen.
-	"goose": {
-		signature(screenPermission, `(?m)^◆\s+(Goose would like to call|Do you allow this tool call)`),
-	},
-	"opencode": {
-		signature(screenPermission, `(?i)permission required`),
-		signature(screenPermission, `(?i)allow once`),
-	},
-}
-
 // launcherScreens are the launcher's own prompts, tried for every seat (COI-5463). The
 // mark ends the screen, so an answered prompt is history. aos-cli/native_update_gate.go
 var launcherScreens = []screenSignature{
@@ -90,27 +57,7 @@ var launcherScreens = []screenSignature{
 
 // heldSignatures are the screens that can hold seat for a person, launcher's first.
 func heldSignatures(seat string) []screenSignature {
-	return append(slices.Clone(launcherScreens), heldScreens[seat]...)
-}
-
-// busyScreens are the texts a harness shows only while a turn runs, for the
-// stretch where a tool is silent and nothing repaints.
-var busyScreens = map[string]*regexp.Regexp{
-	// The claude spinner reads `(12m 25s · ↓ 44.5k tokens)`, read off a live session.
-	"claude":   regexp.MustCompile(`(?i)esc to interrupt|\(\d+m? ?\d*s · [↑↓] [0-9.,]+k? tokens\)`),
-	"codex":    regexp.MustCompile(`(?i)esc to interrupt`),
-	"opencode": regexp.MustCompile(`(?i)esc interrupt`),
-}
-
-// idleScreens are each harness's empty input box, so idle is a reading and not the
-// absence of one. A quiet screen none of these match is unknown.
-var idleScreens = map[string]*regexp.Regexp{
-	// The ruled box (its rule may carry the seat name), the prompt's no-break space when
-	// the rule is lost, or the older box's hint. Cards use a plain space after ❯.
-	"claude":   regexp.MustCompile(`(?m)^\s*─{8,}[^\n]*\n❯|^❯\x{a0}|\? for shortcuts`),
-	"codex":    regexp.MustCompile(`(?m)^\s*› .*(\n.*){0,3}\n\s*\? for shortcuts`),
-	"opencode": regexp.MustCompile(`ctrl\+p commands`),
-	"goose":    regexp.MustCompile(`(?m)^>\s+Enter to send`),
+	return append(slices.Clone(launcherScreens), heldScreensOf(seat)...)
 }
 
 // A dialog replaces the input box, so a live box means none, whatever the screen quotes
@@ -155,7 +102,7 @@ func liveInputBox(text string) bool {
 
 // heldScreen is what holds the seat for a person, or "" when nothing does.
 func heldScreen(seat, text string) string {
-	if seat == "claude" && liveInputBox(text) {
+	if box, ok := capability[liveBoxReader](seat); ok && box.liveInputBox(text) {
 		return ""
 	}
 	for _, sig := range heldSignatures(seat) {
@@ -189,10 +136,10 @@ func detectScreen(seat string, lines []string, ready bool, quiet time.Duration) 
 	if quiet < busyWindow {
 		return stateBusy
 	}
-	if mark, ok := busyScreens[seat]; ok && mark.MatchString(text) {
+	if mark := busyMarkOf(seat); mark != nil && mark.MatchString(text) {
 		return stateBusy
 	}
-	if mark, ok := idleScreens[seat]; ok && mark.MatchString(text) {
+	if mark := idleMarkOf(seat); mark != nil && mark.MatchString(text) {
 		return stateIdle
 	}
 	return screenUnknown

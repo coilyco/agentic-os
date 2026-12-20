@@ -21,9 +21,14 @@ var footerSegment = regexp.MustCompile(`^(\d+) [a-z][a-z ]*$`)
 // backgroundCount is the tasks claude's `⏵⏵` footer counts, and false when the footer is
 // not that or is cut with `…`, which a client reads as unknown.
 func backgroundCount(seat string, lines []string) (int, bool) {
-	if seat != "claude" {
-		return 0, false
+	if reader, ok := capability[backgroundReader](seat); ok {
+		return reader.backgroundCount(lines)
 	}
+	return 0, false
+}
+
+// claudeBackgroundCount is backgroundCount for claude's footer.
+func claudeBackgroundCount(lines []string) (int, bool) {
 	footer := ""
 	for index := len(lines) - 1; index >= 0; index-- {
 		if strings.TrimSpace(lines[index]) != "" {

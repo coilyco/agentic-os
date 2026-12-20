@@ -63,9 +63,14 @@ var claudeBanner = regexp.MustCompile(`Claude Code v\d`)
 // harnessNotices are the warnings a seat's screen shows, in screen order, and whether the
 // screen reaches back to the start of the session so an absent notice has cleared.
 func harnessNotices(seat string, lines []string) ([]string, bool) {
-	if seat != "claude" {
-		return nil, false
+	if reader, ok := capability[noticeReader](seat); ok {
+		return reader.notices(lines)
 	}
+	return nil, false
+}
+
+// claudeNotices is harnessNotices for claude's screen.
+func claudeNotices(lines []string) ([]string, bool) {
 	var found []string
 	whole := false
 	for _, line := range lines {
@@ -175,10 +180,15 @@ var claudeEffortMark = regexp.MustCompile(`[●◐○◉◑◒◓]\s+([a-z]+) ·
 // screenSettings is what claude's chrome shows of its settings now. Each field is ""
 // when this screen does not show it.
 func screenSettings(seat string, lines []string) harnessView {
-	var view harnessView
-	if seat != "claude" {
-		return view
+	if reader, ok := capability[noticeReader](seat); ok {
+		return reader.screenSettings(lines)
 	}
+	return harnessView{}
+}
+
+// claudeScreenSettings is screenSettings for claude's screen.
+func claudeScreenSettings(lines []string) harnessView {
+	var view harnessView
 	for _, line := range lines {
 		if match := claudeModelBanner.FindStringSubmatch(line); match != nil {
 			view.Model = match[1]
