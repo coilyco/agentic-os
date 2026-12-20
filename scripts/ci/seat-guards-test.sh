@@ -8,7 +8,7 @@ trap '/bin/rm -rf "$work"' EXIT
 fails=0
 
 # One project per tool: umbra refuses to merge two replacements into one binary.
-for tool in rm mv find; do
+for tool in rm mv find aws; do
   mkdir -p "$work/proj-$tool" && cp -R "$here/$tool/.umbra" "$work/proj-$tool/" || exit 2
   (cd "$work/proj-$tool" && umbra lock && umbra install --shim-dir "$work/shims") || exit 2
 done
@@ -17,7 +17,11 @@ shadow="$work/private/tmp/u1/sess"
 projects="$shadow/projects"
 outside="$work/private/tmp/elsewhere"
 mkdir -p "$projects" "$outside"
-SAFE_PATH="$work/shims:/usr/bin:/bin"
+# A stand-in aws records the calls that reach it, so an admitted call is visible.
+mkdir -p "$work/fake"
+printf '#!/bin/sh\necho "$*" >> "$(dirname "$0")/calls"\n' >"$work/fake/aws"
+chmod +x "$work/fake/aws"
+SAFE_PATH="$work/shims:$work/fake:/usr/bin:/bin"
 
 # call <dir> <tool> args...: runs the built binary with the shadow named, stderr in $err.
 call() {
@@ -84,6 +88,30 @@ mkdir -p "$outside/sub" && : >"$outside/victim" && ln -s "$outside/sub" "$projec
 for operand in "dl/../victim" "$projects/dl/../victim" "dl/.." "dl/../"; do
   expect "rm $operand is judged where the kernel goes" 2 "$outside/victim" 1 -- "$projects" rm -rf "$operand"
 done
+
+# reached <label> <1 if the stand-in must see the call, else 0> -- <aws args>
+reached() {
+  label=$1 want=$2
+  shift 3
+  : >"$work/fake/calls"
+  call "$shadow" aws "$@"
+  seen=0
+  [ -s "$work/fake/calls" ] && seen=1
+  if [ "$seen" -eq "$want" ] && { [ "$want" -eq 1 ] || [ "$rc" -ne 0 ]; }; then
+    printf 'ok   %s\n' "$label"
+  else
+    printf 'FAIL %s (rc=%s, reached=%s): %s\n' "$label" "$rc" "$seen" "$err"
+    fails=$((fails + 1))
+  fi
+}
+reached "aws ssm delete-parameter is refused" 0 -- ssm delete-parameter --name x
+reached "aws ssm delete-parameters is refused" 0 -- ssm delete-parameters --names a b
+reached "a global flag before ssm does not hide it" 0 -- --region us-east-1 ssm delete-parameter --name x
+reached "a global flag after ssm does not hide it" 0 -- ssm --region us-east-1 delete-parameter --name x
+reached "an abbreviated global flag does not hide it" 0 -- --reg us-east-1 ssm delete-parameter --name x
+reached "aws ssm get-parameter is forwarded" 1 -- ssm get-parameter --name x
+reached "aws s3 ls is forwarded" 1 -- s3 ls
+reached "a global flag before a forwarded verb is forwarded" 1 -- --region us-east-1 ssm get-parameter --name x
 
 # Inert with no roots named, and bound by AOS_FS_GUARD_ROOTS alone.
 mkdir -p "$work/free/v"
