@@ -1564,6 +1564,7 @@ func (s *ptySession) view() sessionView {
 		Ready:        ready,
 		Drafted:      s.unsentDraft() != draftNone,
 		Pending:      len(s.pending),
+		PendingFrom:  s.pendingSenders(),
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,
 		Limit:        s.limitNow(now, state, lines),
@@ -1582,4 +1583,16 @@ func (s *ptySession) terminalView() terminalView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return terminalView{Name: s.name, PID: s.pid, Started: s.started.UTC(), Clients: len(s.clients), Cwd: s.cwd, Label: s.label}
+}
+
+// pendingSenders is who sent the queued messages, once each, so a restart can name
+// whom to ask again (COI-3615). Caller holds mu.
+func (s *ptySession) pendingSenders() []string {
+	var from []string
+	for _, one := range s.pending {
+		if one.msg.From != "" && !slices.Contains(from, one.msg.From) {
+			from = append(from, one.msg.From)
+		}
+	}
+	return from
 }

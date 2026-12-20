@@ -414,6 +414,8 @@ type sessionView struct {
 	Ready   bool `json:"ready"`
 	Drafted bool `json:"kai_drafting"`
 	Pending int  `json:"pending"`
+	// PendingFrom names who sent the queued messages, once each, oldest first.
+	PendingFrom []string `json:"pending_from,omitempty"`
 	// State is what the screen shows: starting, busy, idle, or prompt. Both fields
 	// are absent from a daemon that predates them. See docs/aterm-daemon.md.
 	State string `json:"state,omitempty"`

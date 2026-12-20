@@ -1,4 +1,4 @@
-"""The restart guard blocks on a prompt, a draft or mail a restart drops, naming the seat."""
+"""The restart guard blocks on a draft or lost mail, and only prints a prompt."""
 from __future__ import annotations
 
 import importlib.util
@@ -22,12 +22,12 @@ def roster(*seats: dict, durable: bool = False) -> dict:
     return {"sessions": list(seats), **({"mail_durable": True} if durable else {})}
 
 
-def test_a_prompt_blocks_and_names_the_seat_with_its_age() -> None:
+def test_a_prompt_is_printed_with_its_age_and_never_blocks() -> None:
     guard = _load()
+    held = roster(seat("a"), seat("prod-director", "prompt", age=8000, pending=2), durable=True)
 
-    got = guard.blockers(roster(seat("a"), seat("prod-director", "prompt", age=8000)))
-
-    assert got == ["prod-director state=prompt for 8000s pending=0"]
+    assert guard.blockers(held) == []
+    assert guard.waiting(held) == ["prod-director for 8000s pending=2"]
 
 
 def test_queued_messages_block_and_name_the_seat_and_count() -> None:
@@ -65,7 +65,7 @@ def test_the_clear_report_names_carried_mail_and_says_merges_are_unseen() -> Non
 def test_it_returns_zero_after_the_required_clear_reads_in_a_row() -> None:
     guard = _load()
     reads = iter(
-        roster(found) for found in [seat("a", "prompt"), seat("a"), seat("a", pending=1), seat("a"), seat("a"), seat("a")]
+        roster(found) for found in [seat("a", drafting=True), seat("a"), seat("a", pending=1), seat("a"), seat("a"), seat("a")]
     )
     said: list[str] = []
 
@@ -93,3 +93,26 @@ def test_it_gives_up_at_the_timeout_and_names_the_last_blocker() -> None:
 
     assert code == 1
     assert said[-1] == "timeout, still blocking: prod-director state=idle for 60s pending=3 would lose 3 queued message(s)"
+
+
+def test_queued_messages_name_who_sent_them() -> None:
+    guard = _load()
+    owl = {**seat("held", "prompt", pending=3), "pending_from": ["prod-director Owl", "eng-platform Beetle"]}
+
+    assert guard.waiting(roster(owl, durable=True)) == ["held for 5s pending=3 from prod-director Owl, eng-platform Beetle"]
+    assert guard.blockers(roster(owl)) == [
+        "held state=prompt for 5s pending=3 from prod-director Owl, eng-platform Beetle would lose 3 queued message(s)"
+    ]
+    assert guard.carried(roster(owl, durable=True)) == ["held pending=3 from prod-director Owl, eng-platform Beetle"]
+
+
+def test_the_clear_report_names_a_seat_parked_at_a_prompt() -> None:
+    guard = _load()
+    said: list[str] = []
+
+    code = guard.wait_until_clear(
+        lambda: roster(seat("prod-director", "prompt", age=4000), durable=True), reads=1, interval=0, timeout=999, say=said.append, sleep=lambda _s: None
+    )
+
+    assert code == 0
+    assert said[0] == "at a prompt, kept over the restart: prod-director for 4000s pending=0"
