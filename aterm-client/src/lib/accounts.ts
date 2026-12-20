@@ -1,9 +1,11 @@
 // The client half of the Treehouse accounts server: passkey sign-up and sign-in, the
-// session, and unlock tokens. A page holds the session in memory, so closing it ends it.
-// An app given a store keeps the refresh token there (references/kept-session.md).
+// session, and unlock tokens. A page holds the session in memory. An app given a store
+// keeps the refresh token there (references/kept-session.md), and a hosted page given a
+// session host keeps a cookie no script reads (references/web-session.md).
 import type { TokenStore } from "./kept-session";
 import { createCredential, getCredential, PasskeyError } from "./passkey";
 import type { PageDecision } from "./protocol";
+import type { SessionNews, WebSessionHost } from "./web-session";
 
 export interface AccountsSession {
   accountId: string;
@@ -85,15 +87,24 @@ export interface AccountsOptions {
   hostname?: string;
   /** The app's secure store. With one, the hop asks accounts for a kept session. */
   store?: TokenStore;
+  /** A hosted page's cookie session. With one, every tab signs in from it. */
+  web?: WebSessionHost;
 }
 
 /** Renew this long before expiry, so a request never carries a dying token. */
 const RENEW_BEFORE_MS = 60_000;
 
+/** A cookie call holds the cross-tab lock, so a hung one is given up on. */
+const WEB_TIMEOUT_MS = 15_000;
+
+/** Accounts has no such route, or does not list this page. Nothing was spent. */
+const noWebSession = (error: unknown) => error instanceof AccountsError && (error.status === 403 || error.status === 404);
+
 interface SessionReply {
   access_token: string;
   expires_in: number;
-  refresh_token: string;
+  /** Absent from a cookie session, whose secret no reply carries. */
+  refresh_token?: string;
   /** Once, on a kept session. Rests in the store with the refresh token. */
   uv_key?: string;
   account_id: string;
@@ -133,10 +144,14 @@ export class AccountsClient {
   #refreshToken: string | null = null;
   #uvKey: string | null = null;
   #kept = false;
+  // The session is the browser's cookie, and no refresh token is held here.
+  #cookie = false;
   #restored = false;
   // Bumped when the session ends or is replaced, so a late reply cannot bring it back.
   #epoch = 0;
   readonly #store: TokenStore | undefined;
+  readonly #web: WebSessionHost | undefined;
+  #elsewhere: (news: SessionNews["type"]) => void = () => undefined;
   // Refresh tokens work once and a spent one ends the session: callers share one request.
   #refreshing: Promise<AccountsSession> | null = null;
   #pages: { token: string; expiresAt: number } | null = null;
@@ -151,6 +166,13 @@ export class AccountsClient {
     this.#now = options.now ?? Date.now;
     this.#hostname = options.hostname;
     this.#store = options.store;
+    this.#web = options.web;
+    this.#web?.hear((news) => this.#heard(news));
+  }
+
+  /** Another tab signed in or out, and this one has already let go of what it must. */
+  onElsewhere(listener: (news: SessionNews["type"]) => void): void {
+    this.#elsewhere = listener;
   }
 
   /** True when this session came from the store, whatever it may now do. */
@@ -217,6 +239,21 @@ export class AccountsClient {
 
   /** Trades the hop's one-use code for this window's session. Refusals: code_invalid. */
   async handoff(code: string, verifier: string): Promise<AccountsSession> {
+    const web = this.#web;
+    if (web) {
+      try {
+        return await web.exclusive(async () => {
+          const reply = await this.#webPost<SessionReply>("handoff", { code, verifier });
+          web.oweSignOut(false);
+          const session = this.#begin(reply, true);
+          web.tell({ type: "signed-in", accountId: session.accountId });
+          return session;
+        });
+      } catch (error) {
+        // An unreached or unwilling session host leaves a sign-in only this window holds.
+        if (!noWebSession(error) && !(error instanceof AccountsError && error.status === 0)) throw error;
+      }
+    }
     const exchange = (keep: object) => this.#post<SessionReply>("/v1/auth/handoff", { code, verifier, ...keep });
     let reply: SessionReply;
     try {
@@ -226,16 +263,17 @@ export class AccountsClient {
       if (!this.#store || !(error instanceof AccountsError) || error.code !== "bad_request") throw error;
       reply = await exchange({});
     }
-    const old = this.#session;
+    const old = this.#cookie ? null : this.#session;
     const session = this.#begin(reply);
     if (old) void this.#request("POST", "/v1/auth/logout", undefined, old.accessToken).catch(() => undefined);
-    if (this.#kept) await this.#keep(reply.refresh_token);
+    if (this.#kept) await this.#keep(reply.refresh_token!);
     else await this.#store?.clear();
     return session;
   }
 
-  /** Signs back in from the stored token, or null with none. Refusals drop the token. */
+  /** Signs back in from the stored token or the cookie, or null with neither. */
   async restore(): Promise<AccountsSession | null> {
+    if (this.#web) return this.#restoreCookie(this.#web);
     const kept = unpackKept(await this.#store?.read());
     if (!kept || this.#session) return null;
     this.#refreshToken = kept.refresh;
@@ -256,15 +294,32 @@ export class AccountsClient {
   refresh(): Promise<AccountsSession> {
     if (this.#refreshing) return this.#refreshing;
     const token = this.#refreshToken;
-    if (!token) return Promise.reject(new AccountsError("unauthorized", "Sign in first.", 401));
-    const epoch = this.#epoch;
+    const cookie = this.#cookie ? this.#web : undefined;
     const gone = () => new AccountsError("unauthorized", "Sign in first.", 401);
-    this.#refreshing = this.#post<SessionReply>("/v1/auth/refresh", { refresh_token: token, ...(this.#uvKey ? { uv_key: this.#uvKey } : {}) })
+    if (!token && !cookie) return Promise.reject(gone());
+    const epoch = this.#epoch;
+    const spend = () => {
+      const key = this.#uvKey ? { uv_key: this.#uvKey } : {};
+      if (!cookie) return this.#post<SessionReply>("/v1/auth/refresh", { refresh_token: token, ...key });
+      return cookie.exclusive(async () => {
+        // Signed out while waiting for the lock: nothing is spent.
+        if (epoch !== this.#epoch) throw gone();
+        return this.#webPost<SessionReply>("refresh", key);
+      });
+    };
+    this.#refreshing = spend()
       .then(async (reply) => {
         if (epoch !== this.#epoch) throw gone();
+        // Another tab signed a different account into this browser.
+        if (cookie && reply.account_id !== this.#session?.accountId) {
+          this.#clear();
+          this.#elsewhere("signed-out");
+          this.#elsewhere("signed-in");
+          throw gone();
+        }
         const session = this.#start(reply);
         // The old token is spent, so the new one is stored before the session is used.
-        if (this.#kept) await this.#keep(reply.refresh_token);
+        if (this.#kept) await this.#keep(reply.refresh_token!);
         return session;
       })
       .catch(async (error) => {
@@ -285,9 +340,10 @@ export class AccountsClient {
 
   /** Ends the session here and at accounts. Gone locally even if the request fails. */
   async signOut(): Promise<void> {
-    const session = this.#session;
+    const session = this.#cookie ? null : this.#session;
     this.#clear();
     await this.#store?.clear();
+    await this.#dropCookie();
     if (!session) return;
     await this.#request("POST", "/v1/auth/logout", undefined, session.accessToken).catch(() => undefined);
   }
@@ -297,6 +353,7 @@ export class AccountsClient {
     await this.#authed("POST", "/v1/auth/logout-all");
     this.#clear();
     await this.#store?.clear();
+    await this.#dropCookie();
   }
 
   /** Unlocks one channel of one daemon with the session, which needs no new prompt. */
@@ -357,9 +414,54 @@ export class AccountsClient {
     await this.#store?.write(packKept(refreshToken, this.#uvKey));
   }
 
+  async #restoreCookie(web: WebSessionHost): Promise<AccountsSession | null> {
+    if (this.#session) return null;
+    if (web.signOutOwed()) {
+      await this.#dropCookie();
+      return null;
+    }
+    const epoch = this.#epoch;
+    let reply: SessionReply;
+    try {
+      reply = await web.exclusive(() => this.#webPost<SessionReply>("refresh", {}));
+    } catch (error) {
+      // No cookie is the ordinary signed-out browser, so it is not a failure to report.
+      if (noWebSession(error) || (error instanceof AccountsError && error.status === 401)) return null;
+      throw error;
+    }
+    if (epoch !== this.#epoch) return null;
+    const session = this.#begin(reply, true);
+    this.#restored = true;
+    return session;
+  }
+
+  /** Ends the browser's session for every tab. One accounts did not hear is retried. */
+  async #dropCookie(): Promise<void> {
+    const web = this.#web;
+    if (!web) return;
+    web.oweSignOut(true);
+    web.tell({ type: "signed-out" });
+    try {
+      await web.exclusive(() => this.#webPost("logout", {}));
+    } catch (error) {
+      if (!noWebSession(error)) return;
+    }
+    web.oweSignOut(false);
+  }
+
+  #heard(news: SessionNews): void {
+    if (news.type === "signed-in" && news.accountId === this.#session?.accountId) return;
+    const held = this.#session !== null;
+    // Also with no session, so a restore still in flight cannot sign this tab back in.
+    this.#clear();
+    if (held) this.#elsewhere("signed-out");
+    if (news.type === "signed-in") this.#elsewhere("signed-in");
+  }
+
   /** A new sign-in, which replaces whatever was held. */
-  #begin(reply: SessionReply): AccountsSession {
+  #begin(reply: SessionReply, cookie = false): AccountsSession {
     this.#epoch++;
+    this.#cookie = cookie;
     this.#refreshing = null;
     this.#uvKey = reply.uv_key ?? null;
     this.#kept = this.#uvKey !== null;
@@ -368,7 +470,7 @@ export class AccountsClient {
   }
 
   #start(reply: SessionReply): AccountsSession {
-    this.#refreshToken = reply.refresh_token;
+    this.#refreshToken = reply.refresh_token ?? null;
     if (reply.account_id !== this.#session?.accountId) this.#pages = null;
     this.#session = {
       accountId: reply.account_id,
@@ -386,6 +488,7 @@ export class AccountsClient {
     this.#refreshToken = null;
     this.#uvKey = null;
     this.#kept = false;
+    this.#cookie = false;
     this.#restored = false;
     this.#pages = null;
   }
@@ -407,13 +510,21 @@ export class AccountsClient {
     return this.#request<T>("POST", path, body);
   }
 
-  async #request<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  /** A cookie route. keepalive lets a closing tab still receive the reply's cookie. */
+  #webPost<T>(route: "handoff" | "refresh" | "logout", body: unknown): Promise<T> {
+    return this.#request<T>("POST", `/v1/auth/web/${route}`, body, undefined, {
+      base: this.#web!.url,
+      init: { credentials: "include", keepalive: true, signal: AbortSignal.timeout(WEB_TIMEOUT_MS) },
+    });
+  }
+
+  async #request<T>(method: string, path: string, body?: unknown, token?: string, to?: { base: string; init: RequestInit }): Promise<T> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = `Bearer ${token}`;
     let response: Response;
     try {
-      response = await this.#fetch(this.#base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      response = await this.#fetch((to?.base ?? this.#base) + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), ...to?.init });
     } catch {
       throw new AccountsError("network", "Accounts could not be reached.", 0);
     }

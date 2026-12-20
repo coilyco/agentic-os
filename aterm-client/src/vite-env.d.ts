@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   readonly VITE_TREEHOUSE_PAGES_URL?: string;
   /** Where a browser opens this client. Unset, a browser build uses its own address. */
   readonly VITE_TREEHOUSE_PAGE_LINK?: string;
+  /** The accounts origin on the page's own site. Set, one sign-in covers every tab. */
+  readonly VITE_TREEHOUSE_SESSION_URL?: string;
 }
 
 declare const __ATERM_BUILD__: string;
