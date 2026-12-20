@@ -118,6 +118,15 @@
   pass_filenames: false
   stages: [pre-commit, pre-push]
 
+- id: kit-tokens
+  name: vendored design-kit tokens match the manifest
+  description: "Compare the literal custom properties on :root in vendored CSS or HTML against a published token manifest, and the consumer's pinned hash against the manifest's. Opt in with manifest, pin and files under [tool.agentic-os.kit-tokens]. Unconfigured repos pass without any network call, and an unreachable manifest fails as UNVERIFIED rather than reading as in sync."
+  entry: check-kit-tokens
+  language: python
+  always_run: true
+  pass_filenames: false
+  stages: [pre-commit, pre-push]
+
 - id: brand-case
   name: brand name is lowercase
   description: "The brand name is set lowercase in prose, sentence-initial included, the way adidas and ebay are, or all caps where it stands alone as a title or account name. Title case and every other casing fail. Code spans, fenced blocks, URLs and link targets are exempt because a slug or hostname is not prose. A literal external identifier that genuinely carries a capital takes an entry under [tool.agentic-os.brand-case] allow."
