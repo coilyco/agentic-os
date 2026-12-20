@@ -51,6 +51,23 @@ jobs:
       - name: Test the native terminal companion
         run: just aterm-test
 
+  aterm-race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: aos-cli/go.mod
+          cache-dependency-path: aterm/go.sum
+      - uses: ./actions/setup-ci
+        with:
+          tools: just
+      - name: Test the native terminal companion under the race detector
+        env:
+          ATERM_TEST_RACE: "1"
+        run: just aterm-test
+
   gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

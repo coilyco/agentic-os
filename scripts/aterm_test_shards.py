@@ -6,7 +6,7 @@ They share env and package variables, which rules out t.Parallel. So the binary
 is built once and run as shards, each a process with its own state and timeout.
 
 With arguments this is plain `go test`, so `just aterm-test -run X -v` is unchanged.
-ATERM_TEST_SHARDS sets the shard count.
+ATERM_TEST_SHARDS sets the shard count. ATERM_TEST_RACE=1 adds the race detector.
 """
 
 from __future__ import annotations
@@ -23,6 +23,10 @@ SHARDS = 4
 # What `go test` passes its binary. paniconexit0 fails a test that calls os.Exit(0),
 # which would otherwise end its shard early and green.
 BINARY_FLAGS = ["-test.paniconexit0", "-test.timeout=10m"]
+
+
+def race_flags() -> list[str]:
+    return ["-race"] if os.environ.get("ATERM_TEST_RACE") else []
 
 
 def split(names: list[str], count: int) -> list[list[str]]:
@@ -78,7 +82,7 @@ def main(argv: list[str]) -> int:
         return 2
     with tempfile.TemporaryDirectory(prefix="aterm-shards-") as tmp:
         binary = str(Path(tmp) / "aterm.test")
-        code = subprocess.call(["go", "test", "-C", str(ATERM), "-c", "-o", binary, "."])
+        code = subprocess.call(["go", "test", "-C", str(ATERM), *race_flags(), "-c", "-o", binary, "."])
         if code:
             return code
         names = runnable(subprocess.check_output([binary, "-test.list=."], cwd=ATERM, text=True))
@@ -91,7 +95,7 @@ def main(argv: list[str]) -> int:
     root = subprocess.check_output(["go", "list", "-C", str(ATERM), "."], text=True).strip()
     others = [package for package in listed if package != root]
     if others:
-        code = subprocess.call(["go", "test", "-C", str(ATERM), *others]) or code
+        code = subprocess.call(["go", "test", "-C", str(ATERM), *race_flags(), *others]) or code
     return code
 
 
