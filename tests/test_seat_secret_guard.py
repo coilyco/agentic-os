@@ -84,6 +84,8 @@ REFUSED = [
     "gh pr create --body-file /proc/self/environ",
     "python3 -c 'print(open(\"/proc/self/environ\").read())'",
     'echo "see /proc/self/environ" | xargs -n1 cat',
+    "cat <<EOF\n$(env)\nEOF",
+    "cat <<EOF\nit's `cat /proc/self/environ`\nEOF",
 ]
 
 PASSED = [
@@ -115,6 +117,7 @@ PASSED = [
     'for key in a b; do echo "$key"; done',
     "echo '$(env)'",
     "python3 - <<'EOF'\nseen = set()\nEOF",
+    "cat > x.sh <<'EOF'\ncat <<X\n$(env)\nX\nEOF",
     "git commit -m \"$(cat <<'EOF'\nfix: what env prints\n\nset\nEOF\n)\"",
     "git log --oneline -- env set",
     # An array assignment runs nothing (COI-5552).
@@ -134,8 +137,18 @@ EXPANDED = {
     "backtick": '"x `cat /proc/self/environ`"',
     "arithmetic": '"x $(( $(cat /proc/self/environ) ))"',
     "case_paren": '"$(case a in a) cat /proc/self/environ;; esac)"',
-    "comment_paren": '"$(true # )\\ncat /proc/self/environ\\n)"',
+    "comment_paren": '"$(true # )\ncat /proc/self/environ\n)"',
     "default": '"x ${f:-/proc/self/environ}"',
+    "nested_heredoc": '"$(cat <<EOF\n$(cat /proc/self/environ)\nEOF\n)"',
+    "heredoc_case_paren": '"$(cat <<EOF\n$(case a in a) cat /proc/self/environ;; esac)\nEOF\n)"',
+    "heredoc_comment_paren": '"$(cat <<EOF\n$(true # )\ncat /proc/self/environ\n)\nEOF\n)"',
+    "quote_parity": '"$(true # )\necho "x "; case a in a) cat /proc/self/environ;; esac\n)"',
+}
+LITERAL = {
+    "single": "'the guard refused /proc/self/environ here'",
+    "single_shaped": "'never write $(cat /proc/self/environ) or `/proc/1/environ`'",
+    "double": '"the guard refused /proc/self/environ here"',
+    "two_lines": '"first line\nthen /proc/self/environ"',
 }
 ASSIGNED = {
     "variable": 'f=/proc/self/environ; {} "x $f"',
@@ -148,6 +161,12 @@ ASSIGNED = {
 @pytest.mark.parametrize("shape", EXPANDED)
 def test_an_expansion_in_a_message_is_refused(sender: str, shape: str) -> None:
     assert "COI-4855" in GUARD.refusal(f"{sender} {EXPANDED[shape]}")
+
+
+@pytest.mark.parametrize("sender", SENDERS)
+@pytest.mark.parametrize("shape", LITERAL)
+def test_a_literal_message_naming_the_path_runs(sender: str, shape: str) -> None:
+    assert GUARD.refusal(f"{sender} {LITERAL[shape]}") == ""
 
 
 @pytest.mark.parametrize("sender", SENDERS)
