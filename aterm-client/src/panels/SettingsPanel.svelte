@@ -6,6 +6,7 @@
   import InstallCard from "../components/InstallCard.svelte";
   import RoleSwitches from "../components/RoleSwitches.svelte";
   import EnterKeySwitch from "../components/EnterKeySwitch.svelte";
+  import OpenAtLoginSwitch from "../components/OpenAtLoginSwitch.svelte";
   import TapTraceSwitch from "../components/TapTraceSwitch.svelte";
   import Wordmark from "../components/Wordmark.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
@@ -151,6 +152,8 @@
   <AccountSettings />
 
   <InstallCard />
+
+  <OpenAtLoginSwitch />
 
   <EnterKeySwitch />
 

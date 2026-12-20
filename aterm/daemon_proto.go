@@ -135,10 +135,12 @@ type frame struct {
 	// Pages answers a page_list.
 	PageID string `json:"page_id,omitempty"`
 	// Held answers a page_find: this daemon keeps the page.
-	Held    bool       `json:"held,omitempty"`
-	Page    *pageItem  `json:"page,omitempty"`
-	Pages   []pageItem `json:"pages,omitempty"`
-	Waiting *bool      `json:"waiting,omitempty"`
+	Held bool `json:"held,omitempty"`
+	// PublishedAt answers a mesh_page_owner beside held.
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	Page        *pageItem  `json:"page,omitempty"`
+	Pages       []pageItem `json:"pages,omitempty"`
+	Waiting     *bool      `json:"waiting,omitempty"`
 	// Form is a page_ask's questions (question_page.go) or a page_typed's spec
 	// (typed_page.go). PageKind names the latter, and a typed page's store read.
 	Form     json.RawMessage `json:"form,omitempty"`

@@ -8,7 +8,7 @@ use tauri_plugin_updater::UpdaterExt;
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 
-use crate::exit_log;
+use crate::{exit_log, installers};
 
 /// An open app takes a release once it is left alone this long, as the Mac's does.
 const IDLE_AFTER: Duration = Duration::from_secs(600);
@@ -61,6 +61,7 @@ pub fn keep_current(app: AppHandle) {
   thread::spawn(move || {
     let mut free_now = true;
     loop {
+      sweep_installers(&app);
       if free_now && let Err(error) = tauri::async_runtime::block_on(update(app.clone())) {
         eprintln!("update check failed: {error}");
         note(&format!("update check failed: {error}"));
@@ -69,6 +70,14 @@ pub fn keep_current(app: AppHandle) {
       free_now = free(&app);
     }
   });
+}
+
+fn sweep_installers(app: &AppHandle) {
+  let package = app.package_info();
+  let gone = installers::sweep(&std::env::temp_dir(), &package.name, &package.version.to_string());
+  if gone > 0 {
+    note(&format!("removed {gone} old installer folders"));
+  }
 }
 
 /// No input for a while, and Treehouse is not the window in front.

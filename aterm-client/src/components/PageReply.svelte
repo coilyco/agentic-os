@@ -6,6 +6,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { PageStoreRefused } from "../lib/page-bridge";
+  import type { ReplyReceipt } from "../lib/protocol";
   import { addQuote } from "../lib/page-quote";
 
   // The reply box under every hosted page. It sits outside the page's frame,
@@ -23,7 +24,7 @@
     disabled: boolean;
     /** The machine keeps what is sent. A published page keeps nothing, so a miss keeps the draft. */
     kept?: boolean;
-    send: (text: string) => Promise<{ delivered: boolean }>;
+    send: (text: string) => Promise<ReplyReceipt>;
     onlocked: () => void;
   } = $props();
 
@@ -60,11 +61,12 @@
     failed = "";
     const sent = text;
     try {
-      const { delivered } = await send(sent.trim());
+      const { delivered, seat, queued } = await send(sent.trim());
       if (delivered || kept) {
         if (text === sent) text = "";
-        status = delivered ? `Sent to ${from}.` : `Kept with the page. ${from} has ended, so no seat got it now.`;
-      } else failed = `Not sent. ${from} has ended and nothing was kept, so the draft stays here.`;
+        if (!delivered) status = `Kept with the page. ${from} has ended, so no seat got it now.`;
+        else status = queued ? `Queued for ${seat ?? from}, which has not read it yet.` : `Sent to ${seat ?? from}.`;
+      } else failed = "Not sent. The seat that published it has ended and no other seat could take it, so the draft stays here.";
     } catch (error) {
       if (error instanceof PageStoreRefused && error.reason === "locked") onlocked();
       failed = `Not sent. ${error instanceof Error ? error.message : String(error)}`;

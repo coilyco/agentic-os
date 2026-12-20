@@ -1,0 +1,7 @@
+{
+  "identifier": "windows-autostart",
+  "description": "On Windows the window may also turn open-at-sign-in on and off, and read it (COI-5626).",
+  "platforms": ["windows"],
+  "windows": ["main"],
+  "permissions": ["autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled"]
+}

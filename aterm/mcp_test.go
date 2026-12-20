@@ -358,3 +358,15 @@ func TestPublishPageToolAcceptsInlineHTML(t *testing.T) {
 		t.Fatalf("inline publish: %q %v %v", text, failed, got)
 	}
 }
+
+func TestHostPagePassesAnInlinePage(t *testing.T) {
+	var got []string
+	session := mcpClient(t, mcpBackend{hostPage: func(title, source, html, page string, _, _ bool) (frame, error) {
+		got = []string{title, source, html, page}
+		return frame{PageID: "pg_abcdefghijklmnopqrst"}, nil
+	}})
+	text, failed := callTool(t, session, "host_page", map[string]any{"title": "T", "html": "<p>i</p>"})
+	if failed || !slices.Equal(got, []string{"T", "", "<p>i</p>", ""}) {
+		t.Fatalf("inline host: %q %v %v", text, failed, got)
+	}
+}

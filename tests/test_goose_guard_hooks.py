@@ -111,8 +111,13 @@ def test_a_goose_seat_fires_both_seat_hooks(tmp_path: Path) -> None:
     # Another seat's browser, as the profile lock names it.
     holder = subprocess.Popen(["sleep", "300"])
     (profile / "SingletonLock").symlink_to(f"host-{holder.pid}")
+    roster = json.dumps({"sessions": [{"pid": holder.pid, "name": "role-first"}]})
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "treehouse").write_text(f"#!/bin/sh\necho '{roster}'\n")
+    (tmp_path / "bin" / "treehouse").chmod(0o755)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GOOSE_", "OPENAI_", "OTEL_", "UMBRA_"))}
     env.update(
+        PATH=f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
         HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
         XDG_STATE_HOME=str(home / ".local/state"), AOS_BROWSER_LOCKOUT_LOG=str(log),
         GOOSE_PROVIDER="openai", GOOSE_MODEL="scripted", GOOSE_MODE="auto", GOOSE_DISABLE_KEYRING="1",
@@ -137,4 +142,7 @@ def test_a_goose_seat_fires_both_seat_hooks(tmp_path: Path) -> None:
     turns = [r for r in model.requests if r.get("tools")]
     # Call, claim, then one more turn the Stop hook forced. It blocks only once.
     assert len(turns) == 3, said
+    # The holder's name reaches the model inside the refused call's own result.
+    [result] = [m for m in turns[1]["messages"] if m["role"] == "tool"]
+    assert "The Playwright profile is held by role-first." in json.dumps(result["content"]), said
     assert "from now on" in json.dumps(turns[-1]["messages"][-3:]), said

@@ -151,3 +151,12 @@ def test_another_tools_failure_leaves_the_refusal_alone(goose_home: Path) -> Non
     COUNTER.note_refusal(refusal(held_profile(goose_home))["error"])
     assert COUNTER.handle(goose_failure("linear")) == ""
     assert len(list(COUNTER.refusals().iterdir())) == 1
+
+
+def test_a_seat_whose_error_already_names_the_holder_is_not_told_twice(tmp_path: Path) -> None:
+    payload = refusal(held_profile(tmp_path))
+    payload["error"] += "\n" + COUNTER.held_by(payload["error"])
+
+    assert payload["error"].count("held by role-first") == 1
+    assert COUNTER.handle(payload) == ""
+    assert len(lockouts()) == 1

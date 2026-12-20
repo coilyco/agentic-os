@@ -20,7 +20,7 @@ import { CANCELLED, type Source } from "./attach";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, ReplyReceipt, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
@@ -1356,12 +1356,12 @@ export class DaemonHost implements HostConnection {
     };
   }
 
-  get publishedReply(): ((page: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
+  get publishedReply(): ((page: string, text: string) => Promise<ReplyReceipt>) | undefined {
     if (!this.features.has(PUBLISHED_REPLY_FEATURE)) return undefined;
     return async (page, text) => {
       try {
         const frame = await this.storeExchange({ type: "page_reply", artifact_id: page, body: text });
-        return { delivered: (frame.delivered ?? 0) > 0 };
+        return { delivered: (frame.delivered ?? 0) > 0, seat: frame.session, queued: frame.state === "queued" };
       } catch (error) {
         // A page this daemon did not publish reads as a hosted one that is not here.
         if (error instanceof PageStoreRefused && (error.reason === "no_artifact" || error.reason === "not_durable")) throw new PageStoreRefused("not_published_here", STORE_WORDS.not_published_here!);

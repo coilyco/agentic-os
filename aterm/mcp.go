@@ -46,7 +46,7 @@ type mcpBackend struct {
 	publishPage func(title, path, html, page string) (frame, error)
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
-	hostPage  func(title, source, page string, waiting, standing bool) (frame, error)
+	hostPage  func(title, source, html, page string, waiting, standing bool) (frame, error)
 	askPage   func(title string, body askPageBody, page string, standing bool) (frame, error)
 	typedPage func(title, kind string, spec typedSpec, page string, standing bool) (frame, error)
 	pageStore func(frame) (frame, error)
@@ -176,7 +176,8 @@ type publishPageInput struct {
 
 type hostPageInput struct {
 	Title    string `json:"title" jsonschema:"the name shown above the page, one line"`
-	Source   string `json:"source" jsonschema:"absolute path to one .html file under your working directory or scratchpad, at most 2 MiB"`
+	Source   string `json:"source,omitempty" jsonschema:"absolute path to one .html file under your working directory or scratchpad, at most 2 MiB. Give source or html, not both"`
+	HTML     string `json:"html,omitempty" jsonschema:"instead of source: the whole page as one self-contained HTML document, at most 2 MiB, needing no file"`
 	Page     string `json:"page,omitempty" jsonschema:"the id of a page you hosted before, to replace it and keep its id and its store"`
 	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner, which also pings them"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its store after this seat ends, and across a daemon restart"`
@@ -620,7 +621,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "host_page",
 		Description: "Host a page on this durable host with an answer store, so the owner opens it in their client and " +
 			"answers in place. A host that is not durable refuses with not_durable, and publish_page is the path there. " +
-			"`source` is one .html file under your working directory or scratchpad, at most 2 MiB. The page runs " +
+			"Send `source`, one .html file under your working directory or scratchpad, or `html`, the page itself " +
+			"for a seat that cannot write a file. Not both, and at most 2 MiB. The page runs " +
 			"sandboxed with no network beyond common CDN hosts, and reaches its store only through the API the client " +
 			"injects: `await treehouse.store.get(key)`, `await treehouse.store.set(key, value)` (null deletes), " +
 			"`await treehouse.store.list()` for `{key: value}`, `treehouse.store.onChange(cb)` for changes from another " +
@@ -634,7 +636,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"names a client and has a Treehouse identity. Cite the page by that full URL, never a bare pg_ id. " +
 			"A file holding a session token is refused.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input hostPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.hostPage(input.Title, input.Source, input.Page, input.Waiting, input.Standing)
+		reply, err := backend.hostPage(input.Title, input.Source, input.HTML, input.Page, input.Waiting, input.Standing)
 		if err != nil {
 			return nil, nil, err
 		}
