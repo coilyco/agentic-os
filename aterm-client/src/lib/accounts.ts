@@ -94,10 +94,33 @@ interface SessionReply {
   access_token: string;
   expires_in: number;
   refresh_token: string;
-  /** Once, on a kept session: held in memory only, and without it nothing unlocks. */
+  /** Once, on a kept session. Rests in the store with the refresh token. */
   uv_key?: string;
   account_id: string;
   name: string;
+}
+
+/** A kept entry: the refresh token, and the key that keeps its session verified. */
+interface Kept {
+  refresh: string;
+  key: string | null;
+}
+
+// A token with no key stays a bare string, which is what every earlier build wrote.
+function packKept(refresh: string, key: string | null): string {
+  return key === null ? refresh : JSON.stringify({ refresh, key });
+}
+
+function unpackKept(value: string | null | undefined): Kept | null {
+  if (!value) return null;
+  if (!value.startsWith("{")) return { refresh: value, key: null };
+  try {
+    const parsed = JSON.parse(value) as { refresh?: unknown; key?: unknown };
+    if (typeof parsed.refresh !== "string" || parsed.refresh === "") return null;
+    return { refresh: parsed.refresh, key: typeof parsed.key === "string" && parsed.key !== "" ? parsed.key : null };
+  } catch {
+    return null;
+  }
 }
 
 interface Ceremony {
@@ -130,9 +153,14 @@ export class AccountsClient {
     this.#store = options.store;
   }
 
-  /** True when this session came from the store: it reads, and cannot unlock typing. */
+  /** True when this session came from the store, whatever it may now do. */
   get restored(): boolean {
     return this.#restored;
+  }
+
+  /** True when the session shows seats but cannot unlock typing: no key was kept. */
+  get readOnly(): boolean {
+    return this.#restored && this.#uvKey === null;
   }
 
   /** Who is signed in, or null. */
@@ -201,16 +229,17 @@ export class AccountsClient {
     const old = this.#session;
     const session = this.#begin(reply);
     if (old) void this.#request("POST", "/v1/auth/logout", undefined, old.accessToken).catch(() => undefined);
-    if (this.#kept) await this.#store?.write(reply.refresh_token);
+    if (this.#kept) await this.#keep(reply.refresh_token);
     else await this.#store?.clear();
     return session;
   }
 
   /** Signs back in from the stored token, or null with none. Refusals drop the token. */
   async restore(): Promise<AccountsSession | null> {
-    const token = await this.#store?.read();
-    if (!token || this.#session) return null;
-    this.#refreshToken = token;
+    const kept = unpackKept(await this.#store?.read());
+    if (!kept || this.#session) return null;
+    this.#refreshToken = kept.refresh;
+    this.#uvKey = kept.key;
     this.#kept = true;
     this.#restored = true;
     return this.refresh();
@@ -235,7 +264,7 @@ export class AccountsClient {
         if (epoch !== this.#epoch) throw gone();
         const session = this.#start(reply);
         // The old token is spent, so the new one is stored before the session is used.
-        if (this.#kept) await this.#store?.write(reply.refresh_token);
+        if (this.#kept) await this.#keep(reply.refresh_token);
         return session;
       })
       .catch(async (error) => {
@@ -272,7 +301,16 @@ export class AccountsClient {
 
   /** Unlocks one channel of one daemon with the session, which needs no new prompt. */
   async unlockBySession(daemonId: string, nonce: string): Promise<UnlockGrant> {
-    return this.#grant(await this.#authed<{ token: string; expires_in: number }>("POST", "/v1/unlock/finish", { daemon_id: daemonId, nonce, method: "session" }));
+    try {
+      return this.#grant(await this.#authed<{ token: string; expires_in: number }>("POST", "/v1/unlock/finish", { daemon_id: daemonId, nonce, method: "session" }));
+    } catch (error) {
+      // A key accounts refuses would ride every refresh, so drop it and sign in once.
+      if (error instanceof AccountsError && error.code === "forbidden" && this.#restored && this.#uvKey !== null && this.#refreshToken) {
+        this.#uvKey = null;
+        await this.#keep(this.#refreshToken);
+      }
+      throw error;
+    }
   }
 
   /** Unlocks one channel with a fresh passkey, for a session no longer user-verified. */
@@ -312,6 +350,11 @@ export class AccountsClient {
 
   #grant(reply: { token: string; expires_in: number }): UnlockGrant {
     return { token: reply.token, expiresIn: reply.expires_in };
+  }
+
+  /** Rests the refresh token in the store, with its key when there is one. */
+  async #keep(refreshToken: string): Promise<void> {
+    await this.#store?.write(packKept(refreshToken, this.#uvKey));
   }
 
   /** A new sign-in, which replaces whatever was held. */

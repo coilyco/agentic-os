@@ -892,6 +892,8 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "typing") {
       app.typing = event.typing;
       if (event.typing.allowed) app.resume = null;
+      // A refused kept key is dropped, which offers the sign-in that types.
+      else if (accountsClient) app.accounts.restored = accountsClient.readOnly;
       handOverDismissals(connection);
     }
     else if (event.type === "resume") {
@@ -1527,7 +1529,7 @@ export async function unlockThroughAccount(): Promise<void> {
     // Storage can be off. A hop then lands signed in and the press is made again.
   }
   if (app.accounts.status === "signed-out") return app.accounts.hop ? signInThroughBrowser() : signIn();
-  // A stored sign-in reads but cannot type, so the passkey is asked first.
+  // A stored sign-in with no key reads but cannot type, so the passkey is asked first.
   if (app.accounts.restored) return signInThroughBrowser(true);
   await refreshBrokered();
 }
@@ -1835,7 +1837,7 @@ async function restoreSession(): Promise<void> {
   try {
     const session = await accountsClient.restore();
     if (!session || app.accounts.status !== "signed-out") return;
-    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: true });
+    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: accountsClient.readOnly });
   } catch (error) {
     if (app.accounts.status === "signed-out") app.accounts.error = isSessionOver(error) ? "Your sign-in ended. Sign in again." : accountsFailure(error);
     return;
