@@ -16,6 +16,7 @@ population an operator reads and no longer a line in one host's audit log
 One set of variables serves every layer, and none is a literal in code.
 
 * `OTEL_EXPORTER_OTLP_ENDPOINT` - the collector. Unset means no export and no child process. `OTEL_SDK_DISABLED=true` or `OTEL_TRACES_EXPORTER=none` also turns it off.
+* `UMBRA_OTEL_ENDPOINT` - the same collector for a claude seat, whose launcher clears the `OTEL_EXPORTER_*` names. The standard variables win when set, and `OTEL_TRACES_EXPORTER=none` does not block it.
 * `OTEL_EXPORTER_OTLP_HEADERS` - an ingest key header when a collector wants one. The estate's `otel-gateway` holds the key itself, so a seat that sends to it carries none.
 * `UMBRA_OTEL_ATTR_ENV` - `seat.name=<VAR>,seat.role=<VAR>`, naming the variables that hold each value. Values resolve per call, and an unset variable adds nothing. Seats use `seat.name=ATERM_SESSION,seat.role=AGENT_GIT_ATTRIBUTION_ROLE,host.name=ATERM_NODE`.
 * `UMBRA_OTEL_OK_SAMPLE` - the share of allowed calls the Go binaries export, default 0.1.

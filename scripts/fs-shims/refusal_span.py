@@ -1,6 +1,6 @@
 """One OTLP span per guard refusal, sent so that telemetry never touches the guard.
 
-`emit` does nothing unless OTEL_EXPORTER_OTLP_ENDPOINT names a collector. Then it
+`emit` does nothing unless an endpoint variable names a collector. Then it
 starts a detached child that posts the span and returns at once (COI-5420). Stdlib
 only, because the shims run under `python3 -I`. Config, keys and contract:
 .agents/skills/tooling-aosguard/references/refusal-telemetry.md
@@ -18,6 +18,8 @@ import time
 import urllib.request
 
 ATTR_ENV = "UMBRA_OTEL_ATTR_ENV"
+# umbra's name for the endpoint, which survives a launcher clearing the OTEL_ ones.
+FALLBACK_ENV = "UMBRA_OTEL_ENDPOINT"
 SEND_TIMEOUT = 3.0
 SCOPE = "aos.guard"
 
@@ -27,12 +29,14 @@ def endpoint(env=None) -> str:
     env = os.environ if env is None else env
     if env.get("OTEL_SDK_DISABLED", "").strip().lower() == "true":
         return ""
-    if env.get("OTEL_TRACES_EXPORTER", "").strip().lower() == "none":
+    fallback = env.get(FALLBACK_ENV, "").strip()
+    # A launcher sets exporter=none for its own telemetry, not for this one.
+    if not fallback and env.get("OTEL_TRACES_EXPORTER", "").strip().lower() == "none":
         return ""
     direct = env.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "").strip()
     if direct:
         return direct
-    base = env.get("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
+    base = env.get("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip() or fallback
     return base.rstrip("/") + "/v1/traces" if base else ""
 
 
