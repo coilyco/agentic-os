@@ -11,12 +11,12 @@ import (
 )
 
 func TestCheckHostNameMatchesTheContractShape(t *testing.T) {
-	for _, good := range []string{"kai-server", "Kai's Mac", "x", strings.Repeat("x", hostNameMax)} {
+	for _, good := range []string{"kai-server", "Kai's Mac", "x", strings.Repeat("x", hostNameMax), strings.Repeat("é", hostNameMax)} {
 		if err := checkHostName(good); err != nil {
 			t.Errorf("%q refused: %v", good, err)
 		}
 	}
-	for _, bad := range []string{"", " padded", "padded ", "two\nlines", "tab\there", strings.Repeat("x", hostNameMax+1)} {
+	for _, bad := range []string{"", " padded", "padded ", "two\nlines", "tab\there", strings.Repeat("x", hostNameMax+1), strings.Repeat("é", hostNameMax+1)} {
 		if checkHostName(bad) == nil {
 			t.Errorf("%q accepted", bad)
 		}
