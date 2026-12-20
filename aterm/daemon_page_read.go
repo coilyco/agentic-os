@@ -41,7 +41,11 @@ func (d *daemon) readStore(id, role string, since *int64) (answer frame, here bo
 	}
 	store := d.storeLocked(id)
 	entries, full := store.read(since)
-	return frame{Type: "page_store", ArtifactID: id, Rev: store.Rev, Entries: entries, Full: full}, true, nil
+	answer = frame{Type: "page_store", ArtifactID: id, Rev: store.Rev, Entries: entries, Full: full}
+	if entry.Typed != nil {
+		answer.PageKind = entry.Typed.Kind
+	}
+	return answer, true, nil
 }
 
 // pageStoreRead serves a page kept here at once, and asks linked hosts for any other.
@@ -79,7 +83,7 @@ func (d *daemon) pageStoreRead(cl *client, s *ptySession, message frame) error {
 			_ = cl.c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)})
 			return
 		}
-		_ = cl.c.write(frame{Type: "page_store", ID: message.ID, ArtifactID: id, Rev: answer.Rev, Entries: answer.Entries, Full: answer.Full})
+		_ = cl.c.write(frame{Type: "page_store", ID: message.ID, ArtifactID: id, Rev: answer.Rev, Entries: answer.Entries, Full: answer.Full, PageKind: answer.PageKind})
 	}()
 	return nil
 }

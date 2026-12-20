@@ -786,7 +786,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	defer d.unlink(cl)
 	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
-		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
+		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
 	if d.pages != nil {
 		welcome.Features = append(welcome.Features, publishedReplyFeature)
@@ -1032,6 +1032,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pageHost(cl, message)
 	case "page_ask":
 		return d.pageAsk(cl, message)
+	case "page_typed":
+		return d.pageTyped(cl, message)
 	case "page_store_read", "page_store_write":
 		return d.pageStoreSeat(cl, message)
 	case "page_store_get":

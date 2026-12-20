@@ -67,6 +67,8 @@ type artifactEntry struct {
 	// Questions is how many a page_ask page holds, 0 for any other page. It lets a person's
 	// submit clear the page's waiting mark, which is the only thing the daemon reads of it.
 	Questions int `json:"questions,omitempty"`
+	// Typed is a typed page's kind and spec, which store writes are checked against.
+	Typed *typedPage `json:"typed,omitempty"`
 }
 
 // pageStamp writes a page time as clients read it.

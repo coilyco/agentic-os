@@ -1,0 +1,182 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="treehouse-page" content="checklist"><title>Release checklist</title></head><body class="th-page"><main class="th-stack"><p class="th-muted">COILYCO</p><h1 class="th-heading th-heading--lg">Release checklist</h1><section class="th-card"><div class="th-card__body"><p class="th-lede">Before the <strong>release</strong>.</p></div></section><form id="th-typed" class="th-stack" autocomplete="off" novalidate><section class="th-card"><h2 class="th-card__title">Hosts</h2><div class="th-card__body"><div class="th-field" data-key="c.ser8" data-type="item"><label class="th-option"><input class="th-check" type="checkbox"><span class="th-option__body"><span class="th-option__label">ser8 is up</span></span></label><div data-add-note><button type="button" class="th-button th-button--quiet th-button--sm" aria-controls="th-note-1">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-1">Note</label><input class="th-input" type="text" id="th-note-1" data-value maxlength="1000"></div></div></div><div class="th-field" data-key="c.kserv" data-type="item"><label class="th-option"><input class="th-check" type="checkbox"><span class="th-option__body"><span class="th-option__label">kserv is up <span class="th-badge">Inferred</span></span></span></label><div data-add-note><button type="button" class="th-button th-button--quiet th-button--sm" aria-controls="th-note-2">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-2">Note</label><input class="th-input" type="text" id="th-note-2" data-value maxlength="1000"></div></div></div></div></section><section class="th-card"><h2 class="th-card__title">Then</h2><div class="th-card__body"><p class="th-lede">The notes.</p></div></section><section class="th-card"><div class="th-card__body"><div class="th-field" data-key="c.notes" data-type="item"><label class="th-option"><input class="th-check" type="checkbox"><span class="th-option__body"><span class="th-option__label">Release notes are written</span></span></label><div data-add-note><button type="button" class="th-button th-button--quiet th-button--sm" aria-controls="th-note-3">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-3">Note</label><input class="th-input" type="text" id="th-note-3" data-value maxlength="1000"></div></div></div></div></section><div class="th-button-row"><button type="submit" id="th-submit" class="th-button th-button--primary" disabled>Submit</button></div><p id="th-status" class="th-muted" role="status" aria-live="polite"></p></form></main><script>// The one script a typed page runs (typed_page_render.go). Each answer is stored as it
+// is given, under the unit's data-key. treehouse.store is the client's bridge.
+(() => {
+  const form = document.getElementById("th-typed");
+  const submit = document.getElementById("th-submit");
+  const status = document.getElementById("th-status");
+  const units = [...form.querySelectorAll("[data-key]")];
+  const byKey = new Map(units.map((unit) => [unit.dataset.key, unit]));
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const dirty = new Map();
+  const timers = new Map();
+  let draining = null;
+  let busy = false;
+
+  const read = (unit) => {
+    const type = unit.dataset.type;
+    const box = unit.querySelector(".th-check");
+    const input = unit.querySelector("[data-value]");
+    if (type === "item") return { checked: box.checked, note: input.value.trim() };
+    if (type === "bool") return box.checked;
+    const text = input.value.trim();
+    if (!text) return null;
+    return type === "number" ? Number(text) : text;
+  };
+
+  const showNote = (unit) => {
+    unit.querySelector("[data-note-wrap]").hidden = false;
+    unit.querySelector("[data-add-note]").hidden = true;
+  };
+
+  const apply = (unit, value) => {
+    const type = unit.dataset.type;
+    const box = unit.querySelector(".th-check");
+    const input = unit.querySelector("[data-value]");
+    if (type === "item") {
+      box.checked = !!(value && value.checked);
+      input.value = (value && value.note) || "";
+      if (input.value) showNote(unit);
+    } else if (type === "bool") {
+      box.checked = value === true;
+    } else {
+      input.value = value === null || value === undefined ? "" : String(value);
+    }
+  };
+
+  const missing = () => units.filter((unit) => {
+    if (!unit.hasAttribute("data-required")) return false;
+    const value = read(unit);
+    return value === null || value === false;
+  }).length;
+
+  const gate = () => {
+    const left = missing();
+    submit.disabled = busy || left > 0;
+    return left;
+  };
+
+  const refresh = (message) => {
+    const left = gate();
+    status.textContent = left ? left + (left === 1 ? " required field" : " required fields") + " left to fill." : message || "";
+  };
+
+  const fail = (error) => {
+    gate();
+    status.textContent = error.code === "locked" ? "Unlock this device, then press Submit again." : "Not saved: " + (error.message || error.code);
+  };
+
+  const write = async (key, payload) => {
+    for (;;) {
+      try { return await treehouse.store.set(key, payload); }
+      catch (error) {
+        if (error.code !== "rate_limited") throw error;
+        await sleep((error.retryAfter || 1) * 1000);
+      }
+    }
+  };
+
+  // One writer, latest value a key, paced under the store's 10 writes a second. A refused
+  // value stays unsent, so Submit fails until it changes, and it holds up no other.
+  const drain = async () => {
+    const refused = new Map();
+    let failure;
+    for (;;) {
+      const next = [...dirty].find(([key, value]) => !refused.has(key) || refused.get(key) !== value);
+      if (!next) break;
+      const [key, value] = next;
+      try {
+        await write(key, value);
+        if (dirty.get(key) === value) dirty.delete(key);
+      } catch (error) {
+        if (error.code !== "bad_value") throw error;
+        failure = error;
+        refused.set(key, value);
+      }
+      await sleep(110);
+    }
+    if (failure) throw failure;
+  };
+  const flush = () => {
+    draining = draining || drain().then(
+      () => { draining = null; return dirty.size ? flush() : undefined; },
+      (error) => { draining = null; throw error; },
+    );
+    return draining;
+  };
+
+  const queue = (unit) => {
+    clearTimeout(timers.get(unit));
+    timers.delete(unit);
+    dirty.set(unit.dataset.key, read(unit));
+  };
+  const save = (unit) => {
+    queue(unit);
+    refresh("Saving.");
+    flush().then(() => { if (!busy) refresh("Saved."); }, fail);
+  };
+
+  const receipt = (held) => {
+    if (!held) return "Saved.";
+    if (held.delivered) return "Sent, seat told.";
+    return "Saved, seat not running, it reads this when it next looks.";
+  };
+  const again = " Change an answer and submit again to update it.";
+
+  for (const unit of units) {
+    unit.addEventListener("input", (event) => {
+      gate();
+      if (event.target.type === "checkbox") return;
+      clearTimeout(timers.get(unit));
+      timers.set(unit, setTimeout(() => save(unit), 600));
+    });
+    unit.addEventListener("change", () => save(unit));
+    const add = unit.querySelector("[data-add-note]");
+    if (add) add.addEventListener("click", () => { showNote(unit); unit.querySelector("[data-value]").focus(); });
+  }
+
+  // Enter in a note must not submit the whole page.
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.tagName === "INPUT") event.preventDefault();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy || submit.disabled) return;
+    busy = true;
+    submit.disabled = true;
+    submit.setAttribute("aria-busy", "true");
+    status.textContent = "Sending.";
+    try {
+      for (const unit of [...timers.keys()]) queue(unit);
+      await flush();
+      await write("submitted", { at: new Date().toISOString() });
+      const held = await treehouse.store.get("receipt");
+      busy = false;
+      gate();
+      status.textContent = receipt(held) + again;
+    } catch (error) {
+      busy = false;
+      fail(error);
+    } finally {
+      submit.removeAttribute("aria-busy");
+    }
+  });
+
+  const untouched = (unit) => !dirty.has(unit.dataset.key) && !timers.has(unit);
+
+  treehouse.store.onChange((change) => {
+    for (const entry of change.entries) {
+      const unit = byKey.get(entry.key);
+      if (unit && untouched(unit) && !unit.contains(document.activeElement)) apply(unit, entry.value);
+    }
+    gate();
+  });
+  treehouse.store.list().then((held) => {
+    for (const unit of units) {
+      if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+    }
+    refresh(held.submitted ? receipt(held.receipt) + again : "");
+  }, fail);
+  gate();
+})();
+</script></body></html>

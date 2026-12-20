@@ -100,17 +100,22 @@ func (f questionForm) validate() error {
 			}
 		}
 	}
-	if len(f.Sections) > maxPageSections {
-		return fmt.Errorf("a question page takes at most %d sections", maxPageSections)
+	return validateSections(f.Sections, len(f.Questions), "question")
+}
+
+// validateSections holds context sections to a page of anchors things named noun.
+func validateSections(sections []formSection, anchors int, noun string) error {
+	if len(sections) > maxPageSections {
+		return fmt.Errorf("a page takes at most %d sections", maxPageSections)
 	}
-	for index, section := range f.Sections {
+	for index, section := range sections {
 		switch {
 		case strings.TrimSpace(section.Markdown) == "":
 			return fmt.Errorf("section %d has no markdown", index+1)
 		case utf8.RuneCountInString(section.Markdown) > maxPageText:
 			return fmt.Errorf("section %d is over %d characters", index+1, maxPageText)
-		case section.Before < 0 || section.Before > len(f.Questions):
-			return fmt.Errorf("section %d sits before question %d, and there are %d", index+1, section.Before, len(f.Questions))
+		case section.Before < 0 || section.Before > anchors:
+			return fmt.Errorf("section %d sits before %s %d, and there are %d", index+1, noun, section.Before, anchors)
 		}
 		if err := lineTooLong(fmt.Sprintf("section %d heading", index+1), section.Heading); err != nil {
 			return err
