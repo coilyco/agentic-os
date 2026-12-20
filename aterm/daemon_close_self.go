@@ -83,12 +83,14 @@ func (d *daemon) closeSelf(cl *client, message frame) error {
 		return err
 	}
 	d.logf("closing session %s (pid %d) for itself", s.name, s.pid)
+	// Read before the reply, since a test restores it once it has the answer.
+	delay := selfCloseDelay
 	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Text: d.timersLeft(s)}); err != nil {
 		return err
 	}
 	go func() {
 		defer d.guard("close self")
-		time.Sleep(selfCloseDelay)
+		time.Sleep(delay)
 		if err := endUnlessHeld(s, endedByClose); err != nil {
 			d.logf("kept session %s open after its self close: %v", s.name, err)
 		}
