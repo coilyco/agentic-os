@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -625,5 +626,34 @@ func TestWelcomeOffersMediaFocusWithMedia(t *testing.T) {
 	welcome := nextFrame(t, pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}}), "welcome")
 	if !slices.Contains(welcome.Features, mediaFocusFeature) {
 		t.Fatalf("the welcome should offer %s: %v", mediaFocusFeature, welcome.Features)
+	}
+}
+
+func TestWatchMediaRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
+	d := &daemon{mediaRoot: t.TempDir()}
+	release := make(chan struct{})
+	c := &conn{writeLine: func([]byte) error { <-release; return nil }}
+	done := make(chan error, 1)
+	go func() { done <- d.watchMedia(&client{c: c}, frame{ID: "1", Channel: "media"}) }()
+	registered := func() bool {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		return d.mediaWatchers[c] != nil
+	}
+	waitFor(t, "the client to be counted while its ack is still unsent", 2*time.Second, registered)
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWatchMediaForgetsAClientWhoseAckFailed(t *testing.T) {
+	d := &daemon{mediaRoot: t.TempDir()}
+	c := &conn{writeLine: func([]byte) error { return errors.New("gone") }}
+	if err := d.watchMedia(&client{c: c}, frame{ID: "1", Channel: "media"}); err == nil {
+		t.Fatal("a failed ack should be reported")
+	}
+	if d.mediaWatchers[c] != nil {
+		t.Fatal("a client that never got its ack must not be counted as a watcher")
 	}
 }
