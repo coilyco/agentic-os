@@ -5,7 +5,7 @@ Each host runs its own treehouse daemon, and the daemons link to each other (COI
 ## Sending
 
 * `treehouse send name@host`, or `send_message` with the same `to`. `host` is the peer's short or full tailnet name. `name` resolves on that host by the [usual tiers](../../../../docs/aterm-daemon.md).
-* A name with no `@host` that no local session answers to is looked for on every linked host, unless `--launch` or `--new` is given, which mean this host. One match sends. Several refuse and list each `name@host`.
+* A name with no `@host` that no local session answers to is looked for on every linked host, unless `--launch` or `--new` is given, which mean this host. One match sends. Several refuse and list each `name@host`. A seat name or identity that a local seat and a linked host's seat both answer to refuses the same way, since the local seat would otherwise win unseen (COI-5443). A role or harness stays local-first. The check asks each linked host, so a link that does not answer adds up to 3 seconds.
 * `--launch` or `--new` with `name@host` opens the seat on that host. `--seat` (MCP `seat`) picks the harness, for a host that lacks the role's own. A remote launch answers `launching` at once, `--wait` included, and the receipt says where it landed.
 * `treehouse agents` and `list_agents` show linked sessions apart, under `remote`, so nothing counts them as this host's.
 * Receipts and `notify_idle` notices come back over the link, worded by the sender's own daemon. Those still owed are lost if that daemon restarts, or if no link is up when one is due.
