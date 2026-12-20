@@ -2,6 +2,8 @@
 mod desktop;
 #[cfg(any(windows, test))]
 mod exit_log;
+#[cfg(any(windows, test))]
+mod installers;
 #[cfg(target_os = "macos")]
 mod mac_menu;
 #[cfg(target_os = "macos")]
