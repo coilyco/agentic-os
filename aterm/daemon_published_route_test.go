@@ -230,7 +230,9 @@ func TestAReplyForAClosedPublisherGoesToALinkedDirectorBeforeAnyLaunch(t *testin
 func TestAReplyWithNoSeatUpOpensOneOfThePublishersRole(t *testing.T) {
 	mac, pod := linkedPair(t)
 	opener := pod.client(t)
+	spawned := make(chan struct{})
 	pod.d.launch = func(role, _ string) error {
+		defer close(spawned)
 		opener.spawn("scientist-new", role, "New", `printf 'READY\033[?2004h\n'; cat`)
 		return nil
 	}
@@ -240,6 +242,7 @@ func TestAReplyWithNoSeatUpOpensOneOfThePublishersRole(t *testing.T) {
 	if err != nil || answer.Delivered != 1 || answer.Session != "scientist-new@pod" {
 		t.Fatalf("receipt = %+v, %v", answer, err)
 	}
+	<-spawned // the opener's connection is read by one goroutine at a time
 	opener.until(heirStamp + "pick this up")
 }
 
