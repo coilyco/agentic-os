@@ -61,12 +61,15 @@ func createNativeTestRepository(
 }
 
 // shortNativeSessionsRoot keeps a Codex launch under the socket budget, which
-// t.TempDir on macOS exceeds by design.
+// t.TempDir on macOS and under a seat's long TMPDIR exceeds by design.
 func shortNativeSessionsRoot(t *testing.T) string {
 	t.Helper()
 	base := os.TempDir()
-	if info, err := os.Stat(nativeSharedTempRoot); err == nil && info.IsDir() {
-		base = nativeSharedTempRoot
+	for _, short := range []string{nativeSharedTempRoot, nativeLinuxSharedTempRoot} {
+		if info, err := os.Stat(short); err == nil && info.IsDir() {
+			base = short
+			break
+		}
 	}
 	dir, err := os.MkdirTemp(base, "aost")
 	if err != nil {

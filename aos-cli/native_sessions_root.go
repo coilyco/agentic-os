@@ -13,7 +13,8 @@ import (
 // The macOS per-user temp root put a Codex control socket past SUN_LEN, so new
 // shadows use a short real directory in the shared temp parent.
 const (
-	nativeSharedTempRoot = "/private/tmp"
+	nativeSharedTempRoot      = "/private/tmp"
+	nativeLinuxSharedTempRoot = "/tmp"
 	// Codex fixes this tail under CODEX_HOME, so only the root is ours to shorten.
 	nativeCodexSocketTail = "home/.codex/app-server-control/app-server-control.sock"
 	// sun_path is 104 bytes on darwin and 108 on Linux, NUL included.
@@ -22,12 +23,29 @@ const (
 )
 
 // defaultNativeSessionsRoot is the root when AOS_NATIVE_SESSIONS_DIR is unset.
-// Only macOS has the long temp root, so other hosts keep the existing path.
+// A host keeps its temp path unless a Codex socket there would overflow (COI-5674).
 func defaultNativeSessionsRoot() (string, error) {
-	if runtime.GOOS != "darwin" {
-		return filepath.Join(ensureAOSTempAlias(), "native"), nil
+	if runtime.GOOS == "darwin" {
+		return ensureNativePrivateSessionsRoot(nativeSharedTempRoot, os.Getuid())
 	}
-	return ensureNativePrivateSessionsRoot(nativeSharedTempRoot, os.Getuid())
+	return linuxDefaultSessionsRoot(filepath.Join(ensureAOSTempAlias(), "native"), nativeLinuxSharedTempRoot), nil
+}
+
+func linuxDefaultSessionsRoot(root, sharedBase string) string {
+	// The budget resolves symlinks, so the directory has to exist to be measured.
+	if err := os.MkdirAll(root, 0o700); err == nil && nativeRootFitsCodexSocket(root) {
+		return root
+	}
+	if short, err := ensureNativePrivateSessionsRoot(sharedBase, os.Getuid()); err == nil &&
+		nativeRootFitsCodexSocket(short) {
+		return short
+	}
+	return root
+}
+
+// nativeRootFitsCodexSocket measures a session id as long as the generated ones.
+func nativeRootFitsCodexSocket(root string) bool {
+	return checkNativeCodexSocketBudget(filepath.Join(root, "ab12")) == nil
 }
 
 // ensureNativePrivateSessionsRoot creates <base>/u<uid>/aos/native and refuses
