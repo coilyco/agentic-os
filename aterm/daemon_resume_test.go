@@ -146,6 +146,9 @@ func TestRedialInsideTheResumeWindowArrivesUnlockedAndAfterItLocked(t *testing.T
 	if standing := nextFrame(t, inside, "typing").Typing; !standing.Allowed {
 		t.Fatalf("resuming should unlock typing: %+v", standing)
 	}
+	if _, err := inside.request(frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}); err != nil {
+		t.Fatalf("a resumed connection attaches: %v", err)
+	}
 	if err := inside.write(frame{Type: "input", Session: "scientist-evie", Data: []byte("typed-after-resume\r")}); err != nil {
 		t.Fatal(err)
 	}
