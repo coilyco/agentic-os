@@ -640,7 +640,7 @@ func TestWatchMediaRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
 	c := &conn{writeLine: func([]byte) error { <-release; return nil }}
 	done := make(chan error, 1)
 	go func() {
-		done <- d.watchMedia(&client{c: c, pids: []int{os.Getpid()}}, frame{ID: "1", Channel: "media"})
+		done <- d.watchMedia(&client{c: c, peerStanding: peerStanding{pids: []int{os.Getpid()}}}, frame{ID: "1", Channel: "media"})
 	}()
 	registered := func() bool {
 		d.mu.Lock()
@@ -658,7 +658,7 @@ func TestWatchMediaForgetsAClientWhoseAckFailed(t *testing.T) {
 	d := mediaDaemon(t)
 	gone := errors.New("gone")
 	c := &conn{writeLine: func([]byte) error { return gone }}
-	if err := d.watchMedia(&client{c: c, pids: []int{os.Getpid()}}, frame{ID: "1", Channel: "media"}); !errors.Is(err, gone) {
+	if err := d.watchMedia(&client{c: c, peerStanding: peerStanding{pids: []int{os.Getpid()}}}, frame{ID: "1", Channel: "media"}); !errors.Is(err, gone) {
 		t.Fatalf("a failed ack should be reported, got %v", err)
 	}
 	if d.mediaWatchers[c] != nil {
