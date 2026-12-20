@@ -1,4 +1,4 @@
-"""Tests for the ssh guard stubs.
+"""Tests for the ssh guard, Python stubs and the Go program (COI-5451).
 
 Each case runs the installed stub in front of a fake ssh, scp and sftp. The fake
 answers `-G` with the real client's resolution and otherwise only says it ran,
@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL = ROOT / "scripts" / "fs-shims" / "install.sh"
 REAL_SSH = "/usr/bin/ssh"
 
 pytestmark = pytest.mark.skipif(not os.access(REAL_SSH, os.X_OK), reason="no ssh client")
@@ -60,10 +59,10 @@ ALLOWED = [
 
 
 @pytest.fixture
-def seat(tmp_path):
+def seat(tmp_path, install_guards):
     """Run one call as a seat of a role, with the guard's config in its HOME."""
     shims, fake, home = tmp_path / "shims", tmp_path / "bin", tmp_path / "home"
-    subprocess.run(["sh", str(INSTALL), str(shims)], check=True, capture_output=True)
+    install_guards(shims)
     fake.mkdir()
     for tool in ("ssh", "scp", "sftp"):
         (fake / tool).write_text(FAKE)
@@ -137,3 +136,18 @@ def test_a_config_that_cannot_be_read_refuses(seat):
     done = seat(["ssh", "forge.invalid"])
     assert done.returncode == 2
     assert "cannot be read" in done.stderr
+
+
+def test_a_linked_go_guard_does_not_run_itself(seatguard_binary, tmp_path):
+    """Links from a second dir resolve to one binary, which must not count as real."""
+    links, fake = tmp_path / "links", tmp_path / "bin"
+    links.mkdir()
+    fake.mkdir()
+    (links / "ssh").symlink_to(seatguard_binary)
+    (fake / "ssh").write_text("#!/bin/sh\necho RAN\n")
+    (fake / "ssh").chmod(0o755)
+    env = {"PATH": f"{links}:{fake}", "HOME": str(tmp_path)}
+    done = subprocess.run(
+        [str(links / "ssh"), "host"], env=env, capture_output=True, text=True, timeout=10
+    )
+    assert done.stdout == "RAN\n", done.stderr

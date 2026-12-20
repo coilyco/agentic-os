@@ -217,6 +217,30 @@ def test_an_aws_shim_refusal_reaches_the_collector(collector, shims, tmp_path) -
     assert attrs(collector.wait())["guard.rule"] == "ssm-delete-parameter"
 
 
+def test_the_go_seat_guard_sends_the_same_span(collector, seatguard_binary, tmp_path) -> None:
+    config = tmp_path / ".config" / "agentic-os" / "kube-guard.txt"
+    config.parent.mkdir(parents=True)
+    config.write_text("role keeper\ncontext boss-context\n")
+    (tmp_path / "kubectl").symlink_to(seatguard_binary)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "kubectl").write_text("#!/bin/sh\necho RAN\n")
+    (fake / "kubectl").chmod(0o755)
+    env = {**telemetry_env(collector.url), "HOME": str(tmp_path), "PATH": str(fake)}
+    run = subprocess.run(
+        [str(tmp_path / "kubectl"), "-v=1", "get", "--context", "boss-context"],
+        env=env, capture_output=True, text=True,
+    )
+    assert run.returncode == 2 and "RAN" not in run.stdout
+    body = collector.wait()
+    expected = refusal_span.payload("kube", "admin-credential", "kubectl", "get", env)
+    assert attrs(body) == attrs(expected)
+    assert resource(body) == resource(expected)
+    span = body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    assert span["status"] == {"code": 1} and span["name"] == "kube refused"
+    assert collector.headers[0]["x-honeycomb-team"] == "test-key"
+
+
 def test_a_claude_hook_refusal_reaches_the_collector(collector) -> None:
     payload = {"tool_name": "Bash", "tool_input": {"command": "env -i HOME=/tmp/scratch claude"}}
     env = {

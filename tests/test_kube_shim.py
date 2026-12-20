@@ -1,4 +1,4 @@
-"""Tests for the kube guard stubs.
+"""Tests for the kube guard, Python stubs and the Go program (COI-5451).
 
 Each case runs the installed stub in front of a fake kubectl and helm. The fake
 answers `config view` with the real client's resolution, over kubeconfigs that
@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL = ROOT / "scripts" / "fs-shims" / "install.sh"
 REAL_KUBECTL = shutil.which("kubectl", path="/usr/local/bin:/usr/bin:/bin")
 
 CONFIG = """role keeper
@@ -44,10 +43,10 @@ def kubeconfig(path, context, user):
 
 
 @pytest.fixture
-def seat(tmp_path):
+def seat(tmp_path, install_guards):
     """Run one call as a seat of a role, with the guard's config in its HOME."""
     shims, fake, home = tmp_path / "shims", tmp_path / "bin", tmp_path / "home"
-    subprocess.run(["sh", str(INSTALL), str(shims)], check=True, capture_output=True)
+    install_guards(shims)
     fake.mkdir()
     for tool in ("kubectl", "helm"):
         (fake / tool).write_text(FAKE.format(kubectl=REAL_KUBECTL or "/bin/false"))
@@ -158,9 +157,9 @@ def test_an_unreadable_config_refuses_every_call(seat):
     assert seat(["kubectl", "get", "pods"]).returncode == 2
 
 
-def test_two_installs_do_not_find_each_other(seat, tmp_path):
+def test_two_installs_do_not_find_each_other(seat, install_guards, tmp_path):
     second = tmp_path / "second"
-    subprocess.run(["sh", str(INSTALL), str(second)], check=True, capture_output=True)
+    install_guards(second)
     path = f"{seat.shims}:{second}:{seat.fake}:/usr/bin:/bin"
     done = seat(["kubectl", "get", "pods"], extra={"PATH": path})
     assert done.stdout == "RAN kubectl get pods\n"
