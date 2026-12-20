@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when inlined design-kit `:root` values drift from a published manifest.
 
-Opt in per repo. `kit-tokens` is not in the rollout set, so add the hook id too.
+Opt in per repo. Without the config section the hook does nothing.
 
     [tool.agentic-os.kit-tokens]
     manifest = "https://.../kit.json"

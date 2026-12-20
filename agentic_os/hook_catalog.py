@@ -50,6 +50,8 @@ DEFAULT_HOOK_IDS = [
     # wired here since #937 and rolled out only now. Consumers see new failures.
     "brand-case",
     "leak-guard",
+    # Inert until a repo declares [tool.agentic-os.kit-tokens] (COI-1247).
+    "kit-tokens",
     "unresolved-placeholder-guard",
     # Added last: aos wired this one locally and consumers never got it, so the
     # block drifted everywhere while the authoring repo stayed current (#937).
