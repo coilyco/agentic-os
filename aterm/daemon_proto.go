@@ -172,6 +172,8 @@ type frame struct {
 	NotifyIdle bool `json:"notify_idle,omitempty"`
 	// Operator is a mesh close or drop asked by the operator's client, not by a seat.
 	Operator bool `json:"operator,omitempty"`
+	// Moved is a queued message a mesh_redirect carries to a seat on a linked host.
+	Moved *movedMessage `json:"moved,omitempty"`
 	// To is the seat a redirect moves Target's undelivered messages to, and Queued
 	// what a queue read answers (COI-5354).
 	To     string        `json:"to,omitempty"`

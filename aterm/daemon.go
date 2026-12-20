@@ -782,7 +782,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, pushFeature)
 	}
 	if !d.mesh.off {
-		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature)
+		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature, meshRedirectFeature)
 	}
 	if d.imageRoot != "" {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)
