@@ -602,6 +602,8 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshRead(message), true
 	case meshPageStore:
 		return d.meshReadStore(link, message), true
+	case meshPageRemove:
+		return d.meshRemovePage(link, message), true
 	case meshPageOwner:
 		return d.meshPublishedOwner(message), true
 	case meshPageReply:

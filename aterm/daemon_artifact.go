@@ -328,6 +328,9 @@ func (d *daemon) dropArtifactLocked(entry *artifactEntry) {
 	delete(d.apps.artifacts, entry.ID)
 	d.forgetArtifact(entry.ID)
 	d.dropStoreLocked(entry.ID)
+	if entry.hosted() {
+		d.noteRemoved(entry.ID)
+	}
 	d.apps.emit(frame{Type: "artifact_closed", Session: entry.Owner, ArtifactID: entry.ID})
 }
 

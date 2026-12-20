@@ -163,8 +163,8 @@ func newPageCommand() *cli.Command {
 			},
 			{
 				Name:      "remove",
-				Usage:     "remove a published page, or one this host hosts",
-				ArgsUsage: "<page id>",
+				Usage:     "remove a published page, or one this host or a linked one hosts",
+				ArgsUsage: "<page id>[@host]",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
 						return withExit(exitUsage, fmt.Errorf("treehouse page remove needs one page id"))
@@ -251,8 +251,13 @@ func hostedLine(reply frame) string {
 }
 
 func pageCall(request frame) (frame, error) {
+	features := []string{pagesFeature}
+	// A hosted page, here or on a linked host, is removed with no pages host.
+	if request.Type == "page_remove" {
+		features = append(features, pageStoreFeature, pageReadFeature)
+	}
 	return seatCall(request, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
-		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")), pagesFeature)
+		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")), features...)
 }
 
 // seatCall sends one request as the token's seat, to a daemon with one of features.

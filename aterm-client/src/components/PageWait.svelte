@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, brokeredHostOf, signIn, signInThroughBrowser } from "../lib/app.svelte";
   import { pageWait, stopPageWait } from "../lib/push.svelte";
+  import { PAGE_REMOVED } from "../lib/treehouse-pages";
 
   // What a page link shows until its page can: never a blank app.
   const host = $derived(
@@ -35,11 +36,13 @@
     }
     if (!host) {
       if (pageWait.missing === null) return "Looking for this page.";
+      // A machine or the pages server saw it go, so a silent machine changes nothing.
+      if (pageWait.removed) return PAGE_REMOVED;
       if (pageWait.missing.length) return `This page did not open. ${pageWait.missing.join(", ")} could not say whether it keeps it.`;
-      return app.hostedPages.openError || "There is no page at this address. It may have been removed.";
+      return app.hostedPages.openError || PAGE_REMOVED;
     }
     if (host.status.kind === "unreachable") return `${host.label} is not answering, so the page cannot open yet.`;
-    if (missing) return `${host.label} has no such page. It may have been removed.`;
+    if (missing) return PAGE_REMOVED;
     return `Opening the page from ${host.label}.`;
   });
 </script>

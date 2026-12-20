@@ -595,7 +595,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "remove_page",
 		Description: "Remove a page. A published one leaves the pages host, and any seat of this host's account may " +
 			"remove it. One made with host_page or ask_page on this host goes with its answer store, and while " +
-			"its hosting seat is live only that seat may remove it. A page another host hosts is removed there.",
+			"its hosting seat is live only that seat may remove it. One a linked host hosts is removed there, by " +
+			"id or `page@host`, once its hosting seat has ended.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input pageRefInput) (*mcp.CallToolResult, any, error) {
 		if _, err := backend.page(frame{Type: "page_remove", PageID: input.Page}); err != nil {
 			return nil, nil, err

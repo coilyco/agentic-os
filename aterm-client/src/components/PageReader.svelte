@@ -12,6 +12,7 @@
   import { focusComposer } from "../lib/page-ref.svelte";
   import PageLinks from "./PageLinks.svelte";
   import QuoteButton from "./QuoteButton.svelte";
+  import { PAGE_REMOVED } from "../lib/treehouse-pages";
 
   // A page this host keeps opens live, answering through window.treehouse. A
   // claude.ai page shows the source it was published from, with a link out to the real one.
@@ -139,7 +140,7 @@
     {/if}
 
     {#if !page || !row}
-      <p class="note" role="status">The seat closed this page, so there is nothing left to show. Go Back to the list.</p>
+      <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else if row.hosted}
       {#if offline}
         <p class="warn" role="status">The machine that keeps this page is offline. The page shows, and its answers are back once the machine reconnects.</p>

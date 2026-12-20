@@ -11,7 +11,7 @@
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { focusComposer } from "../lib/page-ref.svelte";
-  import { PAGE_SANDBOX } from "../lib/treehouse-pages";
+  import { PAGE_REMOVED, PAGE_SANDBOX } from "../lib/treehouse-pages";
 
   // A page from the Treehouse pages host, framed from its signed URL. Scripts run on an
   // opaque origin and nothing else, and no referrer carries the signed URL out of it.
@@ -91,26 +91,30 @@
       </span>
       <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onfail={(message, address) => (failed = { message, address })} />
     </header>
-    <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
-    {#if app.hostedPages.openError}
-      <p class="failure" role="alert">{app.hostedPages.openError}</p>
-    {/if}
-    {#if failed.message}
-      <p class="failure" role="alert">{failed.message} <code>{failed.address}</code></p>
-    {/if}
-    {#key open.load}
-      <iframe bind:this={frame} title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
-    {/key}
-    <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
-    {#if reply}
-      {#if offline}
-        <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
-      {:else if locked}
-        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
+    {#if open.removed}
+      <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
+    {:else}
+      <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
+      {#if app.hostedPages.openError}
+        <p class="failure" role="alert">{app.hostedPages.openError}</p>
       {/if}
-      {#key open.page}
-        <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={offline || locked} send={(text) => reply(open.page, text)} onlocked={() => (refusedLocked = true)} />
+      {#if failed.message}
+        <p class="failure" role="alert">{failed.message} <code>{failed.address}</code></p>
+      {/if}
+      {#key open.load}
+        <iframe bind:this={frame} title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
       {/key}
+      <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
+      {#if reply}
+        {#if offline}
+          <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
+        {:else if locked}
+          <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
+        {/if}
+        {#key open.page}
+          <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={offline || locked} send={(text) => reply(open.page, text)} onlocked={() => (refusedLocked = true)} />
+        {/key}
+      {/if}
     {/if}
   </div>
 {/if}

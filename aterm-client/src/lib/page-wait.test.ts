@@ -14,7 +14,7 @@ const script = vi.hoisted(() => ({
   },
   calls: [] as string[],
   // What the machines answer, and what the pages host holds (COI-5509).
-  found: { found: null as string | null, silent: [] as string[] },
+  found: { found: null as string | null, silent: [] as string[], removed: false },
   published: true,
 }));
 
@@ -61,7 +61,7 @@ beforeEach(() => {
   store.clear();
   script.calls = [];
   script.app = { accounts: { status: "signed-out", hop: true, listed: true }, hostedPages: { configured: true, open: null, list: [{ page: PAGE }] }, hosts: [], artifacts: {}, attachedHostId: null };
-  script.found = { found: null, silent: [] };
+  script.found = { found: null, silent: [], removed: false };
   script.published = true;
   vi.stubGlobal("sessionStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) });
 });
@@ -186,7 +186,7 @@ describe("a page's own path (COI-5509)", () => {
   it("finds the machine that keeps a page the account never published, then opens it", async () => {
     script.app.hostedPages.list = [];
     script.app.hosts = [{ id: `broker:${DAEMON}`, status: { kind: "online" } }];
-    script.found = { found: `broker:${DAEMON}`, silent: [] };
+    script.found = { found: `broker:${DAEMON}`, silent: [], removed: false };
     const push = await launch(`/p/${PAGE}`);
     await settled();
     push.settlePage();
@@ -202,7 +202,7 @@ describe("a page's own path (COI-5509)", () => {
   it("says nothing opened, naming who could not answer, and asks again when a machine arrives", async () => {
     script.app.hostedPages.list = [];
     script.published = false;
-    script.found = { found: null, silent: ["workstation"] };
+    script.found = { found: null, silent: ["workstation"], removed: false };
     const push = await launch(`/p/${PAGE}`);
     await settled();
     expect(push.pageWait.page).toBe(PAGE);
@@ -214,6 +214,15 @@ describe("a page's own path (COI-5509)", () => {
     push.settlePage();
     await settled();
     expect(made().filter((call) => call.startsWith("asked"))).toHaveLength(2);
+  });
+
+  it("says removed once a machine saw it go, whoever else is silent (COI-5636)", async () => {
+    script.app.hostedPages.list = [];
+    script.published = false;
+    script.found = { found: null, silent: ["workstation"], removed: true };
+    const push = await launch(`/p/${PAGE}`);
+    await settled();
+    expect(push.pageWait.removed).toBe(true);
   });
 
   it("waits for the machines to be listed before ruling one out", async () => {
