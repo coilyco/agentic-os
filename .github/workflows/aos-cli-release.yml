@@ -21,6 +21,8 @@ on:
       - "scripts/fs-shims/**"
       - "scripts/guardfile-python-modules.sh"
       - "scripts/render-aos-packaging.sh"
+      - "scripts/seat-guards/**"
+      - "scripts/ci/seat-guards-package.sh"
       - "scripts/stage-shim-src.sh"
   workflow_dispatch:
     inputs:
@@ -50,6 +52,8 @@ jobs:
     if: ${{ github.ref == 'refs/heads/release' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.next.outputs.new_tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -149,6 +153,37 @@ jobs:
           RELEASE_GIT_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ steps.next.outputs.new_tag }}
         run: bash "$GITHUB_WORKSPACE/scripts/ci/aos-cli-release.sh" update-scoop
+
+  seat-guards-linux:
+    needs: release
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - id: app
+        uses: ./actions/app-token
+        with:
+          app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+          repositories: ${{ github.event.repository.name }}
+      - id: needed
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: echo "yes=$(bash "$GITHUB_WORKSPACE/scripts/ci/seat-guards-needed.sh" "${{ needs.release.outputs.tag }}")" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.needed.outputs.yes == 'yes' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/install-umbra.sh"
+      - if: ${{ steps.needed.outputs.yes == 'yes' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/seat-guards-package.sh" "${{ needs.release.outputs.tag }}" "$RUNNER_TEMP/seat-guards" && gh release upload "${{ needs.release.outputs.tag }}" "$RUNNER_TEMP"/seat-guards/* --clobber --repo "$GITHUB_REPOSITORY"
 
   notify-deploy:
     needs: release
