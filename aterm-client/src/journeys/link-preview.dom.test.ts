@@ -9,7 +9,8 @@ afterEach(() => bed.stop());
 
 const PAGE = "https://pages.example/post";
 const EMPTY = "https://pages.example/empty";
-const answers: MockPreviews = { [PAGE]: { state: "ok", title: "A page about vines", description: "How they climb.", site: "Pages", image: { type: "image/png", data: "iVBORw0KGgo=" } } };
+const STOCK = "https://claude.ai/artifact/00000000";
+const answers: MockPreviews = { [STOCK]: { state: "ok", title: "Claude Artifact", description: "Try out Artifacts created by Claude users" }, [PAGE]: { state: "ok", title: "A page about vines", description: "How they climb.", site: "Pages", image: { type: "image/png", data: "iVBORw0KGgo=" } } };
 
 async function open(previews: MockPreviews | undefined, prompt: string, reply = "Done.", device: "desktop" | "phone" = "phone"): Promise<void> {
   bed = await startBed({ device, transcript: true, previews });
@@ -70,6 +71,14 @@ it("draws nothing for a page with nothing to show", async () => {
   await until(() => bed.mock.previewCalls.length === 1, "the question");
   await settled();
   expect(cards()).toHaveLength(0);
+});
+
+it("draws no card for a site's stock card, and keeps the link", async () => {
+  await open(answers, "Go on", `Board: ${STOCK} and ${PAGE}`, "desktop");
+  await until(() => cards().length === 1 && bed.mock.previewCalls.length === 2, "the other card");
+  await settled();
+  expect(cards().map((card) => card.querySelector("a")!.getAttribute("href"))).toEqual([PAGE]);
+  expect(document.querySelector(`.transcript a[href="${STOCK}"]`)).not.toBeNull();
 });
 
 it("asks nothing of a host that cannot read pages", async () => {

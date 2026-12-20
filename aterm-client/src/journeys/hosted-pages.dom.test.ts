@@ -37,7 +37,9 @@ it("lists published pages beside the seats and cards a new one until it is put a
   await signedIn([published("pg_1", "Every system, every identity")]);
 
   const card = await screen.findByRole("region", { name: "New pages for you" });
-  within(card).getByRole("button", { name: "Every system, every identity" });
+  const open = within(card).getByRole("button", { name: "Every system, every identity" });
+  // The band clamps this element, at its end only (COI-5466). jsdom cannot measure it.
+  expect(open.querySelector(".label")?.textContent).toBe("Every system, every identity");
   const list = await screen.findByRole("region", { name: /^Pages for you/ });
   within(list).getByRole("button", { name: /^Every system, every identity/ });
 
