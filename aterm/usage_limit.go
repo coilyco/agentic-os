@@ -14,7 +14,7 @@ import (
 type limitView struct {
 	Until *time.Time `json:"until,omitempty"`
 	Over  bool       `json:"over,omitempty"`
-	// Card is a claude seat sitting at the usage-limit menu, which no one has answered.
+	// Card is a seat sitting at its usage-limit menu, which no one has answered.
 	Card bool `json:"card,omitempty"`
 }
 

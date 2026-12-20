@@ -5,15 +5,15 @@ import (
 	"time"
 )
 
-// Escape, the menu's own cancel, answers a menu left past its reset (COI-5364). Enter is
-// never sent, since the menu's other rows can switch the seat to paid usage.
+// A menu left past its reset is answered with its harness's dismissal (COI-5364), see
+// usage_limit_harness.go.
 
 var (
 	// limitAnswerGrace is how long past the reset the menu is left, so a window that has
 	// only just ended is not cut short.
 	limitAnswerGrace = time.Minute
-	// limitAnswerSettle is how long an Escape has to close the menu before it counts as
-	// not working.
+	// limitAnswerSettle is how long a dismissal has to close the menu before it counts
+	// as not working.
 	limitAnswerSettle = 30 * time.Second
 	// limitUnknownWait is how long a menu with no readable reset stands before a director
 	// hears. The daemon cannot tell it is over, so it does not answer.
@@ -62,10 +62,11 @@ func nextLimitStep(view *limitView, since, typed time.Time, done limitAnswered, 
 	return limitWait
 }
 
-// answerLimit answers or reports a claude seat on the usage-limit menu, as due.
+// answerLimit answers or reports a seat on its usage-limit menu, as due.
 func (d *daemon) answerLimit(s *ptySession, now time.Time) {
+	keys, keyName := usageLimitsFor(s.seat).dismissal()
 	s.mu.Lock()
-	if s.seat != "claude" || s.scr == nil || s.stateNow != statePrompt {
+	if keys == nil || s.scr == nil || s.stateNow != statePrompt {
 		s.limitDone = limitAnswered{}
 		s.mu.Unlock()
 		return
@@ -89,18 +90,18 @@ func (d *daemon) answerLimit(s *ptySession, now time.Time) {
 
 	switch step {
 	case limitEscape:
-		if err := s.pressEscape(); err != nil {
+		if err := s.pressLimitKeys(keys); err != nil {
 			d.logf("could not answer %s's usage-limit menu: %v", s.name, err)
 			return
 		}
-		d.logf("answered %s's usage-limit menu with Escape, past its reset (try %d)", s.name, tries)
+		d.logf("answered %s's usage-limit menu with %s, past its reset (try %d)", s.name, keyName, tries)
 	case limitTell:
 		reason := "its reset time is unreadable"
 		if view.Until != nil {
-			reason = fmt.Sprintf("Escape did not close it after %d tries", tries)
+			reason = fmt.Sprintf("%s did not close it after %d tries", keyName, tries)
 		}
-		text := fmt.Sprintf("%s (%s claude) has sat at the usage-limit menu for %s and %s, so the daemon left it. Its queued mail waits behind it.",
-			s.name, s.role, waited.Round(time.Minute), reason)
+		text := fmt.Sprintf("%s (%s %s) has sat at the usage-limit menu for %s and %s, so the daemon left it. Its queued mail waits behind it.",
+			s.name, s.role, s.seat, waited.Round(time.Minute), reason)
 		if !d.tellADirector(s, text) {
 			d.logf("no director is up to hear that %s sits at the usage-limit menu", s.name)
 			s.mu.Lock()
@@ -110,13 +111,13 @@ func (d *daemon) answerLimit(s *ptySession, now time.Time) {
 	}
 }
 
-// pressEscape sends one Escape, unless a message is being typed into the seat.
-func (s *ptySession) pressEscape() error {
+// pressLimitKeys sends a dismissal, unless a message is being typed into the seat.
+func (s *ptySession) pressLimitKeys(keys []byte) error {
 	if !s.deliverMu.TryLock() {
 		return fmt.Errorf("a message is being typed into %s", s.name)
 	}
 	defer s.deliverMu.Unlock()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return s.writePTY([]byte{0x1b})
+	return s.writePTY(keys)
 }
