@@ -500,8 +500,8 @@ func (d *daemon) questionSubmitLocked(entry *artifactEntry, store *pageStore, ke
 	d.scheduleNoticeLocked(entry, store, append(keys, questionSubmittedKey)...)
 }
 
-// noticeSeat is who hears an answer: the hosting seat instance while it lives, else a live
-// seat of the page's role, else the director. Nil leaves the answer in the store.
+// noticeSeat is who hears an answer: the hosting seat instance while it lives, else a
+// live seat of the page's role, else the director. Nil leaves it in the store.
 func (d *daemon) noticeSeat(owner string, started time.Time, role string) *ptySession {
 	if seat := d.session(owner); seat != nil && seat.started.Equal(started) {
 		return seat
