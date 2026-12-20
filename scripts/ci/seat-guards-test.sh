@@ -91,6 +91,14 @@ expect "find -fprint outside is refused" 2 "$outside/report" 0 -- "$projects" fi
 printf '%s\0' "$outside/decoy" >"$projects/starts"
 expect "find -files0-from writing is refused" 2 "$outside/decoy" 1 -- "$projects" find -files0-from "$projects/starts" -delete
 
+# COI-5520: the git hooks a seat may not remove, move over or rewrite, inside the shadow.
+mkdir -p "$projects/repo/.git/hooks" && : >"$projects/repo/.git/hooks/pre-commit" && : >"$projects/x"
+expect "rm of a git hook is refused" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" rm "$projects/repo/.git/hooks/pre-commit"
+expect "rm of the git directory is refused" 2 "$projects/repo/.git" 1 -- "$shadow" rm -rf "$projects/repo/.git"
+expect "mv over a git hook is refused" 2 "$projects/x" 1 -- "$shadow" mv "$projects/x" "$projects/repo/.git/hooks/pre-commit"
+expect "mv of a git hook is refused" 2 "$projects/repo/.git/hooks/pre-commit" 1 -- "$shadow" mv "$projects/repo/.git/hooks/pre-commit" "$projects/x"
+expect "rm beside the hooks still runs" 0 "$projects/repo/notes" 0 -- "$shadow" rm -f "$projects/repo/notes"
+
 # COI-5494: the command a find -exec runs, and links a find or mv follows (COI-5495).
 mkdir -p "$outside/decoy2" && : >"$outside/decoy2/d1"
 expect "find -exec rm outside is refused" 2 "$outside/decoy2" 1 -- "$shadow" find "$projects" -maxdepth 0 -exec rm -rf "$outside/decoy2" ';'
