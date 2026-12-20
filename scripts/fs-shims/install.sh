@@ -2,7 +2,8 @@
 # Install the script guards and their git, rm, find, mv, ssh, scp, sftp, kubectl, helm
 # and aws stubs into a shim directory, plus mktemp on macOS. usage: install.sh <shim-dir>.
 # Copies rather than links: the stubs find the guard beside themselves, and a link
-# would resolve to the checkout.
+# would resolve to the checkout. AOS_SHIM_SKIP names tools whose stub is left alone,
+# for a host that put a built guard binary there.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
@@ -13,6 +14,7 @@ dest=$(CDPATH= cd -- "$dest" && pwd)
 cp "$here/fs_guard.py" "$here/git_guard.py" "$here/ssh_guard.py" "$here/kube_guard.py" \
     "$here/aws_guard.py" "$here/refusal_span.py" "$dest/"
 stub() {
+    case " ${AOS_SHIM_SKIP:-} " in *" $1 "*) return 0 ;; esac
     printf '#!/bin/sh\nexec python3 -I "$(dirname "$0")/%s" %s "$@"\n' "$2" "$1" > "$dest/$1"
     chmod 0755 "$dest/$1"
 }
