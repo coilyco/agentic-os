@@ -85,6 +85,14 @@ REFUSED = [
     "python3 -c 'print(open(\"/proc/self/environ\").read())'",
     'echo "see /proc/self/environ" | xargs -n1 cat',
     "cat <<EOF\n$(env)\nEOF",
+    # A `case` arm or a comment holds a `)` that closes nothing (COI-5556).
+    "cat <<X\n$(case a in a) env;; esac)\nX",
+    "cat <<X\n$(true # )\nenv\n)\nX",
+    'cat <<X\n$(case "$y" in b) ls;; *) env;; esac)\nX',
+    "cat <<X\n$(case a in (a) env;; esac)\nX",
+    "cat <<X\n$(if true; then case a in a) env;; esac; fi)\nX",
+    "cat <<X\n$(env | grep case in)\nX",
+    "echo $(case a in a) env;; esac)",
     "cat <<EOF\nit's `cat /proc/self/environ`\nEOF",
 ]
 
@@ -117,6 +125,9 @@ PASSED = [
     'for key in a b; do echo "$key"; done',
     "echo '$(env)'",
     "python3 - <<'EOF'\nseen = set()\nEOF",
+    "cat <<X\n$(case a in a) echo hi;; esac)\nenv stays text here\nX",
+    "cat <<X\n$(date # )\n)\nenv stays text here\nX",
+    "cat <<X\n$(echo ${#HOME} $#)\nenv stays text here\nX",
     "cat > x.sh <<'EOF'\ncat <<X\n$(env)\nX\nEOF",
     "git commit -m \"$(cat <<'EOF'\nfix: what env prints\n\nset\nEOF\n)\"",
     "git log --oneline -- env set",
