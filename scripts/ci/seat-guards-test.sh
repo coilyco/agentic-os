@@ -14,7 +14,7 @@ for tool in rm mv find; do
 done
 
 # controls must fail on a broken gate, or a pass proves nothing. Widened: /tmp, where
-# the cases live, is a root, so the outside case is admitted. Narrowed: the shadow root is gone.
+# the cases live, is a root, so the outside case is admitted. Narrowed: no shadow root.
 mutate() {
   label=$1 sedexpr=$2 want=$3
   /bin/rm -rf "$work/proj-mut" && mkdir -p "$work/proj-mut" && cp -R "$here/rm/.umbra" "$work/proj-mut/"
