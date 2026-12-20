@@ -48,6 +48,7 @@ type mcpBackend struct {
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, html, page string, waiting, standing bool) (frame, error)
 	askPage   func(title string, body askPageBody, page string, standing bool) (frame, error)
+	typedPage func(title, kind string, spec typedSpec, page string, standing bool) (frame, error)
 	pageStore func(frame) (frame, error)
 	// widget saves, fills, lists and removes this host's widgets as the seat.
 	widget func(frame) (frame, error)
@@ -84,6 +85,7 @@ var liveBackend = mcpBackend{
 	page:        pageCall,
 	hostPage:    hostPage,
 	askPage:     askPage,
+	typedPage:   typedPageCall,
 	pageStore:   pageStoreCall,
 	widget:      widgetRequest,
 	ask:         askChoice,
@@ -186,6 +188,18 @@ type askPageInput struct {
 	askPageBody
 	Page     string `json:"page,omitempty" jsonschema:"the id of a question page you asked before, to replace it. Its answers are cleared"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its answers after this seat ends, and across a daemon restart"`
+}
+
+type typedPageInput struct {
+	Title    string    `json:"title" jsonschema:"the name shown above the page, one line"`
+	Kind     string    `json:"kind" jsonschema:"checklist or form"`
+	Spec     typedSpec `json:"spec"`
+	Page     string    `json:"page,omitempty" jsonschema:"the id of a typed page you published before, to replace it. Its answers are cleared"`
+	Standing bool      `json:"standing,omitempty" jsonschema:"keep it and its answers after this seat ends, and across a daemon restart"`
+}
+
+type readTypedPageInput struct {
+	Page string `json:"page" jsonschema:"the typed page id, pg_ and 20 characters, or page@host"`
 }
 
 type readPageStoreInput struct {
@@ -647,6 +661,40 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(askedLine(reply, len(input.Questions)), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "typed_page",
+		Description: "Publish a page as data: a checklist the owner ticks through, or a form they fill in. The daemon renders it, " +
+			"so you write no HTML or CSS. `kind` checklist takes spec.groups of {heading?, items: [{id, text, inferred?}]}, 120 items " +
+			"in all, each with a note field. `kind` form takes spec.fields of {id, label, type, hint?, required?, options?}, up to 60, " +
+			"type being text, longtext, number, date, bool or choice. spec.sections is optional markdown context. It needs a durable host. It does not wait: it returns the page id and URL, and marks " +
+			"the page waiting. Every answer is saved as it is given, and on Submit you are typed one `[from the owner, on page ...]` " +
+			"line with `id: value` lines, then read_typed_page returns the answers. `page` replaces a typed page and clears its answers. " +
+			"Cite the page by its full URL.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input typedPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.typedPage(input.Title, input.Kind, input.Spec, input.Page, input.Standing)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(hostedLine(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "read_typed_page",
+		Description: "Read a typed page: {kind, state, answers, rev, receipt}. state is open or submitted, and answers are there " +
+			"before a submit too. answers is keyed by item or field id, a checklist item as {checked, note}. " +
+			"receipt is {at, delivered, to} for the last submit. Who may read it is as for read_page_store.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input readTypedPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.pageStore(frame{Type: "page_store_read", PageID: input.Page})
+		if err != nil {
+			return nil, nil, err
+		}
+		read, err := typedReadFrom(input.Page, reply)
+		if err != nil {
+			return nil, nil, err
+		}
+		return jsonResult(read)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
