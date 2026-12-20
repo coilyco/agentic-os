@@ -17,8 +17,8 @@ and no model: [`scripts/rule_claims.py`](../../../../scripts/rule_claims.py).
   to write the rule into the owning AGENTS.md or skill and cite it, or to reword the
   claim as not a rule.
 * **Passes** - a message that cites one of those, a phrase inside code or a `>`
-  quote, a continuation the guard itself caused (`stop_hook_active`), and a payload
-  with no `last_assistant_message`.
+  quote, a continuation the guard itself caused, and a payload with no
+  `last_assistant_message`.
 * **Not a written home** - a tracker ref such as `COI-4931`. A comment on a record is
   where these rules have been dying.
 * **Fails open** on input it cannot read, so a broken guard stops no seat.
@@ -29,6 +29,12 @@ and no model: [`scripts/rule_claims.py`](../../../../scripts/rule_claims.py).
 `~/.claude/settings.json`, beside any other Stop hook and repointing a copy wired from
 another checkout. Hosts converge through the same infrastructure runs as the other
 guards.
+
+The same run writes the goose plugin `~/.agents/plugins/agentic-os-guards`, whose
+`Stop` hook runs this script
+([goose hooks](https://goose-docs.ai/docs/guides/context-engineering/hooks)). goose
+sends no `stop_hook_active`, so a block leaves a marker in the session home, and
+the next stop or the next prompt clears it.
 
 ## The audit
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Count the times a seat finds its Playwright profile held by someone else.
 
-As a PostToolUseFailure hook it logs who was refused, who held the profile and
-for how long after. `--report` prints the log. tooling-aterm-client
-references/browser-lockouts.md
+As a PostToolUseFailure hook, under Claude Code and goose, it logs who was refused,
+who held the profile and for how long after. `--report` prints the log.
+tooling-aterm-client references/browser-lockouts.md
 """
 from __future__ import annotations
 
@@ -24,6 +24,9 @@ SERVER_PREFIX = "playwright"
 POLL_SECONDS = 10
 WATCH_LIMIT_SECONDS = 24 * 3600
 LOG_ENV = "AOS_BROWSER_LOCKOUT_LOG"
+GOOSE_PLUGIN = Path(".agents/plugins/agentic-os-guards")
+# A refusal older than this belongs to an earlier call.
+REFUSAL_SECONDS = 60
 
 
 def account_home() -> Path:
@@ -92,14 +95,53 @@ def output_of(*command: str) -> str:
         return ""
 
 
+def parent_table() -> dict[int, int]:
+    lines = output_of("ps", "-Ao", "pid=,ppid=").splitlines()
+    return dict(tuple(map(int, line.split())) for line in lines)
+
+
+def refusals() -> Path:
+    """Where the server wrapper leaves a refusal, one file per harness process."""
+    return Path.home() / ".local/state/agentic-os/browser-refusals"
+
+
+def note_refusal(text: str) -> None:
+    """Keep a server's refusal for the hook of the harness that started it."""
+    match = REFUSAL.search(text)
+    if not match:
+        return
+    try:
+        refusals().mkdir(parents=True, exist_ok=True)
+        (refusals() / str(os.getppid())).write_text(match.group(0))
+    except OSError as error:
+        print(f"seat_browser_lockout: could not keep the refusal: {error}", file=sys.stderr)
+
+
+def take_refusal() -> str:
+    """The fresh refusal left for a process above this one, used once."""
+    if not refusals().is_dir():
+        return ""
+    pid, seen, parents = os.getpid(), set(), parent_table()
+    while pid > 1 and pid not in seen:
+        path = refusals() / str(pid)
+        try:
+            if time.time() - path.stat().st_mtime <= REFUSAL_SECONDS:
+                text = path.read_text()
+                path.unlink()
+                return text
+        except OSError:
+            pass
+        seen.add(pid)
+        pid = parents.get(pid, 0)
+    return ""
+
+
 def seat_above(pid: int) -> str:
     """The treehouse seat whose process tree holds pid, empty when none does."""
     try:
         sessions = json.loads(output_of("treehouse", "agents", "--json"))["sessions"]
         seats = {view["pid"]: view["name"] for view in sessions}
-        parents = dict(
-            tuple(map(int, line.split())) for line in output_of("ps", "-Ao", "pid=,ppid=").splitlines()
-        )
+        parents = parent_table()
     except (ValueError, KeyError, TypeError):
         return ""
     seen: set[int] = set()
@@ -137,10 +179,14 @@ def watch(event: str, profile: str, holder_pid: int, poll: float = POLL_SECONDS)
 
 def handle(payload: dict) -> str:
     """Log a refusal and return what to tell the seat, empty for any other failure."""
-    # "mcp__<server>__<tool>"
+    # "mcp__<server>__<tool>" from Claude Code, "<server>__<tool>" from goose.
     server = str(payload.get("tool_name") or "").removeprefix("mcp__").split("__")[0]
-    match = REFUSAL.search(str(payload.get("error") or ""))
-    if not server.startswith(SERVER_PREFIX) or not match:
+    if not server.startswith(SERVER_PREFIX):
+        return ""
+    # goose names the event "event" and sends no error text.
+    error = take_refusal() if "event" in payload else payload.get("error")
+    match = REFUSAL.search(str(error or ""))
+    if not match:
         return ""
     profile = match.group(1)
     role = server[len(SERVER_PREFIX):].lstrip("_")
@@ -187,6 +233,7 @@ def wired(settings: Path) -> bool:
 
 def report(days: int) -> str:
     path, settings = log_path(), account_home() / ".claude/settings.json"
+    goose = account_home() / GOOSE_PLUGIN / "hooks/hooks.json"
     logged = records(path)
     waits = {r["id"]: r["waited_s"] for r in logged if r.get("kind") == "freed"}
     since = now() - timedelta(days=days)
@@ -207,8 +254,11 @@ def report(days: int) -> str:
         rows.append(f"{r['at']}  {r.get('role') or '-'}  {r['seat']} refused, {holder} held it, {length}")
     summary = f"{len(rows)} lockouts in the last {days} days, longest {span(longest)}"
     # A zero from an unwired host is not a zero.
-    hook = "wired" if wired(settings) else "NOT WIRED, so this host is not counting"
-    return "\n".join([summary, *rows, f"log: {path}", f"hook: {hook} ({settings})"])
+    hooks = [
+        f"{name}: {'wired' if wired(file) else 'NOT WIRED, so it is not counting'} ({file})"
+        for name, file in (("hook", settings), ("goose hook", goose))
+    ]
+    return "\n".join([summary, *rows, f"log: {path}", *hooks])
 
 
 def main() -> int:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply public-safe base preference keys into ~/.claude/settings.json.
+"""Apply public-safe base keys into ~/.claude/settings.json, and goose's hook plugin.
 
 The fleet-wide keys every host gets whether or not the private overlay is
 present. Auto-memory is off because point-in-time memory drifts, and Claude in
@@ -13,11 +13,15 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seat_browser_lockout import GOOSE_PLUGIN  # noqa: E402
 
 HOME = Path.home()
 SETTINGS_PATH = HOME / ".claude" / "settings.json"
@@ -204,6 +208,33 @@ def merge_rule_claim_hook(settings: dict) -> bool:
     return merge_guard_hook(settings, "Stop", RULE_CLAIM_GUARD_SCRIPT, None)
 
 
+def goose_hook(script: Path, matcher: str | None = None) -> list[dict]:
+    group = {"hooks": [{"type": "command", "command": shlex.quote(str(script)), "timeout": 20}]}
+    return [{"matcher": matcher, **group} if matcher else group]
+
+
+def write_goose_plugin(home: Path) -> bool:
+    """goose reads hooks from ~/.agents/plugins, not settings.json. True when written."""
+    if os.name == "nt":
+        return False
+    hooks = {
+        "PostToolUseFailure": goose_hook(BROWSER_LOCKOUT_SCRIPT, "^playwright"),
+        "Stop": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
+        "UserPromptSubmit": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
+    }
+    about = "agentic-os seat hooks: browser lockouts and uncited rule claims"
+    manifest = {"name": GOOSE_PLUGIN.name, "version": "1.0.0", "description": about}
+    changed = False
+    for name, body in (("plugin.json", manifest), ("hooks/hooks.json", {"hooks": hooks})):
+        path, text = home / GOOSE_PLUGIN / name, json.dumps(body, indent=2) + "\n"
+        if path.is_file() and path.read_text() == text:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        changed = True
+    return changed
+
+
 def parse_ops_areas(help_text: str) -> list[str]:
     """Area names from the COMMANDS block of `aosguard ops --help`."""
     areas: list[str] = []
@@ -369,6 +400,8 @@ def main() -> int:
 
     # Before the settings that name it, and every run, so it follows the checkout.
     write_shell_launcher()
+    if write_goose_plugin(HOME):
+        print(f"wrote   {HOME / GOOSE_PLUGIN} (goose hooks)")
 
     if not changed:
         print(f"base settings unchanged in {os.path.realpath(SETTINGS_PATH)}")
