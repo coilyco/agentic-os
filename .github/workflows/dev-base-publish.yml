@@ -8,6 +8,9 @@ on:
     paths:
       - "docker/**"
       - "scripts/fs-shims/**"
+      - "actions/publish-dev-base/**"
+      - "actions/dev-base-read-token/**"
+      - "scripts/ci/derive-draft-tag.sh"
   workflow_dispatch:
     inputs:
       sha:
