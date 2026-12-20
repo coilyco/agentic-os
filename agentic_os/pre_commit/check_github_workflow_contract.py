@@ -10,8 +10,10 @@ labels until the repo flips. See docs/dev-container.md.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
@@ -83,11 +85,13 @@ def repo_is_public(root: Path) -> bool:
             capture_output=True, text=True, check=True,
         ).stdout.strip()
         slug = url.removesuffix(".git").split("github.com")[-1].lstrip(":/")
-        out = subprocess.run(
-            ["gh", "api", f"repos/{slug}"], capture_output=True, text=True, check=True
-        ).stdout
-        return json.loads(out).get("private") is False
-    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        request = urllib.request.Request(f"https://api.github.com/repos/{slug}")
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+            return json.loads(response.read()).get("private") is False
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, ValueError):
         return False
 
 
