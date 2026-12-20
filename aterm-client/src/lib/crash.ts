@@ -40,9 +40,11 @@ export function scrub(value: unknown, depth = 0): unknown {
 const URL_AUTHORITY = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#"'<>)]+/gi;
 const HOST = "[host]";
 const URL_DEPTH = 32;
+// A signed page link is its own credential: whoever holds the signature reads the page.
+const PAGE_SIGNATURE = /(\/s\/\d+\/)[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 
 export function scrubUrl(text: string): string {
-  return text.replace(URL_AUTHORITY, `$1${HOST}`);
+  return text.replace(URL_AUTHORITY, `$1${HOST}`).replace(PAGE_SIGNATURE, `$1${SCRUBBED}`);
 }
 
 // Every string, at any depth, so a url under any key or in a stack frame is covered.
