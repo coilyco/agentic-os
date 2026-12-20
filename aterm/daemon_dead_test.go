@@ -63,6 +63,7 @@ func TestDeadSeatsStopAtTheCap(t *testing.T) {
 func TestADaemonStartingMarksARecordWithNoHolderDead(t *testing.T) {
 	started := time.Now().UTC().Add(-time.Hour)
 	stale := ledgerEntry{Name: "stale-running-seat", Role: "eng-platform", Seat: "claude", Conversation: "5d0f1c2e-1111-4222-8333-944455556666", Started: started}
+	ownState(t, t.TempDir())
 	if err := writeLedger(ledgerDir(), stale); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
