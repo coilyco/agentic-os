@@ -31,11 +31,8 @@ func replyLine(title, body string) string {
 // pageReply keeps the owner's words and types them into the hosting seat. It is its
 // own frame, not a store write, so the page inside the frame cannot send one.
 func (d *daemon) pageReply(cl *client, message frame) error {
-	if entry, ok := d.publishedOwner(message.ArtifactID); ok {
-		return d.publishedReply(cl, message, entry)
-	}
-	if err := d.requireDurable(); err != nil {
-		return err
+	if !d.keepsPage(message.ArtifactID) {
+		return d.publishedReply(cl, message)
 	}
 	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reply as the owner, use `treehouse send`"); err != nil {
 		if reasonFor(err) == reasonPasskeyRequired {
@@ -70,6 +67,17 @@ func (d *daemon) pageReply(cl *client, message frame) error {
 		}
 	}
 	return cl.c.write(frame{Type: "page_replied", ID: message.ID, ArtifactID: message.ArtifactID, Rev: rev, Delivered: delivered})
+}
+
+// keepsPage says whether this daemon hosts the page, rather than it being published.
+func (d *daemon) keepsPage(id string) bool {
+	if d.requireDurable() != nil {
+		return false
+	}
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	_, err := d.hostedLocked(id)
+	return err == nil
 }
 
 // replySeat is the seat that hears a reply (noticeSeat), nil when none is up. The

@@ -247,6 +247,36 @@ func TestPageRemoveDropsAHostedPageForItsSeat(t *testing.T) {
 	}
 }
 
+// COI-5174: a seat with no way to write a file sends the hosted page in the call.
+func TestHostPageTakesAnInlinePage(t *testing.T) {
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	reply, err := r.call(s, frame{Type: "page_host", Title: "Inline", HTML: "<p>i</p>"})
+	if err != nil || !hostedPageID.MatchString(reply.PageID) {
+		t.Fatalf("host inline = %+v, %v", reply, err)
+	}
+	if f := nextFrame(t, r.watcher, "artifact"); f.Artifact.HTML != "<p>i</p>" {
+		t.Fatalf("the watcher gets the inline page: %+v", f.Artifact)
+	}
+	file := filepath.Join(cwd, "p.html")
+	if err := os.WriteFile(file, []byte("<p>f</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		request frame
+		reason  string
+	}{
+		"both":      {frame{Type: "page_host", Title: "T", Path: file, HTML: "<p>i</p>"}, ""},
+		"neither":   {frame{Type: "page_host", Title: "T"}, ""},
+		"too large": {frame{Type: "page_host", Title: "T", HTML: strings.Repeat("x", maxArtifactBytes+1)}, reasonTooLarge},
+		"a token":   {frame{Type: "page_host", Title: "T", HTML: "<p>" + s.token + "</p>"}, reasonSecretInPage},
+	} {
+		if reply, err := r.call(s, c.request); err == nil || reply.Reason != c.reason {
+			t.Fatalf("%s: %+v %v", name, reply.Reason, err)
+		}
+	}
+}
+
 func TestHostingRefusesATokenAndAPageTooBigForAFrame(t *testing.T) {
 	r := durableRig(t)
 	s, cwd := r.seat("scientist-evie")

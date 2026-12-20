@@ -177,3 +177,29 @@ def test_a_refused_call_is_kept_before_the_harness_reads_it(monkeypatch: pytest.
 
     assert seen == [("held", b"")]
     assert WRAPPER.error_text({"id": 2, "result": {"content": [{"type": "text", "text": "held"}]}}) == ""
+
+
+def test_a_refusal_reaches_the_harness_naming_the_holder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    profile = tmp_path / "role"
+    profile.mkdir()
+    (profile / "SingletonLock").symlink_to(f"host-{os.getpid()}")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setitem(WRAPPER.held_by.__globals__, "seat_above", lambda pid: "role-first")
+    out = io.BytesIO()
+    link = WRAPPER.Relay(None, WRAPPER.Traffic(0, Clock()), out)
+    refused = f"Error: Browser is already in use for {profile}, use --isolated"
+    parts = [{"type": "text", "text": "### Error"}, {"type": "text", "text": refused}]
+    link.server_line(json.dumps({"id": 1, "result": {"isError": True, "content": parts}}).encode() + b"\n")
+
+    [first, second] = json.loads(out.getvalue())["result"]["content"]
+    assert first["text"] == "### Error"
+    assert second["text"].startswith(f"{refused}\nThe Playwright profile is held by role-first.")
+
+
+def test_any_other_failure_passes_through_untouched() -> None:
+    out = io.BytesIO()
+    link = WRAPPER.Relay(None, WRAPPER.Traffic(0, Clock()), out)
+    line = b'{"id":1,"result":{"isError":true,"content":[{"type":"text","text":"no such element"}]}}\n'
+    link.server_line(line)
+
+    assert out.getvalue() == line

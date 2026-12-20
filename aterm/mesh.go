@@ -168,6 +168,26 @@ func (m *meshNet) link(host string) *meshLink {
 	return nil
 }
 
+// replyLink is the link a relayed reply goes over: the one the peer dialed when there is
+// one, so the peer knows by TLS that this end is this daemon.
+func (m *meshNet) replyLink(host string) *meshLink {
+	m.mu.Lock()
+	accepted := m.accepted[strings.ToLower(host)]
+	m.mu.Unlock()
+	if accepted != nil {
+		return accepted
+	}
+	return m.link(host)
+}
+
+// mayRelayOwner is whether link may carry the owner's words. One this daemon dialed may,
+// and an accepted one only from a peer this daemon cannot dial (references/mesh.md).
+func (m *meshNet) mayRelayOwner(link *meshLink) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return link.dialed || m.dialed[strings.ToLower(link.host)] == nil
+}
+
 // links is one link per peer, sorted by host.
 func (m *meshNet) links() []*meshLink {
 	m.mu.Lock()
@@ -582,6 +602,10 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshRead(message), true
 	case meshPageStore:
 		return d.meshReadStore(link, message), true
+	case meshPageOwner:
+		return d.meshPublishedOwner(message), true
+	case meshPageReply:
+		return d.meshTakeReply(link, message), true
 	case meshClose, meshDrop, meshStash:
 		return d.meshEnd(link, message), true
 	case meshRedirect:

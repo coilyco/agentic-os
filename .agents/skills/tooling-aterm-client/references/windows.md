@@ -29,3 +29,7 @@ one rotation at 256 KB. It has start, sign-in return, window close, panic, updat
 install and exit lines, in UTC. A killed or crashed run cannot write its own, so
 the next start says the previous one was cut off. A Windows logoff may read the
 same way.
+
+**Downloaded installers** stay in `%TEMP%\Treehouse-<version>-updater-*` after an
+install. The app removes those at or below its own version, at launch and at each
+update check (COI-5627).

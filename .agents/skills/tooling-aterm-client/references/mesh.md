@@ -78,6 +78,8 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 
 **The residual.** The mesh admits a device, not a process on it. While a host's daemon holds no link, another process on that admitted device can open one and claim any role and identity under that host's name. It cannot claim another host's. An admitted device can also type a stamped message into a seat, or start one, with no passkey. Claiming to be the director or the operator, it can drop a seat's mail and close it, `--force` included. It can read any seat's visible screen, redacted by shape only, so a secret of another shape, or the tail of one whose start scrolled off, is shown. Claiming a page's role or `prod-director`, it can read that page's answers.
 
+**The owner's stamp is held tighter.** The relaying daemon checks that the owner sent the reply, so the publishing daemon takes `mesh_page_reply` only over a link it dialed. It takes one over an accepted link only from a peer it holds no dialed link to, such as a laptop seen from a pod. There the residual above applies, and a process on that device could type words stamped as the owner's.
+
 ## The wire
 
 `treehouse.mesh.v1` is one JSON frame per websocket text message. The dialer sends `mesh_hello`, the listener answers `mesh_welcome`, and then either side sends requests with an `id`, answered by `mesh_reply`:
@@ -86,6 +88,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * `mesh_list` answers the host's sessions.
 * `mesh_status` answers one session's redacted status.
 * `mesh_page_store` answers one page's answer store to a role.
+* `mesh_page_owner` answers whether this host published a page, and when. `mesh_page_reply` types the owner's [reply](page-store.md#the-reply-box) into that seat.
 * `mesh_close` and `mesh_drop` end a session or discard its mail, for a director or the operator.
 * `mesh_redirect` queues one undelivered message from a stuck seat on the sender's host onto a same-role seat here, stamped with its original sender. The receipts then follow `mesh_event` back, forwarded on if that sender is on a third host.
 * `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
