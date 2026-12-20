@@ -319,29 +319,12 @@ func discoverAuthProjection(
 	layout string,
 	readKeyring codexKeyringReader,
 ) (authProjection, error) {
-	if layout == "codex" {
-		return discoverCodexAuthProjection(ctx, readKeyring)
+	for _, entry := range harnessCredentials {
+		if entry.harness == layout && entry.project != nil {
+			return entry.project(ctx, readKeyring)
+		}
 	}
-	if layout == "claude" {
-		return discoverClaudeAuthProjection(ctx, readClaudeKeyringSecret)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return authProjection{}, nil
-	}
-	var source, target string
-	switch layout {
-	case "goose":
-		source = filepath.Join(home, ".config", "goose", "config.yaml")
-		target = containerAuthRoot + "/goose.yaml"
-	default:
-		return authProjection{}, nil
-	}
-	info, err := os.Stat(source)
-	if err != nil || !info.Mode().IsRegular() {
-		return authProjection{}, nil
-	}
-	return authProjection{Mounts: []authMount{{HostPath: source, ContainerPath: target}}}, nil
+	return authProjection{}, nil
 }
 
 // claudeKeyringReader isolates the platform keyring so the discovery order is

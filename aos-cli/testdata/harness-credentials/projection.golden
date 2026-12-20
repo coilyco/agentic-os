@@ -1,0 +1,10 @@
+layout="goose" files: mounts=[~/.config/goose/config.yaml -> /run/aos/auth/goose.yaml] err=<nil>
+layout="claude" files: mounts=[~/.claude/.credentials.json -> /run/aos/auth/claude.json] err=<nil>
+layout="codex" files: mounts=[~/.codex/auth.json -> /run/aos/auth/codex.json] err=<nil>
+layout="opencode" files: mounts=[] err=<nil>
+layout="" files: mounts=[] err=<nil>
+layout="goose" env: mounts=1 err=<nil>
+layout="claude" env: mounts=0 err=<nil>
+layout="codex" env: mounts=0 err=<nil>
+layout="opencode" env: mounts=0 err=<nil>
+layout="" env: mounts=0 err=<nil>
