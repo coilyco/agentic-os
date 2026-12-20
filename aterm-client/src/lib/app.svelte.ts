@@ -102,7 +102,7 @@ export const app = $state({
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
   /** The signed-in account. `checking` is a page asking its cookie. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, codeDue: false, checking: false },
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, checking: false },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -1927,8 +1927,7 @@ async function finishHandoff(returnUrl: string): Promise<void> {
     Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: false });
     // Back from making a passkey: the list is the truth, so only the place is restored.
     if (hop.intent === "add" || hop.intent === "code") {
-      app.accounts.backFromAdd = hop.intent === "add";
-      app.accounts.codeDue = hop.intent === "code";
+      app.accounts.backFromAdd = true;
       reopenSettings = true;
       openSettings();
     }
@@ -1970,7 +1969,7 @@ export async function signInThroughBrowser(again = false, intent?: "add" | "code
     const browser = IN_APP ? systemBrowser() : null;
     if (IN_APP && !browser) throw new HandoffError(NO_BROWSER);
     // The base path: accounts allows exact return addresses only.
-    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + import.meta.env.BASE_URL, intent === "add" ? intent : undefined);
+    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + import.meta.env.BASE_URL, intent);
     pending = { verifier: hop.verifier, state: hop.state, ...(intent ? { intent } : {}) };
     keepPending(pending);
     if (browser) {
@@ -2064,16 +2063,9 @@ export function createPasskeyOnAccounts(): Promise<void> {
   return signInThroughBrowser(true, "add");
 }
 
-/** A code for another browser. A stale sign-in hops to accounts first, then shows it. */
-export async function passkeyCodeForAnotherBrowser(mayLeave = true): Promise<{ kind: "code"; code: string; expiresIn: number; origin: string } | { kind: "left" }> {
-  try {
-    return { kind: "code", ...(await accountsClient!.passkeyCode()), origin: accountsClient!.origin };
-  } catch (error) {
-    if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
-    if (!mayLeave || (error as { code?: string } | null)?.code !== "forbidden") throw error;
-  }
-  await signInThroughBrowser(true, "code");
-  return { kind: "left" };
+/** A code for another browser: accounts' page confirms with a passkey, then shows it. */
+export function addPasskeyOnAnotherBrowser(): Promise<void> {
+  return signInThroughBrowser(true, "code");
 }
 
 /** Renames a passkey. */

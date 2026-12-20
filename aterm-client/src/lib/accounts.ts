@@ -202,17 +202,6 @@ export class AccountsClient {
     return this.#begin(await this.#post<SessionReply>("/v1/auth/login/finish", { ceremony: begin.ceremony, credential }));
   }
 
-  /** The accounts origin, which a code for another browser is typed at. */
-  get origin(): string {
-    return this.#base;
-  }
-
-  /** A code that adds one passkey elsewhere, for 2 minutes. Refusal: forbidden. */
-  async passkeyCode(): Promise<{ code: string; expiresIn: number }> {
-    const reply = await this.#authed<{ grant: string; expires_in: number }>("POST", "/v1/auth/credentials/grant", {});
-    return { code: reply.grant, expiresIn: reply.expires_in };
-  }
-
   /** The passkeys this account holds, and whether a Google sign-in is linked to it. */
   async passkeys(): Promise<{ passkeys: PasskeyInfo[]; googleLinked: boolean }> {
     const reply = await this.#authed<{ credentials: CredentialReply[]; google_linked?: boolean }>("GET", "/v1/auth/credentials");
