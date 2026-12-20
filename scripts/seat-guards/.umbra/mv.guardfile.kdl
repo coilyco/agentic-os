@@ -1,0 +1,16 @@
+description "A seat's mv stays inside the session shadow and the Claude scratchpad."
+
+wrap seat mv {
+    exec mv
+    replace
+    can run "*" {
+        gate paths-within {
+            operands "positional-and-target"
+            root-parent-env "AOS_NATIVE_SESSION_PROJECTS"
+            root-env "AOS_FS_GUARD_ROOTS"
+            root "/private/tmp/claude-{uid}"
+            root "/tmp/claude-{uid}"
+            reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
+        }
+    }
+}
