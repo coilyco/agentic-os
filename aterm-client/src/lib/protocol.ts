@@ -543,6 +543,8 @@ export interface HostConnection {
   readonly brokered?: boolean;
   /** Asks accounts for a new unlock token. Only a brokered connection has it. */
   unlockAgain?(): void;
+  /** Ends the unlock now. The daemon answers only a remote device (COI-5407). */
+  lock?(): void;
   readonly passkey?: PasskeyChannel;
   readonly approvals?: ApprovalChannel;
   readonly operatorLogins?: OperatorLoginChannel;

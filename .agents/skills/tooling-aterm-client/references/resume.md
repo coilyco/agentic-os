@@ -23,6 +23,10 @@ A phone lock drops the websocket, and the redial is a new connection that starts
 
 `treehouse daemon --resume-window <app|0|duration>`, or `ATERM_RESUME_WINDOW`. The default is `app`: no idle timeout, and the daemon keeps at most 64 closed proofs, oldest first. `0` turns resume off and restores one unlock per connection. A duration such as `60m` bounds a proof from its connection's drop. A negative value is refused. The daemon logs the setting at start and `a remote device resumed its unlock` on each resume.
 
+## The idle limit and the Lock button (COI-5407)
+
+`treehouse daemon --idle-lock <off|0|duration>`, or `ATERM_IDLE_LOCK`, default `15m` (Jev's pick, confidence 0.46, so tune it). A remote device with no action from its person for that long is told `locked` with reason `idle`, its proof is revoked, and its connection closes. The redial meets a locked welcome and the client shows nothing of the host. `ping` and `conn_log` are not actions. The Lock button on the host panel sends `lock` and ends the unlock the same way, reason `locked`. After either, a brokered channel is not unlocked by its kept sign-in until the person presses Unlock, and a direct one asks for its passkey or device key.
+
 ## Pixel procedure
 
 Nothing below has run on a phone. Every result is **unverified** until Kai or a seat with a Pixel fills it in. The APK must carry the client half that presents the proof (COI-3305, frontend), and the host daemon must run this build.

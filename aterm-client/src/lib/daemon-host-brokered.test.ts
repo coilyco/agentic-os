@@ -134,6 +134,28 @@ describe("dialing through the broker", () => {
 });
 
 describe("unlocking a brokered channel", () => {
+  it("sends the lock frame, and waits for its person after the daemon ends an unlock (COI-5407)", async () => {
+    const { host, events, unlock } = brokered();
+    await settle();
+    lastSocket().receive(WELCOME);
+    await settle();
+    expect(unlock).toHaveBeenCalledTimes(1);
+    lastSocket().receive({ type: "typing", typing: { allowed: true } });
+    host.lock();
+    expect(lastSocket().frames().at(-1)).toMatchObject({ type: "lock" });
+    lastSocket().receive({ type: "locked", reason: "idle" });
+    expect(typings(events).at(-1)).toMatchObject({ allowed: false, reason: "passkey_required" });
+    lastSocket().drop();
+    await vi.advanceTimersByTimeAsync(2000);
+    lastSocket().receive(WELCOME);
+    await settle();
+    expect(unlock, "a redial after an ended unlock must not lift it behind the person's back").toHaveBeenCalledTimes(1);
+    host.unlockAgain();
+    await settle();
+    expect(unlock).toHaveBeenCalledTimes(2);
+    host.close();
+  });
+
   it("shows the channel locked first, and sends the unlock token in the unlock frame, never as token", async () => {
     const { host, events, unlock } = brokered();
     await settle();

@@ -192,6 +192,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device's unlock survives a dropped connection, so a phone lock costs no new fingerprint. app lasts until the client app closes, 0 keeps an unlock on one connection, or give a duration",
 				Sources: cli.EnvVars(resumeWindowEnv),
 			},
+			&cli.StringFlag{
+				Name:    "idle-lock",
+				Value:   idleLockDefault,
+				Usage:   "how long a remote device stays unlocked with no action from its person, then it is locked and shown nothing. 0 or off never ends it",
+				Sources: cli.EnvVars(idleLockEnv),
+			},
 			&cli.IntFlag{
 				Name:    "seat-limit",
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
@@ -248,6 +254,10 @@ func newDaemonCommand() *cli.Command {
 				return withExit(exitUsage, err)
 			}
 			resumeWindow, resumeUntilClose, err := parseResumeWindow(cmd.String("resume-window"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
+			idleLock, err := parseIdleLock(cmd.String("idle-lock"))
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
@@ -320,6 +330,7 @@ func newDaemonCommand() *cli.Command {
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
+				IdleLock:           idleLock,
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,

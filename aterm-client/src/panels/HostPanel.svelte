@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addHost, app, checkHost, overviewShown, noticePlace, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
+  import { addHost, app, checkHost, lockNow, overviewShown, noticePlace, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
   import AccountPanel from "../components/AccountPanel.svelte";
   import PagesList from "../components/PagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
@@ -151,6 +151,7 @@
       <p class="lede" role="status"><strong>Read only.</strong> {typingNotice(app.typing, noticePlace())}</p>
     {:else if (CAN_PASSKEY && app.passkeyAvailable) || app.deviceKeyAvailable || app.brokered}
       <p class="lede" role="status">Typing is on for this device.</p>
+      <button class="button" type="button" onclick={() => lockNow()}>Lock</button>
     {/if}
     <Unlock always />
   {/if}

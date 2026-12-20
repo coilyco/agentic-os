@@ -683,6 +683,9 @@ export class DaemonHost implements HostConnection {
   private sessionViews: SessionView[] = [];
   // The daemon's one-use unlock proof. Memory only, replaced on every use.
   private resumeToken: string | undefined;
+  // An unlock the daemon ended (idle, or the Lock button) waits for its person, so
+  // neither a proof nor a kept sign-in lifts it behind their back (COI-5407).
+  private relocked = false;
   private refs = new Map<string, number>();
   private lastOutput = new Map<string, number>();
   private lastPoke = new Map<string, number>();
@@ -1753,7 +1756,7 @@ export class DaemonHost implements HostConnection {
         for (const line of this.outbox.splice(0)) this.socket?.send(this.ptySize ? withScales(line) : line);
         if (this.via && frame.unlock?.daemon_id && frame.unlock.nonce && this.features.has(UNLOCK_FEATURE)) {
           this.channel = { daemonId: frame.unlock.daemon_id, nonce: frame.unlock.nonce, refusals: 0 };
-          void this.unlockChannel();
+          if (!this.relocked) void this.unlockChannel();
         }
         return;
       }
@@ -1951,6 +1954,12 @@ export class DaemonHost implements HostConnection {
         return;
       case "typing":
         this.setTyping(parseTyping(frame.typing));
+        return;
+      case "locked":
+        // The socket closes next and redials into a locked welcome.
+        this.relocked = true;
+        this.resumeToken = undefined;
+        this.setTyping({ allowed: false, reason: "passkey_required" });
         return;
       case "size":
         if (frame.session && frame.rows && frame.cols) {
@@ -2192,6 +2201,11 @@ export class DaemonHost implements HostConnection {
     this.request({ type: "unlock", unlock_token: token });
   }
 
+  /** Ends this unlock now, which hides the host until its person unlocks again. */
+  lock(): void {
+    this.request({ type: "lock" });
+  }
+
   /** Unlocks again with a fresh token. Near the nonce limit it redials for a new one. */
   unlockAgain(): void {
     const channel = this.channel;
@@ -2244,7 +2258,10 @@ export class DaemonHost implements HostConnection {
     const could = this.last.typing?.allowed === true;
     this.last.typing = keepStanding(typing, this.last.typing);
     // Allowed before the event, so the lock and the resume clear in one paint.
-    if (this.last.typing.allowed) this.settleTyping();
+    if (this.last.typing.allowed) {
+      this.relocked = false;
+      this.settleTyping();
+    }
     this.emit({ type: "typing", typing: this.last.typing });
     // A client that may not type is refused the media channel, so ask again.
     if (!could && this.last.typing.allowed && this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
