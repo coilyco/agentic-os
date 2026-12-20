@@ -4,8 +4,7 @@ Who a dev-base agent is to git and to itself.
 
 ## Agent git identity
 
-An in-container aos session keeps its self-name on the status line and the session
-banner. Git identity is separate: the committer NAME and EMAIL resolve to the
+An in-container aos session keeps its self-name on the session banner. Git identity is separate: the committer NAME and EMAIL resolve to the
 deployment bot, the coilyco-ops account, instead of an example fallback.
 
 ## What runs
@@ -44,7 +43,7 @@ identity.
 
 ## In-container agent self-name
 
-A host session self-names through a Claude Code SessionStart + statusLine hook
+A host session self-names through a Claude Code SessionStart hook
 the claude-hooks ansible role wires into `~/.claude/settings.json`. That role
 never runs inside a container, so an explorer / headless agent in the
 [dev-base image](dev-base-image.md) would otherwise stay nameless.
@@ -58,7 +57,7 @@ session short id (`Angie [she] uz86`). Nothing derives a name locally.
 That is the change worth knowing about. The retired `agent-name.sh` computed a
 name from harness, OS, hostname, and a tag sliced out of the raw session UUID.
 It could not know the composed seat, so an agent introduced itself as one thing
-while its status line said another, and the tag used the full alphabet rather
+while its banner said another, and the tag used the full alphabet rather
 than the dictatable
 one, so it was not reliably speakable.
 
@@ -79,19 +78,7 @@ authority.
   beyond sharing a hook event.
 - [`managed-settings.json`](../docker/dev-base/claude-managed-settings.json) -
   landed at the fixed `/etc/claude-code/managed-settings.json`, adding the
-  `statusLine` composer and the two `SessionStart` hooks.
-
-## Status-line composer
-
-A provider-discovery framework that auto-mounts the **full segment-composed status line** into every dev-base container, so an in-container session shows the same line a host one does. A **composer** ([`docker/dev-base/statusline.sh`](../docker/dev-base/statusline.sh)) is Claude Code's `statusLine` command. It reads the `statusLine` JSON payload on stdin, runs each discovered **provider** in filename order (handing it the same payload on stdin), and joins their output into the multi-row line.
-
-**Provider contract:** exit 0 with stdout = that segment, and empty stdout or a non-zero exit = skipped. So a segment **self-suppresses** when irrelevant: the Agent Compose provider renders nothing outside a projected workspace or where `acompose` is absent. `15-agent-compose.sh` asks `acompose statusline` for the immutable bundle identity, role and harness, catalog footprint, and composition health. `10-agent-name.sh`, `20-repos.sh` and `20-container.sh` were removed as a duplicate identity, a residency scan and a container-name row whose Ward-set variable went with Ward.
-
-Agent Compose owns the row's content and bundle semantics, and AOS only discovers the provider and passes the project directory, so the line grows no second projection parser or identity cache.
-
-**Discovery and overlays.** The composer walks three provider dirs, lowest first: **base** `<composer-dir>/statusline.d`, baked in and overridden by `AOS_STATUSLINE_DIR`, **user** `${XDG_CONFIG_HOME:-$HOME/.config}/agentic-os/statusline.d`, and **repo** `<project_dir>/.agentic-os/statusline.d`. A same-named file in a higher dir **overrides** the lower one, a new `NN-*.sh` **adds** a row, and a shadowing file that is not executable **masks** the lower provider. So a project or an external user customizes the line by dropping in a provider, **no fork** of the composer. Use 2-digit prefixes, since a lexical sort puts `100` before `20`.
-
-**Why it auto-mounts everywhere.** no launcher injects a `statusLine` of its own, so the baked one is authoritative and a new base provider rides the next image build to **all** containers at once. On hosts, `install-session-name.py` migrates a legacy self-name command to this composer and repoints a SessionStart hook still wired to the retired `agent-name.sh`. The infrastructure claude-hooks role invokes it, keeping rollout separate from the provider authored here.
+  two `SessionStart` hooks.
 
 ## Why policy-tier settings
 

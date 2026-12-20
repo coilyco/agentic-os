@@ -36,22 +36,15 @@ Agent naming and composition state.
 
 Every agent session names itself from its composition: `acompose whoami` prints the composed seat, its subject pronoun, and the dictatable session short id (`Angie [she] uz86`). `docker/dev-base/session-name.sh` wraps that in the SessionStart banner and prints nothing when there is no projection, rather than inventing a name.
 
-This replaces a locally derived `<harness>-<os>-<hostname>-<tag>-<pronouns>` name. That scheme could not know the composed seat, so an agent introduced itself as one thing while its status line said another, and it existed as two copies that had to stay format-identical.
+This replaces a locally derived `<harness>-<os>-<hostname>-<tag>-<pronouns>` name. That scheme could not know the composed seat, so an agent introduced itself as one thing while its banner said another, and it existed as two copies that had to stay format-identical.
 
-The claude-hooks ansible role wires Claude Code's status line and SessionStart
-hook without clobbering an operator setting. Its base merge also disables
+The claude-hooks ansible role wires Claude Code's SessionStart hook and removes
+the retired status line it once wrote, without clobbering an operator setting. Its base merge also disables
 auto-memory and denies the `claude-in-chrome` computer-use MCP while preserving
 other user denies. Other harnesses export `AOS_AGENT_HARNESS=<harness>` and use
 the hook points they expose. Local computation stays authoritative. The fleet
 permission denies it also converges are described in
 [native-claude-credentials.md](native-claude-credentials.md).
-
-### Composed status line
-
-The [status-line composer](dev-base-agent-identity.md) discovers ordered providers on hosts
-and in dev-base containers. Its built-in provider shows the active Agent
-Compose seat and bundle health. User and repository provider directories can
-add, replace, or mask rows without forking the composer.
 
 ## Composed cross-harness agent context
 

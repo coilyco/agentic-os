@@ -15,8 +15,8 @@ The ansible `shell` role (in the infrastructure repo) symlinks, by `ansible_syst
 
 A pre-existing regular shell, kitty, or Alacritty config is backed up to `<path>.bak`
 before linking. The `claude-hooks` role runs `install-session-name.py` for the
-provider-composed status line and SessionStart self-name hook. It is idempotent
-and never clobbers a status line you set yourself. Agent Compose owns context
+SessionStart self-name hook and to drop the retired status line. It is idempotent
+and never removes a status line you set yourself. Agent Compose owns context
 refresh through host convergence and native launch. The manual symlink fallback
 is in [the README](../README.md).
 

@@ -1,23 +1,14 @@
-"""Behavior tests for host and dev-base status-line composition."""
+"""Behavior tests for the session-name installer."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
-import os
-import subprocess
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-COMPOSER = ROOT / "docker" / "dev-base" / "statusline.sh"
-COMPOSE_PROVIDER = ROOT / "docker" / "dev-base" / "statusline.d" / "15-agent-compose.sh"
 INSTALLER = ROOT / "scripts" / "install-session-name.py"
-
-
-def _executable(path: Path, content: str) -> None:
-    path.write_text(content)
-    path.chmod(0o755)
 
 
 def _load_installer():
@@ -28,63 +19,26 @@ def _load_installer():
     return module
 
 
-def test_composer_exports_payload_project_directory(tmp_path: Path) -> None:
-    providers = tmp_path / "providers"
-    providers.mkdir()
-    _executable(
-        providers / "10-project.sh",
-        "#!/usr/bin/env bash\nprintf '%s' \"$AOS_STATUSLINE_PROJECT_DIR\"\n",
-    )
-    project = tmp_path / "project with spaces"
-    project.mkdir()
-    env = os.environ | {
-        "AOS_STATUSLINE_DIR": str(providers),
-        "HOME": str(tmp_path / "home"),
-        "XDG_CONFIG_HOME": str(tmp_path / "config"),
-    }
-    result = subprocess.run(
-        [str(COMPOSER)],
-        input=json.dumps({"workspace": {"project_dir": str(project)}}),
-        text=True,
-        capture_output=True,
-        check=True,
-        env=env,
-    )
-    assert result.stdout == str(project)
-
-
-def test_agent_compose_provider_delegates_rendering(tmp_path: Path) -> None:
-    binary_dir = tmp_path / "bin"
-    binary_dir.mkdir()
-    _executable(binary_dir / "acompose", "#!/bin/sh\nprintf '%s' \"$*\"\n")
-    project = tmp_path / "project with spaces"
-    env = os.environ | {
-        "AOS_STATUSLINE_PROJECT_DIR": str(project),
-        "PATH": f"{binary_dir}{os.pathsep}{os.environ['PATH']}",
-    }
-    result = subprocess.run(
-        [str(COMPOSE_PROVIDER)], text=True, capture_output=True, check=True, env=env
-    )
-    assert result.stdout == f"statusline --target {project} --color"
-
-
-def test_installer_migrates_only_its_legacy_status_line(capsys) -> None:
+def test_installer_removes_a_status_line_it_wrote(tmp_path: Path) -> None:
     installer = _load_installer()
-    settings = {
-        "statusLine": {
-            "type": "command",
-            "command": "/opt/agentic-os/agent-name.sh statusline",
-            "padding": 2,
-        }
-    }
-    assert installer.merge_statusline(settings)
-    assert settings["statusLine"]["command"] == installer.STATUSLINE_CMD
-    assert not installer.merge_statusline(settings)
+    for command in (
+        "/opt/agentic-os/statusline.sh",
+        "/old/docker/dev-base/statusline.sh",
+        "/old/agent-name.sh statusline",
+        "",
+    ):
+        settings = {"theme": "dark", "statusLine": {"type": "command", "command": command}}
+        assert installer.remove_statusline(settings)
+        assert settings == {"theme": "dark"}
+    assert not installer.remove_statusline(settings)
 
+
+def test_installer_keeps_a_status_line_the_operator_set(capsys) -> None:
+    installer = _load_installer()
     custom = {"statusLine": {"type": "command", "command": "my-status"}}
-    assert not installer.merge_statusline(custom)
+    assert not installer.remove_statusline(custom)
     assert custom["statusLine"]["command"] == "my-status"
-    assert "not overwriting" in capsys.readouterr().out
+    assert "not removing" in capsys.readouterr().out
 
 
 def test_installer_repoints_a_retired_sessionstart_hook() -> None:
