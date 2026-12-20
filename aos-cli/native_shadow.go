@@ -2001,6 +2001,9 @@ func createNativeSession(
 		} else {
 			stageErr = stageNativeRoleHome(runtime.Home, sessionHome, runtime.ProjectsRoot)
 		}
+		if stageErr == nil {
+			stageErr = exportNativeUvDirs(sessionHome, runtime.Home)
+		}
 		if stageErr != nil {
 			stage.Fail(stageErr)
 			_ = os.RemoveAll(sessionRoot)
