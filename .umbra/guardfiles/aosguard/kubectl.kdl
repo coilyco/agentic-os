@@ -10,42 +10,81 @@ wrap aosguard ops kubectl {
     }
     // reads - cluster and workload inspection
     can run get {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "list/show resources; pass type + name as args"
     }
     can run describe {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "detailed resource state; pass type + name"
     }
     can run logs {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "pod/container logs; -f to follow, --previous for prior"
     }
     can run events {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "cluster events; --for to scope to a resource"
     }
     can run top {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "resource usage; pass `pod` or `node`"
     }
     can run explain {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "schema docs for a resource type"
     }
     can run api-resources {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "list served resource types"
     }
     can run api-versions {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "list served API group/versions"
     }
     can run cluster-info {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "control-plane + addon endpoints"
     }
     can run version {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "client + server version"
     }
     can run "config current-context" {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "name of the active kubeconfig context"
     }
     can run "config get-contexts" {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "list kubeconfig contexts (no secrets)"
     }
     can run diff {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "preview an apply: server-side dry-run diff of a manifest vs live state; -f <file> or -k <kustomize dir>"
     }
     // COI-4257: mint only the bounded seat reader on the GKE cluster.
@@ -69,21 +108,39 @@ wrap aosguard ops kubectl {
     }
     // deploy surface - the friendly write verbs, all audit-logged
     can run apply {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "apply manifests; -f <file> or -k <kustomize dir>"
     }
     can run scale {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "set replica count on a workload"
     }
     can run "rollout status" {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "watch a rollout to completion"
     }
     can run "rollout restart" {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "trigger a rolling restart"
     }
     can run "rollout history" {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "revision history for a workload"
     }
     can run "rollout undo" {
+        deny-when kubeconfig matches "*"
+        deny-flag "--server" aliases="-s"
+        deny-when cluster matches "*"
         describe "roll a workload back to a prior revision"
     }
     // incident surface - one annotation key on one kind, Kai's grant (#8288).
