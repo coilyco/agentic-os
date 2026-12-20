@@ -17,6 +17,18 @@ vi.mock("./broker", async (original) => {
   }
   return { ...real, BrokerClient: FakeBroker };
 });
+vi.mock("./treehouse-pages", async (original) => {
+  const real = await original<typeof import("./treehouse-pages")>();
+  class FakePages {
+    async list() {
+      return [{ page: PAGE, title: "Balance calls", updated: 1 }];
+    }
+    async view() {
+      return { url: "https://pages.example.tech/view", expires: 9 };
+    }
+  }
+  return { ...real, PagesClient: FakePages };
+});
 vi.mock("./daemon-host", async (original) => ({ ...(await original<typeof import("./daemon-host")>()), probe: vi.fn(async () => 0) }));
 vi.mock("./reach", () => ({ diagnose: vi.fn(async () => ({ layer: "network", message: "Nothing answered." })) }));
 vi.mock("./discovery", async (original) => ({ ...(await original<typeof import("./discovery")>()), discover: vi.fn(async () => []) }));
@@ -27,8 +39,8 @@ const session = new Map<string, string>();
 const storage = (map: Map<string, string>) => ({ getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => void map.set(key, value), removeItem: (key: string) => void map.delete(key) });
 let otherTab: (news: unknown) => void = () => {};
 
-async function openTab(search = "") {
-  vi.stubGlobal("location", { search, hostname: "app.example.site", protocol: "https:", host: "app.example.site", origin: "https://app.example.site", pathname: "/", hash: "", href: `https://app.example.site/${search}`, assign });
+async function openTab(search = "", pathname = "/") {
+  vi.stubGlobal("location", { search, hostname: "app.example.site", protocol: "https:", host: "app.example.site", origin: "https://app.example.site", pathname, hash: "", href: `https://app.example.site/${search}`, assign });
   const app = await import("./app.svelte");
   const push = await import("./push.svelte");
   push.takeLaunchSeat();
@@ -81,6 +93,18 @@ describe("a new tab of a signed-in browser", () => {
     release();
     await settled();
     expect(tab.app.accounts).toMatchObject({ status: "signed-in", name: "kai", checking: false, restored: true });
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("opens the page a fresh tab's /p/ path names, once restored (COI-5509)", async () => {
+    const release = holdAnswer();
+    const tab = await openTab("", `/p/${PAGE}`);
+    expect(tab.app.hostedPages.open).toBeNull();
+    release();
+    await settled();
+    await vi.waitFor(() => expect(tab.app.accounts.listed).toBe(true));
+    tab.push.settlePage();
+    await vi.waitFor(() => expect(tab.app.hostedPages.open).toMatchObject({ page: PAGE, title: "Balance calls" }));
     expect(assign).not.toHaveBeenCalled();
   });
 
