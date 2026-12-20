@@ -112,6 +112,14 @@ def test_payload_marks_a_refusal_the_way_umbra_does() -> None:
     assert res["host.name"]
 
 
+def test_host_name_is_lowercase_whichever_source_names_it() -> None:
+    env = {**telemetry_env("http://127.0.0.1:1"), "UMBRA_OTEL_ATTR_ENV": "host.name=SPAN_TEST_NODE", "SPAN_TEST_NODE": "KAI-SERVER"}
+    assert resource(refusal_span.payload("fs", "outside-shadow", "rm", "", env))["host.name"] == "kai-server"
+    bare = {k: v for k, v in env.items() if k != "SPAN_TEST_NODE"}
+    host = resource(refusal_span.payload("fs", "outside-shadow", "rm", "", bare))["host.name"]
+    assert host == host.lower() and host
+
+
 @pytest.mark.parametrize(
     ("guard", "reason", "slug"),
     [
