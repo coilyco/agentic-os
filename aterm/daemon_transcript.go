@@ -21,6 +21,8 @@ func transcriptOf(entry ledgerEntry, all []ledgerEntry, req transcriptRequest) (
 		reply, err = codexTranscript(entry, all, req)
 	case "opencode":
 		reply, err = opencodeTranscript(entry, all, req)
+	case "goose":
+		reply, err = gooseTranscript(entry, all, req)
 	default:
 		err = withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errUnsupportedHarness))
 	}

@@ -101,6 +101,7 @@ than editing it by hand.
 * [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): files, caps, guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
 * [page-ask.md](references/page-ask.md) - `ask_page`, a daemon-rendered question page.
+* [Typed pages](references/page-typed.md)
 * [page-open.md](references/page-open.md) - open, share or cite a page by URL.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
 * [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits.

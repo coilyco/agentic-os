@@ -143,8 +143,10 @@ type frame struct {
 	Page        *pageItem  `json:"page,omitempty"`
 	Pages       []pageItem `json:"pages,omitempty"`
 	Waiting     *bool      `json:"waiting,omitempty"`
-	// Form is a page_ask's questions and sections, rendered by question_page.go.
-	Form json.RawMessage `json:"form,omitempty"`
+	// Form is a page_ask's questions (question_page.go) or a page_typed's spec
+	// (typed_page.go). PageKind names the latter, and a typed page's store read.
+	Form     json.RawMessage `json:"form,omitempty"`
+	PageKind string          `json:"page_kind,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
 	Pinned *bool   `json:"pinned,omitempty"`
 	Pins   *pinSet `json:"pins,omitempty"`
