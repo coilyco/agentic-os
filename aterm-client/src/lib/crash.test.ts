@@ -105,6 +105,22 @@ describe("crash reporting", () => {
     expect(crash.scrubUrl("pane crashed at /api/sessions: no host here")).toBe("pane crashed at /api/sessions: no host here");
   });
 
+  it("keeps a signed page link's signature out of events and traces", () => {
+    const signature = "a".repeat(20) + "-_" + "B".repeat(21);
+    const link = `https://pages.example/s/1797784592/${signature}/pg_abcdefghijklmnopqrst/index.html`;
+    const data = { "url.full": link };
+    const trace = crash.beforeSendTransaction({
+      type: "transaction",
+      spans: [{ span_id: "1", trace_id: "2", start_timestamp: 0, description: link, data }],
+      contexts: { trace: { span_id: "1", trace_id: "2", data: { ...data } } },
+    });
+    const event = crash.beforeSend({ type: undefined, message: `failed to load ${link}` });
+    expect(JSON.stringify([trace, event])).not.toContain(signature);
+    expect(trace.spans?.[0]?.description).toBe(
+      "https://[host]/s/1797784592/[Filtered]/pg_abcdefghijklmnopqrst/index.html",
+    );
+  });
+
   it("drops a value nested past the depth cap instead of letting a host through", () => {
     let deep: unknown = { url: "https://tower.example.ts.net/x" };
     for (let i = 0; i < 40; i++) deep = { next: deep };
