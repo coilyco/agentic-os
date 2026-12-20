@@ -66,6 +66,13 @@ printf '%s\\n' '{"Version":1,"Tier":"Standard"}'
     return fake_bin, log
 
 
+def _value_uri(tmp_path: Path) -> str:
+    # aosguard reads the file, so a refusal test needs a real one to mean anything.
+    path = tmp_path / "value"
+    path.write_text("fixture-value", encoding="utf-8")
+    return path.as_uri()
+
+
 def _run_aosguard_aws(
     aosguard_binary: Path,
     tmp_path: Path,
@@ -241,7 +248,7 @@ def test_aws_put_admin_parameter_writes_securestring_under_the_admin_key(
         "--name",
         "/fixture/example",
         "--value",
-        "file:///tmp/value",
+        _value_uri(tmp_path),
         *extra,
     )
 
@@ -276,7 +283,7 @@ def test_aws_admin_key_is_the_only_key_a_write_can_name(
         "--name",
         "/fixture/example",
         "--value",
-        "file:///tmp/value",
+        _value_uri(tmp_path),
     )
 
     assert proc.returncode != 0
