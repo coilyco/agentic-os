@@ -55,6 +55,8 @@ warning and composes from the rest, while still refusing an empty result.
 Infrastructure convergence and bare `acompose` refresh the load points through
 the Go product. AOS ships no second composer or SessionStart refresh hook.
 
+A goose seat gets its [seat name and the role's denied tools](native-goose-identity.md) at launch.
+
 ## Features: shell and secret handling
 
 Cross-platform shell, terminal, and secret-handling capabilities.

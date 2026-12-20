@@ -1,0 +1,9 @@
+claude
+--strict-mcp-config
+--mcp-config
+<HOME>/.aos/mcp/eng-platform-d8e397af03b5.json
+--name
+Beetle-Ox-ab12
+--settings
+<HOME>/.aos/mcp/eng-platform-0919ae3ff4f2-settings.json
+--disallowedTools=One,mcp__two
