@@ -924,7 +924,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
         }
         case "answer":
           mock.answers.push({ ask_id: String(frame.ask_id), picks: frame.picks as number[], ...(frame.text ? { text: String(frame.text) } : {}) });
-          broadcast({ type: "asked", ask_id: frame.ask_id, state: "answered" });
+          broadcast({ type: "asked", ask_id: frame.ask_id, state: "answered", picks: frame.picks, ...(frame.text ? { text: frame.text } : {}) });
           return;
         case "cancel_ask":
           mock.answers.push({ ask_id: String(frame.ask_id), cancelled: true });

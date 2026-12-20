@@ -5,6 +5,7 @@
   import Vine, { vineWaits } from "../components/Vine.svelte";
   import { spotSeed } from "../lib/vine";
   import AlsoWaiting from "../components/AlsoWaiting.svelte";
+  import AskedRow from "../components/AskedRow.svelte";
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
@@ -27,7 +28,7 @@
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, noticePlace, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
+  import { answerAsk, app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, noticePlace, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -223,7 +224,12 @@
     backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
-  const ask = $derived(asksOf(session.id).find((each) => each.id === app.askShown[session.id]) ?? asksOf(session.id)[0]);
+  // It is in the card only once Kai opens it. Until then it waits in the notice stack
+  // and at the foot of the transcript, and the seat's view stays hers (COI-5442).
+  const opened = $derived(asksOf(session.id).filter((each) => app.askOpen[each.id]));
+  const ask = $derived(opened.find((each) => each.id === app.askShown[session.id]) ?? opened[0]);
+  const waiting = $derived(asksOf(session.id).filter((each) => !app.askOpen[each.id]));
+  const askedBefore = $derived(app.askDone.filter((done) => done.ask.session === session.id));
   // Workers' questions routed through this seat. A pointer is no dialog, so the composer stays free.
   const pointers = $derived(pointersOn(session.id));
   // Opens on what the role looks at beside its seat, unless Kai picked another tab for it before.
@@ -649,7 +655,7 @@
       mark("answer", "daemon-card");
       const reply = askAnswer(ask, picks, text);
       forgetCardMemos(askScope(ask.id));
-      app.connection?.answer(ask.id, reply.picks, reply.text);
+      answerAsk(ask, reply.picks, reply.text);
     }}
     oncancel={() => {
       forgetCardMemos(askScope(ask.id));
@@ -657,6 +663,41 @@
     }}
   />
   {/key}
+{/snippet}
+
+<!-- The same card in the transcript, for a question not yet opened (COI-5442). -->
+{#snippet inlineAsk(each: Ask)}
+  {@const asked = choiceFromAsk(each)}
+  <div class="asking" data-card="inline">
+    <ChoiceCard
+      choice={asked}
+      memo={cardMemo(memoKey(askScope(each.id), asked.options), [])}
+      identity={session.identity}
+      locked={!app.typing.allowed || reconnecting()}
+      lockedLabel={reconnecting() ? "Reconnecting" : "Read only"}
+      cancelLocked={needsPasskey(app.typing) || reconnecting()}
+      onanswer={(picks, text) => {
+        mark("answer", "daemon-inline");
+        const reply = askAnswer(each, picks, text);
+        forgetCardMemos(askScope(each.id));
+        answerAsk(each, reply.picks, reply.text);
+      }}
+      oncancel={() => {
+        forgetCardMemos(askScope(each.id));
+        app.connection?.cancelAsk(each.id);
+      }}
+    />
+  </div>
+{/snippet}
+
+<!-- Questions that ended, then those still waiting, each from the time it happened. -->
+{#snippet transcriptExtra(from: number, to: number)}
+  {#each askedBefore.filter((done) => done.at >= from && done.at < to) as done (done.ask.id)}
+    <AskedRow {done} identity={session.identity} />
+  {/each}
+  {#if to === Infinity}
+    {#each waiting as each (each.id)}{@render inlineAsk(each)}{/each}
+  {/if}
 {/snippet}
 
 {#snippet menuRows(done: () => void)}
@@ -705,7 +746,7 @@
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
                 <div class="transcript-slot" class:away={emptyFocus} class:under={sheet} inert={emptyFocus || sheet}>
-                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} />
+                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} extra={transcriptExtra} extraCount={askedBefore.length + waiting.length} />
                 </div>
               {/if}
             </div>
@@ -867,6 +908,7 @@
   .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
   .chip-row { flex: none; display: flex; justify-content: flex-end; padding: 6px calc(var(--safe-right) + 12px) 4px 12px; background: var(--terminal); }
+  .asking { margin: 8px 0; }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }

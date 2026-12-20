@@ -2,7 +2,7 @@
 // pass that on to the PTY, since the harness redraws its menu into too few rows.
 import { afterEach, expect, it, vi } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
-import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -46,7 +46,7 @@ const rowsAsked = () => bed.mock.boxOf(SEATS.imp.id)?.rows;
 it("keeps the card, its field and the PTY's rows while a keyboard is up", async () => {
   const resize = await phoneWithBox();
   bed.mock.setScene(SEATS.imp.id, new ClaudeAsk([ACCENT]));
-  await until(card, "the card");
+  await openCard();
   resize(TALL);
   await until(() => rowsAsked() === TALL.rows, "the whole box asked for");
 
@@ -71,7 +71,7 @@ it("opens a question as a full-screen sheet on a phone, over a transcript it doe
   bed.mock.setTranscript(SEATS.imp.id, [{ id: "r1", kind: "reply", text: "Working.", complete: true }]);
   await bed.openSeat(SEATS.imp);
   bed.mock.setScene(SEATS.imp.id, new ClaudeAsk([ACCENT]));
-  await until(card, "the card");
+  await openCard();
   const sheet = await until(question, "the sheet");
   expect(sheet.getAttribute("role")).toBe("dialog");
   for (const option of ACCENT.options) expect(sheet.textContent).toContain(option.description);
@@ -104,7 +104,7 @@ it("a desktop's question is the card over the seat, as before", async () => {
   bed = await startBed();
   await bed.openSeat(SEATS.imp);
   bed.mock.setScene(SEATS.imp.id, new ClaudeAsk([ACCENT]));
-  await until(card, "the card");
+  await openCard();
   expect(question()).toBeNull();
   expect(within(card()!).queryByRole("button", { name: "Minimize" })).toBeNull();
 });
@@ -115,6 +115,7 @@ it("names another waiting seat on the sheet, and goes to its question", async ()
   const ask = (id: string, session: string, words: string) =>
     bed.mock.push({ type: "ask", ask: { id, session, header: "h", question: words, options: [{ label: "Yes", description: "" }], allow_other: false, multi: false } });
   ask("one", SEATS.imp.id, "Restart now?");
+  await openCard();
   await until(question, "the sheet");
   expect(within(question()!).queryByRole("button", { name: /waiting/ }), "alone, no button").toBeNull();
   ask("two", SEATS.beetle.id, "Merge now?");

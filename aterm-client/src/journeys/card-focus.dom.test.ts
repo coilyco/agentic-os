@@ -1,7 +1,7 @@
 // typing or dictating into a card's text box must not lose focus or its draft.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 import { captured, type Scene } from "../testing/scenes.ts";
 
 let bed: Bed;
@@ -37,7 +37,7 @@ async function writing(scene?: Scene) {
   await bed.openSeat(SEATS.imp);
   if (scene) bed.mock.setScene(SEATS.imp.id, scene);
   else bed.mock.push(ask("mine", SEATS.imp.id));
-  fireEvent.click(within(await until(card, "the card")).getByRole("button", { name: /Something else/ }));
+  fireEvent.click(within(await openCard()).getByRole("button", { name: /Something else/ }));
   const box = await until(field, "the text box");
   await until(() => document.activeElement === box, "the text box to take focus");
   return box;

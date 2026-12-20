@@ -2,7 +2,7 @@
 // own, says where a multi-question call is, and can leave more than one pending.
 import { afterEach, expect, it } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
-import { card, fireEvent, SEATS, sentTo, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, SEATS, sentTo, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -16,7 +16,7 @@ it.each(["desktop", "phone"] as const)("on a %s: a recommended option, a preview
   bed = await startBed({ device });
   await bed.openSeat(SEATS.imp);
   ask("one", "Which restart?", { position: 1, total: 2 });
-  await until(card, "the card");
+  await openCard();
   expect(shown().getByRole("button", { name: /Old time.*Recommended/ })).toBeTruthy();
   expect(shown().queryByRole("button", { name: /Two hours later.*Recommended/ })).toBeNull();
   expect(card()!.textContent).toContain("1 of 2");
@@ -44,7 +44,7 @@ it.each(["desktop", "phone"] as const)("on a %s: a pending ask holds neither Sen
   bed = await startBed({ device });
   await bed.openSeat(SEATS.imp);
   ask("one", "Which restart?");
-  await until(card, "the card");
+  await openCard();
   const composer = document.querySelector<HTMLTextAreaElement>("#composer-input")!;
   fireEvent.input(composer, { target: { value: "carry on with the rest" } });
   const send = () => document.querySelector<HTMLButtonElement>("form.composer button.primary")!;

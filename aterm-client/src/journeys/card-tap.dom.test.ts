@@ -1,7 +1,7 @@
 // one tap on a choice-card option selects it. Kai needed two on her Pixel,
 // which emulation never reproduced. jsdom has no touch, so this guards what a press does.
 import { afterEach, expect, it } from "vitest";
-import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 
 let bed: Bed;
@@ -27,7 +27,7 @@ async function seat(device: "desktop" | "phone") {
   bed = await startBed({ device });
   await bed.openSeat(SEATS.imp);
 }
-const option = async (name: RegExp) => within(await until(card, "the card")).getByRole("button", { name });
+const option = async (name: RegExp) => within(await openCard()).getByRole("button", { name });
 
 it.each(["desktop", "phone"] as const)("one press on a daemon card's option answers it, on a %s", async (device) => {
   await seat(device);
@@ -51,8 +51,11 @@ it("one press on a native question's option answers it", async () => {
 it("a press on an option leaves focus in the composer, so the keyboard stays", async () => {
   await seat("phone");
   const composer = document.querySelector<HTMLElement>("#composer-input")!;
-  composer.focus();
   bed.mock.push(ask);
+  // Opening the card from the notice stack is a tap that moves focus into it.
+  // The composer takes it back.
+  await openCard();
+  composer.focus();
   const behind = await option(/Behind a button/);
   expect(fireEvent.mouseDown(behind), "the press's focus move is cancelled").toBe(false);
   expect(document.activeElement, "focus is still in the composer").toBe(composer);

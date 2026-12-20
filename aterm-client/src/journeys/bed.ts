@@ -178,6 +178,15 @@ export async function pressSend(): Promise<void> {
 export const screenText = () => document.querySelector(".xterm-rows")?.textContent ?? "";
 export const card = () => document.querySelector<HTMLElement>("section.card");
 
+/** Taps a waiting question's Open button (COI-5442) and returns its card. A screen dialog
+ * has no button, so its card is the one up. */
+export async function openCard(): Promise<HTMLElement> {
+  const ready = await until(() => screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Open the question from/ })[0] ?? card(), "the Open button or the card");
+  if (!(ready instanceof HTMLButtonElement)) return ready;
+  fireEvent.click(ready);
+  return until(() => document.querySelector<HTMLElement>("[data-card='daemon'] section.card, aside.panel section.card"), "the opened card");
+}
+
 // The runtime's own timer, taken before a test can fake the clock.
 const realTimeout = globalThis.setTimeout.bind(globalThis);
 /** Waits real time, so the socket can speak, whatever the clock is doing. */

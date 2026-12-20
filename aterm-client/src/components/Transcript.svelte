@@ -2,7 +2,7 @@
   import { IN_APP } from "../lib/build";
   import { pullToReload, type Pull } from "../lib/pull-reload";
   import { reloadHere } from "../lib/reload";
-  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
   import { fade } from "svelte/transition";
   import Direction from "./Direction.svelte";
   import EmptyCanopy from "./EmptyCanopy.svelte";
@@ -39,7 +39,14 @@
   // `restore` is false for a device that has not unlocked, which never shows a kept page.
   // `seat` draws the seat's own creature on its replies, and `colorOf` another seat's on its messages (COI-4091).
   // `onrows` says how many rows there are, so a seat with nothing to show can open on its screen.
-  let { channel, sessionId, hostId, restore, level, marker, seat, colorOf, onread, onrefused, onmedia, onrows }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; seat: { role: string; identity: string; color: string }; colorOf: (role: string) => string; onread: () => void; onrefused: (reason: string) => void; onmedia: (id: string) => void; onrows?: (count: number) => void } = $props();
+  let { channel, sessionId, hostId, restore, level, marker, seat, colorOf, onread, onrefused, onmedia, onrows, extra, extraCount = 0 }: { channel: TranscriptChannel; sessionId: string; hostId: string; restore: boolean; level: Level; marker: boolean; seat: { role: string; identity: string; color: string }; colorOf: (role: string) => string; onread: () => void; onrefused: (reason: string) => void; onmedia: (id: string) => void; onrows?: (count: number) => void; extra?: Snippet<[number, number]>; extraCount?: number } = $props();
+  // `extra` draws what the transcript does not hold, a seat's question and its answer.
+  // It is called with a span of time between rows, and at the foot from the last row.
+  // `extraCount` says when entries grow, so a reader on the newest line follows (COI-5442).
+  $effect(() => {
+    void extraCount;
+    untrack(() => void follow());
+  });
 
   // Every header reads `from -> to`. This seat is one end of most, and a seat that cannot be named is still a seat (COI-4168).
   const self = $derived<Party>(seatParty(seat));
@@ -93,6 +100,17 @@
   // A jump waits for the first read, which would otherwise land after it and replace its page.
   const readOnce = new Promise<void>((done) => (loaded = done));
   const rows = $derived(rowsFor(items, level, whole));
+  // The newest time reached before each row, so an entry sits where it happened.
+  // The first row has nothing before it.
+  const reached = $derived.by(() => {
+    let newest = 0;
+    return rows.map((row, index) => {
+      const before = index === 0 ? (row.at ?? 0) : newest;
+      newest = Math.max(newest, row.at ?? 0);
+      return before;
+    });
+  });
+  const lastAt = $derived(rows.reduce((newest, row) => Math.max(newest, row.at ?? 0), 0));
   // A tool step whose result carried an MCP App shows the app under it (COI-3854). Views in
   // creation order, which is how app.views keeps them.
   const appsHere = $derived(pairViews(rows, Object.values(app.views).filter((view) => view.session === sessionId)));
@@ -469,7 +487,7 @@
   <!-- The round buttons hang off this box, so the line under it is never beneath them. -->
   <div class="reading">
   <!-- Before the feed, so the feed paints over it and still takes every scroll and tap. -->
-  {#if phase !== "loading" && rows.length === 0 && sending.length === 0}
+  {#if phase !== "loading" && rows.length === 0 && sending.length === 0 && extraCount === 0}
     <EmptyCanopy fill line="Quiet up here. No messages yet." detail="View, in the seat's sidebar, shows its own screen as Raw." />
   {/if}
   <p class="pull" role="status">{pull === "release" ? "Release to reload" : pull === "pull" ? "Pull to reload" : ""}</p>
@@ -481,7 +499,8 @@
       <p class="status" role="status">Climbing up. Reading this seat's transcript.</p>
       <Vine seed={4112} shape="sprig" growing />
     {/if}
-    {#each rows as row (row.key)}
+    {#each rows as row, index (row.key)}
+      {@render extra?.(reached[index] ?? 0, row.at ?? reached[index] ?? 0)}
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
@@ -539,6 +558,7 @@
         {/if}
       </div>
     {/each}
+    {@render extra?.(lastAt, Infinity)}
   </div>
   {#if !searching && channel.search}
     <button type="button" class="open-search" aria-label="Search transcript" title="Search transcript" onclick={openSearch}><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
