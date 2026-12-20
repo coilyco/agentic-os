@@ -67,11 +67,12 @@ func dropTarget(target string) (string, string, error) {
 // dropSession fails a session's undelivered messages, for the callers who may
 // clear it (COI-4426).
 func (d *daemon) dropSession(cl *client, message frame) error {
+	_, onHost := splitHost(message.Target)
 	if relayed, err := d.relayEnd(cl, &message, meshDrop); relayed || err != nil {
 		return err
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, onHost != "" || ref != "")
 	if err != nil {
 		return err
 	}

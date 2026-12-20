@@ -10,7 +10,8 @@ wrap seat mv {
             root-env "AOS_FS_GUARD_ROOTS"
             root "/private/tmp/claude-{uid}"
             root "/tmp/claude-{uid}"
-            reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
+            protect ".git/hooks"
+            reason "outside the session shadow, or inside .git/hooks: work on a copy inside the shadow, or hand the operation to Kai"
         }
         must-refuse "outside the shadow" {
             dir "{tmp}/shadow/projects"
@@ -34,6 +35,27 @@ wrap seat mv {
             env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
             cwd "{tmp}/shadow/projects"
             argv "a" "link"
+        }
+        must-refuse "a git hook out" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "repo/.git/hooks/pre-commit" "x"
+        }
+        must-refuse "over a git hook" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "x" "repo/.git/hooks/pre-commit"
+        }
+        must-refuse "into the hooks directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-t" "repo/.git/hooks" "x"
         }
         must-admit "inside the shadow" {
             dir "{tmp}/shadow/projects"

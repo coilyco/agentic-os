@@ -422,7 +422,7 @@ type sessionView struct {
 	// are absent from a daemon that predates them. See docs/aterm-daemon.md.
 	State string `json:"state,omitempty"`
 	// TUI is the screen detector's finer reading: idle, busy, starting, choice, permission,
-	// mcp_menu, resume_picker, login, or unknown. Absent from a daemon that predates it.
+	// mcp_menu, resume_picker, login, update_prompt, or unknown. Absent from an old daemon.
 	TUI          string `json:"tui,omitempty"`
 	QuietSeconds int    `json:"quiet_seconds"`
 	// StateSeconds is how long State has lasted since the daemon first saw it, so a restart

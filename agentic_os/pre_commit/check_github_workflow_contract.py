@@ -77,21 +77,45 @@ def runs_on_labels(node: Node) -> list[ScalarNode]:
     return []
 
 
+def origin_slug(root: Path) -> str:
+    url = subprocess.run(
+        ["git", "-C", str(root), "remote", "get-url", "origin"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    return url.removesuffix(".git").split("github.com")[-1].lstrip(":/")
+
+
+def event_says_public(slug: str) -> bool | None:
+    """Visibility from the Actions event payload, which needs no network call."""
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    if not path:
+        return None
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    repo = payload.get("repository") if isinstance(payload, dict) else None
+    if not isinstance(repo, dict) or str(repo.get("full_name", "")).lower() != slug.lower():
+        return None
+    private = repo.get("private")
+    return None if not isinstance(private, bool) else not private
+
+
 def repo_is_public(root: Path) -> bool:
     """True only when GitHub says the origin repo is public. Unknown reads as private."""
     try:
-        url = subprocess.run(
-            ["git", "-C", str(root), "remote", "get-url", "origin"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        slug = url.removesuffix(".git").split("github.com")[-1].lstrip(":/")
+        slug = origin_slug(root)
+        from_event = event_says_public(slug)
+        if from_event is not None:
+            return from_event
         request = urllib.request.Request(f"https://api.github.com/repos/{slug}")
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
         if token:
             request.add_header("Authorization", f"Bearer {token}")
         with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
             return json.loads(response.read()).get("private") is False
-    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, ValueError):
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, ValueError) as exc:
+        sys.stderr.write(f"{HOOK_ID}: GitHub did not say whether the repo is public: {exc}\n")
         return False
 
 
