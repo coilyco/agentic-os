@@ -236,6 +236,16 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 	return socket
 }
 
+// endOnCleanup ends a session the test spawned and waits for its delivery loop, which
+// can still be reading package settings (boxGrace) that the next test rewrites.
+func endOnCleanup(t *testing.T, s *ptySession) {
+	t.Helper()
+	t.Cleanup(func() {
+		s.end()
+		s.loopsStopped(5 * time.Second)
+	})
+}
+
 type testClient struct {
 	t      *testing.T
 	c      *conn

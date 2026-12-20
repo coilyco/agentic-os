@@ -78,7 +78,7 @@ func feedbackSeat(t *testing.T, d *daemon) func(want string) {
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	watcher := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
 	nextFrame(t, watcher, "welcome")
 	if _, err := watcher.request(frame{Type: "attach", Session: s.name, Rows: 24, Cols: 200, Replay: true}); err != nil {
