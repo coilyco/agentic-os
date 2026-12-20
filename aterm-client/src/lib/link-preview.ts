@@ -29,6 +29,14 @@ export function cardWords(card: LinkPreview, host: string, compact: boolean): { 
   return { site: card.site ? `${card.site} // ${host}` : host, title, about: card.description || undefined };
 }
 
+/** A site's stock card says nothing about the address linked (COI-5466). */
+const STOCK_CARDS: readonly { host: string; title: string }[] = [{ host: "claude.ai", title: "Claude Artifact" }];
+
+export function isStockCard(card: LinkPreview): boolean {
+  const { hostname } = new URL(card.url);
+  return STOCK_CARDS.some(({ host, title }) => hostname === host && card.title === title);
+}
+
 /** Public addresses per message. Each is one daemon fetch, so a flood stops here. */
 export const PREVIEW_MAX = 12;
 

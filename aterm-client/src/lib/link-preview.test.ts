@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardWords, decodePreview, pageAddress, pageAddresses, previewUrls, PREVIEW_MAX } from "./link-preview";
+import { cardWords, decodePreview, isStockCard, pageAddress, pageAddresses, previewUrls, PREVIEW_MAX } from "./link-preview";
 
 const PAGE = "pg_na46knbsq4tovobkcia2";
 const DAEMON = "dmn_abcdefghij0123";
@@ -24,6 +24,15 @@ describe("previewUrls", () => {
   });
   it("leaves a page address to the local card, never the daemon", () => {
     expect(previewUrls(`https://app.example/?page=${PAGE} https://a.example`)).toEqual(["https://a.example"]);
+  });
+});
+
+describe("isStockCard", () => {
+  const card = (url: string, title: string) => isStockCard({ url, title, state: "ok" });
+  it("is claude.ai's one card for every artifact, and nothing else", () => {
+    expect(card("https://claude.ai/artifact/abc", "Claude Artifact")).toBe(true);
+    expect(card("https://claude.ai/artifact/abc", "Release plan")).toBe(false);
+    expect(card("https://pages.example/post", "Claude Artifact")).toBe(false);
   });
 });
 

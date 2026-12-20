@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { layout } from "../lib/app.svelte";
-  import { cardWords, COMPACT_QUERY, previewUrls, type PreviewChannel } from "../lib/link-preview";
+  import { cardWords, COMPACT_QUERY, isStockCard, previewUrls, type PreviewChannel } from "../lib/link-preview";
   import { previewOf, wantPreview } from "../lib/link-preview-cache.svelte";
   import type { LinkPattern } from "../lib/link-refs";
 
@@ -12,7 +12,7 @@
   // Only a page with something to show draws, so a private or empty address leaves no hole.
   const cards = $derived(urls.flatMap((url) => {
     const preview = previewOf(channel, url);
-    return preview?.state === "ok" && preview.title ? [preview] : [];
+    return preview?.state === "ok" && preview.title && !isStockCard(preview) ? [preview] : [];
   }));
 
   const wanted = $derived(urls.join("\n"));
