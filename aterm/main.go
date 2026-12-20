@@ -313,6 +313,10 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		if err := refuseDroppedOverrides(os.Environ()); err != nil {
 			return err
 		}
+		for _, standIn := range droppedStandIns(os.Getenv("PATH"), readCanonicalLaunch()) {
+			fmt.Fprintf(cmd.Root().ErrWriter,
+				"treehouse: %s is under this session's shadow, so the launch drops it from PATH\n", standIn)
+		}
 	}
 	cwd, err := launchWorkingDirectory(cmd.IsSet("working-directory"), cmd.String("working-directory"))
 	if err != nil {
