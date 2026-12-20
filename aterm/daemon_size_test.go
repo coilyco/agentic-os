@@ -297,6 +297,20 @@ func TestRefitWhileClientsAttachAndDetach(t *testing.T) {
 			s.detach(c)
 		}
 	})
+	// detach's delete alone, since the rest of detach waits its turn behind a refit.
+	ghost, _ := pipeConn(t)
+	churn.Go(func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			s.mu.Lock()
+			delete(s.clients, ghost)
+			s.mu.Unlock()
+		}
+	})
 	for i := range 2000 {
 		s.report(sizer, 30+i%2, 100, nil)
 	}
