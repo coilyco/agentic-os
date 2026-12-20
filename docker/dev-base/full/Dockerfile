@@ -130,6 +130,7 @@ RUN set -eux; \
     rmdir /tmp/agentic-os-python; \
     python3 -c 'import agentic_os; print(agentic_os.__file__)'
 RUN --mount=type=bind,source=verify-common.sh,target=/tmp/verify-common.sh \
+    --mount=type=bind,source=verify-roster.sh,target=/tmp/verify-roster.sh \
     bash /tmp/verify-common.sh
 
 # install-hooks needs a work tree, so it gets a throwaway one. Consumer repos
