@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
   import { MENU_KEYS, type ScreenMenu } from "../lib/screen-menu";
@@ -23,7 +24,7 @@
     <h2 id="menu-heading">{heading}</h2>
     {#if menu.selected}
       <p class="selected" aria-live="polite"><span class="label">Highlighted</span> {menu.selected}</p>
-      {#if menu.detail}<p class="detail">{menu.detail}</p>{/if}
+      {#if menu.detail}<p class="detail"><UtcText text={menu.detail} /></p>{/if}
     {:else}
       <p class="detail" role="status">{empty}</p>
     {/if}

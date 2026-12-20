@@ -70,7 +70,7 @@
 {#if line && session.lastReplyAt !== undefined && !hidden}
   <button type="button" class="pin" bind:this={pin} onclick={show} aria-haspopup="dialog" aria-label={`Last reply from ${session.identity}${age ? `, ${age}` : ""}. Opens the whole reply.`}>
     <span class="label">Last reply{#if age}<span class="age">{age}</span>{/if}</span>
-    <span class="line"><InlineText nodes={parseLine(line)} /></span>
+    <span class="line"><InlineText nodes={parseLine(line)} at={session.lastReplyAt} /></span>
   </button>
 {/if}
 
@@ -85,10 +85,10 @@
       {#if whole}
         <!-- Focusable so a long reply scrolls by keyboard. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div class="text" tabindex="0" role="region" aria-label="Full text of the last reply"><Markdown source={whole.text} onlink={(href) => void follow(href)} /></div>
+        <div class="text" tabindex="0" role="region" aria-label="Full text of the last reply"><Markdown source={whole.text} onlink={(href) => void follow(href)} at={session.lastReplyAt} /></div>
         {#if whole.truncated}<p class="note">The host sent only the first 8 KiB of this reply.</p>{/if}
       {:else}
-        <p class="text first"><InlineText nodes={parseLine(line)} /></p>
+        <p class="text first"><InlineText nodes={parseLine(line)} at={session.lastReplyAt} /></p>
         <p class="note" role="status">{failed ? "The host would not send the whole reply, so only its first line shows." : connection.lastReplies ? "Loading the whole reply." : "This host sends only the first line of a reply."}</p>
         {#if !failed && connection.lastReplies}<Vine seed={4121} shape="sprig" growing />{/if}
       {/if}

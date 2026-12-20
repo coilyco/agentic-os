@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { IN_APP } from "../lib/build";
   import { pullToReload, type Pull } from "../lib/pull-reload";
   import { reloadHere } from "../lib/reload";
@@ -506,7 +507,7 @@
       {#if row.key === markerKey}<p class="since" role="separator" data-since>New since you were last here</p>{/if}
       {#if row.kind === "prompt"}
         {@const sent = parseSent(row.text)}
-        <div class="turn me" data-row={row.key}><div class="head"><Direction from={HUMAN} to={self} {colorOf} />{@render when(row)}</div>{#if sent.words}<Markdown source={sent.words} onlink={open} />{@render linked(sent.words)}{@render previewed(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
+        <div class="turn me" data-row={row.key}><div class="head"><Direction from={HUMAN} to={self} {colorOf} />{@render when(row)}</div>{#if sent.words}<Markdown source={sent.words} onlink={open} at={row.at} />{@render linked(sent.words)}{@render previewed(sent.words)}{/if}{#if sent.paths.length}<SentImages paths={sent.paths} {sessionId} channel={app.connection?.images} />{/if}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}{#if landedFor(key, row.key)}<p class="maybe">{landedText(landedFor(key, row.key)!)}</p>{/if}</div>
       {:else if row.kind === "shell"}
         <div class="turn me shell" data-row={row.key}>
           <div class="head"><span class="who">You, in the shell</span>{@render when(row)}</div>
@@ -519,14 +520,14 @@
       {:else if row.kind === "peer"}
         <div class="turn from-seat" data-row={row.key} style:--sender={row.from ? colorOf(row.from.role) : "var(--line)"}>
           <div class="head"><Direction from={row.from ? seatParty(row.from) : unnamed("Another seat")} to={self} {colorOf} />{@render when(row)}</div>
-          <Markdown source={row.text} onlink={open} />{@render linked(row.text)}{@render previewed(row.text)}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
+          <Markdown source={row.text} onlink={open} at={row.at} />{@render linked(row.text)}{@render previewed(row.text)}{#if row.cut}<p class="maybe">The host cut this message.</p>{/if}
         </div>
       {:else if row.kind === "reply"}
-        <div class="turn" data-row={row.key}><div class="head"><Direction from={self} to={HUMAN} {colorOf} />{@render when(row)}</div><Markdown source={row.text} onlink={open} />{@render linked(row.text)}{@render previewed(row.text)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
+        <div class="turn" data-row={row.key}><div class="head"><Direction from={self} to={HUMAN} {colorOf} />{@render when(row)}</div><Markdown source={row.text} onlink={open} at={row.at} />{@render linked(row.text)}{@render previewed(row.text)}{#if row.cut}<p class="maybe">The host cut this reply.</p>{/if}</div>
       {:else if row.kind === "tool"}
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
           {#if row.send}<div class="head"><Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{@render when(row)}</div>{/if}
-          <div class="head top"><p class="line">{row.summary}{#if row.ok === false}<span class="bad">failed</span>{/if}</p>{#if !row.send}{@render when(row)}{/if}</div>
+          <div class="head top"><p class="line"><UtcText text={row.summary} at={row.at} />{#if row.ok === false}<span class="bad">failed</span>{/if}</p>{#if !row.send}{@render when(row)}{/if}</div>
           {#if row.shown}<TranscriptMedia shown={row.shown} at={row.at} {sessionId} onopen={onmedia} />{/if}
           {#if row.page}<TranscriptPage page={row.page} />{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
@@ -535,12 +536,12 @@
           {#if appsHere.get(row.key)}<InlineView view={appsHere.get(row.key)!} />{/if}
         </div>
       {:else}
-        <div class="head top" data-row={row.key}><p class="note">{row.text}</p>{@render when(row)}</div>
+        <div class="head top" data-row={row.key}><p class="note"><UtcText text={row.text} at={row.at} /></p>{@render when(row)}</div>
       {/if}
     {/each}
     {#each sending as send (send.id)}
       <div class="turn me sending" data-row={`sending-${send.id}`} data-state={shownState(send.state)}>
-        <div class="head"><Direction from={HUMAN} to={self} {colorOf} /><When at={send.at} tap /></div>{#if send.text}<Markdown source={send.text} onlink={open} />{:else}<p class="plain">{shownText(send)}</p>{/if}
+        <div class="head"><Direction from={HUMAN} to={self} {colorOf} /><When at={send.at} tap /></div>{#if send.text}<Markdown source={send.text} onlink={open} at={send.at} />{:else}<p class="plain">{shownText(send)}</p>{/if}
         {#if send.paths.length}<SentImages paths={send.paths} {sessionId} channel={app.connection?.images} />{/if}
         {#if shownState(send.state) === "queued"}
           <p class="maybe" role="status">Queued. The seat is working and takes it at its next step.</p>

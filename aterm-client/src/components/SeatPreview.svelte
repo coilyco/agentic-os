@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { parseLine } from "../lib/markdown";
   import type { Preview } from "../lib/preview";
   import InlineText from "./InlineText.svelte";
@@ -9,8 +10,8 @@
 
 <div id="seat-preview" class="preview" role="tooltip" style:top={`${top}px`} style:left={`${left}px`} style:--accent={color}>
   <p class="who"><span class="name">{preview.identity}</span> <span class="kind" data-kind={preview.kind}>{preview.heading}</span></p>
-  {#if preview.detail}<p class="detail">{#if preview.kind === "done"}<InlineText nodes={parseLine(preview.detail)} />{:else}{preview.detail}{/if}</p>{/if}
-  {#if about}<p class="about">{about}</p>{/if}
+  {#if preview.detail}<p class="detail">{#if preview.kind === "done"}<InlineText nodes={parseLine(preview.detail)} />{:else}<UtcText text={preview.detail} />{/if}</p>{/if}
+  {#if about}<p class="about"><UtcText text={about} /></p>{/if}
   <p class="hint">Click to open</p>
 </div>
 

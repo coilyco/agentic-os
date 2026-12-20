@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { app, goToAsk } from "../lib/app.svelte";
   import type { Ask } from "../lib/protocol";
 
@@ -11,8 +12,8 @@
 
 <section class="ask-notice" aria-label={`${who} is asking`}>
   <div class="said">
-    <p class="who">{who} is asking{#if ask.header}<span class="chip">{ask.header}</span>{/if}</p>
-    <p class="line">{first}</p>
+    <p class="who">{who} is asking{#if ask.header}<span class="chip"><UtcText text={ask.header} at={app.askAt[ask.id]} /></span>{/if}</p>
+    <p class="line"><UtcText text={first} at={app.askAt[ask.id]} /></p>
   </div>
   <button type="button" class="button primary" aria-label={`Open the question from ${who}`} onclick={() => goToAsk(ask)}>Open</button>
 </section>

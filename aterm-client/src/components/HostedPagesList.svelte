@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { fadeInNew } from "../lib/motion";
   import { app, openHostedPage, refreshHostedPages, signIn, signInThroughBrowser } from "../lib/app.svelte";
   import Vine from "./Vine.svelte";
@@ -39,7 +40,7 @@
         {#each listed as entry (entry.page)}
           <li>
             <button class="row" type="button" data-page={entry.page} onclick={() => openHostedPage(entry.page)} aria-busy={pages.opening === entry.page}>
-              <span class="title">{entry.title}</span>
+              <span class="title"><UtcText text={entry.title} /></span>
               <span class="meta">{pages.opening === entry.page ? "Opening" : `Updated ${when(entry.updated)}`}</span>
               {#if pages.opening === entry.page}<span class="row-vine"><Vine seed={4125} shape="rule" sides="end" reach={8} growing /></span>{/if}
             </button>
