@@ -258,6 +258,7 @@ func runBundles(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		if err := writeBundle(item, plan.Icon, plan.Tag); err != nil {
 			return err
 		}
+		registerBundle(ctx, stdout, item.Path)
 	}
 	if cmd.Bool("prune") {
 		// Pruned only after every write landed, so a failed run removes nothing.
