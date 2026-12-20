@@ -13,7 +13,12 @@
 #      allowing further pushes to it. GitHub remotes only, through `gh`; it
 #      degrades to a notice when `gh` is missing or unauthenticated so that
 #      never blocks a push.
-#   3. Name the merged PR when one exists, because "no open PR" and "its PR
+#   3. Refuse the first push of a branch that carries no commits beyond the
+#      default branch, and allow a push to an already-published branch whose tip
+#      is no commits ahead of it. A commit whose hook failed leaves exactly this
+#      branch, and GitHub cannot open a PR on it ("No commits between"), so rule 2
+#      would otherwise refuse the only push that can ever fix it (COI-5384).
+#   4. Name the merged PR when one exists, because "no open PR" and "its PR
 #      already merged" want opposite next moves: open one, versus branch again
 #      from main. Asking the forge is the only way to see a squash or rebase
 #      merge, whose branch tip is not an ancestor of the commit it merged as
@@ -94,6 +99,25 @@ if [ "$branch" = "$default_branch" ]; then
        Deliberate override: git push --no-verify"
 fi
 
+# Commits the pushed tip carries beyond the default branch's remote-tracking ref.
+# Prints nothing when either end cannot be resolved, which callers read as unknown.
+commits_ahead() {
+  local tip="${PRE_COMMIT_TO_REF:-}"
+  [ -n "$tip" ] || tip="$(git rev-parse --verify --quiet "${PRE_COMMIT_LOCAL_BRANCH:-}^{commit}" 2>/dev/null)"
+  [ -n "$tip" ] || return 0
+  git rev-list --count "refs/remotes/$remote_name/$default_branch..$tip" 2>/dev/null
+}
+
+# Local data only, so it needs no gh. A branch another clone published is rejected by
+# git as a non-fast-forward anyway, so a wrong "unpublished" costs one step.
+if ! git show-ref --verify --quiet "refs/remotes/$remote_name/$branch" &&
+  [ "$(commits_ahead)" = 0 ]; then
+  die "'$branch' has no commits beyond '$default_branch'. Pushing it would publish
+       an empty branch that GitHub cannot open a PR on, and that this guard then
+       refuses to update. A commit whose hook failed leaves exactly this.
+       Commit first, then push again."
+fi
+
 case "$remote_url" in
   *github.com*) ;;
   *) exit 0 ;;
@@ -136,6 +160,15 @@ if [ -n "$merged_pr" ]; then
        Branch again from '$default_branch' and open a new PR:
          git switch $default_branch && git pull && git switch -c <new-branch>
        Deliberate override: git push --no-verify"
+fi
+
+# An empty published branch can never get a PR, so this push is the way out. It runs
+# after the merged lookup, because a merge-commit merge also leaves nothing ahead.
+ahead="$(gh api "repos/$slug/compare/$default_branch...$branch" --jq .ahead_by 2>/dev/null)"
+if [ "$ahead" = 0 ]; then
+  printf "[pr-guard] '%s' is on the remote with no commits beyond '%s', so no PR can open yet. Allowing this push.\n" \
+    "$branch" "$default_branch" >&2
+  exit 0
 fi
 
 die "'$branch' is already on the remote but has no open PR.
