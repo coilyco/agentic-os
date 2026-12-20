@@ -57,6 +57,8 @@ type daemon struct {
 	keeper *seatKeeper
 	// seatEnv is set once at start. See daemon_seatenv.go.
 	seatEnv []string
+	// guardShims leads every seat's PATH, never a terminal's (COI-5450).
+	guardShims string
 	// sessionWarn is the session root size past which a seat is warned, 0 for never.
 	sessionWarn int64
 	seatMu      sync.Mutex
@@ -280,6 +282,8 @@ type daemonOptions struct {
 	Socket      string
 	Websocket   string
 	TailnetPort string
+	// TailnetCertDir holds a root-fetched cert pair, empty to run `tailscale cert`.
+	TailnetCertDir string
 	// PeerPorts maps a peer name to the port its daemon listens on, for host discovery.
 	PeerPorts map[string]string
 	AllowTags []string
@@ -317,6 +321,8 @@ type daemonOptions struct {
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
+	// GuardShims leads every seat's PATH with its directory, empty for none.
+	GuardShims string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
 	// never (COI-4808).
 	SessionWarnGB int
@@ -512,6 +518,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.idleLimit = options.IdleLock
 	d.seatEnv = options.SeatEnv
+	d.guardShims = options.GuardShims
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
@@ -550,7 +557,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		listen := options.tailnetListen
 		if listen == nil {
 			listen = func() (*tailnetServing, error) {
-				return d.listenTailnet(options.TailnetPort, filepath.Join(dir, "tailnet"))
+				return d.listenTailnet(options.TailnetPort, filepath.Join(dir, "tailnet"), options.TailnetCertDir)
 			}
 		}
 		go d.serveTailnetWhenUp(done, listen)
@@ -777,7 +784,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, pushFeature)
 	}
 	if !d.mesh.off {
-		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature)
+		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature, meshRedirectFeature)
 	}
 	if d.imageRoot != "" {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)

@@ -419,11 +419,11 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
 }
 
 /** The Seats view's rows, shared with paging so the two orders never drift (COI-3946). */
-export function seatsOverview() {
+export function seatsOverview(now = Date.now()) {
   const needs = needsKaiIds();
   // A hidden role's quiet seats stay off screen. A pinned one stays, and pins lead.
   const split = splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id));
-  const context = { needs, unseen: app.unseen, pinned: pinnedNow };
+  const context = { needs, unseen: app.unseen, pinned: pinnedNow, now };
   return { needs, split, context, groups: groupSeats(split.shown, context) };
 }
 

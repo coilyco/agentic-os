@@ -74,11 +74,14 @@ func newRedirectCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "move a session's undelivered messages to a live seat of its role, for the operator and the director",
 		ArgsUsage:     "<from> <to>",
-		Description: "Both resolve as `treehouse close`'s do, and must be two seats of one role on this host. Each\n" +
+		Description: "Both resolve as `treehouse close`'s do, and must be two seats of one role. Each\n" +
 			"message not yet being typed goes to the end of <to>'s queue under a daemon line that names the\n" +
 			"seat it was sent to and who moved it, and its sender is told. A timer or answer the seat armed\n" +
 			"for itself stays, and so does anything Kai composed, so read them with `treehouse queue` and\n" +
-			"then `treehouse drop` the rest, which `treehouse close` waits on.",
+			"then `treehouse drop` the rest, which `treehouse close` waits on.\n" +
+			"<to> may be `name@host` for a seat of the same role on a linked host, which a stuck seat's host\n" +
+			"may not have. Each message is then sent there under the original sender's stamp, and the\n" +
+			"sender's receipts come back over the mesh. <from> stays a seat on this host.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 2 {
 				return withExit(exitUsage, errors.New("treehouse redirect needs the seat to empty and the seat to move its messages to"))
@@ -144,7 +147,7 @@ func adminRequest(feature string, message frame) (frame, error) {
 			"It restarts on the upgraded binary after five idle minutes", message.Type)
 	}
 	for _, name := range []string{message.Target, message.To} {
-		if _, host := splitHost(name); host != "" {
+		if _, host := splitHost(name); host != "" && !(message.Type == "redirect" && slices.Contains(c.features, meshRedirectFeature)) {
 			return frame{}, withExit(exitUsage, fmt.Errorf("treehouse %s works on this host's seats, and %q names another host", message.Type, name))
 		}
 	}
@@ -223,10 +226,30 @@ func ownMessage(p *pendingSend) bool {
 
 // redirectSession moves one seat's undelivered messages to another seat of its role.
 func (d *daemon) redirectSession(cl *client, message frame) error {
+	if rest, host := splitHost(message.Target); host != "" {
+		if !d.isSelfHost(host) {
+			return withExit(exitUsage, fmt.Errorf("%s is on %s, and a redirect runs on the host that holds the seat. "+
+				"From a director there, `treehouse redirect %s <seat>@<this host>` moves its messages here", rest, host, rest))
+		}
+		message.Target = rest
+	}
 	fromName, fromRef := splitRef(message.Target)
 	from, err := d.oneTarget(fromName)
 	if err != nil {
 		return err
+	}
+	if rest, host := splitHost(message.To); host != "" {
+		if !d.isSelfHost(host) {
+			caller, err := d.queueCaller(cl, message.Token, "redirect another seat's messages")
+			if err != nil {
+				return err
+			}
+			if err := d.staleTarget(caller, fromRef, from); err != nil {
+				return err
+			}
+			return d.redirectRemote(cl, message, from, caller, rest, host)
+		}
+		message.To = rest
 	}
 	toName, toRef := splitRef(message.To)
 	to, err := d.oneTarget(toName)

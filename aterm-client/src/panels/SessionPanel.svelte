@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stalledAtStart } from "../lib/age";
   import Icon from "../components/Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount, tick, untrack } from "svelte";
@@ -446,6 +447,15 @@
   // A seat that is still starting has printed nothing, so the pane says so instead of sitting empty.
   let blank = $state(true);
   const startingUp = $derived(!!session.starting && blank);
+  // A start held past its grace is parked at a screen, not working, so the composer stops ringing (COI-5394).
+  let clock = $state(Date.now());
+  $effect(() => {
+    if (!session.starting) return;
+    clock = Date.now();
+    const timer = setInterval(() => (clock = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  const stalled = $derived(stalledAtStart(session, clock));
   // The pane has stopped asking for the screen, so its "has not arrived" takes over from "Starting".
   let overdue = $state(false);
   // Hidden once answered, until the screen shows a different menu.
@@ -822,8 +832,8 @@
             onsent={() => (app.inputNotice = "")}
             onfocuschange={(focused) => (app.composing = focused)}
             place={noticePlace()}
-            working={session.state === "working" && !blank}
-            busy={session.state === "working"}
+            working={session.state === "working" && !blank && !stalled}
+            busy={session.state === "working" && !stalled}
             hostId={app.selectedHostId ?? ""}
             pending={{ note: (id, text, images, paths, sendId) => notePending(cacheKey(app.selectedHostId ?? "", id), text, Date.now(), images, paths, sendId), cancel: cancelPending }}
           />

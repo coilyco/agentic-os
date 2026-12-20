@@ -63,8 +63,10 @@ expect "double dash hides no operand" 2 "$outside/-rf" 1 -- "$shadow" rm -- "$ou
 : >"$outside/a.tmp"
 expect "find -delete outside is refused" 2 "$outside/a.tmp" 1 -- "$shadow" find "$outside" -name '*.tmp' -delete
 expect "read-only find outside passes" 0 "" 0 -- "$shadow" find "$outside" -name '*.tmp'
-# umbra's metacharacter gate refuses {} and ; first, inside the shadow too (see COI-5437).
-needle="" expect "find -exec outside is refused" 2 "$outside/a.tmp" 1 -- "$shadow" find "$outside" -exec rm '{}' ';'
+expect "find -exec outside is refused" 2 "$outside/a.tmp" 1 -- "$shadow" find "$outside" -exec rm '{}' ';'
+: >"$projects/e.tmp"
+expect "find -exec inside runs" 0 "" 0 -- "$shadow" find "$projects" -name e.tmp -exec test -e '{}' ';'
+needle="" expect "find -exec with a glued terminator is still refused" 2 "" 0 -- "$shadow" find "$projects" -exec test -e '{}x' ';'
 for flag in -L -H -P -O2; do
   expect "find $flag does not hide the start point" 2 "$outside/decoy" 1 -- "$projects" find "$flag" "$outside/decoy" -delete
 done

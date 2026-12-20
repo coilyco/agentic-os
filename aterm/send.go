@@ -42,6 +42,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "HTTPS port on this node's tailnet address, empty for none",
 				Sources: cli.EnvVars(daemonTailnetPortEnv),
 			},
+			&cli.StringFlag{
+				Name:    "tailnet-cert-dir",
+				Usage:   "directory holding a root-fetched tls.crt and tls.key, so the listener never runs tailscale cert and needs no tailscaled operator grant",
+				Sources: cli.EnvVars(daemonTailnetCertDirEnv),
+			},
 			&cli.StringSliceFlag{
 				Name:    "peer-port",
 				Usage:   "name=port of a peer whose daemon is not on --tailnet-port, so host discovery dials it there",
@@ -223,6 +228,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
 				Sources: cli.EnvVars(seatEnvNamesEnv),
 			},
+			&cli.StringFlag{
+				Name:    "guard-shims",
+				Usage:   "directory of guarded replacement binaries that every seat's PATH leads with, so the guard binds a seat and no other process. Plain terminals get none",
+				Sources: cli.EnvVars(guardShimsEnv),
+			},
 			&cli.IntFlag{
 				Name:    "session-warn-gb",
 				Value:   defaultSessionWarn,
@@ -312,6 +322,7 @@ func newDaemonCommand() *cli.Command {
 				Socket:             cmd.String("socket"),
 				Websocket:          cmd.String("websocket"),
 				TailnetPort:        cmd.String("tailnet-port"),
+				TailnetCertDir:     cmd.String("tailnet-cert-dir"),
 				AllowTags:          cmd.StringSlice("allow-tags"),
 				AllowOwners:        cmd.StringSlice("allow-owners"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
@@ -335,6 +346,7 @@ func newDaemonCommand() *cli.Command {
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,
 				SeatEnv:            cmd.StringSlice("seat-env"),
+				GuardShims:         cmd.String("guard-shims"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
 				FileMax:            cmd.Int64("file-max-bytes"),

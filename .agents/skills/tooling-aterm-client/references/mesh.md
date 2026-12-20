@@ -87,6 +87,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * `mesh_status` answers one session's redacted status.
 * `mesh_page_store` answers one page's answer store to a role.
 * `mesh_close` and `mesh_drop` end a session or discard its mail, for a director or the operator.
+* `mesh_redirect` queues one undelivered message from a stuck seat on the sender's host onto a same-role seat here, stamped with its original sender. The receipts then follow `mesh_event` back, forwarded on if that sender is on a third host.
 * `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
 
 An unknown frame type answers `error` and leaves the link up, so a later capability, file transfer first, is a new type on this link. Pings every 15 seconds drop a dead link. The code is `aterm/mesh.go` and `aterm/mesh_send.go`.

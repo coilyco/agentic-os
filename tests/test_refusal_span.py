@@ -225,3 +225,15 @@ def test_a_claude_hook_refusal_reaches_the_collector(collector) -> None:
     assert run.returncode == 2
     got = attrs(collector.wait())
     assert got["guard.layer"] == "login-guard" and got["guard.rule"] == "login-var"
+
+
+def test_a_rule_claim_block_reaches_the_collector_and_still_blocks(collector) -> None:
+    payload = {"hook_event_name": "Stop", "last_assistant_message": "From now on I will ask first."}
+    run = subprocess.run(
+        [sys.executable, "-I", str(ROOT / "scripts" / "seat_rule_claim_guard.py")],
+        input=json.dumps(payload), env={**os.environ, **telemetry_env(collector.url)},
+        capture_output=True, text=True,
+    )
+    assert json.loads(run.stdout)["decision"] == "block"
+    got = attrs(collector.wait())
+    assert got["guard.layer"] == "rule-claim-guard" and got["guard.rule"] == "uncited-rule-claim"

@@ -25,3 +25,24 @@ it("says a seat held past the start grace is waiting at its start screen, and a 
   expect(row("Parked-Ox").textContent).not.toMatch(/working/i);
   expect(row("Fresh-Ox").textContent).toMatch(/working/i);
 });
+
+it("groups a stalled start under Needs you and stops the open composer working, while a fresh start keeps both", async () => {
+  bed = await startBed({ sessions: [seat("park0001", "Parked-Ox", 21 * 3600), seat("new00001", "Fresh-Ox", 20)] as never });
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const home = await until(() => screen.queryByRole("region", { name: "Seats" }), "the overview");
+  await until(() => within(home).queryAllByRole("listitem").length === 2, "both rows");
+  const group = (key: string) => home.querySelector<HTMLElement>(`section.group[data-group="${key}"]`);
+  // The heading and the row say the same thing.
+  expect(group("needs")?.textContent).toContain("Parked-Ox");
+  expect(group("needs")?.textContent).toContain("waiting at its start screen");
+  expect(group("working")?.textContent).not.toContain("Parked-Ox");
+  expect(group("working")?.textContent).toContain("Fresh-Ox");
+
+  const open = (name: string) => fireEvent.click(within(home).getAllByRole("button").find((each) => each.getAttribute("aria-label")?.includes(name))!);
+  const ring = () => document.querySelector('.field[data-working="true"]');
+  open("Parked-Ox");
+  await until(() => document.querySelector("#composer-input"), "the composer");
+  expect(ring(), "a stalled seat's field shows the working ring").toBeNull();
+  expect(document.querySelector("#composer-working"), "a stalled seat's field says it is working").toBeNull();
+});
