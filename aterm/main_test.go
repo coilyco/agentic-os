@@ -61,6 +61,9 @@ func TestMain(m *testing.M) {
 	os.Exit(runIsolated(m))
 }
 
+// sharedStateDir is where a test that names no state directory of its own keeps state.
+var sharedStateDir string
+
 // realLedgerViolations are the writes the guard refused, which fail the whole run.
 var (
 	realLedgerMu         sync.Mutex
@@ -91,7 +94,8 @@ func runIsolated(m *testing.M) int {
 		return 1
 	}
 	defer os.RemoveAll(root)
-	_ = os.Setenv(stateDirEnv, filepath.Join(root, "state"))
+	sharedStateDir = filepath.Join(root, "state")
+	_ = os.Setenv(stateDirEnv, sharedStateDir)
 	_ = os.Setenv(daemonSocketEnv, filepath.Join(root, "no-daemon.sock"))
 	_ = os.Setenv(keepAwakeEnv, "off")
 	_ = os.Setenv(testOwnerEnv, strconv.Itoa(os.Getpid()))
