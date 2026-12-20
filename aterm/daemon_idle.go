@@ -90,9 +90,8 @@ func (d *daemon) watchIdleLimit(done <-chan struct{}) {
 	}
 }
 
-// endUnlock hides the host from a remote device. Its proof is revoked, so a redial
-// meets a locked welcome, and its connection is told why and closed, since the close
-// is what drops every subscription and attached seat without touching its read loop.
+// endUnlock revokes a remote device's proof, tells it why, and closes its connection,
+// which drops every subscription without touching its read loop from another goroutine.
 func (d *daemon) endUnlock(cl *client, reason, id string) {
 	d.users.EndUnlock(cl)
 	_ = cl.c.write(frame{Type: lockedFrame, ID: id, Reason: reason})
