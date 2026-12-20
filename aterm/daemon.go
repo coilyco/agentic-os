@@ -280,6 +280,8 @@ type daemonOptions struct {
 	Socket      string
 	Websocket   string
 	TailnetPort string
+	// TailnetCertDir holds a root-fetched cert pair, empty to run `tailscale cert`.
+	TailnetCertDir string
 	// PeerPorts maps a peer name to the port its daemon listens on, for host discovery.
 	PeerPorts map[string]string
 	AllowTags []string
@@ -550,7 +552,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		listen := options.tailnetListen
 		if listen == nil {
 			listen = func() (*tailnetServing, error) {
-				return d.listenTailnet(options.TailnetPort, filepath.Join(dir, "tailnet"))
+				return d.listenTailnet(options.TailnetPort, filepath.Join(dir, "tailnet"), options.TailnetCertDir)
 			}
 		}
 		go d.serveTailnetWhenUp(done, listen)

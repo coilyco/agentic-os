@@ -42,6 +42,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "HTTPS port on this node's tailnet address, empty for none",
 				Sources: cli.EnvVars(daemonTailnetPortEnv),
 			},
+			&cli.StringFlag{
+				Name:    "tailnet-cert-dir",
+				Usage:   "directory holding a root-fetched tls.crt and tls.key, so the listener never runs tailscale cert and needs no tailscaled operator grant",
+				Sources: cli.EnvVars(daemonTailnetCertDirEnv),
+			},
 			&cli.StringSliceFlag{
 				Name:    "peer-port",
 				Usage:   "name=port of a peer whose daemon is not on --tailnet-port, so host discovery dials it there",
@@ -312,6 +317,7 @@ func newDaemonCommand() *cli.Command {
 				Socket:             cmd.String("socket"),
 				Websocket:          cmd.String("websocket"),
 				TailnetPort:        cmd.String("tailnet-port"),
+				TailnetCertDir:     cmd.String("tailnet-cert-dir"),
 				AllowTags:          cmd.StringSlice("allow-tags"),
 				AllowOwners:        cmd.StringSlice("allow-owners"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
