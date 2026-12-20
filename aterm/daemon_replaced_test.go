@@ -73,7 +73,7 @@ func TestADaemonWhoseBinaryIsGoneExitsNonZeroAndLeavesItsSessionsToTheNextOne(t 
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
-	t.Cleanup(shell.end)
+	endOnCleanup(t, shell)
 	first.letGoAll()
 
 	result := make(chan error, 1)

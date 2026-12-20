@@ -158,7 +158,7 @@ func scratchSeat(t *testing.T, d *daemon) *ptySession {
 	d.sessions[s.name] = s
 	d.mu.Unlock()
 	s.watch()
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		s.mu.Lock()
 		ready := s.ready(time.Now())

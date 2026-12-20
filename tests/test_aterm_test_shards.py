@@ -16,6 +16,15 @@ def _load():
     return module
 
 
+def test_the_race_detector_is_built_in_only_when_asked(monkeypatch) -> None:
+    runner = _load()
+
+    monkeypatch.delenv("ATERM_TEST_RACE", raising=False)
+    assert runner.race_flags() == []
+    monkeypatch.setenv("ATERM_TEST_RACE", "1")
+    assert runner.race_flags() == ["-race"]
+
+
 def test_every_name_is_matched_by_exactly_one_shard() -> None:
     runner = _load()
     names = [f"Test{i}" for i in range(23)]

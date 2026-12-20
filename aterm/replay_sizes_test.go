@@ -104,7 +104,7 @@ func TestAHolderHandsItsSizesToTheNextDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	s.report(&conn{}, 24, 40, nil)
 	first.letGoAll()
 
@@ -115,7 +115,7 @@ func TestAHolderHandsItsSizesToTheNextDaemon(t *testing.T) {
 	if adopted == nil {
 		t.Fatalf("the shell was not adopted: %+v", second.terminalViews())
 	}
-	t.Cleanup(adopted.end)
+	endOnCleanup(t, adopted)
 	adopted.mu.Lock()
 	defer adopted.mu.Unlock()
 	if len(adopted.sizes) == 0 || adopted.sizes[len(adopted.sizes)-1].Cols != 40 {
