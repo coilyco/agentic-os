@@ -30,15 +30,13 @@ type roleProfile struct {
 // playwrightRoles is every role with a config in the config directory.
 func playwrightRoles() []string {
 	var roles []string
-	for _, pattern := range playwrightConfigNames {
-		prefix, suffix, _ := strings.Cut(pattern, "%s")
-		matches, _ := filepath.Glob(filepath.Join(playwrightConfigDir(), prefix+"*"+suffix))
-		for _, match := range matches {
-			roles = append(roles, strings.TrimSuffix(strings.TrimPrefix(filepath.Base(match), prefix), suffix))
-		}
+	prefix, suffix, _ := strings.Cut(playwrightConfigName, "%s")
+	matches, _ := filepath.Glob(filepath.Join(playwrightConfigDir(), prefix+"*"+suffix))
+	for _, match := range matches {
+		roles = append(roles, strings.TrimSuffix(strings.TrimPrefix(filepath.Base(match), prefix), suffix))
 	}
 	slices.Sort(roles)
-	return slices.Compact(roles)
+	return roles
 }
 
 // readBrowserRecords is the daemon's streamed browsers, which run under the
