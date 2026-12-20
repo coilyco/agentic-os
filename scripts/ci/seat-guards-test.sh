@@ -214,6 +214,16 @@ refused "an effective core.hooksPath of '$work', outside the work tree" commit -
 refused "an effective core.hooksPath of '$work', outside the work tree" push origin main
 /usr/bin/git -C "$tree" config --unset core.hooksPath
 
+# A forcing refspec and an alias written straight into .git/config, past argv.
+printf '[remote "origin"]\n\tpush = +main:main\n' >>"$tree/.git/config"
+refused "an effective remote.origin.push of '+main:main' (the forcing refspec +main:main)" push
+/usr/bin/git -C "$tree" config --unset remote.origin.push
+printf '[alias]\n\tc = commit --no-verify\n\tsh = !git status\n' >>"$tree/.git/config"
+refused 'the alias `c` (--no-verify on `commit`)' c -m x
+refused 'the shell alias `sh`' sh
+/usr/bin/git -C "$tree" config --unset alias.c
+/usr/bin/git -C "$tree" config --unset alias.sh
+
 # Passes: the attributed commit that made the Python guard necessary, and a pre-verb flag.
 msg='Name <a@b.c> (d); $x'
 (cd "$tree" && git commit -q -m "$msg") && got=$(/usr/bin/git -C "$tree" log -1 --format=%s)

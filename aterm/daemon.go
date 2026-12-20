@@ -1552,6 +1552,8 @@ func (d *daemon) send(c *conn, message frame) error {
 		if placed, err := d.sendPlaced(c, message, sender); placed || err != nil {
 			return err
 		}
+	} else if err := d.refuseSharedName(message); err != nil {
+		return err
 	}
 	return d.sendLocal(c, message, sender)
 }

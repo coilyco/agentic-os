@@ -510,7 +510,7 @@ const SELF_WINDOW_MS = 800;
 const REFRESH_MS = 20_000;
 
 const SCREEN_STATES = ["starting", "busy", "idle", "prompt"];
-const TUI_STATES: readonly string[] = ["starting", "idle", "busy", "choice", "permission", "mcp_menu", "resume_picker", "login", "unknown"];
+const TUI_STATES: readonly string[] = ["starting", "idle", "busy", "choice", "permission", "mcp_menu", "resume_picker", "login", "update_prompt", "unknown"];
 
 export function toSession(view: SessionView, busy = false, quiet?: number, receivedAt?: number): Session {
   const activity = toActivity(view.activity, view.activity_at);

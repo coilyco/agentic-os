@@ -98,6 +98,7 @@ const replaceState = vi.fn();
 async function boot(search = "") {
   vi.stubGlobal("location", { search, hostname: "coilyco.dev", protocol: "https:", host: "coilyco.dev", origin: "https://coilyco.dev", pathname: "/aterm/", href: `https://coilyco.dev/aterm/${search}`, assign });
   vi.stubGlobal("history", { replaceState });
+  vi.stubEnv("BASE_URL", "/aterm/");
   vi.stubGlobal("document", { visibilityState: "visible", title: "", addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) });
   vi.stubGlobal("sessionStorage", { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => void session.set(key, value), removeItem: (key: string) => void session.delete(key) });
@@ -118,6 +119,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
