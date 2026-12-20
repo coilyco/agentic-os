@@ -49,14 +49,27 @@ export function scrubUrl(text: string): string {
 
 // Every string, at any depth, so a url under any key or in a stack frame is covered.
 // Past the depth cap a value is dropped, so nothing deep can carry a host through.
-export function scrubUrls<T>(value: T, depth = 0): T {
-  if (typeof value === "string") return scrubUrl(value) as T;
+export function scrubUrls<T>(value: T): T {
+  return mapStrings(value, scrubUrl);
+}
+
+function mapStrings<T>(value: T, clean: (text: string) => string, depth = 0): T {
+  if (typeof value === "string") return clean(value) as T;
   if (value === null || typeof value !== "object") return value;
   if (depth > URL_DEPTH) return SCRUBBED as T;
-  if (Array.isArray(value)) return value.map((item) => scrubUrls(item, depth + 1)) as T;
+  if (Array.isArray(value)) return value.map((item) => mapStrings(item, clean, depth + 1)) as T;
   const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = scrubUrls(item, depth + 1);
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = mapStrings(item, clean, depth + 1);
   return out as T;
+}
+
+// Desktop extras: a query can hold the sign-in code, a home folder a name (COI-5644).
+// Over-scrubbing up to the next separator is fine.
+const QUERY = /\b([a-z][a-z0-9+.-]*:\/{1,3}[^\s?#"'<>)]*)[?#][^\s"'<>)]*/gi;
+const HOME_FOLDER = /([a-z]:(?:\\+|\/)Users(?:\\+|\/)|(?<![\w\]])\/(?:Users|home)\/)[^\\/"'<>\r\n]+/gi;
+
+export function scrubAppText(text: string): string {
+  return scrubUrl(text.replace(QUERY, "$1")).replace(HOME_FOLDER, `$1${SCRUBBED}`);
 }
 
 export function beforeBreadcrumb(input: Breadcrumb): Breadcrumb {
@@ -107,7 +120,8 @@ export function beforeSendTransaction<T extends Event>(event: T): T {
   return out;
 }
 
-export function initCrashReporting(dsn: string | undefined): boolean {
+// An installed app reports crashes only: no traces, and the stricter scrub (COI-5644).
+export function initCrashReporting(dsn: string | undefined, { inApp = false } = {}): boolean {
   if (!dsn) return false;
   try {
     // Default integrations stay on for annotation. None of them turns a handled
@@ -116,11 +130,11 @@ export function initCrashReporting(dsn: string | undefined): boolean {
       dsn,
       sendDefaultPii: false,
       // Interaction spans go out on their own and name the element's labels.
-      integrations: [Sentry.browserTracingIntegration({ enableInp: false })],
-      tracesSampleRate: TRACES_SAMPLE_RATE,
+      integrations: inApp ? [] : [Sentry.browserTracingIntegration({ enableInp: false })],
+      tracesSampleRate: inApp ? 0 : TRACES_SAMPLE_RATE,
       // No sentry-trace headers: no daemon reads them.
       tracePropagationTargets: [],
-      beforeSend,
+      beforeSend: inApp ? (event: ErrorEvent) => mapStrings(beforeSend(event), scrubAppText) : beforeSend,
       beforeSendTransaction,
       beforeBreadcrumb,
     });

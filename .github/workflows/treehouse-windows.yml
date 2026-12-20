@@ -46,6 +46,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          VITE_TREEHOUSE_APP_SENTRY_DSN: ${{ github.ref == 'refs/heads/main' && secrets.TREEHOUSE_APP_SENTRY_DSN || '' }}
         run: bash scripts/ci/treehouse-windows.sh build "$RUNNER_TEMP/treehouse-windows"
       - uses: actions/upload-artifact@v4
         with:

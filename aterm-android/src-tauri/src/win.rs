@@ -23,9 +23,17 @@ fn note(event: &str) {
 pub fn log_panics() {
   let previous = std::panic::take_hook();
   std::panic::set_hook(Box::new(move |panic| {
-    note(&panic.to_string());
+    if let Some(dir) = exit_log::dir() {
+      exit_log::panicked(&dir, &panic.to_string());
+    }
     previous(panic);
   }));
+}
+
+/// Hands the page the waiting crash report, once. The page decides whether it leaves.
+#[tauri::command]
+pub fn take_crash_report() -> Option<(String, String)> {
+  exit_log::dir().and_then(|dir| exit_log::take_report(&dir))
 }
 
 /// The start and every way out the event loop sees. A second launch never gets here.

@@ -132,3 +132,25 @@ describe("crash reporting", () => {
     expect(sent.filter(Boolean)).toHaveLength(60);
   });
 });
+
+describe("an installed app's reports", () => {
+  beforeEach(() => init.mockReset());
+
+  it("carry no traces", () => {
+    expect(crash.initCrashReporting("https://public@example.invalid/1", { inApp: true })).toBe(true);
+    const options = init.mock.calls[0]?.[0];
+    expect(options.tracesSampleRate).toBe(0);
+    expect(options.integrations).toEqual([]);
+  });
+
+  it("lose home folder names, the sign-in code, hosts and page signatures", () => {
+    for (const path of ["C:\\Users\\Jane Doe\\AppData\\x", "C:\\\\Users\\\\Jane Doe\\\\x", "/Users/jane/x", "at /home/jane/x"]) {
+      expect(crash.scrubAppText(path)).not.toMatch(/jane|doe/i);
+      expect(crash.scrubAppText(path)).toContain("[Filtered]");
+    }
+    expect(crash.scrubAppText("opened dev.coilyco.treehouse:/signin?code=abc123 now")).toBe("opened dev.coilyco.treehouse:/signin now");
+    expect(crash.scrubAppText("GET https://box.tail1234.ts.net/home/list?token=abc")).toBe("GET https://[host]/home/list");
+    expect(crash.scrubAppText(`see https://pages.example/s/12/${"a".repeat(43)}`)).toBe("see https://[host]/s/12/[Filtered]");
+    expect(crash.scrubAppText("panicked at src\\win.rs:12:5: boom")).toBe("panicked at src\\win.rs:12:5: boom");
+  });
+});
