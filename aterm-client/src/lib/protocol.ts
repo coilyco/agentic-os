@@ -260,6 +260,19 @@ export interface PageStoreRead {
 }
 
 /** A durable host's page stores, behind its `page-store` feature. */
+/** What a daemon counted of one page: opens by a person, and the time of the last. */
+export interface PageViewCount {
+  views: number;
+  lastViewed?: string;
+}
+
+export interface PageViewChannel {
+  /** Reports a page the person opened. The daemon counts it once a minute at most. */
+  opened(page: string): Promise<PageViewCount>;
+  /** Every page the daemon counts, to mark the unopened ones. */
+  counts(): Promise<Record<string, PageViewCount>>;
+}
+
 export interface PageStoreChannel {
   read(artifactId: string, sinceRev?: number): Promise<PageStoreRead>;
   /** A null value deletes. Rejects with PageStoreRefused. */
@@ -600,6 +613,8 @@ export interface HostConnection {
   readonly feedback?: FeedbackChannel;
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
+  /** Counts a person opening a page, behind `page-views` (COI-5679). */
+  readonly pageViews?: PageViewChannel;
   /** The host reads each seat's mode, model and effort (COI-4108). */
   readonly readsHarness?: boolean;
   /** Present when the host keeps seat timers. Rejects in the host's words. */

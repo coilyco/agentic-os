@@ -142,7 +142,13 @@ type frame struct {
 	PublishedAt *time.Time `json:"published_at,omitempty"`
 	Page        *pageItem  `json:"page,omitempty"`
 	Pages       []pageItem `json:"pages,omitempty"`
-	Waiting     *bool      `json:"waiting,omitempty"`
+	// Views answers a page_view with the new count, LastViewed its time, and Counted whether
+	// this open was one. PageViews answers a page_views_get. See daemon_page_views.go.
+	Views      *int                    `json:"views,omitempty"`
+	LastViewed string                  `json:"last_viewed,omitempty"`
+	Counted    *bool                   `json:"counted,omitempty"`
+	PageViews  map[string]pageViewInfo `json:"page_views,omitempty"`
+	Waiting    *bool                   `json:"waiting,omitempty"`
 	// Form is a page_ask's questions (question_page.go) or a page_typed's spec
 	// (typed_page.go). PageKind names the latter, and a typed page's store read.
 	Form     json.RawMessage `json:"form,omitempty"`

@@ -53,6 +53,11 @@ type pageItem struct {
 	Updated string `json:"updated"`
 	// URL opens the page in the deployment's client, empty when it names none.
 	URL string `json:"url,omitempty"`
+	// Views and LastViewed are this daemon's count of a person opening the page, set only
+	// for a page it tracks (daemon_page_views.go). Hosted marks a page this daemon hosts.
+	Views      *int   `json:"views,omitempty"`
+	LastViewed string `json:"last_viewed,omitempty"`
+	Hosted     bool   `json:"hosted,omitempty"`
 }
 
 type pageFile struct {
@@ -385,18 +390,21 @@ func (d *daemon) pageCall(cl *client, message frame) error {
 	if message.Type == "page_remove" {
 		return d.pageRemove(cl, s, message)
 	}
-	if d.pages == nil {
+	// A durable host with no pages host still lists the pages it hosts.
+	if d.pages == nil && d.requireDurable() != nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	pages, err := d.pages.list(ctx)
-	if err != nil {
-		return err
+	pages := []pageItem{}
+	if d.pages != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		listed, err := d.pages.list(ctx)
+		if err != nil {
+			return err
+		}
+		pages = append(pages, listed...)
 	}
-	if pages == nil {
-		pages = []pageItem{}
-	}
+	pages = d.withViews(pages)
 	for index := range pages {
 		pages[index] = d.linked(pages[index])
 	}

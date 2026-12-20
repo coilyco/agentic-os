@@ -48,7 +48,7 @@ func newPageCommand() *cli.Command {
 						return err
 					}
 					for _, p := range reply.Pages {
-						if _, err := fmt.Fprintf(cmd.Root().Writer, "%s  %s  %s\n", p.Page, p.Updated, p.Title); err != nil {
+						if _, err := fmt.Fprintln(cmd.Root().Writer, pageListLine(p)); err != nil {
 							return err
 						}
 					}

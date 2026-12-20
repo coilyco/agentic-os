@@ -37,7 +37,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session, StashedDraft } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, SeatArtifact, Session, StashedDraft } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -196,6 +196,8 @@ export const app = $state({
     opening: "",
     openError: "",
   },
+  /** What the attached daemon counted of each page a person opened (COI-5679). */
+  pageViews: {} as Record<string, PageViewCount>,
   /** Which hosted pages this device opened or put away (COI-4646). */
   pagesSeen: loadSeen(),
   /** The notes each daemon holds, newest first, one set per host (COI-5213). */
@@ -346,6 +348,27 @@ export function showSignIn(): void {
 /** Opens a seat's page in the reader, over whatever is on screen. */
 export function openPage(id: string): void {
   app.pageOpen = id;
+  if (app.artifacts[id]?.origin === "treehouse") notePageOpened(id);
+}
+
+/** Tells the attached daemon a person opened a page it counts, and keeps its answer. A
+ * daemon that counts none, or does not keep this page, says nothing the list needs. */
+function notePageOpened(page: string): void {
+  app.connection?.pageViews?.opened(page).then(
+    (count) => (app.pageViews = { ...app.pageViews, [page]: count }),
+    () => {},
+  );
+}
+
+/** Reads every count the attached daemon keeps, so the list marks pages never opened. */
+export async function refreshPageViews(): Promise<void> {
+  const channel = app.connection?.pageViews;
+  if (!channel) return;
+  try {
+    app.pageViews = await channel.counts();
+  } catch {
+    // The marks stay as they were.
+  }
 }
 
 export function closePage(): void {
@@ -2216,6 +2239,7 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
     app.hostedPages.open = { page, title: entry?.title ?? held ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
     // So a browser reload comes back to this page.
     keepPage(page);
+    if (!options.fresh) notePageOpened(page);
     if (entry) dismissPageNews([entry]);
   } catch (error) {
     if (app.hostedPages.opening !== page) return;

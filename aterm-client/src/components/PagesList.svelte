@@ -3,7 +3,7 @@
   import { fadeInNew } from "../lib/motion";
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
-  import { app, dismissPageNews, dismissPages, openHostedPage, openPage, refreshHostedPages, restorePage } from "../lib/app.svelte";
+  import { app, dismissPageNews, dismissPages, openHostedPage, openPage, refreshHostedPages, refreshPageViews, restorePage } from "../lib/app.svelte";
   import { pageMemory } from "../lib/page-dismissals.svelte";
   import { agoText, listRows, whyHidden, type ListRow } from "../lib/page-list";
   import { tip } from "../lib/tip";
@@ -12,7 +12,7 @@
   let { headingId }: { headingId: string } = $props();
 
   const signedIn = $derived(app.accounts.status === "signed-in");
-  const rows = $derived(listRows(Object.values(app.artifacts), app.sessions, signedIn ? app.hostedPages.list : []));
+  const rows = $derived(listRows(Object.values(app.artifacts), app.sessions, signedIn ? app.hostedPages.list : [], app.pageViews));
   let now = $state(Date.now());
   const sorted = $derived(rows.map((row) => ({ row, why: whyHidden(row, pageMemory, now) })));
   const shown = $derived(sorted.filter((each) => !each.why).map((each) => each.row));
@@ -26,13 +26,17 @@
 
   onMount(() => {
     void refreshHostedPages();
-    const timer = setInterval(() => (now = Date.now()), 30_000);
+    void refreshPageViews();
+    const timer = setInterval(() => {
+      now = Date.now();
+      void refreshPageViews();
+    }, 30_000);
     return () => clearInterval(timer);
   });
 
   const when = (row: ListRow) => (row.at === null ? "" : agoText(row.at, now));
   const under = (row: ListRow) => [row.from, when(row)].filter(Boolean).join(", ");
-  const name = (row: ListRow) => [row.title, under(row), row.waiting ? "waiting for you" : ""].filter(Boolean).join(", ");
+  const name = (row: ListRow) => [row.title, under(row), row.waiting ? "waiting for you" : "", row.unopened ? "not opened yet" : ""].filter(Boolean).join(", ");
 
   function open(row: ListRow): void {
     if (row.source === "published") void openHostedPage(row.id);
@@ -94,7 +98,7 @@
                 <span class="title"><UtcText text={row.title} /></span>
                 <span class="from">{row.from}{#if row.at !== null}, <time datetime={new Date(row.at).toISOString()}>{when(row)}</time>{/if}</span>
               </span>
-              {#if row.waiting}<span class="chip">Waiting</span>{:else}<span class="act">{app.hostedPages.opening === row.id ? "Opening" : "Open"}</span>{/if}
+              {#if row.waiting}<span class="chip">Waiting</span>{:else if row.unopened}<span class="chip new">Unopened</span>{:else}<span class="act">{app.hostedPages.opening === row.id ? "Opening" : "Open"}</span>{/if}
             </button>
             {#if onDismissed}
               <button type="button" class="side" aria-label={`Restore ${row.title}`} onclick={() => put(row, index)}>Restore</button>
@@ -129,6 +133,7 @@
   .title { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
   .from { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .chip { flex: none; padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-ink); background: var(--brand); }
+  .chip.new { background: transparent; color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
   .act { flex: none; font-size: 13px; color: var(--muted); }
   .none { margin: 0 4px; color: var(--muted); font-size: 13px; }
   .failure { margin: 0 4px; color: var(--danger-text); font-size: 13px; }
