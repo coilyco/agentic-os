@@ -7,8 +7,11 @@ work=$(mktemp -d)
 trap '/bin/rm -rf "$work"' EXIT
 fails=0
 
-mkdir -p "$work/proj" && cp -R "$here/.umbra" "$work/proj/" || exit 2
-(cd "$work/proj" && umbra lock && umbra install --shim-dir "$work/shims") || exit 2
+# One project per tool: umbra refuses to merge two replacements into one binary.
+for tool in rm mv find; do
+  mkdir -p "$work/proj-$tool" && cp -R "$here/$tool/.umbra" "$work/proj-$tool/" || exit 2
+  (cd "$work/proj-$tool" && umbra lock && umbra install --shim-dir "$work/shims") || exit 2
+done
 
 shadow="$work/private/tmp/u1/sess"
 projects="$shadow/projects"
