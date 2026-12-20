@@ -6,14 +6,12 @@ import (
 	"strings"
 )
 
-// guardShimsEnv names the directory of guarded replacement binaries a seat's PATH leads
-// with. It is seat-only: a plain terminal and any process the daemon did not spawn as a
-// seat keep their own PATH, so a CI job in the same image still runs the real tools.
+// guardShimsEnv names the directory of guarded binaries every seat's PATH leads with.
+// A terminal and any process the daemon did not spawn as a seat keep their own PATH.
 const guardShimsEnv = "ATERM_GUARD_SHIMS"
 
-// withGuardShims leads a seat's PATH with the guard directory and points CLAUDE_ENV_FILE
-// at the file beside it, which Claude Code sources to undo a shell snapshot that reordered
-// PATH. A daemon with no directory, or a launch with no PATH, is left alone.
+// withGuardShims leads a seat's PATH with the guard directory and names the claude-env.sh
+// beside it as CLAUDE_ENV_FILE. No directory, or no PATH in the launch, changes nothing.
 func (d *daemon) withGuardShims(environ []string) []string {
 	if d.guardShims == "" {
 		return environ

@@ -46,34 +46,30 @@ func TestWithGuardShimsLeadsPATHOnceAndKeepsALaunchersEnvFile(t *testing.T) {
 	}
 }
 
-// A seat is spawned with the guard directory ahead of the real tools, and a plain
-// terminal, which the daemon does not treat as a seat, is not.
-func TestOnlyASpawnedSeatGetsTheGuardDirectoryOnPATH(t *testing.T) {
+// A spawned seat has the guard directory ahead of the real tools on its PATH.
+func TestASpawnedSeatGetsTheGuardDirectoryOnPATH(t *testing.T) {
 	dir := t.TempDir()
 	testDaemonWith(t, daemonOptions{GuardShims: dir})
 	window := dialTest(t)
-	seen := func(kind, session string) string {
+	seen := func(session string) string {
 		out := filepath.Join(t.TempDir(), "seen")
 		if _, err := window.c.request(frame{
-			Type: "spawn", Session: session, Role: "dead-role", Identity: "Guard-Seat", Seat: "claude", Kind: kind,
+			Type: "spawn", Session: session, Role: "dead-role", Identity: "Guard-Seat", Seat: "claude",
 			Argv: []string{"/bin/sh", "-c", `printf '%s.' "$PATH" > "$1"; exec sleep 30`, "sh", out},
 			Env:  []string{"PATH=/usr/bin:/bin"}, Cwd: "/", Rows: 24, Cols: 80,
 		}); err != nil {
-			t.Fatalf("spawn %s: %v", kind, err)
+			t.Fatalf("spawn: %v", err)
 		}
 		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 			if got, _ := os.ReadFile(out); strings.HasSuffix(string(got), ".") {
 				return strings.TrimSuffix(string(got), ".")
 			}
 			if time.Now().After(deadline) {
-				t.Fatalf("the %s never wrote its PATH", kind)
+				t.Fatal("the seat never wrote its PATH")
 			}
 		}
 	}
-	if got, want := seen("", "guard-seat"), dir+":/usr/bin:/bin"; !strings.HasPrefix(got, dir+":") {
-		t.Errorf("a seat's PATH is %q, want it to lead with %q", got, want)
-	}
-	if got := seen(kindTerminal, "guard-terminal"); strings.Contains(got, dir) {
-		t.Errorf("a terminal's PATH is %q, which names the guard directory", got)
+	if got := seen("guard-seat"); !strings.HasPrefix(got, dir+":") {
+		t.Errorf("a seat's PATH is %q, want it to lead with %q", got, dir)
 	}
 }

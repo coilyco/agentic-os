@@ -319,7 +319,7 @@ type daemonOptions struct {
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
-	// GuardShims is the directory of guarded binaries a seat's PATH leads with, empty for none.
+	// GuardShims leads every seat's PATH with its directory, empty for none.
 	GuardShims string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
 	// never (COI-4808).
