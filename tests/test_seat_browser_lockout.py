@@ -115,3 +115,39 @@ def test_the_report_says_when_the_host_is_not_counting(tmp_path: Path) -> None:
     settings.write_text(json.dumps({"hooks": {"PostToolUseFailure": [group]}}))
 
     assert "hook: wired" in COUNTER.report(7)
+
+
+def goose_failure(server: str = "playwright_director") -> dict:
+    return {"event": "PostToolUseFailure", "tool_name": f"{server}__browser_navigate", "session_id": "s-1"}
+
+
+@pytest.fixture
+def goose_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return tmp_path
+
+
+def test_a_goose_failure_takes_its_words_from_the_wrapper_once(goose_home: Path) -> None:
+    profile = held_profile(goose_home)
+    assert COUNTER.handle(goose_failure()) == "", "a failure with no refusal behind it"
+
+    # This process's parent stands in for goose, which starts the wrapper and the hook.
+    COUNTER.note_refusal(refusal(profile)["error"])
+    assert "role-first" in COUNTER.handle(goose_failure())
+    [event] = lockouts()
+    assert (event["role"], event["profile"]) == ("director", profile)
+    assert COUNTER.handle(goose_failure()) == "", "the refusal is used up"
+
+
+def test_a_stale_refusal_is_not_charged_to_a_later_failure(goose_home: Path) -> None:
+    COUNTER.note_refusal(refusal(held_profile(goose_home))["error"])
+    [left] = COUNTER.refusals().iterdir()
+    os.utime(left, (0, 0))
+    assert COUNTER.handle(goose_failure()) == ""
+    assert lockouts() == []
+
+
+def test_another_tools_failure_leaves_the_refusal_alone(goose_home: Path) -> None:
+    COUNTER.note_refusal(refusal(held_profile(goose_home))["error"])
+    assert COUNTER.handle(goose_failure("linear")) == ""
+    assert len(list(COUNTER.refusals().iterdir())) == 1
