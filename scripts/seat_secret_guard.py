@@ -15,7 +15,13 @@ import sys
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from seat_shell_words import split_substitutions, strip_comments, strip_heredocs  # noqa: E402
+from seat_shell_words import (  # noqa: E402
+    array_spans,
+    backtick_bodies,
+    split_substitutions,
+    strip_comments,
+    strip_heredocs,
+)
 
 SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|KEY|AUTHORIZATION|CREDENTIAL", re.I)
 # Names that match above and hold a setting, a count or a path.
@@ -29,6 +35,10 @@ TOKEN_SHAPES = re.compile(
 EXPANSION = re.compile(r"(?<!\\)\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)(?:\}|:?[-=?]))")
 ENVIRON_FILE = re.compile(r"/proc/[^/\s]+/environ")
 OPERATORS = set(";&|()<>")
+MESSAGE_FLAGS = {
+    "git": re.compile(r"-[a-zA-Z]*m|--message"),
+    "gh": re.compile(r"-[bt]|--body|--title"),
+}
 KEYWORDS = {"if", "then", "do", "while", "until", "else", "elif", "!", "{", "}"}
 WRAPPERS = {"command", "builtin", "exec", "nohup", "time", "nice", "caffeinate", "sudo", "timeout"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
@@ -91,33 +101,94 @@ def _segments(words: list[str]) -> list[tuple[list[str], bool]]:
     return segments
 
 
-def _inspect(command: str, found: list[str]) -> None:
+def _splice(words: list[str], arrays: dict[str, list[str]]) -> list[str]:
+    """Words with each `${name[@]}` of a stored array replaced by what it holds."""
+    spliced: list[str] = []
+    for word in words:
+        use = re.fullmatch(r"\$\{([A-Za-z_]\w*)\[[@*]\]\}", word)
+        spliced += arrays.get(use.group(1), [word]) if use else [word]
+    return spliced
+
+
+def _take_arrays(
+    outer: str, inners: list[str], whole: str, arrays: dict[str, list[str]]
+) -> str:
+    """Empty each array used only as a whole word, so it is judged where it runs."""
+    spans = array_spans(outer)
+    if not spans:
+        return outer
+    names = [name for _, _, name, _ in spans]
+    seen = [word for text in (outer, *inners) for word in _words(text)]
+    kept, last = [], 0
+    for start, end, name, body in spans:
+        words = [word for word in _words(body) if word != ";"]
+        uses = len(re.findall(rf"\$\{{?[#!]?{name}\b", whole))
+        exact = rf"\$\{{#?{name}\[[@*]\]\}}"
+        # Anything else stays in the line, judged as a command as before.
+        if names.count(name) > 1 or "`" in body or any(w and set(w) <= OPERATORS for w in words):
+            continue
+        if uses == sum(bool(re.fullmatch(exact, word)) for word in seen):
+            arrays[name] = _splice(words, arrays)
+            kept.append(f"{outer[last:start]}{name}=")
+            last = end
+    return "".join([*kept, outer[last:]])
+
+
+def _prose(words: list[str]) -> list[str]:
+    """Arguments that are text to send, which no command opens as a path."""
+    index = _command_index(words)
+    if index >= len(words):
+        return []
+    name, arguments = PurePosixPath(words[index]).name, words[index + 1:]
+    if name == "treehouse" and arguments[:1] == ["send"]:
+        texts = arguments[1:]
+    else:
+        flags = MESSAGE_FLAGS.get(name)
+        pairs = zip(arguments, arguments[1:]) if flags else []
+        texts = [value for flag, value in pairs if flags.fullmatch(flag)]
+    return [text for text in texts if any(map(str.isspace, text))]
+
+
+def _reads_environ(words: list[str], outer: str) -> bool:
+    mentions = sum(bool(ENVIRON_FILE.search(word)) for word in words)
+    prose = [word for segment, _ in _segments(words) for word in _prose(segment)]
+    # A live backtick runs even inside a message, so it is never prose.
+    if any(map(ENVIRON_FILE.search, backtick_bodies(outer))):
+        return True
+    return mentions > sum(bool(ENVIRON_FILE.search(word)) for word in prose)
+
+
+def _inspect(command: str, found: list[str], inherited: dict[str, list[str]] | None = None) -> None:
     outer, inners = split_substitutions(strip_comments(strip_heredocs(command)))
+    arrays = dict(inherited or {})
+    outer = _take_arrays(outer, inners, command, arrays)
     for inner in inners:
-        _inspect(inner, found)
-    words = _words(outer)
-    if any(ENVIRON_FILE.search(word) for word in words):
+        _inspect(inner, found, arrays)
+    words = _splice(_words(outer), arrays)
+    if _reads_environ(words, outer):
         found.append("reading a process environment file")
     for segment, elsewhere in _segments(words):
-        _inspect_words(segment, elsewhere, found)
+        _inspect_words(segment, elsewhere, found, arrays)
 
 
-def _inspect_words(words: list[str], elsewhere: bool, found: list[str]) -> None:
+def _inspect_words(
+    words: list[str], elsewhere: bool, found: list[str], arrays: dict[str, list[str]]
+) -> None:
     # `kubectl exec pod -- env`. A `--` elsewhere mostly precedes paths.
     if "--" in words and "exec" in words:
-        _inspect_words(words[words.index("--") + 1:], elsewhere, found)
+        _inspect_words(words[words.index("--") + 1:], elsewhere, found, arrays)
     index = _command_index(words)
     if index >= len(words):
         return
     name, arguments = PurePosixPath(words[index]).name, words[index + 1:]
     if name == "env":
-        _env(arguments, elsewhere, found)
+        _env(arguments, elsewhere, found, arrays)
     elif name in SHELLS:
         for position, flag in enumerate(arguments[:-1]):
             if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", flag):
                 _inspect(arguments[position + 1], found)
     elif name == "eval":
-        _inspect(" ".join(arguments), found)
+        _inspect(" ".join(arguments), found, arrays)
     elif name == "ssh":
         _inspect(" ".join(_remote_command(arguments)), found)
     elif name in {"tmux", "screen", "script", "su", "watch"}:
@@ -149,7 +220,9 @@ def _command_index(words: list[str]) -> int:
     return index
 
 
-def _env(arguments: list[str], elsewhere: bool, found: list[str]) -> None:
+def _env(
+    arguments: list[str], elsewhere: bool, found: list[str], arrays: dict[str, list[str]]
+) -> None:
     index = 0
     while index < len(arguments):
         word = arguments[index]
@@ -161,7 +234,7 @@ def _env(arguments: list[str], elsewhere: bool, found: list[str]) -> None:
         elif word in {"--help", "--version"}:
             return
         elif not (word.startswith("-") or ("=" in word and word.partition("=")[0].isidentifier())):
-            _inspect_words(arguments[index:], elsewhere, found)
+            _inspect_words(arguments[index:], elsewhere, found, arrays)
             return
         index += 1
     found.append("`env` with no command")

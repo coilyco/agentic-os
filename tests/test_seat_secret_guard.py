@@ -63,6 +63,27 @@ REFUSED = [
     "bash <<'EOF'\nenv\nEOF",
     "echo $((1<<n))\nenv",
     "cat <<EOF\nno terminator\nenv",
+    # An array is judged where it runs, so these still print the environment (COI-5552).
+    'x=(env); "${x[@]}"',
+    'x=(env -0); ${x[*]}',
+    'x=(env); "${x[0]}"',
+    'x=(env); echo "$("${x[@]}")"',
+    'x=(env); eval \'"${x[@]}"\'',
+    'x=(env -i); sudo "${x[@]}"',
+    "x=(`env`)",
+    'x=(<(env)); cat "${x[@]}"',
+    'x=(env); x=(ls); "${x[@]}"',
+    'f=(/proc/self/environ); cat "${f[@]}"',
+    't=("$GH_TOKEN"); echo "${t[@]}"',
+    'x=(env); y="${x[@]}"; $y',
+    'x=(env); out=$("${x[@]}")',
+    # Naming the path in a message must not hide a read of it (COI-5552).
+    'treehouse send eng-platform "read this: $(cat /proc/self/environ)"',
+    'git commit -m "on `cat /proc/self/environ` now"',
+    "treehouse send eng-platform 'all good' < /proc/self/environ",
+    "gh pr create --body-file /proc/self/environ",
+    "python3 -c 'print(open(\"/proc/self/environ\").read())'",
+    'echo "see /proc/self/environ" | xargs -n1 cat',
 ]
 
 PASSED = [
@@ -96,6 +117,16 @@ PASSED = [
     "python3 - <<'EOF'\nseen = set()\nEOF",
     "git commit -m \"$(cat <<'EOF'\nfix: what env prints\n\nset\nEOF\n)\"",
     "git log --oneline -- env set",
+    # An array assignment runs nothing (COI-5552).
+    'base=(env -i HOME=/h PATH=/usr/bin); "${base[@]}" git ls-remote origin',
+    'base=(\n  env -i\n  HOME=/h\n)\n"${base[@]}" TOKEN_ONLY=1 git status',
+    "unused=(env)",
+    'run=(env FOO=1 make); echo "${#run[@]}"; "${run[@]}"',
+    'base=(env -i HOME=/h); ref=$("${base[@]}" git rev-parse HEAD)',
+    # A message that names the path reads nothing (COI-5552).
+    'treehouse send eng-platform "the guard refused /proc/self/environ in my text"',
+    "git commit -m 'refuse a read of /proc/self/environ'",
+    "gh pr create --title fix --body 'Reads of `/proc/1/environ` stay refused'",
 ]
 
 
