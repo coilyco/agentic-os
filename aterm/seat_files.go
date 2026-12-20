@@ -203,7 +203,7 @@ func (d *daemon) seatFileSeat(ctx context.Context, message frame) (*ptySession, 
 	return s, seatRepos(ctx, cwd, shadowOf(s.pid, cwd)), nil
 }
 
-// seatFiles answers `seat_files`. It is gated as a transcript is (remoteLocked).
+// seatFiles answers `seat_files`. It is gated as a transcript is (lockedOut).
 func (d *daemon) seatFiles(cl *client, message frame) error {
 	ctx, cancel := context.WithTimeout(context.Background(), seatFilesBudget)
 	defer cancel()

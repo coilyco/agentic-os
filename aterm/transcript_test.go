@@ -477,7 +477,8 @@ func TestEveryStampTheDaemonTypesReadsBackAsAPeer(t *testing.T) {
 }
 
 func TestTheTranscriptFeatureIsAdvertisedAndGatedLikeTyping(t *testing.T) {
-	if !remoteLocked["transcript"] || !remoteLocked["send"] {
+	d, _ := wsDaemon(t)
+	if !d.lockedOut("transcript") || !d.lockedOut("send") {
 		t.Fatal("tool output can hold secrets, so a remote device needs its passkey, as for send")
 	}
 	if transcriptFeature != "transcript" {

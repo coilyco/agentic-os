@@ -1,10 +1,10 @@
 # Passkey unlock
 
-A device on another machine types only after a passkey assertion with user verification. The frames and the daemon half are in [aterm-daemon.md](../../../../docs/aterm-daemon.md). This page is the client's side.
+A device on another machine sees and types only after a passkey assertion with user verification (COI-5387: one gate, no read-only view). The frames and the daemon half are in [aterm-daemon.md](../../../../docs/aterm-daemon.md). This page is the client's side.
 
 ## What a person sees
 
-* **Locked** - `welcome.typing` says `passkey_required` with `passkey` `enrolled` or `unenrolled`. The composer, terminal, choice cards, and launch buttons say read only. A `typing` push lifts it, and focus returns to the composer.
+* **Locked** - `welcome.typing` says `passkey_required` with `passkey` `enrolled` or `unenrolled`. The daemon answers no read, so the seat list, pins, notes and views are empty, and the client clears what a redial kept. A `typing` push lifts it, the daemon runs the subscribes it refused, and focus returns to the composer.
 * **Standing unknown** - a refusal that carries no standing shows both the unlock button and the code steps, so a phone is never left with neither.
 * **A machine on the account** - one button, Unlock with your account, leads a locked direct connection ([treehouse-broker.md](treehouse-broker.md)). What follows sits closed under it.
 * **Unenrolled** - a code field, with the code from `treehouse passkey enroll`. The daemon still refuses to mint one inside a session.

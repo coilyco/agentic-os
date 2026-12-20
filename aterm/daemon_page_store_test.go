@@ -98,12 +98,12 @@ func TestAPutIsRefusedLockedFromALockedDeviceAndFromInsideASession(t *testing.T)
 	page := r.host(s, cwd, "<p>x</p>", false)
 	device := pipeClient(t, r.d, peerStanding{web: true, remote: true})
 	nextFrame(t, device, "welcome")
-	if reply, err := device.request(frame{Type: "page_store_get", ArtifactID: page}); err != nil || reply.Type != "page_store" {
-		t.Fatalf("a locked device still reads: %+v, %v", reply, err)
+	if reply, err := device.request(frame{Type: "page_store_get", ArtifactID: page}); err == nil || reply.Reason != reasonPasskeyRequired {
+		t.Fatalf("a locked device reads nothing: %+v, %v", reply, err)
 	}
 	reply, err := device.request(frame{Type: "page_store_put", ArtifactID: page, Key: "k", Value: rawJSON(`1`)})
-	if err == nil || reply.Reason != reasonLocked || reply.ArtifactID != page {
-		t.Fatalf("a locked device's put = %+v, %v, want %s echoing the page", reply, err, reasonLocked)
+	if err == nil || reply.Reason != reasonPasskeyRequired || reply.ArtifactID != page {
+		t.Fatalf("a locked device's put = %+v, %v, want %s echoing the page", reply, err, reasonPasskeyRequired)
 	}
 	r.d.processes = func() ([]processEntry, error) {
 		return []processEntry{{PID: s.pid, PPID: 1}, {PID: os.Getpid(), PPID: s.pid}}, nil

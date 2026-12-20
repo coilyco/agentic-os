@@ -744,6 +744,38 @@ function keepCount(): void {
   if (sessionsIn) left.seats = app.sessions.map((seat) => ({ ...seat, identity: seat.given ?? seat.identity, given: undefined }));
 }
 
+// Long enough for a resume proof to land, so a look-away redial does not blank the list.
+const HIDE_LOCKED_MS = 2500;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function hideLockedViewSoon(): void {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    if (!app.typing.allowed) hideLockedView();
+  }, HIDE_LOCKED_MS);
+}
+
+/** A locked device is shown nothing (COI-5387), so what a redial kept goes. */
+function hideLockedView(): void {
+  app.sessions = [];
+  sessionsIn = false;
+  app.messages = [];
+  app.asks = {};
+  app.artifacts = {};
+  app.staged = {};
+  app.stageFocus = null;
+  app.pageOpen = null;
+  app.pageFocus = null;
+  app.media = {};
+  app.mediaSeen = {};
+  app.mediaFocus = {};
+  app.views = {};
+  app.browsers = {};
+  app.terminals = [];
+  app.widgets = [];
+  app.notes = {};
+}
+
 /** Drops the attached host's state, so the next screen starts clean. */
 function resetAttached(): void {
   app.connection?.close();
@@ -891,9 +923,15 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "message") app.messages = upsertMessage(app.messages, event.message);
     else if (event.type === "typing") {
       app.typing = event.typing;
-      if (event.typing.allowed) app.resume = null;
-      // A refused kept key is dropped, which offers the sign-in that types.
-      else if (accountsClient) app.accounts.restored = accountsClient.readOnly;
+      if (event.typing.allowed) {
+        app.resume = null;
+        clearTimeout(hideTimer);
+      }
+      else {
+        // A refused kept key is dropped, which offers the sign-in that types.
+        if (accountsClient) app.accounts.restored = accountsClient.readOnly;
+        if (event.typing.reason === "passkey_required") hideLockedViewSoon();
+      }
       handOverDismissals(connection);
     }
     else if (event.type === "resume") {
