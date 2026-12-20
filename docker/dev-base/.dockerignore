@@ -7,9 +7,6 @@
 !install-common.sh
 !fetch-private-release.sh
 !session-name.sh
-!statusline.sh
-!statusline.d
-!statusline.d/**
 !verify-common.sh
 !verify-roster.sh
 !shell-entrypoint.sh
