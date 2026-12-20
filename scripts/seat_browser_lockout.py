@@ -25,6 +25,7 @@ POLL_SECONDS = 10
 WATCH_LIMIT_SECONDS = 24 * 3600
 LOG_ENV = "AOS_BROWSER_LOCKOUT_LOG"
 GOOSE_PLUGIN = Path(".agents/plugins/agentic-os-guards")
+HINT_START = "The Playwright profile is held by"
 # A refusal older than this belongs to an earlier call.
 REFUSAL_SECONDS = 60
 
@@ -177,6 +178,24 @@ def watch(event: str, profile: str, holder_pid: int, poll: float = POLL_SECONDS)
     append(path, {"kind": "freed", "id": event, "at": stamp(now()), "waited_s": waited})
 
 
+def holder_hint(holder: str, holder_pid: int, role: str = "") -> str:
+    who = holder or (f"process {holder_pid}" if holder_pid else "a process that has since exited")
+    command = f"treehouse browser holders {role}".strip()
+    return (
+        f"{HINT_START} {who}. `{command}` says since when and whether that seat is idle."
+        " Ask the holding seat to run browser_close. A retry before then fails the same way."
+    )
+
+
+def held_by(text: str) -> str:
+    """What to tell a seat about the refusal in text, empty when there is none."""
+    match = REFUSAL.search(text)
+    if not match:
+        return ""
+    holder_pid = lock_pid(match.group(1))
+    return holder_hint(seat_above(holder_pid) if holder_pid else "", holder_pid)
+
+
 def handle(payload: dict) -> str:
     """Log a refusal and return what to tell the seat, empty for any other failure."""
     # "mcp__<server>__<tool>" from Claude Code, "<server>__<tool>" from goose.
@@ -211,11 +230,8 @@ def handle(payload: dict) -> str:
         })
         start_watch(event, profile, holder_pid)
 
-    who = holder or (f"process {holder_pid}" if holder_pid else "a process that has since exited")
-    hint = f"The Playwright profile is held by {who}."
-    if role:
-        hint += f" `treehouse browser holders {role}` says since when and whether that seat is idle."
-    return hint + " Ask the holding seat to run browser_close. A retry before then fails the same way."
+    # The wrapper may have put it in the error already.
+    return "" if HINT_START in str(error) else holder_hint(holder, holder_pid, role)
 
 
 def span(seconds: int) -> str:

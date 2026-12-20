@@ -21,7 +21,7 @@ import threading
 import time
 from pathlib import Path
 
-from seat_browser_lockout import lock_pid, note_refusal
+from seat_browser_lockout import REFUSAL, held_by, lock_pid, note_refusal
 
 try:
     import fcntl
@@ -130,6 +130,15 @@ def error_text(message: dict) -> str:
     return " ".join(str(part.get("text", "")) for part in parts if isinstance(part, dict))
 
 
+def told(message: dict, hint: str) -> bytes:
+    """The response line with hint added to the text part that carries the refusal."""
+    for part in message["result"]["content"]:
+        if isinstance(part, dict) and REFUSAL.search(str(part.get("text", ""))):
+            part["text"] = f"{part['text']}\n{hint}"
+            break
+    return json.dumps(message).encode() + b"\n"
+
+
 class Relay:
     def __init__(self, child: subprocess.Popen, traffic: Traffic, out) -> None:
         self.child, self.traffic, self.out = child, traffic, out
@@ -156,8 +165,12 @@ class Relay:
                 self.open_for_calls.set()
                 return
             self.traffic.from_server(message)
+        said = error_text(message)
         # Before the harness reads the line, so its failure hook finds it.
-        note_refusal(error_text(message))
+        note_refusal(said)
+        # In the result itself, since not every harness lets a hook add to it.
+        if hint := held_by(said):
+            line = told(message, hint)
         self.out.write(line)
         self.out.flush()
 
