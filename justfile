@@ -203,7 +203,7 @@ aterm-client-build *ARGS:
 web-mcp-test *ARGS:
     @cd web-mcp && uv run pytest "$@"
 
-# Move web-mcp to the newest Playwright release. --dry-run only reports. See docs/web-mcp.md.
+# Move web-mcp to the newest Playwright release and SearXNG tag. --dry-run only reports. See docs/web-mcp.md.
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
 
