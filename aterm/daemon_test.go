@@ -195,6 +195,15 @@ func testDaemon(t *testing.T) string {
 	return testDaemonWith(t, daemonOptions{})
 }
 
+// ownState keeps a -count repeat from finding the last run's names and timers. A state
+// directory the test chose itself stays.
+func ownState(t *testing.T, dir string) {
+	t.Helper()
+	if os.Getenv(stateDirEnv) == sharedStateDir {
+		t.Setenv(stateDirEnv, filepath.Join(dir, "state"))
+	}
+}
+
 // testDaemonWith is testDaemon with options the test needs set. Socket, Idle,
 // EndSessions and Stop stay the harness's.
 func testDaemonWith(t *testing.T, options daemonOptions) string {
@@ -208,6 +217,7 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 	}
 	socket := filepath.Join(dir, "d.sock")
 	t.Setenv(daemonSocketEnv, socket)
+	ownState(t, dir)
 	// The fakes draw no box to read, so their sends skip the real grace.
 	grace := boxGrace
 	t.Cleanup(func() { boxGrace = grace })
