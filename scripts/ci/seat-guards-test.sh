@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the seat guardfiles with umbra and runs the fs guard cases against the binaries.
-# Needs umbra and Go on PATH. Ports tests/test_fs_shims.py, so both stay until this passes.
+# Needs umbra and Go on PATH. Ports tests/test_fs_shims.py, which stays until this passes.
 set -u
 here=$(cd "$(dirname "$0")/../seat-guards" && pwd)
 work=$(mktemp -d)
@@ -19,7 +19,7 @@ outside="$work/private/tmp/elsewhere"
 mkdir -p "$projects" "$outside"
 SAFE_PATH="$work/shims:/usr/bin:/bin"
 
-# call <dir> <tool> args...: runs the generated binary with the shadow named, stderr in $err.
+# call <dir> <tool> args...: runs the built binary with the shadow named, stderr in $err.
 call() {
   dir=$1 tool=$2
   shift 2
@@ -27,7 +27,7 @@ call() {
   rc=$?
 }
 
-# expect <label> <want rc> <test -e path or empty> <want exists 0/1> -- <dir> <tool> args...
+# expect <label> <rc> <path or empty> <exists 0/1> -- <dir> <tool> args...
 expect() {
   label=$1 want=$2 path=$3 exists=$4
   shift 5

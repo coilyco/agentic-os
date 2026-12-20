@@ -1,4 +1,4 @@
-# Builds the seat guardfiles with the released umbra and runs the fs guard cases against the binaries.
+# Builds the seat guardfiles with the released umbra and runs the fs guard cases.
 name: seat-guards
 
 on:
