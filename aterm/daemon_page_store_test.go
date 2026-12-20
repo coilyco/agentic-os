@@ -226,6 +226,27 @@ func TestAStandingPagesStoreSurvivesARestartAndAClosedPagesIsDeleted(t *testing.
 	}
 }
 
+// COI-5059: page_remove reaches a hosted page, with no pages host configured.
+func TestPageRemoveDropsAHostedPageForItsSeat(t *testing.T) {
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	other, _ := r.seat("eng-platform-test")
+	page := r.host(s, cwd, "<p>kept</p>", true)
+	remove := frame{Type: "page_remove", PageID: page}
+	if reply, err := r.call(other, remove); err == nil || reply.Reason != reasonArtifactOwned {
+		t.Fatalf("another live seat's remove = %+v, %v", reply, err)
+	}
+	if reply, err := r.call(s, remove); err != nil || reply.Type != "page_removed" || reply.PageID != page {
+		t.Fatalf("the hosting seat's remove = %+v, %v", reply, err)
+	}
+	if _, err := os.Stat(r.d.storeFile(page)); !os.IsNotExist(err) {
+		t.Fatalf("its store is deleted: %v", err)
+	}
+	if reply, err := r.call(s, remove); err == nil || reply.Reason != reasonNoPages {
+		t.Fatalf("a page nobody holds = %+v, %v", reply, err)
+	}
+}
+
 func TestHostingRefusesATokenAndAPageTooBigForAFrame(t *testing.T) {
 	r := durableRig(t)
 	s, cwd := r.seat("scientist-evie")
