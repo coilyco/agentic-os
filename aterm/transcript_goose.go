@@ -298,6 +298,7 @@ func gooseItems(rows []goosePartRow, results []gooseResultRow, prompt transcript
 func gooseTool(row goosePartRow, result *gooseResultRow) *transcriptTool {
 	name := firstNonEmpty(strings.TrimPrefix(row.Tool, "developer__"), "tool")
 	tool := &transcriptTool{Name: name, Class: transcriptClassOther, Summary: name}
+	tool.setArg("path", row.Path)
 	edited := func(verb string, removed, added int) {
 		diff := transcriptDiff{Files: 1, Added: added, Removed: removed}
 		tool.Class, tool.Diff, tool.Summary = transcriptClassEdit, &diff, diffSummary(verb, []string{row.Path}, diff)

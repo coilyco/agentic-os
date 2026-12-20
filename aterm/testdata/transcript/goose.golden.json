@@ -26,6 +26,9 @@
           "files": 1,
           "added": 2,
           "removed": 0
+        },
+        "args": {
+          "path": "notes.txt"
         }
       }
     },
@@ -44,6 +47,9 @@
           "files": 1,
           "added": 2,
           "removed": 1
+        },
+        "args": {
+          "path": "notes.txt"
         }
       }
     },

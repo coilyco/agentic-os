@@ -359,6 +359,9 @@ func claudeToolItem(block claudeBlock, entry claudeLine, pos int64) transcriptIt
 	case strings.HasPrefix(name, "mcp__"):
 		tool.Class, tool.Summary = transcriptClassMCP, "Called "+strings.Replace(strings.TrimPrefix(name, "mcp__"), "__", ".", 1)
 	}
+	for _, key := range transcriptArgKeys {
+		tool.setArg(key, str(key))
+	}
 	return transcriptItem{ID: block.ID, Kind: transcriptKindTool, At: entry.Timestamp, Model: entry.Message.Model, Tool: tool, pos: pos}
 }
 

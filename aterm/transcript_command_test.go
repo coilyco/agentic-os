@@ -42,3 +42,16 @@ func TestTranscriptVerbNamesWhyADaemonSeatHasNoTranscript(t *testing.T) {
 		t.Fatalf("a seat with no ledger record should refuse with %q, got %v", reasonNoTranscript, err)
 	}
 }
+
+func TestToolArgsCarryOnlyNamedKeysAndAreCut(t *testing.T) {
+	tool := &transcriptTool{}
+	tool.setArg("content", "an edit body stays out")
+	tool.setArg("path", "")
+	if tool.Args != nil {
+		t.Fatalf("an unnamed key or an empty value must add nothing, got %v", tool.Args)
+	}
+	tool.setArg("file_path", strings.Repeat("a", transcriptArgCap+50))
+	if got := len(tool.Args["file_path"]); got != transcriptArgCap {
+		t.Fatalf("a long value is cut to %d bytes, got %d", transcriptArgCap, got)
+	}
+}
