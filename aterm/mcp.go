@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -33,6 +33,7 @@ type mcpBackend struct {
 	send         func(target, body string, opts sendOptions) (peerMessage, error)
 	status       func(target string, lines int) (sessionStatus, error)
 	clear        func(target string, force bool) (string, string, error)
+	stashDraft   func(target string) (string, string, error)
 	close        func(target string, force bool) (string, int, string, error)
 	closeSelf    func(force bool) (string, string, error)
 	stage        func(command, note string) (stageResult, error)
@@ -71,6 +72,7 @@ var liveBackend = mcpBackend{
 	send:        sendMessage,
 	status:      sessionStatusOf,
 	clear:       clearTarget,
+	stashDraft:  stashDraftTarget,
 	close:       closeSession,
 	closeSelf:   closeSelf,
 	stage:       stageCommand,
@@ -122,6 +124,10 @@ type sessionStatusInput struct {
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
 	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
+}
+
+type stashDraftInput struct {
+	To string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness. name@host for the director"`
 }
 
 type closeSessionInput struct {
@@ -406,6 +412,22 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(fmt.Sprintf("typed %s into %s", command, name), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "stash_draft",
+		Description: "Move the operator's unsent draft out of a seat's input box into that host's stash, so the seat's " +
+			"queued messages deliver. Nothing is deleted: the operator restores or discards it in the treehouse client, " +
+			"and you are told its size and age, never its words. Any seat may stash a draft untouched for the daemon's " +
+			"threshold (24h unless set); a coordinator or director seat may at any age. `to` resolves as in " +
+			"send_message, list_agents first. It refuses a seat on a prompt or typed in during the last 30s. A box that " +
+			"only looked drafted is redrawn and released. The director may stash `name@host`.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input stashDraftInput) (*mcp.CallToolResult, any, error) {
+		name, text, err := backend.stashDraft(input.To)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(name+": "+text, false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

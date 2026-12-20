@@ -254,6 +254,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newReplyCommand(),
 			newClearCommand(),
 			newDropCommand(),
+			newDraftCommand(),
 			newQueueCommand(),
 			newRedirectCommand(),
 			newReloadCommand(),

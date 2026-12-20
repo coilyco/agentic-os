@@ -17,6 +17,7 @@ import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
 import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
+import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
 
@@ -360,6 +361,21 @@ export class MockHost implements HostConnection {
     if (this.media && mockMediaAskOn()) this.emit({ type: "media_focus", session: MEDIA_SEAT, id: "demo-2" });
   }
 
+  private readonly drafts = mockDrafts(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
+
+  restoreDraft(draftId: string): void {
+    const draft = this.drafts.restore(draftId, (id) => this.sessions.some((each) => each.id === id));
+    if (draft) this.write(draft.session, draft.text.replaceAll("\n", "\r\n"));
+  }
+
+  discardDraft(draftId: string): void {
+    this.drafts.discard(draftId);
+  }
+
+  seeDraft(draftId: string): void {
+    this.drafts.see(draftId);
+  }
+
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
 
   /** One page with a picture, so a card has something to draw. */
@@ -391,6 +407,8 @@ export class MockHost implements HostConnection {
     if (this.terminalMode === "locked") listener({ type: "typing", typing: { allowed: false, reason: "peer_unread" } });
     listener({ type: "features", terminals: this.terminals !== undefined, feedback: true });
     listener({ type: "machine_kind", kind: this.kind });
+    const stash = this.drafts.current();
+    if (stash) listener(stash);
     if (this.pageReply) listener({ type: "artifact", artifact: { id: MOCK_PAGE_ID, session: MOCK_PAGE_SEAT, title: "Pothos wall plan", origin: "treehouse", url: "", html: MOCK_PAGE_HTML, standing: false, waiting: true, seatEnded: false } });
     if (this.media) for (const file of MOCK_FILES) listener({ type: "media", item: { id: file.id, session: MEDIA_SEAT, name: file.name, mime: file.mime, kind: file.kind, size: Math.floor((file.base64.length * 3) / 4) } });
     if (this.terminals && this.terminalMode !== "mute") listener({ type: "terminals", terminals: this.listShells() });

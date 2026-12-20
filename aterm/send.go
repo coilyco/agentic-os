@@ -251,6 +251,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "bytes one uploaded file holds, never more than --image-budget",
 				Sources: cli.EnvVars(fileMaxEnv),
 			},
+			&cli.DurationFlag{
+				Name:    "draft-stash-after",
+				Value:   defaultDraftStashAfter,
+				Usage:   "stash an unsent draft left untouched this long out of its box, 0 for never",
+				Sources: cli.EnvVars(draftStashAfterEnv),
+			},
 			&cli.StringFlag{
 				Name:    "pty-size",
 				Value:   string(sizeLatest),
@@ -270,6 +276,9 @@ func newDaemonCommand() *cli.Command {
 			idleLock, err := parseIdleLock(cmd.String("idle-lock"))
 			if err != nil {
 				return withExit(exitUsage, err)
+			}
+			if cmd.Duration("draft-stash-after") < 0 {
+				return withExit(exitUsage, fmt.Errorf("--draft-stash-after is how long a draft waits, 0 for never"))
 			}
 			if cmd.Int("seat-limit") < 0 {
 				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
@@ -342,6 +351,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				IdleLock:           idleLock,
+				DraftStashAfter:    cmd.Duration("draft-stash-after"),
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,
