@@ -13,7 +13,7 @@ A seat on a durable host can host a page on its own daemon, with a small store t
   * The same per-seat and standing limits apply as for artifacts.
 * **`read_page_store`** `{page, since_rev?}`, or `treehouse page store <page> [--since N]`, returns `{rev, full, entries}`. [Who reads it](#who-reads-the-answers) is judged by role.
 * **`write_page_store`** `{page, key, value, if_rev?}`, or `treehouse page set <page> <key> <json> [--if-rev N]`. The entry is marked `by: "seat"`.
-* **The answer notice.** When a person writes, the owning seat, if it is still live, gets one `read_messages` line per page within 5 seconds: `page <id> "<title>": <keys> changed, rev <n>`. It names keys and never values.
+* **The answer notice.** When a person writes, the hosting seat, while it is still live, gets one `read_messages` line per page within 5 seconds: `page <id> "<title>": <keys> changed, rev <n>`. It names keys and never values. Once that seat has ended or reloaded, one live seat of the page's role gets it, else the director (COI-5109). With neither up the answer waits in the store.
 * `set_artifact_waiting` and `remove_artifact` take a page id. Removing a page deletes its store.
 
 A seat that wants answers to questions writes no page at all: [`ask_page`](page-ask.md) renders one from ask_choice's schema.
@@ -47,7 +47,7 @@ Every hosted page has a free-text box under it, which the page's author does not
 * **`page_reply`** `{id, artifact_id, body}` answers `page_replied` `{id, artifact_id, rev, delivered}`, behind the welcome feature `page-reply`. It takes the same unlock as `page_store_put`, and a process inside a session is refused.
 * **The seat is typed to** `[from the owner, on page "<title>", <time>] <text>`, queued and [dated](message-text.md#send-time-and-age) like a peer message. These are the owner's own words. No seat can produce that stamp, since a peer's sender has a role slug there and a body's `[from ` is escaped.
 * **The reply is kept** in the store as `treehouse.reply.<ms>-<id>`, `by: "person"`, with no second notice. A `page_store_put` under `treehouse.reply.` is refused `bad_key`, so a page script cannot leave words as the owner.
-* **A seat that has ended** is not typed to. `delivered` is 0 and the reply stays with the page.
+* **A seat that has ended** is not typed to. The reply goes to the same fallback as the answer notice, so `delivered` is 1 when a seat of the page's role or the director is up, and 0 when neither is. The reply stays with the page either way.
 
 **Quote a section** (COI-5270). The reader injects a small script after the bridge, which posts the page's selection up (`{treehouse: "selection", text, box}`, after a 200 ms pause so a touch selection settles). The reader takes it only from that frame's own window, checks it (`src/lib/page-quote.ts`), and draws a Quote button by the selection, shown only where the reply box exists. The button adds `> text` lines to the draft under what is written, so several quotes and a line under each go as one reply. The draft is kept per page, and sending never closes the page. A page can post a fake selection, which only offers a button the person must press. The dev Mock host shows one with `localStorage["aterm.mock-page"] = "1"`.
 

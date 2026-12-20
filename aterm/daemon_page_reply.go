@@ -72,8 +72,8 @@ func (d *daemon) pageReply(cl *client, message frame) error {
 	return cl.c.write(frame{Type: "page_replied", ID: message.ID, ArtifactID: message.ArtifactID, Rev: rev, Delivered: delivered})
 }
 
-// replySeat is the live seat that hosted a page, nil once it has ended. The reply
-// stays in the store either way.
+// replySeat is the seat that hears a reply (noticeSeat), nil when none is up. The
+// reply stays in the store either way.
 func (d *daemon) replySeat(id string) (*ptySession, string) {
 	d.apps.mu.Lock()
 	entry, err := d.hostedLocked(id)
@@ -81,10 +81,10 @@ func (d *daemon) replySeat(id string) (*ptySession, string) {
 		d.apps.mu.Unlock()
 		return nil, ""
 	}
-	owner, started, title := entry.Owner, entry.Started, entry.Title
+	owner, started, title, role := entry.Owner, entry.Started, entry.Title, entry.Role
 	d.apps.mu.Unlock()
-	seat := d.session(owner)
-	if seat == nil || !seat.started.Equal(started) {
+	seat := d.noticeSeat(owner, started, role)
+	if seat == nil {
 		return nil, ""
 	}
 	return seat, title
