@@ -346,3 +346,93 @@ def test_a_skipped_tool_keeps_the_binary_already_installed(tmp_path: Path) -> No
     assert (shims / "rm").read_text() == "built guard binary"
     assert not (shims / "git").exists()
     assert "fs_guard.py" in (shims / "mv").read_text()
+
+
+@pytest.fixture()
+def granting(world, tmp_path: Path):
+    """A config granting one role a write on app.cfg and a delete on app.cfg.tmp."""
+    shadow, outside, run = world
+    live, spare = outside / "app.cfg", outside / "app.cfg.tmp"
+    for path in (live, spare, outside / "other.cfg", shadow / "projects" / "new"):
+        path.write_text(path.name)
+    config = tmp_path / "home" / ".config" / "agentic-os" / "fs-guard.txt"
+    config.parent.mkdir(parents=True)
+    later = "2999-01-01T00:00Z"
+    config.write_text(f"# comment\nwrite builder {later} {live}\ndelete builder {later} {spare}\n")
+
+    def call(line: str, role: str = "builder"):
+        words = line.format(out=outside, new=shadow / "projects" / "new").split()
+        extra = {"HOME": str(tmp_path / "home"), "AGENT_GIT_ATTRIBUTION_ROLE": role}
+        return run(*words, extra=extra)
+
+    return outside, call
+
+
+@pytest.mark.parametrize("line", [
+    "mv {new} {out}/app.cfg",
+    "mv -f -- {new} {out}/app.cfg",
+    "rm {out}/app.cfg.tmp",
+    "rm -f {out}/app.cfg.tmp",
+    "mv {out}/app.cfg.tmp {out}/app.cfg",
+])
+def test_a_role_grant_admits_its_exact_file_and_use(granting, line) -> None:
+    _, call = granting
+    result = call(line)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("line", [
+    "mv {new} {out}/other.cfg",
+    "mv {new} {out}/app.cfg.tmp",
+    "mv {new} {out}/app.cfg.bak",
+    "mv {out}/app.cfg {new}.moved",
+    "mv {out}/other.cfg {out}/app.cfg",
+    "mv --backup {new} {out}/app.cfg",
+    "mv {new} {out}/other.cfg {out}/app.cfg",
+    "mv -t {out} {new}",
+    "rm {out}/app.cfg",
+    "rm {out}/other.cfg",
+    "rm {out}/app.cfg.tmp {out}/other.cfg",
+    "rm -rf {out}/app.cfg.tmp",
+    "find {out}/app.cfg.tmp -delete",
+])
+def test_a_role_grant_admits_nothing_beside_its_file_and_use(granting, line) -> None:
+    outside, call = granting
+    before = sorted((p.name, p.read_text()) for p in outside.iterdir())
+    assert call(line).returncode == 2
+    assert sorted((p.name, p.read_text()) for p in outside.iterdir()) == before
+
+
+@pytest.mark.parametrize("role", ["", "other-role"])
+def test_a_grant_belongs_to_its_role_alone(granting, role) -> None:
+    outside, call = granting
+    assert call("rm {out}/app.cfg.tmp", role).returncode == 2
+    assert (outside / "app.cfg.tmp").exists()
+
+
+@pytest.mark.parametrize("kind", ["directory", "symlink"])
+def test_a_grant_moves_only_a_regular_file(world, granting, kind) -> None:
+    shadow, outside, _ = world
+    _, call = granting
+    source = shadow / "projects" / "new"
+    source.unlink()
+    source.mkdir() if kind == "directory" else source.symlink_to(outside / "other.cfg")
+    assert call("mv {new} {out}/app.cfg").returncode == 2
+    assert (outside / "app.cfg").read_text() == "app.cfg"
+
+
+def test_a_granted_name_that_became_a_directory_is_refused(granting) -> None:
+    outside, call = granting
+    (outside / "app.cfg.tmp").unlink()
+    (outside / "app.cfg.tmp").mkdir()
+    assert call("rm -f {out}/app.cfg.tmp").returncode == 2
+    assert (outside / "app.cfg.tmp").is_dir()
+
+
+@pytest.mark.parametrize("until", ["2000-01-01T00:00Z", "soon", ""])
+def test_a_grant_without_a_future_end_admits_nothing(granting, tmp_path: Path, until) -> None:
+    outside, call = granting
+    config = tmp_path / "home" / ".config" / "agentic-os" / "fs-guard.txt"
+    config.write_text(f"delete builder {until} {outside / 'app.cfg.tmp'}\n")
+    assert call("rm {out}/app.cfg.tmp").returncode == 2
+    assert (outside / "app.cfg.tmp").exists()
