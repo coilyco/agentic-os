@@ -17,7 +17,6 @@ from pathlib import Path, PurePosixPath
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from seat_shell_words import (  # noqa: E402
     array_spans,
-    backtick_bodies,
     split_substitutions,
     strip_comments,
     strip_heredocs,
@@ -35,10 +34,6 @@ TOKEN_SHAPES = re.compile(
 EXPANSION = re.compile(r"(?<!\\)\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)(?:\}|:?[-=?]))")
 ENVIRON_FILE = re.compile(r"/proc/[^/\s]+/environ")
 OPERATORS = set(";&|()<>")
-MESSAGE_FLAGS = {
-    "git": re.compile(r"-[a-zA-Z]*m|--message"),
-    "gh": re.compile(r"-[bt]|--body|--title"),
-}
 KEYWORDS = {"if", "then", "do", "while", "until", "else", "elif", "!", "{", "}"}
 WRAPPERS = {"command", "builtin", "exec", "nohup", "time", "nice", "caffeinate", "sudo", "timeout"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
@@ -134,30 +129,6 @@ def _take_arrays(
     return "".join([*kept, outer[last:]])
 
 
-def _prose(words: list[str]) -> list[str]:
-    """Arguments that are text to send, which no command opens as a path."""
-    index = _command_index(words)
-    if index >= len(words):
-        return []
-    name, arguments = PurePosixPath(words[index]).name, words[index + 1:]
-    if name == "treehouse" and arguments[:1] == ["send"]:
-        texts = arguments[1:]
-    else:
-        flags = MESSAGE_FLAGS.get(name)
-        pairs = zip(arguments, arguments[1:]) if flags else []
-        texts = [value for flag, value in pairs if flags.fullmatch(flag)]
-    return [text for text in texts if any(map(str.isspace, text))]
-
-
-def _reads_environ(words: list[str], outer: str) -> bool:
-    mentions = sum(bool(ENVIRON_FILE.search(word)) for word in words)
-    prose = [word for segment, _ in _segments(words) for word in _prose(segment)]
-    # A live backtick runs even inside a message, so it is never prose.
-    if any(map(ENVIRON_FILE.search, backtick_bodies(outer))):
-        return True
-    return mentions > sum(bool(ENVIRON_FILE.search(word)) for word in prose)
-
-
 def _inspect(command: str, found: list[str], inherited: dict[str, list[str]] | None = None) -> None:
     outer, inners = split_substitutions(strip_comments(strip_heredocs(command)))
     arrays = dict(inherited or {})
@@ -165,7 +136,7 @@ def _inspect(command: str, found: list[str], inherited: dict[str, list[str]] | N
     for inner in inners:
         _inspect(inner, found, arrays)
     words = _splice(_words(outer), arrays)
-    if _reads_environ(words, outer):
+    if any(ENVIRON_FILE.search(word) for word in words):
         found.append("reading a process environment file")
     for segment, elsewhere in _segments(words):
         _inspect_words(segment, elsewhere, found, arrays)
