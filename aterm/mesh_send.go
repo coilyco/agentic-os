@@ -535,8 +535,29 @@ func namesSeat(name, identity, target string) bool {
 // refuseSharedName stops a bare name a local seat and a linked host's seat both answer
 // to, which reached the local one, delivered (COI-5443). Roles stay local-first.
 func (d *daemon) refuseSharedName(message frame) error {
-	target := strings.TrimSpace(message.Target)
-	if message.New || message.Launch || d.mesh.hostNames() == "none" {
+	if message.New || message.Launch {
+		return nil
+	}
+	return d.sharedNameRefusal(message.Target)
+}
+
+// oneNamed is oneTarget for a bare name a person typed, refusing one a linked host shares
+// (COI-5521). A host or ref in the target already says which seat, so it skips the ask.
+func (d *daemon) oneNamed(target string, qualified bool) (*ptySession, error) {
+	s, err := d.oneTarget(target)
+	if err != nil || qualified {
+		return s, err
+	}
+	if err := d.sharedNameRefusal(target); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// sharedNameRefusal is the refusal for a target a local seat and a linked host both name.
+func (d *daemon) sharedNameRefusal(target string) error {
+	target = strings.TrimSpace(target)
+	if d.mesh.hostNames() == "none" {
 		return nil
 	}
 	local := d.resolve(target)
