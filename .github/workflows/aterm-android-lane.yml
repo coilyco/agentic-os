@@ -70,6 +70,15 @@ jobs:
           tools: just
       - name: Let the runner use KVM
         run: bash "$GITHUB_WORKSPACE/tooling/scripts/ci/aterm-android-emulator.sh" kvm
+      - name: Keep the Gradle downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('app/aterm-android/src-tauri/Cargo.lock', 'tooling/scripts/ci/aterm-android.sh') }}
+          restore-keys: android-gradle-
+
       - name: Get the debug APK
         run: mkdir -p "$GITHUB_WORKSPACE/tooling/aterm-emulator-out" && bash "$GITHUB_WORKSPACE/tooling/scripts/ci/aterm-android-emulator.sh" apk "$GITHUB_WORKSPACE/tooling/aterm-emulator-out/aterm-debug.apk"
       - name: Make the emulator image
