@@ -819,7 +819,7 @@ func (s *ptySession) detachAll(clients []*conn) {
 
 // attach registers a client and replays the scrollback. From is a stream offset
 // a client already drew, so a reconnecting window gets only what it missed.
-func (s *ptySession) attach(c *conn, replay bool, from int64) {
+func (s *ptySession) attach(c *conn, replay bool, from int64) (sent int, failed bool) {
 	s.stream.Lock()
 	s.mu.Lock()
 	s.clients[c] = true
@@ -833,9 +833,11 @@ func (s *ptySession) attach(c *conn, replay bool, from int64) {
 		if lost = writeTo([]*conn{c}, message); lost != nil {
 			break
 		}
+		sent += len(message.Data)
 	}
 	s.stream.Unlock()
 	s.detachAll(lost)
+	return sent, lost != nil
 }
 
 // replayFrames is the history after from, with a `size` ahead of each part drawn at
