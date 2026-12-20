@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -252,6 +253,10 @@ func TestAReplyNoSeatOpensForIsAnErrorAndIsNotKeptForLater(t *testing.T) {
 	replyOpen = 500 * time.Millisecond
 	mac, pod := linkedPair(t)
 	closedOn(pod, routedPage, "scientist-gone", "scientist")
+	// A launch goroutine can outlive its subtest, so d.launch is set once and each
+	// subtest swaps what it calls, or the next write would race that read.
+	var current atomic.Pointer[func(string, string) error]
+	pod.d.launch = func(role, seat string) error { return (*current.Load())(role, seat) }
 	for name, way := range map[string]struct {
 		launch func(string, string) error
 		says   string
@@ -260,7 +265,8 @@ func TestAReplyNoSeatOpensForIsAnErrorAndIsNotKeptForLater(t *testing.T) {
 		"no seat ever turns up": {launch: func(string, string) error { return nil }, says: "none opened within"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			pod.d.launch = way.launch
+			launch := way.launch
+			current.Store(&launch)
 			answer, err := reply(t, mac, routedPage, "anyone?")
 			if err == nil || answer.Reason != reasonNoPublisher || !strings.Contains(err.Error(), way.says) || !strings.Contains(err.Error(), "scientist-gone has closed") {
 				t.Fatalf("answer = %+v, %v", answer, err)
