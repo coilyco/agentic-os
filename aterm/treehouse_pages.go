@@ -130,7 +130,11 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 		if e.Error == "too_large" || e.Error == "quota" {
 			reason = reasonTooLarge
 		}
-		return withReason(reason, fmt.Errorf("the pages host answered %d %s: %s", resp.StatusCode, e.Error, e.Message))
+		answered := fmt.Errorf("the pages host answered %d %s: %s", resp.StatusCode, e.Error, e.Message)
+		if method == http.MethodDelete && resp.StatusCode == http.StatusNotFound {
+			answered = fmt.Errorf("%w. A host_page page is removed on the host that hosts it", answered)
+		}
+		return withReason(reason, answered)
 	}
 	if out == nil {
 		return nil
@@ -371,8 +375,16 @@ func pageAddress(client *url.URL, page string) string {
 var pageIDPattern = regexp.MustCompile(`^pg_[a-z2-7]{20}$`)
 
 func (d *daemon) pageCall(cl *client, message frame) error {
-	if d.byToken(message.Token) == nil {
+	s := d.byToken(message.Token)
+	if s == nil {
 		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+	}
+	if message.Type == "page_remove" {
+		if held, err := d.removeHosted(s, message.PageID); err != nil {
+			return err
+		} else if held {
+			return cl.c.write(frame{Type: "page_removed", ID: message.ID, PageID: message.PageID})
+		}
 	}
 	if d.pages == nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))
@@ -400,4 +412,20 @@ func (d *daemon) pageCall(cl *client, message frame) error {
 	}
 	d.forgetPublished(message.PageID)
 	return cl.c.write(frame{Type: "page_removed", ID: message.ID, PageID: message.PageID})
+}
+
+// removeHosted drops a page this daemon hosts. held is false when it hosts no such page.
+func (d *daemon) removeHosted(s *ptySession, id string) (held bool, err error) {
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	entry := d.apps.artifacts[id]
+	if entry == nil || !entry.hosted() {
+		return false, nil
+	}
+	if !entry.managedBy(s) {
+		return true, withReason(reasonArtifactOwned,
+			fmt.Errorf("%s hosted this page and is still live, so only it can remove it", entry.Owner))
+	}
+	d.dropArtifactLocked(entry)
+	return true, nil
 }

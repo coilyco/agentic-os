@@ -169,6 +169,10 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	if len(pages.pages) != 0 {
 		t.Fatalf("remove left %v", pages.pages)
 	}
+	_, err = r.call(s, frame{Type: "page_remove", PageID: "pg_abcdefghijklmnopqrst"})
+	if err == nil || !strings.Contains(err.Error(), "on the host that hosts it") {
+		t.Fatalf("a missing page should say where a hosted one is removed: %v", err)
+	}
 }
 
 // COI-4677: a seat with no way to write a file sends the page in the call.
