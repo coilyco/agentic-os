@@ -43,6 +43,10 @@ inputs:
     description: "Commit SHA the new tag should point at."
     required: false
     default: ${{ github.sha }}
+  skip_when_stale:
+    description: "When true, create no tag and succeed with an empty new_tag if release_sha is behind the default branch and its .github/workflows files differ from it. GitHub can refuse such a tag from the job token. Needs a full-history checkout, and later steps must check new_tag."
+    required: false
+    default: "false"
 
 outputs:
   new_tag:
@@ -72,4 +76,6 @@ runs:
         TAG_NAME: ${{ inputs.tag_name }}
         TAG_PREFIX: ${{ inputs.tag_prefix }}
         RELEASE_SHA: ${{ inputs.release_sha }}
+        SKIP_STALE: ${{ inputs.skip_when_stale }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
       run: bash "${GITHUB_ACTION_PATH}/run.sh"
