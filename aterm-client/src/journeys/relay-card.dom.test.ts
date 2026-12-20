@@ -91,7 +91,8 @@ it("two workers waiting get a button each, beside the director's own question", 
   await note(/Turtle-Ox asks you/);
   expect(goButton("Beetle-Ox")).not.toBeNull();
   expect(goButton("Turtle-Ox")).not.toBeNull();
-  expect((await openCard()).textContent).toContain("Open a platform seat?");
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Open the question from ${SEATS.griffin.name}`) }));
+  expect((await until(card, "the director's own card")).textContent).toContain("Open a platform seat?");
 });
 
 it("on a phone, a card folded earlier opens unfolded from the button", async () => {
