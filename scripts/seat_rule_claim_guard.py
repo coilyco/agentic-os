@@ -37,6 +37,17 @@ def refusal(message: object) -> str:
     return REASON.format(phrase=CLAIM.search(claims[0]).group(0).lower())
 
 
+def span(rule: str) -> None:
+    """Report a block to telemetry. A failure to do so never changes the verdict."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "fs-shims"))
+        from refusal_span import emit
+
+        emit("rule-claim-guard", rule, "claude-hook", "Stop")
+    except BaseException:  # noqa: BLE001 - telemetry is best effort
+        pass
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -48,6 +59,7 @@ def main() -> int:
         print(f"seat_rule_claim_guard: passed the stop, it could not read it: {error}", file=sys.stderr)
         return 0
     if reason:
+        span("uncited-rule-claim")
         print(json.dumps({"decision": "block", "reason": reason}))
     return 0
 
