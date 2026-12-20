@@ -13,5 +13,39 @@ wrap seat find {
             root "/tmp/claude-{uid}"
             reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
         }
+        must-refuse "delete outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            argv "{tmp}/outside" "-delete"
+        }
+        must-refuse "exec outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            argv "{tmp}/outside" "-exec" "rm" "{}" ";"
+        }
+        must-refuse "-fprint outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "." "-fprint" "{tmp}/outside/report"
+        }
+        must-admit "read-only find inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            argv "{tmp}/shadow/projects" "-name" "x"
+        }
+        must-admit "exec inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            argv "{tmp}/shadow/projects" "-exec" "true" "{}" ";"
+        }
+        must-admit "inert when no root is named" {
+            argv "{tmp}/anywhere" "-name" "x"
+        }
     }
 }

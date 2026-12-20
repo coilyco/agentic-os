@@ -12,5 +12,40 @@ wrap seat rm {
             root "/tmp/claude-{uid}"
             reason "outside the session shadow: work on a copy inside the shadow, or hand the operation to Kai"
         }
+        must-refuse "outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            argv "{tmp}/outside/x"
+        }
+        must-refuse "relative escape" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "../../outside/x"
+        }
+        must-refuse "through a symlink parent" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            argv "{tmp}/shadow/projects/link/x"
+        }
+        must-refuse "named by AOS_FS_GUARD_ROOTS alone" {
+            dir "{tmp}/shadow"
+            dir "{tmp}/outside"
+            env "AOS_FS_GUARD_ROOTS" "{tmp}/shadow"
+            argv "{tmp}/outside/x"
+        }
+        must-admit "inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            argv "{tmp}/shadow/projects/x"
+        }
+        must-admit "inert when no root is named" {
+            argv "{tmp}/anywhere/x"
+        }
     }
 }
