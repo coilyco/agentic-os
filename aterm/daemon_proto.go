@@ -189,6 +189,8 @@ type frame struct {
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// Interrupt stops the target's turn with Esc before the message is queued.
+	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
 	// her recent typing and undelivered messages still hold a close (COI-3856).
 	Force bool `json:"force,omitempty"`

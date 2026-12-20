@@ -784,7 +784,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
 	}
@@ -1555,6 +1555,9 @@ func (d *daemon) send(c *conn, message frame) error {
 	if len(message.Body) > maxSendBody {
 		return errSendTooLong()
 	}
+	if message.Interrupt && (message.New || message.Launch || strings.Contains(message.Target, "@")) {
+		return withExit(exitUsage, errors.New("--interrupt stops a live seat on this host, so it takes no --new, --launch or name@host"))
+	}
 	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
 		if name == "" || host == "" {
 			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
@@ -1610,6 +1613,9 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 	if slices.Contains(targets, sender) {
 		return withExit(exitUsage, fmt.Errorf("%s is this session", message.Target))
 	}
+	if message.Interrupt && len(targets) == 0 {
+		return withExit(exitOffRoster, fmt.Errorf("no live session answers to %q. Live: %s", message.Target, d.liveNames()))
+	}
 	switch {
 	case len(targets) > 1:
 		names := make([]string, 0, len(targets))
@@ -1618,6 +1624,11 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 		}
 		return withExit(exitUsage, fmt.Errorf("%q matches %s, name one", message.Target, strings.Join(names, ", ")))
 	case len(targets) == 1:
+		if message.Interrupt {
+			if err := d.interruptSeat(sender, targets[0]); err != nil {
+				return err
+			}
+		}
 		d.noteSeenOne(sender, targets[0])
 		targets[0].enqueue(pending)
 	case message.Launch && safeRoleSlug(message.Target):
