@@ -605,7 +605,7 @@ export interface HostConnection {
   /** Present when the host keeps seat timers. Rejects in the host's words. */
   readonly cancelTimer?: (timerId: string) => Promise<void>;
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
-  readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
+  readonly pageReply?: (artifactId: string, text: string) => Promise<ReplyReceipt>;
   /** Types a published page reply into its publishing seat, behind `published-reply`. */
   readonly publishedReply?: (page: string, text: string) => Promise<ReplyReceipt>;
   subscribe(listener: (event: HostEvent) => void): () => void;

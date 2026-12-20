@@ -10,6 +10,7 @@
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
   import { focusComposer } from "../lib/page-ref.svelte";
+  import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
   import QuoteButton from "./QuoteButton.svelte";
 
@@ -133,6 +134,7 @@
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
     <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
+    <PageFormNotice {frame} replyBelow={!!reply} />
     {#if menuFailed.message}
       <p class="warn" role="alert">{menuFailed.message}</p>
       <p class="address"><code>{menuFailed.address}</code></p>

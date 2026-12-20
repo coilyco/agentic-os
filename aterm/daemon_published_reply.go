@@ -190,16 +190,16 @@ func (d *daemon) routeReply(page, body string) (frame, error) {
 		if link == nil {
 			return frame{}, withReason(reasonNoPublisher, fmt.Errorf("%s published this page and its link just closed, so the reply was not sent", host))
 		}
-		answer, err := link.call(frame{Type: meshPageReply, PageID: page, Body: body}, meshPace.call)
+		answer, err := link.call(frame{Type: meshPageReply, PageID: page, Body: body}, replyRelayed())
 		if err != nil {
 			return frame{}, withReason(reasonNoPublisher, fmt.Errorf("%s published this page and did not take the reply: %w", host, err))
 		}
-		if answer.Session != "" {
+		if answer.Session != "" && !strings.Contains(answer.Session, "@") {
 			answer.Session += "@" + host
 		}
 		return frame{Delivered: answer.Delivered, Session: answer.Session, State: answer.State}, nil
 	case here:
-		return d.deliverReply(entry, body), nil
+		return d.deliverReply(entry, body)
 	}
 	why := "no machine that answered published this page, so the reply was not sent"
 	if len(asked) > 0 {
@@ -211,61 +211,6 @@ func (d *daemon) routeReply(page, body string) (frame, error) {
 	return frame{}, withReason(reasonNoPublisher, errors.New(why))
 }
 
-// deliverReply types into the publishing seat, or its role or the director once it has
-// ended (noticeSeat). Delivered 0 means no seat took it.
-func (d *daemon) deliverReply(entry publishedPage, body string) frame {
-	seat := d.noticeSeat(entry.Owner, entry.Started, entry.Role)
-	if seat == nil {
-		d.logf("a reply on %s found no seat: %s has ended", entry.Page, entry.Owner)
-		return frame{}
-	}
-	pending := d.ownerLine(seat, entry.Title, body)
-	select {
-	case <-pending.done:
-	case <-time.After(replyTyped):
-	}
-	// A seat that ends with the reply still queued hands it on, or nobody would hear it.
-	pending.whenLost(func() {
-		select {
-		case <-seat.done:
-		default:
-			// Dropped or not submitted, so it may still be in that seat's box.
-			d.logf("a queued reply on %s failed at %s, which is still up", entry.Page, seat.name)
-			return
-		}
-		for _, role := range []string{entry.Role, directorRole} {
-			// An empty role would match any seat that has none.
-			if role == "" {
-				continue
-			}
-			if next := d.session(d.liveSeatOf(role, seat)); next != nil {
-				d.logf("%s ended before reading a reply on %s, typing it into %s", seat.name, entry.Page, next.name)
-				d.ownerLine(next, entry.Title, body)
-				return
-			}
-		}
-		d.logf("%s ended before reading a reply on %s, and no seat is left to take it", seat.name, entry.Page)
-	})
-	state := pending.snapshot().State
-	d.logf("a reply on %s is %s for %s", entry.Page, state, seat.name)
-	if state == "failed" {
-		return frame{}
-	}
-	return frame{Delivered: 1, Session: seat.name, State: state}
-}
-
-// ownerLine queues the owner's stamped words for seat.
-func (d *daemon) ownerLine(seat *ptySession, title, body string) *pendingSend {
-	pending := &pendingSend{
-		msg:  peerMessage{ID: randomID(6), From: "the owner", Target: seat.name, Accepted: time.Now().UTC()},
-		text: replyLine(title, body),
-		done: make(chan struct{}), d: d,
-	}
-	pending.shown, pending.cut = bodyHead(body)
-	seat.enqueue(pending)
-	return pending
-}
-
 // meshPublishedOwner answers whether this daemon published a page, and when.
 func (d *daemon) meshPublishedOwner(message frame) frame {
 	entry, ok := d.publishedOwner(message.PageID)
@@ -275,11 +220,11 @@ func (d *daemon) meshPublishedOwner(message frame) frame {
 	return frame{Held: true, PublishedAt: &entry.Published}
 }
 
-// meshTakeReply types a reply a peer relays from the owner. The peer checked who sent
-// it, so only a link that can be trusted to be that peer's daemon may carry it.
-func (d *daemon) meshTakeReply(link *meshLink, message frame) frame {
-	refuse := func(err error) frame {
-		return frame{Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)}
+// relayedWords is the owner's reply a peer relays. The peer checked who sent it, so only
+// a link that can be trusted to be that peer's daemon may carry it.
+func (d *daemon) relayedWords(link *meshLink, message frame) (string, *frame) {
+	refuse := func(err error) (string, *frame) {
+		return "", &frame{Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)}
 	}
 	if !d.mesh.mayRelayOwner(link) {
 		d.logf("refused a reply %s relayed over a link it dialed, with one to it open", link.host)
@@ -289,10 +234,26 @@ func (d *daemon) meshTakeReply(link *meshLink, message frame) frame {
 	if body == "" || len(body) > maxSendBody {
 		return refuse(withExit(exitUsage, errors.New("that reply is empty or too long")))
 	}
+	return body, nil
+}
+
+// meshTakeReply types a relayed reply on a page this daemon published.
+func (d *daemon) meshTakeReply(link *meshLink, message frame) frame {
+	body, refusal := d.relayedWords(link, message)
+	if refusal != nil {
+		return *refusal
+	}
+	refuse := func(err error) frame {
+		return frame{Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)}
+	}
 	entry, ok := d.publishedOwner(message.PageID)
 	if !ok {
 		return refuse(withReason(reasonNoPublisher, errors.New("this host no longer records who published that page")))
 	}
 	d.logf("%s relayed a reply on %s", link.host, entry.Page)
-	return d.deliverReply(entry, body)
+	answer, err := d.deliverReply(entry, body)
+	if err != nil {
+		return refuse(err)
+	}
+	return answer
 }

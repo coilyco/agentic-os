@@ -211,6 +211,6 @@ describe("bridgedDocument", () => {
   });
 
   it("runs in a frame that allows scripts and nothing else", () => {
-    expect(PAGE_SANDBOX).toBe("allow-scripts");
+    expect(PAGE_SANDBOX).toBe("allow-scripts allow-forms");
   });
 });

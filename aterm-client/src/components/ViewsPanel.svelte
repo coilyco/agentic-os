@@ -3,6 +3,7 @@
   import { tip } from "../lib/tip";
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
+  import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
   import PagesList from "./PagesList.svelte";
   import { app, openPage, viewsFor } from "../lib/app.svelte";
@@ -53,6 +54,7 @@
         <p class="empty">This page opens full size{dockedRow?.hosted ? ", where its answers are kept" : ""}.</p>
       {:else}
         <PageLinks {frame} onfail={(message, address) => (linkFailed = { message, address })} />
+        <PageFormNotice {frame} />
         {#if linkFailed.message}<p class="empty" role="alert">{linkFailed.message} <code>{linkFailed.address}</code></p>{/if}
         <iframe bind:this={frame} title={dockedRow?.title ?? "A seat's page"} sandbox={PAGE_SANDBOX} srcdoc={pageDocument(docked.html)}></iframe>
       {/if}

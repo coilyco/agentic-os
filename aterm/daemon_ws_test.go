@@ -29,12 +29,17 @@ func TestRequireLoopbackRefusesAnyOtherAddress(t *testing.T) {
 	}
 }
 
+// noLauncher stands in for launchRole, which would re-run the test binary.
+func noLauncher(string, string) error { return errors.New("no launcher in this test") }
+
 // wsDaemon serves the handler alone, on a loopback test server, with a roster
 // from the fixture rather than a live agent-compose.
+
 func wsDaemon(t *testing.T) (*daemon, string) {
 	t.Helper()
 	d := newDaemon(func(string, ...any) {})
 	d.holdDir = testHoldDir(t)
+	d.launch = noLauncher
 	d.roster = func(context.Context) (listedRoster, error) {
 		document, err := parseRoster(fixture(t, "roster.json"))
 		return listRoster(document), err

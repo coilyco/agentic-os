@@ -41,8 +41,9 @@ export interface PagesOptions {
 // the same signature, so one opened just before expiry would lose them.
 export const VIEW_REUSE_MS = 60_000;
 
-/** The frame's sandbox, pinned by a test: scripts run, nothing else. */
-export const PAGE_SANDBOX = "allow-scripts";
+/** The frame's sandbox, pinned by a test: scripts run and forms fire `submit`.
+ *  The pages server's policy keeps form-action at 'none' (COI-5573). */
+export const PAGE_SANDBOX = "allow-scripts allow-forms";
 
 export class PagesClient {
   readonly #base: string;

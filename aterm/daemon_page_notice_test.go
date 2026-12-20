@@ -74,7 +74,8 @@ func TestAReplyOnAPageWhoseSeatEndedIsTypedIntoAFallbackSeatAndKept(t *testing.T
 		t.Fatalf("a reply with the director up = %+v, %v, want delivered 1", reply, err)
 	}
 	got := heard(t, director)
-	if want := "[from the owner, on page \"Pick a date\"] ship it"; undated(got[0].Text) != want {
+	want := "[from the owner, on page \"Pick a date\" (" + page + "), published by scientist-evie, which has closed] ship it"
+	if undated(got[0].Text) != want {
 		t.Fatalf("typed %q, want %q", got[0].Text, want)
 	}
 

@@ -38,7 +38,7 @@ it("beside the seat the page docks at the top of Views, and opens full size", as
   await openCard();
   await until(() => document.querySelector("#side-panel")?.getAttribute("data-tab") === "views", "the Views tab");
   const dock = await until(docked, "the docked page");
-  expect(dock.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts");
+  expect(dock.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
   await until(() => document.querySelector("aside.panel .question"), "the pinned question");
   fireEvent.click(within(dock).getByRole("button", { name: "Open Desk full size" }));
   const reader = await screen.findByRole("dialog");

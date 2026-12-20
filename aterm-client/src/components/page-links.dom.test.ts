@@ -114,7 +114,7 @@ it("a page kept by this host opens a link outside", async () => {
   const view = mount(PageReader, { target: document.body });
   await tick();
   const frame = document.querySelector("iframe")!;
-  expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+  expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
   post(frame, link(LINEAR));
   await vi.waitFor(() => expect(tab).toHaveBeenCalledWith(LINEAR, "_blank", "noopener,noreferrer"));
   void unmount(view);
