@@ -85,6 +85,54 @@ def split_substitutions(command: str) -> tuple[str, list[str]]:
     return "".join(outer), inners
 
 
+ARRAY_HEAD = re.compile(r"(?<![^\s;&|(])([A-Za-z_]\w*)=\(")
+
+
+def array_spans(command: str) -> list[tuple[int, int, str, str]]:
+    """Each unquoted `name=(body)`: where it starts, where it ends, the name and the body."""
+    spans: list[tuple[int, int, str, str]] = []
+    single = double = False
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and not single:
+            index += 2
+            continue
+        if char == "'" and not double:
+            single = not single
+        elif char == '"' and not single:
+            double = not double
+        elif not single and not double:
+            head = ARRAY_HEAD.match(command, index)
+            end = _closing(command, head.end()) if head else 0
+            if head and end:
+                spans.append((index, end + 1, head.group(1), command[head.end() : end]))
+                index = end + 1
+                continue
+        index += 1
+    return spans
+
+
+def backtick_bodies(command: str) -> list[str]:
+    """What each backtick pair outside single quotes runs."""
+    ticks: list[int] = []
+    single = double = False
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and not single:
+            index += 2
+            continue
+        if char == "'" and not double:
+            single = not single
+        elif char == '"' and not single:
+            double = not double
+        elif char == "`" and not single:
+            ticks.append(index)
+        index += 1
+    return [command[a + 1 : b] for a, b in zip(ticks[::2], ticks[1::2])]
+
+
 def _closing(command: str, start: int) -> int:
     """The index of the `)` that closes a substitution opened just before start, else 0."""
     depth, quote, index = 1, "", start
