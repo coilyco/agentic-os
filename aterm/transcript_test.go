@@ -405,7 +405,7 @@ func TestTranscriptNamesWhyItCannotRead(t *testing.T) {
 		entry  ledgerEntry
 		reason string
 	}{
-		"a harness with no transcript":   {ledgerEntry{Name: "s", Seat: "goose"}, reasonUnsupportedSeat},
+		"a harness with no transcript":   {ledgerEntry{Name: "s", Seat: "shell"}, reasonUnsupportedSeat},
 		"claude with no conversation id": {ledgerEntry{Name: "s", Seat: "claude"}, reasonNoTranscript},
 		"codex with no rollout":          {ledgerEntry{Name: "s", Seat: "codex", Cwd: "/x", Home: t.TempDir(), Started: time.Now()}, reasonNoTranscript},
 	}
