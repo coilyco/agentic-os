@@ -118,7 +118,7 @@ func TestANeverPushedBranchMainHoldsIsReleased(t *testing.T) {
 	if nativeBranchWasPushedAndPruned(repository, "aos/claude/hh22") {
 		t.Fatal("the fixture pushed the branch, so it is not the never-pushed shape")
 	}
-	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/hh22"})
+	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/hh22"}, true)
 	if !reading.Releasable || reading.Held != "" {
 		t.Fatalf("reading = %+v, want releasable", reading)
 	}
@@ -138,7 +138,7 @@ func TestANeverPushedBranchMainRewroteIsHeldAndNamed(t *testing.T) {
 	testGit(t, repository, "push", "origin", "main")
 	testGit(t, repository, "fetch", "origin")
 
-	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/jj33"})
+	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/jj33"}, true)
 	if reading.Releasable || !strings.Contains(reading.Held, "hunks it rewrote") {
 		t.Fatalf("reading = %+v, want held and named superseded", reading)
 	}
@@ -151,7 +151,7 @@ func TestANeverPushedBranchWithItsOwnContentStaysHeld(t *testing.T) {
 	commitFile(t, repository, "kept.txt", "kept")
 	testGit(t, repository, "switch", "main")
 
-	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/kk44"})
+	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/kk44"}, true)
 	if reading.Releasable || strings.Contains(reading.Held, "hunks it rewrote") {
 		t.Fatalf("reading = %+v, want held as branch-only work", reading)
 	}

@@ -31,11 +31,11 @@ Committed work survives a purged shadow. Uncommitted work survives only as of it
 
 A dead lease waits out a 24-hour grace, since a crash and a clean exit look alike. `--release` says which it was, and a released lease skips the grace once its process is gone.
 
-## Why a landed branch used to be unreapable
+## What holds a worktree, and what has landed
 
-A session branch goes once its commits exist somewhere else, which `git rev-list <branch> --not --remotes=origin` answered until the forge started squash-merging and deleting remote branches, leaving it "unpushed" forever.
+The dry run and the cleaner share one rule and print each hold (COI-4967). Uncommitted changes hold, as does any branch the worktree had checked out with commits neither pushed nor landed (COI-5567). A clone or worktree under the session root holds it the same way, if it has a network remote and a remote-tracking ref.
 
-Patch identity cannot see it either, since a two-commit squash shows both as unmerged under `git cherry`. Content can. Reaping needs a merge into origin/main that changes nothing, or an empty `git diff origin/main <branch> -- <paths it touched>` and a pruned upstream. A branch main holds whole is released even if never pushed, and one main moved past stays held and says so (agentic-os#8277). The warnings only silence a line, so they ask wider: a `merge-tree -X ours` into origin/main that changes nothing, dropping only hunks main resolved itself (git 2.43, agentic-os#7687), and the dead-session one also a plain merge into an earlier main commit, for a file since deleted (COI-4620).
+A squash leaves a branch "unpushed", and `git cherry` cannot see through it. A branch has landed when merging it into origin/main changes nothing, when its upstream is pruned and its paths match origin/main, or when its tip is origin's `refs/pull/N/head` and main has the `(#N)` commit. Main holding a branch whole releases it, pushed or not (agentic-os#8277). Warnings only silence a line, so they ask wider: a `merge-tree -X ours` that changes nothing, dropping only hunks main resolved itself (git 2.43, agentic-os#7687), and the dead-session one also a merge into an earlier main commit, for a file since deleted (COI-4620).
 
 Session branches are also the ID ledger `reserveNativeSession` reads, so one is reaped only when no lease and no worktree still names it. Recycling a live session's ID is the hazard, and the lease tells them apart.
 
