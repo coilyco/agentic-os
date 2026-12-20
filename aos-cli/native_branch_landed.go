@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"strings"
+	"sync"
 )
 
 // nativeBranchLanded answers the case `rev-list --not --remotes=origin` cannot:
@@ -11,6 +12,10 @@ func nativeBranchLanded(repository, branch string) bool {
 	// Merging it changes nothing, so main holds every line and a reap loses
 	// nothing, pushed or not. A squash never pushed stayed held forever. #8277
 	if nativeMergeLeavesBase(repository, branch, false) {
+		return true
+	}
+	// Main moving on defeats both content tests, the merged pull request does not.
+	if nativeBranchHeadsMergedPull(repository, branch) {
 		return true
 	}
 	if !nativeBranchWasPushedAndPruned(repository, branch) {
@@ -43,6 +48,66 @@ func nativeBranchLanded(repository, branch string) bool {
 	arguments := append([]string{"diff", "--quiet", base, reference, "--"}, paths...)
 	_, err = nativeGit(repository, arguments...)
 	return err == nil
+}
+
+// nativeBranchHeadsMergedPull: the tip is the head of a pull request squashed
+// onto main. origin keeps it at refs/pull/N/head, so deleting loses no commit.
+func nativeBranchHeadsMergedPull(repository, branch string) bool {
+	base := nativeDefaultRemoteRef(repository)
+	tip, err := nativeGit(repository, "rev-parse", "refs/heads/"+branch)
+	if base == "" || err != nil {
+		return false
+	}
+	numbers := nativePullHeads(repository)[tip]
+	if len(numbers) == 0 {
+		return false
+	}
+	squashed := nativeSquashedPulls(repository, base)
+	return slices.ContainsFunc(numbers, func(number string) bool { return squashed[number] })
+}
+
+// nativeSquashedReadings holds one history reading per repository and base.
+var nativeSquashedReadings sync.Map
+
+// nativeSquashedPulls reads the pull request numbers base's subjects end with.
+func nativeSquashedPulls(repository, base string) map[string]bool {
+	reading, _ := nativeSquashedReadings.LoadOrStore(repository+"\x00"+base, sync.OnceValue(func() map[string]bool {
+		numbers := map[string]bool{}
+		subjects, err := nativeGit(repository, "log", base, "--format=%s")
+		if err != nil {
+			return numbers
+		}
+		for _, subject := range strings.Split(subjects, "\n") {
+			if open := strings.LastIndex(subject, "(#"); open >= 0 && strings.HasSuffix(subject, ")") {
+				numbers[subject[open+2:len(subject)-1]] = true
+			}
+		}
+		return numbers
+	}))
+	return reading.(func() map[string]bool)()
+}
+
+// nativePullHeadReadings holds one listing per repository for this process.
+var nativePullHeadReadings sync.Map
+
+// nativePullHeads maps a commit to the pull requests it heads on origin. A failed
+// listing reads as none, which holds the branch.
+func nativePullHeads(repository string) map[string][]string {
+	reading, _ := nativePullHeadReadings.LoadOrStore(repository, sync.OnceValue(func() map[string][]string {
+		heads := map[string][]string{}
+		listing, err := nativeGitBounded(repository, nativeFetchTimeout, "ls-remote", "origin", "refs/pull/*/head")
+		if err != nil {
+			return heads
+		}
+		for _, line := range strings.Split(listing, "\n") {
+			commit, reference, found := strings.Cut(line, "\t")
+			if parts := strings.Split(reference, "/"); found && len(parts) == 4 {
+				heads[commit] = append(heads[commit], parts[2])
+			}
+		}
+		return heads
+	}))
+	return reading.(func() map[string][]string)()
 }
 
 // A branch that was never pushed may hold the only copy of its commits, so it

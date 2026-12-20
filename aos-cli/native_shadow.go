@@ -1028,6 +1028,12 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			}
 			if !result.cleaned {
 				remaining = append(remaining, artifact)
+				// A purged worktree is reportNativeStuckLeases's to name.
+				if expired && result.held != "" {
+					if _, err := os.Stat(artifact.Worktree); err == nil {
+						fmt.Fprintf(runtime.Stderr, "aos: preserving %s: %s\n", artifact.Worktree, result.held)
+					}
+				}
 				if result.stuck {
 					stuck = append(stuck, result.reading)
 				}
@@ -1040,7 +1046,17 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			released++
 		}
 		live.addArtifacts(remaining)
-		if len(remaining) > 0 || !expired {
+		keep := len(remaining) > 0 || !expired
+		if !keep {
+			if hold := nativeSessionRootHold(lease.SessionRoot, nil); hold != "" {
+				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %s\n", lease.ID, hold)
+				keep = true
+			} else if err := os.RemoveAll(lease.SessionRoot); err != nil {
+				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %v\n", lease.ID, err)
+				keep = true
+			}
+		}
+		if keep {
 			if expired {
 				lease.PID = 0
 				lease.ProcessStart = ""
@@ -1051,10 +1067,10 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			}
 			continue
 		}
-		_ = os.RemoveAll(lease.SessionRoot)
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nativeLiveWorktrees{}, fmt.Errorf("remove native lease: %w", err)
 		}
+		fmt.Fprintf(runtime.Stderr, "aos: released session %s\n", lease.ID)
 	}
 	reportNativeStuckLeases(runtime, stuck)
 	return live, nil
@@ -1070,6 +1086,7 @@ type nativePendingLease struct {
 
 type nativeArtifactResult struct {
 	cleaned bool
+	held    string
 	err     error
 	stuck   bool
 	reading nativeStuckArtifact
@@ -1095,7 +1112,7 @@ func cleanNativeArtifactsByRepository(pending []nativePendingLease) {
 			entry := pending[item.lease]
 			artifact := entry.lease.Artifacts[item.artifact]
 			result := &entry.results[item.artifact]
-			result.cleaned, result.err = cleanNativeArtifact(artifact)
+			result.cleaned, result.held, result.err = cleanNativeArtifact(artifact)
 			if result.err == nil && !result.cleaned && entry.expired {
 				result.reading, result.stuck = nativeStuckReading(entry.lease.ID, artifact)
 			}
@@ -1227,27 +1244,35 @@ func reconcileNativeArtifactBranch(artifact nativeArtifact) string {
 	return actual
 }
 
-func cleanNativeArtifact(artifact nativeArtifact) (bool, error) {
+// cleanNativeArtifact removes one worktree, or says why it is held.
+func cleanNativeArtifact(artifact nativeArtifact) (bool, string, error) {
 	if _, err := os.Stat(artifact.Worktree); errors.Is(err, fs.ErrNotExist) {
 		_, _ = nativeGit(artifact.Repository, "worktree", "prune")
-		return deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+		if hold := nativeCommitHold(artifact); hold != "" {
+			return false, hold, nil
+		}
+		cleaned, err := deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+		return cleaned, "", err
 	}
 	if humanWorkdir(artifact.Worktree) {
-		return false, fmt.Errorf("human workdir is outside automation")
+		return false, "", fmt.Errorf("human workdir is outside automation")
+	}
+	clean, err := nativeWorktreeClean(artifact.Worktree, false)
+	if err != nil {
+		return false, "", err
+	}
+	if !clean {
+		return false, "the worktree has uncommitted changes", nil
+	}
+	if hold := nativeCommitHold(artifact); hold != "" {
+		return false, hold, nil
 	}
 	artifact.Branch = reconcileNativeArtifactBranch(artifact)
-	clean, err := nativeWorktreeClean(artifact.Worktree, false)
-	if err != nil || !clean {
-		return false, err
-	}
-	safe, err := nativeHeadIsRemote(artifact.Worktree)
-	if err != nil || !safe {
-		return false, err
-	}
 	if _, err := nativeGit(artifact.Repository, "worktree", "remove", artifact.Worktree); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+	cleaned, err := deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+	return cleaned, "", err
 }
 
 func nativeWorktreeClean(path string, includeIgnored bool) (bool, error) {
@@ -1821,7 +1846,7 @@ func cleanUnleasedNativeWorktrees(
 			Worktree:   worktree.Path,
 			Branch:     worktree.Branch,
 		}
-		cleaned, err := cleanNativeArtifact(artifact)
+		cleaned, _, err := cleanNativeArtifact(artifact)
 		if err != nil {
 			fmt.Fprintf(runtime.Stderr, "aos: preserving worktree %s: %v\n", worktree.Path, err)
 			continue
@@ -2541,9 +2566,12 @@ func reclaimRequestedSession(runtime nativeRuntime, harness, id string, reposito
 		return
 	}
 	for _, artifact := range artifacts {
-		if cleaned, err := cleanNativeArtifact(artifact); err != nil || !cleaned {
+		if cleaned, _, err := cleanNativeArtifact(artifact); err != nil || !cleaned {
 			return
 		}
+	}
+	if nativeSessionRootHold(sessionRoot, nil) != "" {
+		return
 	}
 	_ = os.Remove(leasePath)
 	_ = os.RemoveAll(sessionRoot)
