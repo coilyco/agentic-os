@@ -25,7 +25,7 @@ The daemon that keeps the page decides (COI-5107), so a seat can host a page and
 * **The role that first hosted the page**, the hosting seat included, and **`prod-director`**. Every other role is refused `artifact_owned`.
 * **A replacement keeps that role.** Once the hosting seat has ended any seat may still replace, write or remove the page, and replacing it gains no read. Removing it deletes answers the remover cannot read.
 * **On a linked host** the same call works: the id is looked for on every [linked host](mesh.md), and `page@host` names one. A daemon that keeps no page of its own, such as a `personal` host, reads this way too. The welcome feature is `page-read`.
-* **The id is the handle.** Nothing lists another seat's hosted pages, so the hosting seat puts the id where the next reader finds it.
+* **The id is the handle.** `list_pages` lists this host's hosted pages with their view counts ([page-views.md](page-views.md)), so a reader still gets the answers only by role, and the hosting seat puts the id where the next reader finds it.
 * **What this does not stop.** Seats run as one user, so a process can still open the store file, or watch `page_store_changed` on `views`. The rule binds the daemon's read verbs.
 
 A page from an older daemon names no role. A restart fills it in from the live seat or the ledger, and without either only the director reads it.

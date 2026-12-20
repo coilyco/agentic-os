@@ -40,7 +40,7 @@ import { pinsFrom, type Pins } from "./pins";
 import { decodeNotes } from "./notes";
 import { decodeDrafts } from "./stash";
 import { decodeWidgets } from "./widgets";
-import type { PageStoreChannel, PageStoreEntry } from "./protocol";
+import type { PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
 
 export const FORMAT = "aterm.daemon.v1";
@@ -337,6 +337,11 @@ interface Frame {
   retry_after?: number;
   /** A page_replied's: 1 when a live seat was typed to. */
   delivered?: number;
+  /** A page_viewed's count, time and whether it counted. A page_views's table. */
+  views?: number;
+  last_viewed?: string;
+  counted?: boolean;
+  page_views?: Record<string, { views: number; last_viewed?: string }>;
   waiting?: boolean;
   seat_ended?: boolean;
   ended_at?: string;
@@ -417,6 +422,8 @@ export const PAGE_STORE_FEATURE = "page-store";
 const PAGE_REPLY_FEATURE = "page-reply";
 /** And this when it types a published page reply into its publisher (COI-5274). */
 const PUBLISHED_REPLY_FEATURE = "published-reply";
+/** And this when it counts a person opening a page (COI-5679). */
+const PAGE_VIEWS_FEATURE = "page-views";
 
 const STORE_WORDS: Record<string, string> = {
   locked: "This device is locked, so the answer was not saved. Unlock it, then answer again.",
@@ -1332,6 +1339,21 @@ export class DaemonHost implements HostConnection {
       track?.add(id);
       this.calls.set(id, { resolve, reject });
     });
+  }
+
+  /** Only a daemon whose welcome lists `page-views` counts a page opened (COI-5679). */
+  get pageViews(): PageViewChannel | undefined {
+    if (!this.features.has(PAGE_VIEWS_FEATURE)) return undefined;
+    return {
+      opened: async (page) => {
+        const frame = await this.exchange({ type: "page_view", page_id: page });
+        return { views: frame.views ?? 0, lastViewed: frame.last_viewed || undefined };
+      },
+      counts: async () => {
+        const frame = await this.exchange({ type: "page_views_get" });
+        return Object.fromEntries(Object.entries(frame.page_views ?? {}).map(([page, count]) => [page, { views: count.views, lastViewed: count.last_viewed || undefined }]));
+      },
+    };
   }
 
   /** Only a durable host's welcome lists `page-store`. */

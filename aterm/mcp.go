@@ -589,7 +589,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_pages",
-		Description: "List the pages on the Treehouse pages host that belong to this host's account: id, last update and title.",
+		Description: "List the pages on the Treehouse pages host that belong to this host's account, and the pages this host hosts: id, last update and title. A page this host counts also shows views and last_viewed, counted when the owner opens it in the owner's client, with repeat opens inside a minute counted once.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.page(frame{Type: "page_list"})
 		if err != nil {
@@ -600,7 +600,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		}
 		var b strings.Builder
 		for _, p := range reply.Pages {
-			fmt.Fprintf(&b, "%s  %s  %s\n", p.Page, p.Updated, p.Title)
+			fmt.Fprintln(&b, pageListLine(p))
 		}
 		return textResult(strings.TrimRight(b.String(), "\n"), false)
 	})

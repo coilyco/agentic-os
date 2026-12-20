@@ -73,6 +73,7 @@ func (d *daemon) pageRemove(cl *client, s *ptySession, message frame) error {
 		err := d.pages.remove(ctx, id)
 		if err == nil {
 			d.forgetPublished(id)
+			d.forgetViews(id)
 			return removed()
 		}
 		if !errors.Is(err, errPageMissing) {

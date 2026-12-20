@@ -2,7 +2,7 @@
 // and which of them are put away. Pure, so the rules are testable without a screen.
 import { ageText } from "./age";
 import { fromText, pageRows } from "./artifact-pages";
-import type { SeatArtifact } from "./protocol";
+import type { PageViewCount, SeatArtifact } from "./protocol";
 import type { PageEntry } from "./treehouse-pages";
 
 export interface ListRow {
@@ -22,6 +22,8 @@ export interface ListRow {
   /** Marked waiting, even where the seat ended and the row no longer says so. */
   held: boolean;
   seatEnded: boolean;
+  /** The daemon counts this page and nobody opened it. An uncounted page is not. */
+  unopened: boolean;
 }
 
 export interface Dismissal {
@@ -47,15 +49,16 @@ function rank(row: ListRow): number {
   return row.seatEnded ? 3 : 1;
 }
 
-export function listRows(artifacts: readonly SeatArtifact[], sessions: readonly { id: string; identity: string }[], published: readonly PageEntry[]): ListRow[] {
+export function listRows(artifacts: readonly SeatArtifact[], sessions: readonly { id: string; identity: string }[], published: readonly PageEntry[], views: Readonly<Record<string, PageViewCount>> = {}): ListRow[] {
+  const unopened = (id: string) => views[id]?.views === 0;
   const sent = new Map(artifacts.map((page, index) => [page.id, { index, waiting: page.waiting, changed: page.updatedAt ?? null, endedAt: page.endedAt ?? null }]));
   const seats: ListRow[] = pageRows(artifacts, sessions)
     // Newest arrival first, the nearest thing to a time a seat's page has.
     .sort((a, b) => sent.get(b.id)!.index - sent.get(a.id)!.index)
-    .map((row) => ({ id: row.id, source: "seat", title: row.title, from: fromText(row), at: null, changed: sent.get(row.id)!.changed, endedAt: sent.get(row.id)!.endedAt, waiting: row.waiting, held: sent.get(row.id)!.waiting, seatEnded: row.seatEnded }));
+    .map((row) => ({ id: row.id, source: "seat", title: row.title, from: fromText(row), at: null, changed: sent.get(row.id)!.changed, endedAt: sent.get(row.id)!.endedAt, waiting: row.waiting, held: sent.get(row.id)!.waiting, seatEnded: row.seatEnded, unopened: unopened(row.id) }));
   const account: ListRow[] = published.map((entry) => {
     const at = Date.parse(entry.updated);
-    return { id: entry.page, source: "published", title: entry.title || "A page", from: "published page", at: Number.isNaN(at) ? null : at, changed: Number.isNaN(at) ? null : at, endedAt: null, waiting: false, held: false, seatEnded: false };
+    return { id: entry.page, source: "published", title: entry.title || "A page", from: "published page", at: Number.isNaN(at) ? null : at, changed: Number.isNaN(at) ? null : at, endedAt: null, waiting: false, held: false, seatEnded: false, unopened: unopened(entry.page) };
   });
   return [...seats, ...account].sort((a, b) => rank(a) - rank(b) || (b.at ?? 0) - (a.at ?? 0));
 }
