@@ -64,8 +64,8 @@ const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sendin
 const typed = () => sentTo(bed).replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "");
 const submits = () => bed.mock.typed(imp).filter((one) => one.endsWith("\r")).length;
 
-async function toSeat(compose = false): Promise<void> {
-  bed = await startBed({ device: "phone", lock: true, transcript: true, compose });
+async function toSeat(compose = false, inputId = false): Promise<void> {
+  bed = await startBed({ device: "phone", lock: true, transcript: true, compose, inputId });
   bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
   plugin();
   await bed.load();
@@ -222,6 +222,28 @@ it("words put back from a not confirmed send go again under the same id and type
   expect(sendIds()[1], "the resend took a new id").toBe(sendIds()[0]);
   expect(bed.mock.composes, "the daemon took it as new twice").toHaveLength(1);
   expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
+}, 40_000);
+
+// COI-5474: a host with no `compose` takes raw input. The resend after Put it back
+// repeats the frames' ids, so the host types nothing twice.
+it("words put back from a not confirmed raw send repeat its input ids and type once", async () => {
+  await toSeat(false, true);
+  bed.mock.silenceClients();
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => sendingRow(), "the entry");
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  fireEvent.click(await until(() => within(sendingRow()!).queryByRole("button", { name: "Put it back" }), "a Put it back button"));
+  await slow(() => composer().value === "are you there", "the words back in the box");
+  await pressSend();
+  await slow(() => submits() >= 1, "the seat to be told to submit");
+  await pause(500);
+  const ids = bed.mock.inputIds.filter((one): one is string => Boolean(one));
+  expect(ids.length, "the frames carried no input ids").toBeGreaterThan(0);
+  expect(new Set(ids.map((one) => one.replace(/-\d+$/, ""))).size, "the resend took a new base id").toBe(1);
+  expect(typed().match(/are you there/g), "the seat got it once").toHaveLength(1);
+  expect(submits(), "the seat was told to submit once").toBe(1);
 }, 40_000);
 
 it("words edited after Put it back are a new message under a new id", async () => {
