@@ -31,20 +31,47 @@ function memory(first: string | null = null): TokenStore & { value: string | nul
 const client = (fetchFake: typeof fetch, store?: TokenStore) => new AccountsClient({ baseUrl: "https://accounts.example", fetch: fetchFake, store });
 
 describe("a kept session", () => {
-  it("asks to be kept, stores the token, and sends the memory key with each refresh", async () => {
+  it("asks to be kept, stores the token with its key, and sends the key with each refresh", async () => {
     const accounts = server([200, reply("r1", { uv_key: UV_KEY })], [200, reply("r2")]);
     const store = memory();
     const app = client(accounts.fetch, store);
     await app.handoff("code", "verifier");
     expect(accounts.sent[0]!.body).toMatchObject({ keep: true });
-    expect(store.value).toBe("r1");
+    expect(JSON.parse(store.value!)).toEqual({ refresh: "r1", key: UV_KEY });
     await app.refresh();
     expect(accounts.sent[1]!.body).toEqual({ refresh_token: "r1", uv_key: UV_KEY });
-    expect(store.value).toBe("r2");
+    expect(JSON.parse(store.value!)).toEqual({ refresh: "r2", key: UV_KEY });
     expect(app.restored).toBe(false);
   });
 
-  it("comes back after a relaunch without the key, as a session that cannot unlock", async () => {
+  it("comes back after a relaunch still able to unlock, sending the kept key", async () => {
+    const accounts = server([200, reply("r2")], [200, { token: "unlock-1", expires_in: 120 }]);
+    const store = memory(JSON.stringify({ refresh: "r1", key: UV_KEY }));
+    const app = client(accounts.fetch, store);
+    expect((await app.restore())?.name).toBe("kai");
+    expect(accounts.sent[0]!.body).toEqual({ refresh_token: "r1", uv_key: UV_KEY });
+    expect(JSON.parse(store.value!)).toEqual({ refresh: "r2", key: UV_KEY });
+    expect(app.restored).toBe(true);
+    expect(app.readOnly).toBe(false);
+    const brokered = brokeredFor(app, { connect: vi.fn() }, "dmn_1");
+    await expect(brokered.unlock("dmn_1", "nonce")).resolves.toBe("unlock-1");
+    expect(accounts.sent[1]!.body).toMatchObject({ method: "session" });
+  });
+
+  it("drops a kept key accounts refuses, so the person signs in once instead of retrying it", async () => {
+    const accounts = server([200, reply("r2")], [403, refusal("forbidden")], [200, reply("r3")]);
+    const store = memory(JSON.stringify({ refresh: "r1", key: UV_KEY }));
+    const app = client(accounts.fetch, store);
+    await app.restore();
+    const brokered = brokeredFor(app, { connect: vi.fn() }, "dmn_1");
+    await expect(brokered.unlock("dmn_1", "nonce")).rejects.toThrow("Sign in once to type.");
+    expect(app.readOnly).toBe(true);
+    expect(store.value).toBe("r2");
+    await app.refresh();
+    expect(accounts.sent[2]!.body).toEqual({ refresh_token: "r2" });
+  });
+
+  it("reads an entry an earlier build wrote as a session that cannot unlock", async () => {
     const accounts = server([200, reply("r2")], [403, refusal("forbidden")]);
     const store = memory("r1");
     const app = client(accounts.fetch, store);
@@ -52,6 +79,7 @@ describe("a kept session", () => {
     expect(accounts.sent[0]!.body).toEqual({ refresh_token: "r1" });
     expect(store.value).toBe("r2");
     expect(app.restored).toBe(true);
+    expect(app.readOnly).toBe(true);
     const brokered = brokeredFor(app, { connect: vi.fn() }, "dmn_1");
     await expect(brokered.unlock("dmn_1", "nonce")).rejects.toThrow("Sign in once to type.");
     expect(accounts.sent.map((call) => call.path)).toEqual(["/v1/auth/refresh", "/v1/unlock/finish"]);
