@@ -252,6 +252,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newStageCommand(),
 			newStatusCommand(),
 			newReplyCommand(),
+			newTranscriptCommand(),
 			newClearCommand(),
 			newDropCommand(),
 			newDraftCommand(),

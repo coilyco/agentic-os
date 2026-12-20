@@ -10,6 +10,10 @@
 * **Order** - items are oldest first in every reply. A request with neither cursor returns the newest page. `before` (the reply's `older`) returns the page before it. `since` (the reply's `cursor`) returns what was written after.
 * **Gate** - the same as `send`: a remote device needs its passkey, since tool output can hold secrets.
 
+## From a script
+
+`treehouse transcript <seat> [--limit N] [--since C | --before C] [--json]` (COI-5605) sends this frame and prints the reply, the same items for every harness. It is not a security scan: thinking, subagent lines and attachments are left out and text is cut at 64 KiB.
+
 ## An item
 
 `{id, kind, text?, at?, model?, complete?, from?, for?, shared?, tool?}` with `text_bytes` and `truncated` when the text was cut.
