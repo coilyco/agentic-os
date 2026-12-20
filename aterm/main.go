@@ -259,6 +259,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newRedirectCommand(),
 			newReloadCommand(),
 			newActivityCommand(),
+			newProcsCommand(),
 			newTimerCommand(),
 			newWidgetCommand(),
 			newSessionSizeCommand(),
