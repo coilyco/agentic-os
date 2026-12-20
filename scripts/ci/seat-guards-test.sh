@@ -13,6 +13,23 @@ for tool in rm mv find aws; do
   (cd "$work/proj-$tool" && umbra lock && umbra controls && umbra install --shim-dir "$work/shims") || exit 2
 done
 
+# controls must fail on a broken gate, or a pass proves nothing. Widened: /tmp, where
+# the cases live, is a root, so the outside case is admitted. Narrowed: no shadow root.
+mutate() {
+  label=$1 sedexpr=$2 want=$3
+  /bin/rm -rf "$work/proj-mut" && mkdir -p "$work/proj-mut" && cp -R "$here/rm/.umbra" "$work/proj-mut/"
+  sed -i "$sedexpr" "$work/proj-mut/.umbra/rm.guardfile.kdl"
+  out=$(cd "$work/proj-mut" && umbra lock >/dev/null 2>&1; umbra controls 2>&1); rc=$?
+  if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -qF "$want"; then
+    printf 'ok   controls fail on a %s gate\n' "$label"
+  else
+    printf 'FAIL controls on a %s gate (rc=%s, wanted a failure naming %s): %s\n' "$label" "$rc" "$want" "$out"
+    fails=$((fails + 1))
+  fi
+}
+mutate widened 's|^\( *\)root-env "AOS_FS_GUARD_ROOTS"|&\n\1root "/tmp"|' "outside the shadow"
+mutate narrowed 's|root-parent-env "AOS_NATIVE_SESSION_PROJECTS"|root-parent-env "AOS_NO_SUCH_ROOT"|' "inside the shadow"
+
 shadow="$work/private/tmp/u1/sess"
 projects="$shadow/projects"
 outside="$work/private/tmp/elsewhere"
