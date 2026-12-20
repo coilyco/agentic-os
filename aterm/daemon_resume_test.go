@@ -120,6 +120,28 @@ func screenHolds(d *daemon, want string) bool {
 	return false
 }
 
+// A client built before the gate subscribes as it connects and never asks again.
+func TestASubscribeAskedWhileLockedRunsOnceTheDeviceUnlocks(t *testing.T) {
+	d, _ := resumeDaemon(t, testResumeWindow)
+	key := newSoftKey(t)
+	first, _, done := unlock(t, d, key)
+	dropAndWait(t, d, first)
+
+	inside, _ := redial(t, d)
+	for _, ask := range []frame{{Type: "subscribe", Channel: "sessions", Delta: true}, {Type: "roster"}, {Type: "subscribe", Channel: "sessions"}, {Type: "subscribe", Channel: "nowhere"}} {
+		if reply, err := inside.request(ask); err == nil || reply.Reason != reasonPasskeyRequired {
+			t.Fatalf("%s is refused while locked: %+v, %v", ask.Type, reply, err)
+		}
+	}
+	if resumed, err := inside.request(frame{Type: "resume", Resume: done.Resume}); err != nil || resumed.Type != "resumed" {
+		t.Fatalf("a live proof resumes: %+v, %v", resumed, err)
+	}
+	nextFrame(t, inside, "typing")
+	if listed := nextFrame(t, inside, "sessions"); len(listed.Sessions) == 0 {
+		t.Fatalf("the refused subscribe runs once unlocked: %+v", listed)
+	}
+}
+
 func TestRedialInsideTheResumeWindowArrivesUnlockedAndAfterItLocked(t *testing.T) {
 	d, clock := resumeDaemon(t, testResumeWindow)
 	key := newSoftKey(t)

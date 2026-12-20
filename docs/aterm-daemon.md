@@ -36,7 +36,7 @@
 
 **A local websocket gets the same walk**, by source port, so a browser a session started, or an unnamed one, cannot type, answer, launch or clear.
 
-**A tailnet device sees and types only after a passkey.** Until a user-verified assertion passes, only unlock frames, `conn_log` and `ping` answer, and nothing is pushed. Then `typing` pushes `allowed`. Only allowed `coilyco.dev` hosts assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
+**A tailnet device sees and types only after a passkey.** Until a user-verified assertion passes, only unlock frames, `conn_log` and `ping` answer. Then `typing` pushes `allowed`, and subscribes run. Only allowed `coilyco.dev` hosts assert. A chain on Google's status list, or an unreadable list, refuses (`attestation_revoked`).
 
 ## Wire contract
 

@@ -692,6 +692,8 @@ type client struct {
 	asks     []*askCall
 	// asserted is a passkey assertion on this connection, which a remote device needs.
 	asserted bool
+	// held are the reads a locked device asked for, run once it unlocks. See hold.
+	held []frame
 	// unlockNonce is the one a brokered channel's unlock token must carry, and
 	// unlockFails counts the tokens refused on it.
 	unlockNonce    string
@@ -826,6 +828,11 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		d.unwatchViews(c)
 		d.pushSessions()
 	}()
+	run := func(message frame) {
+		if err := d.handle(cl, message); err != nil {
+			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
+		}
+	}
 	for {
 		message, err := c.read()
 		if err != nil {
@@ -835,8 +842,14 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		if cl.link.replaced.Load() {
 			return
 		}
-		if err := d.handle(cl, message); err != nil {
-			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
+		run(message)
+		// Only this loop unlocks cl, so the frame just handled is the one that did.
+		if len(cl.held) > 0 && d.users.Unlocked(cl) {
+			held := cl.held
+			cl.held = nil
+			for _, message := range held {
+				run(message)
+			}
 		}
 	}
 }
@@ -847,6 +860,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		d.noteCancelKey(cl, message.Session, message.Data)
 	}
 	if cl.remote && !d.users.Unlocked(cl) && d.lockedOut(message.Type) {
+		cl.hold(message)
 		return d.typingRefusal(cl, "")
 	}
 	if d.users.Handles(message.Type) {

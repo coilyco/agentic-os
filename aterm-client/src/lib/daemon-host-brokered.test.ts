@@ -134,29 +134,6 @@ describe("dialing through the broker", () => {
 });
 
 describe("unlocking a brokered channel", () => {
-  it("asks again for the seat list and channels once the unlock lets it read (COI-5387)", async () => {
-    const { host } = brokered();
-    await settle();
-    const socket = lastSocket();
-    socket.receive({ ...WELCOME, features: [...WELCOME.features, "media"] });
-    const asked = () => socket.frames().filter((each) => each.type === "subscribe" || each.type === "roster").map((each) => (each.type === "roster" ? "roster" : String(each.channel)));
-    expect(asked()).toEqual(["media"]);
-    socket.receive({ type: "typing", typing: { allowed: true } });
-    expect(asked()).toEqual(["media", "sessions", "roster", "media"]);
-    socket.receive({ type: "typing", typing: { allowed: true } });
-    expect(asked()).toHaveLength(4);
-    host.close();
-  });
-
-  it("asks once, not again, when the channel arrives unlocked", async () => {
-    const { host } = brokered();
-    await settle();
-    const socket = lastSocket();
-    socket.receive({ ...WELCOME, features: [...WELCOME.features, "media"], typing: { allowed: true } });
-    expect(socket.frames().filter((each) => each.type === "subscribe")).toHaveLength(1);
-    host.close();
-  });
-
   it("shows the channel locked first, and sends the unlock token in the unlock frame, never as token", async () => {
     const { host, events, unlock } = brokered();
     await settle();

@@ -4,7 +4,7 @@ A device on another machine sees and types only after a passkey assertion with u
 
 ## What a person sees
 
-* **Locked** - `welcome.typing` says `passkey_required` with `passkey` `enrolled` or `unenrolled`. The daemon answers no read, so the seat list, pins, notes and views are empty, and the client clears what a redial kept. A `typing` push lifts it, the client sends its subscribes again, and focus returns to the composer.
+* **Locked** - `welcome.typing` says `passkey_required` with `passkey` `enrolled` or `unenrolled`. The daemon answers no read, so the seat list, pins, notes and views are empty, and the client clears what a redial kept. A `typing` push lifts it, the daemon runs the subscribes it refused, and focus returns to the composer.
 * **Standing unknown** - a refusal that carries no standing shows both the unlock button and the code steps, so a phone is never left with neither.
 * **A machine on the account** - one button, Unlock with your account, leads a locked direct connection ([treehouse-broker.md](treehouse-broker.md)). What follows sits closed under it.
 * **Unenrolled** - a code field, with the code from `treehouse passkey enroll`. The daemon still refuses to mint one inside a session.

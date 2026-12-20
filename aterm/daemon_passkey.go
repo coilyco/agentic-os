@@ -14,6 +14,23 @@ var lockedOpen = map[string]bool{"conn_log": true, "ping": true}
 // lockedShut are d.users frames that aim alerts at a device, refused while locked.
 var lockedShut = map[string]bool{"push_subscribe": true, "push_unsubscribe": true}
 
+// lockedHeld are the channels a locked device's subscribe is kept for, so a client
+// built before the gate need not ask again once it unlocks.
+var lockedHeld = map[string]bool{"sessions": true, "views": true, "open_url": true, "media": true}
+
+// hold keeps a refused roster or subscribe to run on unlock. One of each kind at most.
+func (cl *client) hold(message frame) {
+	if message.Type != "roster" && (message.Type != "subscribe" || !lockedHeld[message.Channel]) {
+		return
+	}
+	for _, held := range cl.held {
+		if held.Type == message.Type && held.Channel == message.Channel {
+			return
+		}
+	}
+	cl.held = append(cl.held, message)
+}
+
 // lockedOut reports whether a locked remote device is refused frameType.
 func (d *daemon) lockedOut(frameType string) bool {
 	if lockedOpen[frameType] {
