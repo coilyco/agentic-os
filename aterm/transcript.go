@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,9 +91,30 @@ type transcriptTool struct {
 	OutputBytes int             `json:"output_bytes,omitempty"`
 	Truncated   bool            `json:"truncated,omitempty"`
 	Diff        *transcriptDiff `json:"diff,omitempty"`
+	// Args are the few string inputs a counter needs, from a fixed list of names.
+	Args map[string]string `json:"args,omitempty"`
 
 	// verb and subject build an edit's summary once its diffstat is known.
 	verb, subject string
+}
+
+// transcriptArgKeys are the only tool inputs the frame carries. Edit bodies and prompts
+// stay out, and a shell command is already in Summary.
+var transcriptArgKeys = []string{"file_path", "notebook_path", "path", "skill"}
+
+const transcriptArgCap = 4 << 10
+
+func (t *transcriptTool) setArg(key, value string) {
+	if value == "" || !slices.Contains(transcriptArgKeys, key) {
+		return
+	}
+	if len(value) > transcriptArgCap {
+		value = strings.ToValidUTF8(value[:transcriptArgCap], "")
+	}
+	if t.Args == nil {
+		t.Args = map[string]string{}
+	}
+	t.Args[key] = value
 }
 
 // transcriptItem is one entry. For is the peer item this one answers, and Shared says
