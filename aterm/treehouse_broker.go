@@ -44,7 +44,16 @@ const (
 	brokerHandshake = 15 * time.Second
 )
 
-var brokerBackoff = struct{ first, max time.Duration }{time.Second, 30 * time.Second}
+// retryPace doubles a wait from first to max. It travels with each link, never a global:
+// links and claims outlive their context's cancel, so a test rewriting one raced them.
+type retryPace struct{ first, max time.Duration }
+
+func (p retryPace) or(first, max time.Duration) retryPace {
+	if p.first == 0 {
+		return retryPace{first, max}
+	}
+	return p
+}
 
 // brokerMsg is every message on the broker link, one JSON object per text message.
 type brokerMsg struct {
@@ -106,6 +115,8 @@ type brokerLink struct {
 	settings *settingsReader
 	// remote answers relayed MCP calls, nil when no seat is open to them.
 	remote *remoteMCP
+	// redial paces a dropped link, zero for the default.
+	redial retryPace
 	// hostMu orders reg.host sends, so the last one carries the current kind.
 	hostMu sync.Mutex
 	// certMu orders certificate reissues at accounts. See reissue.
@@ -119,7 +130,8 @@ func dialBroker(ctx context.Context, url string) (*websocket.Conn, error) {
 
 // run holds the link until ctx ends, redialing with backoff.
 func (l *brokerLink) run(ctx context.Context) {
-	delay := brokerBackoff.first
+	pace := l.redial.or(time.Second, 30*time.Second)
+	delay := pace.first
 	for ctx.Err() == nil {
 		if time.Until(l.certExpiry()) < renewBefore {
 			if err := l.renew(ctx); err != nil {
@@ -131,7 +143,7 @@ func (l *brokerLink) run(ctx context.Context) {
 			return
 		}
 		if ready {
-			delay = brokerBackoff.first
+			delay = pace.first
 		}
 		l.d.logf("the Treehouse broker link ended: %v", err)
 		wait := delay/2 + mathrand.N(delay/2+1)
@@ -140,7 +152,7 @@ func (l *brokerLink) run(ctx context.Context) {
 			return
 		case <-time.After(wait):
 		}
-		delay = min(delay*2, brokerBackoff.max)
+		delay = min(delay*2, pace.max)
 	}
 }
 
@@ -504,6 +516,8 @@ type treehouseOptions struct {
 	ConfigDir string
 	// RemoteSeats are the seats a remote MCP client may drive, none by default.
 	RemoteSeats []string
+	// Redial and Claim replace the retry paces, for a test.
+	Redial, Claim retryPace
 }
 
 func (o treehouseOptions) on() bool { return o.Broker != "" || o.Accounts != "" || o.Dir != "" }
@@ -538,7 +552,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 	if _, err := os.Stat(o.Dir + "/daemon.cert"); errors.Is(err, os.ErrNotExist) && o.ProvisionSecretFile != "" {
 		d.logf("no Treehouse certificate yet, claiming one with the provisioned secret")
 		go func() {
-			if _, err := d.provisionDaemon(ctx, provisionOptions{Accounts: o.Accounts, Dir: o.Dir, SecretFile: o.ProvisionSecretFile, Name: provisionName(o.Name), Substrate: provisionSubstrate(o.Substrate)}); err != nil {
+			if _, err := d.provisionDaemon(ctx, provisionOptions{Accounts: o.Accounts, Dir: o.Dir, SecretFile: o.ProvisionSecretFile, Name: provisionName(o.Name), Substrate: provisionSubstrate(o.Substrate), Retry: o.Claim}); err != nil {
 				return
 			}
 			d.startTreehouse(ctx, o)
@@ -563,7 +577,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 	}
 	users.brokered = &brokeredGate{verifier: newUnlockVerifier(keys, o.Accounts, identity), host: users.host}
 	link := &brokerLink{url: o.Broker, cert: strings.TrimSpace(string(cert)), key: key, identity: identity, d: d, build: version, dial: dialBroker,
-		accounts: o.Accounts, keys: keys, certPath: o.Dir + "/daemon.cert", post: accountsPoster(o.Accounts), views: d.views}
+		accounts: o.Accounts, keys: keys, certPath: o.Dir + "/daemon.cert", post: accountsPoster(o.Accounts), views: d.views, redial: o.Redial}
 	if dir := configDir(o.ConfigDir); dir != "" {
 		link.settings = newSettingsReader(dir)
 	}
