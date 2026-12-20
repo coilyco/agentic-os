@@ -32,10 +32,20 @@ func formSpec() typedSpec {
 	}}
 }
 
+func decisionSpec(deadline string) typedSpec {
+	return typedSpec{Deadline: deadline, Items: []decisionItem{
+		{ID: "ship", Title: "Ship today?", Detail: "The soak is **green**.", Recommended: "defer", Default: "defer"},
+		{ID: "lane", Title: "Which lane?", AllowCustom: true, Options: []decisionOption{
+			{ID: "fast", Label: "Fast", Description: "today"}, {ID: "safe", Label: "Safe", Description: "after soak"},
+		}},
+	}}
+}
+
 func TestTypedPageFixturesAreCurrent(t *testing.T) {
 	for name, page := range map[string]typedPage{
 		"typed-checklist.html": {Kind: pageKindChecklist, Spec: checklistSpec()},
 		"typed-form.html":      {Kind: pageKindForm, Spec: formSpec()},
+		"typed-decisions.html": {Kind: pageKindDecisions, Spec: decisionSpec("2030-01-02T03:04:00Z")},
 	} {
 		got := page.render("Release " + page.Kind)
 		if *updateTypedFixtures {
@@ -71,7 +81,7 @@ func TestATypedSpecRefusesWhatAPageCannotShow(t *testing.T) {
 		page typedPage
 		want string
 	}{
-		"unknown kind":    {typedPage{Kind: "poll"}, "kind is checklist or form"},
+		"unknown kind":    {typedPage{Kind: "poll"}, "kind is checklist, decisions or form"},
 		"no items":        {typedPage{Kind: pageKindChecklist}, "at least one item"},
 		"empty group":     {typedPage{Kind: pageKindChecklist, Spec: items()}, "has no items"},
 		"too many items":  {typedPage{Kind: pageKindChecklist, Spec: items(many...)}, "at most 120"},
@@ -129,17 +139,17 @@ func TestATypedWriteIsHeldToTheSpec(t *testing.T) {
 		{form, "submitted", `{}`, reasonBadValue},
 	}
 	for _, c := range cases {
-		err := c.page.check(c.key, rawJSON(c.value), map[string]storeEntry{})
+		err := c.page.check(c.key, rawJSON(c.value), byPerson, map[string]storeEntry{})
 		if got := reasonFor(err); got != c.reason || (c.reason == "") != (err == nil) {
 			t.Errorf("%s %s=%.60s: %v, want reason %q", c.page.Kind, c.key, c.value, err, c.reason)
 		}
 	}
 	filledIn := map[string]storeEntry{"f.name": {Value: rawJSON(`"v2"`)}, "f.ok": {Value: rawJSON(`true`)}}
-	if err := form.check("submitted", rawJSON(`{}`), filledIn); err != nil {
+	if err := form.check("submitted", rawJSON(`{}`), byPerson, filledIn); err != nil {
 		t.Errorf("a form with its required fields filled submits: %v", err)
 	}
 	filledIn["f.ok"] = storeEntry{Value: rawJSON(`false`)}
-	if err := form.check("submitted", rawJSON(`{}`), filledIn); err == nil || !strings.Contains(err.Error(), "ok") {
+	if err := form.check("submitted", rawJSON(`{}`), byPerson, filledIn); err == nil || !strings.Contains(err.Error(), "ok") {
 		t.Errorf("an unticked required box holds the submit: %v", err)
 	}
 }
@@ -308,7 +318,7 @@ func TestATypedPageIsKeptAndCheckedAcrossARestart(t *testing.T) {
 	if err := json.Unmarshal(raw, &back); err != nil || back.Typed == nil {
 		t.Fatalf("restore = %+v, %v", back.Typed, err)
 	}
-	if err := back.Typed.check("f.lane", rawJSON(`"slow"`), nil); reasonFor(err) != reasonBadValue {
+	if err := back.Typed.check("f.lane", rawJSON(`"slow"`), byPerson, nil); reasonFor(err) != reasonBadValue {
 		t.Fatalf("a restored page still checks writes: %v", err)
 	}
 }
@@ -329,5 +339,127 @@ func TestTypedPageRefusesANonDurableHostAndAPlainPageReadsAsNotTyped(t *testing.
 	}
 	if reply, err := r.call(s, typedFrame(t, pageKindForm, formSpec(), "")); err == nil || reply.Reason != reasonNotDurable {
 		t.Fatalf("a personal host = %+v, %v, want %s", reply, err, reasonNotDurable)
+	}
+}
+
+func TestADecisionListRefusesWhatItCannotApply(t *testing.T) {
+	later := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	list := func(deadline string, items ...decisionItem) typedPage {
+		return typedPage{Kind: pageKindDecisions, Spec: typedSpec{Deadline: deadline, Items: items}}
+	}
+	item := decisionItem{ID: "a", Title: "x"}
+	many := make([]decisionItem, maxDecisions+1)
+	for n := range many {
+		many[n] = decisionItem{ID: questionKey(n), Title: "x"}
+	}
+	cases := map[string]struct {
+		page typedPage
+		want string
+	}{
+		"no items":         {list(""), "at least one item"},
+		"too many":         {list("", many...), "at most 100"},
+		"no title":         {list("", decisionItem{ID: "a"}), "title is empty"},
+		"bad deadline":     {list("tomorrow", item), "RFC3339"},
+		"past deadline":    {list("2020-01-01T00:00:00Z", item), "has passed"},
+		"default, no time": {list("", decisionItem{ID: "a", Title: "x", Default: "approve"}), "no deadline"},
+		"unknown default":  {list(later, decisionItem{ID: "a", Title: "x", Default: "maybe"}), "not one of its options"},
+		"option twice":     {list("", decisionItem{ID: "a", Title: "x", Options: []decisionOption{{ID: "y", Label: "y"}, {ID: "y", Label: "z"}}}), "repeats the id"},
+		"items on a form":  {typedPage{Kind: pageKindForm, Spec: decisionSpec("")}, "only a decision list"},
+	}
+	for name, c := range cases {
+		if err := c.page.validate(); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: validate = %v, want it to say %q", name, err, c.want)
+		}
+	}
+	if err := list(later, item).validate(); err != nil {
+		t.Errorf("a plain list = %v", err)
+	}
+}
+
+func TestADecisionIsHeldToItsItemAndOnlyTheDaemonDefaults(t *testing.T) {
+	page := typedPage{Kind: pageKindDecisions, Spec: decisionSpec("2030-01-02T03:04:00Z")}
+	defaulted := map[string]storeEntry{"d.ship": {Value: rawJSON(`{"option":"defer","by":"default"}`), By: bySeat}}
+	cases := []struct {
+		key, value, by string
+		held           map[string]storeEntry
+		reason         string
+	}{
+		{"d.ship", `{"option":"approve","by":"person"}`, byPerson, nil, ""},
+		{"d.ship", `{"note":"thinking"}`, byPerson, nil, ""},
+		{"d.ship", `{"option":"maybe"}`, byPerson, nil, reasonBadValue},
+		{"d.ship", `{"custom":"later"}`, byPerson, nil, reasonBadValue},
+		{"d.lane", `{"custom":"later"}`, byPerson, nil, ""},
+		{"d.lane", `{"option":"fast","custom":"later"}`, byPerson, nil, reasonBadValue},
+		{"d.ship", `{"option":"defer","by":"default"}`, byPerson, nil, reasonBadValue},
+		{"d.ship", `{"option":"defer","note":"ok","by":"default"}`, byPerson, defaulted, ""},
+		{"d.ship", `{"option":"approve","by":"default"}`, byPerson, defaulted, reasonBadValue},
+		{"d.ship", `{"option":"approve","by":"person"}`, bySeat, nil, reasonBadValue},
+		{"d.ship", `{"option":"approve"}`, bySeat, nil, ""},
+		{"d.nope", `{"option":"approve"}`, byPerson, nil, reasonBadValue},
+		{"c.ship", `{"checked":true}`, byPerson, nil, reasonBadKey},
+	}
+	for _, c := range cases {
+		err := page.check(c.key, rawJSON(c.value), c.by, c.held)
+		if got := reasonFor(err); got != c.reason || (c.reason == "") != (err == nil) {
+			t.Errorf("%s %s by %s: %v, want reason %q", c.key, c.value, c.by, err, c.reason)
+		}
+	}
+}
+
+// seatReads waits for count messages in a seat's inbox.
+func seatReads(t *testing.T, s *ptySession, count int) []string {
+	t.Helper()
+	var texts []string
+	waitFor(t, "the page's messages", 5*time.Second, func() bool {
+		for _, message := range s.inbox.take(false) {
+			texts = append(texts, message.Text)
+		}
+		return len(texts) >= count
+	})
+	return texts
+}
+
+func TestDecisionsInOneWindowAreOneTypedLine(t *testing.T) {
+	r := durableRig(t)
+	s, _ := r.seat("scientist-evie")
+	reply, err := r.call(s, typedFrame(t, pageKindDecisions, decisionSpec("2030-01-02T03:04:00Z"), ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := r.person()
+	for key, value := range map[string]string{"d.ship": `{"option":"approve","by":"person"}`, "d.lane": `{"custom":"later","by":"person"}`} {
+		if _, err := person.request(frame{Type: "page_store_put", ArtifactID: reply.PageID, Key: key, Value: rawJSON(value)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	texts := seatReads(t, s, 1)
+	if len(texts) != 1 || !strings.Contains(texts[0], `the owner, on page "Release"`) ||
+		!strings.Contains(texts[0], "\nship: approve\nlane: custom \"later\"") {
+		t.Fatalf("one line for both decisions: %q", texts)
+	}
+}
+
+func TestAPassedDeadlineAppliesDefaultsOnceUnderTheDaemonsStamp(t *testing.T) {
+	r := durableRig(t)
+	s, _ := r.seat("scientist-evie")
+	deadline := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	reply, err := r.call(s, typedFrame(t, pageKindDecisions, decisionSpec(deadline.Format(time.RFC3339)), ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.d.fireDeadlines(deadline.Add(-time.Second))
+	if got := r.readTyped(s, reply.PageID); len(got.Answers) != 0 {
+		t.Fatalf("nothing applies before the deadline: %+v", got)
+	}
+	r.d.fireDeadlines(deadline)
+	r.d.fireDeadlines(deadline.Add(time.Second))
+	got := r.readTyped(s, reply.PageID)
+	if string(got.Answers["ship"]) != `{"option":"defer","by":"default"}` || got.Answers["lane"] != nil {
+		t.Fatalf("answers = %s", got.Answers)
+	}
+	texts := seatReads(t, s, 1)
+	if len(texts) != 1 || !strings.HasPrefix(texts[0], "[from aterm daemon") || strings.Contains(texts[0], "the owner, on page") ||
+		!strings.Contains(texts[0], "\nship: defer (default)") || !strings.Contains(texts[0], "still open, with no default: lane") {
+		t.Fatalf("the daemon says what it defaulted and what is open, once: %q", texts)
 	}
 }

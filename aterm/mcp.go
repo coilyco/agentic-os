@@ -192,7 +192,7 @@ type askPageInput struct {
 
 type typedPageInput struct {
 	Title    string    `json:"title" jsonschema:"the name shown above the page, one line"`
-	Kind     string    `json:"kind" jsonschema:"checklist or form"`
+	Kind     string    `json:"kind" jsonschema:"checklist, decisions or form"`
 	Spec     typedSpec `json:"spec"`
 	Page     string    `json:"page,omitempty" jsonschema:"the id of a typed page you published before, to replace it. Its answers are cleared"`
 	Standing bool      `json:"standing,omitempty" jsonschema:"keep it and its answers after this seat ends, and across a daemon restart"`
@@ -665,10 +665,13 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "typed_page",
-		Description: "Publish a page as data: a checklist the owner ticks through, or a form they fill in. The daemon renders it, " +
+		Description: "Publish a page as data: a checklist the owner ticks through, a decision list, or a form they fill in. The daemon renders it, " +
 			"so you write no HTML or CSS. `kind` checklist takes spec.groups of {heading?, items: [{id, text, inferred?}]}, 120 items " +
 			"in all, each with a note field. `kind` form takes spec.fields of {id, label, type, hint?, required?, options?}, up to 60, " +
-			"type being text, longtext, number, date, bool or choice. spec.sections is optional markdown context. It needs a durable host. It does not wait: it returns the page id and URL, and marks " +
+			"type being text, longtext, number, date, bool or choice. `kind` decisions takes spec.items of {id, title, detail?, options?: " +
+			"[{id, label, description?}], recommended?, default?, allow_custom?}, up to 100, options omitted meaning approve, reject, " +
+			"defer. Each 5 seconds of decisions is typed to you as one line, and at spec.deadline (RFC3339) each undecided item takes " +
+			"its default. spec.sections is optional markdown context. It needs a durable host. It does not wait: it returns the page id and URL, and marks " +
 			"the page waiting. Every answer is saved as it is given, and on Submit you are typed one `[from the owner, on page ...]` " +
 			"line with `id: value` lines, then read_typed_page returns the answers. `page` replaces a typed page and clears its answers. " +
 			"Cite the page by its full URL.",

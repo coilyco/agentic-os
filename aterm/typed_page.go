@@ -71,12 +71,16 @@ type typedSpec struct {
 	Sections []formSection    `json:"sections,omitempty" jsonschema:"markdown context, each with an optional heading, and before: the group or field number it sits above, or 0 or absent for the top"`
 	Groups   []checklistGroup `json:"groups,omitempty" jsonschema:"checklist only: groups of items, 120 items in all"`
 	Fields   []formField      `json:"fields,omitempty" jsonschema:"form only: up to 60 fields"`
+	Items    []decisionItem   `json:"items,omitempty" jsonschema:"decisions only: up to 100 items"`
+	Deadline string           `json:"deadline,omitempty" jsonschema:"decisions only: an RFC3339 UTC time when each undecided item takes its default"`
 }
 
 // typedPage is what the daemon keeps with the hosted page, to check writes against.
 type typedPage struct {
 	Kind string    `json:"kind"`
 	Spec typedSpec `json:"spec"`
+	// DeadlinePassed says a decision list's defaults were applied.
+	DeadlinePassed bool `json:"deadline_passed,omitempty"`
 }
 
 func (p typedPage) validate() error {
@@ -91,8 +95,17 @@ func (p typedPage) validate() error {
 			return errors.New("a form takes fields, not groups")
 		}
 		anchors, noun, body = len(p.Spec.Fields), "field", p.Spec.validateForm
+	case pageKindDecisions:
+		if len(p.Spec.Groups) > 0 || len(p.Spec.Fields) > 0 {
+			return errors.New("a decision list takes items, not groups or fields")
+		}
+		anchors, noun = len(p.Spec.Items), "item"
+		body = func() error { return p.Spec.validateDecisions(time.Now()) }
 	default:
-		return fmt.Errorf("kind is %s or %s, not %q", pageKindChecklist, pageKindForm, p.Kind)
+		return fmt.Errorf("kind is %s, %s or %s, not %q", pageKindChecklist, pageKindDecisions, pageKindForm, p.Kind)
+	}
+	if p.Kind != pageKindDecisions && (len(p.Spec.Items) > 0 || p.Spec.Deadline != "") {
+		return errors.New("only a decision list takes items and a deadline")
 	}
 	if err := validateSections(p.Spec.Sections, anchors, noun); err != nil {
 		return err
@@ -192,8 +205,11 @@ func (s typedSpec) validateForm() error {
 }
 
 func (p typedPage) keyPrefix() string {
-	if p.Kind == pageKindForm {
+	switch p.Kind {
+	case pageKindForm:
 		return formKeyPrefix
+	case pageKindDecisions:
+		return decisionKeyPrefix
 	}
 	return checklistKeyPrefix
 }
@@ -212,9 +228,9 @@ func (s typedSpec) hasItem(id string) bool {
 	})
 }
 
-// check holds one write to the spec, from a person or a seat. entries is the store as
+// check holds one write to the spec, by a person or a seat. entries is the store as
 // it stands, which a submit is judged against. A null value deletes, and passes.
-func (p typedPage) check(key string, value json.RawMessage, entries map[string]storeEntry) error {
+func (p typedPage) check(key string, value json.RawMessage, by string, entries map[string]storeEntry) error {
 	if key == receiptKey {
 		return withReason(reasonBadKey, fmt.Errorf("%s is written by the daemon only", receiptKey))
 	}
@@ -235,20 +251,19 @@ func (p typedPage) check(key string, value json.RawMessage, entries map[string]s
 	if !ours {
 		return withReason(reasonBadKey, fmt.Errorf("this %s takes no key %q", p.Kind, key))
 	}
-	field, known := formField{}, false
-	if p.Kind == pageKindForm {
-		field, known = p.Spec.field(id)
-	} else {
-		known = p.Spec.hasItem(id)
-	}
-	if !known {
+	field, isField := p.Spec.field(id)
+	item, isItem := p.Spec.item(id)
+	known := map[string]bool{pageKindForm: isField, pageKindDecisions: isItem, pageKindChecklist: p.Spec.hasItem(id)}
+	if !known[p.Kind] {
 		return badValue("this %s has no %q", p.Kind, id)
 	}
-	if isJSONNull(value) {
+	switch {
+	case isJSONNull(value):
 		return nil
-	}
-	if p.Kind == pageKindChecklist {
+	case p.Kind == pageKindChecklist:
 		return checkTick(key, value)
+	case p.Kind == pageKindDecisions:
+		return item.check(value, by, entries[key])
 	}
 	return field.check(value)
 }
@@ -350,6 +365,9 @@ func (p typedPage) ids() []string {
 	for _, field := range p.Spec.Fields {
 		ids = append(ids, field.ID)
 	}
+	for _, item := range p.Spec.Items {
+		ids = append(ids, item.ID)
+	}
 	return ids
 }
 
@@ -366,6 +384,9 @@ func (p typedPage) answeredKeys(entries map[string]storeEntry) []string {
 
 // answerText is one answer on one line: values are JSON, so none can start a line.
 func (p typedPage) answerText(value json.RawMessage) string {
+	if p.Kind == pageKindDecisions {
+		return decisionText(decisionOf(storeEntry{Value: value}))
+	}
 	var tick struct {
 		Checked bool   `json:"checked"`
 		Note    string `json:"note"`
@@ -388,25 +409,29 @@ func (p typedPage) answerText(value json.RawMessage) string {
 	return compact.String()
 }
 
-// submitBody is what the seat is typed on a submit: `submitted`, then `id: value` lines
-// up to the message cap. It marks what a seat filled, since the owner did not type it.
-func (p typedPage) submitBody(page string, entries map[string]storeEntry) string {
+// answerLines are `id: value` lines in page order, up to the message cap, for the keys
+// wanted. It marks what a seat filled, since the owner did not type it.
+func (p typedPage) answerLines(entries map[string]storeEntry, wanted func(string) bool) string {
 	var b strings.Builder
-	b.WriteString("submitted. Read it all with read_typed_page " + page)
-	keys := p.answeredKeys(entries)
+	keys := slices.DeleteFunc(p.answeredKeys(entries), func(key string) bool { return !wanted(key) })
 	for index, key := range keys {
 		entry := entries[key]
 		line := "\n" + strings.TrimPrefix(key, p.keyPrefix()) + ": " + p.answerText(entry.Value)
-		if entry.By == bySeat {
+		if entry.By == bySeat && !(p.Kind == pageKindDecisions && decisionOf(entry).By == byDefault) {
 			line += " (filled by a seat)"
 		}
-		if b.Len()+len(line) > messageTextHead-64 {
+		if b.Len()+len(line) > messageTextHead-256 {
 			fmt.Fprintf(&b, "\n%d more answers are on the page", len(keys)-index)
 			break
 		}
 		b.WriteString(line)
 	}
 	return b.String()
+}
+
+// submitBody is what the seat is typed on a submit.
+func (p typedPage) submitBody(page string, entries map[string]storeEntry) string {
+	return "submitted. Read it all with read_typed_page " + page + p.answerLines(entries, func(string) bool { return true })
 }
 
 // pageReceipt is the value of receiptKey.
@@ -451,18 +476,7 @@ func (d *daemon) deliverSubmit(id string) {
 	d.apps.mu.Unlock()
 
 	receipt := pageReceipt{At: time.Now().UTC()}
-	if seat, title := d.replySeat(id); seat != nil {
-		pending := &pendingSend{
-			msg:  peerMessage{ID: randomID(6), From: "the owner", Target: seat.name, Accepted: receipt.At},
-			text: replyLine(title, body),
-			done: make(chan struct{}), d: d,
-		}
-		pending.shown, pending.cut = bodyHead(body)
-		seat.enqueue(pending)
-		if pending.snapshot().State != "failed" {
-			receipt.Delivered, receipt.To = true, seat.name
-		}
-	}
+	receipt.To, receipt.Delivered = d.typeAsOwner(id, body)
 	value, err := json.Marshal(receipt)
 	if err != nil {
 		return
@@ -472,6 +486,37 @@ func (d *daemon) deliverSubmit(id string) {
 	if entry, err := d.hostedLocked(id); err == nil {
 		d.setStoreLocked(entry, receiptKey, value)
 	}
+}
+
+// typeAsOwner types what the owner did on a page into the seat that hears it.
+func (d *daemon) typeAsOwner(id, body string) (string, bool) {
+	seat, title := d.replySeat(id)
+	if seat == nil {
+		return "", false
+	}
+	return d.typeInto(seat, "the owner", replyLine(title, body), body)
+}
+
+// typeAsDaemon types what the daemon did itself, never under the owner's stamp: a
+// default is the seat's own words, and the owner said nothing.
+func (d *daemon) typeAsDaemon(id, body string) {
+	if seat, title := d.replySeat(id); seat != nil {
+		d.typeInto(seat, "aterm daemon", envelope("aterm", "daemon", fmt.Sprintf("page %s %q: %s", id, title, body)), body)
+	}
+}
+
+func (d *daemon) typeInto(seat *ptySession, from, text, body string) (string, bool) {
+	pending := &pendingSend{
+		msg:  peerMessage{ID: randomID(6), From: from, Target: seat.name, Accepted: time.Now().UTC()},
+		text: text,
+		done: make(chan struct{}), d: d,
+	}
+	pending.shown, pending.cut = bodyHead(body)
+	seat.enqueue(pending)
+	if pending.snapshot().State == "failed" {
+		return "", false
+	}
+	return seat.name, true
 }
 
 // setStoreLocked is the daemon's own write, which the page's rate limit does not count.

@@ -72,6 +72,7 @@ type pageStore struct {
 	Entries map[string]storeEntry `json:"entries"`
 	writes  []time.Time
 	notice  *answerNotice
+	decided *answerNotice
 }
 
 type answerNotice struct {
@@ -211,6 +212,7 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 	entry.ID = id
 	if store := d.storeLocked(id); store != nil {
 		if (form.questions > 0 || form.typed != nil) && earlier != nil {
+			store.stopWindow()
 			d.clearAnswersLocked(id, store)
 		}
 		entry.StoreRev = store.Rev
@@ -320,8 +322,11 @@ func (d *daemon) persistStore(id string, store *pageStore) {
 
 // dropStoreLocked deletes a page's store with the page. Caller holds apps.mu.
 func (d *daemon) dropStoreLocked(id string) {
-	if store := d.apps.stores[id]; store != nil && store.notice != nil {
-		store.notice.timer.Stop()
+	if store := d.apps.stores[id]; store != nil {
+		if store.notice != nil {
+			store.notice.timer.Stop()
+		}
+		store.stopWindow()
 	}
 	delete(d.apps.stores, id)
 	if d.artifactDir != "" {
@@ -498,7 +503,7 @@ func (d *daemon) storeWrite(id, key string, value json.RawMessage, ifRev *int64,
 	}
 	store := d.storeLocked(id)
 	if entry.Typed != nil && !strings.HasPrefix(key, replyKeyPrefix) {
-		if err := entry.Typed.check(key, value, store.Entries); err != nil {
+		if err := entry.Typed.check(key, value, by, store.Entries); err != nil {
 			return 0, err
 		}
 	}
@@ -513,11 +518,7 @@ func (d *daemon) storeWrite(id, key string, value json.RawMessage, ifRev *int64,
 	if by == byPerson && !strings.HasPrefix(key, replyKeyPrefix) {
 		switch {
 		case entry.Typed != nil:
-			// Only a submit is told: the usual key names here, the values by deliverSubmit.
-			if key == questionSubmittedKey && !isJSONNull(value) {
-				d.stopWaitingLocked(entry)
-				d.scheduleNoticeLocked(entry, store, append(entry.Typed.answeredKeys(store.Entries), key)...)
-			}
+			d.typedAnswerLocked(entry, store, key, value)
 		case entry.Questions > 0:
 			d.questionSubmitLocked(entry, store, key)
 		default:
@@ -539,6 +540,20 @@ func (d *daemon) questionSubmitLocked(entry *artifactEntry, store *pageStore, ke
 		keys = append(keys, questionKey(number))
 	}
 	d.scheduleNoticeLocked(entry, store, append(keys, questionSubmittedKey)...)
+}
+
+// typedAnswerLocked is a person's write to a typed page: a submit gets the key names
+// notice, and a decision joins its window. Caller holds apps.mu.
+func (d *daemon) typedAnswerLocked(entry *artifactEntry, store *pageStore, key string, value json.RawMessage) {
+	switch {
+	case isJSONNull(value):
+	case key == questionSubmittedKey:
+		store.stopWindow()
+		d.stopWaitingLocked(entry)
+		d.scheduleNoticeLocked(entry, store, append(entry.Typed.answeredKeys(store.Entries), key)...)
+	case entry.Typed.Kind == pageKindDecisions && decisionOf(store.Entries[key]).decided():
+		d.scheduleDecisionLocked(entry, store, key)
+	}
 }
 
 // stopWaitingLocked clears a submitted page's waiting mark. Caller holds apps.mu.

@@ -28,6 +28,8 @@ func (p typedPage) render(title string) string {
 		p.Spec.renderChecklist(&b)
 	case pageKindForm:
 		p.Spec.renderForm(&b)
+	case pageKindDecisions:
+		p.Spec.renderDecisions(&b)
 	}
 	b.WriteString("<div class=\"th-button-row\"><button type=\"button\" id=\"th-submit\" class=\"th-button th-button--primary\" disabled>Submit</button></div>")
 	b.WriteString("<p id=\"th-status\" class=\"th-muted\" role=\"status\" aria-live=\"polite\"></p></form>")
@@ -52,7 +54,6 @@ func (s typedSpec) renderChecklist(b *strings.Builder) {
 		b.WriteString("<div class=\"th-card__body\">")
 		for _, item := range group.Items {
 			number++
-			note := fmt.Sprintf("th-note-%d", number)
 			b.WriteString("<div class=\"th-field\" data-key=\"" + esc(checklistKeyPrefix+item.ID) + "\" data-type=\"item\">")
 			b.WriteString("<label class=\"th-option\"><input class=\"th-check\" type=\"checkbox\">")
 			b.WriteString("<span class=\"th-option__body\"><span class=\"th-option__label\">" + esc(item.Text))
@@ -60,13 +61,69 @@ func (s typedSpec) renderChecklist(b *strings.Builder) {
 				b.WriteString(" <span class=\"th-badge\">Inferred</span>")
 			}
 			b.WriteString("</span></span></label>")
-			// What the script hides has no class, since a kit display rule would beat `hidden`.
-			b.WriteString("<div data-add-note><button type=\"button\" class=\"th-button th-button--quiet th-button--sm\" aria-controls=\"" + note + "\">Add a note</button></div>")
-			b.WriteString("<div hidden data-note-wrap><div class=\"th-field\"><label class=\"th-label\" for=\"" + note + "\">Note</label>")
-			b.WriteString(fmt.Sprintf("<input class=\"th-input\" type=\"text\" id=\"%s\" data-value maxlength=\"%d\"></div></div></div>", note, maxPageLine))
+			writeNote(b, number)
+			b.WriteString("</div>")
 		}
 		b.WriteString("</div></section>")
 	}
+}
+
+// writeNote is the note a tick or a decision takes, folded until asked for. What the
+// script hides has no class, since a kit display rule would beat `hidden`.
+func writeNote(b *strings.Builder, number int) {
+	note := fmt.Sprintf("th-note-%d", number)
+	b.WriteString("<div data-add-note><button type=\"button\" class=\"th-button th-button--quiet th-button--sm\" aria-controls=\"" + note + "\">Add a note</button></div>")
+	b.WriteString("<div hidden data-note-wrap><div class=\"th-field\"><label class=\"th-label\" for=\"" + note + "\">Note</label>")
+	b.WriteString(fmt.Sprintf("<input class=\"th-input\" type=\"text\" id=\"%s\" data-value maxlength=\"%d\"></div></div>", note, maxPageLine))
+}
+
+func (s typedSpec) renderDecisions(b *strings.Builder) {
+	if at, ok := s.deadline(); ok {
+		// The client shows a Z time in the reader's own zone.
+		b.WriteString("<p class=\"th-muted\">Defaults apply at " + at.UTC().Format("2006-01-02 15:04Z") + ".</p>")
+	}
+	for index, item := range s.Items {
+		s.writeSections(b, index+1)
+		item.render(b, index+1)
+	}
+}
+
+func (i decisionItem) render(b *strings.Builder, number int) {
+	b.WriteString("<section class=\"th-card\" data-key=\"" + esc(decisionKeyPrefix+i.ID) + "\" data-type=\"decision\">")
+	b.WriteString("<h2 class=\"th-card__title\">" + esc(i.Title) + "</h2><div class=\"th-card__body\">")
+	if strings.TrimSpace(i.Detail) != "" {
+		b.WriteString("<div>" + renderMarkdown(i.Detail) + "</div>")
+	}
+	b.WriteString("<fieldset class=\"th-options\" aria-label=\"" + esc(i.Title) + "\">")
+	// The recommended option is shown first, as on a question page.
+	for _, recommended := range []bool{true, false} {
+		for _, option := range i.options() {
+			if (option.ID == i.Recommended) != recommended {
+				continue
+			}
+			b.WriteString(fmt.Sprintf("<label class=\"th-option\"><input class=\"th-check\" type=\"radio\" name=\"th-decision-%d\" value=\"%s\">", number, esc(option.ID)))
+			b.WriteString("<span class=\"th-option__body\"><span class=\"th-option__label\">" + esc(option.Label))
+			if recommended {
+				b.WriteString(" <span class=\"th-badge th-badge--recommended\">Recommended</span>")
+			}
+			if option.ID == i.Default {
+				b.WriteString(" <span class=\"th-badge\">Default</span>")
+			}
+			b.WriteString("</span>")
+			if option.Description != "" {
+				b.WriteString("<span class=\"th-option__desc\">" + esc(option.Description) + "</span>")
+			}
+			b.WriteString("</span></label>")
+		}
+	}
+	b.WriteString("</fieldset>")
+	if i.AllowCustom {
+		custom := fmt.Sprintf("th-custom-%d", number)
+		b.WriteString("<div class=\"th-field\"><label class=\"th-label\" for=\"" + custom + "\">Something else</label>")
+		b.WriteString(fmt.Sprintf("<input class=\"th-input\" type=\"text\" id=\"%s\" data-custom maxlength=\"%d\"></div>", custom, maxPageLine))
+	}
+	writeNote(b, number)
+	b.WriteString("<div hidden data-defaulted><p class=\"th-muted\">Set by default at the deadline.</p></div></div></section>")
 }
 
 // renderForm keeps fields in one card, split where a section sits between them.

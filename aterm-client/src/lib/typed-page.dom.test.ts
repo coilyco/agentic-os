@@ -2,9 +2,10 @@
 // The fixtures belong to aterm/typed_page_test.go, which fails when they go stale.
 import { describe, expect, it, vi } from "vitest";
 import checklist from "../testing/fixtures/typed-checklist.html?raw";
+import decisions from "../testing/fixtures/typed-decisions.html?raw";
 import form from "../testing/fixtures/typed-form.html?raw";
 
-const FIXTURES: Record<string, string> = { "typed-checklist.html": checklist, "typed-form.html": form };
+const FIXTURES: Record<string, string> = { "typed-checklist.html": checklist, "typed-decisions.html": decisions, "typed-form.html": form };
 
 interface Store {
   held: Record<string, unknown>;
@@ -140,5 +141,33 @@ describe("a form page", () => {
     expect(page.submit.disabled).toBe(true);
     expect(page.status()).toContain("1 required field");
     await settled(() => expect(page!.store.held["f.name"]).toBeNull());
+  });
+});
+
+describe("a decision list", () => {
+  it("stores a choice, lets custom words replace it, and submits", async () => {
+    page = open("typed-decisions.html");
+    page.unit("d.ship").querySelector<HTMLInputElement>('input[value="approve"]')!.click();
+    await settled(() => expect(page!.store.held["d.ship"]).toEqual({ by: "person", option: "approve" }));
+    page.unit("d.lane").querySelector<HTMLInputElement>('input[value="fast"]')!.click();
+    const custom = page.unit("d.lane").querySelector<HTMLInputElement>("[data-custom]")!;
+    custom.value = "later";
+    page.fire(custom, "input");
+    page.fire(custom, "change");
+    expect(page.unit("d.lane").querySelector("input:checked")).toBeNull();
+    await settled(() => expect(page!.store.held["d.lane"]).toEqual({ by: "person", custom: "later" }));
+    page.send();
+    await settled(() => expect(page!.status()).toContain("Sent, seat told."));
+  });
+
+  it("shows a default as one, and keeps it one through a note", async () => {
+    page = open("typed-decisions.html", { "d.ship": { option: "defer", by: "default" } });
+    const defaulted = () => page!.unit("d.ship").querySelector<HTMLElement>("[data-defaulted]")!;
+    await settled(() => expect(defaulted().hidden).toBe(false));
+    page.fill("d.ship", "fine by me");
+    await settled(() => expect(page!.store.held["d.ship"]).toEqual({ by: "default", option: "defer", note: "fine by me" }));
+    page.unit("d.ship").querySelector<HTMLInputElement>('input[value="approve"]')!.click();
+    expect(defaulted().hidden).toBe(true);
+    await settled(() => expect(page!.store.held["d.ship"]).toMatchObject({ by: "person", option: "approve" }));
   });
 });
