@@ -41,6 +41,12 @@ describe("pageAddress", () => {
     expect(pageAddress(`https://app.example/?page=${PAGE}&host=${DAEMON}`)).toEqual({ href: `https://app.example/?page=${PAGE}&host=${DAEMON}`, page: PAGE, host: DAEMON });
     expect(pageAddress(`http://127.0.0.1:7777/?page=${PAGE}`)?.host).toBeNull();
   });
+  it("is named by its own path", () => {
+    expect(pageAddress(`https://app.example/p/${PAGE}`)).toEqual({ href: `https://app.example/p/${PAGE}`, page: PAGE, host: null });
+    expect(pageAddress(`https://app.example/p/${PAGE}/a-title`)?.page).toBe(PAGE);
+    expect(previewUrls(`https://app.example/p/${PAGE} https://a.example`)).toEqual(["https://a.example"]);
+  });
+
   it.each(["https://app.example/?page=pg_short", "https://app.example/?page=x", "https://app.example/", "ftp://app.example/?page=" + PAGE, "not a url"])("is not a page: %s", (href) => {
     expect(pageAddress(href)).toBeNull();
   });

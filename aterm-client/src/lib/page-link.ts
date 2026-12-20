@@ -11,9 +11,17 @@ export function pageId(value: unknown): string | null {
   return typeof value === "string" && PAGE_ID.test(value) ? value : null;
 }
 
-/** The page the address that opened the client names, in `?page=`. */
-export function pageFromLocation(search: string): string | null {
-  return pageId(new URLSearchParams(search).get("page"));
+// A page's own path, `p/<id>` under the client's base, with an optional slug (COI-5509).
+const PAGE_PATH = /\/p\/(pg_[a-z2-7]{20})(?:\/[^/]*)?$/;
+
+/** The page an address names, by its path, else by the older `?page=`. */
+export function pageFromLocation(search: string, pathname = ""): string | null {
+  return pageId(PAGE_PATH.exec(pathname)?.[1]) ?? pageId(new URLSearchParams(search).get("page"));
+}
+
+/** A page's own path under the client's base, which ends in a slash. */
+export function pagePath(base: string, page: string): string {
+  return `${base}p/${page}`;
 }
 
 /** The machine that keeps the page, in `?host=`, when a machine does (COI-4965). */

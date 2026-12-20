@@ -133,7 +133,9 @@ type frame struct {
 	ArtifactID string        `json:"artifact_id,omitempty"`
 	// Treehouse pages (treehouse_pages.go): PageID names a page, Page is one published,
 	// Pages answers a page_list.
-	PageID  string     `json:"page_id,omitempty"`
+	PageID string `json:"page_id,omitempty"`
+	// Held answers a page_find: this daemon keeps the page.
+	Held    bool       `json:"held,omitempty"`
 	Page    *pageItem  `json:"page,omitempty"`
 	Pages   []pageItem `json:"pages,omitempty"`
 	Waiting *bool      `json:"waiting,omitempty"`

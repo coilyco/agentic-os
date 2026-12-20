@@ -79,19 +79,19 @@ function hasRow(href: string, patterns: readonly LinkPattern[]): boolean {
   });
 }
 
-/** A Treehouse page's address: `?page=<id>`, and `&host=` for another machine. */
+/** A Treehouse page's address: `p/<id>`, or the older `?page=<id>` and `&host=`. */
 export interface PageAddress {
   href: string;
   page: string;
   host: string | null;
 }
 
-/** The page an address names, else null. Only its query is read, never its origin. */
+/** The page an address names, else null. Its origin is never read. */
 export function pageAddress(href: string): PageAddress | null {
   try {
     const url = new URL(href);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const page = pageFromLocation(url.search);
+    const page = pageFromLocation(url.search, url.pathname);
     return page ? { href, page, host: hostFromLocation(url.search) } : null;
   } catch {
     return null;

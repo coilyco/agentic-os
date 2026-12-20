@@ -1,7 +1,7 @@
 // Which address a page opens at in a browser of its own, and the system share
 // sheet for it. Rules: tooling-aterm-client references/page-open.md.
 import { bridge, type Invoke } from "./device-key";
-import { pageId } from "./page-link";
+import { pageId, pagePath } from "./page-link";
 
 /** A page a machine keeps, with what this client knows about reaching that machine. */
 export interface KeptPageAt {
@@ -12,13 +12,12 @@ export interface KeptPageAt {
   hostAddress?: string;
 }
 
-/** The address of this client, with the page it should open. */
-function atClient(client: string, page: string, daemonId?: string): string {
+/** The page's own address under this client's. It names no machine (COI-5509). */
+function atClient(client: string, page: string): string {
   const url = new URL(client);
   url.search = "";
   url.hash = "";
-  url.searchParams.set("page", page);
-  if (daemonId) url.searchParams.set("host", daemonId);
+  url.pathname = pagePath(url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`, page);
   return url.href;
 }
 
@@ -30,11 +29,11 @@ export function publishedAddress(page: string, client: string | null): string | 
 /** The account route renders and answers, so it leads. The daemon address only reads. */
 export function keptAddress(at: KeptPageAt, client: string | null): string | null {
   if (!pageId(at.page)) return null;
-  if (client && at.accountDaemonId) return atClient(client, at.page, at.accountDaemonId);
+  if (client && at.accountDaemonId) return atClient(client, at.page);
   try {
     const url = new URL(at.hostAddress ?? "");
     if (url.protocol !== "wss:" && url.protocol !== "ws:") return null;
-    return `${url.protocol === "wss:" ? "https" : "http"}://${url.host}/?page=${at.page}`;
+    return atClient(`${url.protocol === "wss:" ? "https" : "http"}://${url.host}/`, at.page);
   } catch {
     return null;
   }

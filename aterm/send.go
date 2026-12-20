@@ -135,7 +135,7 @@ func newDaemonCommand() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:    "treehouse-page-link",
-				Usage:   "https address of the client that opens a page, which a seat gets back with ?page=<id> added, empty for none",
+				Usage:   "https address of the client that opens a page, which a seat gets back with p/<id> added, empty for none",
 				Sources: cli.EnvVars("ATERM_TREEHOUSE_PAGE_LINK"),
 			},
 			&cli.StringFlag{

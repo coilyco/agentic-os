@@ -18,7 +18,7 @@ import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
-import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe, listSeats } from "./daemon-host";
+import { DaemonHost, DEFAULT_DAEMON_URL, holdsPage, hostLabel, probe, listSeats } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
@@ -77,7 +77,7 @@ const BROKER_PREFIX = "broker:";
 const THROUGH_KEY = "treehouse.unlock-through.v1";
 const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
 // Where a browser opens this client. A browser build is already at it (COI-4965).
-const CLIENT_ADDRESS = treehouse?.clientUrl ?? (!IN_APP && treehouse?.pagesUrl && typeof location !== "undefined" ? location.origin + location.pathname : null);
+const CLIENT_ADDRESS = treehouse?.clientUrl ?? (!IN_APP && treehouse?.pagesUrl && typeof location !== "undefined" ? location.origin + import.meta.env.BASE_URL : null);
 
 /** The coilyco.dev build: no daemon serves the page, so hosts are added by hand. */
 
@@ -2227,6 +2227,26 @@ export function keptPageAddress(page: string): string | null {
   const daemonId = host.brokered?.daemonId ?? host.daemonId;
   const onAccount = daemonId !== undefined && app.accounts.status === "signed-in" && brokeredHostOf(daemonId)?.status.kind === "online";
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
+}
+
+/** The first machine that says it keeps a page, since its address names none (COI-5509).
+ * `silent` names the machines that could not say. */
+export async function findPageHost(page: string): Promise<{ found: string | null; silent: string[] }> {
+  const silent: string[] = [];
+  // One at a time: the broker caps how many tickets sit unused.
+  for (const host of app.hosts.filter((each) => each.kind === "daemon")) {
+    if (host.status.kind !== "online") {
+      silent.push(host.label);
+      continue;
+    }
+    try {
+      const url = host.brokered ? (await brokerClient!.connect(host.brokered.daemonId)).url : (host.dial ?? host.address);
+      if (await holdsPage(url, page)) return { found: host.id, silent };
+    } catch {
+      silent.push(host.label);
+    }
+  }
+  return { found: null, silent };
 }
 
 /** The attached daemon's notes, newest first. Only it can put its own away. */
