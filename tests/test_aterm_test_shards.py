@@ -6,6 +6,8 @@ import re
 import stat
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -60,3 +62,28 @@ def test_a_failing_shard_fails_the_run_and_prints_its_output(tmp_path: Path, cap
     assert "bad_test.go:1: broke" in out
     assert "FAIL shard 2/2" in out
     assert "ok   shard 1/2" in out
+
+
+def test_each_repeat_adds_to_the_binary_timeout() -> None:
+    runner = _load()
+
+    assert runner.binary_flags(20)[1:] == ["-test.timeout=200m", "-test.count=20"]
+
+
+def test_one_named_shard_runs_alone(monkeypatch) -> None:
+    runner = _load()
+    shards = [["TestA"], ["TestB"]]
+
+    monkeypatch.delenv("ATERM_TEST_SHARD", raising=False)
+    assert runner.chosen(shards) == shards
+    monkeypatch.setenv("ATERM_TEST_SHARD", "2")
+    assert runner.chosen(shards) == [["TestB"]]
+
+
+@pytest.mark.parametrize("value", ["0", "3"])
+def test_a_shard_that_is_not_there_fails_the_run(monkeypatch, value: str) -> None:
+    runner = _load()
+    monkeypatch.setenv("ATERM_TEST_SHARD", value)
+
+    with pytest.raises(SystemExit):
+        runner.chosen([["TestA"], ["TestB"]])
