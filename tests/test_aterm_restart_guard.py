@@ -116,3 +116,27 @@ def test_the_clear_report_names_a_seat_parked_at_a_prompt() -> None:
 
     assert code == 0
     assert said[0] == "at a prompt, kept over the restart: prod-director for 4000s pending=0"
+
+
+def test_the_binary_is_found_off_path_in_a_package_manager_directory(tmp_path, monkeypatch) -> None:
+    guard = _load()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    tool = bin_dir / "aterm"
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setattr(guard, "FALLBACK_DIRS", (str(bin_dir),))
+    assert guard.resolve_binary() == str(tool)
+
+
+def test_a_missing_binary_fails_naming_everything_it_searched(tmp_path, monkeypatch) -> None:
+    guard = _load()
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setattr(guard, "FALLBACK_DIRS", (str(tmp_path / "nowhere"),))
+    try:
+        guard.resolve_binary()
+    except RuntimeError as err:
+        assert "treehouse, aterm" in str(err) and str(tmp_path / "nowhere") in str(err)
+    else:
+        raise AssertionError("a missing binary should raise")

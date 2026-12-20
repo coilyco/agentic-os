@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const init = vi.fn();
 const failure = { next: undefined as Error | undefined };
 vi.mock("@sentry/svelte", () => ({
+  browserTracingIntegration: () => ({ name: "BrowserTracing" }),
   init: (options: unknown) => {
     if (failure.next) throw failure.next;
     init(options);
@@ -20,12 +21,12 @@ describe("crash reporting", () => {
     expect(init).not.toHaveBeenCalled();
   });
 
-  it("keeps default integrations and adds no tracing, replay, or console capture", () => {
+  it("keeps default integrations, adds tracing, and no replay or console capture", () => {
     expect(crash.initCrashReporting("https://public@example.invalid/1")).toBe(true);
     const options = init.mock.calls[0]?.[0];
     expect(options.sendDefaultPii).toBe(false);
-    expect(options.tracesSampleRate).toBe(0);
-    expect(options.integrations).toBeUndefined();
+    expect(options.tracesSampleRate).toBe(1);
+    expect(options.integrations).toEqual([{ name: "BrowserTracing" }]);
   });
 
   it("logs only the error name when init fails", () => {
@@ -110,10 +111,8 @@ describe("crash reporting", () => {
     expect(JSON.stringify(crash.scrubUrls(deep))).not.toContain("tower");
   });
 
-  it("caps events per minute and recovers", () => {
-    const later = Date.now() + 3_600_000;
-    const allowed = Array.from({ length: 21 }, () => crash.withinBudget(later));
-    expect(allowed.filter(Boolean)).toHaveLength(20);
-    expect(crash.withinBudget(later + 61_000)).toBe(true);
+  it("sends every crash, with no per-minute cap", () => {
+    const sent = Array.from({ length: 60 }, () => crash.beforeSend({ type: undefined }));
+    expect(sent.filter(Boolean)).toHaveLength(60);
   });
 });

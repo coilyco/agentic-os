@@ -23,7 +23,8 @@
 #      already merged" want opposite next moves: open one, versus branch again
 #      from main. Asking the forge is the only way to see a squash or rebase
 #      merge, whose branch tip is not an ancestor of the commit it merged as
-#      (agentic-os#1034).
+#      (agentic-os#1034). Delete-on-merge removes that branch, and a follow-up push
+#      then recreates it, so a new ref is checked for a merged PR's commits (COI-102).
 #
 # Strength: this is client-side and `git push --no-verify` skips it, as does
 # pushing a ref pre-commit does not surface. It stops accidents, not intent.
@@ -112,9 +113,35 @@ fi
 
 slug="$(printf '%s' "$remote_url" | sed -E 's#^(https?://[^/]+/|git@[^:]+:|ssh://git@[^/]+/)##; s#\.git$##')"
 
+# Prints the merged PR whose commits, still absent from the default branch, this push
+# carries. Commits rather than the head, which update-branch moves off the local line.
+revived_pr() {
+  local tip="${PRE_COMMIT_TO_REF:-}" carried merged
+  [ -n "$tip" ] || return 0
+  carried="$(git rev-list "$remote_name/$default_branch..$tip" 2>/dev/null)"
+  [ -n "$carried" ] || return 0
+  merged="$(gh pr list --repo "$slug" --head "$branch" --state merged --limit 20 \
+    --json number,commits --jq '.[] | .number as $n | .commits[].oid | "\(.) \($n)"' 2>/dev/null)"
+  local oid number
+  while read -r oid number; do
+    case $'\n'"$carried"$'\n' in
+      *$'\n'"$oid"$'\n'*) [ -n "$oid" ] && { printf '%s' "$number"; return; } ;;
+    esac
+  done <<<"$merged"
+}
+
 # Unpublished branch: no PR can exist yet, so this push is the one that
-# creates the ref a PR will later point at.
-gh api "repos/$slug/branches/$branch" >/dev/null 2>&1 || exit 0
+# creates the ref a PR will later point at, unless it revives a merged one.
+if ! gh api "repos/$slug/branches/$branch" >/dev/null 2>&1; then
+  revived="$(revived_pr)"
+  [ -z "$revived" ] ||
+    die "'$branch' already merged as PR #$revived and was deleted. This push would
+       recreate it and strand the new work where nothing points at it.
+       Branch again from '$default_branch' and cherry-pick only the new commits:
+         git fetch && git switch -c <new-branch> $remote_name/$default_branch
+       Deliberate override: git push --no-verify"
+  exit 0
+fi
 
 # Prints jq's answer over the PRs whose head is this branch, in one state.
 branch_prs() {

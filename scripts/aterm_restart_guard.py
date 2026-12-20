@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
 import time
@@ -61,7 +63,29 @@ def carried(roster: dict[str, Any]) -> list[str]:
     return [f"{seat.get('name', '?')} pending={seat['pending']}{_from(seat)}" for seat in roster.get("sessions", []) if seat.get("pending")]
 
 
-def read_roster(aterm: str = "aterm") -> dict[str, Any]:
+# A seat's PATH can leave out where a package manager put the binary, so the lookup tries
+# these after PATH and, failing, names every place it looked (COI-3929).
+FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "~/.local/bin", "/home/linuxbrew/.linuxbrew/bin")
+BINARY_NAMES = ("treehouse", "aterm")
+
+
+def resolve_binary(named: str | None = None) -> str:
+    wanted = (named,) if named else BINARY_NAMES
+    dirs = [os.path.expanduser(d) for d in FALLBACK_DIRS]
+    for name in wanted:
+        if os.sep in name:
+            if os.access(name, os.X_OK):
+                return name
+            continue
+        found = shutil.which(name) or shutil.which(name, path=os.pathsep.join(dirs))
+        if found:
+            return found
+    searched = ", ".join(wanted) + " on PATH and in " + ", ".join(dirs)
+    raise RuntimeError(f"no aterm binary found, looked for {searched}. Pass --aterm with its path")
+
+
+def read_roster(aterm: str | None = None) -> dict[str, Any]:
+    aterm = resolve_binary(aterm)
     out = subprocess.run([aterm, "agents", "--json"], capture_output=True, text=True, check=False)
     if out.returncode != 0:
         raise RuntimeError(f"{aterm} agents failed with exit {out.returncode}: {out.stderr.strip()[:200]}")
@@ -108,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reads", type=int, default=3, help="clear reads in a row (default 3)")
     parser.add_argument("--interval", type=float, default=10.0, help="seconds between reads (default 10)")
     parser.add_argument("--timeout", type=float, default=900.0, help="seconds before giving up (default 900)")
-    parser.add_argument("--aterm", default="aterm", help="the aterm binary")
+    parser.add_argument("--aterm", default=None, help="the aterm binary, found on PATH when absent")
     args = parser.parse_args(argv)
     try:
         return wait_until_clear(lambda: read_roster(args.aterm), args.reads, args.interval, args.timeout)

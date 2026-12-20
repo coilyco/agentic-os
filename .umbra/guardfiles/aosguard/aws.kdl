@@ -18,6 +18,10 @@ wrap aosguard ops aws {
         allow-flag --overwrite
         allow-flag --no-overwrite
         allow-flag --description
+        // Read file:// and env:// here, so a stored secret is trimmed (COI-1009).
+        resolve-flag "--value"
+        // No provider reads fileb://, so it would be stored as the path text.
+        deny-when value matches "fileb://*"
     }
     // A second verb because no clause says "optional, but only this key". A plain
     // put-parameter overwrite takes the default key, so rotate through this one.
@@ -32,6 +36,8 @@ wrap aosguard ops aws {
         allow-flag --overwrite
         allow-flag --no-overwrite
         allow-flag --description
+        resolve-flag "--value"
+        deny-when value matches "fileb://*"
         describe "write one SecureString that only KMS admins can decrypt"
     }
     // A deleted parameter cannot be brought back, so no agent deletes one (COI-5072).

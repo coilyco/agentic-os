@@ -580,7 +580,14 @@ func newBrokeredRigLife(t *testing.T, life time.Duration) *brokeredRig {
 
 // start dials the broker. A test sets up its fakes between prepare and start.
 func (r *brokeredRig) start() {
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir})
+	r.d.startTreehouse(r.ctx, r.options())
+}
+
+// options points a daemon at the fakes and retries fast.
+func (r *brokeredRig) options() treehouseOptions {
+	return treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir,
+		Redial: retryPace{20 * time.Millisecond, 100 * time.Millisecond},
+		Claim:  retryPace{20 * time.Millisecond, 60 * time.Millisecond}}
 }
 
 func prepareBrokeredRig(t *testing.T, life time.Duration) *brokeredRig {
@@ -608,9 +615,6 @@ func prepareBrokeredRig(t *testing.T, life time.Duration) *brokeredRig {
 	d := newDaemon(func(format string, args ...any) { fmt.Fprintf(logs, format+"\n", args...) })
 	d.holdDir = testHoldDir(t)
 	wsSession(t, d, false)
-	prev := brokerBackoff
-	brokerBackoff = struct{ first, max time.Duration }{20 * time.Millisecond, 100 * time.Millisecond}
-	t.Cleanup(func() { brokerBackoff = prev })
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	return &brokeredRig{d: d, b: b, a: a, identity: identity, logs: logs, cancel: cancel, dir: dir, ctx: ctx, configDir: t.TempDir()}
@@ -1079,16 +1083,14 @@ func provisionRig(t *testing.T, secret string) (*brokeredRig, string) {
 		}
 	}
 	r.a.provisionSecret = secret
-	prev := provisionBackoff
-	provisionBackoff = struct{ first, max time.Duration }{20 * time.Millisecond, 60 * time.Millisecond}
-	t.Cleanup(func() { provisionBackoff = prev })
 	file := filepath.Join(t.TempDir(), "secret")
 	return r, file
 }
 
 func (r *brokeredRig) startProvisioned(file string) {
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir,
-		ProvisionSecretFile: file, Name: "kai-server", Substrate: "other"})
+	o := r.options()
+	o.ProvisionSecretFile, o.Name, o.Substrate = file, "kai-server", "other"
+	r.d.startTreehouse(r.ctx, o)
 }
 
 func (r *brokeredRig) haveCert() bool {
