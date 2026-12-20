@@ -416,6 +416,11 @@ func TestNativeLaunchCanStartAtSessionProjectsRoot(t *testing.T) {
 	writeNativeTestPlan(t, runtime.PlanFile, "one")
 	writeNativeTestList(t, runtime.FleetFile, "owner")
 	t.Setenv(agentComposeRuntimeHomeEnv, "")
+	t.Setenv("UV_TOOL_DIR", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	if err := os.MkdirAll(filepath.Join(runtime.Home, ".local"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 
 	launch, err := prepareNativeLaunchWithOptions(
 		runtime,
@@ -432,6 +437,10 @@ func TestNativeLaunchCanStartAtSessionProjectsRoot(t *testing.T) {
 	}
 	if got := os.Getenv(agentComposeRuntimeHomeEnv); got != lease.SessionHome {
 		t.Fatalf("runtime home = %s, want %s", got, lease.SessionHome)
+	}
+	tools := filepath.Join(runtime.Home, ".local", "share", "uv", "tools")
+	if got := os.Getenv("UV_TOOL_DIR"); os.PathSeparator != '\\' && got != tools {
+		t.Fatalf("UV_TOOL_DIR = %q, want %q", got, tools)
 	}
 }
 

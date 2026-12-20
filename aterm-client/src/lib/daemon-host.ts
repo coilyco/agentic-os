@@ -227,6 +227,8 @@ interface Frame {
   channels?: DiscordChannel[];
   /** The reply to `page_find` (COI-5509). */
   held?: boolean;
+  /** Beside `held`: this daemon hosted the page and it was removed (COI-5636). */
+  gone?: boolean;
   /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
   daemon_id?: string;
   /** The daemon's machine, on a welcome, and whether a container holds it (COI-5053). */
@@ -2421,8 +2423,8 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
 
 /** Whether the daemon keeps this hosted page, which a locked device may ask (COI-5509).
  * A daemon too old to say rejects. */
-export function holdsPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<boolean> {
-  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs).then((frame) => frame.held === true);
+export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<{ held: boolean; removed: boolean }> {
+  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */

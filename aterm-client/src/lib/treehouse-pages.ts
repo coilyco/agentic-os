@@ -41,6 +41,9 @@ export interface PagesOptions {
 // the same signature, so one opened just before expiry would lose them.
 export const VIEW_REUSE_MS = 60_000;
 
+/** What a person reads at a removed page, from a list, a link, or the open reader. */
+export const PAGE_REMOVED = "This page was removed.";
+
 /** The frame's sandbox, pinned by a test: scripts run and forms fire `submit`.
  *  The pages server's policy keeps form-action at 'none' (COI-5573). */
 export const PAGE_SANDBOX = "allow-scripts allow-forms";
@@ -72,6 +75,11 @@ export class PagesClient {
     const view = await this.#request<PageView>("POST", `/v1/pages/${encodeURIComponent(page)}/view`);
     this.#views.set(page, view);
     return view;
+  }
+
+  /** Forgets one page's URL, as its removal does: a held one would serve a stale copy. */
+  drop(page: string): void {
+    this.#views.delete(page);
   }
 
   /** Forgets every URL, as signing out does. */

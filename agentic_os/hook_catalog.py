@@ -77,7 +77,7 @@ ECO_REPO_PREFIX = "coilyco/eco-"
 
 _REMOTE_OWNER_REPO = re.compile(r"[:/]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$")
 # Only a remote on a host names an owner. A local path or file:// origin does not.
-_HOSTED_OWNER = re.compile(r"^(?:[\w+.-]+://(?!/)[^/]+/|(?:[\w.-]+@)?[\w.-]{2,}:(?!/))([^/]+)/[^/]+")
+HOSTED_REPO = re.compile(r"^(?:[\w+.-]+://(?!/)[^/]+/|(?:[\w.-]+@)?[\w.-]{2,}:(?!/))([^/]+)/([^/]+)")
 
 
 def _origin_url(repo_dir: Path) -> str:
@@ -134,7 +134,7 @@ def opted_out(repo_dir: Path) -> tuple[bool, str]:
         return True, f"vendor org ({repo_dir.parent.name})"
     if (repo_dir / IGNORE_MARKER).exists():
         return True, f"opted out ({IGNORE_MARKER})"
-    hosted = _HOSTED_OWNER.match(_origin_url(repo_dir))
+    hosted = HOSTED_REPO.match(_origin_url(repo_dir))
     owned = {org.lower() for org in load_rules()["estate_orgs"]}
     if hosted and hosted.group(1).lower() not in owned:
         return True, f"not an estate owner ({hosted.group(1)})"

@@ -33,7 +33,7 @@
 
 * Case folds rune by rune, so `É` finds `é` and `ß` never becomes `ss`.
 * A peer message, and an item that answers only a peer (`for` without `shared`), never match, since neither shows in a seat's view.
-* Every harness the read serves (claude, codex, opencode) is searched by the same rule. The file readers parse the file once from its end, and opencode reads every part of the session in one query.
+* Every harness the read serves (claude, codex, opencode, goose) is searched by the same rule. The file readers parse the file once from its end, and opencode and goose read the whole session by query.
 
 ## The client
 

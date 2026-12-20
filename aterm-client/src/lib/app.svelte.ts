@@ -18,7 +18,7 @@ import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
-import { DaemonHost, DEFAULT_DAEMON_URL, holdsPage, hostLabel, probe, listSeats } from "./daemon-host";
+import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
@@ -32,7 +32,7 @@ import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, terminalModeFrom } from "./mock-host";
 import { diagnose } from "./reach";
-import { type PageEntry, PagesClient, PagesError } from "./treehouse-pages";
+import { PAGE_REMOVED, type PageEntry, PagesClient, PagesError } from "./treehouse-pages";
 import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
@@ -192,7 +192,7 @@ export const app = $state({
     list: [] as PageEntry[],
     listed: false,
     listError: "",
-    open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string } | null,
+    open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string; removed?: boolean } | null,
     opening: "",
     openError: "",
   },
@@ -2152,7 +2152,7 @@ async function runSignOutHooks(): Promise<void> {
 function pagesFailure(error: unknown, what: "list" | "open"): string {
   if (error instanceof PagesError) {
     if (error.code === "network") return "The pages server could not be reached. Check this device's connection, then try again.";
-    if (error.code === "not_found") return "That page is gone. A seat may have removed it.";
+    if (error.code === "not_found") return PAGE_REMOVED;
     if (error.status === 401) return "The pages server did not accept this sign-in. Try again.";
   }
   if (error instanceof AccountsError && error.code === "network") return "Accounts could not be reached, so no pages could be asked for.";
@@ -2160,11 +2160,33 @@ function pagesFailure(error: unknown, what: "list" | "open"): string {
   return what === "list" ? `The pages could not be listed. ${said}` : `The page could not be opened. ${said}`;
 }
 
+/** How soon a removed page leaves the list (COI-5636). The list is one small read. */
+const PAGES_REFRESH_MS = 5_000;
+// Request order, so a slow old list reply cannot bring a removed page back.
+let pagesAsked = 0;
+let pagesAnswered = 0;
+
+/** A page the last list held and this one does not was removed. */
+function dropRemovedPages(next: PageEntry[]): void {
+  const kept = new Set(next.map((each) => each.page));
+  for (const { page } of app.hostedPages.list) {
+    if (kept.has(page)) continue;
+    pagesClient?.drop(page);
+    if (app.hostedPages.open?.page === page) app.hostedPages.open.removed = true;
+  }
+}
+
 /** The account's pages again. A failure keeps the last list. */
 async function refreshHostedPageList(): Promise<void> {
   if (!pagesClient || app.accounts.status !== "signed-in") return;
+  const asked = ++pagesAsked;
   try {
-    app.hostedPages.list = await pagesClient.list();
+    const list = await pagesClient.list();
+    // The poll can be in flight across a sign-out, whose empty list stays.
+    if (asked < pagesAnswered || app.accounts.status !== "signed-in") return;
+    pagesAnswered = asked;
+    dropRemovedPages(list);
+    app.hostedPages.list = list;
     app.hostedPages.listed = true;
     // A page opened from a link had no list entry, so its first sighting is the baseline.
     const open = app.hostedPages.open;
@@ -2180,8 +2202,9 @@ export function refreshHostedPages(): Promise<void> {
   return refreshHostedPageList();
 }
 
-/** Opens a hosted page in the reader. `fresh` signs a new URL, as Reload does. */
-export async function openHostedPage(page: string, options: { fresh?: boolean } = {}): Promise<void> {
+/** Opens a hosted page in the reader. `fresh` signs a new URL, as Reload does. Answers
+ * true when the pages server says the page was removed. */
+export async function openHostedPage(page: string, options: { fresh?: boolean } = {}): Promise<boolean | void> {
   if (!pagesClient || app.hostedPages.opening === page) return;
   const entry = app.hostedPages.list.find((candidate) => candidate.page === page);
   app.hostedPages.opening = page;
@@ -2201,6 +2224,7 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
     if (error instanceof PagesError && error.code === "not_found") {
       app.hostedPages.open = null;
       void refreshHostedPageList();
+      return error.status === 410;
     }
   } finally {
     if (app.hostedPages.opening === page) app.hostedPages.opening = "";
@@ -2223,8 +2247,9 @@ export function keptPageAddress(page: string): string | null {
 
 /** The first machine that says it keeps a page, since its address names none (COI-5509).
  * `silent` names the machines that could not say. */
-export async function findPageHost(page: string): Promise<{ found: string | null; silent: string[] }> {
+export async function findPageHost(page: string): Promise<{ found: string | null; silent: string[]; removed?: boolean }> {
   const silent: string[] = [];
+  let removed = false;
   // One at a time: the broker caps how many tickets sit unused.
   for (const host of app.hosts.filter((each) => each.kind === "daemon")) {
     if (host.status.kind !== "online") {
@@ -2233,12 +2258,14 @@ export async function findPageHost(page: string): Promise<{ found: string | null
     }
     try {
       const url = host.brokered ? (await brokerClient!.connect(host.brokered.daemonId)).url : (host.dial ?? host.address);
-      if (await holdsPage(url, page)) return { found: host.id, silent };
+      const answer = await askForPage(url, page);
+      if (answer.held) return { found: host.id, silent };
+      removed ||= answer.removed;
     } catch {
       silent.push(host.label);
     }
   }
-  return { found: null, silent };
+  return { found: null, silent, removed };
 }
 
 /** The attached daemon's notes, newest first. Only it can put its own away. */
@@ -2295,6 +2322,10 @@ export function lockNow(): void {
 export function unlockAgain(): void {
   app.connection?.unlockAgain?.();
 }
+
+setInterval(() => {
+  if (document.visibilityState === "visible") void refreshHostedPageList();
+}, PAGES_REFRESH_MS);
 
 setInterval(() => {
   if (document.visibilityState === "visible" && app.accounts.status === "signed-in") {

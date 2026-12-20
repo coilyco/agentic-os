@@ -302,6 +302,10 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	if err := applyNativeGooseShell(harness, hostHome, workspace.SessionHome, os.Getenv("HOME")); err != nil {
 		return err
 	}
+	// Ahead of the guard step, so the guard sits in front and sees the caller's own args.
+	if err := applyNativeGitAttribution(harness, hostHome); err != nil {
+		return err
+	}
 	if err := prependNativeShimPath(workspace.SessionHome); err != nil {
 		return err
 	}
@@ -2000,6 +2004,9 @@ func createNativeSession(
 			stageErr = stageStandaloneRoleHome(runtime.Home, sessionHome)
 		} else {
 			stageErr = stageNativeRoleHome(runtime.Home, sessionHome, runtime.ProjectsRoot)
+		}
+		if stageErr == nil {
+			stageErr = exportNativeUvDirs(sessionHome, runtime.Home)
 		}
 		if stageErr != nil {
 			stage.Fail(stageErr)

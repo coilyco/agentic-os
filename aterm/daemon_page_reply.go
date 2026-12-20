@@ -103,3 +103,15 @@ func (d *daemon) hostedPublisher(id string) (publishedPage, bool) {
 	}
 	return publishedPage{Page: id, Title: entry.Title, Owner: entry.Owner, Started: entry.Started, Role: entry.Role}, true
 }
+
+// replySeat is the seat that hears a typed page's answer (noticeSeat), nil if none is up.
+func (d *daemon) replySeat(id string) (*ptySession, string) {
+	page, ok := d.hostedPublisher(id)
+	if !ok {
+		return nil, ""
+	}
+	if seat := d.noticeSeat(page.Owner, page.Started, page.Role); seat != nil {
+		return seat, page.Title
+	}
+	return nil, ""
+}

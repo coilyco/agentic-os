@@ -4,6 +4,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 import agentic_os.config as cfg
 from agentic_os.pre_commit import check_source_doc_refs as sdr
 
@@ -175,4 +177,20 @@ def test_line_citations_that_pass(monkeypatch, tmp_path: Path) -> None:
     )
     _git(repo, "add", "-A")
 
+    assert _run(monkeypatch, repo) == 0
+
+
+@pytest.mark.parametrize("tree", [".agents/skills", ".agents/composed"])
+def test_a_skill_reference_page_pointer_is_validated(
+    monkeypatch, tmp_path: Path, capsys, tree: str
+) -> None:
+    repo = _repo(tmp_path)
+    page = f"{tree}/alpha/references/report.md"
+    _write(repo, "tool.py", f"# See {page}\n")
+    _git(repo, "add", "-A")
+    assert _run(monkeypatch, repo) == 1
+    assert page in capsys.readouterr().err
+
+    _write(repo, page, "# Report\n")
+    _git(repo, "add", "-A")
     assert _run(monkeypatch, repo) == 0

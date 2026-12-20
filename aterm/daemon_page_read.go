@@ -41,7 +41,11 @@ func (d *daemon) readStore(id, role string, since *int64) (answer frame, here bo
 	}
 	store := d.storeLocked(id)
 	entries, full := store.read(since)
-	return frame{Type: "page_store", ArtifactID: id, Rev: store.Rev, Entries: entries, Full: full}, true, nil
+	answer = frame{Type: "page_store", ArtifactID: id, Rev: store.Rev, Entries: entries, Full: full}
+	if entry.Typed != nil {
+		answer.PageKind = entry.Typed.Kind
+	}
+	return answer, true, nil
 }
 
 // pageStoreRead serves a page kept here at once, and asks linked hosts for any other.
@@ -74,19 +78,19 @@ func (d *daemon) pageStoreRead(cl *client, s *ptySession, message frame) error {
 	// Off the client's read loop, since a peer may take the whole call limit.
 	go func() {
 		defer d.guard("page read")
-		answer, err := d.readRemoteStore(ask, host, missing)
+		answer, err := d.askPageHost(ask, host, missing)
 		if err != nil {
 			_ = cl.c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)})
 			return
 		}
-		_ = cl.c.write(frame{Type: "page_store", ID: message.ID, ArtifactID: id, Rev: answer.Rev, Entries: answer.Entries, Full: answer.Full})
+		_ = cl.c.write(frame{Type: "page_store", ID: message.ID, ArtifactID: id, Rev: answer.Rev, Entries: answer.Entries, Full: answer.Full, PageKind: answer.PageKind})
 	}()
 	return nil
 }
 
-// readRemoteStore asks host, or every linked host when it is empty. A page id is
+// askPageHost asks host, or every linked host when it is empty. A page id is
 // random, so at most one keeps it. missing is this host's own refusal.
-func (d *daemon) readRemoteStore(ask frame, host string, missing error) (frame, error) {
+func (d *daemon) askPageHost(ask frame, host string, missing error) (frame, error) {
 	var links []*meshLink
 	if host != "" {
 		link := d.linkTo(host)
@@ -114,7 +118,7 @@ func (d *daemon) readRemoteStore(ask frame, host string, missing error) (frame, 
 			return answers[index], nil
 		case answers[index].Reason == reasonNoArtifact:
 		case answers[index].Reason != "":
-			// The host that keeps the page turned the read down.
+			// The host that keeps the page turned it down.
 			return frame{}, withReason(answers[index].Reason, err)
 		default:
 			unasked = append(unasked, err.Error())

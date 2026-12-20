@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // A page in a new tab, through the app layer and the real accounts client. Accounts, the
 // broker and the channel between tabs are scripted.
 const PAGE = `pg_${"a".repeat(20)}`;
-const script = vi.hoisted(() => ({ cookie: true, calls: [] as string[], answer: Promise.resolve() as Promise<void> }));
+const script = vi.hoisted(() => ({ cookie: true, calls: [] as string[], answer: Promise.resolve() as Promise<void>, removed: false, dropped: [] as string[] }));
 
 vi.mock("./treehouse", () => ({
   treehouseConfig: () => ({ accountsUrl: "https://accounts.example.tech", brokerUrl: "https://broker.example.tech", pagesUrl: "https://pages.example.tech", hop: true, sessionUrl: "https://accounts.example.site" }),
@@ -21,8 +21,11 @@ vi.mock("./treehouse-pages", async (original) => {
   const real = await original<typeof import("./treehouse-pages")>();
   class FakePages {
     forget() {}
+    drop(page: string) {
+      script.dropped.push(page);
+    }
     async list() {
-      return [{ page: PAGE, title: "Balance calls", updated: 1 }];
+      return script.removed ? [] : [{ page: PAGE, title: "Balance calls", updated: 1 }];
     }
     async view() {
       return { url: "https://pages.example.tech/view", expires: 9 };
@@ -62,7 +65,7 @@ beforeEach(() => {
   stored.clear();
   session.clear();
   assign.mockClear();
-  Object.assign(script, { cookie: true, calls: [], answer: Promise.resolve() });
+  Object.assign(script, { cookie: true, calls: [], answer: Promise.resolve(), removed: false, dropped: [] });
   vi.stubGlobal("history", { replaceState: () => {} });
   vi.stubGlobal("document", { visibilityState: "visible", title: "", addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("localStorage", storage(stored));
@@ -107,6 +110,19 @@ describe("a new tab of a signed-in browser", () => {
     tab.push.settlePage();
     await vi.waitFor(() => expect(tab.app.hostedPages.open).toMatchObject({ page: PAGE, title: "Balance calls" }));
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("drops a removed page's row and held URL, and marks the open one removed (COI-5636)", async () => {
+    const tab = await openTab("", `/p/${PAGE}`);
+    await settled();
+    await vi.waitFor(() => expect(tab.app.accounts.listed).toBe(true));
+    tab.push.settlePage();
+    await vi.waitFor(() => expect(tab.app.hostedPages.open).toMatchObject({ page: PAGE }));
+    script.removed = true;
+    await tab.refreshHostedPages();
+    expect(tab.app.hostedPages.list).toEqual([]);
+    expect(tab.app.hostedPages.open).toMatchObject({ page: PAGE, removed: true });
+    expect(script.dropped).toEqual([PAGE]);
   });
 
   it("leaves for accounts from a page link only once the browser is known to hold nothing", async () => {

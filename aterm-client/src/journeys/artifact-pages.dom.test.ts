@@ -100,7 +100,7 @@ it("a page with no source says so and still offers the real page", async () => {
 it("a page its seat closes while open says so, and leaves the list", async () => {
   const open = await openDesk();
   bed.mock.closeArtifact(SEATS.beetle.id, "desk-1");
-  await until(() => reader()?.textContent?.includes("The seat closed this page"), "the closed note");
+  await until(() => reader()?.textContent?.includes("This page was removed."), "the closed note");
   fireEvent.click(within(open).getByRole("button", { name: "Back" }));
   await until(() => !reader(), "the reader to go");
   await until(() => !heading(), "the list to go");

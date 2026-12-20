@@ -9,7 +9,19 @@ The same Tauri project as [the Mac app](desktop.md) and the Android app, built f
 * **Sign-in** - the plugin opens the default browser. The return, `dev.coilyco.treehouse:/signin`, is a URL scheme the installer registers (`src-tauri/windows/hooks.nsh`). Windows starts the app again with the address, and the single-instance plugin hands it to the running one. A closed app reads it from its own arguments at start.
 * **Kept sign-in** - the refresh token rests in Windows Credential Manager, so a relaunch reads seats at once and typing asks for a sign-in ([kept-session.md](kept-session.md), COI-4742).
 * **No seat is opened** - the Mac keeps a director live on its own daemon. Windows has none.
+* **Open at sign-in** - off until chosen, asked once on first run and kept in Settings (COI-5626).
+  `tauri-plugin-autostart` writes the `Treehouse` value under `HKCU\...\Run`, which Tauri's
+  uninstaller removes. The client shows it only where the plugin answers.
 * **The origin** is `https://tauri.localhost`, as on Android, so accounts and the broker need no change. `desktop.rs` asks for it, since a window built in code defaults to `http`.
+
+## Crash reports
+
+A first-run choice with nothing pre-selected, kept in Settings (COI-5644). Nothing leaves
+without a yes. A panic or a cut-off run waits in `logs\report`, and the next start's page
+takes it and sends it through the bundled client's Sentry, scrubbed of hosts, queries and
+home folder names. A crash before the page loads stays in the log. A cut-off run may be a
+logoff, so it is sent as information and not as a crash. A build with no
+`TREEHOUSE_APP_SENTRY_DSN` secret asks nothing and sends nothing.
 
 ## Build and update
 
@@ -26,3 +38,7 @@ one rotation at 256 KB. It has start, sign-in return, window close, panic, updat
 install and exit lines, in UTC. A killed or crashed run cannot write its own, so
 the next start says the previous one was cut off. A Windows logoff may read the
 same way.
+
+**Downloaded installers** stay in `%TEMP%\Treehouse-<version>-updater-*` after an
+install. The app removes those at or below its own version, at launch and at each
+update check (COI-5627).

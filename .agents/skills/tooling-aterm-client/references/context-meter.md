@@ -1,6 +1,6 @@
 # The context meter
 
-A claude or codex seat shows a context-token count in the Info block of its sidebar, under
+A claude, codex or goose seat shows a context-token count in the Info block of its sidebar, under
 the settings. The header carries no token count and no
 state chip (COI-4150). The seat list keeps its own state words and the limited
 state of COI-4036. Kai named it as an exception to the web
@@ -26,10 +26,11 @@ as the `context` welcome feature. `aterm/context.go` owns it.
   without `--session-id` has no transcript to find and shows no pill.
 * **codex** - the latest `token_count` event with an info block in the rollout,
   `last_token_usage.total_tokens` over `model_context_window`.
+* **goose** - the session row's `total_tokens`, which is its latest request's. `window` is set only where goose recorded a `context_limit`, and goose 1.63.0 records none for a model LiteLLM serves, so the count shows alone.
 * **every other seat** - no source, so it reads "Not read yet". The Agent Proxy
   source went with its retirement (COI-4982).
 
-Only the last 2 MB of a transcript is read, and only when its size or time moved.
+Only the last 2 MB of a transcript is read, and only when its size or time moved. goose is read by query, when its database or write-ahead log moved.
 A failed round keeps the last reading and logs once.
 
 ## The seam

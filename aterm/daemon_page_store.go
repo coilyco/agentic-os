@@ -72,6 +72,7 @@ type pageStore struct {
 	Entries map[string]storeEntry `json:"entries"`
 	writes  []time.Time
 	notice  *answerNotice
+	decided *answerNotice
 }
 
 type answerNotice struct {
@@ -131,7 +132,7 @@ func (d *daemon) pageHost(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
-	return d.hostSource(cl, s, message, source, 0)
+	return d.hostSource(cl, s, message, source, pageForm{})
 }
 
 // hostedSource is a page_host's page: the html it carries, or the file it names.
@@ -164,12 +165,18 @@ func (d *daemon) pageAsk(cl *client, message frame) error {
 	if err != nil {
 		return withExit(exitUsage, err)
 	}
-	return d.hostSource(cl, s, message, form.render(message.Title), len(form.Questions))
+	return d.hostSource(cl, s, message, form.render(message.Title), pageForm{questions: len(form.Questions)})
+}
+
+// pageForm is what the daemon keeps of a page it rendered, zero for a seat's own.
+type pageForm struct {
+	questions int
+	typed     *typedPage
 }
 
 // hostSource keeps one page's source, new or replacing, and tells the clients. A
-// page_host carries or names it and a page_ask renders it.
-func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source string, questions int) error {
+// page_host carries or names it, and page_ask and page_typed render it.
+func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source string, form pageForm) error {
 	if d.leaksToken([]pageFile{{data: []byte(source)}}) {
 		return withReason(reasonSecretInPage, errors.New("the page holds a session token, so it is not hosted"))
 	}
@@ -179,7 +186,7 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 	}
 	entry := &artifactEntry{
 		artifactView: artifactView{Origin: originTreehouse, Title: message.Title, Standing: message.Standing, HTML: source, UpdatedAt: pageStamp(time.Now())},
-		Owner:        s.name, Started: s.started, Role: s.role, Questions: questions,
+		Owner:        s.name, Started: s.started, Role: s.role, Questions: form.questions, Typed: form.typed,
 	}
 	if message.Waiting != nil {
 		entry.Waiting = *message.Waiting
@@ -204,7 +211,8 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 	}
 	entry.ID = id
 	if store := d.storeLocked(id); store != nil {
-		if questions > 0 && earlier != nil {
+		if (form.questions > 0 || form.typed != nil) && earlier != nil {
+			store.stopWindow()
 			d.clearAnswersLocked(id, store)
 		}
 		entry.StoreRev = store.Rev
@@ -235,8 +243,8 @@ func (d *daemon) hostedAddress(page string) string {
 	return pageAddress(d.pageLink, page)
 }
 
-// pageFind says whether this daemon keeps a hosted page (COI-5509). A locked device may
-// ask: the reply is one bit about an id the caller holds, and nothing of the page.
+// pageFind says whether this daemon keeps a hosted page (COI-5509), or removed it. A
+// locked device may ask: the reply is two bits about an id the caller holds.
 func (d *daemon) pageFind(cl *client, message frame) error {
 	if !pageIDPattern.MatchString(message.PageID) {
 		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
@@ -245,7 +253,7 @@ func (d *daemon) pageFind(cl *client, message frame) error {
 	entry := d.apps.artifacts[message.PageID]
 	held := entry != nil && entry.Origin == originTreehouse
 	d.apps.mu.Unlock()
-	return cl.c.write(frame{Type: "page_found", ID: message.ID, PageID: message.PageID, Held: held})
+	return cl.c.write(frame{Type: "page_found", ID: message.ID, PageID: message.PageID, Held: held, Gone: !held && d.wasRemoved(message.PageID)})
 }
 
 // clearAnswersLocked tombstones every answer but the owner's replies, since a new form's
@@ -314,8 +322,11 @@ func (d *daemon) persistStore(id string, store *pageStore) {
 
 // dropStoreLocked deletes a page's store with the page. Caller holds apps.mu.
 func (d *daemon) dropStoreLocked(id string) {
-	if store := d.apps.stores[id]; store != nil && store.notice != nil {
-		store.notice.timer.Stop()
+	if store := d.apps.stores[id]; store != nil {
+		if store.notice != nil {
+			store.notice.timer.Stop()
+		}
+		store.stopWindow()
 	}
 	delete(d.apps.stores, id)
 	if d.artifactDir != "" {
@@ -472,6 +483,9 @@ func (d *daemon) pageStorePut(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
+	if message.Key == questionSubmittedKey && !isJSONNull(message.Value) {
+		d.deliverSubmit(message.ArtifactID)
+	}
 	return cl.c.write(frame{Type: "page_stored", ID: message.ID, ArtifactID: message.ArtifactID, Rev: rev})
 }
 
@@ -488,6 +502,11 @@ func (d *daemon) storeWrite(id, key string, value json.RawMessage, ifRev *int64,
 		return 0, withReason(reasonArtifactOwned, errors.New("another live seat hosts this page"))
 	}
 	store := d.storeLocked(id)
+	if entry.Typed != nil && !strings.HasPrefix(key, replyKeyPrefix) {
+		if err := entry.Typed.check(key, value, by, store.Entries); err != nil {
+			return 0, err
+		}
+	}
 	written, err := store.put(key, value, ifRev, by, time.Now())
 	if err != nil {
 		return 0, err
@@ -497,9 +516,12 @@ func (d *daemon) storeWrite(id, key string, value json.RawMessage, ifRev *int64,
 	d.apps.emit(frame{Type: "page_store_changed", ArtifactID: id, Rev: store.Rev, Entries: []storeEntry{written}})
 	// A reply is typed into the seat itself, so it earns no second notice.
 	if by == byPerson && !strings.HasPrefix(key, replyKeyPrefix) {
-		if entry.Questions > 0 {
+		switch {
+		case entry.Typed != nil:
+			d.typedAnswerLocked(entry, store, key, value)
+		case entry.Questions > 0:
 			d.questionSubmitLocked(entry, store, key)
-		} else {
+		default:
 			d.scheduleNoticeLocked(entry, store, key)
 		}
 	}
@@ -512,17 +534,37 @@ func (d *daemon) questionSubmitLocked(entry *artifactEntry, store *pageStore, ke
 	if key != questionSubmittedKey {
 		return
 	}
-	if entry.Waiting {
-		entry.Waiting = false
-		d.persistArtifact(entry)
-		off := false
-		d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: entry.ID, Waiting: &off})
-	}
+	d.stopWaitingLocked(entry)
 	keys := make([]string, 0, entry.Questions+1)
 	for number := 1; number <= entry.Questions; number++ {
 		keys = append(keys, questionKey(number))
 	}
 	d.scheduleNoticeLocked(entry, store, append(keys, questionSubmittedKey)...)
+}
+
+// typedAnswerLocked is a person's write to a typed page: a submit gets the key names
+// notice, and a decision joins its window. Caller holds apps.mu.
+func (d *daemon) typedAnswerLocked(entry *artifactEntry, store *pageStore, key string, value json.RawMessage) {
+	switch {
+	case isJSONNull(value):
+	case key == questionSubmittedKey:
+		store.stopWindow()
+		d.stopWaitingLocked(entry)
+		d.scheduleNoticeLocked(entry, store, append(entry.Typed.answeredKeys(store.Entries), key)...)
+	case entry.Typed.Kind == pageKindDecisions && decisionOf(store.Entries[key]).decided():
+		d.scheduleDecisionLocked(entry, store, key)
+	}
+}
+
+// stopWaitingLocked clears a submitted page's waiting mark. Caller holds apps.mu.
+func (d *daemon) stopWaitingLocked(entry *artifactEntry) {
+	if !entry.Waiting {
+		return
+	}
+	entry.Waiting = false
+	d.persistArtifact(entry)
+	off := false
+	d.apps.emit(frame{Type: "artifact_update", Session: entry.Owner, ArtifactID: entry.ID, Waiting: &off})
 }
 
 // noticeSeat is who hears an answer: the hosting seat instance while it lives, else a

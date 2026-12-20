@@ -86,19 +86,9 @@ func newPageCommand() *cli.Command {
 					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					var raw []byte
-					var err error
-					if cmd.String("form") == "-" {
-						raw, err = io.ReadAll(cmd.Root().Reader)
-					} else {
-						raw, err = os.ReadFile(cmd.String("form"))
-					}
-					if err != nil {
-						return withExit(exitUsage, err)
-					}
 					var body askPageBody
-					if err := json.Unmarshal(raw, &body); err != nil {
-						return withExit(exitUsage, fmt.Errorf("the form does not parse: %w", err))
+					if err := readPageJSON(cmd, cmd.String("form"), &body); err != nil {
+						return err
 					}
 					reply, err := askPage(cmd.String("title"), body, cmd.String("page"), cmd.Bool("standing"))
 					if err != nil {
@@ -106,6 +96,54 @@ func newPageCommand() *cli.Command {
 					}
 					_, err = fmt.Fprintln(cmd.Root().Writer, askedLine(reply, len(body.Questions)))
 					return err
+				},
+			},
+			{
+				Name:  "typed",
+				Usage: "publish a checklist, decision list or form the daemon renders from data, or replace one with --page",
+				Description: "The file is the spec as JSON, or - for stdin: {\"sections\", \"groups\"} for a checklist, {\"sections\", \"items\", \"deadline\"} for decisions,\n" +
+					"{\"sections\", \"fields\"} for a form.\n" +
+					"`treehouse page answers` reads what the owner gave.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
+					&cli.StringFlag{Name: "kind", Required: true, Usage: "checklist, decisions or form"},
+					&cli.StringFlag{Name: "file", Required: true, Usage: "the spec as a JSON file, or - for stdin"},
+					&cli.StringFlag{Name: "page", Usage: "the id of a typed page to replace, which clears its answers"},
+					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
+				},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					var spec typedSpec
+					if err := readPageJSON(cmd, cmd.String("file"), &spec); err != nil {
+						return err
+					}
+					reply, err := typedPageCall(cmd.String("title"), cmd.String("kind"), spec, cmd.String("page"), cmd.Bool("standing"))
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintln(cmd.Root().Writer, hostedLine(reply))
+					return err
+				},
+			},
+			{
+				Name:      "answers",
+				Usage:     "print a typed page's state, answers and receipt as JSON",
+				ArgsUsage: "<page id>[@host]",
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					if cmd.Args().Len() != 1 {
+						return withExit(exitUsage, errors.New("treehouse page answers needs one page id"))
+					}
+					page := cmd.Args().First()
+					reply, err := pageStoreCall(frame{Type: "page_store_read", PageID: page})
+					if err != nil {
+						return err
+					}
+					read, err := typedReadFrom(page, reply)
+					if err != nil {
+						return err
+					}
+					encoder := json.NewEncoder(cmd.Root().Writer)
+					encoder.SetIndent("", "  ")
+					return encoder.Encode(read)
 				},
 			},
 			{
@@ -163,8 +201,8 @@ func newPageCommand() *cli.Command {
 			},
 			{
 				Name:      "remove",
-				Usage:     "remove a published page, or one this host hosts",
-				ArgsUsage: "<page id>",
+				Usage:     "remove a published page, or one this host or a linked one hosts",
+				ArgsUsage: "<page id>[@host]",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
 						return withExit(exitUsage, fmt.Errorf("treehouse page remove needs one page id"))
@@ -178,6 +216,24 @@ func newPageCommand() *cli.Command {
 			},
 		},
 	}
+}
+
+// readPageJSON reads what a page verb takes from a file, or stdin for -.
+func readPageJSON(cmd *cli.Command, path string, into any) error {
+	var raw []byte
+	var err error
+	if path == "-" {
+		raw, err = io.ReadAll(cmd.Root().Reader)
+	} else {
+		raw, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return withExit(exitUsage, err)
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return withExit(exitUsage, fmt.Errorf("%s does not parse: %w", path, err))
+	}
+	return nil
 }
 
 // publishPage is the one path the CLI and the MCP tool share. A page on disk travels as
@@ -221,9 +277,26 @@ func askPage(title string, body askPageBody, page string, standing bool) (frame,
 	return pageStoreCall(frame{Type: "page_ask", Title: title, Form: raw, PageID: page, Waiting: &waiting, Standing: standing})
 }
 
+// typedPageCall is typed_page's path. The spec is checked here first, so a bad one is
+// refused from the seat's own call.
+func typedPageCall(title, kind string, spec typedSpec, page string, standing bool) (frame, error) {
+	if err := (typedPage{Kind: kind, Spec: spec}).validate(); err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	waiting := true
+	return pageStoreCall(frame{Type: "page_typed", Title: title, PageKind: kind, Form: raw, PageID: page, Waiting: &waiting, Standing: standing})
+}
+
 // pageStoreCall sends one hosted-page request, to a daemon that advertises page-store.
 func pageStoreCall(request frame) (frame, error) {
 	features := []string{pageStoreFeature}
+	if request.Type == "page_typed" {
+		features = []string{typedPageFeature}
+	}
 	// A read may belong to a linked host, so a daemon that keeps no page takes it too.
 	if request.Type == "page_store_read" {
 		features = append(features, pageReadFeature)
@@ -251,8 +324,13 @@ func hostedLine(reply frame) string {
 }
 
 func pageCall(request frame) (frame, error) {
+	features := []string{pagesFeature}
+	// A hosted page, here or on a linked host, is removed with no pages host.
+	if request.Type == "page_remove" {
+		features = append(features, pageStoreFeature, pageReadFeature)
+	}
 	return seatCall(request, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
-		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")), pagesFeature)
+		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")), features...)
 }
 
 // seatCall sends one request as the token's seat, to a daemon with one of features.

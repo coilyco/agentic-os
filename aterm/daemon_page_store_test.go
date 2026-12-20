@@ -247,6 +247,33 @@ func TestPageRemoveDropsAHostedPageForItsSeat(t *testing.T) {
 	}
 }
 
+// COI-5636: an old link asks page_find, which says the page was removed.
+func TestPageFindSaysAHostedPageWasRemoved(t *testing.T) {
+	r := durableRig(t)
+	r.d.artifactDir = t.TempDir()
+	s, cwd := r.seat("scientist-evie")
+	page := r.host(s, cwd, "<p>going</p>", false)
+	person := r.person()
+	find := func(id string) frame {
+		if err := person.write(frame{Type: "page_find", ID: "f", PageID: id}); err != nil {
+			t.Fatal(err)
+		}
+		return nextFrame(t, person, "page_found")
+	}
+	if got := find(page); !got.Held || got.Gone {
+		t.Fatalf("a kept page = %+v", got)
+	}
+	if reply, err := r.call(s, frame{Type: "page_remove", PageID: page}); err != nil {
+		t.Fatalf("remove = %+v, %v", reply, err)
+	}
+	if got := find(page); got.Held || !got.Gone {
+		t.Fatalf("a removed page = %+v", got)
+	}
+	if got := find("pg_aaaaaaaaaaaaaaaaaaaa"); got.Held || got.Gone {
+		t.Fatalf("a page never hosted = %+v", got)
+	}
+}
+
 // COI-5174: a seat with no way to write a file sends the hosted page in the call.
 func TestHostPageTakesAnInlinePage(t *testing.T) {
 	r := durableRig(t)

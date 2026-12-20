@@ -83,7 +83,7 @@ export function openSeatFromNotification(session: string): void {
 
 /** A page a link named, not on screen yet. `found` is the machine that said it keeps it,
  * and `missing` means nothing opened, naming who could not say (COI-5509). */
-export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null });
+export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, removed: false });
 // The page and machines last searched, so one change of roster searches once.
 let sought = "";
 // Each waiting page picks its machine once, so a person can still go elsewhere.
@@ -112,7 +112,7 @@ export function stopPageWait(): void {
 
 /** The wait is over and the kept page stays, so a reload comes back to it. */
 function endPageWait(): void {
-  Object.assign(pageWait, { page: null, host: null, found: null, missing: null });
+  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, removed: false });
   sought = "";
 }
 
@@ -162,21 +162,25 @@ async function seekPage(page: string): Promise<void> {
   sought = search;
   const moved = (): boolean => sought !== search || keptPage() !== page;
   pageWait.missing = null;
+  pageWait.removed = false;
   await refreshHostedPages();
   if (moved()) return;
   let silent: string[] = [];
+  let removed = false;
   if (!app.hostedPages.list.some((each) => each.page === page)) {
     const answer = await findPageHost(page);
     if (moved()) return;
     silent = answer.silent;
+    removed = answer.removed === true;
     if (answer.found) {
       pageWait.found = answer.found;
       return reachPageHost(answer.found, page);
     }
   }
-  await openHostedPage(page);
+  const gone = await openHostedPage(page);
   if (moved()) return;
   if (app.hostedPages.open?.page === page) return endPageWait();
+  pageWait.removed = removed || gone === true;
   pageWait.missing = silent;
 }
 
