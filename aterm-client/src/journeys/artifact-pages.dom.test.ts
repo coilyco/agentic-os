@@ -56,7 +56,7 @@ it("a waiting page leads the overview, and it opens as its source in a script-on
 
   await until(reader, "the reader");
   const shown = (await until(frame, "the source frame"))!;
-  expect(shown.getAttribute("sandbox"), "scripts only, never the app's own origin").toBe("allow-scripts");
+  expect(shown.getAttribute("sandbox"), "scripts and forms, never the app's own origin").toBe("allow-scripts allow-forms");
   const doc = shown.getAttribute("srcdoc") ?? "";
   expect(doc.indexOf("Content-Security-Policy"), "the policy is pinned first").toBeLessThan(doc.indexOf("<title>"));
   expect(doc).toContain("https://fonts.googleapis.com");

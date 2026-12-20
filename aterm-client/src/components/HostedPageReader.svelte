@@ -4,6 +4,7 @@
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import PageMenu from "./PageMenu.svelte";
+  import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
   import PageReply from "./PageReply.svelte";
   import QuoteButton from "./QuoteButton.svelte";
@@ -95,6 +96,7 @@
       <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else}
       <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
+      <PageFormNotice {frame} replyBelow={!!reply} />
       {#if app.hostedPages.openError}
         <p class="failure" role="alert">{app.hostedPages.openError}</p>
       {/if}
@@ -110,6 +112,8 @@
           <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
         {:else if locked}
           <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
+        {:else}
+          <p class="note">This page cannot send answers itself. Reply here.</p>
         {/if}
         {#key open.page}
           <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={offline || locked} send={(text) => reply(open.page, text)} onlocked={() => (refusedLocked = true)} />

@@ -20,7 +20,7 @@ vi.hoisted(() => {
 
 const PAGE = "pg_abcdefghijklmnopqrst";
 
-function open(send: (id: string, text: string) => Promise<{ delivered: boolean }>) {
+function open(send: (id: string, text: string) => Promise<ReplyReceipt>) {
   app.artifacts = { [PAGE]: { id: PAGE, session: "s1", title: "Launch plan", origin: "treehouse", url: "", html: "<p>Plan</p>", standing: false, waiting: true, seatEnded: false } };
   app.connection = { pageReply: send, subscribe: () => () => {} } as never;
   app.pageOpen = PAGE;
@@ -150,6 +150,28 @@ it.each([
   await tick();
   document.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
   await vi.waitFor(() => expect(document.querySelector(`.reply ${where}`)?.textContent).toBe(words));
+  void unmount(view);
+  document.body.innerHTML = "";
+});
+
+it("names the seat that got a hosted page's reply, and says why a slow send is waiting", async () => {
+  vi.useFakeTimers();
+  let answer!: (receipt: ReplyReceipt) => void;
+  open(() => new Promise<ReplyReceipt>((resolve) => (answer = resolve)));
+  const view = mount(PageReader, { target: document.body });
+  await tick();
+  const box = document.querySelector("textarea")!;
+  box.value = "ship it";
+  box.dispatchEvent(new Event("input"));
+  await tick();
+  document.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
+  const status = () => document.querySelector('.reply [role="status"]')?.textContent;
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(status()).toContain("Still sending.");
+  answer({ delivered: true, seat: "prod-director-griffin@kserv" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(status()).toBe("Sent to prod-director-griffin@kserv.");
+  vi.useRealTimers();
   void unmount(view);
   document.body.innerHTML = "";
 });

@@ -105,12 +105,12 @@ describe("PagesClient", () => {
 
 describe("the page frame", () => {
   it("runs scripts and nothing else: no same-origin, no referrer", async () => {
-    expect(PAGE_SANDBOX).toBe("allow-scripts");
+    expect(PAGE_SANDBOX).toBe("allow-scripts allow-forms");
     const { default: HostedPageReader } = await import("../components/HostedPageReader.svelte");
     const { body } = render(HostedPageReader);
     const frames = body.match(/<iframe[^>]*>/g) ?? [];
     expect(frames).toHaveLength(1);
-    expect(frames[0]).toMatch(/\ssandbox="allow-scripts"/);
+    expect(frames[0]).toMatch(/\ssandbox="allow-scripts allow-forms"/);
     expect(frames[0]).toMatch(/\sreferrerpolicy="no-referrer"/);
     expect(frames[0]).not.toMatch(/allow-same-origin/);
   });

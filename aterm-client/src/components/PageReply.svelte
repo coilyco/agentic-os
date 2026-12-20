@@ -1,4 +1,7 @@
 <script lang="ts" module>
+  /** How long a send runs before the box says why it may be slow. */
+  export const SLOW_MS = 5_000;
+
   // Kept by page, so closing the reader or losing the socket does not eat the words.
   const drafts = new Map<string, string>();
 </script>
@@ -60,17 +63,21 @@
     status = "";
     failed = "";
     const sent = text;
+    // A closed publisher's reply may wait for a seat to open, which must not read as stuck.
+    const slow = setTimeout(() => (status = "Still sending. If no seat is up, one is being opened, which can take a few minutes."), SLOW_MS);
     try {
       const { delivered, seat, queued } = await send(sent.trim());
       if (delivered || kept) {
         if (text === sent) text = "";
-        if (!delivered) status = `Kept with the page. ${from} has ended, so no seat got it now.`;
+        if (!delivered) status = "Kept with the page, but no seat got it now.";
         else status = queued ? `Queued for ${seat ?? from}, which has not read it yet.` : `Sent to ${seat ?? from}.`;
       } else failed = "Not sent. The seat that published it has ended and no other seat could take it, so the draft stays here.";
     } catch (error) {
+      status = "";
       if (error instanceof PageStoreRefused && error.reason === "locked") onlocked();
       failed = `Not sent. ${error instanceof Error ? error.message : String(error)}`;
     } finally {
+      clearTimeout(slow);
       sending = false;
     }
   }

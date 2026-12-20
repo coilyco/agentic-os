@@ -431,8 +431,8 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 	return frame{Message: &snapshot}
 }
 
-// launchFor holds a remote send for a seat this daemon opens itself, since the sender's
-// own launcher is on another host.
+// launchFor holds a send for a seat this daemon opens itself, for a sender with no
+// launcher here: one on another host, or the owner.
 func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) {
 	pending.target, pending.fresh = role, fresh
 	pending.setState("launching", "no live session, one was asked to open")
@@ -440,21 +440,16 @@ func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) 
 	d.orphans = append(d.orphans, pending)
 	d.mu.Unlock()
 	d.saveOrphans()
-	d.logf("opening a %s seat for a send from %s", role, pending.remote.host)
+	asker := "the owner"
+	if pending.remote != nil {
+		asker = pending.remote.host
+	}
+	d.logf("opening a %s seat for a send from %s", role, asker)
 	go func() {
 		defer d.guard("mesh launch")
 		err := d.launch(role, seat)
-		if err == nil {
-			return
-		}
-		d.mu.Lock()
-		before := len(d.orphans)
-		d.orphans = slices.DeleteFunc(d.orphans, func(p *pendingSend) bool { return p == pending })
-		waiting := len(d.orphans) < before
-		d.mu.Unlock()
-		if waiting {
-			d.saveOrphans()
-			d.logf("could not open a %s seat for %s: %v", role, pending.remote.host, err)
+		if err != nil && d.dropOrphan(pending) {
+			d.logf("could not open a %s seat for %s: %v", role, asker, err)
 			pending.setState("failed", clipTo(fmt.Sprintf("opening it failed: %v", err), maxReason))
 		}
 	}()

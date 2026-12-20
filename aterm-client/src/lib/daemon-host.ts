@@ -1350,11 +1350,11 @@ export class DaemonHost implements HostConnection {
     };
   }
 
-  get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
+  get pageReply(): ((artifactId: string, text: string) => Promise<ReplyReceipt>) | undefined {
     if (!this.features.has(PAGE_REPLY_FEATURE)) return undefined;
     return async (artifactId, text) => {
       const frame = await this.storeExchange({ type: "page_reply", artifact_id: artifactId, body: text });
-      return { delivered: (frame.delivered ?? 0) > 0 };
+      return { delivered: (frame.delivered ?? 0) > 0, seat: frame.session, queued: frame.state === "queued" };
     };
   }
 

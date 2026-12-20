@@ -16,7 +16,7 @@ it("frames a page with scripts only and no referrer, and Back closes it", async 
   Object.assign(await state(), { open: { page: "pg_1", title: "Launch checklist", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
   const reader = await screen.findByRole("dialog", { name: "Launch checklist" });
   const frame = reader.querySelector("iframe")!;
-  expect(frame.getAttribute("sandbox"), "scripts only, never the app's own origin").toBe("allow-scripts");
+  expect(frame.getAttribute("sandbox"), "scripts and forms, never the app's own origin").toBe("allow-scripts allow-forms");
   expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
   expect(frame.getAttribute("title")).toBe("Launch checklist");
   fireEvent.click(within(reader).getByRole("button", { name: "Back" }));

@@ -354,7 +354,8 @@ const questionPageScript = `(() => {
       refresh();
     });
   }
-  document.getElementById("th-ask").addEventListener("submit", async (event) => {
+  // Not on the form's submit: a frame without allow-forms never fires it (COI-5573).
+  submit.addEventListener("click", async (event) => {
     event.preventDefault();
     if (busy || submit.disabled) return;
     busy = true;

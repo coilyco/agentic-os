@@ -28,7 +28,7 @@ async function openHosted() {
 it("a hosted page opens live, with the bridge, in a script-only sandbox, and no claude.ai link", async () => {
   const open = await openHosted();
   const shown = (await until(frame, "the page's frame"))!;
-  expect(shown.getAttribute("sandbox"), "scripts only, never the app's own origin").toBe("allow-scripts");
+  expect(shown.getAttribute("sandbox"), "scripts and forms, never the app's own origin").toBe("allow-scripts allow-forms");
   expect(shown.getAttribute("referrerpolicy")).toBe("no-referrer");
   const doc = shown.getAttribute("srcdoc") ?? "";
   expect(doc.indexOf("Content-Security-Policy"), "the policy is pinned first").toBeLessThan(doc.indexOf("window.treehouse"));

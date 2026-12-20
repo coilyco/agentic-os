@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -181,7 +183,8 @@ func TestAQueuedReplyWhoseSeatEndsIsTypedIntoItsRoleOrTheDirector(t *testing.T) 
 			if err := syscall.Kill(first.pid, syscall.SIGKILL); err != nil {
 				t.Fatal(err)
 			}
-			if got, want := typedInto(t, seats[way.heir]), `[from the owner, on page "Income plan"] ship it`; got != want {
+			stamp := `[from the owner, on page "Income plan" (` + routedPage + `), published by publisher-seat, which has closed] `
+			if got, want := typedInto(t, seats[way.heir]), stamp+"ship it"; got != want {
 				t.Fatalf("typed %q, want %q", got, want)
 			}
 			if way.heir != "other" {
@@ -190,5 +193,103 @@ func TestAQueuedReplyWhoseSeatEndsIsTypedIntoItsRoleOrTheDirector(t *testing.T) 
 				}
 			}
 		})
+	}
+}
+
+// closedOn records a publisher on h that is no longer up.
+func closedOn(h *meshHost, page, owner, role string) {
+	h.d.publishedMu.Lock()
+	defer h.d.publishedMu.Unlock()
+	if h.d.published == nil {
+		h.d.published = map[string]publishedPage{}
+	}
+	h.d.published[page] = publishedPage{Page: page, Title: "Income plan", Owner: owner, Role: role, Published: time.Now().UTC()}
+}
+
+const heirStamp = `[from the owner, on page "Income plan" (` + routedPage + `), published by scientist-gone, which has closed] `
+
+func TestAReplyForAClosedPublisherGoesToALinkedDirectorBeforeAnyLaunch(t *testing.T) {
+	mac, pod := linkedPair(t)
+	mac.seatOn(t, "prod-director-griffin", "prod-director", "Griffin")
+	director := mac.d.session("prod-director-griffin")
+	pod.d.launch = func(role, _ string) error {
+		t.Errorf("launched %s with a director up", role)
+		return errors.New("not wanted")
+	}
+	closedOn(pod, routedPage, "scientist-gone", "scientist")
+
+	answer, err := reply(t, mac, routedPage, "who has this?")
+	if err != nil || answer.Delivered != 1 || answer.Session != "prod-director-griffin@mac" {
+		t.Fatalf("receipt = %+v, %v", answer, err)
+	}
+	if got, want := typedInto(t, director), heirStamp+"who has this?"; got != want {
+		t.Fatalf("typed %q, want %q", got, want)
+	}
+}
+
+func TestAReplyWithNoSeatUpOpensOneOfThePublishersRole(t *testing.T) {
+	mac, pod := linkedPair(t)
+	opener := pod.client(t)
+	spawned := make(chan struct{})
+	pod.d.launch = func(role, _ string) error {
+		defer close(spawned)
+		opener.spawn("scientist-new", role, "New", `printf 'READY\033[?2004h\n'; cat`)
+		return nil
+	}
+	closedOn(pod, routedPage, "scientist-gone", "scientist")
+
+	answer, err := reply(t, mac, routedPage, "pick this up")
+	if err != nil || answer.Delivered != 1 || answer.Session != "scientist-new@pod" {
+		t.Fatalf("receipt = %+v, %v", answer, err)
+	}
+	<-spawned // the opener's connection is read by one goroutine at a time
+	opener.until(heirStamp + "pick this up")
+}
+
+func TestAReplyNoSeatOpensForIsAnErrorAndIsNotKeptForLater(t *testing.T) {
+	wait := replyOpen
+	t.Cleanup(func() { replyOpen = wait })
+	replyOpen = 500 * time.Millisecond
+	mac, pod := linkedPair(t)
+	closedOn(pod, routedPage, "scientist-gone", "scientist")
+	for name, way := range map[string]struct {
+		launch func(string, string) error
+		says   string
+	}{
+		"the launch fails":      {launch: func(string, string) error { return errors.New("no such role here") }, says: "no such role here"},
+		"no seat ever turns up": {launch: func(string, string) error { return nil }, says: "none opened within"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pod.d.launch = way.launch
+			answer, err := reply(t, mac, routedPage, "anyone?")
+			if err == nil || answer.Reason != reasonNoPublisher || !strings.Contains(err.Error(), way.says) || !strings.Contains(err.Error(), "scientist-gone has closed") {
+				t.Fatalf("answer = %+v, %v", answer, err)
+			}
+			if pod.d.awaitsSeat("scientist") {
+				t.Fatal("the reply is still held, so a later seat would get words reported as not sent")
+			}
+		})
+	}
+}
+
+func TestAHostedPagesReplyForAClosedPublisherNamesTheSeatThatGotIt(t *testing.T) {
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	page := r.host(s, cwd, "<p>x</p>", false)
+	director, _ := r.seatAs("director-seat", directorRole)
+	r.d.apps.mu.Lock()
+	entry, err := r.d.hostedLocked(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry.Owner, entry.Role = "scientist-gone", "game-dev"
+	r.d.apps.mu.Unlock()
+
+	answer, err := r.person().request(frame{Type: "page_reply", ArtifactID: page, Body: "still there?"})
+	if err != nil || answer.Delivered != 1 || answer.Session != director.name {
+		t.Fatalf("receipt = %+v, %v", answer, err)
+	}
+	if got := typedInto(t, director); !strings.Contains(got, "("+page+"), published by scientist-gone, which has closed] still there?") {
+		t.Fatalf("typed %q", got)
 	}
 }

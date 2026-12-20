@@ -43,6 +43,7 @@ func meshDaemon(t *testing.T, fqdn string) *meshHost {
 	boxGrace = 300 * time.Millisecond
 	d := newDaemon(func(format string, args ...any) { t.Logf(shortName(fqdn)+": "+format, args...) })
 	d.holdDir = testHoldDir(t)
+	d.launch = noLauncher
 	d.mesh.self = func() (string, error) { return fqdn, nil }
 	t.Cleanup(func() {
 		d.mesh.closeAll()
