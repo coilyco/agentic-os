@@ -17,6 +17,9 @@ transcript (COI-4854, COI-4855). Two pieces guard the shell tool:
   `kubectl exec ... --` and heredocs fed to a shell.
 * **Judged where it runs** - a shell array used only as `"${name[@]}"`, so
   `base=(env -i A=1); "${base[@]}" make` runs.
+* **Not a read** - the environ path in `treehouse send` text or a `git` or `gh`
+  message flag, only when the whole command expands nothing: no `$` or backtick
+  outside single quotes, no heredoc, no comment.
 * **Redacted after running** - the value of any variable the seat holds whose name
   has `TOKEN`, `SECRET`, `PASSWORD`, `KEY`, `AUTHORIZATION` or `CREDENTIAL`, plus
   GitHub, Linear, AWS, Anthropic and JWT token shapes.

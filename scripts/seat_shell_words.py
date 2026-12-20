@@ -113,6 +113,54 @@ def array_spans(command: str) -> list[tuple[int, int, str, str]]:
     return spans
 
 
+def expanding_heredocs(command: str) -> list[tuple[str, list[str]]]:
+    """Each unquoted heredoc body that runs something, with what it runs."""
+    lines = command.split("\n")
+    found: list[tuple[str, list[str]]] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        index += 1
+        for match in HEREDOC.finditer(line):
+            quoted, closing = match.groups()
+            end = next((n for n in range(index, len(lines)) if lines[n].strip() == closing), None)
+            if end is None:
+                continue
+            # Skip the body either way, so a heredoc quoted inside one is only text.
+            body, index = "\n".join(lines[index:end]), end + 1
+            if quoted or not re.search(r"(?<!\\)(\$\((?!\()|`)", body):
+                continue
+            # A quote in the body is text, so it hides no substitution.
+            inners = re.findall(r"(?<!\\)`([^`]*)`", body)
+            for opened in re.finditer(r"(?<!\\)\$\((?!\()", body):
+                close = _closing(body, opened.end())
+                if close:
+                    inners.append(body[opened.end() : close])
+            found.append((body, inners))
+    return found
+
+
+def expands_nothing(command: str) -> bool:
+    """True when no `$`, backtick, heredoc or comment sits outside single quotes."""
+    quote = ""
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        if quote == "'":
+            quote = "" if char == "'" else quote
+        elif char in "$`" or (not quote and (char == "#" or command.startswith("<<", index))):
+            return False
+        elif quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        index += 1
+    return not quote
+
+
 def _closing(command: str, start: int) -> int:
     """The index of the `)` that closes a substitution opened just before start, else 0."""
     depth, quote, index = 1, "", start
