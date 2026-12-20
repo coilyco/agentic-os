@@ -20,3 +20,9 @@ The app checks `latest.json` on that release and installs in passive mode, which
 ## Not checked
 
 Nothing here has run on a Windows machine yet: the install, the scheme, the sign-in and an update.
+
+**Why it ended** is in `%LOCALAPPDATA%\Treehouse\logs\treehouse.log` (COI-5566),
+one rotation at 256 KB. It has start, sign-in return, window close, panic, update
+install and exit lines, in UTC. A killed or crashed run cannot write its own, so
+the next start says the previous one was cut off. A Windows logoff may read the
+same way.
