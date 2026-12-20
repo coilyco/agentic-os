@@ -68,6 +68,7 @@ A director seat hears about a seat waiting on a person, so it does not sit unsee
 * **Who hears.** A director on the same host, else the first linked host that has one. It hears once for each wait, and with no director up the daemon tries again each minute.
 * **What it says.** One `[from aterm daemon]` line with the seat, the kind and the prompt's words, quoted and capped as data.
 * **Goose.** Its approval menu now reads as `permission`, so a queued message is held instead of typed into it.
+* **The client's half (COI-5390).** A seat still `starting` after the same 3 minutes (`stateSince`) reads "waiting at its start screen" in the sidebar and the overview, with no spinner. The launcher's own `[y/N]` update prompt matches no harness signature, so the daemon cannot name it, and before this such a seat drew as "working" for as long as it sat there.
 
 ## Mail queued behind a card (COI-4917)
 

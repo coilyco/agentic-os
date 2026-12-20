@@ -1,0 +1,27 @@
+// a seat parked at a screen before its input box, such as the launcher's update prompt,
+// reads as waiting there and never as working (COI-5390). A start still inside the
+// daemon's grace reads as working, as it always did.
+import { afterEach, expect, it } from "vitest";
+import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.stop();
+});
+
+const seat = (n: string, identity: string, stateSeconds: number) => ({
+  name: `eng-platform-${n}`, role: "eng-platform", identity, seat: "claude", ready: false, bracketed_paste: true, kai_drafting: false,
+  pending: 0, scene: "blank", state: "starting", ref: n.padEnd(8, "0").slice(0, 8), background: 0, state_seconds: stateSeconds,
+});
+
+it("says a seat held past the start grace is waiting at its start screen, and a fresh start is working", async () => {
+  bed = await startBed({ sessions: [seat("park0001", "Parked-Ox", 21 * 3600), seat("new00001", "Fresh-Ox", 20)] as never });
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const home = await until(() => screen.queryByRole("region", { name: "Seats" }), "the overview");
+  const row = (name: string) => within(home).getAllByRole("listitem").find((each) => each.textContent?.includes(name))!;
+  await until(() => within(home).queryAllByRole("listitem").length === 2, "both rows");
+  expect(row("Parked-Ox").textContent).toContain("waiting at its start screen");
+  expect(row("Parked-Ox").textContent).not.toMatch(/working/i);
+  expect(row("Fresh-Ox").textContent).toMatch(/working/i);
+});

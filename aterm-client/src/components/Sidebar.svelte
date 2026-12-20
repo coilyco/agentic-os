@@ -22,7 +22,7 @@
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
-  import { stateWithAge } from "../lib/age";
+  import { START_STALLED_TEXT, stalledAtStart, stateWithAge } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { seatSummary, type Summary } from "../lib/seat-summary";
@@ -275,6 +275,7 @@
     if (session.limit) return limitText(session.limit, now);
     if (app.unseen[session.id]) return stateWithAge("done, your turn", session.quietSince, now);
     if (session.drafting) return "you're typing";
+    if (stalledAtStart(session, now)) return START_STALLED_TEXT;
     if (session.pending) return `${session.pending} ${session.pending === 1 ? "message" : "messages"} waiting`;
     // A seat still starting has written nothing yet, so there is no quiet time to count.
     return stateWithAge(session.state, session.starting ? undefined : session.quietSince, now);
@@ -306,6 +307,7 @@
   function activity(session: Session, asking: string | null): string {
     if (session.state === "failed") return "failed";
     if (waiting(session, asking)) return "asking";
+    if (stalledAtStart(session, now)) return "stalled";
     if (app.unseen[session.id]) return "unseen";
     return session.state;
   }
@@ -634,7 +636,8 @@
     content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px;
     border-radius: 6px; background: var(--text); box-shadow: 0 0 0 2px var(--ground);
   }
-  [data-activity="asking"] :global(.name), [data-activity="asking"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
+  [data-activity="asking"] :global(.name), [data-activity="asking"] :global(.summary[data-tone="quiet"] .words),
+  [data-activity="stalled"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
   @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
   @keyframes spin { to { --spin: 360deg; } }
   @media (prefers-reduced-motion: reduce) {
