@@ -4,6 +4,7 @@ wrap seat find {
     exec find
     replace
     can run "*" {
+        allow-operand "{}" ";" "+"
         gate paths-within {
             operands "find"
             root-parent-env "AOS_NATIVE_SESSION_PROJECTS"
