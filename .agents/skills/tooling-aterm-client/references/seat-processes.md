@@ -20,3 +20,12 @@ taking the whole list. A token-shaped argument is printed as `<redacted>`.
 
 **Missed:** a process that was orphaned and also changed directory outside the
 shadow.
+
+## Scoped seats
+
+A host sets `TREEHOUSE_SEAT_SLICE` to a systemd user slice, and `TREEHOUSE_SEAT_CPU_WEIGHT`
+for each scope's `CPUWeight`. The daemon then starts every holder under
+`systemd-run --user --scope` as `treehouse-seat-<name>`, so a seat's processes sit in a
+cgroup of their own, and `systemctl --user status` lists them. A seat that was running
+before the setting stays in the daemon's cgroup until it is relaunched. Unset, or a host
+that cannot start a scope, spawns as before (COI-4388).
