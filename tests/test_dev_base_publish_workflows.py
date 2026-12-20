@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import fnmatch
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -441,3 +443,20 @@ def test_the_dev_base_release_does_not_take_the_repo_latest_flag() -> None:
     release = RELEASE.read_text(encoding="utf-8")
 
     assert 'make_latest: "false"' in release
+
+
+def test_every_repo_file_the_publish_runs_also_triggers_it() -> None:
+    """COI-101: a fix to a script outside the path filter was never published."""
+    text = PUBLISH.read_text(encoding="utf-8")
+    paths = text.split("    paths:\n", 1)[1].split("  workflow_dispatch:", 1)[0]
+    triggers = [
+        line.strip()[2:].strip('"')
+        for line in paths.splitlines()
+        if line.strip().startswith("- ")
+    ]
+    ran = [f"{name}/action.yml" for name in re.findall(r"uses: \./(actions/\S+)", text)]
+    ran += re.findall(r'bash "\$GITHUB_WORKSPACE/(\S+?)"', text)
+
+    assert ran
+    for path in sorted(set(ran)):
+        assert any(fnmatch.fnmatch(path, pattern) for pattern in triggers), path

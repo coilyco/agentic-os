@@ -32,7 +32,8 @@ payload targets as cache-only dependencies and loading only
 `agentic-os:dev-base-local` for smoke verification.
 
 [`dev-base-publish.yml`](../.github/workflows/dev-base-publish.yml) skips
-unless the promoted diff touches `docker/`. Its matrix publishes commit-scoped
+unless the promoted diff touches its `paths`: the image sources, and the
+actions and scripts the publish itself runs. Its matrix publishes commit-scoped
 payload drafts, the full job consumes those exact manifests and publishes
 `draft-${sha}`, and a successful full draft calls the root release workflow.
 
