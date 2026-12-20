@@ -77,38 +77,48 @@ describe("an unlock proof kept across a discarded page", () => {
     StubSocket.all = [];
   });
 
-  it("reads the stored proof before it dials, and presents it to a locked welcome", async () => {
+  it("dials at once and presents a stored proof that was read in time to a locked welcome", async () => {
     const store = memory({ [HOST]: "P1" });
     const host = open(store);
-    expect(StubSocket.all).toHaveLength(0);
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    expect(StubSocket.all).toHaveLength(1);
+    await vi.waitFor(() => expect(store.calls).toEqual([`read ${HOST}`]));
+    await Promise.resolve();
     last().receive(WITH);
     expect(resumes(last())[0]).toMatchObject({ resume: "P1" });
     host.close();
   });
 
+  it("presents a proof the store returns after the welcome, once it lands", async () => {
+    let land!: (proof: string) => void;
+    const slow = new Promise<string>((resolve) => void (land = resolve));
+    const host = open({ read: () => slow, write: async () => {}, clear: async () => {} });
+    expect(StubSocket.all).toHaveLength(1);
+    last().receive(WITH);
+    expect(resumes(last())).toEqual([]);
+    land("P2");
+    await vi.waitFor(() => expect(resumes(last())[0]).toMatchObject({ resume: "P2" }));
+    host.close();
+  });
+
+  it("never holds the dial for a store that does not answer", () => {
+    const host = open({ read: () => new Promise<never>(() => {}), write: async () => {}, clear: async () => {} });
+    expect(StubSocket.all).toHaveLength(1);
+    host.close();
+  });
+
   it("keeps a proof per host, so another address's proof is never presented", async () => {
-    const host = open(memory({ "ws://other": "P9" }));
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    const store = memory({ "ws://other": "P9" });
+    const host = open(store);
+    await vi.waitFor(() => expect(store.calls).toHaveLength(1));
     last().receive(WITH);
     expect(resumes(last())).toEqual([]);
     host.close();
   });
 
-  it("dials after a few seconds when the store never answers", async () => {
-    vi.useFakeTimers();
-    const host = open({ read: () => new Promise<never>(() => {}), write: async () => {}, clear: async () => {} });
-    await vi.advanceTimersByTimeAsync(2900);
-    expect(StubSocket.all).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(StubSocket.all).toHaveLength(1);
-    host.close();
-  });
-
   it("dials as before when the store refuses", async () => {
     const host = open({ read: async () => Promise.reject(new Error("no store")), write: async () => {}, clear: async () => {} });
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
     last().receive(WITH);
+    await Promise.resolve();
     expect(resumes(last())).toEqual([]);
     host.close();
   });
@@ -116,7 +126,7 @@ describe("an unlock proof kept across a discarded page", () => {
   it("stores the proof an unlock returns, and each one that replaces it", async () => {
     const store = memory();
     const host = open(store);
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(store.calls.length).toBeGreaterThan(0));
     await unlock(host, "T1");
     expect(store.held).toEqual({ [HOST]: "T1" });
     const first = last();
@@ -133,7 +143,7 @@ describe("an unlock proof kept across a discarded page", () => {
   it("removes the proof when the daemon locks the connection", async () => {
     const store = memory();
     const host = open(store);
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(store.calls.length).toBeGreaterThan(0));
     await unlock(host, "T1");
     last().receive({ type: "locked", reason: "idle" });
     await vi.waitFor(() => expect(store.held).toEqual({}));
@@ -143,8 +153,9 @@ describe("an unlock proof kept across a discarded page", () => {
   it("removes the proof when the daemon says the window ended", async () => {
     const store = memory({ [HOST]: "P1" });
     const host = open(store);
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(store.calls.length).toBeGreaterThan(0));
     last().receive(WITH);
+    await vi.waitFor(() => expect(resumes(last())).toHaveLength(1));
     last().receive({ type: "error", id: resumes(last())[0]!.id, code: 6, error: "the unlock ended", reason: "resume_ended" });
     await vi.waitFor(() => expect(store.held).toEqual({}));
     host.close();
@@ -153,7 +164,7 @@ describe("an unlock proof kept across a discarded page", () => {
   it("removes the proof when the daemon offers no resume", async () => {
     const store = memory({ [HOST]: "P1" });
     const host = open(store);
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(store.calls.length).toBeGreaterThan(0));
     last().receive({ ...WITH, features: ["typing-guard", "device-key"] });
     await vi.waitFor(() => expect(store.held).toEqual({}));
     host.close();
@@ -162,7 +173,7 @@ describe("an unlock proof kept across a discarded page", () => {
   it("stores nothing when an unlock names no proof", async () => {
     const store = memory({ [HOST]: "OLD" });
     const host = open(store);
-    await vi.waitFor(() => expect(StubSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(store.calls.length).toBeGreaterThan(0));
     await unlock(host, null);
     await vi.waitFor(() => expect(store.held).toEqual({}));
     host.close();

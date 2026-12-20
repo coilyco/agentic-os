@@ -27,7 +27,7 @@ On a direct connection (device key or passkey, no broker) the daemon hands back 
 
 * **Slot** - `resume_read`, `resume_write` and `resume_clear`, commands of their own beside `session_*`. Same stores (Mac item `resume-proof` or the switch's file, Android AES-GCM under the same key, Windows `dev.coilyco.treehouse.resume`), same no-prompt rule. A slot argument on `session_*` was rejected: a shell whose plugin ignored it would read or erase the sign-in.
 * **Shape** - one JSON map from saved host address to proof, changed one call at a time (`resume-store.ts`), so two hosts keep their own.
-* **Read** - `DaemonHost` reads its proof before the first dial and waits at most 3 seconds, so a stuck keychain prompt costs one unlock rather than the connection.
+* **Read** - `DaemonHost` reads its proof beside the first dial, never ahead of it, so a cold Keystore or a keychain prompt cannot hold the connection. A proof that lands after the welcome is presented then.
 * **Removed** - on `locked`, on `resume_ended`, on a welcome without `resume`, and on an unlock reply with no proof. The daemon's idle limit revokes it too, so a stored proof cannot outlive an ended unlock.
 * **Not covered** - a reply lost after the daemon spent the proof still costs an unlock. Removing a saved host leaves its proof until the daemon expires it.
 

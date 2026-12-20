@@ -92,8 +92,6 @@ const approvePrompt = (approve: boolean): string => `${approve ? "Approve" : "De
 const NO_SIGNER = "This device has no key that can answer. Answer from the Treehouse app, or from a browser with your passkey.";
 // How long a resumed unlock waits for its typing frame before it stops saying "resuming".
 const RESUME_SETTLE_MS = 2000;
-// The longest the first dial waits on the secure store (COI-5411).
-const RESTORE_MS = 3000;
 const KEY_SET_UP = "Your key is set up, so the Unlock button will work.";
 const KEY_UNKNOWN_REASON = "device_key_unknown";
 const keyUnknown = (): string => `This host does not know this ${deviceWords().device}'s key. Set one up again with a new code.`;
@@ -687,8 +685,6 @@ export class DaemonHost implements HostConnection {
   // The daemon's one-use unlock proof, replaced on every use. An app also rests it in its
   // secure store, so a discarded page still holds it (COI-5411).
   private resumeToken: string | undefined;
-  // The stored proof being read before the first dial.
-  private restoring?: Promise<void>;
   // An unlock the daemon ended (idle, or the Lock button) waits for its person, so
   // neither a proof nor a kept sign-in lifts it behind their back (COI-5407).
   private relocked = false;
@@ -722,7 +718,7 @@ export class DaemonHost implements HostConnection {
     private proofs?: ProofStore,
   ) {
     this.saved = fallback ?? url;
-    if (proofs && !via) this.restoring = this.restoreProof(proofs);
+    if (proofs && !via) this.restoreProof(proofs);
     this.stopShown = onShown(() => this.postConnLogSoon());
     this.connect();
     this.ticker = setInterval(() => this.settle(), 500);
@@ -751,14 +747,14 @@ export class DaemonHost implements HostConnection {
     return this.via ? this.via.dial().then(listLinked) : listLinked(this.url);
   }
 
-  // A stalled store, such as a keychain prompt, costs one unlock and not the connection.
-  private restoreProof(proofs: ProofStore): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const wait = new Promise<void>((done) => void (timer = setTimeout(done, RESTORE_MS)));
-    const read = proofs.read(this.saved).then((proof) => {
-      if (proof && !this.resumeToken && !this.answered) this.resumeToken = proof;
+  // Read beside the first dial, never ahead of it: a cold Keystore or a keychain prompt
+  // must not hold the connection. A proof that lands after the welcome is presented then.
+  private restoreProof(proofs: ProofStore): void {
+    proofs.read(this.saved).then((proof) => {
+      if (!proof || this.resumeToken || this.halted) return;
+      this.resumeToken = proof;
+      if (this.open && this.last.typing) this.resumeUnlock(this.last.typing);
     }, () => undefined);
-    return Promise.race([read, wait]).finally(() => clearTimeout(timer));
   }
 
   // Memory first, then the store. A failed write costs only a later unlock.
@@ -771,16 +767,7 @@ export class DaemonHost implements HostConnection {
 
   private connect(): void {
     const via = this.via;
-    if (!via) {
-      const restoring = this.restoring;
-      if (!restoring) return this.dial(this.url);
-      this.restoring = undefined;
-      const turn = ++this.turn;
-      void restoring.then(() => {
-        if (turn === this.turn && !this.halted) this.dial(this.url);
-      });
-      return;
-    }
+    if (!via) return this.dial(this.url);
     const turn = ++this.turn;
     via.dial().then(
       (url) => {
