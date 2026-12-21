@@ -16,6 +16,8 @@ mod listeners;
 mod mobile;
 mod models;
 pub mod rules;
+#[cfg(desktop)]
+mod seen;
 
 #[cfg(desktop)]
 use desktop::SystemBrowser;
@@ -53,7 +55,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::open,
       commands::take_return,
       commands::register_listener,
-      commands::remove_listener
+      commands::remove_listener,
+      commands::reveal
     ])
     .on_page_load(|webview, payload| {
       if payload.event() == tauri::webview::PageLoadEvent::Started {

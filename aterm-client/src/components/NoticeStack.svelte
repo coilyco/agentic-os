@@ -7,7 +7,7 @@
   import OpenedPageCard from "./OpenedPageCard.svelte";
   import StashCard from "./StashCard.svelte";
   import { tip } from "../lib/tip";
-  import { app, attachedDrafts, attachedNotes, unopenedAsks } from "../lib/app.svelte";
+  import { app, attachedDrafts, attachedNotes, revealSignIn, unopenedAsks } from "../lib/app.svelte";
   import { unseenStashes } from "../lib/stash";
   import { clearLinkNotice, linkNotice } from "../lib/link-notice.svelte";
   import { newestOf, orderStack, type StackItem } from "../lib/notice-stack";
@@ -32,6 +32,7 @@
       ...(news.length ? [{ kind: "pages", key: "pages", at: newestOf(news.map((entry) => entry.updated)) } satisfies StackItem] : []),
       ...(opened ? [{ kind: "opened", key: `opened-${opened.id}`, at: opened.at } satisfies StackItem] : []),
       ...(unseen.length ? [{ kind: "stash", key: "stash", at: Math.max(...unseen.map((draft) => draft.stashedAt)), unseen } satisfies StackItem] : []),
+      ...(app.accounts.openedIn ? [{ kind: "sign-in", key: "sign-in", at: app.accounts.openedIn.at } satisfies StackItem] : []),
       ...(linkNotice.text ? [{ kind: "link-failed", key: "link-failed", at: linkNotice.at } satisfies StackItem] : []),
     ]),
   );
@@ -74,6 +75,12 @@
       <NewPageCard {news} />
     {:else if item.kind === "opened" && opened}
       <OpenedPageCard page={opened} others={Math.max(app.openedPages.length - 1, 0)} />
+    {:else if item.kind === "sign-in" && app.accounts.openedIn}
+      <section class="card failed" aria-label="Sign-in opened on another desktop">
+        <p class="said" role="status">Sign-in opened in {app.accounts.openedIn.app} on another desktop.</p>
+        <button type="button" class="button" onclick={() => void revealSignIn()}>Switch to {app.accounts.openedIn.app}</button>
+        <button type="button" class="button square" aria-label="Close" use:tip={"Close"} onclick={() => (app.accounts.openedIn = null)}><Icon name="close" /></button>
+      </section>
     {:else if item.kind === "link-failed"}
       <section class="card failed" aria-label="A link did not open">
         <p class="said" role="alert">{linkNotice.text}</p>
