@@ -119,10 +119,18 @@ def repo_is_public(root: Path) -> bool:
         return False
 
 
-def label_reason(label: str, contract: Contract, public: bool = False) -> str | None:
+def label_reason(
+    label: str, contract: Contract, public: bool = False, scope: str = ""
+) -> str | None:
     if label in contract.hosted:
         return None
-    if label in contract.hosted_public_only:
+    scoped = contract.hosted_scoped.get(label)
+    if scoped is not None and scope not in scoped["jobs"]:
+        return (
+            f"runs-on `{label}` is allowed only for {', '.join(scoped['jobs'])} "
+            f"({scoped['why']})."
+        )
+    if label in contract.hosted_public_only or scoped is not None:
         if public:
             return None
         return (
@@ -165,6 +173,7 @@ def check_file(
         return [Violation(display, 1, 1, f"cannot read workflow YAML: {exc}.")]
 
     violations: list[Violation] = []
+    public_only = {*rules.hosted_public_only, *rules.hosted_scoped}
 
     def add(node: Node, reason: str) -> None:
         violations.append(
@@ -181,7 +190,7 @@ def check_file(
         jobs = mapping_value(document, "jobs")
         if not isinstance(jobs, MappingNode):
             continue
-        for _, job in jobs.value:
+        for job_key, job in jobs.value:
             if not isinstance(job, MappingNode):
                 continue
             runs_on = mapping_value(job, "runs-on")
@@ -189,10 +198,11 @@ def check_file(
                 continue
             if isinstance(runs_on, MappingNode) and mapping_value(runs_on, "group"):
                 add(runs_on, "runs-on names a runner group, which needs a self-hosted runner.")
+            scope = f"{path.name}:{getattr(job_key, 'value', '')}"
             for label in runs_on_labels(runs_on):
-                if label.value in rules.hosted_public_only and public is None:
+                if label.value in public_only and public is None:
                     public = repo_is_public(repo_root)
-                reason = label_reason(label.value, rules, bool(public))
+                reason = label_reason(label.value, rules, bool(public), scope)
                 if reason is not None:
                     add(label, reason)
     return violations

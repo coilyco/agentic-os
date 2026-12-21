@@ -8,7 +8,7 @@ docs/dev-container.md.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 CONTRACT_PATH = Path(__file__).resolve().parent / "workflow_contract.json"
@@ -23,6 +23,7 @@ class Contract:
     forbidden_hosts: tuple[str, ...]
     setup_ci_uses: str
     setup_ci_ref: str
+    hosted_scoped: dict[str, dict[str, object]] = field(default_factory=dict)
 
     @property
     def setup_ci(self) -> str:
@@ -39,4 +40,5 @@ def load_contract(path: Path | None = None) -> Contract:
         forbidden_hosts=tuple(data["forbidden_hosts"]),
         setup_ci_uses=data["setup_ci"]["uses"],
         setup_ci_ref=data["setup_ci"]["ref"],
+        hosted_scoped=dict(data.get("hosted_scoped", {})),
     )

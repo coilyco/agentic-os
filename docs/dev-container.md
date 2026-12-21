@@ -95,7 +95,8 @@ architectures without installing: `VERIFY_ONLY=1 ARCH=amd64 bash install.sh`, th
 [`workflow_contract.json`](../agentic_os/workflow_contract.json) owns the runner
 labels. No job uses a self-hosted runner (COI-2967, COI-3042), so the hook rejects
 `kai-server` and every other label outside the hosted list. `macos-15` is the one
-hosted label for public repos only, since it bills a private repo at 10x. The hook
+hosted label for public repos only, since it bills a private repo at 10x.
+`hosted_scoped` names a label one job may use, `ubuntu-24.04-arm` for the seat guard build (COI-5693). The hook
 reads visibility from the Actions event payload when it names this repo, else from
 the GitHub REST API (a token header when `GITHUB_TOKEN` or `GH_TOKEN` is set), and
 unknown reads as private, with the reason on stderr.
