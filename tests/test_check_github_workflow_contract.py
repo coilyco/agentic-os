@@ -102,6 +102,36 @@ def test_visibility_is_only_looked_up_for_a_macos_label(
     assert violations(tmp_path, workflow()) == []
 
 
+SCOPED_LABEL, SCOPED = next(iter(CONTRACT.hosted_scoped.items()))
+SCOPED_FILE, SCOPED_JOB = SCOPED["jobs"][0].split(":")
+
+
+def scoped_workflow(job: str) -> str:
+    return f"name: t\non: push\njobs:\n  {job}:\n    runs-on: {SCOPED_LABEL}\n    steps:\n      - run: x\n"
+
+
+def test_a_scoped_label_passes_in_its_own_job_of_a_public_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows" / SCOPED_FILE, scoped_workflow(SCOPED_JOB))
+    assert check.check_file(path, tmp_path, public=True) == []
+
+
+def test_a_scoped_label_is_refused_in_any_other_job(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows" / SCOPED_FILE, scoped_workflow("other"))
+    found = check.check_file(path, tmp_path, public=True)
+    assert len(found) == 1 and SCOPED["jobs"][0] in found[0].reason
+
+
+def test_a_scoped_label_is_refused_in_any_other_workflow(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows/t.yml", scoped_workflow(SCOPED_JOB))
+    assert len(check.check_file(path, tmp_path, public=True)) == 1
+
+
+def test_a_scoped_label_is_refused_in_a_private_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows" / SCOPED_FILE, scoped_workflow(SCOPED_JOB))
+    found = check.check_file(path, tmp_path, public=False)
+    assert len(found) == 1 and "public repos only" in found[0].reason
+
+
 def test_forgejo_host_in_a_step_fails(tmp_path: Path) -> None:
     found = violations(tmp_path, workflow(step=f"run: curl https://{FORGEJO_HOST}/x"))
     assert len(found) == 1

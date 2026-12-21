@@ -1,6 +1,12 @@
 {
   "hosted": ["ubuntu-24.04", "ubuntu-latest", "windows-latest"],
   "hosted_public_only": ["macos-15"],
+  "hosted_scoped": {
+    "ubuntu-24.04-arm": {
+      "jobs": ["aos-cli-release.yml:seat-guards-linux-arm"],
+      "why": "COI-5693: the linux-arm64 seat guard tarball is built on its own arch"
+    }
+  },
   "forgejo_to_github": {
     "docker": "ubuntu-24.04",
     "docker-build": "ubuntu-24.04",
