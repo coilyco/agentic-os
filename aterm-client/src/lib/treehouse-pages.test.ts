@@ -1,6 +1,6 @@
 import { render } from "svelte/server";
 import { describe, expect, it, vi } from "vitest";
-import { PAGE_SANDBOX, PagesClient, PagesError, VIEW_REUSE_MS } from "./treehouse-pages";
+import { PAGE_SANDBOX, PagesClient, PagesError, type PagesOptions, VIEW_REUSE_MS } from "./treehouse-pages";
 
 // The list.v1 and view.v1 examples from treehouse-servers contract/.
 const LIST = { pages: [{ page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", files: 3, bytes: 48211, created: "2026-11-26T02:00:00Z", updated: "2026-11-26T02:05:00Z" }] };
@@ -9,7 +9,7 @@ const PAGE = VIEW.page as string;
 const NOW = VIEW.expires * 1000 - 15 * 60_000;
 
 vi.mock("./app.svelte", () => ({
-  app: { hostedPages: { open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "" } },
+  app: { hostedPages: { open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
   closeHostedPage: () => {},
   openHostedPage: () => {},
   publishedPageAddress: () => null,
@@ -22,7 +22,7 @@ function fake(answers: Array<{ status: number; body?: unknown; text?: string } |
     const next = answers.shift();
     if (!next) throw new Error("no answer scripted");
     if (next instanceof Error) throw next;
-    return new Response(next.text ?? JSON.stringify(next.body ?? {}), { status: next.status });
+    return new Response(next.status === 204 ? null : (next.text ?? JSON.stringify(next.body ?? {})), { status: next.status });
   });
   return { fetch: fetch as unknown as typeof globalThis.fetch, calls };
 }
@@ -103,14 +103,58 @@ describe("PagesClient", () => {
   });
 });
 
+// The link.v1 and error.v1 examples from treehouse-servers contract/.
+const LINK = { token: "t".repeat(32), page: PAGE, url: `https://share.example/p/${"t".repeat(32)}/`, created: 1793827200, expires: null, files: 1, bytes: 1, digest: "0".repeat(64) };
+
+function sharing(answers: Parameters<typeof fake>[0], shareToken: PagesOptions["shareToken"] | undefined) {
+  const server = fake(answers);
+  const pages = new PagesClient({ baseUrl: "https://pages-api.example/", fetch: server.fetch, readToken: async () => "read-1", shareToken });
+  return { pages, calls: server.calls };
+}
+
+describe("public links", () => {
+  const share = async (fresh: boolean) => (fresh ? "share-2" : "share-1");
+
+  it("lists with a read token and makes and ends a link with a share token", async () => {
+    const { pages, calls } = sharing([{ status: 200, body: { links: [LINK] } }, { status: 201, body: LINK }, { status: 204 }], share);
+    expect(await pages.publicLinks(PAGE)).toEqual([LINK]);
+    expect(await pages.makePublic(PAGE, { expires: "7d" })).toEqual(LINK);
+    await pages.revokePublic(PAGE, LINK.token);
+    expect(calls).toEqual([
+      { method: "GET", path: `/v1/pages/${PAGE}/public`, auth: "Bearer read-1" },
+      { method: "POST", path: `/v1/pages/${PAGE}/public`, auth: "Bearer share-1" },
+      { method: "DELETE", path: `/v1/pages/${PAGE}/public/${LINK.token}`, auth: "Bearer share-1" },
+    ]);
+  });
+
+  it("retries a refused share token once with a fresh one", async () => {
+    const { pages, calls } = sharing([{ status: 401, body: { error: "unauthorized", message: "expired" } }, { status: 201, body: LINK }], share);
+    await pages.makePublic(PAGE);
+    expect(calls.map((call) => call.auth)).toEqual(["Bearer share-1", "Bearer share-2"]);
+  });
+
+  it("sends nothing, and never the read token, when a build has no share token", async () => {
+    const { pages, calls } = sharing([], undefined);
+    await expect(pages.makePublic(PAGE)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(pages.revokePublic(PAGE, LINK.token)).rejects.toMatchObject({ code: "forbidden" });
+    expect(calls).toEqual([]);
+  });
+
+  it("carries the scan's findings on a refusal", async () => {
+    const found = [{ rule: "email address", kind: "personal", file: "index.html", line: 12 }];
+    const { pages } = sharing([{ status: 409, body: { error: "needs_ack", message: "personal data", findings: found } }], share);
+    await expect(pages.makePublic(PAGE)).rejects.toMatchObject({ code: "needs_ack", status: 409, findings: found });
+  });
+});
+
 describe("the page frame", () => {
   it("runs scripts and nothing else: no same-origin, no referrer", async () => {
-    expect(PAGE_SANDBOX).toBe("allow-scripts allow-forms");
+    expect(PAGE_SANDBOX).toBe("allow-scripts allow-forms allow-downloads");
     const { default: HostedPageReader } = await import("../components/HostedPageReader.svelte");
     const { body } = render(HostedPageReader);
     const frames = body.match(/<iframe[^>]*>/g) ?? [];
     expect(frames).toHaveLength(1);
-    expect(frames[0]).toMatch(/\ssandbox="allow-scripts allow-forms"/);
+    expect(frames[0]).toMatch(/\ssandbox="allow-scripts allow-forms allow-downloads"/);
     expect(frames[0]).toMatch(/\sreferrerpolicy="no-referrer"/);
     expect(frames[0]).not.toMatch(/allow-same-origin/);
   });

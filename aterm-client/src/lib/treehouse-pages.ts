@@ -17,12 +17,35 @@ export interface PageView {
   expires: number;
 }
 
+/** One scan finding (treehouse.pages.link.v1): rule, file and line, never the text. */
+export interface PageFinding {
+  rule: string;
+  kind: "secret" | "personal" | "unscanned";
+  file: string;
+  line: number;
+}
+
+/** A public link to a frozen copy of a page (treehouse.pages.link.v1). */
+export interface PublicLink {
+  token: string;
+  page: string;
+  url: string;
+  created: number;
+  /** Seconds since the epoch, or null for a link that never lapses. */
+  expires: number | null;
+  files: number;
+  bytes: number;
+  digest: string;
+  findings?: PageFinding[];
+}
+
 /** A treehouse.error.v1 reply, or a network failure with status 0. */
 export class PagesError extends Error {
   constructor(
     readonly code: string,
     message: string,
     readonly status: number,
+    readonly findings: PageFinding[] = [],
   ) {
     super(message);
   }
@@ -33,6 +56,8 @@ export interface PagesOptions {
   baseUrl: string;
   /** A read-scope pages token. `fresh` asks for a new one after a refusal. */
   readToken: (fresh: boolean) => Promise<string>;
+  /** The same with scope share, which only a signed-in person can get. */
+  shareToken?: (fresh: boolean) => Promise<string>;
   fetch?: typeof fetch;
   now?: () => number;
 }
@@ -44,13 +69,14 @@ export const VIEW_REUSE_MS = 60_000;
 /** What a person reads at a removed page, from a list, a link, or the open reader. */
 export const PAGE_REMOVED = "This page was removed.";
 
-/** The frame's sandbox, pinned by a test: scripts run and forms fire `submit`.
- *  The pages server's policy keeps form-action at 'none' (COI-5573). */
-export const PAGE_SANDBOX = "allow-scripts allow-forms";
+/** The frame's sandbox, pinned by a test: scripts run, forms fire `submit` and a PDF link
+ *  saves. The pages server's policy keeps form-action at 'none' (COI-5573). */
+export const PAGE_SANDBOX = "allow-scripts allow-forms allow-downloads";
 
 export class PagesClient {
   readonly #base: string;
   readonly #readToken: PagesOptions["readToken"];
+  readonly #shareToken: PagesOptions["shareToken"];
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #views = new Map<string, PageView>();
@@ -58,6 +84,7 @@ export class PagesClient {
   constructor(options: PagesOptions) {
     this.#base = options.baseUrl.replace(/\/+$/, "");
     this.#readToken = options.readToken;
+    this.#shareToken = options.shareToken;
     this.#fetch = options.fetch ?? ((...args) => fetch(...args));
     this.#now = options.now ?? Date.now;
   }
@@ -77,6 +104,25 @@ export class PagesClient {
     return view;
   }
 
+  /** The page's live public links. A 403 `forbidden` means they are off here. */
+  async publicLinks(page: string): Promise<PublicLink[]> {
+    return (await this.#request<{ links: PublicLink[] }>("GET", this.#public(page), undefined, this.#readToken)).links;
+  }
+
+  /** Copies the page and returns its link. A refusal carries the scan's findings. */
+  makePublic(page: string, body: { expires?: string; acknowledge?: boolean } = {}): Promise<PublicLink> {
+    return this.#request<PublicLink>("POST", this.#public(page), body, this.#shareToken ?? null);
+  }
+
+  /** Ends a link. The copy is gone on the next request to it. */
+  async revokePublic(page: string, token: string): Promise<void> {
+    await this.#request("DELETE", `${this.#public(page)}/${encodeURIComponent(token)}`, undefined, this.#shareToken ?? null);
+  }
+
+  #public(page: string): string {
+    return `/v1/pages/${encodeURIComponent(page)}/public`;
+  }
+
   /** Forgets one page's URL, as its removal does: a held one would serve a stale copy. */
   drop(page: string): void {
     this.#views.delete(page);
@@ -87,20 +133,24 @@ export class PagesClient {
     this.#views.clear();
   }
 
-  async #request<T>(method: string, path: string): Promise<T> {
-    // A read token lives ten minutes at most, so a refusal retries once with a new one.
+  // A null token is passed on purpose: a default would fall back to the read token.
+  async #request<T>(method: string, path: string, body?: unknown, token: PagesOptions["readToken"] | null = this.#readToken): Promise<T> {
+    if (!token) throw new PagesError("forbidden", "This build cannot make a page public.", 0);
+    // A token lives ten minutes at most, so a refusal retries once with a new one.
     try {
-      return await this.#send<T>(method, path, await this.#readToken(false));
+      return await this.#send<T>(method, path, await token(false), body);
     } catch (error) {
       if (!(error instanceof PagesError) || error.status !== 401) throw error;
-      return this.#send<T>(method, path, await this.#readToken(true));
+      return this.#send<T>(method, path, await token(true), body);
     }
   }
 
-  async #send<T>(method: string, path: string, token: string): Promise<T> {
+  async #send<T>(method: string, path: string, token: string, body?: unknown): Promise<T> {
     let response: Response;
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
     try {
-      response = await this.#fetch(this.#base + path, { method, headers: { Authorization: `Bearer ${token}` } });
+      response = await this.#fetch(this.#base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
       throw new PagesError("network", "The pages server could not be reached.", 0);
     }
@@ -111,7 +161,7 @@ export class PagesClient {
     } catch {
       // A proxy's HTML error page is still an error, and its status says which.
     }
-    if (!response.ok) throw new PagesError(String(json.error ?? "bad_request"), String(json.message ?? "The pages server refused the request."), response.status);
+    if (!response.ok) throw new PagesError(String(json.error ?? "bad_request"), String(json.message ?? "The pages server refused the request."), response.status, Array.isArray(json.findings) ? (json.findings as PageFinding[]) : []);
     return json as T;
   }
 }

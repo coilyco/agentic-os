@@ -6,6 +6,7 @@
   import PageMenu from "./PageMenu.svelte";
   import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
+  import HostedPageShare from "./HostedPageShare.svelte";
   import PageReply from "./PageReply.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { app, closeHostedPage, publishedPageAddress } from "../lib/app.svelte";
@@ -22,6 +23,8 @@
   const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
   const address = $derived(open ? publishedPageAddress(open.page) : null);
   let failed = $state({ message: "", address: "" });
+  // The public link panel, opened from the menu. It is the owner's, since the share token is.
+  let sharing = $state(false);
   // The seat that published a page is on a machine, which may not be this one. The reply box
   // shows where this machine can type to a seat, and says so when it cannot.
   const reply = $derived(app.connection?.publishedReply);
@@ -44,6 +47,7 @@
     const page = shown;
     if (page === null) return;
     failed = { message: "", address: "" };
+    sharing = false;
     refusedLocked = false;
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
@@ -90,11 +94,12 @@
       <span role="status">
         {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
       </span>
-      <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onfail={(message, address) => (failed = { message, address })} />
+      <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onshare={app.hostedPages.share.available && !open.removed ? () => (sharing = !sharing) : undefined} onfail={(message, address) => (failed = { message, address })} />
     </header>
     {#if open.removed}
       <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else}
+      {#if sharing}<HostedPageShare />{/if}
       <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
       <PageFormNotice {frame} replyBelow={!!reply} />
       {#if app.hostedPages.openError}
