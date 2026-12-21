@@ -18,13 +18,13 @@ func TestTranscriptStoreNamesAClaudeFileAndARefusalBesideItsSeat(t *testing.T) {
 	if err := os.WriteFile(want, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	claude := ledgerEntry{Name: "eng-platform-a-1", Role: "eng-platform", Seat: "claude", Home: home, Conversation: conversation, Started: time.Now()}
+	claude := ledgerEntry{Name: "eng-platform-a-1", Role: "eng-platform", Seat: "claude", Cwd: "/work/demo", Home: home, Conversation: conversation, Started: time.Now()}
 	other := ledgerEntry{Name: "eng-platform-b-2", Seat: "vim", Started: time.Now()}
 	stores := transcriptStores([]ledgerEntry{claude, other})
 	if len(stores) != 2 {
 		t.Fatalf("one store per recorded seat, got %d", len(stores))
 	}
-	if stores[0].Kind != storeKindFile || stores[0].Path != want || stores[0].Reason != "" {
+	if stores[0].Kind != storeKindFile || stores[0].Path != want || stores[0].Reason != "" || stores[0].Cwd != "/work/demo" {
 		t.Fatalf("a claude seat should name its jsonl, got %+v", stores[0])
 	}
 	if stores[1].Path != "" || stores[1].Reason != reasonUnsupportedSeat {
