@@ -16,6 +16,9 @@ CLAUDE = {
         "tui": "fullscreen",
     },
     "denied_mcp_servers": [{"serverName": "claude-in-chrome"}],
+    # Plugin ids written false under enabledPlugins. A builtin ships inside the
+    # claude binary, so settings are the only switch (COI-5614).
+    "disabled_plugins": ["cc-plugin-easel@builtin"],
     "denied_permissions": ["Edit(**/.claude/projects/**/memory/**)"],
 }
 

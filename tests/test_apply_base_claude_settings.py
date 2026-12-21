@@ -36,6 +36,7 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "autoMemoryEnabled",
         "tui",
         "deniedMcpServers",
+        "enabledPlugins",
         "permissions.deny",
         "permissions.allow",
         "autoMode.allow",
@@ -46,6 +47,16 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "env.CLAUDE_CODE_SHELL_PREFIX",
     }
     assert MODULE.merge_base_settings(settings) == []
+
+
+def test_the_easel_builtin_goes_off_beside_a_plugin_the_operator_enabled() -> None:
+    settings = {"enabledPlugins": {"mine@local": True, "cc-plugin-easel@builtin": True}}
+
+    changed = MODULE.merge_base_settings(settings)
+
+    assert settings["enabledPlugins"] == {"mine@local": True, "cc-plugin-easel@builtin": False}
+    assert "enabledPlugins" in changed
+    assert "enabledPlugins" not in MODULE.merge_base_settings(settings)
 
 
 def test_the_retired_github_rules_come_back_off_a_converged_host() -> None:
