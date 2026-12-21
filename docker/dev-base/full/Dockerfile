@@ -12,8 +12,9 @@ FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 FROM ubuntu:24.04 AS dev-base-tool-builder
 ARG UMBRA_VERSION=0.309.0
 ARG AOS_VERSION=0.491.0
-# The first release that carries the Go kube and ssh guard tarball (COI-5451).
-ARG SEAT_GUARDS_RELEASE=aos-v0.1011.0
+# A release carries a guard tarball only when its inputs changed, so each arch has its own pin.
+ARG SEAT_GUARDS_RELEASE_AMD64=aos-v0.1011.0
+ARG SEAT_GUARDS_RELEASE_ARM64=aos-v0.1055.0
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
 ENV PATH=/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
@@ -54,7 +55,9 @@ RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
     guards_asset="seat-guards-linux-${TARGETARCH}.tar.gz"; \
-    guards_base="https://github.com/coilyco/agentic-os/releases/download/${SEAT_GUARDS_RELEASE}"; \
+    if [ "${TARGETARCH}" = arm64 ]; then guards_release="${SEAT_GUARDS_RELEASE_ARM64}"; \
+    else guards_release="${SEAT_GUARDS_RELEASE_AMD64}"; fi; \
+    guards_base="https://github.com/coilyco/agentic-os/releases/download/${guards_release}"; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "${guards_base}/${guards_asset}" -o "/tmp/${guards_asset}"; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
