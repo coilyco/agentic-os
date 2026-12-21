@@ -23,7 +23,7 @@ Refusal is exit 2 with the path named. A passing call `exec`s the first matching
 * **`delete`** admits the file as an `rm` operand or as the source of a two-operand `mv`.
 * **Narrow on purpose.** The match is the exact file after symlinked parents, never a directory. Only `-f` and `-v` (and `mv -n`) may ride along, `find` gets no grant, and `mv` moves only a regular file.
 
-The role and `HOME` come from the environment, so a grant is as strong as the roots above, not stronger.
+The role and `HOME` come from the environment, so a grant is as strong as the roots above, not stronger. The Go `rm` and `mv` guards read the same file through umbra's `paths-within` `grants-file` (COI-5648), with the same rules.
 
 ## Temp files in a seat (COI-3177)
 

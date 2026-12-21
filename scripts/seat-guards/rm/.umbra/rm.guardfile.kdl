@@ -11,6 +11,8 @@ wrap seat rm {
             root "/private/tmp/claude-{uid}"
             root "/tmp/claude-{uid}"
             protect ".git/hooks"
+            grants-file "~/.config/agentic-os/fs-guard.txt"
+            grants-role-env "AGENT_GIT_ATTRIBUTION_ROLE"
             reason "outside the session shadow, or inside .git/hooks: work on a copy inside the shadow, or hand the operation to Kai"
         }
         must-refuse "outside the shadow" {
@@ -48,6 +50,76 @@ wrap seat rm {
             env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
             cwd "{tmp}/shadow/projects"
             argv "repo/.git"
+        }
+        must-admit "a granted file outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-admit "a granted file with -f" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "-f" "{tmp}/outside/token"
+        }
+        must-refuse "a grant that has ended" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2000-01-01T00:00Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-refuse "a write grant is not a delete" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "write ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-refuse "a grant beside the file" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/other"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-refuse "a recursive call on a granted file" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "-r" "{tmp}/outside/token"
+        }
+        must-refuse "a grant held by another role" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "other"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
         }
         must-admit "inside the shadow" {
             dir "{tmp}/shadow/projects"

@@ -39,12 +39,14 @@ mkdir -p "$work/fake"
 printf '#!/bin/sh\necho "$*" >> "$(dirname "$0")/calls"\n' >"$work/fake/aws"
 chmod +x "$work/fake/aws"
 SAFE_PATH="$work/shims:$work/fake:/usr/bin:/bin"
+grant_env=
 
 # call <dir> <tool> args...: runs the built binary with the shadow named, stderr in $err.
 call() {
   dir=$1 tool=$2
   shift 2
-  err=$(cd "$dir" && env AOS_NATIVE_SESSION_PROJECTS="$projects" PATH="$SAFE_PATH" "$work/shims/$tool" "$@" 2>&1 >/dev/null)
+  # shellcheck disable=SC2086 # grant_env is a list of NAME=value words by design
+  err=$(cd "$dir" && env AOS_NATIVE_SESSION_PROJECTS="$projects" $grant_env PATH="$SAFE_PATH" "$work/shims/$tool" "$@" 2>&1 >/dev/null)
   rc=$?
 }
 
@@ -153,6 +155,23 @@ mkdir -p "$outside/sub" && : >"$outside/victim" && ln -s "$outside/sub" "$projec
 for operand in "dl/../victim" "$projects/dl/../victim" "dl/.." "dl/../"; do
   expect "rm $operand is judged where the kernel goes" 2 "$outside/victim" 1 -- "$projects" rm -rf "$operand"
 done
+
+# COI-5648: a role grant in fs-guard.txt reaches one file outside the shadow.
+mkdir -p "$work/home/.config/agentic-os" && : >"$outside/app.cfg" && : >"$outside/app.cfg.tmp" && : >"$projects/new"
+printf 'write ops 2099-12-31T23:59Z %s\ndelete ops 2099-12-31T23:59Z %s\n' "$outside/app.cfg" "$outside/app.cfg.tmp" >"$work/home/.config/agentic-os/fs-guard.txt"
+grant_env="HOME=$work/home AGENT_GIT_ATTRIBUTION_ROLE=ops"
+expect "mv onto a write-granted file outside runs" 0 "$projects/new" 0 -- "$shadow" mv "$projects/new" "$outside/app.cfg"
+expect "rm of a delete-granted file outside runs" 0 "$outside/app.cfg.tmp" 0 -- "$shadow" rm -f "$outside/app.cfg.tmp"
+: >"$outside/app.cfg.tmp" && : >"$projects/new"
+expect "rm of a file granted only for write is refused" 2 "$outside/app.cfg" 1 -- "$shadow" rm "$outside/app.cfg"
+expect "rm -rf of a granted file is refused" 2 "$outside/app.cfg.tmp" 1 -- "$shadow" rm -rf "$outside/app.cfg.tmp"
+expect "mv --backup onto a granted file is refused" 2 "$projects/new" 1 -- "$shadow" mv --backup "$projects/new" "$outside/app.cfg"
+expect "mv onto an ungranted file outside is refused" 2 "$projects/new" 1 -- "$shadow" mv "$projects/new" "$outside/keep"
+grant_env="HOME=$work/home AGENT_GIT_ATTRIBUTION_ROLE=other"
+expect "another role's grant admits nothing" 2 "$outside/app.cfg.tmp" 1 -- "$shadow" rm "$outside/app.cfg.tmp"
+grant_env="HOME=$work/home"
+expect "no role admits nothing" 2 "$outside/app.cfg.tmp" 1 -- "$shadow" rm "$outside/app.cfg.tmp"
+grant_env=
 
 # reached <label> <1 if the stand-in must see the call, else 0> -- <aws args>
 reached() {

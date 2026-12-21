@@ -8,5 +8,5 @@ curl -fsSL -o "$dest/umbra" "https://github.com/coilyco/umbra/releases/latest/do
 chmod +x "$dest/umbra"
 echo "$dest" >> "$GITHUB_PATH"
 "$dest/umbra" --version
-# v0.309.0: a wrapper ahead of the git shim no longer loops it (COI-5589).
-[ "$(printf 'v0.309.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.309.0 ] || { echo "umbra older than v0.309.0" >&2; exit 1; }
+# v0.314.0: paths-within reads role grants (COI-5648), so rm and mv honour fs-guard.txt.
+[ "$(printf 'v0.314.0\n%s\n' "$("$dest/umbra" --version | awk '{print $3}')" | sort -V | head -1)" = v0.314.0 ] || { echo "umbra older than v0.314.0" >&2; exit 1; }
