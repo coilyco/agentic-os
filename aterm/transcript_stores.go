@@ -11,6 +11,7 @@ type transcriptStore struct {
 	Name    string     `json:"name"`
 	Role    string     `json:"role,omitempty"`
 	Seat    string     `json:"seat"`
+	Cwd     string     `json:"cwd,omitempty"`
 	Started time.Time  `json:"started"`
 	Ended   *time.Time `json:"ended,omitempty"`
 	Kind    string     `json:"kind,omitempty"`
@@ -29,7 +30,7 @@ const (
 // transcriptStoreOf finds one seat's store the way its transcript read does, so the two
 // never disagree about which session is the seat's.
 func transcriptStoreOf(entry ledgerEntry, all []ledgerEntry) (transcriptStore, error) {
-	store := transcriptStore{Name: entry.Name, Role: entry.Role, Seat: entry.Seat, Started: entry.Started, Ended: entry.Ended}
+	store := transcriptStore{Name: entry.Name, Role: entry.Role, Seat: entry.Seat, Cwd: entry.Cwd, Started: entry.Started, Ended: entry.Ended}
 	var err error
 	switch entry.Seat {
 	case "claude":
