@@ -15,6 +15,28 @@ function plugin(answers: { open?: () => Promise<unknown>; take?: () => Promise<u
   return { scope: { __TAURI__: { core: { invoke, addPluginListener } } }, invoke, addPluginListener, handlers, unregister };
 }
 
+describe("systemBrowser, a sign-in window on another desktop (COI-5731)", () => {
+  it("hears which app opened the sign-in window, and ignores a report with no app", () => {
+    const p = plugin();
+    const shown = vi.fn();
+    systemBrowser(p.scope)!.onShown(shown);
+    expect(p.addPluginListener.mock.calls.map((call) => [call[0], call[1]])).toEqual([["systembrowser", "shown"]]);
+    p.handlers.get("shown")!({ app: "Firefox", onscreen: false });
+    p.handlers.get("shown")!({ app: "Safari", onscreen: true });
+    p.handlers.get("shown")!({ app: "", onscreen: false });
+    p.handlers.get("shown")!(null);
+    expect(shown.mock.calls).toEqual([[{ app: "Firefox", onscreen: false }], [{ app: "Safari", onscreen: true }]]);
+  });
+
+  it("brings the browser forward through the plugin, and says in words when it cannot", async () => {
+    const p = plugin();
+    await systemBrowser(p.scope)!.reveal();
+    expect(p.invoke).toHaveBeenCalledWith("plugin:systembrowser|reveal");
+    p.invoke.mockRejectedValueOnce("that app has quit");
+    await expect(systemBrowser(p.scope)!.reveal()).rejects.toThrow("Treehouse could not bring that browser forward.");
+  });
+});
+
 describe("systemBrowser", () => {
   it("is null in a browser, and in an app without the plugin channel", () => {
     expect(systemBrowser({})).toBeNull();

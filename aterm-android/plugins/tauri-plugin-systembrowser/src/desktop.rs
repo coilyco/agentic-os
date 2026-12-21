@@ -1,3 +1,4 @@
+use std::sync::atomic::AtomicI32;
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
@@ -18,7 +19,7 @@ pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
 ) -> Result<SystemBrowser<R>> {
   // Only Windows starts an app with its return, as an argument to the registered scheme.
   let waiting = if cfg!(windows) { returned(std::env::args()) } else { None };
-  Ok(SystemBrowser { app: app.clone(), listeners: Arc::new(Listeners::default()), waiting: Mutex::new(waiting) })
+  Ok(SystemBrowser { app: app.clone(), listeners: Arc::new(Listeners::default()), waiting: Mutex::new(waiting), shown: Arc::new(AtomicI32::new(0)) })
 }
 
 fn returned(args: impl IntoIterator<Item = String>) -> Option<String> {
@@ -31,13 +32,15 @@ pub struct SystemBrowser<R: Runtime> {
   app: AppHandle<R>,
   listeners: Arc<Listeners>,
   waiting: Mutex<Option<String>>,
+  /// The process the last `shown` event named as opening the sign-in window. 0 for none.
+  shown: Arc<AtomicI32>,
 }
 
 impl<R: Runtime> SystemBrowser<R> {
   pub fn open(&self, raw: &str) -> Result<()> {
     let url = rules::check_open(raw)?;
     #[cfg(target_os = "macos")]
-    return macos::start(&self.app, self.listeners.clone(), &url);
+    return macos::start(&self.app, self.listeners.clone(), self.shown.clone(), &url);
     #[cfg(windows)]
     {
       let _ = &self.app;
@@ -48,6 +51,14 @@ impl<R: Runtime> SystemBrowser<R> {
       let _ = (&self.app, url);
       Err(crate::error::Error::unsupported())
     }
+  }
+
+  /// Brings forward the app that opened the sign-in window, so macOS follows it there.
+  pub fn reveal(&self) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    return macos::reveal(&self.app, &self.shown);
+    #[cfg(not(target_os = "macos"))]
+    Err(crate::error::Error::refused("nothing to bring forward on this platform"))
   }
 
   /// The return the app was started with, once. A Mac's session dies with the app.

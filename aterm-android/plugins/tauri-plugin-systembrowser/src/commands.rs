@@ -14,6 +14,13 @@ pub(crate) async fn take_return<R: Runtime>(app: AppHandle<R>) -> Result<Option<
   app.systembrowser().take_return()
 }
 
+// Brings forward the app the last `shown` event named, never one the page picks.
+#[cfg(desktop)]
+#[command]
+pub(crate) async fn reveal<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+  app.systembrowser().reveal()
+}
+
 #[cfg(desktop)]
 #[command]
 pub(crate) fn register_listener<R: Runtime>(

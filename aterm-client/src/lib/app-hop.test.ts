@@ -12,6 +12,8 @@ const script = vi.hoisted(() => ({
   opened: [] as string[],
   returned: null as null | ((url: string) => void),
   closed: null as null | (() => void),
+  shown: null as null | ((shown: { app: string; onscreen: boolean }) => void),
+  revealed: 0,
   cold: null as string | null,
   stopped: 0,
   signedOut: 0,
@@ -43,6 +45,11 @@ vi.mock("./system-browser", () => ({
             script.closed = listener;
             return () => {};
           },
+          onShown: (listener: (shown: { app: string; onscreen: boolean }) => void) => {
+            script.shown = listener;
+            return () => {};
+          },
+          reveal: async () => void script.revealed++,
         }
       : null,
 }));
@@ -115,7 +122,7 @@ beforeEach(() => {
   session.clear();
   assign.mockClear();
   replaceState.mockClear();
-  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, cold: null, stopped: 0, signedOut: 0, kept: false, keyed: false });
+  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, shown: null, revealed: 0, cold: null, stopped: 0, signedOut: 0, kept: false, keyed: false });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -219,6 +226,21 @@ describe("the app", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(script.exchanged).toEqual([]);
     expect(app.accounts.status).toBe("signed-out");
+  });
+
+  it("names the browser when its sign-in window opens on another desktop, brings it forward on ask, and clears it with the sign-in (COI-5731)", async () => {
+    script.inApp = true;
+    const { app, signInThroughBrowser, revealSignIn, cancelSignIn } = await boot();
+    await signInThroughBrowser();
+    script.shown!({ app: "Firefox", onscreen: true });
+    expect(app.accounts.openedIn).toBeNull();
+    script.shown!({ app: "Firefox", onscreen: false });
+    expect(app.accounts.openedIn).toMatchObject({ app: "Firefox" });
+    await revealSignIn();
+    expect(script.revealed).toBe(1);
+    expect(app.accounts.error).toBe("");
+    cancelSignIn();
+    expect(app.accounts.openedIn).toBeNull();
   });
 
   it("keeps the verifier in local storage while the browser is open, and drops it once the code is traded", async () => {

@@ -8,6 +8,7 @@ export type StackItem =
   | { kind: "opened"; key: string; at: number }
   | { kind: "ask"; key: string; at: number; ask: Ask }
   | { kind: "link-failed"; key: string; at: number }
+  | { kind: "sign-in"; key: string; at: number }
   | { kind: "stash"; key: string; at: number; unseen: StashedDraft[] };
 
 /** Newest first. Equal times keep the order given, so a tie never reshuffles. */

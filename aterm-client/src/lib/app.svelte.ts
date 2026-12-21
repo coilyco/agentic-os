@@ -102,7 +102,7 @@ export const app = $state({
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
   /** The signed-in account. `checking` is a page asking its cookie. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, checking: false },
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, checking: false, openedIn: null as { app: string; at: number } | null },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -1926,6 +1926,7 @@ function takePending(): Hop | null {
   pending = null;
   stopListening?.();
   stopListening = null;
+  app.accounts.openedIn = null;
   if (hopTimer) clearTimeout(hopTimer);
   hopTimer = null;
   const stored = peekPending();
@@ -1941,7 +1942,12 @@ function takePending(): Hop | null {
 function listen(browser: SystemBrowser): void {
   const stopReturn = browser.onReturn((url) => void finishHandoff(url));
   const stopClosed = browser.onClosed(() => cancelSignIn());
+  // A window on another desktop is said, so the sign-in never looks broken (COI-5731).
+  const stopShown = browser.onShown(({ app: name, onscreen }) => {
+    if (!onscreen) app.accounts.openedIn = { app: name, at: Date.now() };
+  });
   stopListening = () => {
+    stopShown();
     stopReturn();
     stopClosed();
   };
@@ -2017,6 +2023,15 @@ export async function signInThroughBrowser(again = false, intent?: "add" | "code
     takePending();
     dropThrough();
     Object.assign(app.accounts, { status: again ? "signed-in" : "signed-out", error: accountsFailure(error) });
+  }
+}
+
+/** Brings forward the browser the sign-in opened in, which switches to its desktop. */
+export async function revealSignIn(): Promise<void> {
+  try {
+    await systemBrowser()?.reveal();
+  } catch (error) {
+    app.accounts.error = accountsFailure(error);
   }
 }
 

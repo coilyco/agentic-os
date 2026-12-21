@@ -19,8 +19,10 @@ thiserror = "2"
 # already in the tree through tauri and wry, so only the AuthenticationServices bindings are new.
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "=0.6.2"
+core-foundation = "=0.10.1"
+core-graphics = "=0.25.0"
 objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWindow", "NSResponder"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWindow", "NSResponder", "NSRunningApplication", "libc"] }
 objc2-authentication-services = { version = "=0.3.2", default-features = false, features = ["std", "ASWebAuthenticationSession", "ASFoundation", "block2"] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSError", "NSObject", "NSString", "NSURL"] }
 
