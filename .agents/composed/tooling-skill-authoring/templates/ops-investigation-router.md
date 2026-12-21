@@ -11,7 +11,7 @@ Status: 🗺 Router | Last updated: YYYY-MM-DD
 
 * `ops-investigation-<topic-1>` - one-line description of what this routes to
 * `ops-investigation-<topic-2>` - one-line description
-* `gaming-eco-investigation` - Eco game-server failures (cross-cluster routing)
+* `gaming-eco-<topic>` - Eco game-server failures (cross-cluster routing)
 
 ## Cross-cutting rules
 
