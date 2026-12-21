@@ -11,9 +11,9 @@ use block2::RcBlock;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
-use core_foundation::number::CFNumber;
+use core_foundation::number::{CFNumber, CFNumberRef};
 use core_foundation::string::CFString;
-use core_graphics::window::{copy_window_info, kCGNullWindowID, kCGWindowIsOnscreen, kCGWindowLayer, kCGWindowListOptionAll, kCGWindowNumber, kCGWindowOwnerName, kCGWindowOwnerPID};
+use core_graphics::window::{copy_window_info, kCGNullWindowID, kCGWindowIsOnscreen, kCGWindowLayer, kCGWindowBounds, kCGWindowListOptionAll, kCGWindowNumber, kCGWindowOwnerName, kCGWindowOwnerPID};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -150,11 +150,22 @@ fn windows() -> Vec<Window> {
         pid: i32::try_from(number(unsafe { kCGWindowOwnerPID })?).ok()?,
         owner: entry.find(key(unsafe { kCGWindowOwnerName })).and_then(|value| value.downcast::<CFString>()).map(|value| value.to_string()).unwrap_or_default(),
         layer: number(unsafe { kCGWindowLayer })?,
+        width: side(&entry, "Width"),
+        height: side(&entry, "Height"),
         // A window on another desktop leaves the key out, which reads as not on screen.
         onscreen: entry.find(key(unsafe { kCGWindowIsOnscreen })).and_then(|value| value.downcast::<CFBoolean>()).is_some_and(bool::from),
       })
     })
     .collect()
+}
+
+/// One side of a window's bounds, 0 when the window lists none.
+fn side(entry: &CFDictionary<CFString, CFType>, name: &str) -> f64 {
+  // SAFETY: the key is CoreGraphics's own constant.
+  let Some(bounds) = entry.find(unsafe { CFString::wrap_under_get_rule(kCGWindowBounds) }).and_then(|value| value.downcast::<CFDictionary>()) else { return 0.0 };
+  let key = CFString::new(name);
+  // SAFETY: a bounds dictionary holds CFNumber values under Width and Height.
+  bounds.find(key.as_concrete_TypeRef().cast()).map_or(0.0, |value| unsafe { CFNumber::wrap_under_get_rule(*value as CFNumberRef) }.to_f64().unwrap_or(0.0))
 }
 
 /// Tells the page which app opened the sign-in window and whether it is in front, so a
