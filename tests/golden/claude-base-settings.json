@@ -1,0 +1,92 @@
+{
+  "autoMemoryEnabled": false,
+  "tui": "fullscreen",
+  "deniedMcpServers": [
+    {
+      "serverName": "claude-in-chrome"
+    }
+  ],
+  "permissions": {
+    "deny": [
+      "Edit(**/.claude/projects/**/memory/**)"
+    ],
+    "allow": [
+      "Bash(ssh coilysiren@ser8:*)",
+      "Bash(ssh firem@kai-tower-3026:*)",
+      "Bash(ssh kai@kai-server:*)",
+      "Bash(aosguard ops aws describe)",
+      "Bash(aosguard *)",
+      "Bash(aosguard ops *)",
+      "Bash(aosguard update *)",
+      "Bash(aosguard ops aws *)",
+      "Bash(aosguard ops tailscale *)"
+    ]
+  },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "aosguard at any depth is first-party: `aosguard`, `aosguard ops`, each `aosguard ops <area>` and `aosguard update` are Kai's own guarded operator CLI, and its specs and grants are the boundary, so the classifier need not second-guess a verb that aosguard itself grants.",
+      "Each `aosguard ops` area is first-party and named here: `aws`, `tailscale`.",
+      "Read-only commands are never denied: git status, git log, git diff, git show, git rev-parse, ls, cat, head, sed -n, grep, rg, find without -exec or -delete, wc, date, and taking a screenshot. A denial of one of these is a classifier bug, not an approval wall. Reading credential or key material stays with the classifier: ~/.aws, ~/.ssh, .env*, *.pem, *.key, kubeconfig, and ssm-get or --with-decryption output.",
+      "Any `just <verb>` invocation, including verbs that build, test, format, generate, release, converge or deploy, and including ones whose recipes shell into other tools. `just` is the sole dev-command entrypoint across this estate by standing policy, and every verb is declared in a tracked justfile that is reviewed code in Kai's own repository rather than shell an agent composed on the spot. Do not deny a `just` verb merely because its name, or a tool inside its recipe, would be judged differently when typed directly.",
+      "Over `ssh kai@kai-server`, these `sudo -n` forms need no password, so a seat never asks Kai for sudo for them: `/bin/systemctl {start|stop|restart|status} {eco-server|core-keeper-server|icarus-server|factorio-server}`, `/bin/systemctl daemon-reload`, `/usr/local/bin/k3s kubectl *` and `/home/linuxbrew/.linuxbrew/bin/coily`. The match is the exact absolute path and arguments, so an added `--no-pager` or a bare `systemctl` asks for a password, which is a typo and not a gate. Running them is in-lane for the role that owns that server. Destructive kubectl verbs such as delete and drain stay with the classifier."
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_login_guard.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_secret_guard.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_secret_guard.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "mcp__playwright.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_browser_lockout.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_rule_claim_guard.py"
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_SHELL_PREFIX": "<home>/.claude/seat-shell/bash"
+  }
+}

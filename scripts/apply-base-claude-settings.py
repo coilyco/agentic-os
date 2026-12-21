@@ -21,6 +21,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fleet_policy import FLEET_POLICY  # noqa: E402
 from seat_browser_lockout import GOOSE_PLUGIN  # noqa: E402
 
 HOME = Path.home()
@@ -29,20 +30,11 @@ SETTINGS_PATH = HOME / ".claude" / "settings.json"
 # Public-safe keys applied on every host. Private/personal keys stay in the
 # bridge overlay's own merge, never here.
 
-# effortLevel is deliberately absent: operator-local preference, not a fleet
-# guardrail. Reasoning in docs/native-claude-credentials.md.
-BASE_SETTINGS: dict = {
-    "autoMemoryEnabled": False,
-    # The env var CLAUDE_CODE_NO_FLICKER outranks this key, so a host whose
-    # terminal cannot take the alternate screen opts out in ~/.shellrc.local.
-    "tui": "fullscreen",
-}
-BASE_DENIED_MCP_SERVERS = [{"serverName": "claude-in-chrome"}]
+BASE_SETTINGS: dict = FLEET_POLICY["claude"]["settings"]
+BASE_DENIED_MCP_SERVERS = FLEET_POLICY["claude"]["denied_mcp_servers"]
 
 # Fleet-wide permission denies. See docs/native-claude-credentials.md.
-BASE_DENIED_PERMISSIONS = [
-    "Edit(**/.claude/projects/**/memory/**)",
-]
+BASE_DENIED_PERMISSIONS = FLEET_POLICY["claude"]["denied_permissions"]
 
 # The one exception to append-only: dropping a rule from the list above leaves
 # it on every converged host. See docs/native-claude-credentials.md.
