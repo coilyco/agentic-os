@@ -6,10 +6,12 @@
   import { canShare, isLocalAddress, sharePage } from "../lib/page-open";
 
   // The page reader's More menu. Nothing to offer, no button.
-  let { address, title, reload, onfail }: {
+  let { address, title, reload, onshare, onfail }: {
     address: string | null;
     title: string;
     reload?: () => void;
+    /** Opens the public link panel. Given only where the server offers public links. */
+    onshare?: () => void;
     /** Why it did not open, with the address to copy. Empty words clear it. */
     onfail: (message: string, address: string) => void;
   } = $props();
@@ -68,7 +70,7 @@
 <!-- A tap in the page's own frame reaches this window only as a blur. -->
 <svelte:window onpointerdown={outside} onblur={() => (open = false)} />
 
-{#if address !== null || reload}
+{#if address !== null || reload || onshare}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="more" bind:this={wrap} onkeydown={keys}>
     <button type="button" class="icon-button" bind:this={more} aria-label="More" aria-haspopup="menu" aria-expanded={open} onclick={toggle}><Icon name="more" /></button>
@@ -76,6 +78,7 @@
       <div class="menu" role="menu" aria-label="Page" use:backCloses={() => (open = false)}>
         {#if address !== null}<button type="button" role="menuitem" onclick={openOutside}>Open in browser</button>{/if}
         {#if share}<button type="button" role="menuitem" onclick={shareOut}>Share</button>{/if}
+        {#if onshare}<button type="button" role="menuitem" onclick={() => { close(true); onshare(); }}>Public link</button>{/if}
         {#if reload}<button type="button" role="menuitem" onclick={() => { close(true); reload(); }}>Reload</button>{/if}
       </div>
     {/if}

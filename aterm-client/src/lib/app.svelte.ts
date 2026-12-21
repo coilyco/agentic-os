@@ -32,7 +32,7 @@ import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, terminalModeFrom } from "./mock-host";
 import { diagnose } from "./reach";
-import { PAGE_REMOVED, type PageEntry, PagesClient, PagesError } from "./treehouse-pages";
+import { PAGE_REMOVED, type PageEntry, type PageFinding, PagesClient, PagesError, type PublicLink } from "./treehouse-pages";
 import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
@@ -75,7 +75,7 @@ const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: t
 const BROKER_PREFIX = "broker:";
 // What a press of "Unlock with your account" still owes, kept across the sign-in hop.
 const THROUGH_KEY = "treehouse.unlock-through.v1";
-const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
+const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh), shareToken: (fresh) => accountsClient.shareToken(fresh) }) : null;
 // Where a browser opens this client. A browser build is already at it (COI-4965).
 const CLIENT_ADDRESS = treehouse?.clientUrl ?? (!IN_APP && treehouse?.pagesUrl && typeof location !== "undefined" ? location.origin + import.meta.env.BASE_URL : null);
 
@@ -195,6 +195,8 @@ export const app = $state({
     open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string; removed?: boolean } | null,
     opening: "",
     openError: "",
+    /** The open page's public links (COI-5737). Off where the server says so. */
+    share: { available: false, page: "", links: [] as PublicLink[], busy: false, error: "", findings: [] as PageFinding[], needsAck: false, expires: "7d" },
   },
   /** What the attached daemon counted of each page a person opened (COI-5679). */
   pageViews: {} as Record<string, PageViewCount>,
@@ -1864,6 +1866,7 @@ function endSignIn(message: string): void {
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
+  resetPageShare();
   forgetPageRef();
   Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "", restored: false });
 }
@@ -2253,6 +2256,7 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
     keepPage(page);
     if (!options.fresh) notePageOpened(page);
     if (entry) dismissPageNews([entry]);
+    void loadPageShare(page);
   } catch (error) {
     if (app.hostedPages.opening !== page) return;
     if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
@@ -2344,9 +2348,78 @@ export function closeHostedPage(): void {
   const title = app.hostedPages.list.find((each) => each.page === open?.page)?.title ?? open?.title;
   if (open && title) notePageClosed({ page: open.page, title, session: app.selectedSession, hosted: true });
   dropPage();
+  resetPageShare();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
   app.hostedPages.openError = "";
+}
+
+// --- Public links (COI-5737): the open page as a link anyone can read ---
+
+function resetPageShare(): void {
+  Object.assign(app.hostedPages.share, { available: false, page: "", links: [], busy: false, error: "", findings: [], needsAck: false });
+}
+
+function shareFailure(error: unknown): string {
+  if (error instanceof PagesError) {
+    if (error.code === "network") return "The pages server could not be reached. Try again.";
+    if (error.code === "not_found") return "That page is gone, or the link was already ended.";
+    if (error.code === "scan_refused") return "This page holds what looks like a secret, so it cannot be made public. Remove it and publish the page again.";
+    if (error.code === "quota") return "This account holds its most public links or bytes. End one first.";
+  }
+  return `The link could not be changed. ${accountsFailure(error)}`;
+}
+
+/** Reads the open page's links, and learns whether public links are offered at all. */
+async function loadPageShare(page: string): Promise<void> {
+  if (!pagesClient) return;
+  const share = app.hostedPages.share;
+  Object.assign(share, { page, available: false, links: [], busy: true, error: "", findings: [], needsAck: false });
+  try {
+    const links = await pagesClient.publicLinks(page);
+    if (share.page === page) Object.assign(share, { available: true, links });
+  } catch (error) {
+    if (share.page !== page) return;
+    // Off for this deployment or account is a 403, and the menu entry stays away.
+    if (!(error instanceof PagesError) || error.status !== 403) share.error = shareFailure(error);
+  } finally {
+    if (share.page === page) share.busy = false;
+  }
+}
+
+/** Makes the open page public. Personal data asks first, and a secret is refused. */
+export async function makePagePublic(page: string, options: { acknowledge?: boolean } = {}): Promise<void> {
+  if (!pagesClient || app.hostedPages.share.busy) return;
+  const share = app.hostedPages.share;
+  Object.assign(share, { busy: true, error: "", findings: [], needsAck: false });
+  try {
+    const link = await pagesClient.makePublic(page, { expires: share.expires, acknowledge: options.acknowledge });
+    if (share.page === page) share.links = [link, ...share.links];
+  } catch (error) {
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    if (error instanceof PagesError && (error.code === "needs_ack" || error.code === "scan_refused")) share.findings = error.findings;
+    if (error instanceof PagesError && error.code === "needs_ack") share.needsAck = true;
+    else share.error = shareFailure(error);
+  } finally {
+    share.busy = false;
+  }
+}
+
+/** Ends a link. The copy answers 404 from the next request. */
+export async function revokePagePublic(page: string, token: string): Promise<void> {
+  if (!pagesClient || app.hostedPages.share.busy) return;
+  const share = app.hostedPages.share;
+  Object.assign(share, { busy: true, error: "" });
+  try {
+    await pagesClient.revokePublic(page, token);
+    share.links = share.links.filter((link) => link.token !== token);
+  } catch (error) {
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    if (error instanceof PagesError && error.code === "not_found") share.links = share.links.filter((link) => link.token !== token);
+    else share.error = shareFailure(error);
+  } finally {
+    share.busy = false;
+  }
 }
 
 /** The Lock button: ends this device's unlock and hides the host until the next one. */
