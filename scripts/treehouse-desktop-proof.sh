@@ -3,7 +3,7 @@
 # Usage: treehouse-desktop-proof.sh [file-in-Desktop]
 # Run it from a seat on the Mac before and after each upgrade, then compare the outputs.
 # It reads nothing but signature metadata and the byte count of the first 16 bytes of one
-# file, and grades nothing. See docs/aos-cli.md.
+# file, and grades nothing. See docs/treehouse-desktop-grant.md.
 set -eu
 
 [ "$(uname -s)" = Darwin ] || { echo "run this on the Mac that holds the grant" >&2; exit 1; }
