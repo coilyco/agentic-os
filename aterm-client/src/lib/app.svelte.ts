@@ -1814,26 +1814,38 @@ async function refreshBrokered(): Promise<void> {
 
 let listingSeats = false;
 
-/** One ticket and one list per broker-only machine, on the machine list's own clock. */
-async function listBrokeredSeats(): Promise<void> {
+/** One ticket and one list per broker-only machine, on the machine list's own clock.
+ * Each ticket is unlocked by the session first. Only `byPerson` may run a passkey. */
+async function listBrokeredSeats(byPerson = false): Promise<void> {
   if (listingSeats || !brokerClient) return;
   listingSeats = true;
   const rows = machineRows(app.hosts, app.attachedHostId, app.selectedHostId);
   try {
     // One at a time: the broker caps how many tickets sit unused.
     for (const host of brokeredToAsk(rows, app.attachedHostId)) {
+      // A kept sign-in has no ceremony, so the clock's ask would be refused again.
+      if (host.seatsLocked && app.accounts.restored && !byPerson) continue;
+      const via = brokeredFor(accountsClient!, brokerClient!, host.brokered!.daemonId);
       try {
-        host.seats = await listSeats((await brokerClient!.connect(host.brokered!.daemonId)).url, undefined, (node) => (host.node = node));
+        host.seats = await listSeats(await via.dial(), undefined, (node) => (host.node = node), byPerson ? via.unlock : (id, nonce) => accountsClient!.unlockBySession(id, nonce).then((grant) => grant.token));
         host.seatsFailed = false;
-      } catch {
+        host.seatsLocked = false;
+      } catch (error) {
         // Old rows would read as live, so they go and the group says why.
         host.seats = undefined;
-        host.seatsFailed = true;
+        host.seatsLocked = error instanceof Refusal;
+        host.seatsFailed = !host.seatsLocked;
       }
     }
   } finally {
     listingSeats = false;
   }
+}
+
+/** The Unlock under a locked machine: sign in again if kept, else ask with a passkey. */
+export function unlockSeatList(): void {
+  if (app.accounts.restored) void signInThroughBrowser(true);
+  else void listBrokeredSeats(true);
 }
 
 /** Nothing of the account stays: not its machines, nor a brokered connection. */

@@ -66,6 +66,7 @@
     if (section.attached) return countText(running + runningOn(section.key));
     if (!answering(section.row)) return section.row.host.status.kind === "checking" ? "checking" : "not answering";
     const groups = seatsOf(section.key);
+    if (groups.some((group) => group.listing === "locked")) return "locked";
     if (groups.some((group) => group.listing === "failed")) return "seats not listed";
     if (groups.some((group) => group.listing === "asking")) return "asking for its seats";
     return countText(runningOn(section.key));

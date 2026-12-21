@@ -238,7 +238,7 @@
       </fieldset>
     {/if}
     {#each missing as one (one.label)}
-      <p class="plain" role="status">{one.why === "checking" ? `Still asking ${one.label} for its seats.` : `${one.label} is not answering, so its seats are not listed.`}</p>
+      <p class="plain" role="status">{one.why === "checking" ? `Still asking ${one.label} for its seats.` : one.why === "locked" ? `${one.label} is locked, so its seats are not listed.` : `${one.label} is not answering, so its seats are not listed.`}</p>
     {/each}
     <label for="share-words">Words to go with it, if any</label>
     <textarea id="share-words" bind:value={text} rows="3" disabled={phase === "sending"}></textarea>

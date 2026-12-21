@@ -2401,8 +2401,12 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
   return askOnce(url, { type: "list", id: "probe", ...list }, "sessions", timeoutMs, onWelcome);
 }
 
-/** One request on its own short socket, answered by the first frame of `reply`. */
-function askOnce(url: string, request: Record<string, unknown>, reply: string, timeoutMs: number, onWelcome?: (frame: Frame) => void): Promise<Frame> {
+/** Asks accounts for the one-use token a brokered welcome's nonce takes. */
+export type UnlockAsk = (daemonId: string, nonce: string) => Promise<string>;
+
+/** One request on its own short socket, answered by the first frame of `reply`.
+ * With `unlock`, a brokered welcome is answered first: a locked one reads nothing. */
+function askOnce(url: string, request: Record<string, unknown>, reply: string, timeoutMs: number, onWelcome?: (frame: Frame) => void, unlock?: UnlockAsk): Promise<Frame> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
@@ -2410,6 +2414,7 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
     let settled = false;
     let failed = false;
+    let unlocking = false;
     function finish(result: Frame | Error): void {
       // Closing a socket still connecting can raise `error`, which calls this again.
       if (settled) return;
@@ -2421,24 +2426,47 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
       if (result instanceof Error) reject(result);
       else resolve(result);
     }
+    // A brokered channel starts locked, so the account's token opens it first.
+    function openThenAsk(frame: Frame): void {
+      const offer = frame.unlock;
+      if (!unlock || !offer?.daemon_id || !offer.nonce || !frame.features?.includes(UNLOCK_FEATURE)) {
+        if (unlock) socket.send(JSON.stringify(request));
+        return;
+      }
+      unlocking = true;
+      unlock(offer.daemon_id, offer.nonce).then(
+        (token) => {
+          if (!settled) socket.send(JSON.stringify({ type: "unlock", unlock_token: token }));
+        },
+        (error: unknown) => finish(new Refusal(error instanceof Error ? error.message : "accounts did not unlock this machine", "unlock_failed")),
+      );
+    }
     // An answered probe is routine and the daemon logs it, so only a failure is kept.
     socket.addEventListener("close", (event) => {
       if (!settled || failed) recordClose(socket, "probe", url, openedAt, event);
     });
     // The list goes behind the hello: the daemon answers in order, and a slow link saves
-    // a round trip (COI-4033).
+    // a round trip (COI-4033). An unlocking probe waits for the welcome's offer.
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" }));
-      socket.send(JSON.stringify(request));
+      if (!unlock) socket.send(JSON.stringify(request));
     });
     socket.addEventListener("error", () => finish(new Error("no answer")));
     socket.addEventListener("message", (event) => {
       const frame = JSON.parse(String(event.data)) as Frame;
       if (frame.type === "welcome") {
         if (frame.error) finish(new Error(frame.error));
-        else onWelcome?.(frame);
+        else {
+          onWelcome?.(frame);
+          openThenAsk(frame);
+        }
       } else if (frame.type === reply) finish(frame);
-      else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
+      else if (frame.type === "typing" && unlocking) {
+        const standing = parseTyping(frame.typing);
+        unlocking = false;
+        if (standing?.allowed) socket.send(JSON.stringify(request));
+        else finish(new Refusal("This machine is locked.", standing?.allowed === false ? standing.reason : "passkey_required"));
+      } else if (frame.type === "error") finish(refusalOf(frame) ? new Refusal(frame.error ?? "refused", String(frame.reason)) : new Error(frame.error ?? "refused"));
     });
   });
 }
@@ -2471,8 +2499,8 @@ function seatsIn(frame: Frame): Session[] {
 }
 
 /** A broker-reached host has no probe, so its seats are asked for on a ticket. */
-export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS, onNode?: (node: HostNode | undefined) => void): Promise<Session[]> {
-  return askList(url, {}, timeoutMs, (frame) => onNode?.(nodeOf(frame))).then(seatsIn);
+export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS, onNode?: (node: HostNode | undefined) => void, unlock?: UnlockAsk): Promise<Session[]> {
+  return askOnce(url, { type: "list", id: "probe" }, "sessions", timeoutMs, (frame) => onNode?.(nodeOf(frame)), unlock).then(seatsIn);
 }
 
 // Its own short socket: the daemon answers one socket's frames in order, and a list that

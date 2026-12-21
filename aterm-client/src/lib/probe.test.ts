@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { probe } from "./daemon-host";
+import { listSeats, probe } from "./daemon-host";
+import { Refusal } from "./typing";
 
 // undici raises `error` from inside close() on a socket that is still connecting.
 class ClosingRaisesError {
@@ -82,5 +83,54 @@ describe("probe", () => {
     await vi.advanceTimersByTimeAsync(5500);
     expect(outcome).toBe("gave up");
     vi.useRealTimers();
+  });
+});
+
+describe("listSeats on a brokered channel", () => {
+  const welcome = { type: "welcome", format: "aterm.daemon.v1", features: ["unlock-token"], unlock: { daemon_id: "dmn_1", nonce: "n1" } };
+
+  it("unlocks with the account's token before it asks for the list", async () => {
+    vi.stubGlobal("WebSocket", Answering);
+    const asked: string[][] = [];
+    const seats = listSeats("ws://stub", 1000, undefined, async (id, nonce) => (asked.push([id, nonce]), "tok"));
+    Answering.last.fire("open");
+    expect(Answering.last.sent.map((line) => JSON.parse(line).type)).toEqual(["hello"]);
+    Answering.last.receive(welcome);
+    await vi.waitFor(() => expect(Answering.last.sent.map((line) => JSON.parse(line).type)).toEqual(["hello", "unlock"]));
+    expect(asked).toEqual([["dmn_1", "n1"]]);
+    expect(JSON.parse(Answering.last.sent[1]!).unlock_token).toBe("tok");
+    Answering.last.receive({ type: "typing", typing: { allowed: true } });
+    expect(Answering.last.sent.map((line) => JSON.parse(line).type)).toEqual(["hello", "unlock", "list"]);
+    Answering.last.receive({ type: "sessions", sessions: [] });
+    await expect(seats).resolves.toEqual([]);
+  });
+
+  it("says the channel is locked when accounts refuse the unlock", async () => {
+    vi.stubGlobal("WebSocket", Answering);
+    const seats = listSeats("ws://stub", 1000, undefined, async () => {
+      throw new Error("Sign in once to type.");
+    });
+    Answering.last.fire("open");
+    Answering.last.receive(welcome);
+    await expect(seats).rejects.toMatchObject({ reason: "unlock_failed", message: "Sign in once to type." });
+  });
+
+  it("asks at once of a daemon that offers no unlock", async () => {
+    vi.stubGlobal("WebSocket", Answering);
+    const seats = listSeats("ws://stub", 1000, undefined, async () => "tok");
+    Answering.last.fire("open");
+    Answering.last.receive({ type: "welcome", format: "aterm.daemon.v1" });
+    expect(Answering.last.sent.map((line) => JSON.parse(line).type)).toEqual(["hello", "list"]);
+    Answering.last.receive({ type: "sessions", sessions: [] });
+    await expect(seats).resolves.toEqual([]);
+  });
+
+  it("throws a refusal, not a plain failure, when a locked daemon refuses the list", async () => {
+    vi.stubGlobal("WebSocket", Answering);
+    const seats = listSeats("ws://stub");
+    Answering.last.fire("open");
+    Answering.last.receive({ type: "error", error: "unlock this device with its passkey or device key before it types", reason: "passkey_required" });
+    await expect(seats).rejects.toBeInstanceOf(Refusal);
+    await expect(seats).rejects.toMatchObject({ reason: "passkey_required" });
   });
 });
