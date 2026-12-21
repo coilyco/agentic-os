@@ -173,6 +173,21 @@ grant_env="HOME=$work/home"
 expect "no role admits nothing" 2 "$outside/app.cfg.tmp" 1 -- "$shadow" rm "$outside/app.cfg.tmp"
 grant_env=
 
+# COI-5434: a hook or CI job runs the guards under env -i, with no HOME.
+mkdir -p "$work/nohome" && : >"$work/nohome/a" && : >"$work/nohome/b"
+nohome() {
+  label=$1 dir=$2
+  shift 2
+  err=$(cd "$work/nohome" && env -i PATH="$dir:$work/fake:/usr/bin:/bin" "$@" 2>&1 >/dev/null)
+  rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$err" ]; then printf 'ok   %s\n' "$label"; else printf 'FAIL %s (rc=%s): %s\n' "$label" "$rc" "$err"; fails=$((fails + 1)); fi
+}
+nohome "rm runs with HOME unset" "$work/shims" rm -f "$work/nohome/none"
+nohome "mv runs with HOME unset" "$work/shims" mv a c
+nohome "find runs with HOME unset" "$work/shims" find . -maxdepth 0
+nohome "chmod runs with HOME unset" "$work/shims" chmod +x b
+nohome "aws runs with HOME unset" "$work/shims" aws s3 ls
+
 # reached <label> <1 if the stand-in must see the call, else 0> -- <aws args>
 reached() {
   label=$1 want=$2
@@ -277,6 +292,7 @@ msg='Name <a@b.c> (d); $x'
 (cd "$tree" && git commit -q -m "$msg") && got=$(/usr/bin/git -C "$tree" log -1 --format=%s)
 if [ "${got:-}" = "$msg" ]; then echo "ok   attributed commit with <, (, ; and \$ passes"; else printf 'FAIL attributed commit: got %q\n' "${got:-}"; fails=$((fails + 1)); fi
 if git -C "$tree" status >/dev/null 2>&1; then echo "ok   git -C <dir> status passes"; else echo "FAIL git -C <dir> status"; fails=$((fails + 1)); fi
+nohome "git runs with HOME unset" "$work/gitshims" git -C "$tree" status
 # git's own status and silence: a miss is 1 and a fatal is 128, never umbra's 3.
 err=$(cd "$tree" && git config --get core.hooksPath 2>&1); rc=$?
 if [ "$rc" -eq 1 ] && [ -z "$err" ]; then echo "ok   a config miss exits 1 and prints nothing"; else printf 'FAIL config miss (rc=%s): %s\n' "$rc" "$err"; fails=$((fails + 1)); fi
