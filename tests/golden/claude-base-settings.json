@@ -6,6 +6,9 @@
       "serverName": "claude-in-chrome"
     }
   ],
+  "enabledPlugins": {
+    "cc-plugin-easel@builtin": false
+  },
   "permissions": {
     "deny": [
       "Edit(**/.claude/projects/**/memory/**)"

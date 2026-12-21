@@ -32,6 +32,7 @@ SETTINGS_PATH = HOME / ".claude" / "settings.json"
 
 BASE_SETTINGS: dict = FLEET_POLICY["claude"]["settings"]
 BASE_DENIED_MCP_SERVERS = FLEET_POLICY["claude"]["denied_mcp_servers"]
+BASE_DISABLED_PLUGINS = FLEET_POLICY["claude"]["disabled_plugins"]
 
 # Fleet-wide permission denies. See docs/native-claude-credentials.md.
 BASE_DENIED_PERMISSIONS = FLEET_POLICY["claude"]["denied_permissions"]
@@ -314,6 +315,18 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
             if "deniedMcpServers" not in changed:
                 changed.append("deniedMcpServers")
     settings["deniedMcpServers"] = denied
+
+    # Key-wise, so a plugin the operator enabled for themselves survives.
+    enabled = settings.get("enabledPlugins")
+    if not isinstance(enabled, dict):
+        enabled = {}
+    for plugin_id in BASE_DISABLED_PLUGINS:
+        if enabled.get(plugin_id) is not False:
+            enabled[plugin_id] = False
+            if "enabledPlugins" not in changed:
+                changed.append("enabledPlugins")
+    if enabled:
+        settings["enabledPlugins"] = enabled
 
     # Append-only against deny and allow, so an operator's own rules and the
     # sibling ask/defaultMode keys survive untouched.
