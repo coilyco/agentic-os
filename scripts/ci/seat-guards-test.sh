@@ -187,6 +187,18 @@ nohome "mv runs with HOME unset" "$work/shims" mv a c
 nohome "find runs with HOME unset" "$work/shims" find . -maxdepth 0
 nohome "chmod runs with HOME unset" "$work/shims" chmod +x b
 nohome "aws runs with HOME unset" "$work/shims" aws s3 ls
+# A caller such as trufflehog execs git with one variable, so no PATH at all.
+nopath() {
+  label=$1 bin=$2
+  shift 2
+  err=$(cd "$work/nohome" && env -i FOO=1 "$bin" "$@" 2>&1 >/dev/null)
+  rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$err" ]; then printf 'ok   %s\n' "$label"; else printf 'FAIL %s (rc=%s): %s\n' "$label" "$rc" "$err"; fails=$((fails + 1)); fi
+}
+nopath "rm runs with no PATH" "$work/shims/rm" -f "$work/nohome/none"
+nopath "mv runs with no PATH" "$work/shims/mv" b d
+nopath "find runs with no PATH" "$work/shims/find" . -maxdepth 0
+nopath "chmod runs with no PATH" "$work/shims/chmod" +x d
 
 # reached <label> <1 if the stand-in must see the call, else 0> -- <aws args>
 reached() {
@@ -293,6 +305,7 @@ msg='Name <a@b.c> (d); $x'
 if [ "${got:-}" = "$msg" ]; then echo "ok   attributed commit with <, (, ; and \$ passes"; else printf 'FAIL attributed commit: got %q\n' "${got:-}"; fails=$((fails + 1)); fi
 if git -C "$tree" status >/dev/null 2>&1; then echo "ok   git -C <dir> status passes"; else echo "FAIL git -C <dir> status"; fails=$((fails + 1)); fi
 nohome "git runs with HOME unset" "$work/gitshims" git -C "$tree" status
+nopath "git runs with no PATH" "$work/gitshims/git" -C "$tree" log --oneline
 # git's own status and silence: a miss is 1 and a fatal is 128, never umbra's 3.
 err=$(cd "$tree" && git config --get core.hooksPath 2>&1); rc=$?
 if [ "$rc" -eq 1 ] && [ -z "$err" ]; then echo "ok   a config miss exits 1 and prints nothing"; else printf 'FAIL config miss (rc=%s): %s\n' "$rc" "$err"; fails=$((fails + 1)); fi
