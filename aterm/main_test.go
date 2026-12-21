@@ -88,7 +88,8 @@ var hostLedgerDir string
 // none can reach the real ledger or a live daemon, and fails the run if one tries.
 func runIsolated(m *testing.M) int {
 	hostLedgerDir = defaultLedgerDir()
-	root, err := os.MkdirTemp("/tmp", "aterm-tests-")
+	sweepStaleTestRoots("/tmp", pidAlive, time.Now())
+	root, err := os.MkdirTemp("/tmp", testRootOwned(os.Getpid())+"*")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "aterm tests: no temp directory:", err)
 		return 1
