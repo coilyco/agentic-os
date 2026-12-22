@@ -274,6 +274,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newTreehouseCommand(),
 			newAskCommand(),
 			newGrantCommand(),
+			newGrantFoldersCommand(),
 			newAgentsCommand(),
 			newBrowserCommand(),
 			newGithubTokenCommand(),

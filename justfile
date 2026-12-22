@@ -312,9 +312,9 @@ treehouse-mac-update:
 treehouse-mac-refresh:
     @bash scripts/treehouse-mac.sh refresh
 
-# Print the installed treehouse bundle's signature, its running daemon, and a 10 second read of one ~/Desktop file, for the Desktop Folder grant proof. Mac only. See docs/aos-cli.md.
-treehouse-desktop-proof *FILE:
-    @sh scripts/treehouse-desktop-proof.sh {{FILE}}
+# Print the installed treehouse bundle's signature, its running daemon, and a bounded ls and read of Desktop, Documents and Downloads, for the folder grant proof. Mac only. See docs/treehouse-desktop-grant.md.
+treehouse-desktop-proof:
+    @sh scripts/treehouse-desktop-proof.sh
 
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:
