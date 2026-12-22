@@ -48,6 +48,8 @@ MAPPING: dict[str, dict[str, str]] = {
     slug("agentic-os"): {**APP_SECRETS, **ATERM_ANDROID_SECRETS, **CODESIGN_SECRETS},
     slug("umbra"): {**APP_SECRETS, **TANGLED_SECRETS},
     slug("agent-compose"): {**APP_SECRETS, **TANGLED_SECRETS},
+    # eco-boot mints an eco-ops checkout token (COI-4870).
+    slug("eco-mods"): dict(APP_SECRETS),
     slug("mcp-beaver"): dict(TANGLED_SECRETS),
 }
 
