@@ -199,8 +199,7 @@ repos:
         language: python
         always_run: true
         pass_filenames: true
-        stages: [manual]
-        verbose: true
+        stages: [pre-commit]
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
