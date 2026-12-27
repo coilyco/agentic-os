@@ -82,6 +82,27 @@ func (d *daemon) pairedTerminal(seat string) *ptySession {
 	return paired[0]
 }
 
+// readableTerminal is the terminal a status names: `terminal` for the one beside the
+// calling seat, or its name. Nil with no error means the target is no terminal.
+func (d *daemon) readableTerminal(message frame) (*ptySession, error) {
+	caller := d.byToken(message.Token)
+	target := strings.TrimSpace(message.Target)
+	if target == "terminal" {
+		if caller == nil {
+			return nil, withExit(exitUsage, errors.New("`terminal` reads the terminal beside the calling seat, so it needs a session token"))
+		}
+		if s := d.pairedTerminal(caller.name); s != nil {
+			return s, nil
+		}
+		return nil, withExit(exitUsage, fmt.Errorf("no terminal is open beside %s. `treehouse stage` opens one", caller.name))
+	}
+	s := d.terminal(target)
+	if s != nil && caller != nil && d.pairedTerminal(caller.name) != s {
+		return nil, withExit(exitUsage, fmt.Errorf("%s is not beside %s, and a seat reads only the terminal beside it", s.name, caller.name))
+	}
+	return s, nil
+}
+
 func (d *daemon) hasSubscribers() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -172,6 +193,28 @@ func (s *ptySession) stageInput(command string) (int, error) {
 	s.trackDraft([]byte(command))
 	s.mu.Unlock()
 	return viewers, nil
+}
+
+// readScreen gives a terminal the screen model a seat has from its start, built from the
+// scrollback on the first read, so a shell nobody reads never pays for one (COI-4098).
+func (s *ptySession) readScreen() {
+	s.size.mu.Lock()
+	rows, cols := s.size.rows, s.size.cols
+	s.size.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.scr != nil {
+		return
+	}
+	s.scr = newScreen(clampSize(rows, 24), clampSize(cols, 80))
+	s.scr.write(s.scrollback)
+}
+
+// draftHeld is whether a staged or typed line waits for Enter, by the key count.
+func (s *ptySession) draftHeld() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.draft > 0
 }
 
 // awaitPrompt waits for a shell to print something and then go quiet.

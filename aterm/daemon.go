@@ -1108,6 +1108,15 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "stage":
 		return d.stage(cl, message)
 	case "status":
+		if shell, err := d.readableTerminal(message); err != nil || shell != nil {
+			if err != nil {
+				return err
+			}
+			shell.readScreen()
+			status := shell.statusAs(message.Lines, redactScreen)
+			status.Drafted = status.Drafted || shell.draftHeld()
+			return cl.c.write(frame{Type: "status", ID: message.ID, Session: shell.name, Status: &status})
+		}
 		name, host, addressed := strings.Cut(message.Target, "@")
 		if addressed {
 			if name == "" || host == "" {
