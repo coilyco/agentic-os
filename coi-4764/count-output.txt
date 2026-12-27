@@ -1,0 +1,17 @@
+ev: {'enter': 1, 'error': 2, 'exit': 1, 'mesh_tick': 593, 'mirror_stop': 1, 'notify': 5, 'other': 3516, 'roster': 2, 'run_start': 1, 'run_stop': 1, 'subscribed': 2}
+role: {'enter/eng-platform': 1, 'exit/-': 1, 'notify/eng-platform': 4, 'notify/frontend-eng': 1}
+hour 11Z: {'other': 990}
+hour 12Z: {'notify': 4, 'other': 850}
+hour 13Z: {'other': 562}
+hour 14Z: {'enter': 1, 'other': 390}
+hour 15Z: {'exit': 1, 'notify': 1, 'other': 543}
+hour 16Z: {'other': 181}
+mesh_tick max remote_held: 0 n: 593
+errors: [('2026-12-27T11:46:59+00:00', 'local'), ('2026-12-27T11:46:59+00:00', 'mesh')]
+2026-12-27T12:28:36+00:00 notify eng-platform Seat timer overdue
+2026-12-27T12:30:00+00:00 notify eng-platform Seat timer overdue
+2026-12-27T12:35:41+00:00 notify frontend-eng Seat timer overdue
+2026-12-27T12:45:00+00:00 notify eng-platform Seat timer overdue
+2026-12-27T14:45:30+00:00 enter eng-platform prompt
+2026-12-27T15:10:31+00:00 notify eng-platform Seat timer overdue
+2026-12-27T15:45:50+00:00 exit None True

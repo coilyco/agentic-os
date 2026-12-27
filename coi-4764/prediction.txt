@@ -10,3 +10,10 @@ stash and restore rewrote the file. cmp shows the on-disk file is an exact prefi
 was lost. events-snapshot-1325Z.jsonl duplicates 1225Z and is superseded by the *-live.jsonl snapshot. From
 13:26Z, unit coi4764-fd-mirror copies /proc/3712701/fd/3 to events-live.jsonl every 5 s, so up to 5 s at the
 end of the run can be missed.
+
+Final 2026-12-27T16:27:26Z: events-final.jsonl is events-live.jsonl (4124 lines, ending at the mirror_stop
+line 16:20:02Z) plus the run_stop line 16:20:50Z, which run.sh appended to the stale events.jsonl path. The mirror
+copies every 5 s, so frames between its last copy and the watcher's exit at about 16:20:00Z can be missing. The
+daemon restart gap was 11:46:59Z to 11:47:09Z (2 error rows, resubscribed). The unit ended "failed" (exit 1)
+because run.sh's last commit found nothing to commit, with no effect on data. Counts: count.py, output in
+count-output.txt.
