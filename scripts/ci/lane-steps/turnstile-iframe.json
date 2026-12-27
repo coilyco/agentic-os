@@ -7,6 +7,15 @@
   "steps": [
     {
       "op": "tap-text",
+      "text": "Home",
+      "within": "button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "tap-text",
       "text": "Opens",
       "within": ".overview button.open, nav button"
     },
