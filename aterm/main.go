@@ -241,6 +241,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			},
 			newCardCommand(),
 			newBundlesCommand(deps),
+			newFocusCommand(deps),
 			newPaneCommand(deps),
 			newDaemonCommand(),
 			newVAPIDCommand(),

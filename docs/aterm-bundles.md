@@ -37,3 +37,5 @@ just aterm-bundles --dry-run         # what would land, rendered
 **A bundle is named for the role alone**, the roster's display name: `Platform Engineer`. The person moves to Get Info, and the executable stays a plain `aterm-<role>`.
 
 **Roles come from the live roster**, the read the launcher and its completion use, so no second list goes stale. A bundle is recognized by a marker inside it rather than its name, so a renamed scheme reports what the last run wrote instead of orphaning it. What this run no longer writes is reported, and removed only under `--prune` after every write lands, an app it did not write is never overwritten, and every target is checked first, so a refusal cannot half-regenerate the set. Bundles are per-role on the launch profiles' seat, each Finder-tagged `acompose` so one Spotlight word finds them. `--tag` renames it. kitty outlives its last window by macOS convention, which left the bundle registered and the next click reopening nothing, so `treehouse` quits it with the window.
+
+**`treehouse focus <role>` brings a running bundle forward and refuses one that is not running.**
