@@ -2794,6 +2794,65 @@
    "echo": -1,
    "nextRow": -1
   },
+  "aterm/testdata/claude-screens/q-preview-narrow.txt": {
+   "choice": {
+    "header": "Send in blip",
+    "question": "How should Send behave while a blip is in flight?",
+    "options": [
+     {
+      "label": "Hold, then send (Recommended)",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Keep refusing, quieter Disable Send",
+      "description": "",
+      "freeText": false,
+      "number": 2,
+      "preview": "[ Send\ning… ]\n  ←\nbutton\n label\n while\n in\nflight\n    …\n    ✓\nSent\n\n ←\nlabel\nonce\nthe\nblip\nlands\n    [\nSend ]\n\n ←\nidle,\nenable\nd\nagain"
+     }
+    ],
+    "cursor": 1,
+    "cancellable": false,
+    "multi": false,
+    "notes": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A\u001b[B",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
   "aterm/testdata/claude-screens/q-preview.txt": {
    "choice": {
     "header": "Send in blip",
