@@ -52,7 +52,7 @@ spelling, such as SSM parameters, pass with no allowlist. Liveness is
 job is not built yet. `check-composed-consumers` is a second network CLI, run by
 CI on pull requests: it fails a deleted composed source another repo's `roles.kdl` still selects. Page-shape validation is deferred until the format has
 more than one instance: its only draft is
-coilysiren/inbox#417.
+`coilysiren/inbox#417`.
 
 ## Manual opt-ins
 
@@ -60,17 +60,17 @@ coilysiren/inbox#417.
   lower drama for the current shell style.
 - `unresolved-placeholder-guard` - manual stage only. Use it once the repo has
   enough allowlists for examples and quoted snippets.
-- `issue-reference-guard` - manual stage only. It skips fenced code, inline
-  code, quoted command examples, and test fixtures, and it leaves external
-  upstream issue links alone. Use it once the repo has a staged rollout plan
-  and local allowlists for historical references.
+- `issue-reference-guard` - manual stage in the shipped definition, and agentic-os
+  runs it at pre-commit (COI-934). It skips fenced code, inline code, quoted
+  command examples, and test fixtures, and it leaves external upstream issue
+  links alone. Use it once the repo has local allowlists for historical references.
 
 Opting one in means adding it at `stages: [manual]` and supplying repo-local
 config under `[tool.agentic-os.<hook>]` in `pyproject.toml`: `enabled = true`
 plus optional `excludes` and `allow_globs` path lists. Both guards scan the files
 pre-commit passes, so `--all-files` covers every tracked path (COI-2460). The issue
-guard is for durable prose breadcrumbs like `See #337 for the draft`. Manual-only
-hooks stay out of the fleet coverage audit until they roll out as active checks.
+guard is for durable prose breadcrumbs like `See #337 for the draft`, and `COI-<n>`, `teable:`
+and hex colour tokens never match. Manual-only hooks stay out of the fleet coverage audit until they roll out as active checks.
 
 ## Encoded leak guard
 

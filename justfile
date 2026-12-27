@@ -422,7 +422,7 @@ pre-commit-documentation-layout *ARGS:
 
 # Run only the issue-reference-guard hook across all files. Check issue-reference cleanup at author time instead of waiting for the full commit gate.
 pre-commit-issue-reference-guard *ARGS:
-    @pre-commit run issue-reference-guard --all-files --hook-stage manual "$@"
+    @pre-commit run issue-reference-guard --all-files "$@"
 
 # Run only the ruff-check hook across all files. Check-only (no --fix).
 pre-commit-ruff *ARGS:
