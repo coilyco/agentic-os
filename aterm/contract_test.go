@@ -243,6 +243,8 @@ func TestLiveDefaultSeatBelongsToItsRole(t *testing.T) {
 	if err != nil {
 		t.Skipf("no aos on PATH, so the launch profiles cannot be resolved: %v", err)
 	}
+	// A seat's own role makes aos refuse every other role's launch (COI-1123).
+	t.Setenv("AGENT_GIT_ATTRIBUTION_ROLE", "")
 	asked, refused := 0, 0
 	firstRefusal := ""
 	for _, role := range roster.Items {
