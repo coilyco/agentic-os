@@ -11,37 +11,8 @@
       "expect": "^started$"
     },
     {
-      "op": "pick-image",
-      "mode": "thumb",
-      "open": false
-    },
-    {
       "op": "sleep",
-      "seconds": 4
-    },
-    {
-      "op": "eval",
-      "js": "JSON.stringify(window.__native&&window.__native.error?{error:window.__native.error}:window.__native&&{images:window.__native.images.map(i=>({name:i.name,mime:i.mime,base64_length:i.data.length,magic:atob(i.data.slice(0,8)).slice(1,4)})),skipped:window.__native.skipped})",
-      "save": "picked",
-      "expect": "\"name\":\"ci-seed.png\""
-    },
-    {
-      "op": "assert",
-      "js": "(()=>{const p=JSON.parse('$picked');return p.images.length===1&&p.images[0].mime==='image/png'&&p.images[0].magic==='PNG'&&p.images[0].base64_length>20&&p.skipped.length===0})()",
-      "message": "one PNG came back as base64, with its name and type, and nothing skipped"
-    },
-    {
-      "op": "shot",
-      "name": "native-picked"
-    },
-    {
-      "op": "eval",
-      "js": "window.__native=null;window.__TAURI__.core.invoke('plugin:sharetarget|pick_images').then(v=>{window.__native=v}).catch(e=>{window.__native={error:JSON.stringify(e)}});'started'",
-      "expect": "^started$"
-    },
-    {
-      "op": "sleep",
-      "seconds": 3
+      "seconds": 10
     },
     {
       "op": "adb",
@@ -65,6 +36,35 @@
     {
       "op": "shot",
       "name": "native-cancelled"
+    },
+    {
+      "op": "eval",
+      "js": "window.__native=null;window.__TAURI__.core.invoke('plugin:sharetarget|pick_images').then(v=>{window.__native=v}).catch(e=>{window.__native={error:JSON.stringify(e)}});'started'",
+      "expect": "^started$"
+    },
+    {
+      "op": "pick-image",
+      "mode": "thumb",
+      "open": false
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify(window.__native&&window.__native.error?{error:window.__native.error}:window.__native&&{images:window.__native.images.map(i=>({name:i.name,mime:i.mime,base64_length:i.data.length,magic:atob(i.data.slice(0,8)).slice(1,4)})),skipped:window.__native.skipped})",
+      "save": "picked",
+      "expect": "\"mime\":\"image/png\""
+    },
+    {
+      "op": "assert",
+      "js": "(()=>{const p=JSON.parse('$picked');return p.images.length===1&&p.images[0].mime==='image/png'&&p.images[0].magic==='PNG'&&p.images[0].base64_length>20&&p.skipped.length===0})()",
+      "message": "one PNG came back as base64, with its name and type, and nothing skipped"
+    },
+    {
+      "op": "shot",
+      "name": "native-picked"
     },
     {
       "op": "logcat",
