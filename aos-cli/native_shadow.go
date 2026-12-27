@@ -208,7 +208,7 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	runtime.RequestedID = requestedID
 	runtime.Progress.Begin(harness, command)
 	// Before any session state exists, and after `--probe` returned, so a
-	// metadata read never waits. teable:coilyco-bridge/infrastructure#7054
+	// metadata read never waits.
 	if err := gateNativeUpdate(ctx, runtime, defaultNativeUpdateGate()); err != nil {
 		return err
 	}
@@ -2425,7 +2425,7 @@ var nativeProjectedLoadPoints = map[string]bool{
 }
 
 // nativeSessionRecords are agent-compose records about this home's own
-// projection. A shared one lets one seat refuse or prune another's. #8259
+// projection. A shared one lets one seat refuse or prune another's.
 var nativeSessionRecords = map[string]bool{
 	".agent-compose/projection.json":   true,
 	".agent-compose/skill-mounts.json": true,

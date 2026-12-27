@@ -11,7 +11,7 @@ import (
 )
 
 // An unscoped seat loads the whole user-level MCP set, so the spec path refuses
-// without an inventory, as agent-compose's own launch does (#8260).
+// without an inventory, as agent-compose's own launch does.
 func TestNativeSpecMCPArgsRefusesWithoutAnInventory(t *testing.T) {
 	stubRoleCatalog(t)
 	t.Setenv(openCodeConfigEnv, "")
