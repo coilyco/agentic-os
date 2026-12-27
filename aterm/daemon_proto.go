@@ -378,6 +378,8 @@ type frame struct {
 	Result     json.RawMessage `json:"result,omitempty"`
 	ToolResult json.RawMessage `json:"tool_result,omitempty"`
 	Cancelled  string          `json:"cancelled,omitempty"`
+	// HeldViews, on an attach, asks the holder to replay the views it kept (COI-2565).
+	HeldViews bool `json:"held_views,omitempty"`
 
 	// Mesh asks a list for the linked hosts' seats too, answered in Remote. See mesh.go.
 	Mesh   bool       `json:"mesh,omitempty"`
