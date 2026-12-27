@@ -76,3 +76,16 @@ overnight at the same pace."
   its interval starts at the window start. An interval still open closes at the window end. Report
   per-record In Review minutes, plus: number of records, number with 0, and the median and p90 (nearest-rank)
   among records with more than 0. A record whose pull errors is counted as errored, with no dwell.
+
+Amendment 3a, 2026-12-27T11:46:51Z, written before any pull. The pull path for C2.
+* The first mcporter probe at 11:42:13Z was refused: "Tool 'QueryIssueActivity' is not accessible on
+  server 'linear' (blocked by configuration)" (mcporter-probe-1142Z.json). calm-griffin ruled (a) at 11:46Z,
+  and sysadmin-senior swift-turtle is adding read-only QueryIssueActivity to the mcporter linear allowlist.
+* Once that is live, C2 runs as written: linear_dwell.py pull, at least 120 s between calls, raw stdout and
+  stderr saved for each page. Before the full pull, one probe call checks the output shape. If the parser
+  needs a change to read that shape, the change is committed before dwell is computed, and it touches parsing
+  only.
+* If swift-turtle reports the change refused, the fallback is (b). The seat makes the same calls through
+  its harness MCP tool at the same pace, and a committed script takes the raw tool_result text from the
+  seat's own transcript by tool_use id. A model never re-types data. The extraction was checked on the
+  11:20Z call. If the fallback is used, that gets recorded here.
