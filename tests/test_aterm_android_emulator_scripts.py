@@ -123,7 +123,7 @@ def test_open_facts_name_an_open_that_never_reached_the_daemon(tmp_path: Path, s
 
 
 def test_the_stub_seat_is_told_which_socket_its_daemon_listens_on(tmp_path: Path) -> None:
-    """The spawn frame carries ATERM_DAEMON_SOCKET, or the seat's `aterm open` misses this daemon (COI-3559)."""
+    """The spawn frame carries ATERM_DAEMON_SOCKET, or the seat's `treehouse open` misses this daemon (COI-3559)."""
     seat = _load("aterm_android_seat")
     sent: list[dict] = []
 
