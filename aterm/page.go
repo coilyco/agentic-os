@@ -199,6 +199,8 @@ func newPageCommand() *cli.Command {
 					return err
 				},
 			},
+			pageKeepVerb("pin", "keep a published page past the host's retention", "page_pin"),
+			pageKeepVerb("unpin", "let a pinned page expire again, a fresh retention window from now", "page_unpin"),
 			{
 				Name:      "remove",
 				Usage:     "remove a published page, or one this host or a linked one hosts",
@@ -214,6 +216,26 @@ func newPageCommand() *cli.Command {
 					return err
 				},
 			},
+		},
+	}
+}
+
+// pageKeepVerb is `treehouse page pin` or `unpin`, one request for one published page.
+func pageKeepVerb(name, usage, request string) *cli.Command {
+	return &cli.Command{
+		Name:      name,
+		Usage:     usage,
+		ArgsUsage: "<page id>",
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			if cmd.Args().Len() != 1 {
+				return withExit(exitUsage, fmt.Errorf("treehouse page %s needs one page id", name))
+			}
+			reply, err := pageCall(frame{Type: request, PageID: cmd.Args().First()})
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintln(cmd.Root().Writer, pageListLine(*reply.Page))
+			return err
 		},
 	}
 }

@@ -71,8 +71,8 @@ type launchPlan struct {
 	Session []string `json:"session"`
 }
 
-// composeChild mirrors the acompose shell function so the window runs the same
-// runtime the bare command does. See agentic-os/shell/common.sh.
+// composeChild is the launch command the window runs, and the one definition of
+// how a native agent starts.
 func composeChild(request launchRequest, agentCompose, aos string, shadowed bool) []string {
 	launch := []string{agentCompose, "launch", request.Role, request.Seat}
 	launch = append(launch, request.Extra...)
@@ -105,7 +105,7 @@ func mintShadowID(ctx context.Context, deps commandDeps, aos string) string {
 	return instance
 }
 
-// nativeShadowAvailable probes the same way the acompose shell function does. An
+// nativeShadowAvailable probes whether aos has the shadow verb. An
 // AOS without the shadow verb still launches, just without a leased workspace.
 func nativeShadowAvailable(ctx context.Context, deps commandDeps, aos string) bool {
 	command := []string{aos, "_native-shadow", "--probe"}

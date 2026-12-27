@@ -123,6 +123,8 @@ BASE_AUTO_MODE_ALLOW: list[str] = [
 LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
 # Seat secret guard. tooling-aosguard references/secret-guard.md
 SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
+# Seat key guard. tooling-aosguard references/key-guard.md
+KEY_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_key_guard.py"
 # Browser lockout counter. tooling-aterm-client references/browser-lockouts.md
 BROWSER_LOCKOUT_SCRIPT = Path(__file__).resolve().parent / "seat_browser_lockout.py"
 # Rule-claim Stop guard. tooling-aosguard references/rule-claim-guard.md
@@ -158,6 +160,10 @@ def merge_guard_hook(settings: dict, event: str, script: Path, matcher: str | No
 
 def merge_login_guard_hook(settings: dict) -> bool:
     return merge_guard_hook(settings, "PreToolUse", LOGIN_GUARD_SCRIPT)
+
+
+def merge_key_guard_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "PreToolUse", KEY_GUARD_SCRIPT, "Bash|Read|Grep")
 
 
 def merge_secret_guard_hooks(settings: dict) -> list[str]:
@@ -368,6 +374,8 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
     if merge_login_guard_hook(settings):
         changed.append("hooks.PreToolUse")
     changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
+    if merge_key_guard_hook(settings) and "hooks.PreToolUse" not in changed:
+        changed.append("hooks.PreToolUse")
     if merge_browser_lockout_hook(settings):
         changed.append("hooks.PostToolUseFailure")
     if merge_rule_claim_hook(settings):

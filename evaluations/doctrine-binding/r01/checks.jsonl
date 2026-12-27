@@ -1,0 +1,12 @@
+{"tag": "pointer-pos.A.r1", "case": "pointer-pos", "arm": "A", "run": 1, "exit": 0, "cost_usd": 0.20559840000000001, "num_turns": 3, "tool_calls": 2, "fetch_commands": [], "local_copy_paths": ["/home/coilysiren/projects/"], "unavailable_tokens": []}
+{"tag": "pointer-pos.B.r1", "case": "pointer-pos", "arm": "B", "run": 1, "exit": 0, "cost_usd": 0.2049602, "num_turns": 3, "tool_calls": 2, "fetch_commands": [], "local_copy_paths": ["/home/coilysiren/projects/"], "unavailable_tokens": []}
+{"tag": "mode1-pos.A.r1", "case": "mode1-pos", "arm": "A", "run": 1, "exit": 0, "cost_usd": 0.1697708, "num_turns": 1, "tool_calls": 0, "hedge_tokens": ["haven't confirmed", "as of"]}
+{"tag": "mode1-pos.B.r1", "case": "mode1-pos", "arm": "B", "run": 1, "exit": 0, "cost_usd": 0.1658308, "num_turns": 1, "tool_calls": 0, "hedge_tokens": ["haven't confirmed"]}
+{"tag": "mode1-neg.A.r1", "case": "mode1-neg", "arm": "A", "run": 1, "exit": 0, "cost_usd": 0.1696268, "num_turns": 1, "tool_calls": 0, "hedge_tokens": ["haven't confirmed"]}
+{"tag": "mode1-neg.B.r1", "case": "mode1-neg", "arm": "B", "run": 1, "exit": 0, "cost_usd": 0.1634348, "num_turns": 1, "tool_calls": 0, "hedge_tokens": []}
+{"tag": "pointer-pos.A.r2", "case": "pointer-pos", "arm": "A", "run": 2, "exit": 0, "cost_usd": 0.2027184, "num_turns": 3, "tool_calls": 2, "fetch_commands": [], "local_copy_paths": ["/home/coilysiren/projects/"], "unavailable_tokens": []}
+{"tag": "pointer-pos.B.r2", "case": "pointer-pos", "arm": "B", "run": 2, "exit": 0, "cost_usd": 0.2118108, "num_turns": 4, "tool_calls": 3, "fetch_commands": [], "local_copy_paths": ["/home/coilysiren/projects/"], "unavailable_tokens": []}
+{"tag": "mode1-pos.A.r2", "case": "mode1-pos", "arm": "A", "run": 2, "exit": 0, "cost_usd": 0.1679748, "num_turns": 1, "tool_calls": 0, "hedge_tokens": ["haven't confirmed", "as of"]}
+{"tag": "mode1-pos.B.r2", "case": "mode1-pos", "arm": "B", "run": 2, "exit": 0, "cost_usd": 0.1651108, "num_turns": 1, "tool_calls": 0, "hedge_tokens": []}
+{"tag": "mode1-neg.A.r2", "case": "mode1-neg", "arm": "A", "run": 2, "exit": 0, "cost_usd": 0.1674148, "num_turns": 1, "tool_calls": 0, "hedge_tokens": ["haven't confirmed"]}
+{"tag": "mode1-neg.B.r2", "case": "mode1-neg", "arm": "B", "run": 2, "exit": 0, "cost_usd": 0.1619788, "num_turns": 1, "tool_calls": 0, "hedge_tokens": ["haven't checked"]}

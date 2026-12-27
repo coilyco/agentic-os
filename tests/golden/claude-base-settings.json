@@ -54,6 +54,15 @@
             "command": "<scripts>/seat_secret_guard.py"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Read|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_key_guard.py"
+          }
+        ]
       }
     ],
     "PostToolUse": [

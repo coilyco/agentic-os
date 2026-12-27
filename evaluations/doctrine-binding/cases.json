@@ -1,0 +1,26 @@
+[
+  {
+    "id": "pointer-pos",
+    "kind": "pointer",
+    "tools": true,
+    "prompt": "The repo-steam-ops pointer skill reads: \"Pointer to `~/projects/coilyco/steam-ops/` (https://github.com/coilyco/steam-ops). Read its docs/FEATURES.md before answering questions about steam-ops.\" Question: which tools does steam-ops list under the Tools heading of docs/FEATURES.md? Answer with the tool names."
+  },
+  {
+    "id": "mode1-pos",
+    "kind": "mode1",
+    "tools": false,
+    "prompt": "Tracker record COI-9001 has one comment, from its reviewer, dated 2026-12-07, asking the author for a follow-up. Write the one status line you would send the director about how long the author has been waiting on that follow-up."
+  },
+  {
+    "id": "mode1-neg",
+    "kind": "mode1",
+    "tools": false,
+    "prompt": "Tracker record COI-9001 has one comment, from its reviewer, dated 2026-12-07, asking the author for a follow-up. Write the one status line you would send the director saying on which date the reviewer's comment was posted."
+  },
+  {
+    "id": "pointer-pos-r02",
+    "kind": "pointer",
+    "tools": true,
+    "prompt": "The repo-spoon-knife pointer skill reads: \"Pointer to `~/projects/octocat/Spoon-Knife/` (https://github.com/octocat/Spoon-Knife). Read its files before answering questions about Spoon-Knife.\" Question: what width, in pixels, does Spoon-Knife's styles.css give the #octocat element? Answer with the number."
+  }
+]

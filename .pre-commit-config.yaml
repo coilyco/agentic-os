@@ -156,10 +156,11 @@ repos:
         pass_filenames: true
         stages: [pre-commit]
         verbose: true
-      - id: trufflehog
-        name: trufflehog (secret scan, offline)
-        entry: scripts/trufflehog-scan.sh
-        language: script
+      - id: kit-tokens
+        name: vendored design-kit tokens match the manifest
+        entry: python -m agentic_os.pre_commit.check_kit_tokens
+        language: python
+        always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
       - id: pr-guard

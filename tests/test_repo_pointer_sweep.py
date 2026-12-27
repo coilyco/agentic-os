@@ -1,5 +1,6 @@
 import pytest
 
+from agentic_os import hook_registry
 from agentic_os import repo_pointer_sweep as sweep
 from agentic_os.generators.generate_repo_pointer_skill import build_description, render_skill
 
@@ -72,3 +73,63 @@ def test_a_projected_copy_of_another_repo_is_not_swept(tmp_path):
     (copy / "SKILL.md").write_text(render_skill("other", "Other. Triggers - other"))
     found = [name for _, _, name in sweep.self_pointers(repo)]
     assert found == ["host"]
+
+
+def _remote(files):
+    def read(org, name, path):
+        answer = files.get((name, path))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    return read
+
+
+def _registry(monkeypatch, *names):
+    repos = [hook_registry.RegistryRepo("coilyco", n) for n in names]
+    monkeypatch.setattr(hook_registry, "registry_repos", lambda *a, **k: repos)
+
+
+def _pointer(name, description):
+    return (name, f".agents/skills/repo-{name}/SKILL.md"), render_skill(
+        name, build_description(description, name, [])
+    )
+
+
+def test_github_source_reads_each_pointer_without_a_checkout(monkeypatch, capsys):
+    _registry(monkeypatch, "tool", "bare")
+    key, text = _pointer("tool", "A tool")
+    fetch = _fetcher({"tool": {"description": "A tool"}, "bare": {"description": "x"}})
+    assert sweep.main(["--source", "github"], fetch, _remote({key: text})) == 0
+    assert "1 pointers, 1 in sync" in capsys.readouterr().out
+
+
+def test_github_source_exits_1_on_a_stale_pointer(monkeypatch):
+    _registry(monkeypatch, "tool")
+    key, text = _pointer("tool", "Old words")
+    fetch = _fetcher({"tool": {"description": "New words"}})
+    assert sweep.main(["--source", "github"], fetch, _remote({key: text})) == 1
+
+
+@pytest.mark.parametrize("failure", ["fetch", "read"])
+def test_github_source_exits_2_when_a_fetch_fails(monkeypatch, failure):
+    _registry(monkeypatch, "tool")
+    key, text = _pointer("tool", "A tool")
+    boom = sweep.FetchError("gh exited 1")
+    fetch = _fetcher({"tool": boom if failure == "fetch" else {"description": "A tool"}})
+    read = _remote({key: boom if failure == "read" else text})
+    assert sweep.main(["--source", "github"], fetch, read) == 2
+
+
+def test_github_source_exits_2_when_the_registry_is_unreadable(monkeypatch):
+    def boom(*a, **k):
+        raise hook_registry.RegistryError("gh down")
+
+    monkeypatch.setattr(hook_registry, "registry_repos", boom)
+    assert sweep.main(["--source", "github"], _fetcher({}), _remote({})) == 2
+
+
+def test_github_source_refuses_write(monkeypatch):
+    _registry(monkeypatch, "tool")
+    with pytest.raises(SystemExit):
+        sweep.main(["--source", "github", "--write"], _fetcher({}), _remote({}))

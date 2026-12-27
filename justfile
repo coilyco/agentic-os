@@ -82,6 +82,10 @@ aos-release-package *ARGS:
 aos-role-question *ARGS:
     @sh scripts/aos-role-question.sh "$@"
 
+# Replay fixed prompts against the composed prod-director doctrine through LiteLLM and write raw output plus deterministic check matches, never a grade (COI-434, COI-437, COI-438). Usage: `just director-replay --doctrine-repo PATH --out DIR`.
+director-replay *ARGS:
+    @uv run python -m agentic_os.director_replay "$@"
+
 # Launch the selected agent in one standalone AOS container with composed context and the aosguard skill, then print the agent version.
 aos-standalone-composition-smoke *ARGS:
     @./aos-cli/aos --agent codex --role eng-platform --image agentic-os:aos-local --auth=false -- --version "$@"

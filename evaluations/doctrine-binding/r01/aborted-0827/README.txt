@@ -1,0 +1,1 @@
+Aborted attempt 2026-12-27T08:27:32Z to 08:27:35Z: all 12 sessions exited 1 with no model call (cost null) because --out was relative and each session ran in a temp cwd, so --append-system-prompt-file did not resolve. Fixed in run.py by resolving --out. No cost was incurred.
