@@ -105,6 +105,11 @@ class Lane(J.Journey):
             time.sleep(0.5)
         raise Fail(f"the seat was never typed /{spec['pattern']}/. typed so far: {typed[-300:]!r}")
 
+    def op_seat_busy(self, spec: dict) -> str:
+        """Make the stub seat print a line a second for `seconds`, so it reads as working."""
+        Path(f"{self.args.seat_log}.busy").write_text(str(int(spec.get("seconds", 30))))
+        return "busy"
+
     def op_menu_input(self, spec: dict) -> str:
         """What the menu seat has been typed. `empty` or `contains` / `lacks` assert on it."""
         typed = (self.out / "menu-input.bin").read_bytes().decode(errors="replace")
