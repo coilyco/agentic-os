@@ -60,3 +60,27 @@ def test_the_debug_check_needs_the_recognizer_present(tmp_path: Path) -> None:
 def test_the_listen_plugins_recognizer_query_is_not_a_debug_recognizer(tmp_path: Path) -> None:
     query = "E: action (name=android.speech.RecognitionService)"
     assert _check(tmp_path, _apk(tmp_path, {"classes.dex": b"x"}), "absent", query).returncode == 0
+
+
+def _aab(tmp_path: Path, files: dict[str, bytes]) -> Path:
+    aab = tmp_path / "app.aab"
+    with zipfile.ZipFile(aab, "w") as zf:
+        zf.writestr("base/manifest/AndroidManifest.xml", files.pop("manifest", b"manifest"))
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return aab
+
+
+def test_a_clean_bundle_passes_the_release_check(tmp_path: Path) -> None:
+    aab = _aab(tmp_path, {"base/dex/classes.dex": b"Ldev/coilyco/treehouse/MainActivity;"})
+    assert _check(tmp_path, aab, "absent").returncode == 0
+
+
+def test_a_recognizer_in_a_bundle_fails_the_release_check(tmp_path: Path) -> None:
+    for files in (
+        {"base/dex/classes.dex": DEX_CLASS},
+        {"base/dex/classes.dex": b"x", "base/lib/arm64-v8a/libvosk.so": b"x"},
+        {"base/dex/classes.dex": b"x", "manifest": b"<service name=VoskRecognitionService/>"},
+    ):
+        done = _check(tmp_path, _aab(tmp_path, dict(files)), "absent")
+        assert done.returncode != 0 and "release build must not" in done.stderr
