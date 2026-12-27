@@ -169,6 +169,7 @@ func (d *daemon) restoreDismissed(id string) {
 	}
 	if moved {
 		d.broadcast(frame{Type: "page_dismissals", Dismissals: &set})
+		d.kickDismissals()
 	}
 }
 
@@ -199,6 +200,7 @@ func (d *daemon) dismissalFrame(cl *client, message frame) error {
 	// A client merges on every attach, so only a change is news to the others.
 	if moved {
 		d.broadcast(frame{Type: "page_dismissals", Dismissals: &set})
+		d.kickDismissals()
 	}
 	return cl.c.write(frame{Type: "page_dismissals", ID: message.ID, Dismissals: &set})
 }

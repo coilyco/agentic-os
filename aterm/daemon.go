@@ -78,7 +78,10 @@ type daemon struct {
 	events     eventReader
 	acks       ackTable
 	dismissals dismissalStore
-	notes      noteStore
+	// dismissKick and dismissSyncDown serve daemon_dismissals_sync.go.
+	dismissKick     chan struct{}
+	dismissSyncDown bool
+	notes           noteStore
 	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
 	replica *replicas
 	// widgetSet copies this host's widgets to its peers and theirs to it.
@@ -565,6 +568,10 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.loadWidgetsReplica()
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
+		}
+		if d.pages != nil {
+			d.dismissKick = make(chan struct{}, 1)
+			go d.watchDismissals(contextDone, dismissalsSyncEvery)
 		}
 		d.loadNotes(logf)
 		if err := d.drafts.load(filepath.Join(filepath.Dir(d.ledgerDir), draftsFile)); err != nil {
