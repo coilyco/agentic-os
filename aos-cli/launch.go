@@ -283,6 +283,9 @@ func buildLaunchPlan(opts launchOptions) (launchPlan, error) {
 		"--uid", fmt.Sprintf("%d", opts.UID),
 		"--gid", fmt.Sprintf("%d", opts.GID),
 	)
+	if !launchCarriesPushAuth(opts) {
+		args = append(args, "--no-push-auth")
+	}
 	if opts.MCPInventory != "" {
 		args = append(args, "--mcp-inventory", containerMCPInventory)
 	}
