@@ -71,3 +71,43 @@ func TestADismissalMadeWhileTheLinkWasDownReachesTheOtherHostOnReconnect(t *test
 		return len(got) == 1 && got[0].ID == ids[1]
 	})
 }
+
+func TestAWidgetDrawsFromAPeerWhileItsHostDaemonIsStoppedAndIsRemovedThere(t *testing.T) {
+	mac, pod := linkedPair(t)
+	seat := fakeSeat(pod.d, "scientist-evie", "scientist")
+	// A fake seat has no process, so the daemon's cleanup would signal the test's own group.
+	t.Cleanup(func() { endSeat(pod.d, seat) })
+	id, err := pod.d.saveWidget(seat, "", []byte(pushWidget))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pod.d.setWidgetData(seat, id, []byte(`{"open":"7"}`)); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the Mac holds the pod's widget with its data", func() bool {
+		views := mac.d.widgetViews(nil)
+		return len(views) == 1 && string(views[0].Data) == `{"open":"7"}`
+	})
+
+	pod.d.mesh.closeAll()
+	c := mac.client(t).c
+	if _, err := c.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
+		t.Fatal(err)
+	}
+	views := *nextFrame(t, c, "widgets").Widgets
+	if len(views) != 1 || views[0].ID != id || views[0].Host != "pod" || !views[0].SeatEnded || string(views[0].Data) != `{"open":"7"}` {
+		t.Fatalf("a client on the Mac is handed %+v, want the pod's widget with its data, ended", views)
+	}
+	if own := mac.d.ownWidgetViews(nil); len(own) != 0 {
+		t.Fatalf("the Mac must not take the copy for its own widget: %+v", own)
+	}
+
+	if _, err := mac.client(t).c.request(frame{Type: "widget_remove", WidgetID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if left := mac.d.widgetViews(nil); len(left) != 0 {
+		t.Fatalf("the Mac still draws %+v after the removal", left)
+	}
+	mac.sweep(t)
+	eventually(t, "the pod drops the widget its peer removed", func() bool { return len(pod.d.ownWidgetViews(nil)) == 0 })
+}

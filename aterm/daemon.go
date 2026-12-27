@@ -71,6 +71,8 @@ type daemon struct {
 	notes      noteStore
 	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
 	replica *replicas
+	// widgetSet copies this host's widgets to its peers and theirs to it.
+	widgetSet replicaSet
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
@@ -262,6 +264,9 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	d.notes.init()
 	d.notes.set.remote = func([]replicaEntry) { d.notesReplicated() }
 	d.registerReplica(&d.notes.set)
+	d.widgetSet.name, d.widgetSet.tombstones = "widgets", maxWidgetTombstones
+	d.widgetSet.remote = d.widgetsReplicated
+	d.registerReplica(&d.widgetSet)
 	return d
 }
 
@@ -482,6 +487,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.widgets.load(filepath.Join(filepath.Dir(d.ledgerDir), widgetsFile)); err != nil {
 			logf("widgets start empty: %v", err)
 		}
+		d.loadWidgetsReplica()
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
 		}
