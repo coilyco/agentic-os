@@ -12,7 +12,7 @@
 
 **`treehouse clear` types the harness's clear command, unstamped.** Only the operator's client and the `prod-director` role may, never on the caller's own session, a prompt, or a seat with no known command (claude only). It refuses Kai's draft always, and without `--force` a busy session or queued messages.
 
-**A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. A spawn `label` is opaque. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
+**A terminal is a login shell, not a seat.** `spawn` with `kind: "terminal"` and optional `cwd` runs `$SHELL -l` under a holder, named `terminal-<hex>`, with no token, and refuses every seat field, `argv` and `env`. It is absent from `sessions`, seat counts and every `send`, `status` and `clear` target. `attach`, `input`, `resize` and `close` take its name, an exiting shell ends it, a restart adopts it.
 
 **Closing a window leaves its session, and `treehouse close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `redirect` or `drop` clears it.
 
@@ -26,7 +26,7 @@
 
 **No forged stamps**: a line opening `[from ` gets a leading `\`.
 
-**Targets resolve in tiers**: session name, role slug, identity, harness. The first matching tier wins, several refuse, named, none exits 3. `--launch` on a role slug opens it and holds the message up to three minutes. `--new` opens another. A dying seat says why.
+**Targets resolve in tiers**: session name, role slug, identity, harness. The first matching tier wins, several refuse, named, none exits 3. `--launch` on a role slug opens it, holding the message 3 minutes. `--new` opens another. A dying seat says why, typed to a sender whose send gave up.
 
 **Keys never wait** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` (typing, card, unsent draft), `delivered` or `failed`.
 

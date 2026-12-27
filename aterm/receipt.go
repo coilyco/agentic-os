@@ -31,13 +31,18 @@ func (p *pendingSend) sendReceipt() {
 		return
 	}
 	p.receiptSent = true
-	snapshot, sender, remote := p.msg, p.sender, p.remote
+	snapshot, sender, remote, opens := p.msg, p.sender, p.remote, p.opens
 	p.mu.Unlock()
 	if remote != nil {
 		go p.d.tellRemote(remote, eventReceipt, snapshot)
 		return
 	}
 	deliverReceipt(sender, snapshot)
+	// The send call stops listening at launchOutcomeWait, and a seat that dies after
+	// that left its sender holding "queued" with the failure only in an inbox (COI-2274).
+	if opens && snapshot.State == "failed" && time.Since(snapshot.Accepted) > launchOutcomeWait {
+		tellSender(sender, receiptText(snapshot))
+	}
 }
 
 // deliverReceipt files a daemon-stamped receipt in the sender's inbox, for read_messages.
