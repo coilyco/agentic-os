@@ -35,15 +35,15 @@ func TestSweepListsOpenRecordsWhoseOwnerSeatIsGone(t *testing.T) {
 	if strings.Join(ids, " ") != want {
 		t.Fatalf("orphans = %v, want %s", ids, want)
 	}
-	report := describeOrphans(got)
-	if !strings.Contains(report, "4 open records whose owner seat is gone") || !strings.Contains(report, "(ended 2026-12-20)") {
+	report := describeOrphans(got, []string{"ser8", "kai-server"})
+	if !strings.Contains(report, "4 open records with an owner seat not live (3 gone, 1 unverified), hosts checked: ser8, kai-server") || !strings.Contains(report, "(gone, ended 2026-12-20)") {
 		t.Fatalf("report:\n%s", report)
 	}
-	if !strings.Contains(report, "dev-advocate-calm-panda (not in this host's ledger)") {
+	if !strings.Contains(report, "dev-advocate-calm-panda (unverified, not in this host's ledger and live on none of those hosts)") {
 		t.Fatalf("a seat from another host reads as not in this ledger:\n%s", report)
 	}
-	if describeOrphans(nil) != "no open record has an owner seat that is gone" {
-		t.Fatalf("an empty sweep says %q", describeOrphans(nil))
+	if empty := describeOrphans(nil, nil); empty != "no open record has an owner seat that is gone or unverified" {
+		t.Fatalf("an empty sweep says %q", empty)
 	}
 }
 
