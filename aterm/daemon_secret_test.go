@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +19,18 @@ type secretRig struct {
 	stored map[string]string
 	fail   error
 	logs   []string
+}
+
+func (r *secretRig) snapshot() (map[string]string, []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return maps.Clone(r.stored), slices.Clone(r.logs)
+}
+
+func (r *secretRig) setFail(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fail = err
 }
 
 func newSecretRig(t *testing.T) *secretRig {
@@ -85,10 +99,11 @@ func TestASecretTypedInTheFormIsStoredAndNeverReachesTheSeat(t *testing.T) {
 	if asked.State != "stored" || strings.Contains(asked.Text, "hunter2") {
 		t.Fatalf("the seat hears it was stored and never the value: %+v", asked)
 	}
-	if r.stored["/seats/eco/api-key"] != "hunter2-value" {
-		t.Fatalf("stored = %v", r.stored)
+	stored, logs := r.snapshot()
+	if stored["/seats/eco/api-key"] != "hunter2-value" {
+		t.Fatalf("stored = %v", stored)
 	}
-	for _, line := range r.logs {
+	for _, line := range logs {
 		if strings.Contains(line, "hunter2") {
 			t.Fatalf("the value reached a log line: %q", line)
 		}
@@ -136,14 +151,14 @@ func TestASecretAnswerFromInsideASessionIsRefusedAndAFailedWriteKeepsTheAsk(t *t
 	}
 	r.d.processes = func() ([]processEntry, error) { return nil, nil }
 	person := r.outside(t)
-	r.fail = errors.New("AccessDeniedException")
+	r.setFail(errors.New("AccessDeniedException"))
 	if _, err := person.request(frame{Type: "secret_answer", AskID: id, Secret: "x"}); err == nil {
 		t.Fatal("a failed write must come back as an error")
 	}
 	if len(r.d.secrets.list()) != 1 {
 		t.Fatal("a failed write keeps the ask showing for another try")
 	}
-	r.fail = nil
+	r.setFail(nil)
 	if _, err := person.request(frame{Type: "secret_answer", AskID: id, Secret: "line\nbreak"}); err == nil {
 		t.Fatal("a secret with a line break is refused")
 	}
