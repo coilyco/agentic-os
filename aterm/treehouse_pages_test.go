@@ -117,7 +117,7 @@ func pagesRig(t *testing.T) (*artifactRig, *fakePages) {
 		t.Fatal(err)
 	}
 	link := &brokerLink{key: key, cert: a.daemonCert(jwkThumbprint(&key.PublicKey), time.Hour), post: accountsPoster(a.server.URL)}
-	client, err := newPagesClient(pages.server.URL, link)
+	client, err := newPagesClient(pages.server.URL, link, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestPagesNeedAConfiguredHostAndALiveSeat(t *testing.T) {
 	if _, err := c.request(frame{Type: "page_list", Token: "not-a-token"}); err == nil {
 		t.Fatal("a request with no live seat's token was answered")
 	}
-	if _, err := newPagesClient("http://pages.example", nil); err == nil {
+	if _, err := newPagesClient("http://pages.example", nil, ""); err == nil {
 		t.Fatal("a plain-http pages host was accepted")
 	}
 }

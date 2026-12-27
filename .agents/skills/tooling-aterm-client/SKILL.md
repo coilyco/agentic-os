@@ -93,6 +93,7 @@ than editing it by hand.
 * [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
 * [resume.md](references/resume.md) - the unlock that survives a phone lock, and its window.
 * [replica.md](references/replica.md) - state every linked daemon copies, so notes outlive their host.
+* [pages-failover.md](references/pages-failover.md) - publish goes to the pages host's next replica when the first is down.
 * [passkey-replica.md](references/passkey-replica.md) - one enrollment for every daemon: a primary publishes it, replicas follow.
 * [operator-logins.md](references/operator-logins.md) - AWS and gcloud renewal from a phone.
 * [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: its three settings and how a channel unlocks with an accounts token.
