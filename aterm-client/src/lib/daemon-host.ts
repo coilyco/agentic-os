@@ -21,6 +21,7 @@ import { fileRefusal, IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { CANCELLED, type Source } from "./attach";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
+import { decodeListing, decodeMoved, decodePosted, decodeRead, LINEAR_REASONS, LINEAR_RECORDS_FEATURE, LINEAR_WRITE_FEATURE, LinearRefused, refusalWords, type LinearChannel } from "./linear";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
 import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, ReplyReceipt, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
@@ -232,6 +233,8 @@ interface Frame {
   type: string;
   /** The reply to `link_preview` (COI-4809), decoded before use. */
   preview?: unknown;
+  /** Every `linear_*` reply nests under this, as `link_preview` does under `preview`. */
+  linear?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
   /** The reply to `seat_hints` (COI-3457). */
@@ -1125,6 +1128,22 @@ export class DaemonHost implements HostConnection {
 
   get previews(): PreviewChannel | undefined {
     return this.features.has("link-preview") ? this.previewChannel : undefined;
+  }
+
+  /** Requests for Linear records, whose refusal reasons are this feature's own. */
+  private linearIds = new Set<string>();
+
+  /** Only a welcome listing `linear-records` has one. `linear-write` adds the writes. */
+  get linear(): LinearChannel | undefined {
+    if (!this.features.has(LINEAR_RECORDS_FEATURE)) return undefined;
+    const ask = async (frame: Record<string, unknown>): Promise<unknown> => (await this.exchange(frame, this.linearIds)).linear;
+    return {
+      write: this.features.has(LINEAR_WRITE_FEATURE),
+      list: async () => decodeListing(await ask({ type: "linear_list", list: "waiting" })),
+      record: async (key) => decodeRead(await ask({ type: "linear_record", key })),
+      comment: async (key, body) => decodePosted(await ask({ type: "linear_comment", key, body })),
+      status: async (key, to) => decodeMoved(await ask({ type: "linear_status", key, to })),
+    };
   }
 
   private linksFrom(frame: Frame): LinkChannel | undefined {
@@ -2036,6 +2055,10 @@ export class DaemonHost implements HostConnection {
       case "logins":
       case "approvals":
       case "link_resolve":
+      case "linear_list":
+      case "linear_record":
+      case "linear_comment":
+      case "linear_status":
       case "discord_channels":
       case "seat_hints":
       case "link_preview":
@@ -2076,6 +2099,7 @@ export class DaemonHost implements HostConnection {
         if (call && frame.id) {
           this.calls.delete(frame.id);
           this.transcriptIds.delete(frame.id);
+          this.linearIds.delete(frame.id);
           this.seatFileIds.delete(frame.id);
           this.imageReadIds.delete(frame.id);
           this.feedbackIds.delete(frame.id);
@@ -2314,6 +2338,7 @@ export class DaemonHost implements HostConnection {
           if (frame.id && this.pageStoreIds.delete(frame.id)) call.reject(new PageStoreRefused(typeof frame.reason === "string" ? frame.reason : "refused", pageStoreWords(frame), frame.retry_after));
           else if (frame.id && this.feedbackIds.delete(frame.id)) call.reject(new FeedbackRefused(feedbackRefusal(frame.reason) ?? frame.error ?? "The host refused the feedback.", typeof frame.reason === "string" ? frame.reason : undefined));
           else if (frame.id && this.transcriptIds.delete(frame.id) && typeof frame.reason === "string" && Object.hasOwn(REFUSALS, frame.reason)) call.reject(new TranscriptRefused(frame.reason));
+          else if (frame.id && this.linearIds.delete(frame.id) && typeof frame.reason === "string" && LINEAR_REASONS.has(frame.reason)) call.reject(new LinearRefused(frame.reason, refusalWords(frame.reason)));
           else if (frame.id && this.seatFileIds.delete(frame.id) && isSeatFileRefusal(frame.reason)) call.reject(new SeatFileRefused(frame.reason));
           else if (frame.id && this.imageReadIds.delete(frame.id)) call.reject(new ImageReadRefused(typeof frame.reason === "string" ? frame.reason : ""));
           else if (frame.reason === "media_unknown") call.reject(new Error(mediaRefusal(frame.reason)));

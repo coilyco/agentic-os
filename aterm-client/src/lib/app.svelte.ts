@@ -65,6 +65,7 @@ import { loadLastOpen, storeLastOpen, type LastOpen } from "./last-open";
 import { beginLaunch, newSeatFor, type PendingLaunch } from "./launch-follow";
 import { loadKnownRoles, placementFailure, planPlacement, storeKnownRoles, type Passed } from "./placement";
 import { markDropped, markLost, noteReceipt } from "./pending-sends.svelte";
+import { closeRecord, linear as linearScreen } from "./linear.svelte";
 import { resend } from "./send-outbox";
 import { cacheKey } from "./transcript-cache";
 
@@ -187,6 +188,8 @@ export const app = $state({
   // Settings replaces the main panel until a seat, host or role is picked (COI-3521).
   settingsOpen: false,
   configurationOpen: false,
+  /** The Linear screen (COI-5984), which replaces the main panel as Settings does. */
+  linearOpen: false,
   // The logo-only screen, reached from the overview's logo (COI-3518).
   logoHome: false,
   // The latest coordinator ping. Attention turns it into a chime and a notice.
@@ -319,7 +322,8 @@ export function overviewShown(): boolean {
     !app.selectedSession &&
     !app.selectedRole &&
     !app.settingsOpen &&
-    !app.configurationOpen
+    !app.configurationOpen &&
+    !app.linearOpen
   );
 }
 
@@ -328,6 +332,7 @@ export function overviewShown(): boolean {
 export function openSettings(): void {
   app.settingsOpen = true;
   app.configurationOpen = false;
+  app.linearOpen = false;
   app.logoHome = false;
 }
 
@@ -338,8 +343,26 @@ export function openConfiguration(): void {
   app.logoHome = false;
 }
 
+/** Puts the Linear records in the main panel. Picking a seat or host closes it. */
+export function openLinear(): void {
+  app.linearOpen = true;
+  app.settingsOpen = false;
+  app.configurationOpen = false;
+  app.logoHome = false;
+}
+
+export function closeLinear(): void {
+  app.linearOpen = false;
+}
+
+function linearUp(): void {
+  if (linearScreen.open) closeRecord();
+  else closeLinear();
+}
+
 export function closeConfiguration(): void {
   app.configurationOpen = false;
+  app.linearOpen = false;
 }
 
 export function showLogo(): void {
@@ -358,6 +381,7 @@ export function closeSettings(): void {
 export function showSignIn(): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
+  app.linearOpen = false;
   app.selectedHostId = null;
   app.selectedSession = null;
   app.selectedRole = null;
@@ -399,6 +423,7 @@ export function showHost(): void {
   restoring = null;
   app.settingsOpen = false;
   app.configurationOpen = false;
+  app.linearOpen = false;
   app.logoHome = false;
   launching = null;
   if (app.attachedHostId) storeLastOpen({ host: app.attachedHostId });
@@ -504,6 +529,8 @@ export function viewUp(): (() => void) | null {
   if (app.logoHome) return hideLogo;
   if (app.settingsOpen) return closeSettings;
   if (app.configurationOpen) return closeConfiguration;
+  // A record is one level under the list, so Back reaches the list first.
+  if (app.linearOpen) return linearUp;
   if (app.selectedSession || app.selectedRole) return backToSeats;
   return app.attachedHostId && app.selectedHostId !== app.attachedHostId ? showHost : null;
 }
@@ -773,6 +800,7 @@ export function selectHost(host: Host): void {
   if (!restoringNow) restoring = null;
   if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
+  app.linearOpen = false;
   app.logoHome = false;
   launching = null;
   storeLastOpen({ host: host.id });
@@ -1273,6 +1301,7 @@ export function selectSession(id: string): void {
   if (!restoringNow) restoring = null;
   if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
+  app.linearOpen = false;
   app.logoHome = false;
   app.closing = null;
   launching = null;
@@ -1497,6 +1526,7 @@ export function selectRole(slug: string): void {
   restoring = null;
   app.settingsOpen = false;
   app.configurationOpen = false;
+  app.linearOpen = false;
   app.logoHome = false;
   launching = null;
   app.selectedRole = slug;
