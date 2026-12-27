@@ -217,9 +217,11 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 		}
 		entry.StoreRev = store.Rev
 	}
-	if err := d.artifactRoomLocked(entry, s); err != nil {
+	given, err := d.artifactRoomLocked(entry, s)
+	if err != nil {
 		return err
 	}
+	displaced := d.displaceLocked(entry, given)
 	if d.apps.artifacts == nil {
 		d.apps.artifacts = map[string]*artifactEntry{}
 	}
@@ -231,7 +233,7 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
-	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers), URL: d.hostedAddress(id)})
+	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers), URL: d.hostedAddress(id), Text: displaced})
 }
 
 // hostedAddress is the account route that renders a page and takes answers, empty without

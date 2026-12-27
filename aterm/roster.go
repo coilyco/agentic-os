@@ -62,13 +62,14 @@ type rosterIdentity struct {
 	Pronouns string `json:"pronouns"`
 }
 
+// rosterRole joins a roles.json entry (slug, name, color) to the catalogue's seats,
+// identity, purpose and pin flag, which no aos-owned source holds. docs/aterm.md.
 type rosterRole struct {
 	Slug          string         `json:"slug"`
 	DisplayName   string         `json:"display_name"`
 	Purpose       string         `json:"purpose"`
 	Identity      rosterIdentity `json:"identity"`
 	Seats         []rosterSeat   `json:"seats"`
-	Personalities []string       `json:"personalities"`
 	FavoriteColor string         `json:"favorite_color"`
 	// An archived role arrives fully populated, native seats included, so this
 	// flag is all that separates it from a live one.
@@ -150,6 +151,10 @@ func listRoster(document rosterDocument) listedRoster {
 }
 
 func loadRoster(ctx context.Context, deps commandDeps, agentCompose string) (rosterDocument, error) {
+	registry, err := deps.roleRegistry()
+	if err != nil {
+		return rosterDocument{}, fmt.Errorf("load the role list: %w", err)
+	}
 	command := []string{agentCompose, "catalog", "roles", "--json"}
 	raw, err := whileWaiting2(deps.notice, command, func() ([]byte, error) {
 		return deps.output(ctx, command[0], command[1:]...)
@@ -157,10 +162,12 @@ func loadRoster(ctx context.Context, deps commandDeps, agentCompose string) (ros
 	if err != nil {
 		return rosterDocument{}, fmt.Errorf("load the Agent Compose roster: %w", err)
 	}
-	return parseRoster(raw)
+	return parseRoster(raw, registry)
 }
 
-func parseRoster(raw []byte) (rosterDocument, error) {
+// parseRoster keeps the registry's roles, which takes a retired one out of every surface.
+// A registry role the catalogue lacks or archived stays listed with no seats.
+func parseRoster(raw []byte, registry []registryRole) (rosterDocument, error) {
 	var document rosterDocument
 	if err := json.Unmarshal(raw, &document); err != nil {
 		return rosterDocument{}, fmt.Errorf("decode the Agent Compose roster: %w", err)
@@ -179,18 +186,22 @@ func parseRoster(raw []byte) (rosterDocument, error) {
 			return rosterDocument{}, fmt.Errorf("the Agent Compose roster has unsafe role %q", item.Slug)
 		}
 	}
-	// Dropping archived roles at this seam is what takes a retired seat out of
-	// the picker, completion, a named launch, and bundles at once. docs/aterm.md.
-	live := make([]rosterRole, 0, len(document.Items))
+	if len(registry) == 0 {
+		return rosterDocument{}, fmt.Errorf("the role list is empty")
+	}
+	catalogued := make(map[string]rosterRole, len(document.Items))
 	for _, item := range document.Items {
 		if !item.Archived {
-			live = append(live, item)
+			catalogued[item.Slug] = item
 		}
 	}
-	if len(live) == 0 {
-		return rosterDocument{}, fmt.Errorf("every role in the Agent Compose roster is archived")
+	joined := make([]rosterRole, 0, len(registry))
+	for _, entry := range registry {
+		role := catalogued[entry.Slug]
+		role.Slug, role.DisplayName, role.FavoriteColor = entry.Slug, entry.DisplayName, entry.Color
+		joined = append(joined, role)
 	}
-	document.Items = live
+	document.Items = joined
 	return document, nil
 }
 

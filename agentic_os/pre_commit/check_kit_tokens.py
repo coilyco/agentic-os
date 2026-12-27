@@ -4,7 +4,7 @@
 Opt in per repo. Without the config section the hook does nothing.
 
     [tool.agentic-os.kit-tokens]
-    manifest = "https://.../kit.json"
+    manifest = "https://.../kit.json"  # or a repo-relative path to a committed copy
     pin = "<manifest hash>"  # in config, so re-copying the CSS keeps it
     files = ["path/to/vendored.css"]
 """
@@ -39,21 +39,27 @@ class Unverified(Exception):
     """The manifest could not be read, which is never the same as in sync."""
 
 
-def fetch_manifest(url: str) -> tuple[str, dict[str, str]]:
-    """Return (hash, tokens) from the published manifest."""
-    if not url.startswith(("https://", "http://")):
-        raise Unverified(f"manifest must be an http(s) URL, got {url!r}")
-    request = urllib.request.Request(url, headers={"User-Agent": "agentic-os"})
+def fetch_manifest(source: str, root: Path = REPO_ROOT) -> tuple[str, dict[str, str]]:
+    """Return (hash, tokens) from the published manifest, or a committed copy of it.
+
+    A kit whose source repo is private publishes nothing a public CI can fetch, so
+    the repo may commit the manifest the kit generated at a named commit.
+    """
+    local = not source.startswith(("https://", "http://"))
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
-            data = json.load(response)
+        if local:
+            data = json.loads((root / source).read_text(encoding="utf-8"))
+        else:
+            request = urllib.request.Request(source, headers={"User-Agent": "agentic-os"})
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+                data = json.load(response)
     except (OSError, ValueError) as error:
-        raise Unverified(f"could not read {url}: {error}") from error
+        raise Unverified(f"could not read {source}: {error}") from error
     if not isinstance(data, dict):
-        raise Unverified(f"{url} is not a manifest object")
+        raise Unverified(f"{source} is not a manifest object")
     digest, tokens = data.get("hash"), data.get("tokens")
     if not isinstance(digest, str) or not isinstance(tokens, dict) or not tokens:
-        raise Unverified(f"{url} carries no hash and tokens")
+        raise Unverified(f"{source} carries no hash and tokens")
     return digest, {str(k): str(v) for k, v in tokens.items()}
 
 
@@ -106,7 +112,7 @@ def check(root: Path) -> list[str]:
     if missing:
         return [f"[tool.agentic-os.{HOOK_ID}] is missing: {', '.join(missing)}"]
 
-    digest, tokens = fetch_manifest(url)
+    digest, tokens = fetch_manifest(url, root)
     problems: list[str] = []
     for rel in files:
         try:

@@ -70,6 +70,7 @@ type daemon struct {
 	watches    watchStore
 	watchPoll  sync.Mutex
 	events     eventReader
+	acks       ackTable
 	dismissals dismissalStore
 	notes      noteStore
 	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
@@ -831,7 +832,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -1619,6 +1620,18 @@ func (d *daemon) send(c *conn, message frame) error {
 	if message.Interrupt && (message.New || message.Launch || strings.Contains(message.Target, "@")) {
 		return withExit(exitUsage, errors.New("--interrupt stops a live seat on this host, so it takes no --new, --launch or name@host"))
 	}
+	if name, ref := splitRef(message.Target); ref != "" {
+		if live := d.session(name); live != nil {
+			if sessionRef(live.name, live.started) != ref {
+				return withExit(exitUsage, fmt.Errorf("%s@%s is not a session. `treehouse agents` shows its ref", name, ref))
+			}
+			message.Target = name
+			return d.sendLocal(c, message, sender)
+		}
+	}
+	if !message.New && !message.Launch && !strings.Contains(message.Target, "@") {
+		message.Target = d.coordinatorTarget(message.Target, sender)
+	}
 	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
 		if name == "" || host == "" {
 			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
@@ -1692,6 +1705,10 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 		}
 		d.noteSeenOne(sender, targets[0])
 		targets[0].enqueue(pending)
+		d.clearAcks(targets[0], "", sender.role, sender.identity)
+		if within := ackWithin(message.Ack); within > 0 {
+			d.trackAck(sender, pending.msg.ID, targets[0].name, "", targets[0].role, targets[0].identity, within, pending.stateLine)
+		}
 	case message.Launch && safeRoleSlug(message.Target):
 		pending.target = message.Target
 		pending.setState("launching", "no live session, one was asked to open")
@@ -1758,8 +1775,8 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if shell := d.terminal(message.Target); shell != nil {
 		return d.closeTerminal(cl, message, shell)
 	}
-	target, ref := splitRef(message.Target)
-	s, err := d.oneNamed(target, onHost != "" || ref != "")
+	target, ref, qualified := d.localTarget(message.Target)
+	s, err := d.oneNamed(target, onHost != "" || qualified)
 	if err != nil {
 		return err
 	}
@@ -1824,8 +1841,8 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 			return err
 		}
 	}
-	target, ref := splitRef(message.Target)
-	s, err := d.oneNamed(target, ref != "")
+	target, ref, qualified := d.localTarget(message.Target)
+	s, err := d.oneNamed(target, qualified)
 	if err != nil {
 		return err
 	}

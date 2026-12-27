@@ -49,6 +49,8 @@ func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps 
 	// keeps these answers about the code rather than about this machine.
 	t.Setenv("HOME", t.TempDir())
 	return commandDeps{
+		// The role list is the fixture catalogue's live roles, so no test restates roles.json.
+		roles: func() ([]registryRole, error) { return registryFromCatalogue(t, fixture(t, "roster.json")), nil },
 		lookPath: func(name string) (string, error) {
 			if strings.HasPrefix(name, "/missing") {
 				return "", fmt.Errorf("not found")

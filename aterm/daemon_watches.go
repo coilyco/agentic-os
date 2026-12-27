@@ -43,8 +43,8 @@ var (
 	shaRef = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
-// seatWatch is one registered event. Its seat fields mean what a seatTimer's do.
-type seatWatch struct {
+// eventWatch is one registered event. Its seat fields mean what a seatTimer's do.
+type eventWatch struct {
 	ID           string    `json:"id"`
 	Kind         string    `json:"kind"`
 	Repo         string    `json:"repo"`
@@ -61,13 +61,13 @@ type seatWatch struct {
 }
 
 // owner is the seat this watch follows, in the shape a timer already matches on.
-func (w seatWatch) owner() seatTimer {
+func (w eventWatch) owner() seatTimer {
 	return seatTimer{Role: w.Role, Identity: w.Identity, Seat: w.Seat, Session: w.Session,
 		Started: w.Started, Conversation: w.Conversation}
 }
 
 // subject is what the watch waits on, as a person writes it.
-func (w seatWatch) subject() string {
+func (w eventWatch) subject() string {
 	if w.Kind == kindPRMerged {
 		return w.Repo + "#" + w.Ref
 	}
@@ -88,15 +88,15 @@ type watchView struct {
 }
 
 type watchesRecord struct {
-	Format  string      `json:"format"`
-	Watches []seatWatch `json:"watches"`
+	Format  string       `json:"format"`
+	Watches []eventWatch `json:"watches"`
 }
 
 // watchStore holds the watches and their file. An empty path keeps them in memory.
 type watchStore struct {
 	mu      sync.Mutex
 	path    string
-	watches []seatWatch
+	watches []eventWatch
 	// seen is the last read failure per watch, and when it was logged.
 	seen map[string]watchFailure
 	// etags lets a poll that changed nothing cost no API quota.
@@ -134,7 +134,7 @@ func (ws *watchStore) load(path string) error {
 }
 
 // keep replaces the file whole. Caller holds mu.
-func (ws *watchStore) keep(watches []seatWatch) error {
+func (ws *watchStore) keep(watches []eventWatch) error {
 	if ws.path == "" {
 		return nil
 	}
@@ -152,7 +152,7 @@ func (ws *watchStore) keep(watches []seatWatch) error {
 }
 
 // add holds w in memory only once it is on disk.
-func (ws *watchStore) add(w seatWatch) error {
+func (ws *watchStore) add(w eventWatch) error {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
 	next := append(slices.Clone(ws.watches), w)
@@ -167,7 +167,7 @@ func (ws *watchStore) add(w seatWatch) error {
 func (ws *watchStore) remove(id string) (bool, error) {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
-	next := slices.DeleteFunc(slices.Clone(ws.watches), func(w seatWatch) bool { return w.ID == id })
+	next := slices.DeleteFunc(slices.Clone(ws.watches), func(w eventWatch) bool { return w.ID == id })
 	if len(next) == len(ws.watches) {
 		return false, nil
 	}
@@ -177,11 +177,11 @@ func (ws *watchStore) remove(id string) (bool, error) {
 	return true, ws.keep(next)
 }
 
-func (ws *watchStore) snapshot() []seatWatch {
+func (ws *watchStore) snapshot() []eventWatch {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
 	out := slices.Clone(ws.watches)
-	slices.SortStableFunc(out, func(a, b seatWatch) int { return a.Created.Compare(b.Created) })
+	slices.SortStableFunc(out, func(a, b eventWatch) int { return a.Created.Compare(b.Created) })
 	return out
 }
 
@@ -231,7 +231,7 @@ func (ws *watchStore) setETag(id, tag string) {
 
 // eventReader says whether a watch's event has happened, and what to tell the seat.
 type eventReader interface {
-	check(ctx context.Context, w seatWatch, etag string) (fired bool, text, nextETag string, err error)
+	check(ctx context.Context, w eventWatch, etag string) (fired bool, text, nextETag string, err error)
 }
 
 // githubEvents reads pull requests and workflow runs for the watches that name them.
@@ -277,7 +277,7 @@ func (g *githubEvents) get(ctx context.Context, repo, path, etag string, out any
 	return response.Header.Get("ETag"), false, json.Unmarshal(payload, out)
 }
 
-func (g *githubEvents) check(ctx context.Context, w seatWatch, etag string) (bool, string, string, error) {
+func (g *githubEvents) check(ctx context.Context, w eventWatch, etag string) (bool, string, string, error) {
 	switch w.Kind {
 	case kindPRMerged:
 		return g.prMerged(ctx, w, etag)
@@ -287,7 +287,7 @@ func (g *githubEvents) check(ctx context.Context, w seatWatch, etag string) (boo
 	return false, "", "", fmt.Errorf("no reader for %q events", w.Kind)
 }
 
-func (g *githubEvents) prMerged(ctx context.Context, w seatWatch, etag string) (bool, string, string, error) {
+func (g *githubEvents) prMerged(ctx context.Context, w eventWatch, etag string) (bool, string, string, error) {
 	var pr struct {
 		State    string     `json:"state"`
 		Merged   bool       `json:"merged"`
@@ -312,7 +312,7 @@ func (g *githubEvents) prMerged(ctx context.Context, w seatWatch, etag string) (
 	return false, "", tag, nil
 }
 
-func (g *githubEvents) runsDone(ctx context.Context, w seatWatch, etag string) (bool, string, string, error) {
+func (g *githubEvents) runsDone(ctx context.Context, w eventWatch, etag string) (bool, string, string, error) {
 	var runs struct {
 		Runs []struct {
 			Name       string `json:"name"`
@@ -361,7 +361,7 @@ func (d *daemon) eventSource() eventReader {
 }
 
 // watchMessage is what the seat reads about a fired watch, ahead of its own note.
-func watchMessage(w seatWatch, text string) string {
+func watchMessage(w eventWatch, text string) string {
 	body := fmt.Sprintf("Your watch %s fired, armed %s. %s", w.ID, w.Created.UTC().Format(time.RFC3339), text)
 	if w.Note != "" {
 		body += "\nYour note: " + w.Note
@@ -371,7 +371,7 @@ func watchMessage(w seatWatch, text string) string {
 
 // wake turns a fired watch into a due message on the seat timers' delivery, which
 // keeps it on disk, follows the conversation and types it once.
-func (d *daemon) wake(w seatWatch, text string, now time.Time) error {
+func (d *daemon) wake(w eventWatch, text string, now time.Time) error {
 	t := w.owner()
 	t.ID, t.Event, t.Prompt, t.Due, t.Created = timerIDPrefix+randomID(4), w.ID, watchMessage(w, text), now, now
 	if err := d.timers.add(t); err != nil {
@@ -487,7 +487,7 @@ func (d *daemon) addWatch(cl *client, message frame) error {
 	}
 	now := time.Now().Round(0).UTC()
 	owner := seatRef(s)
-	w := seatWatch{ID: watchIDPrefix + randomID(4), Kind: message.Event, Repo: repo, Ref: ref,
+	w := eventWatch{ID: watchIDPrefix + randomID(4), Kind: message.Event, Repo: repo, Ref: ref,
 		Note: strings.TrimSpace(message.Body), Created: now, Expires: now.Add(watchLife), Role: owner.Role,
 		Identity: owner.Identity, Seat: owner.Seat, Session: owner.Session, Started: owner.Started,
 		Conversation: owner.Conversation}
@@ -499,7 +499,7 @@ func (d *daemon) addWatch(cl *client, message frame) error {
 	return cl.c.write(frame{Type: "watch_added", ID: message.ID, Watches: []watchView{d.watchView(w, s.name)}})
 }
 
-func (d *daemon) watchView(w seatWatch, session string) watchView {
+func (d *daemon) watchView(w eventWatch, session string) watchView {
 	return watchView{ID: w.ID, Kind: w.Kind, Subject: w.subject(), Note: cleanLine(w.Note, maxActivityRunes),
 		Expires: w.Expires, Identity: w.Identity, Session: session, Error: d.watches.lastFailure(w.ID)}
 }
@@ -525,7 +525,7 @@ func (d *daemon) cancelWatch(cl *client, message frame) error {
 		return withExit(exitUsage, errors.New("a process inside a session must present its session token to cancel a watch"))
 	}
 	watches := d.watches.snapshot()
-	index := slices.IndexFunc(watches, func(w seatWatch) bool { return w.ID == message.Target })
+	index := slices.IndexFunc(watches, func(w eventWatch) bool { return w.ID == message.Target })
 	if index < 0 {
 		return withExit(exitUsage, fmt.Errorf("no watch %q is registered. `treehouse watch list` shows them", message.Target))
 	}

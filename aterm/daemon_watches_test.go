@@ -87,7 +87,7 @@ func newTestEvents(t *testing.T, f *fakeEvents) *githubEvents {
 func TestAPullRequestWatchFiresOnMergeAndOnCloseAndSpendsNoQuotaWhileQuiet(t *testing.T) {
 	f := &fakeEvents{}
 	g := newTestEvents(t, f)
-	w := seatWatch{ID: "watch-aa", Kind: kindPRMerged, Repo: "coilyco/agentic-os", Ref: "1267"}
+	w := eventWatch{ID: "watch-aa", Kind: kindPRMerged, Repo: "coilyco/agentic-os", Ref: "1267"}
 	fired, _, tag, err := g.check(context.Background(), w, "")
 	if err != nil || fired || tag == "" {
 		t.Fatalf("an open pull request = fired %v, tag %q, %v", fired, tag, err)
@@ -101,7 +101,7 @@ func TestAPullRequestWatchFiresOnMergeAndOnCloseAndSpendsNoQuotaWhileQuiet(t *te
 		!strings.Contains(text, "deadbeef") {
 		t.Fatalf("a merged pull request = %v, %q, %v", fired, text, err)
 	}
-	closed := seatWatch{ID: "watch-bb", Kind: kindPRMerged, Repo: "coilyco/agentic-os", Ref: "1268"}
+	closed := eventWatch{ID: "watch-bb", Kind: kindPRMerged, Repo: "coilyco/agentic-os", Ref: "1268"}
 	if fired, text, _, err = g.check(context.Background(), closed, ""); err != nil || !fired ||
 		!strings.Contains(text, "closed without merging") {
 		t.Fatalf("a closed pull request = %v, %q, %v", fired, text, err)
@@ -112,7 +112,7 @@ func TestARunsWatchWaitsForEveryRunAndForAtLeastOne(t *testing.T) {
 	f := &fakeEvents{}
 	g := newTestEvents(t, f)
 	sha := strings.Repeat("b2", 20)
-	w := seatWatch{ID: "watch-cc", Kind: kindRunsDone, Repo: "coilyco/agentic-os", Ref: sha}
+	w := eventWatch{ID: "watch-cc", Kind: kindRunsDone, Repo: "coilyco/agentic-os", Ref: sha}
 	for _, c := range []struct {
 		runs  string
 		fired bool
@@ -138,7 +138,7 @@ func TestWatchesSurviveOnDiskAndAnUnreadableFileIsSetAside(t *testing.T) {
 	if err := first.load(path); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if err := first.add(seatWatch{ID: "watch-aa", Kind: kindPRMerged, Repo: "coilyco/agentic-os", Ref: "7", Conversation: "c-1"}); err != nil {
+	if err := first.add(eventWatch{ID: "watch-aa", Kind: kindPRMerged, Repo: "coilyco/agentic-os", Ref: "7", Conversation: "c-1"}); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 	var second watchStore

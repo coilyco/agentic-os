@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -401,6 +402,8 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
 			&cli.BoolFlag{Name: "interrupt", Usage: "stop a busy target's turn with Esc first, so the message is its next prompt. Director only, one live seat on this host"},
+			&cli.StringFlag{Name: "ack", Usage: "tell this session when the target has not written back within this long (5m), so a dispatch is never left unanswered"},
+			&cli.BoolFlag{Name: "dispatch", Usage: "a dispatch of work: --ack 5m when --ack is absent"},
 			&cli.StringFlag{Name: "deadline", Usage: "when the message stops being useful (15m, 16:31Z, or a full time), which alerts like --urgent"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
@@ -424,7 +427,11 @@ func newSendCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
-			state, err := sendMessage(args[0], body, sendOptions{Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
+			ack, err := parseAck(cmd.String("ack"), cmd.Bool("dispatch"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
+			state, err := sendMessage(args[0], body, sendOptions{Ack: ack, Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
 				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat"),
 				Urgent: cmd.Bool("urgent"), Deadline: deadline, Interrupt: cmd.Bool("interrupt")})
 			if err != nil {
@@ -455,6 +462,23 @@ type sendOptions struct {
 	Urgent    bool
 	Deadline  *time.Time
 	Interrupt bool
+	// Ack is how long the target has to write back before the sender is told (COI-5985).
+	Ack time.Duration
+}
+
+// parseAck reads --ack as a duration, 5m for a bare --dispatch, and zero for neither.
+func parseAck(text string, dispatch bool) (time.Duration, error) {
+	if text == "" {
+		if dispatch {
+			return defaultAckWithin, nil
+		}
+		return 0, nil
+	}
+	within, err := time.ParseDuration(text)
+	if err != nil || within <= 0 || within > maxAckWithin {
+		return 0, fmt.Errorf("ack: %q should be a duration from 1s to %s, such as 5m", text, maxAckWithin)
+	}
+	return within, nil
 }
 
 // parseDeadline reads a deadline as a timer reads its due time, nil for none.
@@ -516,13 +540,17 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates urgent sends and would alert nobody. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if opts.Ack > 0 && !slices.Contains(c.features, ackFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --ack and would watch for no answer. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
 	if opts.Interrupt && !slices.Contains(c.features, sendInterruptFeature) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --interrupt and would only queue. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
 		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat,
-		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt})
+		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt, Ack: int(math.Ceil(opts.Ack.Seconds()))})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)
@@ -696,15 +724,23 @@ func newAgentsCommand() *cli.Command {
 				fmt.Fprintf(writer, "%s %-32s %-16s %-8s %s\n", marker, view.Name, view.Identity, view.Seat, agentState(view))
 			}
 			for _, seat := range remote {
-				state := seat.State
-				if seat.SameNode {
-					state = strings.TrimSpace(state + " (this machine)")
-				}
-				fmt.Fprintf(writer, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
+				writeRemoteSeat(writer, seat)
 			}
 			return nil
 		},
 	}
+}
+
+// writeRemoteSeat is one linked host's seat on the agents list, its lane note last.
+func writeRemoteSeat(w io.Writer, seat meshSeat) {
+	state := seat.State
+	if seat.SameNode {
+		state = strings.TrimSpace(state + " (this machine)")
+	}
+	if seat.Activity != "" {
+		state += ", doing " + strconv.Quote(seat.Activity)
+	}
+	fmt.Fprintf(w, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
 }
 
 type agentsDoc struct {

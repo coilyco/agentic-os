@@ -17,11 +17,34 @@ func loadRosterFixture(t *testing.T) rosterDocument {
 	if err != nil {
 		t.Fatalf("read roster fixture: %v", err)
 	}
-	document, err := parseRoster(raw)
+	document, err := parseCatalogueRoster(t, raw)
 	if err != nil {
 		t.Fatalf("parse roster fixture: %v", err)
 	}
 	return document
+}
+
+// parseCatalogueRoster parses a fixture with its own live roles as the role list.
+func parseCatalogueRoster(t *testing.T, raw []byte) (rosterDocument, error) {
+	t.Helper()
+	return parseRoster(raw, registryFromCatalogue(t, raw))
+}
+
+// registryFromCatalogue stands in for roles.json: a fixture's live roles, so no
+// test keeps a role list of its own.
+func registryFromCatalogue(t *testing.T, raw []byte) []registryRole {
+	t.Helper()
+	var document rosterDocument
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatalf("decode the catalogue: %v", err)
+	}
+	registry := []registryRole{}
+	for _, item := range document.Items {
+		if !item.Archived {
+			registry = append(registry, registryRole{Slug: item.Slug, DisplayName: item.DisplayName, Color: "#102030"})
+		}
+	}
+	return registry
 }
 
 func TestParseRosterRejectsDriftedContracts(t *testing.T) {
@@ -33,47 +56,90 @@ func TestParseRosterRejectsDriftedContracts(t *testing.T) {
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := parseRoster([]byte(raw)); err == nil {
+			if _, err := parseRoster([]byte(raw), []registryRole{{Slug: "eng-platform", DisplayName: "Platform Engineer", Color: "#709b62"}}); err == nil {
 				t.Fatal("expected the roster to be rejected")
 			}
 		})
 	}
 }
 
-// Archiving is how a seat retires, and an archived role still ships its native
-// seats, so nothing downstream can tell it apart once the flag is dropped.
-func TestParseRosterDropsArchivedRoles(t *testing.T) {
+// The registry decides which roles are live. A catalogue role it does not name stays
+// out, archived or not, so nothing downstream reaches a retired role.
+func TestParseRosterKeepsOnlyRegistryRolesInRegistryOrder(t *testing.T) {
 	raw := `{"format":"agent-compose.catalog.v1","items":[
 		{"slug":"eng-platform","seats":[{"harness":"claude"}]},
-		{"slug":"analyst","archived":true,"seats":[{"harness":"claude"},{"harness":"codex"}]}
+		{"slug":"analyst","archived":true,"seats":[{"harness":"claude"},{"harness":"codex"}]},
+		{"slug":"scientist","seats":[{"harness":"claude"}]}
 	]}`
-	document, err := parseRoster([]byte(raw))
+	registry := []registryRole{
+		{Slug: "scientist", DisplayName: "Scientist", Color: "#111111"},
+		{Slug: "eng-platform", DisplayName: "Engineer", Color: "#222222"},
+	}
+	document, err := parseRoster([]byte(raw), registry)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if got := document.slugs(); len(got) != 1 || got[0] != "eng-platform" {
-		t.Fatalf("slugs = %v, want only the live role", got)
+	if got := document.slugs(); len(got) != 2 || got[0] != "scientist" || got[1] != "eng-platform" {
+		t.Fatalf("slugs = %v, want the registry's roles in its order", got)
 	}
 	if _, ok := document.role("analyst"); ok {
-		t.Fatal("an archived role must not resolve, or a named launch still reaches it")
+		t.Fatal("a role outside the registry must not resolve, or a named launch still reaches it")
 	}
 	for _, role := range listRoster(document).Roles {
 		if role.Slug == "analyst" {
-			t.Fatal("an archived role must not be listed or completed")
+			t.Fatal("a role outside the registry must not be listed or completed")
 		}
 	}
 }
 
-// A roster where every role retired is not the same failure as an empty one,
-// and an operator reading "empty" would go looking at the wrong end.
-func TestParseRosterSeparatesAllArchivedFromEmpty(t *testing.T) {
-	raw := `{"format":"agent-compose.catalog.v1","items":[{"slug":"analyst","archived":true}]}`
-	_, err := parseRoster([]byte(raw))
-	if err == nil {
-		t.Fatal("expected an all-archived roster to be rejected")
+// Name and color are the registry's even where the catalogue says otherwise.
+func TestParseRosterTakesNameAndColorFromTheRegistry(t *testing.T) {
+	raw := `{"format":"agent-compose.catalog.v1","items":[
+		{"slug":"eng-platform","display_name":"Old Name","favorite_color":"#000000","purpose":"Build.","seats":[{"harness":"claude"}]}
+	]}`
+	registry := []registryRole{{Slug: "eng-platform", DisplayName: "Platform Engineer", Color: "#709b62"}}
+	document, err := parseRoster([]byte(raw), registry)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
 	}
-	if !strings.Contains(err.Error(), "archived") {
-		t.Fatalf("the refusal should name archiving: %v", err)
+	role, _ := document.role("eng-platform")
+	if role.DisplayName != "Platform Engineer" || role.FavoriteColor != "#709b62" {
+		t.Fatalf("name %q color %q, want the registry's", role.DisplayName, role.FavoriteColor)
+	}
+	if role.Purpose != "Build." || len(role.nativeSeats()) != 1 {
+		t.Fatalf("purpose %q and %d seats should still come from the catalogue", role.Purpose, len(role.nativeSeats()))
+	}
+}
+
+// A registry role the catalogue lacks, or has archived, has nothing to start. It stays
+// listed as not launchable so the gap is visible rather than a silent disappearance.
+func TestParseRosterListsAnUncatalogedRegistryRoleWithNoSeats(t *testing.T) {
+	raw := `{"format":"agent-compose.catalog.v1","items":[
+		{"slug":"analyst","archived":true,"seats":[{"harness":"claude"}]}
+	]}`
+	registry := []registryRole{
+		{Slug: "analyst", DisplayName: "Analyst", Color: "#111111"},
+		{Slug: "newcomer", DisplayName: "Newcomer", Color: "#222222"},
+	}
+	document, err := parseRoster([]byte(raw), registry)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	for _, slug := range []string{"analyst", "newcomer"} {
+		role, ok := document.role(slug)
+		if !ok {
+			t.Fatalf("%s should be listed", slug)
+		}
+		if len(role.nativeSeats()) != 0 {
+			t.Fatalf("%s has no live catalogue entry, so no launchable seat", slug)
+		}
+	}
+}
+
+func TestParseRosterRefusesAnEmptyRegistry(t *testing.T) {
+	raw := `{"format":"agent-compose.catalog.v1","items":[{"slug":"eng-platform"}]}`
+	if _, err := parseRoster([]byte(raw), nil); err == nil {
+		t.Fatal("expected an empty role list to be rejected")
 	}
 }
 
@@ -206,6 +272,7 @@ var rosterWaived = map[string]string{
 	"items[].background":         "the window paints from the overlay's background",
 	"items[].derives":            "each catalogue role already arrives complete",
 	"items[].model_tiers[]":      "a launch reads the tier on each seat",
+	"items[].personalities[]":    "the overlay carries the personalities a card and a brand draw",
 	"items[].seats[].legal_name": "no aterm surface shows a seat's legal name",
 	"items[].skill":              "agent-compose installs the role skill at launch",
 	"items[].skill_digest":       "agent-compose installs the role skill at launch",
