@@ -42,8 +42,16 @@
       "timeout": 30
     },
     {
-      "op": "sleep",
-      "seconds": 2
+      "op": "retry",
+      "times": 30,
+      "every": 2,
+      "steps": [
+        {
+          "op": "assert",
+          "js": "!!document.querySelector('#choice-question')",
+          "message": "the card has not drawn yet"
+        }
+      ]
     },
     {
       "op": "assert",
