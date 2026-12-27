@@ -21,9 +21,16 @@ class ListenRulesTest {
         assertEquals(ListenRules.Next.LISTEN_AGAIN, ListenRules.afterError(ListenRules.ERROR_SPEECH_TIMEOUT))
         assertEquals(ListenRules.Next.LISTEN_AGAIN, ListenRules.afterError(ListenRules.ERROR_NO_MATCH))
         assertEquals(ListenRules.Next.LISTEN_AGAIN_SLOWLY, ListenRules.afterError(ListenRules.ERROR_RECOGNIZER_BUSY))
+        assertEquals(ListenRules.Next.LISTEN_AGAIN_SLOWLY, ListenRules.afterError(ListenRules.ERROR_SERVER_DISCONNECTED))
         assertEquals(ListenRules.Next.STOP, ListenRules.afterError(ListenRules.ERROR_INSUFFICIENT_PERMISSIONS))
         assertEquals(ListenRules.Next.STOP, ListenRules.afterError(ListenRules.ERROR_AUDIO))
         assertEquals(ListenRules.Next.STOP, ListenRules.afterError(ListenRules.ERROR_NETWORK))
+    }
+
+    @Test
+    fun slowRetriesGiveUpAfterFiveInARow() {
+        assertEquals(false, ListenRules.giveUp(ListenRules.MAX_SLOW_RETRIES - 1))
+        assertEquals(true, ListenRules.giveUp(ListenRules.MAX_SLOW_RETRIES))
     }
 
     @Test

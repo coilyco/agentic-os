@@ -35,7 +35,7 @@
           "op": "eval",
           "js": "window.__TAURI__.core.invoke('plugin:listen|poll',{after:0}).then(v=>JSON.stringify(v)).catch(e=>'REJECTED '+JSON.stringify(e))",
           "save": "heard",
-          "expect": "\"listening\":true.*this is a"
+          "expect": "\"listening\":true,.*this is a"
         }
       ]
     },

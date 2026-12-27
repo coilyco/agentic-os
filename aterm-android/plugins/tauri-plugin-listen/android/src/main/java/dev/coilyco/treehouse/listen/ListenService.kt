@@ -25,6 +25,8 @@ class ListenService : Service() {
     private var language: String? = null
     private var wake: PowerManager.WakeLock? = null
     private var running = false
+    private var generation = 0
+    private var slowRetries = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,8 +70,9 @@ class ListenService : Service() {
     private fun listenOnce() {
         if (!running) return
         recognizer?.destroy()
+        generation += 1
         val made = SpeechRecognizer.createSpeechRecognizer(this)
-        made.setRecognitionListener(listener())
+        made.setRecognitionListener(listener(generation))
         made.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
@@ -83,17 +86,29 @@ class ListenService : Service() {
         main.postDelayed({ listenOnce() }, delayMs)
     }
 
-    private fun listener() = object : RecognitionListener {
+    // A destroyed recognizer can still call back, so only the latest one counts.
+    private fun listener(mine: Int) = object : RecognitionListener {
         override fun onResults(results: Bundle?) {
+            if (mine != generation) return
+            slowRetries = 0
             ListenRules.finalPhrase(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
                 ?.let { ListenState.log.add(it) }
             again(200)
         }
 
         override fun onError(code: Int) {
+            if (mine != generation) return
             when (ListenRules.afterError(code)) {
                 ListenRules.Next.LISTEN_AGAIN -> again(200)
-                ListenRules.Next.LISTEN_AGAIN_SLOWLY -> again(1500)
+                ListenRules.Next.LISTEN_AGAIN_SLOWLY -> {
+                    slowRetries += 1
+                    if (ListenRules.giveUp(slowRetries)) {
+                        ListenState.end(code)
+                        stopSelf()
+                    } else {
+                        again(1500)
+                    }
+                }
                 ListenRules.Next.STOP -> {
                     ListenState.end(code)
                     stopSelf()

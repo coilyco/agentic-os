@@ -12,6 +12,13 @@ object ListenRules {
     const val ERROR_NO_MATCH = 7
     const val ERROR_RECOGNIZER_BUSY = 8
     const val ERROR_INSUFFICIENT_PERMISSIONS = 9
+    const val ERROR_TOO_MANY_REQUESTS = 10
+    const val ERROR_SERVER_DISCONNECTED = 11
+
+    /** Slow retries in a row, with no phrase between, before listening gives up. */
+    const val MAX_SLOW_RETRIES = 5
+
+    fun giveUp(slowRetries: Int) = slowRetries >= MAX_SLOW_RETRIES
 
     /** The most phrases held for a page that has not polled, oldest dropped first. */
     const val KEEP = 100
@@ -40,7 +47,8 @@ object ListenRules {
     /** Silence and no match end a turn as usual. A busy engine gets a moment. */
     fun afterError(code: Int): Next = when (code) {
         ERROR_SPEECH_TIMEOUT, ERROR_NO_MATCH -> Next.LISTEN_AGAIN
-        ERROR_RECOGNIZER_BUSY, ERROR_CLIENT, ERROR_NETWORK_TIMEOUT, ERROR_SERVER -> Next.LISTEN_AGAIN_SLOWLY
+        ERROR_RECOGNIZER_BUSY, ERROR_CLIENT, ERROR_NETWORK_TIMEOUT, ERROR_SERVER,
+        ERROR_TOO_MANY_REQUESTS, ERROR_SERVER_DISCONNECTED -> Next.LISTEN_AGAIN_SLOWLY
         else -> Next.STOP
     }
 }
