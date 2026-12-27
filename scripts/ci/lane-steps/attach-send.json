@@ -32,7 +32,7 @@
     },
     {
       "op": "seat-typed",
-      "pattern": "what is in this picture\\?[^\\n]*Attached image: /\\S+|Attached image: /\\S+[^\\n]*what is in this picture\\?",
+      "pattern": "/\\S+\\.png what is in this picture\\?",
       "timeout": 30,
       "save": "line"
     },

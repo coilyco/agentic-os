@@ -30,9 +30,8 @@
       "within": "button"
     },
     {
-      "op": "wait",
-      "pattern": "Runs on",
-      "timeout": 20
+      "op": "sleep",
+      "seconds": 3
     },
     {
       "op": "shot",
@@ -40,8 +39,13 @@
     },
     {
       "op": "eval",
-      "js": "JSON.stringify([...document.querySelectorAll('main li, .role, article')].slice(0,12).map(e=>e.innerText.replace(/\\s+/g,' ').slice(0,140)))",
-      "save": "cards"
+      "js": "document.body.innerText.replace(/\\s+/g,' ').slice(0,900)",
+      "save": "page"
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify([...document.querySelectorAll('h1,h2,h3,dt,dd,li')].map(e=>e.innerText.replace(/\\s+/g,' ').slice(0,80)).slice(0,40))",
+      "save": "parts"
     }
   ]
 }

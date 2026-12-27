@@ -81,7 +81,7 @@ class Lane(J.Journey):
         """A second seat, `emulator-ask`, that shows one picture and keeps a question open."""
         picture = self.out / "shown.png"
         J.seed_png(picture, 180)
-        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "cards", self.args.socket, "emulator-ask", str(picture)]
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "cards", self.args.socket, "emulator-ask", str(picture), str(self.out.parent / "aterm")]
         subprocess.run(seat, check=True, timeout=30)
 
     def menu_seat(self, capture: str) -> None:

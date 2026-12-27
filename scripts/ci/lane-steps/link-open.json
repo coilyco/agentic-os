@@ -22,7 +22,7 @@
     },
     {
       "op": "tap-text",
-      "text": "emulator-reply"
+      "text": "Reply, fixture"
     },
     {
       "op": "wait",

@@ -165,7 +165,7 @@ def menu_seat(args: argparse.Namespace) -> int:
 
 def cards_seat(args: argparse.Namespace) -> int:
     """Spawn a seat that shows one picture and then keeps a three-option question open (COI-3865)."""
-    script = f'aterm show "{args.text}" --title "A picture to see" || true; while :; do aterm ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'
+    script = f'"{args.bin}" show "{args.text}" --title "A picture to see" || true; while :; do "{args.bin}" ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'
     send, _ = talk(args.socket)
     env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
     reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "identity": "Cards", "argv": ["/bin/sh", "-c", script], "env": env, "cwd": "/", "rows": 24, "cols": 80})
@@ -212,7 +212,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text"]), ("widget", widget, ["log", "count"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text", "bin"]), ("widget", widget, ["log", "count"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")
