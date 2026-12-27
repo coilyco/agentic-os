@@ -5,7 +5,7 @@
     {
       "op": "fill",
       "selector": "#composer-input",
-      "text": "docs https://example.com/terminal-link and the long one https://example.org/a/very/long/path/that/wraps/across/more/than/one/terminal/row/index.html"
+      "text": "docs https://example.com/terminal-link and the long one https://example.org/a/very/long/path/that/wraps/across/more/than/one/wraps/across.html"
     },
     {
       "op": "tap",
@@ -91,7 +91,7 @@
     },
     {
       "op": "eval",
-      "js": "(()=>{const rows=[...document.querySelectorAll('.xterm-rows > div')];const find=(n)=>{for(const row of rows){const w=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const i=t.data.indexOf(n);if(i>=0){const r=document.createRange();r.setStart(t,i+2);r.setEnd(t,i+Math.min(n.length,6));const b=r.getBoundingClientRect();return b}}}return null};const b=find(\"terminal/row/index\");if(!b)return 'none';const d=window.devicePixelRatio;window.__x=Math.round((b.x+b.width/2)*d);window.__y=Math.round((b.y+b.height/2)*d);return window.__x+' '+window.__y})()",
+      "js": "(()=>{const rows=[...document.querySelectorAll('.xterm-rows > div')];const find=(n)=>{for(const row of rows){const w=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const i=t.data.indexOf(n);if(i>=0){const r=document.createRange();r.setStart(t,i+2);r.setEnd(t,i+Math.min(n.length,6));const b=r.getBoundingClientRect();return b}}}return null};const b=find(\"wraps/across\");if(!b)return 'none';const d=window.devicePixelRatio;window.__x=Math.round((b.x+b.width/2)*d);window.__y=Math.round((b.y+b.height/2)*d);return window.__x+' '+window.__y})()",
       "save": "wrapped",
       "expect": "^\\d+ \\d+$"
     },
