@@ -2140,6 +2140,16 @@ type pendingSend struct {
 	paths []string
 	// note rides on "delivered", set by the one goroutine typing the message.
 	note string
+	// typed is that the text reached the seat's box, so a failure after it may still
+	// have been taken (COI-5022).
+	typed bool
+}
+
+// markTyped records, before a failure is reported, that the text was typed.
+func (p *pendingSend) markTyped() {
+	p.mu.Lock()
+	p.typed = true
+	p.mu.Unlock()
 }
 
 func (p *pendingSend) setState(state, reason string) {
@@ -2173,9 +2183,18 @@ func (p *pendingSend) setState(state, reason string) {
 	if state == "delivered" && p.d != nil {
 		p.d.timerDone(snapshot.ID)
 	}
+	if state == "failed" && p.d != nil && p.wasTyped() {
+		p.d.timerTyped(snapshot.ID, reason)
+	}
 	if changed && state == "delivered" && p.notifyIdle {
 		p.watchIdle()
 	}
+}
+
+func (p *pendingSend) wasTyped() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.typed
 }
 
 // whenLost runs then if the message fails later. One failed now is the caller's to see.
