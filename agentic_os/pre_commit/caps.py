@@ -3,7 +3,7 @@
 One constant, so the wording cannot drift across the four validators that
 enforce a cap. A cap is back-pressure, and an agent that reads one as a
 defect opens a record asking for a raise instead of fitting the change.
-See AGENTS.md, "A cap is the budget, not the obstacle".
+See the tooling-aos-authoring-contracts skill, "A cap is the budget, not the obstacle".
 """
 from __future__ import annotations
 
