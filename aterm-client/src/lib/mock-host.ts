@@ -101,7 +101,9 @@ function mockTranscriptOn(): boolean {
 const STARTED_BY_PEER = "eng-platform-beetle-ox-gd85";
 const PEER_TURN: TranscriptItem[] = [
   { id: "p1", kind: "peer", text: "[from frontend-eng Imp-Dragonfly] Can you rebuild the dev-base image?", from: { role: "frontend-eng", identity: "Imp-Dragonfly" } },
-  { id: "p2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", ok: true }, for: "p1" },
+  { id: "p2", kind: "tool", tool: { name: "Skill", class: "other", summary: "Skill", ok: true }, for: "p1" },
+  { id: "p4", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran grep -rnE 'dev-base|ARG BASE' docker/ .github/workflows/ --include=*.yml", ok: true }, for: "p1" },
+  { id: "p5", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", fullSummary: "Ran cd /tmp/aterm-mock/agentic-os && just dev-base-build", ok: true }, for: "p1" },
   { id: "p3", kind: "reply", text: "Rebuilt and pushed. The new tag is on the registry.", complete: true, for: "p1" },
   // An address you sent, which gets a preview card (COI-4809).
   { id: "u1", kind: "prompt", text: "Match the vines in https://example.com/vines" },
