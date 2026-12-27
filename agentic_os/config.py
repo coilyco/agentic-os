@@ -186,6 +186,16 @@ def is_enabled(hook_id: str, repo_root: Path | None = None) -> bool:
     return bool(value)
 
 
+def skip_notice(hook_id: str, reason: str = "disabled by repo config") -> int:
+    """Print that a hook checked nothing, and return its exit status, 0.
+
+    pre-commit shows stdout only for a failing or `verbose: true` hook, so every
+    hook that can return here sets `verbose: true` where it is declared.
+    """
+    print(f"{hook_id}: SKIPPED, {reason}, nothing was checked")
+    return 0
+
+
 def has_hook_config(hook_id: str, repo_root: Path | None = None) -> bool:
     """Return True if a `[tool.agentic-os.<hook_id>]` section is present.
 

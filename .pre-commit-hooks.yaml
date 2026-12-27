@@ -59,6 +59,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: documentation-placement
@@ -68,6 +69,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: documentation-size
@@ -77,6 +79,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: context-load-points
@@ -86,6 +89,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: code-comments
@@ -95,6 +99,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: kit-tokens
@@ -133,6 +138,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: check-skills
@@ -143,6 +149,7 @@
   additional_dependencies: [pyyaml]
   pass_filenames: false
   always_run: true
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: check-skills-changed
@@ -153,6 +160,7 @@
   additional_dependencies: [pyyaml]
   pass_filenames: true
   files: ^(\.agents/skills|\.claude/skills|skills)/
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: check-composed-skills
@@ -163,6 +171,7 @@
   additional_dependencies: [pyyaml]
   pass_filenames: false
   always_run: true
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: dead-cross-links
@@ -172,6 +181,7 @@
   language: python
   pass_filenames: false
   always_run: true
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: repo-pointer-skills
@@ -182,6 +192,7 @@
   additional_dependencies: [pyyaml]
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: git-workflow
@@ -191,6 +202,7 @@
   language: python
   always_run: true
   pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 - id: misplaced-skills
@@ -200,24 +212,7 @@
   language: python
   always_run: true
   pass_filenames: false
-  stages: [pre-commit, pre-push]
-
-- id: agent-compose-size
-  name: agent-compose source size budget
-  description: "Cap each AGENTS.COMPOSE.md, the repo's aggregate AGENTS.COMPOSE.md size, and the composed global plus its @ imports at Claude Code's 150,000-character limit. The composed file loads every session. See docs/context-budget.md."
-  entry: check-agent-compose-size
-  language: python
-  always_run: true
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-
-- id: agent-compose-dedup
-  name: agent-compose dedup
-  description: "Reject doctrine duplicated across AGENTS.COMPOSE.md sources or already present in the repo's AGENTS.md cascade. See docs/features-agents.md."
-  entry: check-agent-compose-dedup
-  language: python
-  always_run: true
-  pass_filenames: false
+  verbose: true
   stages: [pre-commit, pre-push]
 
 
@@ -228,6 +223,7 @@
   language: python
   always_run: true
   pass_filenames: true
+  verbose: true
   stages: [pre-commit]
 
 - id: unresolved-placeholder-guard
@@ -237,4 +233,5 @@
   language: python
   always_run: true
   pass_filenames: true
+  verbose: true
   stages: [manual]

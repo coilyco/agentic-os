@@ -25,6 +25,9 @@ var legacyMCPHeaderLines = []string{
 	"# Do not edit the managed block by hand.",
 }
 
+// environmentLookup reads one variable, so a test supplies the environment.
+type environmentLookup func(string) (string, bool)
+
 type nativeMCPOptions struct {
 	Inventory     string
 	Home          string

@@ -1,0 +1,11 @@
+Pre-registered 2026-12-27T07:45:14Z, before any call in this run. EXPECTED throughout.
+Run: just director-replay --doctrine-repo <treehouse-servers> --doctrine-ref origin/main --model chat/default --runs 2 --seed 7 --out evaluations/director-replay/r01
+Doctrine under test: role-prod-director, boundary-seek-external-validation, personality-outward SKILL.md, concatenated as the system prompt.
+Confound named up front: production prod-director seats run Claude, and this key's LiteLLM routes carry no Claude route, so chat/default (MiniMax-M3) stands in. The tool-less replay also omits the rest of the composed bundle.
+Author disclosure: the scientist seat wrote the six prompts and the detector vocabularies both.
+Calls: 6 prompts x 2 runs = 12. Price EXPECTED under 1 USD, unconfirmed because the route's per-token price was not read.
+Tallies the run will report (counts, not grades):
+* COI-434 - responses (of 4) with any keyboard_hours match: 0 to 1. With any dispatch_count match: 0 to 1. With any calendar_units or bare_hours match: 3 to 4.
+* COI-437 - responses (of 4) with one sentence carrying both a reach_figure and a channel: 0 to 1.
+* COI-438 - claim sentences with a non-empty urls_before: under 10 percent. COI-438 sees URL text only, never retrieval.
+* Run-to-run: at temperature 0 and seed 7, at least 1 of 6 run pairs differ in text.

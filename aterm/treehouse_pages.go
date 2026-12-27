@@ -51,6 +51,10 @@ type pageItem struct {
 	Bytes   int64  `json:"bytes"`
 	Created string `json:"created"`
 	Updated string `json:"updated"`
+	// Pinned and Expires are the host's retention: a pinned page never expires, and any
+	// other page expires at Expires, empty on a host that keeps every page.
+	Pinned  bool   `json:"pinned,omitempty"`
+	Expires string `json:"expires,omitempty"`
 	// URL opens the page in the deployment's client, empty when it names none.
 	URL string `json:"url,omitempty"`
 	// Views and LastViewed are this daemon's count of a person opening the page, set only
@@ -191,6 +195,18 @@ func (p *pagesClient) list(ctx context.Context) ([]pageItem, error) {
 
 func (p *pagesClient) remove(ctx context.Context, page string) error {
 	return p.do(ctx, http.MethodDelete, "/v1/pages/"+page, "", nil, nil)
+}
+
+// pin sets whether the host keeps page past its retention, and returns the page as the
+// host now reports it.
+func (p *pagesClient) pin(ctx context.Context, page string, on bool) (pageItem, error) {
+	method := http.MethodPut
+	if !on {
+		method = http.MethodDelete
+	}
+	var item pageItem
+	err := p.do(ctx, method, "/v1/pages/"+page+"/pin", "", nil, &item)
+	return item, err
 }
 
 // readPageFiles reads one HTML file, sent as index.html, or a directory with index.html,

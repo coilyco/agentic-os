@@ -85,7 +85,6 @@ def _run_aosguard_aws(
         {
             "AWS_FIXTURE_FAIL": "1" if fail_upstream else "0",
             "AWS_FIXTURE_LOG": str(tmp_path / "aws-argv"),
-            "CLIGUARD_NO_SANDBOX": "1",
             "HOME": str(tmp_path / "home"),
             "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
         }
@@ -381,7 +380,6 @@ def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
     env = {key: value for key, value in os.environ.items() if key != "KUBECONFIG"}
     env.update(
         AOS_NATIVE_CANONICAL_HOME=str(tmp_path),
-        CLIGUARD_NO_SANDBOX="1",
         HOME=str(tmp_path),
         PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
     )
@@ -407,7 +405,6 @@ def _run_cluster_tool(
         (fake_bin / tool).chmod(0o755)
     env = os.environ.copy()
     env.update(
-        CLIGUARD_NO_SANDBOX="1",
         HOME=str(tmp_path),
         KUBECONFIG=os.devnull,
         PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",

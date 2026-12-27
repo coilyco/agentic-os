@@ -16,9 +16,7 @@ Legacy JSON remains a rollout fallback. No embedded roster exists. Exact
 The plan carries a per-role selection beside residency, and an assigned-role
 launch links only its own role's selection. `treehouse gamedev` and `acompose
 gamedev claude` link the game checkouts, a `platform` launch does
-not, and neither pays for worktrees it will never open. AOS grows no second
-opinion about which repository serves which charter: the plan decided, and
-`--role` is how the launch hands AOS that answer.
+not, and neither pays for worktrees it will never open.
 
 Residency stays the full set, and everything except projection reads it: the
 [daily fleet pass](#daily-fleet-pass) fetches and normalizes every
@@ -62,8 +60,7 @@ state stays, so clean siblings may go alone. The grace holds the session root.
 
 ## Daily fleet pass
 
-Once a day at most, startup pulls resident repositories already on disk. A launch between passes fetches
-its own (60 second bound) and fast-forwards a clean `main`. The pass fetches `origin`, then:
+Once a day at most, a launch detaches the pass and execs the agent without waiting (log: `fleet-pass.log`). Every launch fetches its own repositories (60 second bound) and fast-forwards a clean `main`. The pass holds its own lock and takes the startup lock only to read live sessions. A launch writes its lease before `git worktree add`, and the pass re-reads leases per repository. It fetches `origin`, then:
 
 * A clean, inactive checkout on a remotely recoverable non-main branch switches
   to `main`, then deletes that local branch.

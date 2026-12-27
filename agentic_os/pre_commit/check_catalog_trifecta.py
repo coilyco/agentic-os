@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from agentic_os.config import is_enabled
+from agentic_os.config import is_enabled, skip_notice
 
 REPO_ROOT = Path.cwd()
 HOOK_ID = "catalog-trifecta"
@@ -133,8 +133,7 @@ def check_agents_headings(body: str) -> list[str]:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     all_violations: list[str] = []
     for md in MD_FILES:
         all_violations.extend(check_md_file(md))

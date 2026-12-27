@@ -137,9 +137,25 @@ wrap aosguard ops kubectl {
         value-flag --context
         describe "force an ExternalSecret to reconcile: `annotate externalsecret <name> force-sync[/<suffix>]=<value> --namespace <ns>`; --overwrite is always applied; no other kind or key"
     }
+    // exec surface - one write probe, Kai's 2026-09-01 grant (COI-111).
+    // positionals skip `--`, so arg0 is the pod and arg1 on is what it runs.
+    can run exec {
+        argv "exec"
+        when namespace matches "*"
+        when arg1 matches touch ls rm
+        when arg2 matches "/scratch/.aosguard-write-probe"
+        deny-when arg3 matches "*"
+        allow-flag "--"
+        allow-flag --namespace
+        allow-flag --container
+        allow-flag --context
+        value-flag --namespace
+        value-flag --container
+        value-flag --context
+        describe "run the /scratch write probe in a pod: `exec <pod> --namespace <ns> [--container <c>] -- touch|ls|rm /scratch/.aosguard-write-probe`; no other command"
+    }
     // intentionally unexposed - destructive or shell-equivalent
     never run delete
-    never run exec
     never run drain
     never run edit
     never run patch
