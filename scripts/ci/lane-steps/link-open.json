@@ -1,0 +1,239 @@
+{
+  "name": "links open on a tap, and a long-pressed code span copies and pastes the same words (COI-4095)",
+  "start": "seat",
+  "reply": "Read the [docs page](https://example.com/docs) first, and also https://example.org/bare-url for the rest.\n\nThen run `just aterm-client-gate` before you push.",
+  "steps": [
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Reply.'))h.click();return h?h.getAttribute('aria-label'):'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()",
+      "save": "switch"
+    },
+    {
+      "op": "wait",
+      "pattern": "Then run",
+      "timeout": 30
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "shot",
+      "name": "reply"
+    },
+    {
+      "op": "eval",
+      "js": "document.querySelectorAll('.transcript a[href]').length",
+      "save": "links",
+      "expect": "^2$"
+    },
+    {
+      "op": "assert",
+      "js": "[...document.querySelectorAll('.transcript a[href]')].map(a=>a.getAttribute('href')).join()==='https://example.com/docs,https://example.org/bare-url'",
+      "message": "the markdown link and the bare URL both render as links"
+    },
+    {
+      "op": "tap",
+      "selector": ".transcript a[href='https://example.com/docs']"
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-markdown-link"
+    },
+    {
+      "op": "shot",
+      "name": "markdown-link-opened"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "wait",
+      "pattern": "Then run",
+      "timeout": 30
+    },
+    {
+      "op": "tap",
+      "selector": ".transcript a[href='https://example.org/bare-url']"
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-bare-url"
+    },
+    {
+      "op": "shot",
+      "name": "bare-url-opened"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "wait",
+      "pattern": "Then run",
+      "timeout": 30
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=[...document.querySelectorAll('.transcript code')].find(e=>e.textContent.includes('aterm-client-gate'));if(!c)return 'none';c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect(),d=window.devicePixelRatio;window.__x=Math.round((r.x+Math.min(r.width/2,40))*d);window.__y=Math.round((r.y+r.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "pt",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "px"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "py"
+    },
+    {
+      "op": "shot",
+      "name": "before-long-press"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "swipe",
+        "$px",
+        "$py",
+        "$px",
+        "$py",
+        "900"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "ui-dump",
+      "name": "long-press-menu"
+    },
+    {
+      "op": "shot",
+      "name": "long-press"
+    },
+    {
+      "op": "tap-ui",
+      "pattern": "^Copy$",
+      "timeout": 10
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "sleep",
+      "seconds": 0.5
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": ""
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "279"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "eval",
+      "js": "document.querySelector('#composer-input').value",
+      "save": "pasted"
+    },
+    {
+      "op": "assert",
+      "js": "'$pasted'.includes('just aterm-client-gate')",
+      "message": "a long-press copy of the code span pastes the same words into the composer"
+    },
+    {
+      "op": "shot",
+      "name": "pasted"
+    }
+  ]
+}
