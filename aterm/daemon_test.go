@@ -219,9 +219,7 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 	t.Setenv(daemonSocketEnv, socket)
 	ownState(t, dir)
 	// The fakes draw no box to read, so their sends skip the real grace.
-	grace := boxGrace
-	t.Cleanup(func() { boxGrace = grace })
-	boxGrace = 300 * time.Millisecond
+	fastBoxGrace(t)
 	stopped := make(chan struct{})
 	stop := make(chan struct{})
 	go func() {
@@ -273,6 +271,15 @@ type testClient struct {
 	t      *testing.T
 	c      *conn
 	output bytes.Buffer
+}
+
+// fastBoxGrace shortens the wait on a box a fake never draws. The grace is read on each
+// submitPoll, so one poll is the floor (COI-2567).
+func fastBoxGrace(t *testing.T) {
+	t.Helper()
+	grace := boxGrace
+	t.Cleanup(func() { boxGrace = grace })
+	boxGrace = 50 * time.Millisecond
 }
 
 func dialTest(t *testing.T) *testClient {
@@ -674,7 +681,7 @@ func TestTokenIsReadWhenTheLineArrivesInTwoChunks(t *testing.T) {
 }
 
 // opencode turns paste on two seconds before its prompt and drops a paste typed in
-// between, one line or several (teable:coilyco/agentic-os#8453).
+// between, one line or several.
 func TestReadyWaitsForTheOpencodePromptNotBracketedPaste(t *testing.T) {
 	now := time.Now()
 	seat := &ptySession{seat: "opencode", started: now.Add(-3 * time.Second), lastOutput: now}

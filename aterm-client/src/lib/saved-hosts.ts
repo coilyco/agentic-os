@@ -1,5 +1,5 @@
 // Hosts added by hand on this device. Tailnet names are opaque, so the hosted
-// build ships none and each device remembers its own (teable:coilyco/website#8256).
+// build ships none and each device remembers its own.
 const KEY = "aterm.hosts.v1";
 const LOOPBACK_PORT = 7419;
 const LOOPBACK = /^(localhost|127\.0\.0\.1)$/;

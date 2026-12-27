@@ -6,7 +6,7 @@ The structural validator and dead-link checker ship from [`coilyco/agentic-os`](
 
 ### Documentation-wide validators
 
-`catalog-trifecta`, `catalog-doc-size`, `documentation-layout`, and `code-comments` apply beyond skills. Together they enforce the doc surface shape:
+`catalog-trifecta`, `documentation-layout`, and `code-comments` apply beyond skills. Together they enforce the doc surface shape:
 
 * `README.md`, `AGENTS.md`, and `docs/FEATURES.md` exist, cross-link, and stay under the size caps in [`check_documentation_layout.py`](../../../../agentic_os/pre_commit/check_documentation_layout.py).
 * `AGENTS.md` uses the standard repo-local H2 set.
@@ -56,6 +56,6 @@ What it skips intentionally:
 
 ### Pre-commit wiring
 
-`.pre-commit-config.yaml` subscribes to `coilyco/agentic-os` at a pinned tag for `skill-conventions` and `dead-cross-links`. The three local hooks (`trufflehog`, `leak-check`, `setup-symlinks`) stay as `repo: local` entries.
+`.pre-commit-config.yaml` subscribes to `coilyco/agentic-os` at a pinned tag for `skill-conventions` and `dead-cross-links`. The two local hooks (`leak-check`, `setup-symlinks`) stay as `repo: local` entries.
 
 Bump the `rev:` to pull upstream changes. Add new local checks as new `repo: local` hook entries.

@@ -12,6 +12,12 @@ type passkeyGate struct {
 	probe   func() passkeyCheck
 }
 
+// mintOff is a server's answer to a mint: a device unlocks through its Google account
+// at Treehouse accounts, so a durable or ephemeral host mints no enrollment code.
+func mintOff() error {
+	return withReason(reasonMintOff, errors.New("this host is a server, so a device unlocks through its Google account at Treehouse accounts and no enrollment code is minted here"))
+}
+
 const mintWhat = "mint a code that lets a new device type into treehouse seats"
 
 // adminGates are kind's gates in the order it meets them.
@@ -58,6 +64,11 @@ func (u *localUsers) adminGates(cl *client, kind string) []passkeyGate {
 				return cl.web || cl.remote || reasonFor(err) == reasonSessionDescendant
 			})
 		}})
+		if kind == "passkey_mint" {
+			gates = append(gates, passkeyGate{enforce: mintOff, probe: func() passkeyCheck {
+				return gateResult("mint_off", mintOff(), func(error) bool { return false })
+			}})
+		}
 	}
 	return gates
 }

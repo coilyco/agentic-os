@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from agentic_os.config import is_enabled, is_excluded, load_excludes
+from agentic_os.config import is_enabled, is_excluded, load_excludes, skip_notice
 from agentic_os.pre_commit.tree import is_repo_content
 
 HOOK_ID = "source-doc-refs"
@@ -272,8 +272,7 @@ def check_file(rel: Path, tracked: set[str]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     if argv is None:
         argv = sys.argv
 

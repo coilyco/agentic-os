@@ -6,9 +6,9 @@ description = "Comfy Org's comfy-mcp over streamable HTTP, pointed at a ComfyUI 
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
-    "comfy-cli==1.20.0",
+    "comfy-cli==1.31.0",
     "comfy-mcp==0.10.0",
-    "mcp==2.1.1",
+    "mcp==2.2.0",
     "pillow==13.0.0",
 ]
 

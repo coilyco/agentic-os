@@ -27,6 +27,16 @@ const (
 // claudeInput is the text a person typed into claude's box and whether it is in shell
 // mode. ok is false with no box to read, keys true with keys counted as unsent.
 func (s *screen) claudeInput(keys bool) (text string, shell, ok bool) {
+	// Three reads a tick would rebuild the box each time, so it is kept per change.
+	if memo := &s.input; memo.set && memo.gen == s.gen && memo.keys == keys {
+		return memo.text, memo.shell, memo.ok
+	}
+	text, shell, ok = s.readClaudeInput(keys)
+	s.input = inputMemo{gen: s.gen, keys: keys, text: text, shell: shell, ok: ok, set: true}
+	return text, shell, ok
+}
+
+func (s *screen) readClaudeInput(keys bool) (text string, shell, ok bool) {
 	all := s.text()
 	top, bottom, found := claudeBox(all)
 	if !found {

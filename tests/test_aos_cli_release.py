@@ -106,19 +106,24 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     assert ["aoscompose-windows-amd64.exe", "aoscompose"] in bins
     assert ["aoscompose-windows-amd64.exe", "aoscomposed"] in bins
     assert ["aosguard-windows-amd64.exe", "aosguard"] in bins
-    # Nothing Windows-side may install treehouse or its alias, on either surface.
-    assert not [entry for entry in bins if entry[1] in ("treehouse", "aterm")]
+    # Nothing Windows-side may install treehouse or its names, on either surface.
+    assert not [entry for entry in bins if entry[1] in ("treectl", "treehouse", "aterm")]
     assert "aterm" not in json.dumps(manifest["pre_install"])
     assert "treehouse" not in json.dumps(manifest["pre_install"])
     assert 'bin.install_symlink bin/"aoscompose" => "aoscomposed"' in formula
     assert 'bin.install_symlink prefix/"Treehouse.app/Contents/MacOS/treehouse"' in formula
-    # aterm is the old name, linked for one release window (COI-3950).
+    # treectl is the command and aterm an earlier name for it (COI-3338).
+    assert 'bin.install_symlink bin/"treehouse" => "treectl"' in formula
     assert 'bin.install_symlink bin/"treehouse" => "aterm"' in formula
     # Homebrew reads the formula as every macOS arch, and a block that names only
     # arm leaves Intel with no URL, which fails `brew tap` outright.
     macos = formula.split("on_macos do", 1)[1].split("on_linux do", 1)[0]
     assert "depends_on arch: :arm64" in macos
     assert "on_arm" not in macos and "on_intel" not in macos
+    # Docker on Apple Silicon runs dev-base as linux/arm64 and pulls these (COI-118).
+    linux_arm = formula.split("on_linux do", 1)[1].split("on_arm do", 1)[1]
+    for program in RELEASE_BINARIES:
+        assert artifact_name("linux/arm64", program) in linux_arm
     for program in RELEASE_BINARIES[1:]:
         assert f'resource("{program}")' in formula
 
@@ -164,7 +169,7 @@ def test_release_check_family_list_matches_the_released_binaries() -> None:
     families = set(match.group(1).split())
     # aterm is counted from its own target list rather than multiplied with the
     # rest, so it sits beside release_families instead of inside it.
-    assert families == (set(RELEASE_BINARIES) - {"treehouse"}) | {"aos-bundle"}
+    assert families == set(RELEASE_BINARIES) - {"treehouse"}
     assert "aterm_target_count" in release_check
 
     # The builder globs every family into SHA256SUMS, aterm included. A family
@@ -195,9 +200,7 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert '"$dist"/*' in workflow_script
     assert "release-targets.txt" in builder
     assert "build_aosguard" in builder
-    assert "build_aosguard_skill" in builder
-    assert "build_bundle" in builder
-    assert "aos-bundle-${goos}-${goarch}.tar.gz" in builder
+    assert "aos-bundle" not in builder
     assert "build_aterm" in builder
     assert "compiledHarnessLaunchProfilesBase64" in builder
     assert "specverb.lock" in builder
@@ -212,9 +215,11 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert "just aos-release-package" in workflow_script
     assert "just aterm-test" in workflow_script
     release_check = (ROOT / "scripts" / "check-aos-release.sh").read_text(encoding="utf-8")
-    assert 'grep -Fx "aosguard version $version"' in release_check
-    assert 'grep -Fx "treehouse version $version"' in release_check
-    assert "share/aos/aosguard-skill/aosguard/SKILL.md" in release_check
+    assert '-Fx "aosguard version $version"' in release_check
+    assert '-Fx "treectl version $version"' in release_check
+    # A failing check names itself (COI-6128), so no bare grep ends the script silently.
+    assert "need_match()" in release_check
+    assert "aos-bundle assets are retired" in release_check
     assert "--dry-run" in release_check
     assert "agent-compose" in release_check
     assert "--aos-bin" in release_check

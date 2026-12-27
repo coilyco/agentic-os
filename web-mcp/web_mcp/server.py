@@ -15,7 +15,7 @@ from mcp.types import ToolAnnotations
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
-from web_mcp.browse import BrowseError, Renderer, Step
+from web_mcp.browse import BrowseError, BrowseFormat, Renderer, Step
 from web_mcp.egress import ALLOWED_PORTS, EgressProxy, Policy, Refused
 from web_mcp.extract import DEFAULT_MAX_CHARS, Format
 from web_mcp.fetch import Fetcher, FetchError
@@ -97,7 +97,7 @@ def _add_browse(server: MCPServer, renderer: Renderer) -> None:
         url: str,
         steps: list[Step] | None = None,
         wait_for: str | None = None,
-        format: Format = "markdown",
+        format: BrowseFormat = "markdown",
         screenshot: bool = False,
         offset: int = 0,
         max_chars: int = DEFAULT_MAX_CHARS,
@@ -107,6 +107,9 @@ def _add_browse(server: MCPServer, renderer: Renderer) -> None:
         steps run in order after the load: click, fill, press, wait_for, wait_ms.
         wait_for is a selector to wait on before reading. Nothing carries over
         between calls, so a login and the page behind it go in one call.
+        format "elements" returns the visible controls as a numbered table plus
+        the page text, in a window of 5500 characters. A step names control 12 as
+        selector "@12", so a flow needs no guessed selectors.
         """
         try:
             result, image = await renderer.browse(

@@ -251,7 +251,7 @@ def test_agents_inventory_measures_harness_neutral_repo_cascade(
     monkeypatch.setattr(
         context,
         "repository_identity",
-        lambda _repo: "coilyco-flight-deck/agentic-os",
+        lambda _repo: "coilyco/agentic-os",
     )
 
     snapshot = context.build_snapshot(
@@ -271,8 +271,8 @@ def test_agents_inventory_measures_harness_neutral_repo_cascade(
         "repo-cascade",
     ]
     assert [item["source"] for item in components] == [
-        "coilyco-flight-deck/agentic-os:AGENTS.md",
-        "coilyco-flight-deck/agentic-os:nested/AGENTS.md",
+        "coilyco/agentic-os:AGENTS.md",
+        "coilyco/agentic-os:nested/AGENTS.md",
     ]
 
 
@@ -728,7 +728,7 @@ def test_operating_base_does_not_double_count_the_active_repository(
     monkeypatch.setattr(
         context,
         "repository_identity",
-        lambda _repo: "coilyco-flight-deck/agentic-os",
+        lambda _repo: "coilyco/agentic-os",
     )
 
     snapshot = context.build_snapshot(

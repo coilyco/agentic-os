@@ -4,10 +4,11 @@
   import AskNotice from "./AskNotice.svelte";
   import NewPageCard from "./NewPageCard.svelte";
   import NoteCard from "./NoteCard.svelte";
+  import SecretCard from "./SecretCard.svelte";
   import OpenedPageCard from "./OpenedPageCard.svelte";
   import StashCard from "./StashCard.svelte";
   import { tip } from "../lib/tip";
-  import { app, attachedDrafts, attachedNotes, unopenedAsks } from "../lib/app.svelte";
+  import { app, attachedDrafts, attachedNotes, attachedSecrets, revealSignIn, unopenedAsks } from "../lib/app.svelte";
   import { unseenStashes } from "../lib/stash";
   import { clearLinkNotice, linkNotice } from "../lib/link-notice.svelte";
   import { newestOf, orderStack, type StackItem } from "../lib/notice-stack";
@@ -28,10 +29,12 @@
   const items = $derived(
     orderStack([
       ...unopenedAsks().map((ask): StackItem => ({ kind: "ask", key: `ask-${ask.id}`, at: app.askAt[ask.id] ?? 0, ask })),
+      ...attachedSecrets().map((secret): StackItem => ({ kind: "secret", key: `secret-${secret.id}`, at: secret.at, secret })),
       ...attachedNotes().map((note): StackItem => ({ kind: "note", key: `note-${note.id}`, at: note.at, note })),
       ...(news.length ? [{ kind: "pages", key: "pages", at: newestOf(news.map((entry) => entry.updated)) } satisfies StackItem] : []),
       ...(opened ? [{ kind: "opened", key: `opened-${opened.id}`, at: opened.at } satisfies StackItem] : []),
       ...(unseen.length ? [{ kind: "stash", key: "stash", at: Math.max(...unseen.map((draft) => draft.stashedAt)), unseen } satisfies StackItem] : []),
+      ...(app.accounts.openedIn ? [{ kind: "sign-in", key: "sign-in", at: app.accounts.openedIn.at } satisfies StackItem] : []),
       ...(linkNotice.text ? [{ kind: "link-failed", key: "link-failed", at: linkNotice.at } satisfies StackItem] : []),
     ]),
   );
@@ -66,6 +69,8 @@
   {#each items as item (item.key)}
     {#if item.kind === "note"}
       <NoteCard note={item.note} />
+    {:else if item.kind === "secret"}
+      <SecretCard secret={item.secret} />
     {:else if item.kind === "stash"}
       <StashCard unseen={item.unseen} />
     {:else if item.kind === "ask"}
@@ -74,6 +79,12 @@
       <NewPageCard {news} />
     {:else if item.kind === "opened" && opened}
       <OpenedPageCard page={opened} others={Math.max(app.openedPages.length - 1, 0)} />
+    {:else if item.kind === "sign-in" && app.accounts.openedIn}
+      <section class="card failed" aria-label="Sign-in opened on another desktop">
+        <p class="said" role="status">Sign-in opened in {app.accounts.openedIn.app} on another desktop.</p>
+        <button type="button" class="button" onclick={() => void revealSignIn()}>Switch to {app.accounts.openedIn.app}</button>
+        <button type="button" class="button square" aria-label="Close" use:tip={"Close"} onclick={() => (app.accounts.openedIn = null)}><Icon name="close" /></button>
+      </section>
     {:else if item.kind === "link-failed"}
       <section class="card failed" aria-label="A link did not open">
         <p class="said" role="alert">{linkNotice.text}</p>
@@ -91,6 +102,11 @@
   /* In the flow at the head of the column, so it never covers the list or the text entry below. */
   .stack.filled { border-bottom: 1px solid var(--line); }
   .stack.band.filled { position: absolute; inset: 4px 12px; max-height: none; padding: 0; gap: 4px; border-bottom: none; z-index: 2; }
+  /* Who asks and the question share one row, so the card sits above the canopy vine at the band's foot instead of under it (COI-5862). */
+  .stack.band :global(.ask-notice) { padding: 8px 12px 8px 16px; }
+  .stack.band :global(.ask-notice .said) { flex-direction: row; align-items: baseline; gap: 12px; }
+  .stack.band :global(.ask-notice .who) { flex: none; }
+  .stack.band :global(.ask-notice .line) { flex: 1; min-width: 0; }
   /* One row for the pages card: its title, the buttons, then Dismiss. */
   .stack.band :global(section[aria-label="New pages for you"]) { flex-direction: row; align-items: center; flex-wrap: nowrap; overflow: hidden; }
   .stack.band :global(section[aria-label="New pages for you"] .head) { display: contents; }

@@ -88,6 +88,8 @@ type brokerMsg struct {
 	Tool        string          `json:"tool,omitempty"`
 	To          string          `json:"to,omitempty"`
 	Message     string          `json:"message,omitempty"`
+	Offset      int             `json:"offset,omitempty"`
+	Limit       int             `json:"limit,omitempty"`
 }
 
 // brokerLink is the daemon's standing connection to the broker.
@@ -204,6 +206,9 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 		l.mu.Unlock()
 	}()
 	l.sendHost(sctx)
+	if l.remote != nil && len(l.remote.seats) > 0 && slices.Contains(ok.Features, mcpEventFeature) {
+		go l.remote.watch(sctx, session.send)
+	}
 	beat := time.Duration(max(ok.HeartbeatS, 5)) * time.Second
 	go session.heartbeat(sctx, beat)
 	go session.renewLoop(sctx)
@@ -547,6 +552,11 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 	}
 	if !strings.HasPrefix(o.Broker, "wss://") && !strings.HasPrefix(o.Broker, "ws://127.0.0.1") {
 		d.logf("no Treehouse broker path: the broker address must be wss")
+		return
+	}
+	if !d.holdIdentity(ctx, o.Dir) {
+		d.logf("no Treehouse broker path yet: another daemon holds the identity in %s", o.Dir)
+		go d.waitForIdentity(ctx, o)
 		return
 	}
 	if _, err := os.Stat(o.Dir + "/daemon.cert"); errors.Is(err, os.ErrNotExist) && o.ProvisionSecretFile != "" {

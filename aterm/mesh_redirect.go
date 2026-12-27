@@ -102,7 +102,7 @@ func (d *daemon) redirectRemote(cl *client, message frame, from *ptySession, cal
 		}
 		if ref == "" {
 			return withExit(exitUsage, fmt.Errorf("%s@%s was not in a listing you took, and names are reused. "+
-				"Run `treehouse agents` first, or use %s@<ref>@%s", name, link.host, name, link.host))
+				"Run `treectl agents` first, or use %s@<ref>@%s", name, link.host, name, link.host))
 		}
 	}
 	target := name
@@ -182,7 +182,7 @@ func (d *daemon) moveOver(link *meshLink, from, caller *ptySession, target, by s
 		for _, m := range left {
 			ids = append(ids, m.ID)
 		}
-		text += fmt.Sprintf(". %d stayed (%s), which `treehouse drop %s` discards", len(left), strings.Join(ids, ", "), from.name)
+		text += fmt.Sprintf(". %d stayed (%s), which `treectl drop %s` discards", len(left), strings.Join(ids, ", "), from.name)
 	}
 	if refusal != nil {
 		text += ". " + clipTo(refusal.Error(), maxBlockedNotice)
@@ -238,7 +238,7 @@ func (d *daemon) meshRedirected(link *meshLink, message frame) frame {
 	}
 	switch {
 	case ref != "" && ref != sessionRef(s.name, s.started):
-		return refuse(exitUsage, "%s is a different session now than the one you listed. Run `treehouse agents`", s.name)
+		return refuse(exitUsage, "%s is a different session now than the one you listed. Run `treectl agents`", s.name)
 	case s.role != moved.SeatRole:
 		return refuse(exitUsage, "%s@%s is a %s and %s is a %s. A redirect needs the same role",
 			moved.Seat, link.host, moved.SeatRole, s.name, s.role)

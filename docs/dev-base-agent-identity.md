@@ -54,6 +54,20 @@ The image bakes the same slice in directly.
 The name comes from `acompose whoami`, which prints the composed seat and the
 session short id (`Angie [she] uz86`). Nothing derives a name locally.
 
+The hook runs `agent-compose whoami` by its own name, because the `acompose`
+install name injects the compose verb. A native launch binds its bundle in
+`AGENT_COMPOSE_SESSION_BUNDLE` and `AGENT_COMPOSE_SESSION_LAYOUT`, so the hook
+then passes an empty `--target` and the launch binding wins over the walk.
+
+## Bundle fingerprint
+
+After the banner the hook prints one line, the `whoami --json` record
+`{"format":"agent-compose.whoami.v1","seat":...,"role":...,"bundle":"sha256:..."}`.
+Claude Code stores a SessionStart hook's output in the transcript as an
+`attachment` entry with `hookEvent` `SessionStart` and the line in its `stdout`,
+so a run joins to the exact bundle that composed it. It is metadata only. An
+older binary with no `--json` prints the banner alone.
+
 That is the change worth knowing about. The retired `agent-name.sh` computed a
 name from harness, OS, hostname, and a tag sliced out of the raw session UUID.
 It could not know the composed seat, so an agent introduced itself as one thing

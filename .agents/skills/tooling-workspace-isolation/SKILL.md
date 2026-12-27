@@ -83,6 +83,13 @@ or not residency lists it. The named set, the one-writer reason, and what to
 confirm first:
 [native agent workspaces](../../../docs/native-agent-workspaces.md).
 
+`coilyco/tally` takes the same one-writer rule on a native Windows host,
+carried by the agent because projection does not list it. Its test world holds
+fixed loopback ports, and the server outlives the `cargo run` that started it
+under a different process name. Before the first mutation in any serialized
+checkout, confirm no other agent, no open Unity Editor and no surviving game
+server holds it, and stop and report rather than branching around it.
+
 ## Human-only workdirs
 
 A checkout whose directory basename ends in `-workdir` is reserved for Kai's

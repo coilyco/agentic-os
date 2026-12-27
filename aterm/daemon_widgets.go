@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coilyco/agentic-os/aos/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
 )
 
 // widgetsFeature is how a client knows the daemon holds seat widgets (COI-4938). See
@@ -253,7 +253,7 @@ func (d *daemon) widgetFrame(cl *client, message frame) error {
 	}
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse widget speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl widget speaks for a session treehouse launched, and this token names no live one"))
 	}
 	switch message.Type {
 	case "widget_save":

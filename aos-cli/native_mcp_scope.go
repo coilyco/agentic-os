@@ -7,14 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
-	"github.com/coilyco/agentic-os/aos/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 	"github.com/goccy/go-yaml"
 )
 
@@ -28,7 +29,9 @@ type mcpScopeServer struct {
 	URL     string            `json:"url"`
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
-	AOS     struct {
+	// AllowedTools narrows what a bridged goose seat is offered. Only the bridge can.
+	AllowedTools []string `json:"allowedTools"`
+	AOS          struct {
 		SeatProfile string   `json:"seat_profile"`
 		Harnesses   []string `json:"harnesses"`
 	} `json:"x-aos"`
@@ -95,9 +98,9 @@ func (selection mcpScopeSelection) headerOmissions() []string {
 
 var errNoMCPInventory = errors.New("no MCP inventory")
 
-// loadMCPScopeInventory refuses a seat_profile that names no roster role, so a
-// renamed role cannot silently lose its browser. Retired aliases are not resolved here.
-func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServer, error) {
+// loadMCPScopeInventory refuses a seat_profile naming no live role, so a renamed or
+// archived role cannot silently lose its browser. Aliases are not resolved.
+func loadMCPScopeInventory(path string, live []string) (map[string]mcpScopeServer, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, errNoMCPInventory
@@ -112,7 +115,7 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 		return nil, fmt.Errorf("parse MCP inventory %s: %w", path, err)
 	}
 	known := map[string]bool{}
-	for _, role := range roles {
+	for _, role := range live {
 		known[role] = true
 	}
 	for _, name := range mcpScopeNames(top.Servers) {
@@ -120,7 +123,7 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 			return nil, err
 		}
 		if profile := top.Servers[name].AOS.SeatProfile; profile != "" && !known[profile] {
-			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a roster role", name, profile)
+			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a live role (archived or unknown). Point its x-aos.seat_profile at a live role or remove it", name, profile)
 		}
 	}
 	return top.Servers, nil
@@ -147,14 +150,88 @@ func (selection mcpScopeSelection) summary() string {
 		selection.Role, len(selection.Selected), len(selection.Omitted))
 }
 
-// codexOverrides disables each omitted server for one launch, since the Codex
-// registry is a shared host file that cannot hold a per-seat list.
+// codexOverrides disables each omitted server for one launch. It is the
+// fallback when no session home exists, since the host file is shared.
 func (selection mcpScopeSelection) codexOverrides() []string {
 	var args []string
 	for _, name := range selection.Omitted {
 		args = append(args, "-c", "mcp_servers."+name+".enabled=false")
 	}
 	return args
+}
+
+// scopeCodexConfig drops the omitted servers from the session's Codex config.toml,
+// replacing the host link by rename. False means fall back to codexOverrides.
+func (selection mcpScopeSelection) scopeCodexConfig(spec nativeLaunchSpec, stderr io.Writer) (bool, error) {
+	skip := func(reason string) (bool, error) {
+		fmt.Fprintf(stderr, "aos: codex: MCP scope left to launch flags, %s\n", reason)
+		return false, nil
+	}
+	if strings.TrimSpace(spec.RuntimeHome) == "" {
+		return skip("the seat has no runtime home of its own")
+	}
+	if samePath(spec.RuntimeHome, os.Getenv(nativeCanonicalHomeEnv)) {
+		return skip("the runtime home is the host's own")
+	}
+	home, err := filepath.Abs(spec.RuntimeHome)
+	if err != nil {
+		return false, err
+	}
+	codexHome := filepath.Join(home, ".codex")
+	if !gooseConfigDirIsInside(home, codexHome) {
+		return skip("the Codex home resolves outside the runtime home")
+	}
+	path := filepath.Join(codexHome, "config.toml")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read Codex config %s: %w", path, err)
+	}
+	omitted := map[string]bool{}
+	for _, name := range selection.Omitted {
+		omitted[name] = true
+	}
+	scoped := dropCodexServerTables(string(raw), omitted)
+	if scoped == string(raw) {
+		return true, nil
+	}
+	tmp, err := os.CreateTemp(codexHome, ".config-*.toml")
+	if err != nil {
+		return false, err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(scoped); err != nil {
+		tmp.Close()
+		return false, err
+	}
+	if err := tmp.Close(); err != nil {
+		return false, err
+	}
+	return true, os.Rename(tmp.Name(), path)
+}
+
+// dropCodexServerTables removes each omitted server's tables and subtables,
+// keeping the managed block's end marker a dropped final table would swallow.
+func dropCodexServerTables(existing string, omitted map[string]bool) string {
+	lines := strings.SplitAfter(existing, "\n")
+	kept := make([]string, 0, len(lines))
+	drop := false
+	for _, line := range lines {
+		switch trimmed := strings.TrimSpace(line); {
+		case trimmed == aosMCPBlockEnd || trimmed == legacyMCPBlockEnd:
+			drop = false
+		default:
+			if tablePath, ok := nativeTOMLTablePath(line); ok {
+				drop = len(tablePath) >= 2 && tablePath[0] == "mcp_servers" && omitted[tablePath[1]]
+			}
+		}
+		if !drop {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "")
 }
 
 // writeClaudeConfig names the file by its content so seats of one role share it.
@@ -253,28 +330,18 @@ func mcpScopeNames(servers map[string]mcpScopeServer) []string {
 	return names
 }
 
-func agentComposeRoleSlugs(ctx context.Context) ([]string, error) {
-	out, err := exec.CommandContext(ctx, "agent-compose", "catalog", "roles", "--json").Output()
+// liveRoleSlugs is roles.json, so an archived role is not one a seat_profile may name.
+// The fix for an inventory that still does is in its own source.
+func liveRoleSlugs() ([]string, error) {
+	document, err := roles.Load()
 	if err != nil {
-		return nil, fmt.Errorf("agent-compose catalog roles: %w", err)
+		return nil, err
 	}
-	var catalog struct {
-		Items []struct {
-			Slug string `json:"slug"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(out, &catalog); err != nil {
-		return nil, fmt.Errorf("parse role catalog: %w", err)
-	}
-	roles := make([]string, 0, len(catalog.Items))
-	for _, item := range catalog.Items {
-		roles = append(roles, item.Slug)
-	}
-	return roles, nil
+	return document.Slugs(), nil
 }
 
 // nativeSpecMCPScope narrows the inventory at <home>/.mcporter/mcporter.json to
-// the role, and refuses without one, as agent-compose's launch does (#8260).
+// the role, and refuses without one, as agent-compose's launch does.
 func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, inventoryHome, stateDir string, args []string) (mcpScopeLaunch, error) {
 	switch spec.Harness {
 	case "claude":
@@ -293,11 +360,11 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	default:
 		return mcpScopeLaunch{}, nil
 	}
-	roles, err := agentComposeRoleSlugs(ctx)
+	live, err := liveRoleSlugs()
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	servers, err := loadMCPScopeInventory(filepath.Join(inventoryHome, ".mcporter", "mcporter.json"), roles)
+	servers, err := loadMCPScopeInventory(filepath.Join(inventoryHome, ".mcporter", "mcporter.json"), live)
 	if errors.Is(err, errNoMCPInventory) {
 		return mcpScopeLaunch{}, fmt.Errorf("mcp-scope refused the launch: %w; pass --mcp-config to launch with a scope of your own", err)
 	}
@@ -311,13 +378,21 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	}
 	switch spec.Harness {
 	case "codex":
+		scoped, err := selection.scopeCodexConfig(spec, os.Stderr)
+		if err != nil || scoped {
+			return mcpScopeLaunch{}, err
+		}
 		return mcpScopeLaunch{Flags: selection.codexOverrides()}, nil
 	case "goose":
 		keep, err := gooseKeptExtensions(inventoryHome)
 		if err != nil {
 			return mcpScopeLaunch{}, err
 		}
-		flags, err := selection.gooseArgs(keep, inventoryHome)
+		bridge := mcpBridgeFor(filepath.Join(inventoryHome, ".mcporter", "mcporter.json"))
+		flags, err := selection.gooseArgs(keep, inventoryHome, bridge)
+		if omitted := selection.gooseOmitted(bridge); err == nil && len(omitted) > 0 {
+			fmt.Fprintf(os.Stderr, "aos: goose cannot pass headers and no bridge is available, so not mounted: %s\n", strings.Join(omitted, ", "))
+		}
 		return mcpScopeLaunch{Flags: flags}, err
 	case "opencode":
 		// An env var rather than a flag, set on this process the way the spec's
@@ -332,11 +407,12 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	if !connectorsApply(os.Stderr, spec, args) {
+	connectors := claudeAIConnectorTable
+	if !connectorsApply(os.Stderr, spec, connectors, args) {
 		return mcpScopeLaunch{Flags: []string{"--strict-mcp-config", "--mcp-config", path}}, nil
 	}
-	fmt.Fprintf(os.Stderr, "aos: claude.ai connectors for %s: %d, behind an allowlist\n", role, len(spec.ClaudeAIConnectors))
-	return mcpScopeLaunch{Flags: []string{"--mcp-config", path}, Allow: selection.allowlist(spec.ClaudeAIConnectors, inventoryHome), Deny: connectorDenied(spec.ClaudeAIConnectors)}, nil
+	fmt.Fprintf(os.Stderr, "aos: claude.ai connectors for %s: %d, behind an allowlist\n", role, len(connectors))
+	return mcpScopeLaunch{Flags: []string{"--mcp-config", path}, Allow: selection.allowlist(connectors, inventoryHome), Deny: connectorDenied(connectors)}, nil
 }
 
 // openCodeConfigEnv is OpenCode's inline config, merged over every other layer.
@@ -401,9 +477,29 @@ func gooseKeptExtensions(home string) ([]string, error) {
 	return keep, nil
 }
 
-// gooseArgs replaces goose's configured extensions for one session with the
-// role's servers, keeping the builtin and platform extensions named in keep.
-func (selection mcpScopeSelection) gooseArgs(keep []string, home string) ([]string, error) {
+// gooseOmitted names selected servers goose cannot reach: header servers with no bridge,
+// since its flag carries a URL and no header. COI-2639
+func (selection mcpScopeSelection) gooseOmitted(bridge mcpBridge) []string {
+	var names []string
+	for _, name := range selection.Selected {
+		server := selection.servers[name]
+		if scopeEndpoint(server) != "" && len(server.Headers) > 0 && bridge.Exe == "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func scopeEndpoint(server mcpScopeServer) string {
+	if strings.TrimSpace(server.URL) != "" {
+		return server.URL
+	}
+	return server.BaseURL
+}
+
+// gooseArgs swaps goose's extensions for the role's servers, keeping builtins in keep.
+// A headered or allowedTools server mounts via the bridge, or is left out with none.
+func (selection mcpScopeSelection) gooseArgs(keep []string, home string, bridge mcpBridge) ([]string, error) {
 	args := []string{"--no-profile"}
 	if len(keep) > 0 {
 		args = append(args, "--with-builtin", strings.Join(keep, ","))
@@ -412,9 +508,19 @@ func (selection mcpScopeSelection) gooseArgs(keep []string, home string) ([]stri
 		server := selection.servers[name]
 		rendered := mcpScopeClaudeServer(server, home, selection.headerLookup())
 		if url, ok := rendered["url"].(string); ok {
-			// The flag takes a URL alone, so a header would be dropped silently.
-			if len(server.Headers) > 0 {
-				return nil, fmt.Errorf("goose cannot pass headers for MCP server %q", name)
+			if len(server.Headers) > 0 || (len(server.AllowedTools) > 0 && bridge.Exe != "") {
+				if bridge.Exe == "" {
+					continue
+				}
+				// The bridge reads the URL and header from the inventory itself, so
+				// neither reaches goose's argv.
+				bridged := mcpScopeServer{Command: bridge.Exe, Args: []string{"mcp-bridge", "--server", name, "--inventory", bridge.Inventory}}
+				spec, err := gooseStdio(name, bridged, mcpScopeClaudeServer(bridged, home, selection.headerLookup()))
+				if err != nil {
+					return nil, err
+				}
+				args = append(args, "--with-extension", spec)
+				continue
 			}
 			args = append(args, "--with-streamable-http-extension", url)
 			continue

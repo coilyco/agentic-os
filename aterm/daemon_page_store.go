@@ -120,7 +120,7 @@ func checkArtifactSize(view *artifactView) error {
 func (d *daemon) pageHost(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
@@ -153,7 +153,7 @@ func hostedSource(s *ptySession, message frame) (string, error) {
 func (d *daemon) pageAsk(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
@@ -217,9 +217,11 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 		}
 		entry.StoreRev = store.Rev
 	}
-	if err := d.artifactRoomLocked(entry, s); err != nil {
+	given, err := d.artifactRoomLocked(entry, s)
+	if err != nil {
 		return err
 	}
+	displaced := d.displaceLocked(entry, given)
 	if d.apps.artifacts == nil {
 		d.apps.artifacts = map[string]*artifactEntry{}
 	}
@@ -231,7 +233,7 @@ func (d *daemon) hostSource(cl *client, s *ptySession, message frame, source str
 		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
-	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers), URL: d.hostedAddress(id)})
+	return cl.c.write(frame{Type: "page_hosted", ID: message.ID, Session: s.name, PageID: id, Delivered: len(d.apps.watchers), URL: d.hostedAddress(id), Text: displaced})
 }
 
 // hostedAddress is the account route that renders a page and takes answers, empty without
@@ -629,7 +631,7 @@ func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, ke
 func (d *daemon) pageStoreSeat(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Type == "page_store_read" {
 		return d.pageStoreRead(cl, s, message)

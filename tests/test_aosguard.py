@@ -85,7 +85,6 @@ def _run_aosguard_aws(
         {
             "AWS_FIXTURE_FAIL": "1" if fail_upstream else "0",
             "AWS_FIXTURE_LOG": str(tmp_path / "aws-argv"),
-            "CLIGUARD_NO_SANDBOX": "1",
             "HOME": str(tmp_path / "home"),
             "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
         }
@@ -381,7 +380,6 @@ def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
     env = {key: value for key, value in os.environ.items() if key != "KUBECONFIG"}
     env.update(
         AOS_NATIVE_CANONICAL_HOME=str(tmp_path),
-        CLIGUARD_NO_SANDBOX="1",
         HOME=str(tmp_path),
         PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
     )
@@ -393,6 +391,31 @@ def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
 
     assert run("get", "pods") == f"config={read_config}"
     assert run("apply", "-f", "x.yml") == "config=none"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake tailscale is a shell script")
+@pytest.mark.parametrize("installed_in", ["usr-bin", "usr-local-bin", None])
+def test_aosguard_tailscale_finds_the_client_on_path_wherever_it_is_installed(
+    aosguard_binary: Path, tmp_path: Path, installed_in: str | None
+) -> None:
+    """COI-6056: kserv installs tailscale in /usr/bin, the dev-base image in /usr/local/bin."""
+    search = [tmp_path / "usr-bin", tmp_path / "usr-local-bin"]
+    for directory in search:
+        directory.mkdir()
+    if installed_in is not None:
+        client = tmp_path / installed_in / "tailscale"
+        client.write_text('#!/bin/sh\necho "{\\"Peer\\":{}}"\n', encoding="utf-8")
+        client.chmod(0o755)
+    env = {**os.environ, "HOME": str(tmp_path), "PATH": os.pathsep.join(map(str, search))}
+    command = [str(aosguard_binary), "ops", "tailscale", "status", "--json"]
+    done = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+    if installed_in is None:
+        assert done.returncode != 0
+        assert "tailscale" in done.stderr
+        assert "executable file not found" in done.stderr
+    else:
+        assert done.returncode == 0, done.stderr
+        assert json.loads(done.stdout) == {"Peer": {}}
 
 
 def _run_cluster_tool(
@@ -407,7 +430,6 @@ def _run_cluster_tool(
         (fake_bin / tool).chmod(0o755)
     env = os.environ.copy()
     env.update(
-        CLIGUARD_NO_SANDBOX="1",
         HOME=str(tmp_path),
         KUBECONFIG=os.devnull,
         PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",

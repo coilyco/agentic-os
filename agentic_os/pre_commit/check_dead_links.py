@@ -21,6 +21,7 @@ from agentic_os.config import (
     is_enabled,
     is_excluded,
     load_excludes,
+    skip_notice,
 )
 
 HOOK_ID = "dead-cross-links"
@@ -149,8 +150,7 @@ def check_file(md_path: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     if argv is None:
         argv = sys.argv
 

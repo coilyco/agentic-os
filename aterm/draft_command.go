@@ -25,7 +25,7 @@ func newDraftCommand() *cli.Command {
 				"a prompt or typed in during the last 30s. `name@host` is for the director and the operator.",
 			Action: func(_ context.Context, cmd *cli.Command) error {
 				if cmd.Args().Len() != 1 {
-					return withExit(exitUsage, fmt.Errorf("treehouse draft stash needs one target. `treehouse agents` lists them"))
+					return withExit(exitUsage, fmt.Errorf("treectl draft stash needs one target. `treectl agents` lists them"))
 				}
 				name, text, err := stashDraftTarget(cmd.Args().First())
 				if err != nil {

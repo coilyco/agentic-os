@@ -1,10 +1,12 @@
 // aosguard ops helm - Helm releases as an allowlist.
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "Helm releases on kai-server and ser8 - reads state, writes via install, upgrade, rollback and uninstall. delete, repo, plugin, registry, push, package and create are never granted."
+
 wrap aosguard ops helm {
     exec helm
     // Wrap-level so a later grant cannot forget it. Helm spells the selector
-    // --kube-context, where kubectl spells it --context. #1502.
+    // --kube-context, where kubectl spells it --context.
     only pass when kube-context is kai-server ser8 {
         describe "the cluster this call runs against; required, and one of kai-server or ser8"
     }

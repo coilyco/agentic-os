@@ -13,7 +13,7 @@ fr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fr)
 
 
-def test_ask_names_itself_to_agent_proxy(monkeypatch):
+def test_ask_names_itself_to_the_proxy(monkeypatch):
     sent = []
 
     def fake_urlopen(req, timeout):

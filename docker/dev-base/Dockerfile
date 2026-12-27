@@ -163,7 +163,7 @@ RUN printf '%s\n' '#include <wayland-client.h>' '#include <xkbcommon/xkbcommon.h
 # toolchain and profile, because sccache keys on the rustc version and flags.
 # CARGO_HOME stays fixed: registry crates compile from a path under it, and that
 # path is part of the key. Only amd64 is warmed, since the arm64 leg builds under
-# qemu and a Bevy compile there would outrun the job. docs/rust-warm-cache.md.
+# qemu and a Bevy compile there would outrun the job. docs/pinned-wasm-toolchain.md.
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "https://github.com/mozilla/sccache/releases/download/v${SCCACHE_VERSION}/sccache-v${SCCACHE_VERSION}-${SCCACHE_ARCH}-unknown-linux-musl.tar.gz" \

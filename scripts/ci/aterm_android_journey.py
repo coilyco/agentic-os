@@ -81,6 +81,11 @@ def by_text(text: str, selector: str = "button,[role=tab],[role=button],a,li,[ar
     return f"()=>[...document.querySelectorAll({json.dumps(selector)})].find(e=>(e.textContent+' '+(e.getAttribute('aria-label')||'')).includes({json.dumps(text)}))"
 
 
+# The row's label opens with the seat's identity. Its role reads as a display name once
+# the catalog knows it, so the role slug is not a stable thing to find the row by.
+SEAT_ROW = by_text("emulator-seat", ".overview button.open, nav button")
+
+
 class Journey:
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
@@ -179,14 +184,51 @@ class Journey:
         )
         return bool(self.page.js(script))
 
+    def seat_view_showing(self) -> bool:
+        """The seat's own page is mounted: its message box or its View button exists."""
+        assert self.page
+        return bool(self.page.js("!!document.querySelector('#composer-input, button.view')"))
+
+    def seat_row_present(self) -> bool:
+        assert self.page
+        return bool(self.page.js(f"!!({SEAT_ROW})()"))
+
+    def composer_cover(self) -> str:
+        """Where the message box sits and the element on top of it, for a failed open (COI-3622)."""
+        assert self.page
+        script = (
+            "(()=>{const e=document.querySelector('#composer-input');"
+            "if(!e)return 'no message box is mounted';"
+            "const r=e.getBoundingClientRect();"
+            "const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);"
+            "const cls=hit&&typeof hit.className==='string'?hit.className.trim().split(/\\s+/).join('.'):'';"
+            "const top=hit?hit.tagName.toLowerCase()+(hit.id?'#'+hit.id:'')+(cls?'.'+cls:''):'nothing';"
+            "return 'message box at '+Math.round(r.left)+','+Math.round(r.top)+' size '"
+            "+Math.round(r.width)+'x'+Math.round(r.height)+' in a '+innerWidth+'x'+innerHeight"
+            "+' window, top element '+top+' '+JSON.stringify(hit?hit.textContent.trim().slice(0,40):'')})()"
+        )
+        return str(self.page.js(script))
+
+    def wait_composer(self, wait: float) -> None:
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            if self.composer_visible():
+                return
+            time.sleep(0.5)
+        raise Fail(f"the seat view is showing but its message box is not on top. {self.composer_cover()}")
+
     def open_seat(self) -> None:
         """Tap the seat's overview row, or its nav button, until the composer is on screen."""
         page = self.page
         assert page
         # The row moves groups as the seat settles and can swallow a tap, so tap again.
         for attempt in range(4):
+            # In the seat already with no row to tap, a covered box is not a missing seat.
+            if self.seat_view_showing() and not self.seat_row_present():
+                self.wait_composer(20)
+                return
             try:
-                page.tap(by_text("frontend-eng", ".overview button.open, nav button"))
+                page.tap(SEAT_ROW)
             except Fail:
                 # A slow cold start can rest on the host list with no seat row.
                 print(f"open_seat: no seat row, the page says {page.text()[:160]!r}")
@@ -205,11 +247,13 @@ class Journey:
             print("open_seat: the seat did not open, tapping its row again")
         raise Fail("the seat never opened from its overview row")
 
-    def open_picker(self) -> None:
+    def open_picker(self, tap: bool = True) -> None:
         page = self.page
         assert page
         # "Attach file" on a host that takes any file, "Add image" on an older one.
-        page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
+        # A native command opens the picker itself, so it is only waited for.
+        if tap:
+            page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             # Android 13 and later answers GET_CONTENT for images with its Photo Picker.
@@ -410,7 +454,7 @@ class Journey:
         page = self.page
         assert page
         # The page may already be on a seat view with the nav collapsed, so try briefly.
-        for finder in ("()=>document.querySelector('[id^=tab-host-]')", by_text("frontend-eng", ".overview button.open, nav button")):
+        for finder in ("()=>document.querySelector('[id^=tab-host-]')", SEAT_ROW):
             try:
                 page.tap(finder, wait=5)
             except Fail:
@@ -673,7 +717,7 @@ class Journey:
         assert page
         self.add_image_without_picker()
         page.wait_selector(CHIP)
-        subprocess.run(["pkill", "-f", f"aterm daemon --socket {self.args.socket}"], check=False)
+        subprocess.run(["pkill", "-f", f"(aterm|treehouse) daemon --socket {self.args.socket}"], check=False)
         time.sleep(1)
         page.tap(f"()=>document.querySelector({json.dumps(SEND)})")
         time.sleep(3)

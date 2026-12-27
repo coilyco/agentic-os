@@ -230,6 +230,12 @@ func (d *daemon) viewed(item pageItem) pageItem {
 // follow the title, so a reader of the first three columns is unaffected.
 func pageListLine(p pageItem) string {
 	line := fmt.Sprintf("%s  %s  %s", p.Page, p.Updated, p.Title)
+	switch {
+	case p.Pinned:
+		line += "  pinned"
+	case p.Expires != "":
+		line += "  expires=" + p.Expires
+	}
 	if p.Views == nil {
 		return line
 	}

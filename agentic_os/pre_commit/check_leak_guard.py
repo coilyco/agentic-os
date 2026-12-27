@@ -16,7 +16,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from agentic_os.config import is_enabled, is_excluded, load_excludes
+from agentic_os.config import is_enabled, is_excluded, load_excludes, skip_notice
 from agentic_os.pre_commit.leak_guard_rules import RULES
 from agentic_os.pre_commit.text_scan import normalize_rel
 
@@ -132,8 +132,7 @@ def target_files(args: list[str]) -> tuple[list[str], Callable[[str], str | None
 
 def main(argv: list[str] | None = None) -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     repo = current_repo_name()
     excludes = load_excludes(HOOK_ID)
 

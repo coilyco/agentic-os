@@ -33,7 +33,7 @@ var claudeUISubagentSlots = map[string]string{
 }
 
 // claudeUISubagentStatusLine still names agent-compose until the subagent
-// renderer moves here too (teable:coilyco/agent-compose#8199 item 8).
+// renderer moves here too.
 const claudeUISubagentStatusLine = "acompose statusline --subagent --color"
 
 type claudeUISnapshot struct {

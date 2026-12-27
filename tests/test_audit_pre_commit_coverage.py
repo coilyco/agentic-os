@@ -5,6 +5,10 @@ import importlib.util
 import subprocess
 from pathlib import Path
 
+import pytest
+
+from agentic_os import hook_registry
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "audit-pre-commit-coverage.py"
 
 
@@ -14,6 +18,12 @@ def _load_script():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(autouse=True)
+def _offline_registry(monkeypatch):
+    """The registry is GitHub, so tests that are not about it read an empty one."""
+    monkeypatch.setattr(hook_registry, "registry_repos", lambda *a, **k: [])
 
 
 def _checkout(path: Path, owner: str) -> Path:
@@ -45,7 +55,7 @@ def test_referenced_hook_ids_still_counts_the_upstream_ref() -> None:
     audit = _load_script()
     config = """
 repos:
-  - repo: https://forgejo.coilysiren.me/coilyco-flight-deck/agentic-os
+  - repo: https://github.com/coilyco/agentic-os
     rev: aos-precommit-v0.92.0
     hooks:
       - id: code-comments
@@ -163,3 +173,71 @@ def test_the_audit_expects_different_hooks_of_same_named_repos(
     assert "== ok (1) ==" in out
     assert "== missing (1) ==" in out
     assert "repo-pointer-skills" in out.split("== missing (1) ==")[1]
+
+
+def test_a_registry_repo_with_no_checkout_fails_the_local_audit(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    audit = _load_script()
+    monkeypatch.setattr(audit.cfg, "iter_workspace_repos", lambda: [])
+    monkeypatch.setattr(audit, "_print_freshness", lambda dirs: None)
+    monkeypatch.setattr(
+        hook_registry, "registry_repos",
+        lambda *a, **k: [hook_registry.RegistryRepo("coilyco", "never-cloned")],
+    )
+    code = audit.main([])
+    out = capsys.readouterr().out
+    assert "== not-resident (1) ==" in out and "coilyco/never-cloned" in out
+    assert code == 1
+
+
+def test_no_registry_keeps_the_local_audit_to_the_checkouts(monkeypatch, capsys) -> None:
+    audit = _load_script()
+    monkeypatch.setattr(audit.cfg, "iter_workspace_repos", lambda: [])
+    monkeypatch.setattr(audit, "_print_freshness", lambda dirs: None)
+    monkeypatch.setattr(
+        hook_registry, "registry_repos",
+        lambda *a, **k: [hook_registry.RegistryRepo("coilyco", "never-cloned")],
+    )
+    audit.main(["--no-registry"])
+    assert "not-resident" not in capsys.readouterr().out
+
+
+def test_the_github_source_audits_every_registry_repo_by_its_own_owner(
+    monkeypatch, capsys
+) -> None:
+    audit = _load_script()
+    from agentic_os import hook_catalog
+
+    monkeypatch.setattr(
+        hook_registry, "registry_repos",
+        lambda *a, **k: [
+            hook_registry.RegistryRepo("coilyco", "bare"),
+            hook_registry.RegistryRepo("coilyco", "optout"),
+        ],
+    )
+    monkeypatch.setattr(audit, "remote_opted_out", lambda owner, repo: repo == "optout")
+    read: list[tuple[str, str]] = []
+
+    def fake_read(owner, repo):
+        read.append((owner, repo))
+        return None
+
+    monkeypatch.setattr(audit, "read_remote_config", fake_read)
+    code = audit.main(["--source", "github"])
+    out = capsys.readouterr().out
+    assert read == [("coilyco", "bare")]
+    assert "== no-config (1) ==" in out and "coilyco/bare" in out
+    assert "== exempt (1) ==" in out and hook_catalog.IGNORE_MARKER in out
+    assert code == 1
+
+
+def test_an_unreadable_registry_is_not_coverage_complete(monkeypatch, capsys) -> None:
+    audit = _load_script()
+
+    def boom(*a, **k):
+        raise hook_registry.RegistryError("gh down")
+
+    monkeypatch.setattr(hook_registry, "registry_repos", boom)
+    assert audit.main(["--source", "github"]) == 1
+    assert "coverage is unknown" in capsys.readouterr().out

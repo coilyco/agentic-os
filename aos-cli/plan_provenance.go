@@ -39,6 +39,7 @@ func verifiedRepositoryPlan(runtime nativeRuntime) (aosRepositoryPlan, error) {
 		return aosRepositoryPlan{}, err
 	}
 	plan.warnAhead(runtime.Stderr, runtime.PlanFile)
+	warnPlanBuildDrift(runtime.Stderr, runtime.PlanFile)
 	if plan.Legacy {
 		fmt.Fprintf(runtime.Stderr,
 			"aos: %s is the deprecated %s format, which seals no provenance and is removed after %s. Run agent-compose compose to write %s.\n",

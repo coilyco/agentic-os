@@ -3,10 +3,14 @@ package dev.coilyco.treehouse.sharetarget
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -179,6 +183,67 @@ class ShareTargetPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject(e.message ?: "unexpected failure", "other", e)
+        }
+    }
+
+    /** Opens the Photo Picker and reads each pick at once (COI-3791). */
+    @Command
+    fun pickImages(invoke: Invoke) {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Intent(MediaStore.ACTION_PICK_IMAGES).putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, ShareRules.MAX_PICKS)
+            } else {
+                Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            startActivityForResult(invoke, intent, "picked")
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "unexpected failure", "other", e)
+        }
+    }
+
+    @ActivityCallback
+    fun picked(invoke: Invoke, result: ActivityResult) {
+        val data = result.data
+        val uris = ArrayList<Uri>()
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val clip = data.clipData
+            if (clip != null) for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri)
+            else data.data?.let { uris.add(it) }
+        }
+        // Reading happens off the main thread, so a large picture never holds the bridge.
+        answers.execute {
+            val images = JSArray()
+            val skipped = JSArray()
+            for ((index, uri) in uris.withIndex()) {
+                val mime = activity.contentResolver.getType(uri)
+                val (label, size) = describe(uri)
+                val name = ShareRules.displayName(label, mime ?: "", index)
+                val reason = ShareRules.pickReason(index, mime, size)
+                if (reason != null) {
+                    skipped.put(skip(name, reason))
+                    continue
+                }
+                try {
+                    val out = java.io.ByteArrayOutputStream()
+                    val input = activity.contentResolver.openInputStream(uri)
+                    val length = input?.use { ShareRules.copyCapped(it, out, ShareRules.PICK_MAX_BYTES) }
+                    when {
+                        input == null -> skipped.put(skip(name, ShareRules.UNREADABLE))
+                        length == null -> skipped.put(skip(name, ShareRules.TOO_BIG))
+                        else -> images.put(JSObject().apply {
+                            put("name", name)
+                            put("mime", mime)
+                            put("data", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+                        })
+                    }
+                } catch (e: Exception) {
+                    skipped.put(skip(name, ShareRules.UNREADABLE))
+                }
+            }
+            invoke.resolve(JSObject().apply {
+                put("images", images)
+                put("skipped", skipped)
+            })
         }
     }
 

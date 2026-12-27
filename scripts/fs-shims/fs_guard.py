@@ -189,7 +189,7 @@ def real_tool(tool):
     kept = os.pathsep.join(p for p in rest if os.path.realpath(p) != shim_dir)
     found = shutil.which(tool, path=kept)
     if found is None:
-        # No PATH at all, as trufflehog's children run: try the system locations.
+        # No PATH at all, as some children run: try the system locations.
         found = next((p for d in ("/bin", "/usr/bin", "/usr/local/bin")
                       for p in [os.path.join(d, tool)]
                       if os.access(p, os.X_OK) and os.path.realpath(d) != shim_dir), None)
@@ -257,7 +257,8 @@ def main(argv):
             sys.stderr.write(
                 f"{tool}: refused by umbra fs guard, {path!r} is outside the session shadow "
                 "and the scratchpad (COI-2724). Work on a copy inside the shadow, or hand "
-                "the operation to Kai.\n"
+                "the operation to Kai. This is a PATH shim for rm, mv and find, not a floor: "
+                "cp, touch, tee and redirection are not checked.\n"
             )
             span("fs", "outside-shadow", tool)
             return 2

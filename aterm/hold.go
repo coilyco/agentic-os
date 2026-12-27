@@ -140,6 +140,8 @@ type holder struct {
 	code    int
 	// gateways are the servers the daemon registered, by name.
 	gateways map[string]gatewaySpec
+	// views are the captured MCP App views, oldest first. See heldView.
+	views []heldView
 
 	released    chan struct{}
 	releaseOnce sync.Once
@@ -173,6 +175,13 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return replyHold(out, exitMissing, fmt.Errorf("start %s: %w", spec.Argv[0], err))
 	}
+	seat, err := parseSeatUser(spec.SeatUser)
+	if err == nil && seat != nil {
+		err = seatUserSupported()
+	}
+	if err != nil {
+		return replyHold(out, 0, err)
+	}
 	_ = os.Remove(socket)
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
@@ -186,6 +195,10 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 	command.Args[0] = spec.Argv[0]
 	command.Env = spec.Env
 	command.Dir = spec.Cwd
+	if seat != nil {
+		command.Env = seat.env(command.Env)
+		command.SysProcAttr = seat.attr(nil)
+	}
 	size := &pty.Winsize{Rows: uint16(clampSize(spec.Rows, 24)), Cols: uint16(clampSize(spec.Cols, 80))}
 	ptmx, err := pty.StartWithSize(command, size)
 	if err != nil {
@@ -380,6 +393,12 @@ func (h *holder) serve(c *conn) {
 				h.gateways[message.Server] = *message.Gateway
 				h.mu.Unlock()
 			}
+		case "view_set":
+			h.setView(message)
+		case "view_update_set":
+			h.setViewUpdate(message)
+		case "view_drop":
+			h.dropView(message.ViewID)
 		case "release":
 			h.release()
 		}
@@ -439,6 +458,11 @@ func (h *holder) attach(c *conn, message frame) error {
 			return err
 		}
 	}
+	if message.HeldViews {
+		if err := h.replayViews(c, info.Name); err != nil {
+			return err
+		}
+	}
 	if h.exited {
 		return c.write(frame{Type: "exit", Session: info.Name, Code: h.code})
 	}
@@ -459,6 +483,7 @@ func startHolder(socket string, spec frame) (int, error) {
 	defer log.Close()
 	program, args := holderCommand(self, socket, runtime.GOOS, os.Getenv(seatSliceEnv), os.Getenv(seatCPUWeightEnv), seatScopeUsable)
 	command := exec.Command(program, args...)
+	command.Env = append(os.Environ(), selfCallEnv+"=1")
 	command.Stderr = log
 	command.Dir = "/"
 	command.SysProcAttr = detachAttr()

@@ -186,7 +186,7 @@ func checkArtifactTitle(title string) error {
 func (d *daemon) artifactAdd(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	match := artifactURL.FindStringSubmatch(message.URL)
 	if match == nil {
@@ -218,9 +218,11 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 	if earlier != nil && !earlier.managedBy(s) {
 		return withReason(reasonArtifactOwned, errors.New("another live seat posted this artifact"))
 	}
-	if err := d.artifactRoomLocked(entry, s); err != nil {
+	given, err := d.artifactRoomLocked(entry, s)
+	if err != nil {
 		return err
 	}
+	displaced := d.displaceLocked(entry, given)
 	if d.apps.artifacts == nil {
 		d.apps.artifacts = map[string]*artifactEntry{}
 	}
@@ -235,13 +237,14 @@ func (d *daemon) artifactAdd(cl *client, message frame) error {
 		d.restoreDismissed(entry.ID)
 		d.notifyArtifactWaiting(s, entry.Title)
 	}
-	return cl.c.write(frame{Type: "artifact_added", ID: message.ID, Session: s.name, ArtifactID: entry.ID, Delivered: len(d.apps.watchers)})
+	return cl.c.write(frame{Type: "artifact_added", ID: message.ID, Session: s.name, ArtifactID: entry.ID, Delivered: len(d.apps.watchers), Text: displaced})
 }
 
-// artifactRoomLocked refuses a page that would go past the per-seat or standing limit.
-// Replacing a page of the same id never adds one.
-func (d *daemon) artifactRoomLocked(entry *artifactEntry, s *ptySession) error {
-	mine, standing := 0, 0
+// artifactRoomLocked refuses a page past the per-seat or standing limit, or returns the
+// standing page that gives way for it (COI-4141). Replacing the same id adds none.
+func (d *daemon) artifactRoomLocked(entry *artifactEntry, s *ptySession) (*artifactEntry, error) {
+	mine := 0
+	var standing []*artifactEntry
 	for id, other := range d.apps.artifacts {
 		if id == entry.ID {
 			continue
@@ -250,16 +253,69 @@ func (d *daemon) artifactRoomLocked(entry *artifactEntry, s *ptySession) error {
 			mine++
 		}
 		if other.Standing {
-			standing++
+			standing = append(standing, other)
 		}
 	}
 	if mine >= maxArtifactsPerSeat {
-		return withReason(reasonTooMany, fmt.Errorf("%s already holds %d artifacts", s.name, maxArtifactsPerSeat))
+		return nil, withReason(reasonTooMany, fmt.Errorf("%s already holds %d artifacts", s.name, maxArtifactsPerSeat))
 	}
-	if entry.Standing && standing >= maxStandingArtifacts {
-		return withReason(reasonTooMany, fmt.Errorf("the daemon already holds %d standing artifacts", maxStandingArtifacts))
+	if !entry.Standing || len(standing) < maxStandingArtifacts {
+		return nil, nil
 	}
-	return nil
+	if given := d.givesWay(standing, entry.Waiting); given != nil {
+		return given, nil
+	}
+	if entry.Waiting {
+		return nil, withReason(reasonTooMany, fmt.Errorf("the daemon holds %d standing artifacts and every one waits on Kai. "+
+			"`treectl artifact remove <id>` closes one, or Kai dismisses one in the client", maxStandingArtifacts))
+	}
+	return nil, withReason(reasonTooMany, fmt.Errorf("the daemon already holds %d standing artifacts. "+
+		"Mark the page waiting to take a slot from the oldest page that is not, or `treectl artifact remove <id>` closes one", maxStandingArtifacts))
+}
+
+// givesWay picks a dismissed page, then for a waiting page the oldest not waiting.
+// Caller holds apps.mu.
+func (d *daemon) givesWay(standing []*artifactEntry, waiting bool) *artifactEntry {
+	dismissed := map[string]bool{}
+	for _, each := range d.dismissals.snapshot() {
+		dismissed[each.PageID] = each.Dismissed
+	}
+	var best *artifactEntry
+	rank := func(e *artifactEntry) int {
+		switch {
+		case dismissed[e.ID]:
+			return 0
+		case waiting && !e.Waiting && e.SeatEnded:
+			return 1
+		case waiting && !e.Waiting:
+			return 2
+		}
+		return -1
+	}
+	for _, each := range standing {
+		switch r := rank(each); {
+		case r < 0:
+		case best == nil || r < rank(best) || (r == rank(best) && updatedTime(each).Before(updatedTime(best))):
+			best = each
+		}
+	}
+	return best
+}
+
+// updatedTime parses UpdatedAt, since RFC3339Nano strings do not sort by time.
+func updatedTime(e *artifactEntry) time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, e.UpdatedAt)
+	return t
+}
+
+// displaceLocked closes the page that made room and says so in words the seat reads.
+func (d *daemon) displaceLocked(by *artifactEntry, given *artifactEntry) string {
+	if given == nil {
+		return ""
+	}
+	d.logf("standing page %s %q gave way to %s", given.ID, given.Title, by.ID)
+	d.dropArtifactLocked(given)
+	return fmt.Sprintf("displaced standing page %s %q to make room", given.ID, given.Title)
 }
 
 // notifyArtifactWaiting rides the ask path, since the broker's kind enum is closed.
@@ -272,7 +328,7 @@ func (d *daemon) notifyArtifactWaiting(s *ptySession, title string) {
 func (d *daemon) artifactChange(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	id := artifactID(message.ArtifactID)
 	d.apps.mu.Lock()
@@ -307,7 +363,7 @@ func (d *daemon) artifactChange(cl *client, message frame) error {
 func (d *daemon) artifactFocus(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if !s.allowShow(time.Now()) {
 		return withReason(reasonTooMany, fmt.Errorf("%s focused or showed more than %d items in a minute", s.name, maxShowsPerWindow))

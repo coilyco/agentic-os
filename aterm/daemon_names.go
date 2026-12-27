@@ -31,6 +31,33 @@ func splitRef(target string) (name, ref string) {
 	return target[:at], target[at+1:]
 }
 
+// localTarget takes a target for a seat on this host apart. Besides `name@ref` it reads
+// `name@<this host>`, a bare ref and a bare conversation id, each one seat (COI-5671).
+func (d *daemon) localTarget(target string) (name, ref string, qualified bool) {
+	target = strings.TrimSpace(target)
+	if rest, host := splitHost(target); host != "" && d.isSelfHost(host) {
+		target, qualified = rest, true
+	}
+	if name, ref = splitRef(target); ref != "" {
+		return name, ref, true
+	}
+	var found []*ptySession
+	d.mu.Lock()
+	for _, s := range d.sessions {
+		s.mu.Lock()
+		conversation := s.conversation
+		s.mu.Unlock()
+		if target != "" && (conversation == target || sessionRef(s.name, s.started) == target) {
+			found = append(found, s)
+		}
+	}
+	d.mu.Unlock()
+	if len(found) == 1 {
+		return found[0].name, sessionRef(found[0].name, found[0].started), true
+	}
+	return target, "", qualified
+}
+
 // noteSeen records the roster a seat just listed, so a later close can tell a name it
 // saw from a name that has been reassigned since. Caller is nil outside a session.
 func (d *daemon) noteSeen(caller *ptySession, views []sessionView) {
@@ -94,7 +121,7 @@ func (d *daemon) staleTarget(caller *ptySession, ref string, s *ptySession) erro
 	current := sessionRef(s.name, s.started)
 	if ref != "" {
 		if ref != current {
-			return withExit(exitUsage, fmt.Errorf("%s@%s is not a session: %s is %s now. Run `treehouse agents` for its ref", s.name, ref, s.name, current))
+			return withExit(exitUsage, fmt.Errorf("%s@%s is not a session: %s is %s now. Run `treectl agents` for its ref", s.name, ref, s.name, current))
 		}
 		return nil
 	}
@@ -105,9 +132,9 @@ func (d *daemon) staleTarget(caller *ptySession, ref string, s *ptySession) erro
 	case current:
 		return nil
 	case "":
-		return withExit(exitUsage, fmt.Errorf("%s was not in a listing you took, and names are reused. Run `treehouse agents` first, or use %s@%s", s.name, s.name, current))
+		return withExit(exitUsage, fmt.Errorf("%s was not in a listing you took, and names are reused. Run `treectl agents` first, or use %s@%s", s.name, s.name, current))
 	}
-	return withExit(exitUsage, fmt.Errorf("%s is a different session now (started %s) than the one you last saw under that name. Run `treehouse agents`, or use %s@%s", s.name, s.started.Local().Format("15:04:05"), s.name, current))
+	return withExit(exitUsage, fmt.Errorf("%s is a different session now (started %s) than the one you last saw under that name. Run `treectl agents`, or use %s@%s", s.name, s.started.Local().Format("15:04:05"), s.name, current))
 }
 
 // retire keeps a name out of the pool until nameRetire has passed. Caller holds mu.

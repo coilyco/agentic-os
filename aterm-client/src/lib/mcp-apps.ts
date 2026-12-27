@@ -60,7 +60,7 @@ export function resultText(result: ToolResult | undefined): string {
 
 // Speaks for the host to one view. Input and result wait for `initialized`,
 // and input always goes first, as the spec orders them.
-export class ViewBridge {
+export class AppBridgeHandshakeBuffer {
   private readonly bridge: AppBridge;
   private initialized = false;
   private input: Record<string, unknown> | null = null;

@@ -26,9 +26,9 @@ type launchRequest struct {
 	Headless         bool
 	StableName       bool
 	// Conversation is the claude conversation id minted for this launch, so a
-	// later `treehouse resume` can name it. Empty leaves the harness to pick.
+	// later `treectl resume` can name it. Empty leaves the harness to pick.
 	Conversation string
-	// Identity is "<Adjective> <base name>" for a drawn adjective, "" for the base
+	// Identity is "<Adjective>-<base name>" for a drawn adjective, "" for the base
 	// name alone. See identity_pool.go.
 	Identity string
 	// Instance is the pool slot the daemon granted, "" for the bare name and "2"
@@ -71,8 +71,8 @@ type launchPlan struct {
 	Session []string `json:"session"`
 }
 
-// composeChild mirrors the acompose shell function so the window runs the same
-// runtime the bare command does. See agentic-os/shell/common.sh.
+// composeChild is the launch command the window runs, and the one definition of
+// how a native agent starts.
 func composeChild(request launchRequest, agentCompose, aos string, shadowed bool) []string {
 	launch := []string{agentCompose, "launch", request.Role, request.Seat}
 	launch = append(launch, request.Extra...)
@@ -105,7 +105,7 @@ func mintShadowID(ctx context.Context, deps commandDeps, aos string) string {
 	return instance
 }
 
-// nativeShadowAvailable probes the same way the acompose shell function does. An
+// nativeShadowAvailable probes whether aos has the shadow verb. An
 // AOS without the shadow verb still launches, just without a leased workspace.
 func nativeShadowAvailable(ctx context.Context, deps commandDeps, aos string) bool {
 	command := []string{aos, "_native-shadow", "--probe"}

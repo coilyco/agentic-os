@@ -82,6 +82,30 @@ func (d *daemon) pairedTerminal(seat string) *ptySession {
 	return paired[0]
 }
 
+// readableTerminal is the terminal beside the calling seat that a status names, as
+// `terminal` or by name. Nil with no error means the target is no terminal.
+func (d *daemon) readableTerminal(message frame) (*ptySession, error) {
+	caller := d.byToken(message.Token)
+	target := strings.TrimSpace(message.Target)
+	if target == "terminal" {
+		if caller == nil {
+			return nil, withExit(exitUsage, errors.New("`terminal` reads the terminal beside the calling seat, so it needs a session token"))
+		}
+		if s := d.pairedTerminal(caller.name); s != nil {
+			return s, nil
+		}
+		return nil, withExit(exitUsage, fmt.Errorf("no terminal is open beside %s. `treectl stage` opens one", caller.name))
+	}
+	s := d.terminal(target)
+	if caller == nil {
+		return nil, nil
+	}
+	if s != nil && d.pairedTerminal(caller.name) != s {
+		return nil, withExit(exitUsage, fmt.Errorf("%s is not beside %s, and a seat reads only the terminal beside it", s.name, caller.name))
+	}
+	return s, nil
+}
+
 func (d *daemon) hasSubscribers() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -98,7 +122,14 @@ func stageRefusal(message frame, reason string) frame {
 func (d *daemon) stage(cl *client, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
-		return withExit(exitUsage, errors.New("treehouse stage speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl stage speaks for a session treehouse launched, and this token names no live one"))
+	}
+	sender.mu.Lock()
+	launcher := sender.launcher
+	sender.mu.Unlock()
+	if launcher != "" {
+		return cl.c.write(stageRefusal(message, sender.name+" was launched by "+launcher+", so no person is at the terminal "+
+			"beside it. Report the wall to "+launcher+" with send_message instead"))
 	}
 	if message.Target != "" || message.Session != "" || message.Role != "" || message.Identity != "" ||
 		message.Seat != "" || message.Label != "" || len(message.Argv) > 0 || len(message.Env) > 0 {
@@ -172,6 +203,28 @@ func (s *ptySession) stageInput(command string) (int, error) {
 	s.trackDraft([]byte(command))
 	s.mu.Unlock()
 	return viewers, nil
+}
+
+// readScreen gives a terminal the screen model a seat has from its start, built from the
+// scrollback on the first read, so a shell nobody reads never pays for one (COI-4098).
+func (s *ptySession) readScreen() {
+	s.size.mu.Lock()
+	rows, cols := s.size.rows, s.size.cols
+	s.size.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.scr != nil {
+		return
+	}
+	s.scr = newScreen(clampSize(rows, 24), clampSize(cols, 80))
+	s.scr.write(s.scrollback)
+}
+
+// draftHeld is whether a staged or typed line waits for Enter, by the key count.
+func (s *ptySession) draftHeld() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.draft > 0
 }
 
 // awaitPrompt waits for a shell to print something and then go quiet.

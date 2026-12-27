@@ -44,5 +44,57 @@ Only the binaries wasm-pack invokes are kept: `wasm-bindgen` for build and
 `wasm-bindgen-test-runner` for `wasm-pack test`. `wasm2es6js` ships in the same
 tarball and wasm-pack never calls it.
 
-The compiled dependency set that goes with these pins is warmed into sccache.
-See [the warm Rust compile cache](rust-warm-cache.md).
+## Warm Rust compile cache
+
+The Rust payload carries `sccache` (`RUSTC_WRAPPER`, cache in `/opt/sccache`) and
+a precompiled copy of a Bevy wasm client's dependency set, built from
+[`rust-warm/Cargo.toml`](../docker/dev-base/rust-warm/Cargo.toml) for each pin
+and for the `release` and `wasm-dev` profiles. A consumer building the same
+crates at the same versions links them from the cache. Cold, that is about 250
+crates.
+
+### Measured
+
+COI-1747: `cargo build --profile wasm-dev --target wasm32-unknown-unknown -p
+tally_client` (tally `5d5efa9`, 2026-12-27, 16-core host under load), cold build
+before and after.
+
+* Before - 365s, no cache.
+* After, `CARGO_TARGET_DIR=/tmp/rust-warm-target` - 41s, 244 of 244 hit.
+* After, any other target directory - 346s, 179 of 244 hit. The 65 misses are
+  the whole bevy and wgpu stack, so almost nothing is saved.
+
+### What decides a hit
+
+A miss is a normal compile, never a failure.
+
+* **Target directory** - crates with a build script read `OUT_DIR`, under
+  `CARGO_TARGET_DIR`, so another directory misses them and everything built on
+  them. `SCCACHE_BASEDIRS=/tmp` did not help. Build with
+  `CARGO_TARGET_DIR=/tmp/rust-warm-target`.
+* **Toolchain and profile** - each `RUST_PINNED_VERSIONS` entry is warmed, with
+  the profile settings in the warm `Cargo.toml`. Another version, or a changed
+  `opt-level`, `lto`, `strip` or `debug`, misses.
+* **Versions and features** - a different `Cargo.lock` pin, or a feature the warm
+  set lacks, misses.
+* **`CARGO_HOME`** - fixed at `/usr/local/cargo`. Moving it misses everywhere.
+* **Architecture** - only `linux/amd64` is warmed, since a Bevy compile under
+  qemu would outrun the arm64 job. arm64 starts empty.
+* **Workspace crates** - path dependencies and incremental builds never cache.
+
+To check a consumer, run `sccache --zero-stats`, the build with the target
+directory above, then `sccache --show-stats`. Hits equal to requests executed
+mean the set matched. `RUSTC_WRAPPER=` empty turns the cache off.
+
+### Keeping it aligned
+
+When the aligned Bevy version moves, edit the version in `rust-warm/Cargo.toml`,
+copy the consumer's `Cargo.lock` over `rust-warm/Cargo.lock`, run `cargo
+metadata` there once so cargo prunes unused entries, and commit. The image build
+reads the lock with `--locked`, so a stale lock fails rather than warming the
+wrong versions.
+
+### Cost
+
+The Rust payload layer grows by 1.09GB: `/opt/sccache` is 567MB and the registry
+sources are 384MB. The build adds one dependency compile per pin and profile.

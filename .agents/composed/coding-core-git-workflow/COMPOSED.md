@@ -5,7 +5,7 @@ description: Git workflow for Kai's repositories. Covers GitHub for git, the Lin
 
 # Git workflow
 
-Default across `~/projects/coilyco-*/*` and `~/projects/coilysiren/*`:
+Default across `~/projects/coilyco/*` and `~/projects/coilysiren/*`:
 
 <!-- TODO: a different ruleset for bridge -->
 
@@ -51,15 +51,6 @@ Use `git reset --hard <sha>` instead of cherry-pick only when nothing else has m
 
 ## Pre-commit canonical entry
 
-Every repo has `.pre-commit-config.yaml` with offline trufflehog:
-
-```yaml
-- id: trufflehog
-  name: trufflehog (secret scan, offline)
-  entry: trufflehog git file://. --since-commit HEAD --no-verification --no-update --fail
-  language: system
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-```
+Every repo's `.pre-commit-config.yaml` carries the managed agentic-os hook block, pinned to a catalog tag. No secret scanner runs at commit time or in CI (COI-4049), so keeping secrets out of tracked files rests on the author.
 
 ## More detail

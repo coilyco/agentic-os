@@ -12,6 +12,11 @@ export interface SystemBrowser {
   onReturn(listener: (url: string) => void): () => void;
   /** Calls `listener` when the browser was dismissed with no return. Android is late. */
   onClosed(listener: () => void): () => void;
+  /** Calls `listener` with the app that opened the sign-in window. Only a Mac says, and
+   * `onscreen` false means the window is on another desktop (COI-5731). */
+  onShown(listener: (shown: { app: string; onscreen: boolean }) => void): () => void;
+  /** Brings that app forward, so macOS switches to the desktop its window is on. */
+  reveal(): Promise<void>;
 }
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -78,6 +83,19 @@ export function systemBrowser(scope: unknown = globalThis): SystemBrowser | null
     },
     onClosed(listener) {
       return listen("closed", () => listener());
+    },
+    onShown(listener) {
+      return listen("shown", (payload) => {
+        const { app, onscreen } = (payload ?? {}) as { app?: unknown; onscreen?: unknown };
+        if (typeof app === "string" && app !== "") listener({ app, onscreen: onscreen === true });
+      });
+    },
+    async reveal() {
+      try {
+        await tauri.invoke(`plugin:${PLUGIN}|reveal`);
+      } catch {
+        throw new HandoffError("Treehouse could not bring that browser forward. Open it from the Dock.");
+      }
     },
   };
 }

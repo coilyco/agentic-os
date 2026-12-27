@@ -25,8 +25,8 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 			return err
 		}
 	}
-	target, ref := splitRef(message.Target)
-	s, err := d.oneNamed(target, ref != "")
+	target, ref, qualified := d.localTarget(message.Target)
+	s, err := d.oneNamed(target, qualified)
 	if err != nil {
 		return err
 	}
@@ -72,10 +72,10 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 	select {
 	case <-s.forgotten:
 	case <-time.After(forgetGrace):
-		return fmt.Errorf("%s ended but the daemon still holds its name, so it was not reopened. `treehouse resume %s` retries it", s.name, s.name)
+		return fmt.Errorf("%s ended but the daemon still holds its name, so it was not reopened. `treectl resume %s` retries it", s.name, s.name)
 	}
 	if err := d.reopen(entry); err != nil {
-		return withExit(exitSpawn, fmt.Errorf("%s closed but did not reopen, `treehouse resume %s` retries it: %w", s.name, s.name, err))
+		return withExit(exitSpawn, fmt.Errorf("%s closed but did not reopen, `treectl resume %s` retries it: %w", s.name, s.name, err))
 	}
 	back, state := d.awaitReload(entry, s.started)
 	reply := frame{Type: "reloaded", ID: message.ID, Session: back, Role: entry.Role, Seat: entry.Seat, State: state}

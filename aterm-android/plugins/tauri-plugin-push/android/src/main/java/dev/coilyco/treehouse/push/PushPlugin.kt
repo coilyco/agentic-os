@@ -90,6 +90,7 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(JSObject().apply {
                 put("token", token)
                 put("device", device())
+                put("version", version())
             })
         }
     }
@@ -104,6 +105,13 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
     fun takeTap(invoke: Invoke) {
         val tap = synchronized(lock) { pending.also { pending = null } }
         invoke.resolve(JSObject().apply { put("tap", tap ?: JSONObject.NULL) })
+    }
+
+    /** The installed versionName, which the broker logs. Empty when unreadable. */
+    private fun version(): String = try {
+        activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty().take(32)
+    } catch (_: Exception) {
+        ""
     }
 
     private fun device(): String {

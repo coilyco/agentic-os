@@ -1,12 +1,9 @@
-#!/usr/bin/env python3
-"""Fail when inlined design-kit `:root` values drift from a published manifest.
+"""Fail when inlined design-kit `:root` values drift from a pinned manifest.
 
-Opt in per repo. Without the config section the hook does nothing.
-
-    [tool.agentic-os.kit-tokens]
-    manifest = "https://.../kit.json"
-    pin = "<manifest hash>"  # in config, so re-copying the CSS keeps it
-    files = ["path/to/vendored.css"]
+Opt in with [tool.agentic-os.kit-tokens]: manifest (repo path of the committed
+kit.json), source (the published URL), source-sha, pin (the manifest hash) and files.
+Pre-commit makes no network call, and `--live` compares the pin with `source` for a
+scheduled job.
 """
 
 from __future__ import annotations
@@ -39,21 +36,23 @@ class Unverified(Exception):
     """The manifest could not be read, which is never the same as in sync."""
 
 
-def fetch_manifest(url: str) -> tuple[str, dict[str, str]]:
-    """Return (hash, tokens) from the published manifest."""
-    if not url.startswith(("https://", "http://")):
-        raise Unverified(f"manifest must be an http(s) URL, got {url!r}")
-    request = urllib.request.Request(url, headers={"User-Agent": "agentic-os"})
+def fetch_manifest(source: str, root: Path = REPO_ROOT) -> tuple[str, dict[str, str]]:
+    """Return (hash, tokens) from a committed manifest path or a published URL."""
+    local = not source.startswith(("https://", "http://"))
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
-            data = json.load(response)
+        if local:
+            data = json.loads((root / source).read_text(encoding="utf-8"))
+        else:
+            request = urllib.request.Request(source, headers={"User-Agent": "agentic-os"})
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+                data = json.load(response)
     except (OSError, ValueError) as error:
-        raise Unverified(f"could not read {url}: {error}") from error
+        raise Unverified(f"could not read {source}: {error}") from error
     if not isinstance(data, dict):
-        raise Unverified(f"{url} is not a manifest object")
+        raise Unverified(f"{source} is not a manifest object")
     digest, tokens = data.get("hash"), data.get("tokens")
     if not isinstance(digest, str) or not isinstance(tokens, dict) or not tokens:
-        raise Unverified(f"{url} carries no hash and tokens")
+        raise Unverified(f"{source} carries no hash and tokens")
     return digest, {str(k): str(v) for k, v in tokens.items()}
 
 
@@ -99,14 +98,22 @@ def check(root: Path) -> list[str]:
     """Problems for the repo at `root`, empty when unconfigured or in sync."""
     if not has_hook_config(HOOK_ID, root) or not is_enabled(HOOK_ID, root):
         return []
-    url = get_str_option(HOOK_ID, "manifest", "", root)
+    path = get_str_option(HOOK_ID, "manifest", "", root)
+    sha = get_str_option(HOOK_ID, "source-sha", "", root)
     pin = get_str_option(HOOK_ID, "pin", "", root)
     files = load_str_list(HOOK_ID, "files", root)
-    missing = [k for k, v in (("manifest", url), ("pin", pin), ("files", files)) if not v]
+    missing = [
+        k for k, v in (("manifest", path), ("source-sha", sha), ("pin", pin), ("files", files)) if not v
+    ]
     if missing:
         return [f"[tool.agentic-os.{HOOK_ID}] is missing: {', '.join(missing)}"]
+    if path.startswith(("https://", "http://")):
+        return [
+            f"manifest {path} is a URL, and pre-commit makes no network call. Commit a copy "
+            "at a repo path, record `source-sha`, and put the URL under `source`."
+        ]
 
-    digest, tokens = fetch_manifest(url)
+    digest, tokens = fetch_manifest(path, root)
     problems: list[str] = []
     for rel in files:
         try:
@@ -117,16 +124,40 @@ def check(root: Path) -> list[str]:
         problems.extend(drift(rel, text, tokens))
     if pin != digest:
         problems.append(
-            f"pin {pin} is stale, the manifest is {digest}. Re-copy the kit, "
+            f"pin {pin} is stale, the committed manifest is {digest}. Re-copy the kit, "
             "then move the pin."
         )
     return problems
 
 
+def check_live(root: Path) -> list[str]:
+    """Problems when the published manifest has moved past the committed copy."""
+    if not has_hook_config(HOOK_ID, root) or not is_enabled(HOOK_ID, root):
+        return []
+    source = get_str_option(HOOK_ID, "source", "", root)
+    path = get_str_option(HOOK_ID, "manifest", "", root)
+    sha = get_str_option(HOOK_ID, "source-sha", "", root)
+    if not source or not path:
+        return [f"[tool.agentic-os.{HOOK_ID}] needs `source` and `manifest` for a live check"]
+    live_digest, live_tokens = fetch_manifest(source, root)
+    pinned_digest, pinned_tokens = fetch_manifest(path, root)
+    if live_digest == pinned_digest:
+        return []
+    changed = sorted(
+        name
+        for name in live_tokens.keys() | pinned_tokens.keys()
+        if normalize(live_tokens.get(name, "")) != normalize(pinned_tokens.get(name, ""))
+    )
+    return [
+        f"{source} is {live_digest}, the committed copy is {pinned_digest} (kit source {sha}). "
+        f"{len(changed)} tokens differ: {', '.join(changed[:8])}. Re-copy the kit, then move the pin."
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
-    del argv
+    live = "--live" in (sys.argv[1:] if argv is None else argv)
     try:
-        problems = check(REPO_ROOT)
+        problems = (check_live if live else check)(REPO_ROOT)
     except Unverified as error:
         print(f"{HOOK_ID}: UNVERIFIED, {error}", file=sys.stderr)
         return 1

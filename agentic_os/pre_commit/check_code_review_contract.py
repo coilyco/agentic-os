@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-from agentic_os.config import is_enabled
+from agentic_os.config import is_enabled, skip_notice
 
 REPO_ROOT = Path.cwd()
 HOOK_ID = "code-review-contract"
@@ -77,8 +77,7 @@ def check_code_review_contract(repo_root: Path | None = None) -> list[str]:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     violations = check_code_review_contract()
     if not violations:
         print("code-review-contract check: OK")

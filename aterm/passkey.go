@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,77 @@ type passkeyUser struct {
 	ID          []byte                `json:"id"`
 	Credentials []webauthn.Credential `json:"credentials"`
 	DeviceKeys  []deviceKey           `json:"device_keys,omitempty"`
+	// Meta is when each passkey enrolled and last asserted, keyed by its key_id.
+	Meta map[string]credentialMeta `json:"meta,omitempty"`
+}
+
+type credentialMeta struct {
+	Enrolled time.Time `json:"enrolled"`
+	LastUsed time.Time `json:"last_used,omitempty"`
+}
+
+// passkeyEntry is one enrolled credential as `treehouse passkey list` shows it.
+type passkeyEntry struct {
+	Kind     string    `json:"kind"`
+	KeyID    string    `json:"key_id"`
+	Enrolled time.Time `json:"enrolled,omitzero"`
+	LastUsed time.Time `json:"last_used,omitzero"`
+}
+
+// list is every enrolled credential, passkeys first.
+func (s *passkeyStore) list() []passkeyEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sync()
+	var out []passkeyEntry
+	for _, held := range s.user.Credentials {
+		id := rawURL.EncodeToString(held.ID)
+		meta := s.user.Meta[id]
+		out = append(out, passkeyEntry{Kind: "passkey", KeyID: id, Enrolled: meta.Enrolled, LastUsed: meta.LastUsed})
+	}
+	for _, held := range s.user.DeviceKeys {
+		out = append(out, passkeyEntry{Kind: "device_key", KeyID: held.KeyID, Enrolled: held.Enrolled, LastUsed: held.LastUsed})
+	}
+	return out
+}
+
+// revokeOne forgets the one credential whose key_id is given, leaving the rest enrolled.
+func (s *passkeyStore) revokeOne(keyID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.follow != "" {
+		return errFollowing
+	}
+	u := &s.user
+	for i, held := range u.Credentials {
+		if rawURL.EncodeToString(held.ID) == keyID {
+			u.Credentials = slices.Delete(u.Credentials, i, i+1)
+			delete(u.Meta, keyID)
+			return s.save()
+		}
+	}
+	for i, held := range u.DeviceKeys {
+		if held.KeyID == keyID {
+			u.DeviceKeys = slices.Delete(u.DeviceKeys, i, i+1)
+			return s.save()
+		}
+	}
+	return fmt.Errorf("no credential has key_id %q, `treectl passkey list` shows them", keyID)
+}
+
+// stamp records an enrollment or an assertion of the passkey with this id.
+func (u *passkeyUser) stamp(id []byte, now time.Time, enrolled bool) {
+	key := rawURL.EncodeToString(id)
+	if u.Meta == nil {
+		u.Meta = map[string]credentialMeta{}
+	}
+	meta := u.Meta[key]
+	if enrolled {
+		meta.Enrolled = now
+	} else {
+		meta.LastUsed = now
+	}
+	u.Meta[key] = meta
 }
 
 func (u *passkeyUser) WebAuthnID() []byte                         { return u.ID }
@@ -174,7 +246,7 @@ func (s *passkeyStore) spendCode(given string) error {
 	defer s.mu.Unlock()
 	if s.code == "" || !s.now().Before(s.expires) {
 		s.code = ""
-		return errors.New("no enrollment code is live, run `treehouse passkey enroll` in a terminal")
+		return errors.New("no enrollment code is live, run `treectl passkey enroll` in a terminal")
 	}
 	if subtle.ConstantTimeCompare([]byte(normalizeCode(given)), []byte(s.code)) != 1 {
 		if s.failures++; s.failures >= enrollAttempts {
@@ -220,6 +292,7 @@ func (s *passkeyStore) finishEnroll(session webauthn.SessionData, raw []byte) er
 		return err
 	}
 	s.user.Credentials = append(s.user.Credentials, *credential)
+	s.user.stamp(credential.ID, s.now().UTC(), true)
 	return s.save()
 }
 
@@ -228,7 +301,7 @@ func (s *passkeyStore) beginAssert(options ...webauthn.LoginOption) (*protocol.C
 	defer s.mu.Unlock()
 	s.sync()
 	if len(s.user.Credentials) == 0 {
-		return nil, nil, errors.New("no passkey is enrolled, run `treehouse passkey enroll` in a terminal")
+		return nil, nil, errors.New("no passkey is enrolled, run `treectl passkey enroll` in a terminal")
 	}
 	return s.rp.BeginLogin(&s.user, options...)
 }
@@ -252,6 +325,7 @@ func (s *passkeyStore) finishAssert(session webauthn.SessionData, raw []byte) er
 			s.user.Credentials[i] = *credential
 		}
 	}
+	s.user.stamp(credential.ID, s.now().UTC(), false)
 	return s.save()
 }
 

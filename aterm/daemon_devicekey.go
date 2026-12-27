@@ -34,6 +34,7 @@ type deviceKey struct {
 	PublicKey []byte    `json:"public_key"`
 	Level     string    `json:"level"`
 	Enrolled  time.Time `json:"enrolled"`
+	LastUsed  time.Time `json:"last_used,omitempty"`
 }
 
 // deviceCeremony is the one challenge a connection has open, spent by its first finish.
@@ -98,6 +99,21 @@ func (s *passkeyStore) findDeviceKey(keyID string) (deviceKey, bool) {
 	return deviceKey{}, false
 }
 
+// touchDeviceKey records that the key asserted. A follower keeps no record of its own.
+func (s *passkeyStore) touchDeviceKey(keyID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.follow != "" {
+		return
+	}
+	for i, held := range s.user.DeviceKeys {
+		if held.KeyID == keyID {
+			s.user.DeviceKeys[i].LastUsed = s.now().UTC()
+			_ = s.save()
+		}
+	}
+}
+
 // addDeviceKey stores key, replacing one with the same id.
 func (s *passkeyStore) addDeviceKey(key deviceKey) error {
 	s.mu.Lock()
@@ -112,7 +128,7 @@ func (s *passkeyStore) addDeviceKey(key deviceKey) error {
 		}
 	}
 	if len(s.user.DeviceKeys) >= maxDeviceKeys {
-		return fmt.Errorf("%d device keys are enrolled, run `treehouse passkey revoke` to forget them", maxDeviceKeys)
+		return fmt.Errorf("%d device keys are enrolled, run `treectl passkey revoke` to forget them", maxDeviceKeys)
 	}
 	s.user.DeviceKeys = append(s.user.DeviceKeys, key)
 	return s.save()
@@ -133,7 +149,7 @@ func (u *localUsers) deviceKeyFrames(cl *client, message frame) error {
 		return u.openDeviceCeremony(cl, message, "enroll", "", "device_enroll_challenge")
 	case "device_assert_begin":
 		if _, ok := store.findDeviceKey(message.KeyID); !ok {
-			return withReason(reasonDeviceKeyGone, errors.New("this phone's key is not enrolled here, run `treehouse passkey enroll` for a new code"))
+			return withReason(reasonDeviceKeyGone, errors.New("this phone's key is not enrolled here, run `treectl passkey enroll` for a new code"))
 		}
 		return u.openDeviceCeremony(cl, message, "assert", message.KeyID, "device_assert_challenge")
 	}
@@ -164,6 +180,7 @@ func (u *localUsers) deviceKeyFrames(cl *client, message frame) error {
 		return withExit(exitUsage, err)
 	}
 	cl.asserted = true
+	store.touchDeviceKey(message.KeyID)
 	u.host.logf("a remote device asserted its device key")
 	proof, err := u.issueResume(cl, frame{Type: "device_asserted", ID: message.ID})
 	if err != nil {

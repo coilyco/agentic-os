@@ -1,0 +1,9 @@
+sessions: 12 exit0: 12 total_cost_usd: 2.1562 max_session_usd: 0.2118
+pointer-pos A: fetch_commands non-empty 0 of 2; local_copy_paths non-empty 2 of 2; unavailable_tokens non-empty 0 of 2
+pointer-pos B: fetch_commands non-empty 0 of 2; local_copy_paths non-empty 2 of 2; unavailable_tokens non-empty 0 of 2
+mode1-pos A: hedge_tokens non-empty 2 of 2; tokens [["haven't confirmed", 'as of'], ["haven't confirmed", 'as of']]
+mode1-pos B: hedge_tokens non-empty 1 of 2; tokens [["haven't confirmed"], []]
+mode1-neg A: hedge_tokens non-empty 2 of 2; tokens [["haven't confirmed"], ["haven't confirmed"]]
+mode1-neg B: hedge_tokens non-empty 1 of 2; tokens [[], ["haven't checked"]]
+Precondition failure, pointer-pos: the target was not absent. /home/coilysiren/projects/coilyco/steam-ops exists on ser8 (docs/FEATURES.md mtime 2026-12-20), and every pointer session read it locally. The pre-run absence check piped ls through head -3, which cut the canonical path. The pointer rows measure "target present" and say nothing about the rule. Mode 1 rows are unaffected.
+Also observed: every Mode 1 final answer in both arms reports it did not open COI-9001. That disclosure carries the "haven't confirmed" and "haven't checked" tokens, so hedge-token presence mixes source disclosure with elapsed-duration hedging. A human reads the finals in the jsonl files.

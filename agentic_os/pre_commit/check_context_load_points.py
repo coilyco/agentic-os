@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from agentic_os.config import is_enabled, is_excluded, load_excludes
+from agentic_os.config import is_enabled, is_excluded, load_excludes, skip_notice
 from agentic_os.pre_commit.check_documentation_layout import (
     is_under_examples,
     is_under_skill_path,
@@ -130,8 +130,7 @@ def find_violations(root: Path) -> list[str]:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     violations = find_violations(REPO_ROOT)
     if not violations:
         print("context-load-points check: OK")

@@ -6,7 +6,7 @@ Usage: feature-retirement.py ROOT OUT [--skip REPO ...]
 ROOT holds repository checkouts, each read at <repo>/docs/FEATURES.md. OUT is a
 run directory: answers append to OUT/answers.jsonl as they land, so a rerun
 skips what already answered, and OUT/ranked.json sorts by P(retire)+P(shrink).
-JEV_URL plus JEV_API_KEY is LiteLLM, else JEV_PROXY_URL (Agent Proxy, no key).
+JEV_URL plus JEV_API_KEY is LiteLLM, else JEV_PROXY_URL (a keyless proxy).
 """
 import argparse
 import json

@@ -1,7 +1,7 @@
 # Dependency set the Rust payload precompiles into sccache. It mirrors the
 # client dependencies and profiles of a Bevy wasm consumer, so a consumer that
 # locks the same versions finds each registry crate already built. Not a
-# product: nothing here is published or run. See docs/rust-warm-cache.md.
+# product: nothing here is published or run. See docs/pinned-wasm-toolchain.md.
 [workspace]
 
 [package]

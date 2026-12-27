@@ -59,6 +59,12 @@ REFUSED = [
     "(env -i HOME=/tmp/x claude)",
     "echo ok; exec env -i HOME=/tmp/x claude",
     "env -i HOME=/tmp/x claude-code",
+    # COI-3687: codex and goose start a login of their own on a fresh home.
+    "env -i HOME=/tmp/scratch codex",
+    "CODEX_HOME=/tmp/scratch codex exec hi",
+    "env -i goose session",
+    "XDG_CONFIG_HOME=/tmp/scratch goose",
+    "tmux new-session -d -s login 'env -i HOME=/tmp/s codex'",
 ]
 
 ALLOWED = [
@@ -67,6 +73,10 @@ ALLOWED = [
     "claude --version",
     "env -i claude --version",
     "HOME=/tmp/scratch claude --help",
+    "env -i codex --version",
+    "HOME=$HOME codex exec hi",
+    "echo goose",
+    "HOME=/tmp/scratch git status && codex --help",
     # The seat's own values are not a fresh login.
     f"CLAUDE_CONFIG_DIR={SEATS_DIR} claude -p hi",
     "HOME=$HOME claude -p hi",
@@ -134,6 +144,19 @@ def test_the_hook_passes_an_allowed_call_silently() -> None:
     result = run_hook(bash("git status"))
 
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_the_refusal_names_the_harness_it_stopped() -> None:
+    assert "`codex`" in GUARD.refusal("env -i codex") and "COI-3687" in GUARD.refusal("env -i codex")
+    assert "`goose`" in GUARD.refusal("env -i goose")
+
+
+def test_the_hook_reads_goose_shell_calls_as_well_as_bash() -> None:
+    payload = {"event": "PreToolUse", "tool_name": "shell", "tool_input": {"command": "env -i goose"}}
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT)], input=json.dumps(payload), capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 2 and "goose" in result.stderr
 
 
 def test_the_hook_ignores_a_tool_that_is_not_bash() -> None:

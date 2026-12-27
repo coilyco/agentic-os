@@ -7,6 +7,24 @@ dist=${AOS_RELEASE_DIST:-"$repo_root/dist"}
 version=${AOS_RELEASE_VERSION:?AOS_RELEASE_VERSION is required}
 bare=${version#aos-v}
 
+# A failing check names itself, so a red release says which check broke
+# instead of exiting 1 with the checksum lines as the last thing printed.
+fail() {
+    echo "check-aos-release: $*" >&2
+    exit 1
+}
+must() {
+    what=$1
+    shift
+    "$@" || fail "$what"
+}
+# need_match <what> <grep args>: reads stdin or a file and names itself on no match.
+need_match() {
+    what=$1
+    shift
+    grep -q "$@" || fail "$what"
+}
+
 # The agent a role launches by default is configuration, owned by the launch
 # profiles the release binaries are stamped from. Derive it, never restate it.
 role_default_agent() {
@@ -32,12 +50,12 @@ role_default_agent() {
     fi
 )
 
-# One family per released binary, plus the bundle, counted from the owning
+# One family per released binary, counted from the owning
 # target lists. aterm has its own, so it is counted apart. See docs/aos-cli.md.
 count_targets() {
     awk '!/^[[:space:]]*(#|$)/ { count++ } END { print count+0 }' "$1"
 }
-release_families="aos aos-bundle aoscompose aosguard"
+release_families="aos aoscompose aosguard"
 family_count=$(printf '%s\n' $release_families | wc -l | tr -d ' ')
 target_count=$(count_targets "$repo_root/aos-cli/release-targets.txt")
 aterm_target_count=$(count_targets "$repo_root/aterm/release-targets.txt")
@@ -73,7 +91,7 @@ for aterm_binary in "$dist"/treehouse-* "$dist"/aterm-*; do
         exit 1
     fi
 done
-if grep -E '(aterm|treehouse)-windows-amd64.exe' "$dist/aos.json" >/dev/null 2>&1; then
+if grep -qE '(aterm|treehouse)-windows-amd64.exe' "$dist/aos.json" 2>/dev/null; then
     echo "the Scoop manifest still installs aterm" >&2
     exit 1
 fi
@@ -91,9 +109,9 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
         exit 1
     fi
     app_dir=$(mktemp -d)
-    tar -xzf "$app_archive" -C "$app_dir"
+    must "$app_archive does not unpack" tar -xzf "$app_archive" -C "$app_dir"
     app="$app_dir/Treehouse.app"
-    test -x "$app/Contents/MacOS/treehouse"
+    must "$app_archive carries no executable Contents/MacOS/treehouse" test -x "$app/Contents/MacOS/treehouse"
     grep -F "<string>$app_identifier</string>" "$app/Contents/Info.plist" >/dev/null || {
         echo "$app_archive does not carry the bundle identifier $app_identifier" >&2
         exit 1
@@ -126,36 +144,22 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
     rm -rf "$app_dir"
 done
 
-for target in $(awk '!/^[[:space:]]*(#|$)/ { print }' \
-    "$repo_root/aos-cli/release-targets.txt"); do
-    goos=${target%%/*}
-    goarch=${target#*/}
-    bundle="$dist/aos-bundle-${goos}-${goarch}.tar.gz"
-    tar -tzf "$bundle" | grep -Fx './share/aos/aosguard-skill/aosguard/SKILL.md' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/aosguard-skill/aosguard/references/commands.yaml' >/dev/null
-    sh "$repo_root/scripts/guardfile-python-modules.sh" "$repo_root" |
-        while IFS= read -r module; do
-            tar -tzf "$bundle" |
-                grep -Fx "./share/aos/python/agentic_os/$(basename "$module")" >/dev/null
-        done
-    tar -tzf "$bundle" | grep -Fx './share/aos/repositories/substrate-repos.txt' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/git_guard.py' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/seatguard/go.mod' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/seatguard/seatguard/main.go' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/aws_guard.py' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/refusal_span.py' >/dev/null
-done
-
-python3 -m json.tool "$dist/aos.json" >/dev/null
-if command -v ruby >/dev/null 2>&1; then
-    ruby -c "$dist/aos.rb" >/dev/null
+# The bundle tarballs are retired (COI-1977): one binary per asset is the whole surface.
+if ls "$dist"/aos-bundle-* >/dev/null 2>&1; then
+    echo "aos-bundle assets are retired but the build produced some" >&2
+    exit 1
 fi
-grep -F "version \"${bare}\"" "$dist/aos.rb" >/dev/null
-grep -F "\"version\": \"${bare}\"" "$dist/aos.json" >/dev/null
-grep -F '"aoscompose"' "$dist/aos.rb" >/dev/null
-grep -F '"aoscompose"' "$dist/aos.json" >/dev/null
-grep -F "aoscomposed" "$dist/aos.rb" >/dev/null
-grep -F "aoscomposed" "$dist/aos.json" >/dev/null
+
+must "aos.json is not valid JSON" python3 -m json.tool "$dist/aos.json" >/dev/null
+if command -v ruby >/dev/null 2>&1; then
+    must "aos.rb is not valid Ruby" ruby -c "$dist/aos.rb" >/dev/null
+fi
+need_match "aos.rb does not carry version ${bare}" -F "version \"${bare}\"" "$dist/aos.rb"
+need_match "aos.json does not carry version ${bare}" -F "\"version\": \"${bare}\"" "$dist/aos.json"
+need_match "aos.rb does not name aoscompose" -F '"aoscompose"' "$dist/aos.rb"
+need_match "aos.json does not name aoscompose" -F '"aoscompose"' "$dist/aos.json"
+need_match "aos.rb does not name aoscomposed" -F "aoscomposed" "$dist/aos.rb"
+need_match "aos.json does not name aoscomposed" -F "aoscomposed" "$dist/aos.json"
 
 case "$(uname -s)/$(uname -m)" in
     Darwin/arm64)
@@ -184,12 +188,12 @@ case "$(uname -s)/$(uname -m)" in
         ;;
 esac
 if [ -n "$native_aos" ]; then
-    actual=$("$native_aos" version)
+    actual=$("$native_aos" version) || fail "$native_aos version failed"
     if [ "$actual" != "$version" ]; then
         echo "native binary reports $actual, expected $version" >&2
         exit 1
     fi
-    actual=$("$native_aoscompose" version)
+    actual=$("$native_aoscompose" version) || fail "$native_aoscompose version failed"
     if [ "$actual" != "$version" ]; then
         echo "native aoscompose binary reports $actual, expected $version" >&2
         exit 1
@@ -201,9 +205,9 @@ if [ -n "$native_aos" ]; then
         --auth=false \
         --dry-run \
         -- \
-        --version)
-    printf '%s\n' "$aos_plan" | grep -F -- "--composed" >/dev/null
-    printf '%s\n' "$aos_plan" | grep -F -- "--guarded" >/dev/null
+        --version) || fail "$native_aos --dry-run failed"
+    printf '%s\n' "$aos_plan" | need_match "aos_plan lacks --composed" -F -- "--composed"
+    printf '%s\n' "$aos_plan" | need_match "aos_plan lacks --guarded" -F -- "--guarded"
     aoscompose_plan=$("$native_aoscompose" \
         --agent codex \
         --role eng-platform \
@@ -211,9 +215,9 @@ if [ -n "$native_aos" ]; then
         --auth=false \
         --dry-run \
         -- \
-        --version)
-    printf '%s\n' "$aoscompose_plan" | grep -F -- "--composed" >/dev/null
-    printf '%s\n' "$aoscompose_plan" | grep -F -- "--guarded" >/dev/null
+        --version) || fail "$native_aoscompose --dry-run failed"
+    printf '%s\n' "$aoscompose_plan" | need_match "aoscompose_plan lacks --composed" -F -- "--composed"
+    printf '%s\n' "$aoscompose_plan" | need_match "aoscompose_plan lacks --guarded" -F -- "--guarded"
     smoke_dir=$(mktemp -d)
     trap 'rm -rf "$smoke_dir"' EXIT HUP INT TERM
     # The launch profiles own which agent a role defaults to, so read the
@@ -226,39 +230,42 @@ if [ -n "$native_aos" ]; then
             --image agentic-os:test \
             --auth=false \
             --dry-run \
-            eng-platform)
-        printf '%s\n' "$aoscompose_default_plan" | grep -F -- "--role eng-platform" >/dev/null
-        printf '%s\n' "$aoscompose_default_plan" | grep -F -- "--layout $platform_agent" >/dev/null
-        printf '%s\n' "$aoscompose_default_plan" | grep -F -- "-- $platform_agent" >/dev/null
+            eng-platform) || fail "aoscompose --dry-run eng-platform failed"
+        printf '%s\n' "$aoscompose_default_plan" | need_match "aoscompose_default_plan lacks --role eng-platform" -F -- "--role eng-platform"
+        printf '%s\n' "$aoscompose_default_plan" | need_match "aoscompose_default_plan lacks --layout $platform_agent" -F -- "--layout $platform_agent"
+        printf '%s\n' "$aoscompose_default_plan" | need_match "aoscompose_default_plan lacks -- $platform_agent" -F -- "-- $platform_agent"
         aoscompose_director_plan=$("$native_aoscompose" \
             --image agentic-os:test \
             --auth=false \
             --dry-run \
-            prod-director)
-        printf '%s\n' "$aoscompose_director_plan" | grep -F -- "--role prod-director" >/dev/null
-        printf '%s\n' "$aoscompose_director_plan" | grep -F -- "--layout $director_agent" >/dev/null
-        printf '%s\n' "$aoscompose_director_plan" | grep -F -- "-- $director_agent" >/dev/null
-        "$native_aosguard" --help >/dev/null
-        "$native_aosguard" --version | grep -Fx "aosguard version $version" >/dev/null
-        "$native_aosguard" ops aws --help >/dev/null
-        "$native_treehouse" --help >/dev/null
+            prod-director) || fail "aoscompose --dry-run prod-director failed"
+        printf '%s\n' "$aoscompose_director_plan" | need_match "aoscompose_director_plan lacks --role prod-director" -F -- "--role prod-director"
+        printf '%s\n' "$aoscompose_director_plan" | need_match "aoscompose_director_plan lacks --layout $director_agent" -F -- "--layout $director_agent"
+        printf '%s\n' "$aoscompose_director_plan" | need_match "aoscompose_director_plan lacks -- $director_agent" -F -- "-- $director_agent"
+        must "aosguard --help failed" "$native_aosguard" --help >/dev/null
+        "$native_aosguard" --version |
+            need_match "aosguard --version is not 'aosguard version $version'" -Fx "aosguard version $version"
+        must "aosguard ops aws --help failed" "$native_aosguard" ops aws --help >/dev/null
+        must "treectl --help failed" "$native_treehouse" --help >/dev/null
+        # treectl is the command, and its own version line says so (COI-3338).
         "$native_treehouse" --version |
-            grep -Fx "treehouse version $version" >/dev/null
+            need_match "treehouse binary --version is not 'treectl version $version'" -Fx "treectl version $version"
         # The old name still runs, and says it is the old name.
         ln -s "$native_treehouse" "$smoke_dir/aterm"
         "$smoke_dir/aterm" --version 2>alias-note.txt |
-            grep -Fx "treehouse version $version" >/dev/null
-        grep -F "old name of \`treehouse\`" alias-note.txt >/dev/null
+            need_match "the aterm alias --version is not 'treectl version $version'" -Fx "treectl version $version"
+        need_match "the aterm alias printed no 'old name of treectl' note" -F "old name of \`treectl\`" alias-note.txt
 
         cp "$repo_root/aterm/testdata/agent-compose" .
         cp "$repo_root/aterm/testdata/aos" .
         cp "$repo_root/aterm/testdata/roster.json" .
-        cp "$repo_root/aterm/testdata/prod-director-codex-overlay.json" .
+        cp "$repo_root/aterm/testdata/prod-director-claude-overlay.json" .
         chmod 0755 agent-compose aos
         # The roster is a live read, so a released aterm that cannot parse it
         # refuses every launch. Listing it exercises that path without a window.
         AGENT_COMPOSE_BIN="$smoke_dir/agent-compose" \
-            "$native_treehouse" --list | grep -F "prod-director" >/dev/null
+            "$native_treehouse" --list |
+            need_match "treectl --list does not show prod-director" -F "prod-director"
         "$native_treehouse" \
             --expression acting \
             --task-title agentic-os-release-smoke \
@@ -266,7 +273,8 @@ if [ -n "$native_aos" ]; then
             --agent-compose-bin "$smoke_dir/agent-compose" \
             --aos-bin "$smoke_dir/aos" \
             --dry-run --json \
-            prod-director codex -- --resume > launch.json
+            prod-director claude -- --resume > launch.json ||
+            fail "treectl --dry-run --json prod-director claude failed"
         # A role that left the roster must be refused, and the refusal has to
         # name the roster rather than fail for some unrelated reason.
         stale_status=0
@@ -277,17 +285,18 @@ if [ -n "$native_aos" ]; then
             echo "an off-roster role should exit 3, got $stale_status" >&2
             exit 1
         fi
-        grep -F "is not a live role" stale-role.txt >/dev/null
+        need_match "the off-roster refusal does not say 'is not a live role'" -F "is not a live role" stale-role.txt
         # The human form is the default now, so the machine one has to be asked
         # for and the operator one has to still name the identity.
         AGENT_COMPOSE_BIN="$smoke_dir/agent-compose" \
             "$native_treehouse" --working-directory "$smoke_dir" \
             --aos-bin "$smoke_dir/aos" \
-            --dry-run prod-director codex | grep -F "expression" >/dev/null
+            --dry-run prod-director claude |
+            need_match "the human launch plan does not name the expression" -F "expression"
         missing_status=0
         "$native_treehouse" --working-directory "$smoke_dir" \
             --agent-compose-bin "$smoke_dir/definitely-not-here" \
-            --dry-run prod-director codex >/dev/null 2>&1 || missing_status=$?
+            --dry-run prod-director claude >/dev/null 2>&1 || missing_status=$?
         if [ "$missing_status" -ne 4 ]; then
             echo "a missing dependency should exit 4, got $missing_status" >&2
             exit 1
@@ -302,10 +311,12 @@ assert plan["format"] == "aterm.launch.v1", plan["format"]
 assert plan["working_directory"] == sys.argv[2]
 assert plan["executable"] == "kitty"
 assert plan["identity"]["role"] == "prod-director"
-assert plan["identity"]["seat"] == "codex"
+assert plan["identity"]["seat"] == "claude"
 # The stub AOS reports no shadow, so the window runs Agent Compose directly.
 assert plan["shadowed"] is False
-assert plan["child"][-4:] == ["launch", "prod-director", "codex", "--resume"], plan["child"]
+# Claude seats carry a --name between the seat and the forwarded arguments.
+assert plan["child"][1:4] == ["launch", "prod-director", "claude"], plan["child"]
+assert plan["child"][-1] == "--resume", plan["child"]
 # The terminal runs the session stage, which keeps a failing launch on screen.
 # kitty takes the program as trailing arguments, so the stage is the tail.
 stage = plan["arguments"].index(sys.argv[3])

@@ -7,8 +7,8 @@ import (
 	"io"
 	"math"
 	"os"
-	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +87,16 @@ func newDaemonCommand() *cli.Command {
 			},
 			&cli.StringFlag{Name: "client-dir", Value: defaultClientDir(), Usage: "built treehouse client served at /"},
 			&cli.DurationFlag{Name: "idle", Value: daemonIdle, Usage: "exit after this long with no session and no client, 0 for never"},
+			&cli.StringFlag{
+				Name:    "seat-user",
+				Usage:   "uid:gid to run seats as, so a seat cannot read the daemon's files. Linux only, the daemon must be root",
+				Sources: cli.EnvVars("ATERM_SEAT_USER"),
+			},
+			&cli.StringFlag{
+				Name:    "seat-proof",
+				Usage:   "one command to run as the seat user at start, its output logged, to show what a seat sees",
+				Sources: cli.EnvVars("ATERM_SEAT_PROOF"),
+			},
 			&cli.BoolFlag{Name: "end-sessions", Usage: "end every session when the daemon stops, instead of leaving them for the next daemon"},
 			&cli.StringFlag{
 				Name:    "sentry-dsn",
@@ -165,6 +175,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(linkConfigEnv),
 			},
 			&cli.StringFlag{
+				Name:    "linear-config",
+				Usage:   "file naming the connector for Linear records, else ~/.config/aterm/linear.json. off reads none",
+				Sources: cli.EnvVars(linearConfigEnv),
+			},
+			&cli.StringFlag{
 				Name:    "discord-config",
 				Usage:   "file naming the connector that lists Discord channels, else ~/.config/aterm/discord.json. off reads none",
 				Sources: cli.EnvVars(discordConfigEnv),
@@ -203,6 +218,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device stays unlocked with no action from its person, then it is locked and shown nothing. 0 or off never ends it",
 				Sources: cli.EnvVars(idleLockEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "loopback-unlock",
+				Usage:   "a browser on this host unlocks with a passkey or device key before it types, as a remote device does",
+				Sources: cli.EnvVars(loopbackUnlockEnv),
+			},
 			&cli.IntFlag{
 				Name:    "seat-limit",
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
@@ -217,6 +237,11 @@ func newDaemonCommand() *cli.Command {
 				Name:    "seat-roles",
 				Usage:   "the only roles this host runs seats of, any role when unset",
 				Sources: cli.EnvVars(seatRolesEnv),
+			},
+			&cli.StringSliceFlag{
+				Name:    "host-aliases",
+				Usage:   "alias=host pairs, so `seat@alias` reaches a daemon host by another name. None when unset",
+				Sources: cli.EnvVars(hostAliasesEnv),
 			},
 			&cli.StringSliceFlag{
 				Name:    "keep-seats",
@@ -312,6 +337,10 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			hostAliases, err := parseHostAliases(cmd.StringSlice("host-aliases"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			own, err := isolateBesideHost(cmd.String("socket"))
 			if err != nil {
 				return withExit(exitUsage, err)
@@ -340,6 +369,7 @@ func newDaemonCommand() *cli.Command {
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
 				ClientDir:          cmd.String("client-dir"),
 				LinksFile:          linksFile(cmd.String("links-config")),
+				LinearFile:         linearFile(cmd.String("linear-config")),
 				DiscordFile:        connectorFile(cmd.String("discord-config"), "discord.json"),
 				LinkPreviews:       cmd.Bool("link-previews"),
 				LinkPreviewSkip:    cmd.StringSlice("link-preview-skip"),
@@ -348,16 +378,20 @@ func newDaemonCommand() *cli.Command {
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),
+				SeatUser:           cmd.String("seat-user"),
+				SeatProof:          cmd.String("seat-proof"),
 				SentryDSN:          cmd.String("sentry-dsn"),
 				VAPIDKey:           cmd.String("vapid-key"),
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				IdleLock:           idleLock,
+				LoopbackUnlock:     cmd.Bool("loopback-unlock"),
 				DraftStashAfter:    cmd.Duration("draft-stash-after"),
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,
+				HostAliases:        hostAliases,
 				SeatEnv:            cmd.StringSlice("seat-env"),
 				GuardShims:         cmd.String("guard-shims"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
@@ -401,14 +435,33 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
 			&cli.BoolFlag{Name: "interrupt", Usage: "stop a busy target's turn with Esc first, so the message is its next prompt. Director only, one live seat on this host"},
+			&cli.StringFlag{Name: "ack", Usage: "tell this session when the target has not written back within this long (5m), so a dispatch is never left unanswered"},
+			&cli.BoolFlag{Name: "dispatch", Usage: "a dispatch of work: --ack 5m when --ack is absent"},
 			&cli.StringFlag{Name: "deadline", Usage: "when the message stops being useful (15m, 16:31Z, or a full time), which alerts like --urgent"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
+			&cli.BoolFlag{Name: "dry-run", Usage: "print the host the target resolves to and send nothing, so an alias can be checked"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			args := cmd.Args().Slice()
+			if cmd.Bool("dry-run") {
+				if len(args) < 1 {
+					return withExit(exitUsage, fmt.Errorf("treehouse send --dry-run needs a target"))
+				}
+				route, err := hostRouteOf(args[0])
+				if err != nil {
+					return err
+				}
+				if cmd.Bool("json") {
+					encoded, _ := json.MarshalIndent(route, "", "  ")
+					_, err = fmt.Fprintf(cmd.Root().Writer, "%s\n", encoded)
+				} else {
+					_, err = fmt.Fprintln(cmd.Root().Writer, describeHostRoute(route))
+				}
+				return err
+			}
 			if len(args) < 2 {
-				return withExit(exitUsage, fmt.Errorf("treehouse send needs a target and a message. `treehouse agents` lists targets"))
+				return withExit(exitUsage, fmt.Errorf("treectl send needs a target and a message. `treectl agents` lists targets"))
 			}
 			body := strings.Join(args[1:], " ")
 			if body == "-" {
@@ -424,7 +477,11 @@ func newSendCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
-			state, err := sendMessage(args[0], body, sendOptions{Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
+			ack, err := parseAck(cmd.String("ack"), cmd.Bool("dispatch"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
+			state, err := sendMessage(args[0], body, sendOptions{Ack: ack, Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
 				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat"),
 				Urgent: cmd.Bool("urgent"), Deadline: deadline, Interrupt: cmd.Bool("interrupt")})
 			if err != nil {
@@ -455,6 +512,23 @@ type sendOptions struct {
 	Urgent    bool
 	Deadline  *time.Time
 	Interrupt bool
+	// Ack is how long the target has to write back before the sender is told (COI-5985).
+	Ack time.Duration
+}
+
+// parseAck reads --ack as a duration, 5m for a bare --dispatch, and zero for neither.
+func parseAck(text string, dispatch bool) (time.Duration, error) {
+	if text == "" {
+		if dispatch {
+			return defaultAckWithin, nil
+		}
+		return 0, nil
+	}
+	within, err := time.ParseDuration(text)
+	if err != nil || within <= 0 || within > maxAckWithin {
+		return 0, fmt.Errorf("ack: %q should be a duration from 1s to %s, such as 5m", text, maxAckWithin)
+	}
+	return within, nil
 }
 
 // parseDeadline reads a deadline as a timer reads its due time, nil for none.
@@ -489,7 +563,7 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return peerMessage{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: treehouse send speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treectl send speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -516,13 +590,17 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates urgent sends and would alert nobody. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if opts.Ack > 0 && !slices.Contains(c.features, ackFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --ack and would watch for no answer. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
 	if opts.Interrupt && !slices.Contains(c.features, sendInterruptFeature) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --interrupt and would only queue. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
 		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat,
-		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt})
+		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt, Ack: int(math.Ceil(opts.Ack.Seconds()))})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)
@@ -614,7 +692,7 @@ func launchRole(role, seat string) error {
 }
 
 // reopenSeat resumes a closed seat's conversation through this binary, the
-// launch `treehouse resume --headless` makes, in bypass for claude.
+// launch `treectl resume --headless` makes, in bypass for claude.
 func reopenSeat(entry ledgerEntry) error {
 	args, err := resumeArgs(entry, readLedger(ledgerDir()), true, false)
 	if err != nil {
@@ -631,11 +709,11 @@ func runSelf(args []string) error {
 	if err != nil {
 		return err
 	}
-	command := exec.Command(self, args...)
+	command := selfCommand(self, args...)
 	// The daemon and a shadow seat both launch from an environment whose home
 	// is not the projects root's, so the child starts on the canonical one.
 	if environ := canonicalEnviron(os.Environ(), readCanonicalLaunch()); environ != nil {
-		command.Env = environ
+		command.Env = append(environ, selfCallEnv+"=1")
 	}
 	output, err := command.CombinedOutput()
 	if err != nil {
@@ -667,7 +745,7 @@ func describeMessage(state peerMessage) string {
 func newAgentsCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "agents",
-		Usage: "list the live sessions the daemon holds, the targets `treehouse send` takes",
+		Usage: "list the live sessions the daemon holds, the targets `treectl send` takes",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, as " + agentsFormat}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			views, features, err := listLive()
@@ -696,15 +774,23 @@ func newAgentsCommand() *cli.Command {
 				fmt.Fprintf(writer, "%s %-32s %-16s %-8s %s\n", marker, view.Name, view.Identity, view.Seat, agentState(view))
 			}
 			for _, seat := range remote {
-				state := seat.State
-				if seat.SameNode {
-					state = strings.TrimSpace(state + " (this machine)")
-				}
-				fmt.Fprintf(writer, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
+				writeRemoteSeat(writer, seat)
 			}
 			return nil
 		},
 	}
+}
+
+// writeRemoteSeat is one linked host's seat on the agents list, its lane note last.
+func writeRemoteSeat(w io.Writer, seat meshSeat) {
+	state := seat.State
+	if seat.SameNode {
+		state = strings.TrimSpace(state + " (this machine)")
+	}
+	if seat.Activity != "" {
+		state += ", doing " + strconv.Quote(seat.Activity)
+	}
+	fmt.Fprintf(w, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
 }
 
 type agentsDoc struct {
@@ -836,7 +922,7 @@ func askChoice(ctx context.Context, asks []choiceAsk) (choiceAnswer, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: treehouse ask speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treectl ask speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -935,7 +1021,7 @@ func newAskCommand() *cli.Command {
 			}
 			args := cmd.Args().Slice()
 			if len(args) < 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse ask needs a question"))
+				return withExit(exitUsage, fmt.Errorf("treectl ask needs a question"))
 			}
 			ask := choiceAsk{Question: args[0], Header: cmd.String("header"), AllowOther: cmd.Bool("other"), Multi: cmd.Bool("multi")}
 			for _, raw := range args[1:] {

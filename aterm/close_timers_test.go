@@ -26,7 +26,7 @@ func TestACloseNamesTheArmedTimersItLeaves(t *testing.T) {
 			t.Fatalf("close %s: %v", name, err)
 		}
 		hasTimer := strings.Contains(closed.Text, "left 1 armed timer(s)") &&
-			strings.Contains(closed.Text, "weekly check of the registry") && strings.Contains(closed.Text, "treehouse timer cancel")
+			strings.Contains(closed.Text, "weekly check of the registry") && strings.Contains(closed.Text, "treectl timer cancel")
 		if hasTimer != (name == "closer-with-timer") || (name == "closer-without" && closed.Text != "") {
 			t.Fatalf("closing %s said %q", name, closed.Text)
 		}

@@ -126,9 +126,25 @@ func showsCard(seat, text string) bool { return heldScreen(seat, text) != "" }
 // detectScreen names what a seat's screen shows. A held screen reads even before the
 // seat is ready, since a sign-in screen is why one never becomes ready.
 func detectScreen(seat string, lines []string, ready bool, quiet time.Duration) string {
-	text := strings.Join(lines, "\n")
-	if kind := heldScreen(seat, text); kind != "" {
-		return kind
+	return new(screenReading).detect(seat, strings.Join(lines, "\n"), ready, quiet)
+}
+
+// screenReading keeps what one screen's text says, which only the text decides. A seat
+// reads its screen five times a second and the text rarely moves (COI-5888).
+type screenReading struct {
+	text string
+	held string
+	// busy and idle are 0 until asked, then 1 for no and 2 for yes.
+	busy, idle int8
+	set        bool
+}
+
+func (r *screenReading) detect(seat, text string, ready bool, quiet time.Duration) string {
+	if !r.set || r.text != text {
+		*r = screenReading{text: text, held: heldScreen(seat, text), set: true}
+	}
+	if r.held != "" {
+		return r.held
 	}
 	if !ready {
 		return stateStarting
@@ -136,13 +152,26 @@ func detectScreen(seat string, lines []string, ready bool, quiet time.Duration) 
 	if quiet < busyWindow {
 		return stateBusy
 	}
-	if mark := busyMarkOf(seat); mark != nil && mark.MatchString(text) {
+	if r.marked(busyMarkOf(seat), &r.busy) {
 		return stateBusy
 	}
-	if mark := idleMarkOf(seat); mark != nil && mark.MatchString(text) {
+	if r.marked(idleMarkOf(seat), &r.idle) {
 		return stateIdle
 	}
 	return screenUnknown
+}
+
+func (r *screenReading) marked(mark *regexp.Regexp, seen *int8) bool {
+	if mark == nil {
+		return false
+	}
+	if *seen == 0 {
+		*seen = 1
+		if mark.MatchString(r.text) {
+			*seen = 2
+		}
+	}
+	return *seen == 2
 }
 
 // stateOf folds a screen reading into the coarse state, where unknown stays idle as it
@@ -165,7 +194,7 @@ func classify(seat string, lines []string, ready bool, quiet time.Duration) stri
 	return stateOf(detectScreen(seat, lines, ready, quiet), ready)
 }
 
-// sessionStatus is the read-only answer to `treehouse status`: what the session is
+// sessionStatus is the read-only answer to `treectl status`: what the session is
 // doing and what its screen shows, without typing into it or focusing a window.
 type sessionStatus struct {
 	Name  string `json:"name"`

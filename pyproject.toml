@@ -12,7 +12,6 @@ authors = [{ name = "Kai Ase Siren" }]
 requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6.0.3",
-    "ruamel.yaml>=0.19",
     "tomli>=2.4; python_version < '3.11'",
 ]
 keywords = [
@@ -37,15 +36,13 @@ Homepage = "https://github.com/coilyco/agentic-os"
 Issues = "https://github.com/coilyco/agentic-os/issues"
 
 [project.scripts]
-check-agent-compose-size = "agentic_os.pre_commit.check_agent_compose_size:main"
-check-agent-compose-dedup = "agentic_os.pre_commit.check_agent_compose_dedup:main"
 check-skills = "agentic_os.pre_commit.check_skill:main"
+check-skills-changed = "agentic_os.pre_commit.check_skill:main_changed"
 check-composed-skills = "agentic_os.pre_commit.check_composed_skills:main"
 check-dead-links = "agentic_os.pre_commit.check_dead_links:main"
 check-outbound-links = "agentic_os.pre_commit.check_outbound_links:main"
 check-link-liveness = "agentic_os.link_liveness:main"
 check-composed-consumers = "agentic_os.composed_consumers:main"
-check-catalog-doc-size = "agentic_os.pre_commit.check_catalog_doc_size:main"
 check-catalog-trifecta = "agentic_os.pre_commit.check_catalog_trifecta:main"
 check-code-review-contract = "agentic_os.pre_commit.check_code_review_contract:main"
 check-code-comments = "agentic_os.pre_commit.check_code_comments:main"
@@ -61,12 +58,9 @@ check-context-budget = "agentic_os.pre_commit.check_context_budget:main"
 agents-context-inventory = "agentic_os.agents_context_inventory:main"
 check-aws-config = "agentic_os.pre_commit.check_aws_config:main"
 check-ssm-path = "agentic_os.pre_commit.check_ssm_path:main"
-check-yaml-strict = "agentic_os.pre_commit.check_yaml_strict:main"
 check-repo-pointer-skills = "agentic_os.pre_commit.check_repo_pointer_skills:main"
-check-agents-pointer = "agentic_os.pre_commit.check_agents_pointer:main"
 check-git-workflow = "agentic_os.pre_commit.check_git_workflow:main"
 check-misplaced-skills = "agentic_os.pre_commit.check_misplaced_skills:main"
-check-seed-skills = "agentic_os.pre_commit.check_seed_skills:main"
 check-seed-skills-drift = "agentic_os.pre_commit.check_seed_skills_drift:main"
 check-caps-reference-drift = "agentic_os.pre_commit.check_caps_reference_drift:main"
 check-leak-guard = "agentic_os.pre_commit.check_leak_guard:main"
@@ -145,6 +139,44 @@ org = "coilyco"
 [tool.agentic-os.issue-reference-guard]
 enabled = true
 excludes = ["agentic_os.egg-info/**", "aos_precommit.egg-info/**"]
+# Hex colors, fixture strings and commit-message samples read as bare refs and carry none.
+allow_globs = [
+    "evaluations/**",
+    "**/*_test.go",
+    "**/*.svg",
+    "**/*.css",
+    "aterm/testdata/**",
+    "aterm/brand.go",
+    "aterm/composer_sent_test.go",
+    "aterm/draft_stash_test.go",
+    "aterm/draft_test.go",
+    "aterm/seat_work_test.go",
+    "aterm/submit_test.go",
+    "aterm/transcript_test.go",
+    "aos-cli/native_release_test.go",
+    "aterm-client/src/lib/brand-sheet.test.ts",
+    "aterm-client/src/lib/brand.test.ts",
+    "aterm-client/src/lib/os-chrome.test.ts",
+    "aterm-client/src/lib/pending-sends.test.ts",
+    "aterm-client/src/lib/roster.test.ts",
+    "aterm-client/src/lib/sessions.test.ts",
+    "aterm-client/src/journeys/image-send-history.dom.test.ts",
+    "aterm-client/src/components/Moss.svelte",
+    "aterm-client/src/components/Terminal.svelte",
+    "aterm-client/scripts/bark-tiles.mjs",
+    "aterm-android/**",
+    "scripts/ci/aterm-android.sh",
+    "aos-cli/native_branch_landed_test.go",
+    "scripts/apply-agentic-os-hooks.py",
+    "aos-cli/native_mcp_spec_test.go",
+    "aos-cli/native_release.go",
+    "aos-cli/repositories.go",
+    "aterm/nested_test.go",
+    "docs/build-file-headers.md",
+    ".agents/skills/tooling-verify-for-the-human/SKILL.md",
+    ".agents/skills/tooling-aterm-client/references/android-push.md",
+    ".agents/skills/tooling-aterm-client/references/slack-adapter.md",
+]
 
 [dependency-groups]
 dev = ["pytest>=9"]
@@ -165,3 +197,14 @@ agentic_os = [
     "outbound_link_rules.json",
     "workflow_contract.json",
 ]
+
+# The Treehouse controls take the core kit scale (COI-5575). The pinned copy was
+# generated from website main at 94955e36c9c4. Regenerate with
+# buildKitManifest on a newer commit, then move the pin and `source-sha`. The
+# kit-drift workflow compares the pin with `source`, which pre-commit never reads.
+[tool.agentic-os.kit-tokens]
+manifest = "aterm-client/src/brand/kit-manifest.json"
+source = "https://www.coilysiren.me/kit.json"
+source-sha = "94955e36c9c4"
+pin = "60b182a3b2f1fca3"
+files = ["aterm-client/src/brand/controls.css"]

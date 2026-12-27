@@ -1,0 +1,278 @@
+{
+  "name": "links open on a tap, and a long-pressed code span copies and pastes the same words (COI-4095)",
+  "start": "seat",
+  "reply": "Read the [docs page](https://example.com/docs) first, and also https://example.org/bare-url for the rest.\n\nThen run `just aterm-client-gate` before you push.",
+  "steps": [
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h)h.click();return h?'opened':'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap-text",
+      "text": "1 more"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap-text",
+      "text": "Reply, fixture"
+    },
+    {
+      "op": "wait",
+      "pattern": "Then run",
+      "timeout": 40
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "shot",
+      "name": "reply"
+    },
+    {
+      "op": "eval",
+      "js": "document.querySelectorAll('.transcript a[href]').length",
+      "save": "links",
+      "expect": "^2$"
+    },
+    {
+      "op": "assert",
+      "js": "[...document.querySelectorAll('.transcript a[href]')].map(a=>a.getAttribute('href')).join()==='https://example.com/docs,https://example.org/bare-url'",
+      "message": "the markdown link and the bare URL both render as links"
+    },
+    {
+      "op": "tap",
+      "selector": ".transcript a[href='https://example.com/docs']"
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-markdown-link"
+    },
+    {
+      "op": "shot",
+      "name": "markdown-link-opened"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "wait",
+      "pattern": "Then run",
+      "timeout": 30
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const a=document.querySelector(\"a[href='https://example.org/bare-url']\");a.scrollIntoView({block:'center'});const r=a.getClientRects()[0],d=window.devicePixelRatio;window.__x=Math.round((r.x+r.width/2)*d);window.__y=Math.round((r.y+r.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "bare",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "bx"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "by"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "$bx",
+        "$by"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-bare-url"
+    },
+    {
+      "op": "shot",
+      "name": "bare-url-opened"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "wait",
+      "pattern": "Then run",
+      "timeout": 30
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=[...document.querySelectorAll('.transcript code')].find(e=>e.textContent.includes('aterm-client-gate'));if(!c)return 'none';c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect(),d=window.devicePixelRatio;window.__x=Math.round((r.x+Math.min(r.width/2,40))*d);window.__y=Math.round((r.y+r.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "pt",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "px"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "py"
+    },
+    {
+      "op": "shot",
+      "name": "before-long-press"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "swipe",
+        "$px",
+        "$py",
+        "$px",
+        "$py",
+        "900"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "ui-dump",
+      "name": "long-press-menu"
+    },
+    {
+      "op": "shot",
+      "name": "long-press"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y-113)",
+      "save": "ty"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "127",
+        "$ty"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "sleep",
+      "seconds": 0.5
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": ""
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "279"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "eval",
+      "js": "document.querySelector('#composer-input').value",
+      "save": "pasted"
+    },
+    {
+      "op": "assert",
+      "js": "'$pasted'.length>0&&'just aterm-client-gate'.includes('$pasted')",
+      "message": "what a long-press copy took from the code span is what pastes into the composer"
+    },
+    {
+      "op": "shot",
+      "name": "pasted"
+    }
+  ]
+}

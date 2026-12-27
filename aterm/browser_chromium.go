@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -43,6 +44,16 @@ func browserViewport() (width, height int) {
 		}
 	}
 	return defaultViewportWidth, defaultViewportHeight
+}
+
+// applyViewport pins a page to browserViewport once, at attach. --window-size cannot, as
+// headless Chrome floors it at 500 wide. Not mobile: that lays a no-meta page out at 980.
+func applyViewport(ctx context.Context, cdp *cdpClient, session string) error {
+	width, height := browserViewport()
+	_, err := cdp.call(ctx, session, "Emulation.setDeviceMetricsOverride", map[string]any{
+		"width": width, "height": height, "deviceScaleFactor": 1, "mobile": false,
+	})
+	return err
 }
 
 // browserLink is a started browser as the daemon sees it: the CDP stream pair,

@@ -160,12 +160,31 @@ func runLaunchAgent(_ context.Context, cmd *cli.Command) error {
 	if role == "" {
 		return fmt.Errorf("_launch-agent needs a role")
 	}
+	if err := refuseUnattendedCrossRoleLaunch(role); err != nil {
+		return err
+	}
 	agent, err := standaloneDefaultAgentForRole(role)
 	if err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(cmd.Root().Writer, agent)
 	return err
+}
+
+// exitCrossRoleLaunch is what treehouse reads back to stop a launch rather than fall
+// back to its own default, so the number is shared with aterm/exit.go.
+const exitCrossRoleLaunch = 10
+
+// refuseUnattendedCrossRoleLaunch: a headless seat launches its own role only (COI-1123).
+// A person's shell sets neither the role nor the marker, so a human is untouched.
+func refuseUnattendedCrossRoleLaunch(role string) error {
+	caller := strings.TrimSpace(os.Getenv("AGENT_GIT_ATTRIBUTION_ROLE"))
+	if caller == "" || caller == role || os.Getenv(atermSessionOriginEnv) != "headless" {
+		return nil
+	}
+	return cli.Exit(fmt.Sprintf(
+		"a %s seat running unattended cannot launch a %s seat. Open it as %s, or ask a human to launch it",
+		caller, role, caller), exitCrossRoleLaunch)
 }
 
 const launchProfilesFormat = "aos.launch-profiles.v1"

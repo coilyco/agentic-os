@@ -10,6 +10,7 @@ import (
 )
 
 func TestSeatEnvFillsOnlyWhatTheLauncherLacks(t *testing.T) {
+	t.Setenv(nativeSessionsDirEnv, "") // a seat exports its own, which the daemon would append
 	t.Setenv("SEATENV_HELD", "from-daemon")
 	t.Setenv("SEATENV_UNLISTED", "from-daemon")
 	d := &daemon{seatEnv: []string{"SEATENV_HELD", "SEATENV_ABSENT", ""}}

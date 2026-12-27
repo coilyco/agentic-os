@@ -161,6 +161,25 @@ See https://warpdotdev/Warp/issues/2579 for the upstream workaround.
     assert "issue-url" not in err
 
 
+def test_issue_guard_passes_tracker_refs_and_hex_colours(monkeypatch, tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _write(repo, "pyproject.toml", """
+[tool.agentic-os.issue-reference-guard]
+enabled = true
+""")
+    _write(
+        repo,
+        "docs/refs.md",
+        "Tracked in COI-934 and COI-5011.\nFrozen teable:coilyco/deploy#8657 stays.\n",
+    )
+    _write(repo, "app.css", "a { color: #352513; border-color: #12345678; stroke: #000; }\nx.endsWith(\"#0\")\n")
+    _git(repo, "add", "-A")
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(cfg, "REPO_ROOT", repo, raising=True)
+    monkeypatch.setattr(text_scan, "REPO_ROOT", repo, raising=True)
+    assert ir.main([]) == 0
+
+
 def test_published_python_hook_entries_have_console_scripts() -> None:
     scripts = _project_scripts()
     hooks = _published_python_hooks()
@@ -195,11 +214,16 @@ _GUARDS = {
 def _wire(repo: Path, hook_id: str, module: str, monkeypatch) -> None:
     """Point pre-commit in `repo` at the shipped definition of `hook_id`."""
     hooks = yaml.safe_load((REPO_ROOT / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
-    shipped = next(h for h in hooks if h["id"] == hook_id)
+    shipped = next((h for h in hooks if h["id"] == hook_id), None)
+    if shipped is None:
+        # A hook this repo runs but no longer ships (COI-4990) is defined only locally.
+        own = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+        shipped = next(h for r in own["repos"] for h in r["hooks"] if h["id"] == hook_id)
     # Only the entry and language change. The file selection fields come from the
     # shipped definition, which is the thing under test.
     local = {k: shipped[k] for k in ("id", "name", "always_run", "pass_filenames", "stages")}
-    local |= {"language": "system", "entry": f'"{sys.executable}" -m {module}'}
+    # The run selects the manual stage, whichever stage the hook's own config runs it at.
+    local |= {"language": "system", "entry": f'"{sys.executable}" -m {module}', "stages": ["manual"]}
     config = {"repos": [{"repo": "local", "hooks": [local]}]}
     (repo / ".pre-commit-config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
     # The config names the hook id, which the placeholder guard would itself flag.

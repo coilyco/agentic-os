@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/urfave/cli/v3"
@@ -67,16 +68,40 @@ func newPasskeyCommand() *cli.Command {
 				},
 			},
 			{
-				Name:  "revoke",
-				Usage: "forget every enrolled passkey here, and on followers of a --passkeys-ssm parameter named",
-				Flags: []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish", Usage: "revoke here only, leaving the published passkeys"}},
+				Name:  "list",
+				Usage: "show each enrolled credential: its kind, key_id, when it enrolled, and when it last asserted",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					out := cmd.Root().Writer
-					_, _, err := passkeyAdmin("passkey_revoke", out)
+					reply, _, err := passkeyAdmin("passkey_list", io.Discard)
 					if err != nil {
 						return err
 					}
-					fmt.Fprintln(out, "every passkey is revoked here")
+					if len(reply.Passkeys) == 0 {
+						_, err = fmt.Fprintln(out, "no passkey or device key is enrolled")
+						return err
+					}
+					for _, entry := range reply.Passkeys {
+						fmt.Fprintf(out, "%-10s %s  enrolled %s  last used %s\n", entry.Kind, entry.KeyID, stampOrNever(entry.Enrolled, "unknown"), stampOrNever(entry.LastUsed, "never"))
+					}
+					return nil
+				},
+			},
+			{
+				Name:      "revoke",
+				ArgsUsage: "[key_id]",
+				Usage:     "forget every enrolled passkey here, or only the one key_id named, and on followers of a --passkeys-ssm parameter named",
+				Flags:     []cli.Flag{passkeysSSMFlag(), &cli.BoolFlag{Name: "no-publish", Usage: "revoke here only, leaving the published passkeys"}},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					out := cmd.Root().Writer
+					keyID := cmd.Args().First()
+					if _, _, err := passkeyAdmin("passkey_revoke", out, keyID); err != nil {
+						return err
+					}
+					if keyID != "" {
+						fmt.Fprintf(out, "%s is revoked here, and the other credentials stay enrolled\n", keyID)
+					} else {
+						fmt.Fprintln(out, "every passkey is revoked here")
+					}
 					name := publishTarget(cmd)
 					if name == "" {
 						return nil
@@ -84,7 +109,7 @@ func newPasskeyCommand() *cli.Command {
 					if err := publishPasskeys(name); err != nil {
 						return withExit(exitSpawn, fmt.Errorf("revoked here, but the published passkeys remain: %w", err))
 					}
-					_, err = fmt.Fprintf(out, "Published the revoke to %s. Followers drop the passkeys on their next refresh.\n", name)
+					_, err := fmt.Fprintf(out, "Published the revoke to %s. Followers drop the passkeys on their next refresh.\n", name)
 					return err
 				},
 			},
@@ -94,7 +119,7 @@ func newPasskeyCommand() *cli.Command {
 
 // passkeyAdmin sends kind and reports whether the daemon is a personal host, which asks
 // Touch ID first.
-func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
+func passkeyAdmin(kind string, notice io.Writer, keyID ...string) (frame, bool, error) {
 	c, err := dialDaemon(false)
 	if err != nil {
 		return frame{}, false, withExit(exitMissing, err)
@@ -108,11 +133,18 @@ func passkeyAdmin(kind string, notice io.Writer) (frame, bool, error) {
 	if personal {
 		fmt.Fprintln(notice, "This is a personal host, so it asks for Touch ID on it now.")
 	}
-	reply, err := c.request(frame{Type: kind})
+	reply, err := c.request(frame{Type: kind, KeyID: strings.Join(keyID, "")})
 	if err != nil && reply.Code != 0 {
 		return reply, personal, withExit(reply.Code, err)
 	}
 	return reply, personal, err
+}
+
+func stampOrNever(t time.Time, absent string) string {
+	if t.IsZero() {
+		return absent
+	}
+	return t.Local().Format("2006-01-02 15:04")
 }
 
 // publishTarget is where an enroll or revoke publishes, empty for nowhere. Nothing is

@@ -3,6 +3,7 @@
   import { fadeInNew } from "../lib/motion";
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import ShareRequestCards from "./ShareRequestCards.svelte";
   import { app, dismissPageNews, dismissPages, openHostedPage, openPage, refreshHostedPages, refreshPageViews, restorePage } from "../lib/app.svelte";
   import { pageMemory } from "../lib/page-dismissals.svelte";
   import { agoText, listRows, whyHidden, type ListRow } from "../lib/page-list";
@@ -83,6 +84,7 @@
       </div>
     </div>
     <p class="visually-hidden" role="status">{said}</p>
+    {#if signedIn}<ShareRequestCards />{/if}
     {#if listError}
       <p class="failure">Published pages could not load. <button type="button" class="tool" onclick={() => refreshHostedPages()}>Check again</button></p>
     {/if}

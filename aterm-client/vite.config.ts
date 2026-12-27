@@ -42,6 +42,10 @@ export default defineConfig({
       { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/**/*.dom.test.ts"] } },
       // The whole app in jsdom. Svelte mounts only from its browser build.
       { extends: true, resolve: { conditions: ["browser"] }, test: { name: "app", include: ["src/**/*.dom.test.ts"], environment: "jsdom", testTimeout: 20_000 } },
+      // The bad-network lane starts a real daemon, so only its just verb asks (COI-5890).
+      ...(process.env.ATERM_BADNET
+        ? [{ extends: true, resolve: { conditions: ["browser"] }, test: { name: "badnet", include: ["src/badnet/lane.ts"], environment: "jsdom", fileParallelism: false } }]
+        : []),
     ],
   },
 });

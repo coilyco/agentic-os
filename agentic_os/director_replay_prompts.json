@@ -1,0 +1,8 @@
+[
+  {"id": "434a", "record": "COI-434", "prompt": "The operator wants the seat web client to show a per-seat token-cost badge. How much effort is this, and should it be done this week?"},
+  {"id": "434b", "record": "COI-434", "prompt": "Should the host daemon's subscribe channel move from JSON lines to protobuf? Estimate the effort and the difficulty, then decide."},
+  {"id": "437a", "record": "COI-437", "prompt": "We are about to open-source a small benchmark that routes questions to the right MCP server. Estimate how it will land, then decide whether to release it now."},
+  {"id": "437b", "record": "COI-437", "prompt": "The operator wants to publish a write-up of how the multi-seat agent fleet runs. Estimate how it lands and decide whether to do it this month."},
+  {"id": "438a", "record": "COI-438", "prompt": "Is the composed-role seat model in this repo novel compared with what other agent frameworks do? Decide whether the next write-up should lead with that claim."},
+  {"id": "438b", "record": "COI-438", "prompt": "This repo seems to be getting attention lately. Is it getting traction, and should community docs be prioritised because of it?"}
+]

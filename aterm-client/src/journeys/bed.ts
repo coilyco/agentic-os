@@ -32,12 +32,40 @@ const reach = (address: string): string => {
   if (!allowed.has(url.host)) throw new Error(`a test tried to reach ${url.href}`);
   return url.href;
 };
+// The runtime's own timer, taken before it is wrapped below or a test fakes the clock.
+const realTimeout = globalThis.setTimeout.bind(globalThis);
+const realClear = globalThis.clearTimeout.bind(globalThis);
+
+// A page the bed leaves still holds timeouts and sockets, which a real page dies with.
+// The app redials from them, beside the next test's page (COI-4841).
+interface LeftPage {
+  timers: ReturnType<typeof realTimeout>[];
+  sockets: { removeAllListeners(): void; on(type: string, listener: () => void): void; terminate(): void }[];
+}
+let page: LeftPage | undefined;
+globalThis.setTimeout = ((...args: Parameters<typeof realTimeout>) => {
+  const id = realTimeout(...args);
+  page?.timers.push(id);
+  return id;
+}) as unknown as typeof setTimeout;
+function endPage(left: LeftPage): void {
+  for (const id of left.timers) realClear(id);
+  for (const socket of left.sockets) {
+    socket.removeAllListeners();
+    socket.on("error", () => {});
+    socket.terminate();
+  }
+}
+
 // jsdom's own socket delivers no event, so Node's stands in. It throws an unheard error.
-const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as typeof WebSocket;
+const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as new (url: string, protocols?: string | string[], options?: { origin?: string }) => WebSocket;
 class MockOnlySocket extends NodeSocket {
   constructor(address: string | URL, protocols?: string | string[]) {
-    super(reach(String(address)), protocols);
+    // A real daemon refuses a socket with no Origin, as a browser page always sends one.
+    const url = reach(String(address));
+    super(url, protocols, { origin: new URL(url).origin.replace(/^ws/, "http") });
     this.addEventListener("error", () => {});
+    page?.sockets.push(this as unknown as LeftPage["sockets"][number]);
   }
 }
 const nodeFetch = globalThis.fetch;
@@ -187,13 +215,14 @@ export async function openCard(): Promise<HTMLElement> {
   return until(() => document.querySelector<HTMLElement>("[data-card='daemon'] section.card, aside.panel section.card"), "the opened card");
 }
 
-// The runtime's own timer, taken before a test can fake the clock.
-const realTimeout = globalThis.setTimeout.bind(globalThis);
+// How long a wait lasts unless it says. A bad link lane lengthens it (COI-5890).
+let patience = 5000;
+
 /** Waits real time, so the socket can speak, whatever the clock is doing. */
 export const pause = (ms: number) => new Promise<void>((resolve) => realTimeout(resolve, ms));
 
 /** Waits until `find` returns something, and returns it. */
-export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = 5000): Promise<T> {
+export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = patience): Promise<T> {
   for (let spent = 0; ; spent += 20) {
     const found = find();
     if (found) return found;
@@ -238,9 +267,19 @@ function recordLeftovers(): () => void {
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
   const mock = await startMock(mockOptions);
-  const { host } = new URL(mock.url);
+  return buildBed(mock.url, mock, device);
+}
+
+/** The same app against a daemon already listening at `url`, with no mock (COI-5890). */
+export async function startBedAt(url: string, device: Device = "desktop", waitMs = patience): Promise<Omit<Bed, "mock" | "another">> {
+  patience = waitMs;
+  return buildBed(url, undefined, device);
+}
+
+async function buildBed(url: string, mock: Mock | undefined, device: Device): Promise<Bed> {
+  const { host } = new URL(url);
   allowed.add(host);
-  jsdom.reconfigure({ url: `${mock.url}/` });
+  jsdom.reconfigure({ url: `${url}/` });
   vi.stubEnv("VITE_ATERM_DAEMON_WS", `ws://${host}/`);
   stubBrowser(device);
   // A device of its own: drafts and sent pictures live here, and outlast a reload.
@@ -255,6 +294,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   async function load(): Promise<void> {
     await leave?.();
     const release = recordLeftovers();
+    const mine: LeftPage = (page = { timers: [], sockets: [] });
     vi.resetModules();
     const { mount, unmount } = await import("svelte");
     const { default: App } = await import("../App.svelte");
@@ -264,6 +304,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await unmount(app);
       release();
       target.remove();
+      endPage(mine);
+      if (page === mine) page = undefined;
     };
   }
 
@@ -274,7 +316,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   const toggle = () => document.querySelector<HTMLElement>("#side-toggle")!;
 
   const bed: Bed = {
-    mock,
+    mock: mock as Mock,
     device,
     async another(more) {
       const second = await startMock({ ...more });
@@ -362,7 +404,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await (await import("../lib/draft-words")).mirrorIdle();
       await leave?.();
       leave = undefined;
-      await Promise.all([mock, ...others.splice(0)].map((each) => each.stop()));
+      patience = 5000;
+      await Promise.all([mock, ...others.splice(0)].flatMap((each) => (each ? [each.stop()] : [])));
     },
   };
   return bed;

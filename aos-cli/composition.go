@@ -220,7 +220,7 @@ func runStandaloneIntegratedLaunch(
 		mcp.TailnetNetwork = ""
 		mcp.Forwards = nil
 	}
-	plan, err := buildLaunchPlan(launchOptions{
+	planOptions := launchOptions{
 		Image:           opts.Image,
 		Role:            opts.Role,
 		Layout:          opts.Agent,
@@ -243,13 +243,17 @@ func runStandaloneIntegratedLaunch(
 		MCPInventory:    mcp.Inventory,
 		TailnetNetwork:  mcp.TailnetNetwork,
 		TailnetForwards: mcp.Forwards,
-	})
+	}
+	plan, err := buildLaunchPlan(planOptions)
 	if err != nil {
 		return err
 	}
 	if opts.DryRun {
 		fmt.Fprintln(cmd.Root().Writer, shellJoin(append([]string{"docker"}, plan.DockerArgs...)))
 		return nil
+	}
+	if notice := pushAuthWarning(planOptions); notice != "" {
+		fmt.Fprintln(cmd.Root().ErrWriter, notice)
 	}
 	return runDocker(ctx, plan.DockerArgs)
 }
@@ -267,6 +271,7 @@ func prepareStandaloneWorkspace(harness string) (standaloneWorkspace, error) {
 	if err != nil {
 		return standaloneWorkspace{}, err
 	}
+	startNativeFleetPass(workspace)
 	result := standaloneWorkspace{CWD: workspace.CWD}
 	if workspace.SessionProjects != "" {
 		if _, inside := relativeWithin(workspace.SessionProjects, workspace.CWD); inside {

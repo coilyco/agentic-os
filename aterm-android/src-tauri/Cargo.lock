@@ -194,6 +194,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-devicekey",
  "tauri-plugin-homewidgets",
+ "tauri-plugin-listen",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-push",
@@ -2543,6 +2544,7 @@ checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
 dependencies = [
  "bitflags 2.13.2",
  "block2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -4370,6 +4372,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-listen"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "tauri-plugin-notification"
 version = "2.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4473,6 +4485,8 @@ name = "tauri-plugin-systembrowser"
 version = "0.1.0"
 dependencies = [
  "block2",
+ "core-foundation 0.10.1",
+ "core-graphics",
  "objc2",
  "objc2-app-kit",
  "objc2-authentication-services",

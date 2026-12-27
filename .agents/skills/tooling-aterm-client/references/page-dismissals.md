@@ -19,7 +19,7 @@ An `artifact` view carries `updated_at`, when the page was added or last replace
 
 ## Scope
 
-The set is one daemon's. An artifact exists only on its daemon, so that is exact for artifacts. A pages host page shows on every host, and its dismissal reaches another daemon only when a device carries it there.
+The set is one daemon's. An artifact exists only on its daemon, so that is exact for artifacts. A pages host page shows on every host, so a daemon with a pages host also syncs its `pg_` decisions with the account's set there (COI-4822): at start, every 2 minutes, and right after a local change. The merge is the one above, and `aterm.daemon.v1` frames are unchanged. A host without `/v1/dismissals` leaves the daemon's own set as it was, and a device carrying decisions over still works. Host side: `treehouse-servers` `docs/pages-dismissals.md`.
 
 ## The client
 

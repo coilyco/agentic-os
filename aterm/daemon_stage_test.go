@@ -346,3 +346,19 @@ func TestStageVerbThroughTheRootCommandStagesAndReportsRefusals(t *testing.T) {
 		t.Fatalf("no command exits %d: %v", exitUsage, err)
 	}
 }
+
+// COI-5746: a seat another seat launched has no person at its terminal, so it reports its
+// wall to the launcher and stages nothing.
+func TestStageRefusesASeatAnotherSeatLaunched(t *testing.T) {
+	h := newStageHarness(t)
+	reply, err := dialTest(t).c.request(frame{Type: "send", Token: h.token, Target: "sysadmin-access", New: true, Body: "do the thing"})
+	if err != nil {
+		t.Fatalf("send --new: %v (%+v)", err, reply)
+	}
+	launched := dialTest(t)
+	launched.spawn("sysadmin-access-badger", "sysadmin-access", "Badger", `echo TOKEN=$ATERM_SESSION_TOKEN; sleep 60`)
+	got := h.stage(launched.token(), frame{Body: "just sync-actions-secrets"})
+	if got.State != stageRefused || !strings.Contains(got.Text, "launched by "+h.name) {
+		t.Fatalf("a launched seat's stage answered %+v, want a refusal naming %s", got, h.name)
+	}
+}

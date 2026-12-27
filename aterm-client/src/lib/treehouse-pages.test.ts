@@ -150,6 +150,40 @@ describe("public links", () => {
   });
 });
 
+describe("seat requests for a public link", () => {
+  const share = async (fresh: boolean) => (fresh ? "share-2" : "share-1");
+  const REQUEST = { id: "rq_abcdefghijklmnopqrst", page: PAGE, title: "Pick a launch date", digest: "0".repeat(64), expires: "7d", paths: ["index.html"], files: 1, bytes: 1, state: "pending", created: 1793827200, decided: null, findings: [] };
+
+  it("lists pending ones with a read token and answers them with a share token", async () => {
+    const { pages, calls } = sharing([{ status: 200, body: { requests: [REQUEST] } }, { status: 201, body: LINK }, { status: 200, body: { ...REQUEST, state: "denied" } }], share);
+    expect(await pages.shareRequests()).toEqual([REQUEST]);
+    expect(await pages.approveShare(PAGE, REQUEST.id, { acknowledge: true })).toEqual(LINK);
+    await pages.denyShare(REQUEST.id);
+    expect(calls).toEqual([
+      { method: "GET", path: "/v1/share-requests", auth: "Bearer read-1" },
+      { method: "POST", path: `/v1/pages/${PAGE}/public`, auth: "Bearer share-1" },
+      { method: "POST", path: `/v1/share-requests/${REQUEST.id}/deny`, auth: "Bearer share-1" },
+    ]);
+  });
+
+  it("approves by request id alone, so the digest and expiry the seat scanned are the ones used", async () => {
+    const server = fake([{ status: 201, body: LINK }]);
+    const pages = new PagesClient({ baseUrl: "https://pages-api.example/", fetch: server.fetch, readToken: async () => "read-1", shareToken: share });
+    await pages.approveShare(PAGE, REQUEST.id);
+    const sent = JSON.parse(String(vi.mocked(server.fetch).mock.calls[0]?.[1]?.body));
+    expect(sent).toEqual({ request: REQUEST.id });
+  });
+
+  it("carries a changed page as digest_changed and sends nothing without a share token", async () => {
+    const changed = sharing([{ status: 409, body: { error: "digest_changed", message: "the page changed" } }], share);
+    await expect(changed.pages.approveShare(PAGE, REQUEST.id)).rejects.toMatchObject({ code: "digest_changed", status: 409 });
+    const none = sharing([], undefined);
+    await expect(none.pages.approveShare(PAGE, REQUEST.id)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(none.pages.denyShare(REQUEST.id)).rejects.toMatchObject({ code: "forbidden" });
+    expect(none.calls).toEqual([]);
+  });
+});
+
 describe("the page frame", () => {
   it("runs scripts and nothing else: no same-origin, no referrer", async () => {
     expect(PAGE_SANDBOX).toBe("allow-scripts allow-forms allow-downloads");

@@ -409,20 +409,9 @@ func TestBundlePlanStaysQuietWhenTheBuildsMatchOrAreUnknown(t *testing.T) {
 // The roster `bundles` itself reads, filtered the way buildBundlePlan filters.
 // roles.kdl is a composed-skill map and missed prod-manager (agentic-os#8160).
 func TestEveryLaunchableRoleHasArtAndNoArtIsOrphaned(t *testing.T) {
-	bin, err := exec.LookPath("agent-compose")
-	if err != nil {
-		if os.Getenv("CI") != "" {
-			t.Fatal("agent-compose is not on PATH, so the roster this guard reads is missing")
-		}
-		t.Skip("agent-compose is not on PATH; CI runs this guard against the pinned one")
-	}
-	raw, err := exec.Command(bin, "catalog", "roles", "--json").Output()
+	roster, err := loadRoster(commandDeps{})
 	if err != nil {
 		t.Fatalf("read the roster: %v", err)
-	}
-	roster, err := parseRoster(raw)
-	if err != nil {
-		t.Fatalf("parse the roster: %v", err)
 	}
 	declared := map[string]bool{}
 	for _, role := range roster.Items {
@@ -513,6 +502,7 @@ func TestWriteBundleUsesRoleArtAndPrefersTheSharedIcon(t *testing.T) {
 // a shell may have resolved, and the opt symlink target that outlives it.
 func brewTree(t *testing.T, formula, version, tail string) (string, string, string) {
 	t.Helper()
+	clearSessionRoots(t)
 	prefix := t.TempDir()
 	cellar := filepath.Join(prefix, "Cellar", formula, version, tail)
 	opt := filepath.Join(prefix, "opt", formula, tail)
@@ -522,6 +512,14 @@ func brewTree(t *testing.T, formula, version, tail string) (string, string, stri
 		}
 	}
 	return prefix, cellar, opt
+}
+
+// A seat running these tests exports its own shadow root, which isShadowEntry
+// would apply to the temp dirs a test builds, so each test starts without it.
+func clearSessionRoots(t *testing.T) {
+	t.Helper()
+	t.Setenv(nativeSessionRootEnv, "")
+	t.Setenv(nativeSessionProjectsEnv, "")
 }
 
 // A Cellar path is a dead directory the moment the formula upgrades, and this
@@ -554,6 +552,7 @@ func TestBakedPathCollapsesTwoCellarVersions(t *testing.T) {
 // An unlinked formula has no opt path, and dropping it would take the only
 // route to the binary with it.
 func TestBakedPathKeepsACellarWithNoOptEquivalent(t *testing.T) {
+	clearSessionRoots(t)
 	prefix := t.TempDir()
 	cellar := filepath.Join(prefix, "Cellar", "unlinked", "0.1.0", "bin")
 	if err := os.MkdirAll(cellar, 0o755); err != nil {
@@ -632,6 +631,7 @@ func TestRenderBundlePlanKeepsEveryLabelInOneColumn(t *testing.T) {
 // A session shadow is reaped, so baking one of its directories into a launcher
 // that outlives the session leaves a dead entry. agentic-os#7083
 func TestBakedPathDropsASessionShadowEntry(t *testing.T) {
+	clearSessionRoots(t)
 	root := t.TempDir()
 	shadow := filepath.Join(root, "aos", "native", "zz99", "home", ".local", "bin")
 	durable := filepath.Join(root, "durable", "bin")
@@ -650,6 +650,7 @@ func TestBakedPathDropsASessionShadowEntry(t *testing.T) {
 // The shadow of the seat running the generator is named in its own environment,
 // and the marker alone would miss a root that does not carry it.
 func TestBakedPathDropsTheDeclaredSessionRoot(t *testing.T) {
+	clearSessionRoots(t)
 	root := t.TempDir()
 	shadow := filepath.Join(root, "session-root", "bin")
 	durable := filepath.Join(root, "durable", "bin")
@@ -820,5 +821,16 @@ func TestBundleLauncherHandsDaemonEnvToTheBinaryItStarts(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(seen); string(got) != "unset" {
 		t.Fatalf("with no file the binary saw %q, want it untouched", got)
+	}
+}
+
+func TestALauncherUnderAnEarlierCommandNameIsStillOurs(t *testing.T) {
+	for _, marker := range append([]string{bundleMarker}, earlierBundleMarkers...) {
+		if !carriesBundleMarker("#!/bin/sh\n" + marker + "\n") {
+			t.Errorf("a launcher marked %q must be rewritable", marker)
+		}
+	}
+	if carriesBundleMarker("#!/bin/sh\n# written by hand\n") {
+		t.Error("a hand-written launcher must stay untouched")
 	}
 }

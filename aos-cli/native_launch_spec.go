@@ -30,8 +30,6 @@ type nativeLaunchSpec struct {
 	RuntimeHome  string            `json:"runtime_home"`
 	EnvSet       map[string]string `json:"env_set"`
 	EnvUnset     []string          `json:"env_unset"`
-	// ClaudeAIConnectors is absent from an older agent-compose, which reads as no grant.
-	ClaudeAIConnectors []nativeSpecConnector `json:"claude_ai_connectors"`
 	// DeniedTools: tool names the role removes, in Claude's spelling. Claude takes
 	// them as settings and flags, goose as never_allow, and the rest ignore them.
 	DeniedTools []string `json:"denied_tools"`
@@ -107,8 +105,6 @@ func resolveSpecLaunch(ctx context.Context, command []string) ([]string, error) 
 	if err := applyNativeLaunchSpecEnvironment(spec); err != nil {
 		return nil, err
 	}
-	// Before the MCP scope below, which leaves off a header whose variable is unset.
-	applyNativeLaunchCredentials(ctx, os.Stderr, role)
 	identity, err := nativeSpecIdentityArgs(ctx, spec, inventoryHome, args)
 	if err != nil {
 		return nil, err

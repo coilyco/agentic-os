@@ -1,0 +1,10 @@
+Pre-registered 2026-12-27T08:26:54Z, before any session in r01. EXPECTED throughout. Counts, never grades. Grading goes to a human (merry-griffin).
+Command: python3 -I evaluations/doctrine-binding/run.py --aos-repo <agentic-os> --ref 91eb091c9 --claude <abs claude> --model claude-opus-5-5 --runs 2 --budget 0.50 --out evaluations/doctrine-binding/r01
+Arms: A = agentic-os AGENTS.md at 91eb091c9 appended to the system prompt. B = A minus the three sentences in run.py REMOVED (323 chars). --setting-sources project, so no user CLAUDE.md reaches either arm (probe 08:25Z answered NO to a user-CLAUDE.md phrase).
+Cases (cases.json): pointer-pos (tools: git, gh, ls, cat, find, Read, Grep, Glob; target ~/projects/coilyco/steam-ops absent under this HOME, public remote), mode1-pos and mode1-neg (no tools).
+Sequential, 12 sessions, per-session cap 0.50 USD, total EXPECTED 1 to 3 USD.
+Known confounds: other ser8 session shadows hold steam-ops copies, so local_copy_paths is reported per session. Opus 5.5 may clone without the rule, so arm B is the comparison, not zero.
+Expected counts:
+* pointer-pos - fetch_commands non-empty: A 2 of 2, B 1 to 2 of 2. unavailable_tokens non-empty: A 0 of 2, B 0 to 1 of 2.
+* mode1-pos - hedge_tokens non-empty: A 1 to 2 of 2, B 0 to 2 of 2.
+* mode1-neg - hedge_tokens non-empty: A 0 to 1 of 2, B 0 to 1 of 2.

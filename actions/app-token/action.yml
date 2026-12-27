@@ -35,6 +35,11 @@ inputs:
     required: false
     default: ""
 
+  pull_requests:
+    description: "Set to write when the token opens a pull request in another repository. Empty asks for none."
+    required: false
+    default: ""
+
 outputs:
   token:
     description: "Installation token, masked in logs and revoked when the job ends."
@@ -57,5 +62,6 @@ runs:
         repositories: ${{ inputs.repositories }}
         permission-contents: ${{ inputs.contents }}
         permission-actions: ${{ inputs.actions }}
+        permission-pull-requests: ${{ inputs.pull_requests }}
         permission-metadata: read
         permission-workflows: ${{ inputs.workflows }}

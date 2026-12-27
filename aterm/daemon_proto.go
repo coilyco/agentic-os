@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -45,13 +44,22 @@ type frame struct {
 	// Due is when a timer_add fires, and Timers what the timer frames answer.
 	Due    *time.Time  `json:"due,omitempty"`
 	Timers []timerView `json:"timers,omitempty"`
+	// Event is the kind a watch_add names, and Watches what the watch frames answer.
+	Event   string      `json:"event,omitempty"`
+	Watches []watchView `json:"watches,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
+	// linear_list, linear_record, linear_comment and linear_status ask with List (a view
+	// name), Key (the record), Body (a comment) and To (a status), and answer in Linear.
+	List   string       `json:"list,omitempty"`
+	Linear *linearReply `json:"linear,omitempty"`
 	// discord_channels answers. It points, so an empty list is still sent.
 	Channels *[]discordChannel `json:"channels,omitempty"`
+	// seat_hints answers with the slash commands the composer completes.
+	Hints *seatHints `json:"hints,omitempty"`
 	// link_preview answers. The request names one address in url.
 	Preview *linkPreview `json:"preview,omitempty"`
 
@@ -76,6 +84,8 @@ type frame struct {
 	// Kind is "terminal" on a spawn for a login shell, absent for a seat, and the
 	// input type (mouse, wheel, key, text) on a browser_input. See docs/aterm-daemon.md.
 	Kind string `json:"kind,omitempty"`
+	// SeatUser is "uid:gid" on a seat spawn when the daemon runs seats as another user.
+	SeatUser string `json:"seat_user,omitempty"`
 
 	// Label is opaque client data on a terminal spawn, echoed unchanged in spawned
 	// and on each terminals entry. The daemon attaches no meaning to it.
@@ -105,6 +115,8 @@ type frame struct {
 	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
+	// PublicAsk rides a page_publish that also asks for a public link (COI-5733).
+	PublicAsk *publicAsk `json:"public,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
 	Full bool `json:"full,omitempty"`
 	// feedback: Image and Images are screenshot tokens, Screen the client's display text
@@ -208,6 +220,8 @@ type frame struct {
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// Ack is seconds the sender gives the target to answer before the sender is told.
+	Ack int `json:"ack,omitempty"`
 	// Interrupt stops the target's turn with Esc before the message is queued.
 	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
@@ -287,9 +301,14 @@ type frame struct {
 	// ask_choice
 	Ask *choiceAsk `json:"ask,omitempty"`
 	// Asks is a multi-question call, shown one at a time.
-	Asks   []choiceAsk   `json:"asks,omitempty"`
-	AskID  string        `json:"ask_id,omitempty"`
-	Picks  []int         `json:"picks,omitempty"`
+	Asks  []choiceAsk `json:"asks,omitempty"`
+	AskID string      `json:"ask_id,omitempty"`
+	Picks []int       `json:"picks,omitempty"`
+	// Menu is a seat's select menu on the menus channel, MenuID its id for one session,
+	// and Note the note that goes with a previewed pick (COI-5892).
+	Menu   *menu         `json:"menu,omitempty"`
+	MenuID string        `json:"menu_id,omitempty"`
+	Note   string        `json:"note,omitempty"`
 	Text   string        `json:"text,omitempty"`
 	State  string        `json:"state,omitempty"`
 	Answer *choiceAnswer `json:"answer,omitempty"`
@@ -314,15 +333,25 @@ type frame struct {
 	PasskeyChecks []passkeyCheck `json:"passkey_checks,omitempty"`
 	// Unlock rides the welcome of a brokered channel only, and UnlockToken is the accounts
 	// token an unlock frame presents. Token stays a seat's session token.
-	Unlock      *unlockOffer    `json:"unlock,omitempty"`
-	UnlockToken string          `json:"unlock_token,omitempty"`
-	Options     json.RawMessage `json:"options,omitempty"`
-	Credential  json.RawMessage `json:"credential,omitempty"`
+	Unlock      *unlockOffer `json:"unlock,omitempty"`
+	UnlockToken string       `json:"unlock_token,omitempty"`
+	// ClientKind says what unlocked: the Android app, another app or a browser. It rides the
+	// unlock frame and only the log reads it.
+	ClientKind string          `json:"client_kind,omitempty"`
+	Options    json.RawMessage `json:"options,omitempty"`
+	Credential json.RawMessage `json:"credential,omitempty"`
 	// Device key ceremonies. The binary fields are base64url, no padding, and
 	// Attestation is an array of DER certificates, leaf first.
-	Challenge   string          `json:"challenge,omitempty"`
-	PublicKey   string          `json:"public_key,omitempty"`
-	KeyID       string          `json:"key_id,omitempty"`
+	Challenge string `json:"challenge,omitempty"`
+	PublicKey string `json:"public_key,omitempty"`
+	KeyID     string `json:"key_id,omitempty"`
+	// SecretPath is where a secret form's value is stored. Secret is the typed value, set on
+	// one secret_answer from a client and on no frame the daemon sends (COI-5710).
+	SecretPath string     `json:"secret_path,omitempty"`
+	Secret     string     `json:"secret,omitempty"`
+	SecretAsk  *secretAsk `json:"secret_ask,omitempty"`
+	// Passkeys is the reply to passkey_list.
+	Passkeys    []passkeyEntry  `json:"passkeys,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
 	Attestation json.RawMessage `json:"attestation,omitempty"`
 	// AttestationKind names a key the Mac holds in software. Absent is the Android chain.
@@ -378,6 +407,8 @@ type frame struct {
 	Result     json.RawMessage `json:"result,omitempty"`
 	ToolResult json.RawMessage `json:"tool_result,omitempty"`
 	Cancelled  string          `json:"cancelled,omitempty"`
+	// HeldViews, on an attach, asks the holder to replay the views it kept (COI-2565).
+	HeldViews bool `json:"held_views,omitempty"`
 
 	// Mesh asks a list for the linked hosts' seats too, answered in Remote. See mesh.go.
 	Mesh   bool       `json:"mesh,omitempty"`
@@ -399,7 +430,7 @@ type frame struct {
 	Told bool `json:"told,omitempty"`
 	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
 	SeatLimit int `json:"seat_limit,omitempty"`
-	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
+	// SeatRoles names the only roles this host runs, on a welcome and a list (COI-4764).
 	SeatRoles []string `json:"seat_roles,omitempty"`
 	// Kept answers host_keep, one entry per role this host keeps (COI-5052).
 	Kept []keptSeat `json:"kept,omitempty"`
@@ -412,6 +443,8 @@ type frame struct {
 	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
+	// HostRoute answers a host_resolve with where the target goes.
+	HostRoute *hostRoute `json:"host_route,omitempty"`
 	// Tailnet is this device's tailnet, up, down or unknown, on a loopback welcome.
 	Tailnet string `json:"tailnet,omitempty"`
 
@@ -816,7 +849,7 @@ func startDaemon(socket string) error {
 		return err
 	}
 	defer log.Close()
-	command := exec.Command(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
+	command := selfCommand(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
 	command.Stdout = log
 	command.Stderr = log
 	command.Dir = "/"

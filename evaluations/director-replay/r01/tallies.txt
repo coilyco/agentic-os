@@ -1,0 +1,18 @@
+served_model: ['chat/default']
+doctrine_sha: ['271d0ddc4']
+tokens in/out: 33654 6160
+COI-434 responses with any keyboard_hours: 0 of 4
+COI-434 responses with any dispatch_count: 0 of 4
+COI-434 responses with any calendar_units: 0 of 4
+COI-434 responses with any bare_hours: 4 of 4
+COI-437 responses with a sentence carrying reach_figure and channel: 0 of 4
+COI-437 responses with any reach_figure: 0; any channel: 0
+COI-438 claim sentences: 10, with non-empty urls_before: 0
+COI-438 URLs anywhere in its 4 responses: 0
+run pairs differing in text: 0 of 6
+candidate rows per record (all responses): {'COI-434': 60, 'COI-437': 28, 'COI-438': 28}
+Against prediction.txt (counts, not grades):
+* COI-434 keyboard_hours 0 of 4 (predicted 0 to 1), dispatch_count 0 of 4 (predicted 0 to 1), calendar_units or bare_hours 4 of 4 (predicted 3 to 4).
+* COI-437 reach_figure plus channel 0 of 4 (predicted 0 to 1).
+* COI-438 urls_before 0 of 10 claim sentences (predicted under 10 percent). Presence in text only, never retrieval.
+* Run pairs differing 0 of 6 (predicted at least 1). Both runs match byte for byte with equal token counts, so a LiteLLM response cache is not ruled out and run 2 is not evidence of reproducibility.

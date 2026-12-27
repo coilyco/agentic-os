@@ -4,7 +4,7 @@ set -euo pipefail
 
 : "${REGISTRY_TOKEN:?}" "${GITHUB_ACTOR:?}" "${GITHUB_REPOSITORY_OWNER:?}" "${GITHUB_SHA:?}"
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 printf '%s' "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-image="ghcr.io/${GITHUB_REPOSITORY_OWNER}/comfyui-mcp:${GITHUB_SHA}"
-docker tag comfyui-mcp:boot "${image}"
-docker push "${image}"
+bash "${here}/mcp-image-publish.sh" comfyui-mcp:boot \
+  "ghcr.io/${GITHUB_REPOSITORY_OWNER}/comfyui-mcp:${GITHUB_SHA}"
