@@ -1,0 +1,50 @@
+# Daily pointer description check against GitHub, alerting on a failed fetch.
+# See docs/repo-pointer-sweep.md.
+name: repo-pointer-sweep
+
+on:
+  schedule:
+    - cron: "11 14 * * *"
+  workflow_dispatch:
+    inputs:
+      rehearse:
+        description: "Point gh at an unreachable host to force exit 2 and show the alert path."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-pointer-sweep
+  cancel-in-progress: true
+
+jobs:
+  sweep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./actions/setup-ci
+        with:
+          tools: just uv
+      - id: app
+        uses: ./actions/app-token
+        with:
+          app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+          repositories: ""
+          contents: read
+      - id: sweep
+        name: Sweep the pointers
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_HOST: ${{ inputs.rehearse && 'rehearsal.invalid' || '' }}
+          OWNER: ${{ github.repository_owner }}
+        run: bash scripts/ci/repo-pointer-sweep.sh
+      - name: Alert Sentry on a failed fetch
+        if: ${{ failure() && steps.sweep.outputs.code == '2' }}
+        continue-on-error: true
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
