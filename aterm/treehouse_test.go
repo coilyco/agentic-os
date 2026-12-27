@@ -326,11 +326,13 @@ type fakeBroker struct {
 	// hellos gets each reg.hello, and mcpResults the bytes of each reg.mcp-result.
 	hellos     chan brokerMsg
 	mcpResults chan []byte
+	// mcpEvents gets the bytes of each reg.mcp-event.
+	mcpEvents chan []byte
 }
 
 func newFakeBroker(t *testing.T, a *fakeAccounts, identity daemonIdentity) *fakeBroker {
 	b := &fakeBroker{t: t, accounts: a, identity: identity, up: make(chan *websocket.Conn, 4), inbox: map[string]chan brokerMsg{}, rejected: make(chan string, 8),
-		events: make(chan brokerMsg, 16), certs: make(chan brokerMsg, 16), rawEvents: make(chan []byte, 16), hosts: make(chan brokerMsg, 16), enrolls: make(chan []byte, 16), hellos: make(chan brokerMsg, 8), mcpResults: make(chan []byte, 16)}
+		events: make(chan brokerMsg, 16), certs: make(chan brokerMsg, 16), rawEvents: make(chan []byte, 16), hosts: make(chan brokerMsg, 16), enrolls: make(chan []byte, 16), hellos: make(chan brokerMsg, 8), mcpResults: make(chan []byte, 16), mcpEvents: make(chan []byte, 64)}
 	b.server = httptest.NewServer(http.HandlerFunc(b.handle))
 	t.Cleanup(b.server.Close)
 	return b
@@ -415,6 +417,8 @@ func (b *fakeBroker) handle(w http.ResponseWriter, r *http.Request) {
 			b.enrolls <- append([]byte(nil), data...)
 		case m.Type == "treehouse.reg.mcp-result.v1":
 			b.mcpResults <- append([]byte(nil), data...)
+		case m.Type == "treehouse.reg.mcp-event.v1":
+			b.mcpEvents <- append([]byte(nil), data...)
 		case m.Type == "treehouse.reg.cert.v1":
 			b.certs <- m
 			_ = b.write(ws, brokerMsg{Type: "treehouse.reg.ready.v1", DaemonID: b.identity.ID, HeartbeatS: 5, CertExpires: time.Now().Add(time.Hour).Unix(), Features: b.features})
