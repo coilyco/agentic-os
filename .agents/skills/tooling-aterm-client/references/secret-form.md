@@ -7,3 +7,4 @@ A seat asks for a secret with the `ask_secret` MCP tool (`ssm_path`, a one-line 
 * **Who may answer** - A client outside every session, judged by the typing guard. A seat cannot answer its own form. A failed write keeps the form showing for another try.
 * **What is kept** - Pending asks live in memory only, so a daemon restart drops them and the seat's call ends. The value is in no frame the daemon sends and no log line, which `daemon_secret_test.go` checks.
 * **The seat reads it back** - By the path, from SSM, with its own credentials. The form grants no read.
+* **The card** - `SecretCard.svelte` in the notification stack: a password field, Save, and Dismiss (cancel). The field clears on Save, a refused write shows its reason on the card, and `src/journeys/secret-form.dom.test.ts` runs it against the mock daemon's `secrets` option.
