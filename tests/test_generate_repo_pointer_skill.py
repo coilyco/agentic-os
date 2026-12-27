@@ -99,7 +99,7 @@ def test_check_drift_uses_org_for_byte_match():
 
 def test_check_drift_flags_hand_edited_body():
     text = render_skill("website", "A site. Triggers - website")
-    tampered = text.replace("what ships today", "WHAT SHIPS TODAY")
+    tampered = text.replace("when resident", "WHEN RESIDENT")
     problems = check_drift("repo-website", tampered)
     assert any("drifted" in p for p in problems)
 
