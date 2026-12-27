@@ -9,8 +9,8 @@
   import type { HostConnection, Session } from "../lib/protocol";
 
   // Reads each new finished reply of the open seat aloud, on the Android app (COI-6042).
-  // The toggle is absent anywhere the phone has no speech engine.
-  let { session, connection }: { session: Session; connection: HostConnection } = $props();
+  // The toggle is absent anywhere the phone has no speech engine. Voice mode speaks the replies itself, so this one holds still while it runs.
+  let { session, connection, paused = false }: { session: Session; connection: HostConnection; paused?: boolean } = $props();
 
   const STORE = "treehouse.read-aloud";
   const core = inAndroidApp() ? nativeCore() : null;
@@ -36,8 +36,8 @@
 
   $effect(() => {
     const now = key;
-    if (!supported || !on || !session.lastReply || now === seen) {
-      if (!on || !supported) seen = now;
+    if (!supported || !on || paused || !session.lastReply || now === seen) {
+      if (!on || !supported || paused) seen = now;
       return;
     }
     seen = now;

@@ -1,6 +1,6 @@
 # Listening on Android
 
-COI-3466's second slice (COI-6043). `aterm-android/plugins/tauri-plugin-listen` hears phrases continuously in a foreground service of type microphone, so listening survives the screen turning off. The page calls it with `window.__TAURI__.core.invoke('plugin:listen|<command>')` and polls, like [speak](android-speak.md). No page uses it yet. The hands-free turn loop is slice 3 (COI-6045), and the composer mic stays removed.
+COI-3466's second slice (COI-6043). `aterm-android/plugins/tauri-plugin-listen` hears phrases continuously in a foreground service of type microphone, so listening survives the screen turning off. The page calls it with `window.__TAURI__.core.invoke('plugin:listen|<command>')` and polls, like [speak](android-speak.md). Voice mode (COI-6045, below) is its one user, and the composer mic stays removed.
 
 ## The shape
 
@@ -25,3 +25,12 @@ Debug builds carry `VoskRecognitionService` and `FakeRecognitionService`, recogn
 ## The lane
 
 `scripts/ci/lane-steps/listen.json` plays a spoken phrase to Vosk and asserts it arrives through `poll`, the notification and its Stop action exist, and `stop` ends the service. The `aterm-android-listen` workflow runs it only when a change touches the plugin or its rig, not on every pull request. It calls `aterm-android-lane.yml` with the `audio` input.
+
+## Voice mode
+
+`VoiceMode.svelte` sits beside the read-aloud toggle on the Android app and starts only from a tap, never from a stored setting. `lib/voice-loop.ts` runs the turn: hear a phrase, send it to the seat (`compose`, else the composer's paste path), wait for the seat's next finished reply (the `replyKey` the read-aloud toggle uses), speak it, listen again. Read-aloud holds still while it runs.
+
+* One turn at a time. Phrases heard while waiting or speaking are dropped, and so is anything in the 1.5 s after speech ends, because the recognizer stays on (Android refuses to start the service from the background, so stopping it between turns would end screen-off use) and hears the phone's own voice.
+* A phrase is not sent while the seat shows a choice or menu, since the Enter would answer it.
+* Every stop says why in words, in the button's note: the stop control, denied microphone or notifications, no recognizer, a recognizer error or the notification's own Stop, another app holding the audio before or during a reply, a voice engine failure, and the seat closing (that note waits in the seats list, because the seat's panel goes with it).
+* The jsdom journey is `journeys/voice-mode.dom.test.ts`, with the listen and speak plugins faked at `window.__TAURI__`. The emulator proof with the screen off is slice 4 (COI-6048).
