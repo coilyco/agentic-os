@@ -201,15 +201,9 @@ def render_skill(
         width=1_000_000,
     )
     body = (
-        f"# {skill_name}\n"
-        "\n"
-        f"Repository `{org}/{name}`. Checkout at `~/projects/{org}/{name}/` when resident.\n"
-        "\n"
-        "- [`README.md`](../../../README.md) - what it is, quickstart, layout.\n"
-        "- [`AGENTS.md`](../../../AGENTS.md) - agent-facing context for the repo.\n"
-        "- [`docs/FEATURES.md`](../../../docs/FEATURES.md) - what ships today.\n"
-        "\n"
-        f"Read those before answering large questions about {name}.\n"
+        f"Repository `{org}/{name}`, checkout `~/projects/{org}/{name}/` when resident. "
+        "Read [`README.md`](../../../README.md), [`AGENTS.md`](../../../AGENTS.md), "
+        "[`docs/FEATURES.md`](../../../docs/FEATURES.md).\n"
     )
     if banner is not None:
         body += render_banner_note(banner)
@@ -226,8 +220,8 @@ def skill_path(repo_root: Path, name: str, skills_dir: str) -> Path:
 _FRONTMATTER_RE = re.compile(r"\A---\n(?P<fm>.*?\n)---\n", re.DOTALL)
 # Names the repository first, because the checkout is only conditionally there.
 _POINTER_RE = re.compile(
-    r"^Repository `(?P<org>[^/`]+)/(?P<name>[^/`]+)`\. "
-    r"Checkout at `~/projects/[^`]+/` when resident\.$",
+    r"^Repository `(?P<org>[^/`]+)/(?P<name>[^/`]+)`, "
+    r"checkout `~/projects/[^`]+/` when resident\.",
     re.MULTILINE,
 )
 
