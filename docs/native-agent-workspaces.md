@@ -99,8 +99,6 @@ Unity serializes its project through an editor lock and a single asset database,
 
 Scope is the host, not the repository. The same three identities keep ordinary projection everywhere else, because the lock lives on the Windows tower where the Unity editor and the server run. `eco-app` holds no Unity assets and earns the exemption by sharing their release cycle, so one agent covers all three rather than splitting a rule nobody can recall correctly under pressure.
 
-`coilyco/tally` takes the same one-writer rule on a native Windows host, carried by the agent rather than by projection, which does not list it. Its test world holds fixed loopback ports, and the server outlives the `cargo run` that started it, holding them under a different process name. Before the first mutation in any of the four, confirm no other agent, no open Unity Editor and no surviving game server holds the checkout, and stop and report rather than branching around it.
-
 ## Live build targets
 
 The shadow sweep takes a session's temp only after the session ends, so a launch also detaches a helper that trims Cargo targets while it runs (COI-4682). Every five minutes it looks under the session's `tmp` and `projects` for directories whose `CACHEDIR.TAG` says Cargo made them, and removes:
