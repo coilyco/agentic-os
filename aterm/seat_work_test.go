@@ -353,10 +353,10 @@ func TestACheckThatRunsOutOfTimeRefusesTheClose(t *testing.T) {
 	pushedRepo(t, repo)
 	expired, cancel := context.WithCancel(context.Background())
 	cancel()
-	if work := firstWork(expired, []string{repo}); !strings.Contains(work, "not verified") {
+	if work := firstWork(expired, []string{repo}, 0); !strings.Contains(work, "not verified") {
 		t.Fatalf("a checkout checked after the budget read as %q, want it not verified", work)
 	}
-	if work := firstWork(expired, nil); !strings.Contains(work, "not verified") {
+	if work := firstWork(expired, nil, 0); !strings.Contains(work, "not verified") {
 		t.Fatalf("no checkouts found after the budget read as %q, want it not verified", work)
 	}
 }
@@ -372,5 +372,18 @@ func TestACheckoutWithNoCommitYetHoldsOnlyItsChangedFiles(t *testing.T) {
 	}
 	if work := unpushedWork(root); !strings.Contains(work, "1 changed file(s)") {
 		t.Fatalf("a new checkout with a file read as %q", work)
+	}
+}
+
+// A shadow with more checkouts than the cap cannot be read whole, so the close refuses
+// rather than pass the ones past it (COI-5904).
+func TestAShadowBeyondTheCheckoutCapRefusesTheClose(t *testing.T) {
+	projects := customShadow(t)
+	for index := 0; index < unpushedRepos+3; index++ {
+		pushedRepo(t, filepath.Join(projects, "coilyco", "repo"+strings.Repeat("x", index)))
+	}
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "3 checkouts beyond the cap") {
+		t.Fatalf("close = %v, want a refusal naming the 3 checkouts past the cap", err)
 	}
 }

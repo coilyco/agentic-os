@@ -61,19 +61,25 @@ const (
 
 // checkouts are the git checkouts at or up to unpushedDepth below root.
 func checkouts(root string) []string {
+	found, _ := cappedCheckouts(root)
+	return found
+}
+
+// cappedCheckouts is checkouts cut at unpushedRepos, and how many that left out.
+func cappedCheckouts(root string) ([]string, int) {
 	var found []string
 	pattern := filepath.Join(root, ".git")
-	for depth := 0; depth <= unpushedDepth && len(found) < unpushedRepos; depth++ {
+	for depth := 0; depth <= unpushedDepth; depth++ {
 		matches, _ := filepath.Glob(pattern)
 		for _, match := range matches {
 			found = append(found, filepath.Dir(match))
 		}
 		pattern = filepath.Join(root, strings.Repeat("*/", depth+1), ".git")
 	}
-	if len(found) > unpushedRepos {
-		found = found[:unpushedRepos]
+	if len(found) <= unpushedRepos {
+		return found, 0
 	}
-	return found
+	return found[:unpushedRepos], len(found) - unpushedRepos
 }
 
 // shadowProjects is the projects directory of the aos session shadow dir sits in, or ""
@@ -118,11 +124,13 @@ func unpushedWork(dir string) string {
 func seatUnpushedWork(pid int, cwd string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), unpushedBudget)
 	defer cancel()
-	repos := seatCheckouts(ctx, cwd)
+	repos, beyond := seatCheckouts(ctx, cwd), 0
 	if projects := seatShadow(pid, cwd); projects != "" {
-		repos = append(checkouts(projects), repos...)
+		var shadow []string
+		shadow, beyond = cappedCheckouts(projects)
+		repos = append(shadow, repos...)
 	}
-	return firstWork(ctx, dedupe(repos))
+	return firstWork(ctx, dedupe(repos), beyond)
 }
 
 // seatShadow is the projects directory of the shadow pid was launched into, where the
@@ -153,7 +161,7 @@ func dedupe(repos []string) []string {
 	return kept
 }
 
-func firstWork(ctx context.Context, repos []string) string {
+func firstWork(ctx context.Context, repos []string, beyond int) string {
 	for _, repo := range repos {
 		work, err := checkoutWork(ctx, repo)
 		if err != nil {
@@ -165,6 +173,9 @@ func firstWork(ctx context.Context, repos []string) string {
 	}
 	if ctx.Err() != nil {
 		return fmt.Sprintf("its checkouts (not verified: %v)", ctx.Err())
+	}
+	if beyond > 0 {
+		return fmt.Sprintf("its shadow (not verified: %d checkouts beyond the cap)", beyond)
 	}
 	return ""
 }
