@@ -36,8 +36,6 @@ Homepage = "https://github.com/coilyco/agentic-os"
 Issues = "https://github.com/coilyco/agentic-os/issues"
 
 [project.scripts]
-check-agent-compose-size = "agentic_os.pre_commit.check_agent_compose_size:main"
-check-agent-compose-dedup = "agentic_os.pre_commit.check_agent_compose_dedup:main"
 check-skills = "agentic_os.pre_commit.check_skill:main"
 check-skills-changed = "agentic_os.pre_commit.check_skill:main_changed"
 check-composed-skills = "agentic_os.pre_commit.check_composed_skills:main"
