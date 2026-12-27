@@ -79,6 +79,8 @@ type frame struct {
 	// Kind is "terminal" on a spawn for a login shell, absent for a seat, and the
 	// input type (mouse, wheel, key, text) on a browser_input. See docs/aterm-daemon.md.
 	Kind string `json:"kind,omitempty"`
+	// SeatUser is "uid:gid" on a seat spawn when the daemon runs seats as another user.
+	SeatUser string `json:"seat_user,omitempty"`
 
 	// Label is opaque client data on a terminal spawn, echoed unchanged in spawned
 	// and on each terminals entry. The daemon attaches no meaning to it.

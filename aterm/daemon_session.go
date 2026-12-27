@@ -75,6 +75,9 @@ type ptySession struct {
 	origin  string
 	pid     int
 	started time.Time
+	// launcher names the seat whose new-instance send opened this one, and is empty for
+	// a seat a person opened. Guarded by mu.
+	launcher string
 	// mcpApps is whether the launch opted in to the MCP Apps gateway.
 	mcpApps bool
 	// heldGateways are the servers the holder kept from the daemon before this
@@ -284,11 +287,16 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token))), token[:6]
 	}
 	env = withSessionOrigin(env, message.Origin)
+	var asSeat string
+	if d.seatUser != nil && message.Kind != kindTerminal {
+		asSeat = d.seatUser.String()
+	}
 	spec := frame{
 		Type: "spawn", Session: name, Role: message.Role, Identity: message.Identity, Seat: message.Seat,
 		Kind: message.Kind, Argv: message.Argv, Env: env, Cwd: message.Cwd,
 		Rows: message.Rows, Cols: message.Cols, Token: token, Label: message.Label, Origin: knownOrigin(message.Origin),
-		MCPApps: token != "" && slices.Contains(message.Env, mcpAppsEnv+"=1"),
+		MCPApps:  token != "" && slices.Contains(message.Env, mcpAppsEnv+"=1"),
+		SeatUser: asSeat,
 	}
 	// A pool name recurs, and a lingering holder removes its socket as it goes.
 	socket := holdSocketPath(d.holdDir, name+"~"+suffix)

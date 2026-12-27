@@ -554,6 +554,11 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 		d.logf("no Treehouse broker path: the broker address must be wss")
 		return
 	}
+	if !d.holdIdentity(ctx, o.Dir) {
+		d.logf("no Treehouse broker path yet: another daemon holds the identity in %s", o.Dir)
+		go d.waitForIdentity(ctx, o)
+		return
+	}
 	if _, err := os.Stat(o.Dir + "/daemon.cert"); errors.Is(err, os.ErrNotExist) && o.ProvisionSecretFile != "" {
 		d.logf("no Treehouse certificate yet, claiming one with the provisioned secret")
 		go func() {
