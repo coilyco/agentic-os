@@ -235,6 +235,7 @@ func (d *daemon) restoreMail() {
 	}
 	// After every inbox is back, so a receipt does not land in one about to be replaced.
 	for _, p := range failed {
+		p.markTyped()
 		p.setState("failed", p.snapshot().Session+typedReason)
 	}
 	d.restoreOrphans()

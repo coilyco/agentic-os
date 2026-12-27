@@ -120,6 +120,7 @@ func (s *ptySession) endParked(pk *parkedSend, err error, now time.Time) {
 		s.d.pushSessions()
 	case errors.Is(err, errNotSubmitted), errors.Is(err, errTypedOver):
 		s.d.logf("message to %s still unsent after %s parked: %v", s.name, waited, err)
+		pk.p.markTyped()
 		pk.p.setState("failed", s.name+": "+err.Error())
 	default:
 		pk.p.setState("failed", "writing to "+s.name+": "+err.Error())

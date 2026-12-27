@@ -447,6 +447,32 @@ func (d *daemon) timerDone(id string) {
 	}
 }
 
+// timerTyped settles a timer typed into a seat but never confirmed, since typing it
+// again acts twice (COI-5022). Kai is told once.
+func (d *daemon) timerTyped(id, reason string) {
+	if !strings.HasPrefix(id, timerIDPrefix) {
+		return
+	}
+	index := slices.IndexFunc(d.timers.snapshot(), func(t seatTimer) bool { return t.ID == id })
+	if index < 0 {
+		return
+	}
+	t := d.timers.snapshot()[index]
+	held, err := d.timers.remove(id)
+	if err != nil {
+		d.logf("could not forget %s, so it may fire again after a restart: %v", id, err)
+	}
+	if !held {
+		return
+	}
+	d.logf("%s was typed into %s without confirmation (%s), so it is not typed again", id, t.Session, reason)
+	body := fmt.Sprintf("%s's timer due %s was typed but not confirmed, and is not sent again.",
+		cmp.Or(t.Identity, t.Session), t.Due.UTC().Format("15:04Z"))
+	d.ping(&ptySession{name: t.Session, role: t.Role, identity: t.Identity},
+		"Seat timer unconfirmed", cleanLine(body, maxNotifyBody), "")
+	d.pushSessions()
+}
+
 // addTimer arms a timer for the seat the token names, and no other.
 func (d *daemon) addTimer(cl *client, message frame) error {
 	s := d.byToken(message.Token)

@@ -1482,6 +1482,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	s.noteLeftover(next.text, err)
 	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) || errors.Is(err, errTypedOver) {
+		next.markTyped()
 		next.setState("failed", s.name+": "+err.Error())
 		return
 	}
