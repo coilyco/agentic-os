@@ -506,7 +506,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("added %s, shown to %d clients", reply.ArtifactID, reply.Delivered), false)
+		return textResult(fmt.Sprintf("added %s, shown to %d clients%s", reply.ArtifactID, reply.Delivered, displacedNote(reply.Text)), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
