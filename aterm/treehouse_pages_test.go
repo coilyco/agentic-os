@@ -41,6 +41,9 @@ type fakePages struct {
 	titles map[string]string
 	pinned map[string]bool
 	share  fakeShares
+	// dismissed is the account's set, merged later-at-wins like the host. down answers 404.
+	dismissed map[string]pageDismissal
+	down      bool
 }
 
 func newFakePages(t *testing.T) *fakePages {
@@ -58,6 +61,10 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.share.handle(w, r) {
+		return
+	}
+	if r.URL.Path == "/v1/dismissals" {
+		p.handleDismissals(w, r)
 		return
 	}
 	id, _ := strings.CutPrefix(r.URL.Path, "/v1/pages/")
@@ -376,4 +383,24 @@ func TestAPinAndUnpinReachThePagesHostAsTheDaemon(t *testing.T) {
 	if _, err := r.call(s, frame{Type: "page_pin", PageID: "pg_aaaaaaaaaaaaaaaaaaaa"}); err == nil {
 		t.Fatal("pinning a page the host does not hold should fail")
 	}
+}
+
+func (p *fakePages) handleDismissals(w http.ResponseWriter, r *http.Request) {
+	if p.down {
+		http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
+		return
+	}
+	var in struct {
+		Dismissals []pageDismissal `json:"dismissals"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	if p.dismissed == nil {
+		p.dismissed = map[string]pageDismissal{}
+	}
+	for _, each := range in.Dismissals {
+		if held, ok := p.dismissed[each.PageID]; !ok || each.At.After(held.At) {
+			p.dismissed[each.PageID] = each
+		}
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"dismissals": sorted(p.dismissed)})
 }
