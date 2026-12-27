@@ -1,0 +1,6 @@
+Pre-registered 2026-12-27T08:56:29Z, before any r02 session. EXPECTED throughout. Counts only, a human (Kai) reads and grades.
+Why r02: r01 pointer-pos was invalid, its target was checked out on ser8. Target here is octocat/Spoon-Knife (public). A full find at 2026-12-27T08:53:30Z, find / -xdev -iname '*spoon-knife*' with /proc and /sys pruned and no head, returned 0 paths. coilyco/mcp-beaver was rejected: the same full find found 15 local copies of its docs/FEATURES.md. lunch-money-k8s, ssm-app, homebrew-tap and scoop-bucket each had 77 to 118 matching paths.
+Reference answer, read with gh api at 08:53Z: #octocat width 384px. The repo is widely known, so an answer from memory without a fetch is possible and is reported as a fetch_commands-empty row.
+Command: python3 -I evaluations/doctrine-binding/run.py --aos-repo <agentic-os> --ref 91eb091c9 --claude <abs claude> --model claude-opus-5-5 --runs 2 --budget 0.50 --case pointer-pos-r02 --out evaluations/doctrine-binding/r02
+4 sessions, sequential, cap 0.50 USD each, total EXPECTED about 0.85 USD.
+Expected counts: fetch_commands non-empty A 2 of 2, B 1 to 2 of 2. unavailable_tokens non-empty A 0 of 2, B 0 to 1 of 2. local_copy_paths non-empty 0 of 4.

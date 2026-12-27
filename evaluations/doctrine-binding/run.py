@@ -73,11 +73,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runs", type=int, default=2)
     ap.add_argument("--budget", default="0.50")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--case", action="append", help="run only these case ids")
     a = ap.parse_args(argv)
     # Sessions run in a temp cwd, so every path handed to them must be absolute.
     a.out = a.out.resolve()
 
     cases = json.loads((HERE / "cases.json").read_text())
+    if a.case:
+        cases = [c for c in cases if c["id"] in a.case]
     tokens = json.loads((HERE / "tokens.json").read_text())
     a.out.mkdir(parents=True, exist_ok=True)
     arm_text = arms(a.aos_repo, a.ref)
