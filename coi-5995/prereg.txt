@@ -41,3 +41,5 @@ which the "<" skip rule dropped. Changes, input detection only, with class rules
   field, and its time is the entry timestamp.
 * A2. Text that opens with <pasted_content id=...> is unwrapped, and the inner text is classified.
 The 7b2ff7532 output is kept as the record of the pre-amendment rule.
+Order note: out-ser8-a1 ran at 11:28:49Z from the working tree, 27s before amendment 1 was committed in
+fdb250a8e at 11:29:16Z. The blob that ran, e4c16326, is the committed blob (git hash-object, matched).
