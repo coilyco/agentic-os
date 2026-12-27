@@ -223,6 +223,12 @@ type ptySession struct {
 	// reading and observed keep the regex work on the screen text while it holds still.
 	reading  screenReading
 	observed observedMemo
+	// menuNow is the select menu the screen shows, menuID its id for this seat, and
+	// menuTyping an answer's keys still going out. See daemon_menu.go.
+	menuNow    *menu
+	menuID     string
+	menuSeq    int
+	menuTyping bool
 	// activity is the line a seat set with `treehouse activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
@@ -636,8 +642,12 @@ func (s *ptySession) finish(code int) {
 		}
 		s.activity, s.activityAt = "", time.Time{}
 		words := s.lastWords()
+		gone := s.dropMenuLocked()
 		s.mu.Unlock()
 		close(s.done)
+		if s.d != nil {
+			s.d.pushMenus(gone)
+		}
 		s.dropMail()
 		_ = s.holder.write(frame{Type: "release"})
 		_ = s.holder.Close()
@@ -1245,6 +1255,7 @@ func (s *ptySession) sampleState(now time.Time) {
 	s.currentState(now, lines, s.ready(now), now.Sub(s.lastOutput))
 	flipped := before != "" && (s.stateNow != before || s.screenNow != screenBefore)
 	flipped = s.observeScreen(lines, now) || flipped
+	menuFrames := s.readMenuLocked(lines)
 	if drafted := s.unsentDraft() != draftNone; drafted != s.draftShown {
 		s.draftShown, flipped = drafted, true
 	}
@@ -1253,6 +1264,9 @@ func (s *ptySession) sampleState(now time.Time) {
 	s.mu.Unlock()
 	if unsaved {
 		s.saveMail()
+	}
+	if s.d != nil {
+		s.d.pushMenus(menuFrames)
 	}
 	if flipped && s.d != nil {
 		s.d.pushSessions()

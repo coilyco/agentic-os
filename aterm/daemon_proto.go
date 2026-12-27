@@ -294,9 +294,14 @@ type frame struct {
 	// ask_choice
 	Ask *choiceAsk `json:"ask,omitempty"`
 	// Asks is a multi-question call, shown one at a time.
-	Asks   []choiceAsk   `json:"asks,omitempty"`
-	AskID  string        `json:"ask_id,omitempty"`
-	Picks  []int         `json:"picks,omitempty"`
+	Asks  []choiceAsk `json:"asks,omitempty"`
+	AskID string      `json:"ask_id,omitempty"`
+	Picks []int       `json:"picks,omitempty"`
+	// Menu is a seat's select menu on the menus channel, MenuID its id for one session,
+	// and Note the note that goes with a previewed pick (COI-5892).
+	Menu   *menu         `json:"menu,omitempty"`
+	MenuID string        `json:"menu_id,omitempty"`
+	Note   string        `json:"note,omitempty"`
 	Text   string        `json:"text,omitempty"`
 	State  string        `json:"state,omitempty"`
 	Answer *choiceAnswer `json:"answer,omitempty"`
