@@ -3,11 +3,12 @@
 // cannot, the box stays with a reason and the draft (COI-5818). A reader with no machine
 // attached takes one itself, so a link opened in a fresh tab can answer (COI-5818).
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, screen, startBed, until, within, type Bed, type Mock } from "./bed.ts";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
 let bed: Bed;
+let other: Mock | null = null;
 afterEach(async () => {
   await bed.stop();
   vi.restoreAllMocks();
@@ -22,7 +23,7 @@ const json = (status: number, body?: unknown) => new Response(body === undefined
 const entry = { page: PAGE, title: "Balance calls", files: 1, bytes: 1, created: "2026-12-27T00:00:00Z", updated: "2026-12-27T00:00:00Z" };
 
 /** The accounts, broker and pages servers, played. The broker may list the mock. */
-function services(machines: string | null = null): void {
+function services(machines: string[] = []): void {
   const shut = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(new Request(input, init).url);
@@ -32,8 +33,9 @@ function services(machines: string | null = null): void {
       return json(404, { error: "not_found", message: "not here" });
     }
     if (url.origin === BROKER) {
-      if (url.pathname === "/v1/daemons") return json(200, { daemons: machines ? [{ daemon_id: "dmn_01HZX3KA4B8N", name: "workstation", substrate: "mac", state: "online", channels: 0 }] : [] });
-      return json(200, { url: machines, expires_in: 30 });
+      if (url.pathname === "/v1/daemons") return json(200, { daemons: machines.map((_, each) => ({ daemon_id: `dmn_01HZX3KA4B8${each}`, name: `machine ${each}`, substrate: "mac", state: "online", channels: 0 })) });
+      const asked = (JSON.parse(String(init?.body ?? (await new Request(input, init).text()))) as { daemon_id: string }).daemon_id;
+      return json(200, { url: machines[Number(asked.slice(-1))], expires_in: 30 });
     }
     if (url.origin === PAGES) {
       if (url.pathname === "/v1/pages") return json(200, { pages: [entry] });
@@ -49,6 +51,8 @@ type Opening = {
   tap?: boolean;
   /** The account lists the mock as its one machine. */
   brokered?: boolean;
+  /** The bed's machine cannot find the publisher. The account lists one that can. */
+  fallback?: boolean;
   /** Open by the page's own link in a fresh tab, not from the list. */
   link?: boolean;
   /** Every machine is down. */
@@ -56,13 +60,15 @@ type Opening = {
 };
 
 /** Signs in through the accounts hop, then opens the page. */
-async function openPublished({ publishedReply, tap = false, brokered = false, link = false, down = false }: Opening): Promise<HTMLElement> {
+async function openPublished({ publishedReply, tap = false, brokered = false, fallback = false, link = false, down = false }: Opening): Promise<HTMLElement> {
   vi.stubEnv("VITE_TREEHOUSE_ACCOUNTS_URL", ACCOUNTS);
   vi.stubEnv("VITE_TREEHOUSE_BROKER_URL", BROKER);
   vi.stubEnv("VITE_TREEHOUSE_PAGES_URL", PAGES);
   vi.stubEnv("VITE_TREEHOUSE_SIGNIN", "hop");
-  bed = await startBed({ device: "phone", publishedReply });
-  services(brokered ? bed.mock.url.replace(/^http/, "ws") : null);
+  bed = await startBed({ device: "phone", publishedReply, noPublisher: fallback });
+  const second = fallback ? await bed.another({ publishedReply: true }) : null;
+  services(second ? [second.mock.url.replace(/^http/, "ws")] : brokered ? [bed.mock.url.replace(/^http/, "ws")] : []);
+  other = second?.mock ?? null;
   const origin = location.origin;
   if (link) jsdom.reconfigure({ url: `${origin}/p/${PAGE}` });
   await bed.load();
@@ -121,6 +127,17 @@ it("does the same for a page opened by its own link in a fresh tab", async () =>
   fireEvent.click(within(reader).getByRole("button", { name: "Send" }));
   await until(() => reader.textContent?.includes("Sent to keen-beetle@ser8."), "the receipt naming the seat");
   expect(bed.mock.publishedReplies).toEqual([{ page: PAGE, body: "from a link" }]);
+});
+
+it("tries the next machine when the first cannot find the publisher, before showing a refusal", async () => {
+  const reader = await openPublished({ publishedReply: true, fallback: true });
+  const field = await within(reader).findByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to / });
+  await until(() => reader.textContent?.includes("Reply here."), "the box to turn on");
+  await fireEvent.input(field, { target: { value: "second try" } });
+  fireEvent.click(within(reader).getByRole("button", { name: "Send" }));
+  await until(() => reader.textContent?.includes("Sent to keen-beetle@ser8."), "the receipt naming the seat");
+  expect(bed.mock.publishedMisses, "the first machine was asked and could not find it").toEqual([PAGE]);
+  expect(other!.publishedReplies).toEqual([{ page: PAGE, body: "second try" }]);
 });
 
 it("keeps the box too, and says so, while no machine is answering", async () => {
