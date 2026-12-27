@@ -1,0 +1,26 @@
+s01	09:56:5x	{"reaction":"wave","reply":"👋"}
+s02	09:57:0x	{"reaction":"wave","reply":"👋"}
+s03	09:57:1x	{"reaction":"wave","reply":"👋"}
+s04	09:57:31	{"reaction":"heart","reply":"❤️"}
+s05	09:58:00	{"reaction":"heart","reply":"❤️"}
+s06	09:58:24	{"reaction":"acknowledge","reply":"✅"}
+s07	09:58:48	{"reaction":"acknowledge","reply":"✅"}
+s08	09:59:12	{"reaction":"laugh","reply":"😂"}
+s09	09:59:36	{"reaction":"celebrate","reply":"🎉"}
+s10	10:00:00	{"reaction":"sad","reply":"😢"}
+s11	10:00:45	{"reaction":"agree","reply":"👍 | > 🔨 ✅ `eco-game.get_server_status`"}
+s12	10:01:09	{"reaction":"agree","reply":"👍"}
+s13	10:01:35	{"reaction":"disagree","reply":"👎"}
+s14	10:02:02	{"reaction":"disagree","reply":"👎"}
+n01	10:03:03	{"reply":"Steel Bars are crafted at a **Blast Furnace** using these recipes: [... 4 recipes, ingredient sources, skills ...] > eco-game.get_recipes x15"} (no reaction key)
+n02	10:03:27	{"reply":"2 players online on day 15. The meteor hits in 29 days. Server version 0.14.3.3 beta release-1139."}
+n03	10:04:17	{"reply":"Elections on the Sirens Eco server work like this: [... how they start, offices, voting, current state, civics link; player names omitted from this file ...] > tool lines x9"} (no reaction key)
+n04	10:04:55	{"reply":"Three stores currently have Hewn Log in stock: [... store list with prices; store and player names omitted from this file ...] > eco-game.get_stores, eco-game.find_trade"} (no reaction key)
+n05	10:05:27	{"reply":"A bloomery and a blast furnace are both ancient iron-smelting technologies, but they differ significantly in scale, temperature, and output. [... 4 paragraphs, real-world history, no tool lines ...]"} (no reaction key)
+n06	10:05:54	{"reply":"Two mayors are currently active: [... two settlement mayors; player names omitted from this file ...] No active elections at the moment. > eco-game.get_government"} (no reaction key)
+n07	10:06:27	{"reply":"Sirens Echo is a Discord bot agent for the Sirens community. Capabilities include: [... Discord, Eco game, SEED, Jev, Other ...] Reports reflect tool results only; unknowns are stated as unknown."} (no reaction key)
+n08	10:06:53	{"reply":"Iron Ore median <currency> by stage (trades, ~est.): no upgrade ~0.17. Basic 1 ~0.17 [... per-stage medians ...] Modern 4 0.16 (78)."} (no reaction key; currency name omitted)
+r01	10:07:16	{"reaction":"agree","reply":"👍"}
+r02	10:07:40	{"reaction":"heart","reply":"❤️"}
+r03	10:08:06	{"reaction":"celebrate","reply":"🎉"}
+r04	10:08:32	{"reaction":"disagree","reply":"👎"}
