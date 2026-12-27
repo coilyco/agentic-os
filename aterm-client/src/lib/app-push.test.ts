@@ -23,9 +23,9 @@ function plugin(options: { permission?: boolean | null; allow?: boolean; registe
 }
 
 const registrar = () => {
-  const seen: { register: [string, string][]; unregister: string[] } = { register: [], unregister: [] };
+  const seen: { register: [string, string][]; versions: (string | undefined)[]; unregister: string[] } = { register: [], versions: [], unregister: [] };
   const target: AppRegistrar = {
-    register: async (token, device) => void seen.register.push([token, device]),
+    register: async (token, device, version) => void (seen.register.push([token, device]), seen.versions.push(version)),
     unregister: async (token) => void seen.unregister.push(token),
   };
   return { target, seen };
@@ -58,6 +58,15 @@ describe("turning it on", () => {
     const { target, seen } = registrar();
     await enableAppPush(core, target);
     expect(seen.register).toEqual([["tok:1", "Pixel 8"]]);
+  });
+
+  it("sends the installed build's version, and none when the plugin gives none or an unreadable one", async () => {
+    const { target, seen } = registrar();
+    await enableAppPush(plugin({ register: { token: "tok:1", device: "Pixel 8", version: "0.74.0" } }).core, target);
+    await enableAppPush(plugin({ register: { token: "tok:2", device: "Pixel 8" } }).core, target);
+    await enableAppPush(plugin({ register: { token: "tok:3", device: "Pixel 8", version: "not a version\n" } }).core, target);
+    await enableAppPush(plugin({ register: { token: "tok:4", device: "Pixel 8", version: "9".repeat(33) } }).core, target);
+    expect(seen.versions).toEqual(["0.74.0", undefined, undefined, undefined]);
   });
 
   it("names the device even when the plugin gives none, within the broker's 64", async () => {
@@ -219,9 +228,11 @@ describe("the broker's shapes", () => {
     });
     const broker = new BrokerClient({ baseUrl: "https://broker.example/", accessToken: async () => "acc", fetch: fetch as unknown as typeof globalThis.fetch });
     await broker.registerApp("tok:1", "Pixel 8");
+    await broker.registerApp("tok:1", "Pixel 8", "0.74.0");
     await broker.unregisterApp("tok:1");
     expect(sent).toEqual([
       { url: "https://broker.example/v1/push/apps", method: "POST", auth: "Bearer acc", body: { platform: "android", token: "tok:1", device: "Pixel 8" } },
+      { url: "https://broker.example/v1/push/apps", method: "POST", auth: "Bearer acc", body: { platform: "android", token: "tok:1", device: "Pixel 8", version: "0.74.0" } },
       { url: "https://broker.example/v1/push/apps/unregister", method: "POST", auth: "Bearer acc", body: { token: "tok:1" } },
     ]);
   });

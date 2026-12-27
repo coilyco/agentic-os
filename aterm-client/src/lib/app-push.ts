@@ -8,7 +8,7 @@ import { parseChoice, type Choice } from "./approvals";
 
 /** Where the token goes: the broker's push app-register.v1 and app-unregister.v1. */
 export interface AppRegistrar {
-  register(token: string, device: string): Promise<void>;
+  register(token: string, device: string, version?: string): Promise<void>;
   unregister(token: string): Promise<void>;
 }
 
@@ -72,12 +72,14 @@ export function refusal(error: unknown, android: boolean): string {
   return FAILED;
 }
 
-async function registered(core: Core): Promise<{ token: string; device: string }> {
-  const reply = (await core.invoke("plugin:push|register")) as { token?: unknown; device?: unknown } | null;
+async function registered(core: Core): Promise<{ token: string; device: string; version?: string }> {
+  const reply = (await core.invoke("plugin:push|register")) as { token?: unknown; device?: unknown; version?: unknown } | null;
   if (typeof reply?.token !== "string" || !reply.token) throw Object.assign(new Error("no token"), { code: "no_token" });
   // The broker takes 1 to 64 characters, and the plugin already cuts to 64.
   const device = typeof reply.device === "string" && reply.device ? reply.device.slice(0, 64) : "Android";
-  return { token: reply.token, device };
+  // The broker only logs it, so a build the plugin cannot name sends none.
+  const version = typeof reply.version === "string" && /^[A-Za-z0-9._+-]{1,32}$/.test(reply.version) ? reply.version : undefined;
+  return { token: reply.token, device, version };
 }
 
 /** Asks for the system's permission if it was never asked, then registers the token. */
@@ -88,8 +90,8 @@ export async function enableAppPush(core: Core, registrar: AppRegistrar): Promis
     rememberAsked();
     if (!(await askPermission(core))) throw new AppPushError(DENIED);
   }
-  const { token, device } = await registered(core);
-  await registrar.register(token, device);
+  const { token, device, version } = await registered(core);
+  await registrar.register(token, device, version);
 }
 
 /** Drops this phone's token at the broker. No token means nothing was ever registered. */
@@ -131,8 +133,8 @@ export async function reRegister(core: Core, registrar: AppRegistrar, options: R
       if (options.proceed && !options.proceed()) return { ok: false, error: failure };
     }
     try {
-      const { token, device } = await registered(core);
-      await registrar.register(token, device);
+      const { token, device, version } = await registered(core);
+      await registrar.register(token, device, version);
       return { ok: true };
     } catch (error) {
       failure = error;
