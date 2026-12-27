@@ -225,14 +225,17 @@ def test_the_server_moves_only_when_the_claimed_profile_is_not_the_one_it_runs(t
 
 def test_a_replayed_handshake_answer_never_reaches_the_harness(tmp_path: Path) -> None:
     profile = str(tmp_path / "role")
-    WRAPPER.Slot(profile).acquire()
+    holder = WRAPPER.Slot(profile)
+    holder.acquire()
     link, _, _ = seat(tmp_path, Clock(), profile)
     link.client_line(b'{"jsonrpc":"2.0","id":0,"method":"initialize"}\n')
+    link.server_line(b'{"jsonrpc":"2.0","id":0,"result":"first"}\n')
     link.client_line(json.dumps(call(1, "browser_navigate")).encode() + b"\n")
-    link.server_line(b'{"jsonrpc":"2.0","id":0,"result":{}}\n')
+    link.server_line(b'{"jsonrpc":"2.0","id":0,"result":"replayed"}\n')
     link.server_line(b'{"jsonrpc":"2.0","id":1,"result":"ok"}\n')
 
-    assert link.out.getvalue().splitlines() == [b'{"jsonrpc":"2.0","id":1,"result":"ok"}']
+    assert link.out.getvalue().splitlines() == [
+        b'{"jsonrpc":"2.0","id":0,"result":"first"}', b'{"jsonrpc":"2.0","id":1,"result":"ok"}']
 
 
 def test_the_profile_is_freed_only_after_the_browser_is_closed_and_quiet(tmp_path: Path) -> None:
