@@ -60,13 +60,13 @@ def settled_holds(root: Path, settle: float = 5.0) -> list[int]:
 
 @contextmanager
 def throwaway_daemon(root: Path, env: dict[str, str]) -> Iterator[subprocess.Popen]:
-    """Run `aterm daemon` with its socket and state under root, and remove both afterwards."""
+    """Run `treehouse daemon` with its socket and state under root, and remove both afterwards."""
     env["ATERM_DAEMON_SOCKET"] = str(root / "d.sock")
     env["ATERM_STATE_DIR"] = str(root / "state" / "sessions")
     # Settings and links are read from home, so it gets its own as well.
     env["HOME"] = str(root / "home")
     (root / "home").mkdir(exist_ok=True)
-    daemon = subprocess.Popen(["aterm", "daemon", "--tailnet-port", ""], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    daemon = subprocess.Popen(["treehouse", "daemon", "--tailnet-port", ""], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # Teardown does not run when pytest is killed, as by `timeout`, so a watcher in
     # its own session, which that signal does not reach, ends the daemon instead.
     watcher = subprocess.Popen(

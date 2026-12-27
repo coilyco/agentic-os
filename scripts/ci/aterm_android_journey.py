@@ -717,7 +717,7 @@ class Journey:
         assert page
         self.add_image_without_picker()
         page.wait_selector(CHIP)
-        subprocess.run(["pkill", "-f", f"aterm daemon --socket {self.args.socket}"], check=False)
+        subprocess.run(["pkill", "-f", f"(aterm|treehouse) daemon --socket {self.args.socket}"], check=False)
         time.sleep(1)
         page.tap(f"()=>document.querySelector({json.dumps(SEND)})")
         time.sleep(3)
