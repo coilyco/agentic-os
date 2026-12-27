@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -723,15 +724,23 @@ func newAgentsCommand() *cli.Command {
 				fmt.Fprintf(writer, "%s %-32s %-16s %-8s %s\n", marker, view.Name, view.Identity, view.Seat, agentState(view))
 			}
 			for _, seat := range remote {
-				state := seat.State
-				if seat.SameNode {
-					state = strings.TrimSpace(state + " (this machine)")
-				}
-				fmt.Fprintf(writer, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
+				writeRemoteSeat(writer, seat)
 			}
 			return nil
 		},
 	}
+}
+
+// writeRemoteSeat is one linked host's seat on the agents list, its lane note last.
+func writeRemoteSeat(w io.Writer, seat meshSeat) {
+	state := seat.State
+	if seat.SameNode {
+		state = strings.TrimSpace(state + " (this machine)")
+	}
+	if seat.Activity != "" {
+		state += ", doing " + strconv.Quote(seat.Activity)
+	}
+	fmt.Fprintf(w, "  %-32s %-16s %-8s %s\n", seat.To, seat.Identity, seat.Seat, state)
 }
 
 type agentsDoc struct {
