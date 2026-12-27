@@ -238,6 +238,8 @@ export const app = $state({
   terminals: [] as TerminalEntry[],
   /** Whether the host's welcome lists `web-push`, so the Web Push switch shows. */
   webPush: false,
+  /** Counts welcomes, so a read of what the host can do reruns after each. */
+  welcomes: 0,
   /** What the welcome said of feedback: kept here, or else the build it named. */
   feedbackHost: { arrived: false, has: false, version: undefined as string | undefined },
   /** Whether the host's welcome lists the terminal feature. Unknown until it arrives. */
@@ -1071,6 +1073,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "features") {
       app.terminalSupport = event.terminals ? "yes" : "no";
       app.webPush = event.webPush === true;
+      app.welcomes += 1;
       app.feedbackHost = { arrived: true, has: event.feedback === true, version: event.daemonVersion };
       holdsDismissals = dismissalsDue = event.pageDismissals === true;
       // A daemon rolled back below `notes` sends no set to replace the last one.
