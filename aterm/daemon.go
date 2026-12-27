@@ -52,6 +52,8 @@ type daemon struct {
 	previews *previewer
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
+	// seatUser is who seats run as, nil to run them as the daemon. See seat_user.go.
+	seatUser  *seatUser
 	seatRoles []string
 	// keeper opens a seat for each kept role that has none, nil when the host keeps none.
 	keeper *seatKeeper
@@ -365,6 +367,10 @@ type daemonOptions struct {
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
+	// SeatUser is "uid:gid" to run seats as, empty to run them as the daemon. SeatProof
+	// is one command run as that user at start, its output logged. See seat_user.go.
+	SeatUser  string
+	SeatProof string
 	// GuardShims leads every seat's PATH with its directory, empty for none.
 	GuardShims string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
@@ -403,7 +409,19 @@ type daemonOptions struct {
 func runDaemon(options daemonOptions, stderr io.Writer) error {
 	socket, idle := options.Socket, options.Idle
 	dir := filepath.Dir(socket)
-	if err := ensureSocketDir(dir); err != nil {
+	seat, err := parseSeatUser(options.SeatUser)
+	if err == nil && seat != nil {
+		err = seatUserSupported()
+	}
+	if err != nil {
+		return err
+	}
+	if seat != nil {
+		err = ensureSeatSocketDir(dir, seat)
+	} else {
+		err = ensureSocketDir(dir)
+	}
+	if err != nil {
 		return err
 	}
 	lock, err := os.OpenFile(filepath.Join(dir, filepath.Base(socket)+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
@@ -424,11 +442,21 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		_ = listener.Close()
 		return err
 	}
+	if seat != nil {
+		if err := shareSocket(socket, seat); err != nil {
+			_ = listener.Close()
+			return err
+		}
+	}
 	logf := func(format string, args ...any) {
 		fmt.Fprintf(stderr, "%s aterm daemon: %s\n", time.Now().UTC().Format(time.RFC3339), fmt.Sprintf(format, args...))
 	}
 	d := newDaemon(logf)
 	d.socket = socket
+	d.seatUser = seat
+	if seat != nil && options.SeatProof != "" {
+		go seat.proof(options.SeatProof, logf)
+	}
 	if options.SentryDSN != "" {
 		if d.capture, err = newSentryCapture(options.SentryDSN, hostName(), version); err != nil {
 			logf("no Sentry error capture: %v", err)
@@ -751,6 +779,9 @@ type peerStanding struct {
 	// brokered is a channel the Treehouse broker opened. Only the broker link sets it.
 	brokered bool
 	pids     []int
+	// seatUID is a peer running as the daemon's seat user. It is a seat wherever its
+	// process sits, since a daemonized or entered process leaves the session tree.
+	seatUID bool
 }
 
 // client is one connection's standing: which sessions it spawned, which it is
@@ -792,7 +823,8 @@ type client struct {
 
 func (d *daemon) serve(raw net.Conn) {
 	pid, _ := peerPID(raw)
-	d.serveConn(newConn(raw), peerStanding{pids: []int{pid}})
+	uid, known := peerUID(raw)
+	d.serveConn(newConn(raw), peerStanding{pids: []int{pid}, seatUID: d.seatUser != nil && known && uid == d.seatUser.uid})
 }
 
 func (d *daemon) serveConn(c *conn, peer peerStanding) {
@@ -2032,6 +2064,9 @@ func (d *daemon) clientDescendsFrom(cl *client, roots map[int]bool) bool {
 func clientUnder(cl *client, under func(pid int) bool) bool {
 	if cl.remote {
 		return false
+	}
+	if cl.seatUID {
+		return true
 	}
 	if len(cl.pids) == 0 {
 		return true
