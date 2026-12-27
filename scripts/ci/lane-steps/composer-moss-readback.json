@@ -1,10 +1,14 @@
 {
-  "name": "type and paste an image over the moss composer (COI-4120 readback, Stop is blocked: the stub seat's screen is blank)",
+  "name": "type, paste an image and press Stop over the moss composer (COI-4120 readback)",
   "start": "seat",
   "steps": [
     {
       "op": "keyboard",
       "action": "close"
+    },
+    {
+      "op": "seat-busy",
+      "seconds": 90
     },
     {
       "op": "assert",
@@ -44,8 +48,55 @@
       "message": "the moss is still there with a chip"
     },
     {
+      "op": "assert",
+      "js": "(()=>{const c=document.querySelector('ul.chips li.chip');return !!c&&c.getBoundingClientRect().height>0})()",
+      "message": "the pasted image's chip is visible"
+    },
+    {
       "op": "shot",
       "name": "typed-and-pasted"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "retry",
+      "times": 20,
+      "every": 0.5,
+      "steps": [
+        {
+          "op": "assert",
+          "js": "document.querySelector('button.stop') !== null",
+          "message": "Stop is offered while the seat works and the field is empty"
+        }
+      ]
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('form.composer > .moss')",
+      "message": "the moss shows while Stop is up"
+    },
+    {
+      "op": "shot",
+      "name": "stop-over-moss"
+    },
+    {
+      "op": "tap",
+      "selector": "button.stop"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "assert",
+      "js": "document.querySelector('[role=alert]') === null",
+      "message": "pressing Stop raised no error"
+    },
+    {
+      "op": "shot",
+      "name": "after-stop"
     }
   ]
 }
