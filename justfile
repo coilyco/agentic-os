@@ -211,6 +211,10 @@ web-mcp-test *ARGS:
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
 
+# Prove the MCP image publisher skips a tag that already exists, against a stub docker.
+mcp-image-publish-test:
+    @bash scripts/ci/mcp-image-publish-test.sh
+
 # Build both web-mcp images and check they boot under the pod's restrictions.
 web-mcp-boot:
     @bash scripts/ci/web-mcp-boot.sh
