@@ -9,7 +9,8 @@ A handoff that stalls with nothing noticing costs days, so a dispatch carries a 
 
 ## The sweep
 
-`treehouse sweep --records <file|->` reads open tracker records as `[{"id","title","state","url","texts":[...]}]`, texts oldest first, and lists the In Progress or In Review ones whose owner seat is gone. The owner is the first seat named in the record's newest text that names one, written as `role-identity` or as `role Identity`. A seat counts as gone when this host's ledger holds it (30 days) and no live session on any linked host answers to it. `--post <target>` sends the list, and `--json` prints it.
+`treehouse sweep --records <file|->` reads open tracker records as `[{"id","title","state","url","texts":[...]}]`, texts oldest first, and lists the In Progress or In Review ones whose owner seat is gone. The owner is the first seat named in the record's newest text that names one, written as `role-identity` or as `role Identity`. A name counts as a seat when this host's ledger holds it (30 days) or it reads as a role slug, adjective and animal, and it is gone when no live session on any linked host answers to it. A seat that ended on another host shows as not in this host's ledger. `--post <target>` sends the list, and `--json` prints it.
 
+* **Feed every comment, oldest first.** The newest seat-naming text decides the owner, so the feed carries each record's whole comment list sorted by `createdAt`, as a first-four read names a stale owner.
 * **The feed is the caller's.** The daemon holds no tracker key, so a director seat reads the records from the tracker and pipes them in. A daily run is that seat's own timer: `treehouse timer add 24h "read the open records, pipe them to treehouse sweep --post <director>"`, re-armed each day.
-* **Not covered.** A seat that closed on another host and left no record here is unknown to the sweep, and a name written some other way is not found.
+* **Not covered.** A name written some other way is not found.
