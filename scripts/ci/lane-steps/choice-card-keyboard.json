@@ -47,25 +47,20 @@
     },
     {
       "op": "assert",
-      "js": "!!document.querySelector('[data-sheet=\"true\"]')",
-      "message": "the card is a full-screen sheet on the phone"
+      "js": "!!document.querySelector('section.card') && document.querySelector('section.card').getBoundingClientRect().height >= innerHeight*0.7",
+      "message": "the choice card fills the screen on the phone"
     },
     {
       "op": "eval",
-      "js": "JSON.stringify({sheet:!!document.querySelector('[data-sheet=\"true\"]'),role:document.querySelector('[data-sheet=\"true\"]')?.getAttribute('role'),field:!!document.querySelector('#choice-text'),inner:innerHeight,visual:Math.round(visualViewport.height),sheetHeight:Math.round(document.querySelector('[data-sheet=\"true\"]').getBoundingClientRect().height)})"
+      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),cardTop:Math.round(document.querySelector('section.card').getBoundingClientRect().top),cardBottom:Math.round(document.querySelector('section.card').getBoundingClientRect().bottom),cardHeight:Math.round(document.querySelector('section.card').getBoundingClientRect().height),field:!!document.querySelector('#choice-text')})"
     },
     {
       "op": "shot",
-      "name": "sheet-keyboard-closed"
+      "name": "card-keyboard-closed"
     },
     {
-      "op": "eval",
-      "js": "(()=>{if(document.querySelector('#choice-text'))return 'field';const b=[...document.querySelectorAll('button')].find(e=>/Type something else/.test(e.textContent));if(b){b.click();return 'tapped'}return 'none'})()",
-      "save": "reach"
-    },
-    {
-      "op": "sleep",
-      "seconds": 1
+      "op": "tap-text",
+      "text": "Something else"
     },
     {
       "op": "tap",
@@ -81,8 +76,12 @@
       "seconds": 2
     },
     {
+      "op": "eval",
+      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),cardTop:Math.round(document.querySelector('section.card').getBoundingClientRect().top),cardBottom:Math.round(document.querySelector('section.card').getBoundingClientRect().bottom),cardHeight:Math.round(document.querySelector('section.card').getBoundingClientRect().height),field:!!document.querySelector('#choice-text')})"
+    },
+    {
       "op": "shot",
-      "name": "sheet-keyboard-open-empty"
+      "name": "card-keyboard-open-empty"
     },
     {
       "op": "fill",
@@ -100,14 +99,14 @@
         },
         {
           "op": "assert",
-          "js": "!!document.querySelector('[data-sheet=\"true\"]') && document.activeElement === document.querySelector('#choice-text') && document.querySelector('#choice-text').value === 'Fix it, and test the map twice'",
-          "message": "the sheet is up, the box has focus and keeps its words"
+          "js": "!!document.querySelector('section.card') && document.activeElement === document.querySelector('#choice-text') && document.querySelector('#choice-text').value === 'Fix it, and test the map twice'",
+          "message": "the card holds, the box keeps focus and its words"
         }
       ]
     },
     {
       "op": "eval",
-      "js": "JSON.stringify({sheet:!!document.querySelector('[data-sheet=\"true\"]'),focused:document.activeElement===document.querySelector('#choice-text'),value:document.querySelector('#choice-text').value,visual:Math.round(visualViewport.height),sheetHeight:Math.round(document.querySelector('[data-sheet=\"true\"]').getBoundingClientRect().height),boxBottom:Math.round(document.querySelector('#choice-text').getBoundingClientRect().bottom)})"
+      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),cardTop:Math.round(document.querySelector('section.card').getBoundingClientRect().top),cardBottom:Math.round(document.querySelector('section.card').getBoundingClientRect().bottom),cardHeight:Math.round(document.querySelector('section.card').getBoundingClientRect().height),field:!!document.querySelector('#choice-text')})"
     },
     {
       "op": "assert",
@@ -115,8 +114,13 @@
       "message": "the answer box is above the keyboard"
     },
     {
+      "op": "assert",
+      "js": "document.querySelector('section.card').getBoundingClientRect().bottom <= visualViewport.height + 2",
+      "message": "the card ends where the keyboard begins"
+    },
+    {
       "op": "shot",
-      "name": "sheet-keyboard-open-typed"
+      "name": "card-keyboard-open-typed"
     },
     {
       "op": "keyboard",
@@ -128,12 +132,12 @@
     },
     {
       "op": "assert",
-      "js": "!!document.querySelector('[data-sheet=\"true\"]')",
-      "message": "the sheet is still up after the keyboard closes"
+      "js": "!!document.querySelector('section.card')",
+      "message": "the card is still up after the keyboard closes"
     },
     {
       "op": "shot",
-      "name": "sheet-keyboard-closed-after"
+      "name": "card-keyboard-closed-after"
     }
   ]
 }
