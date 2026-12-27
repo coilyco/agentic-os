@@ -651,7 +651,7 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
         return 0
     if not SPEC_PATH.is_file():
         # The one no-op that greps as enforcement: the id sits in the hook list
-        # and every cap goes unevaluated. Name it (teable:coilyco-bridge/lore#7753).
+        # and every cap goes unevaluated.
         try:
             where = SPEC_PATH.relative_to(REPO_ROOT)
         except ValueError:

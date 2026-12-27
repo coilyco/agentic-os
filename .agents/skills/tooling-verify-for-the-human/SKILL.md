@@ -37,9 +37,9 @@ their ask is done, fixed, live, or listed.
 
 ## Replay of the COI-2683 case
 
-State before eco-ops #158 (`900ec44`), ask: "both Alpacacorn packs on the
+State before eco-ops PR 158 (`900ec44`), ask: "both Alpacacorn packs on the
 cycle 15 server and on the website", search word "plush". Raw outputs are as
-recorded on COI-2683, since #158 has since fixed the state.
+recorded on COI-2683, since that change has fixed the state.
 
 * `both packs` - author's mod.io listing, count Alpacacorn item packs - 2 (pack 2 is mod.io 5091180)
 * `pack 1 on server` - list the server Mods dir for `AlpacacornItemPack` - present

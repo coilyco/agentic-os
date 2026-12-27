@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop-hook probe for teable:coilyco-flight-deck/agentic-os#7246. It measures and
+# Stop-hook probe. It measures and
 # never blocks: the 94.7% empty read is either a flush race or a jq defect, and
 # one instrumented pass separates them. See docs/build-file-headers.md.
 

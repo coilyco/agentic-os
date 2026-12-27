@@ -34,7 +34,7 @@ The portable CLI has an independent `aos-vMAJOR.MINOR.PATCH` clock inside the ag
 
 The promoted `release` branch drives `.github/workflows/aos-cli-release.yml`, whose path filter covers the shipped Go roots, AOSguard specs and bridges, the Specgen pin, the launch profiles stamped into the binaries, and release scripts, and manual dispatch against `release` is the retry path. A test derives the builder's inputs from `scripts/aos-release-build.sh` and fails when the filter omits one. The release job stages the embedded web client and tests the binary against it, computes the next CLI minor version without reading commit messages, cross-compiles and tag-stamps every native binary, packages each target bundle, renders checksums plus Homebrew and Scoop metadata, then creates the tag, the GitHub release and every asset, and commits the formula and manifest to `coilyco/homebrew-tap` and `coilyco/scoop-bucket`. The tag is created after the build, so a failed build leaves none behind. See [release.md](release.md) for the token and gate.
 
-Assets group `aos-*`, `aos-bundle-*`, `aoscompose-*`, `aosguard-*`, and `aterm-*` per target, with `SHA256SUMS`, `aos.rb`, and `aos.json` covering the version-aligned set. `treehouse` reads its own [target list](../aterm/release-targets.txt), which has no Windows entry, so the Scoop manifest installs everything but it.
+Assets group `aos-*`, `aoscompose-*`, `aosguard-*`, and `aterm-*` per target, with `SHA256SUMS`, `aos.rb`, and `aos.json` covering the version-aligned set. `treehouse` reads its own [target list](../aterm/release-targets.txt), which has no Windows entry, so the Scoop manifest installs everything but it.
 
 ## Install
 

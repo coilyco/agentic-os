@@ -193,7 +193,7 @@ func TestRepositoriesCommandEmitsCompiledResidency(t *testing.T) {
 }
 
 // Literal YAML in the PRODUCER's shape: marshalling this package's own struct
-// would prove only that it round-trips itself, and the struct was wrong (#1445).
+// would prove only that it round-trips itself, and the struct was wrong.
 func TestLoadAOSRepositoryPlanAcceptsBindingSkills(t *testing.T) {
 	root := t.TempDir()
 	plan := "format: " + agentComposeRepositoryPlanYAMLFormat + "\n" +

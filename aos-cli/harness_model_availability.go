@@ -99,7 +99,7 @@ func listHarnessModels(ctx context.Context, harness string, profile harnessModel
 }
 
 // listGooseModels asks the OpenAI-compatible host goose itself is configured
-// with, which on this fleet is Agent Proxy.
+// with, which on this fleet is LiteLLM.
 func listGooseModels(
 	ctx context.Context,
 	client *http.Client,

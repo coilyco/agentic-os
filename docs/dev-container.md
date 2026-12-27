@@ -42,8 +42,8 @@ and arm64) and layers features on it.
 - **`agentic-os-agent`** - `aos`, `aosguard`, agent-compose, the claude, codex,
   goose, opencode and mcporter harnesses, the Claude managed settings, and the
   guarded `git`, `rm`, `find` and `mv` shims and the Go `kubectl`, `helm`, `ssh`, `scp`
-  and `sftp` guard. The shims build in place from
-  sources the `aos` release bundle carries ([`stage-shim-src.sh`](../scripts/stage-shim-src.sh)).
+  and `sftp` guard. It installs the pinned `aos` and `aosguard` release binaries, and
+  builds the shims and the AOSguard skill in place from sources staged out of the checkout.
   The feature's build fails if a shim is not first on PATH or a guarded
   `git commit --no-verify` is not refused.
 
@@ -54,12 +54,17 @@ editors run it for you. **`devcontainer build` does not**, so run it first. CI
 reads the same pin. A bump edits its version and checksums from the release's
 `SHA256SUMS`.
 
+`initializeCommand` then runs [`devcontainer-stage-agent-surface.sh`](../scripts/devcontainer-stage-agent-surface.sh),
+which copies the shim sources, the AOSguard spec, its Python modules and the substrate list
+from the checkout into the feature. The release bundle that once carried them is retired (COI-1977).
+
 The user is root because `aos` replaces the entrypoint, bootstraps as root, then
 drops to the uid it was given. Build where it will run, then point `aos` at the
 tag, which skips its pull for any image but the default:
 
 ```
 bash scripts/devcontainer-fetch-agent-compose.sh
+bash scripts/devcontainer-stage-agent-surface.sh
 devcontainer build --workspace-folder . --image-name aos-devcontainer:local
 aos --role <role> --image aos-devcontainer:local acompose -- <command>
 ```

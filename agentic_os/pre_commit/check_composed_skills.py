@@ -75,7 +75,7 @@ def catalogue_problems(repo_root: Path, composed: Path) -> list[str]:
     the Executive Strategist shipped empty for eleven days that way. A source no
     role selects is dead weight nobody notices. See agentic-os#1073.
 
-    The mirror of both is a selector matching nothing (#1205): the role has a
+    The mirror of both is a selector matching nothing: the role has a
     selector and every source is claimed, so neither check above fires, and the
     role still composes less than its author believes.
     """

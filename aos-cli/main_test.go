@@ -11,6 +11,7 @@ import (
 // otherwise read the host seat instead of the fixture each test builds.
 func TestMain(m *testing.M) {
 	clearLaunchContext()
+	spawnNativeFleetPass = func() {}
 	os.Exit(m.Run())
 }
 

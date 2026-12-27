@@ -27,7 +27,7 @@ const (
 	// Outlasts a brew upgrade, which the two minute startup wait would not.
 	nativeUpdateLockWait = 10 * time.Minute
 	// The recovery path rather than a convenience: the gate ships inside the
-	// binary it gates. teable:coilyco-bridge/infrastructure#7054
+	// binary it gates.
 	nativeSkipUpdateGateEnv = "AOS_SKIP_UPDATE_GATE"
 	nativeUpdateStateFormat = "agentic-os.native-update.v1"
 )

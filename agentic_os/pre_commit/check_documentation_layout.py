@@ -697,7 +697,7 @@ def _enabled(hook_id: str) -> bool:
     """The combined id still disables both halves.
 
     It stays the config namespace for band and every cap, so splitting the
-    entry points churns no consumer pyproject (#1111).
+    entry points churns no consumer pyproject.
     """
     return is_enabled(HOOK_ID) and is_enabled(hook_id)
 
