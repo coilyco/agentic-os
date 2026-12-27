@@ -34,7 +34,7 @@ import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, noticesFrom, terminalModeFrom } from "./mock-host";
 import { noticeKey } from "./harness-state";
 import { diagnose } from "./reach";
-import { PAGE_REMOVED, type PageEntry, type PageFinding, PagesClient, PagesError, type PublicLink } from "./treehouse-pages";
+import { PAGE_REMOVED, type PageEntry, type PageFinding, PagesClient, PagesError, type PublicLink, type ShareRequest } from "./treehouse-pages";
 import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
@@ -202,6 +202,8 @@ export const app = $state({
     openError: "",
     /** The open page's public links (COI-5737). Off where the server says so. */
     share: { available: false, page: "", links: [] as PublicLink[], busy: false, error: "", findings: [] as PageFinding[], needsAck: false, expires: "7d" },
+    /** Public link requests waiting on a card (COI-5733), empty where links are off. */
+    requests: { list: [] as ShareRequest[], busy: "", error: "" },
   },
   /** What the attached daemon counted of each page a person opened (COI-5679). */
   pageViews: {} as Record<string, PageViewCount>,
@@ -1953,6 +1955,7 @@ function endSignIn(message: string): void {
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
+  Object.assign(app.hostedPages.requests, { list: [], busy: "", error: "" });
   resetPageShare();
   forgetPageRef();
   Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "", restored: false });
@@ -2332,9 +2335,68 @@ async function refreshHostedPageList(): Promise<void> {
     const open = app.hostedPages.open;
     if (open && !open.updated) open.updated = app.hostedPages.list.find((each) => each.page === open.page)?.updated;
     app.hostedPages.listError = "";
+    void refreshShareRequests();
   } catch (error) {
     if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
     else app.hostedPages.listError = pagesFailure(error, "list");
+  }
+}
+
+// --- Seats' public link requests (COI-5733): the owner approves on a card ---
+
+/** The pending requests. A 403 means links are off here, and a failure keeps the list. */
+async function refreshShareRequests(): Promise<void> {
+  if (!pagesClient || app.accounts.status !== "signed-in") return;
+  try {
+    const list = await pagesClient.shareRequests();
+    if (app.accounts.status === "signed-in") app.hostedPages.requests.list = list;
+  } catch (error) {
+    if (error instanceof PagesError && error.status === 403 && app.accounts.status === "signed-in") app.hostedPages.requests.list = [];
+  }
+}
+
+function requestFailure(error: unknown): string {
+  if (error instanceof PagesError) {
+    if (error.code === "digest_changed") return "The page changed after the seat asked, so this request no longer matches it. The seat can ask again.";
+    if (error.code === "request_closed" || error.code === "not_found") return "That request was already answered or has lapsed.";
+    if (error.code === "scan_refused") return "This page holds what looks like a secret, so it cannot be made public.";
+    if (error.code === "quota") return "This account holds its most public links or bytes. End one first.";
+    if (error.code === "network") return "The pages server could not be reached. Try again.";
+  }
+  return `The request could not be answered. ${accountsFailure(error)}`;
+}
+
+/** Approves a request. The click acknowledges personal data, which the card listed. */
+export async function approveShareRequest(request: ShareRequest): Promise<void> {
+  if (!pagesClient || app.hostedPages.requests.busy) return;
+  const state = app.hostedPages.requests;
+  Object.assign(state, { busy: request.id, error: "" });
+  try {
+    await pagesClient.approveShare(request.page, request.id, { acknowledge: request.findings.some((finding) => finding.kind === "personal") });
+    state.list = state.list.filter((each) => each.id !== request.id);
+  } catch (error) {
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    state.error = requestFailure(error);
+    void refreshShareRequests();
+  } finally {
+    state.busy = "";
+  }
+}
+
+/** Declines a request and tells the seat. */
+export async function denyShareRequest(request: ShareRequest): Promise<void> {
+  if (!pagesClient || app.hostedPages.requests.busy) return;
+  const state = app.hostedPages.requests;
+  Object.assign(state, { busy: request.id, error: "" });
+  try {
+    await pagesClient.denyShare(request.id);
+    state.list = state.list.filter((each) => each.id !== request.id);
+  } catch (error) {
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    state.error = requestFailure(error);
+    void refreshShareRequests();
+  } finally {
+    state.busy = "";
   }
 }
 
