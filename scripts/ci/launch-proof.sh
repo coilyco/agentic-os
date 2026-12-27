@@ -22,8 +22,8 @@ if [ "$(printf '%s\n%s\n' "$minimum" "$version" | sort -V | head -n1)" != "$mini
 fi
 
 docker pull "$image" >"$work/pull.log" 2>&1 || { cat "$work/pull.log"; exit 1; }
-marker=$work/started
-touch "$marker"
+
+
 
 # The launch carries no push credential, so the notice must fire.
 rc=0
@@ -51,24 +51,29 @@ assert "no entry-flag rejection" "flag provided but not defined" "$work/both" no
 assert "no --no-push-auth rejection" "no-push-auth" "$work/both" no
 if [ "$rc" != 0 ]; then echo "FAIL the launch exited $rc"; failed=1; else echo "PASS the launch exited 0"; fi
 
-home=$(sed -n 's/^aos: done *stage session home .*(\(.*\))$/\1/p' "$work/stderr" | head -n1)
-echo "session home the launch staged: ${home:-not reported}"
-echo "--- diagnostics"
-ls -la "${home:-/nonexistent}" 2>&1 | head -20 || true
-find /tmp/aos -maxdepth 4 2>&1 | head -30 || true
+# The instruction file lives in the container's home, which aos removes when the launch
+# ends. Replay the same plan with the agent command swapped for a read of that file.
 env -u GH_TOKEN -u GITHUB_TOKEN aos --role "$role" --agent claude --image "$image" --auth=false --dry-run \
-  -- --version 2>&1 | sed 's/-e [A-Z_]*TOKEN=[^ ]*/-e <redacted>/g' | head -c 4000 || true
-echo
-staged=$(find "$HOME" /tmp/aos -newer "$marker" -type f -name CLAUDE.md 2>/dev/null | head -20)
-echo "--- staged instruction files since the launch"; echo "$staged"
-hit=""
-for file in $staged; do
-  if grep -nF "## AOS launch notice" "$file" >"$work/staged"; then hit=$file; break; fi
-done
-if [ -n "$hit" ]; then
-  echo "PASS the staged instruction file carries the AOS launch notice heading ($hit)"
+  -- --version >"$work/plan" 2>/dev/null
+python3 - "$work/plan" "$work/plan.args" <<'PY'
+import shlex, sys
+words = shlex.split(open(sys.argv[1]).read().strip().splitlines()[-1])
+cut = len(words) - 1 - words[::-1].index("--")
+words = words[:cut + 1] + ["sh", "-c", 'cat "$HOME/.claude/CLAUDE.md"']
+for word in words:
+    if word.startswith("type=bind,source="):
+        import os
+        os.makedirs(word.split("source=")[1].split(",")[0], exist_ok=True)
+open(sys.argv[2], "w").write("\0".join(words))
+PY
+echo "--- the staged instruction file, read inside the container"
+xargs -0 -a "$work/plan.args" env -u GH_TOKEN -u GITHUB_TOKEN >"$work/instruction.md" 2>"$work/instruction.err" || {
+  echo "FAIL the replayed launch exited non-zero"; cat "$work/instruction.err"; failed=1; }
+if grep -nF "## AOS launch notice" -A2 "$work/instruction.md" >"$work/staged"; then
+  echo "PASS the staged instruction file carries the AOS launch notice heading"
   sed 's/^/  /' "$work/staged"
 else
-  echo "FAIL no staged instruction file carries the AOS launch notice heading"; failed=1
+  echo "FAIL the staged instruction file carries no AOS launch notice heading"
+  tail -5 "$work/instruction.err"; failed=1
 fi
 exit "$failed"
