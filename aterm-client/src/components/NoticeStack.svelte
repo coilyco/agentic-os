@@ -99,7 +99,7 @@
   .stack.filled { border-bottom: 1px solid var(--line); }
   .stack.band.filled { position: absolute; inset: 4px 12px; max-height: none; padding: 0; gap: 4px; border-bottom: none; z-index: 2; }
   /* One row for the pages card: its title, the buttons, then Dismiss. */
-  .stack.band :global(section[aria-label="New pages for you"]) { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 8px; padding: 2px 2px 2px 12px; overflow: hidden; }
+  .stack.band :global(section[aria-label="New pages for you"]) { flex-direction: row; align-items: center; flex-wrap: nowrap; overflow: hidden; }
   .stack.band :global(section[aria-label="New pages for you"] .head) { display: contents; }
   .stack.band :global(section[aria-label="New pages for you"] .who) { flex: none; }
   .stack.band :global(section[aria-label="New pages for you"] .open) { flex: 0 1 auto; min-width: 0; margin: 0; }
@@ -107,7 +107,7 @@
   .stack.band :global(section[aria-label="New pages for you"] .label) { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; }
   .stack.band :global(section[aria-label="New pages for you"] .icon-button) { order: 9; margin-left: auto; }
   .stack.band :global(section[aria-label="New pages for you"] .more) { white-space: nowrap; }
-  .refusal { margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
-  .card.failed { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 10px; border: 1px solid var(--danger-text); background: var(--surface); color: var(--text); font-family: var(--font-display); }
-  .said { flex: 1; min-width: 0; margin: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .refusal { margin: 0; padding: 16px; border-radius: 12px; border: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
+  .card.failed { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--danger-text); background: var(--surface); color: var(--text); font-family: var(--font-display); }
+  .said { flex: 1; min-width: 0; margin: 0; font: 600 18px/1.25 var(--font-display); overflow-wrap: anywhere; }
 </style>

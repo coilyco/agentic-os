@@ -199,7 +199,7 @@
   onclose={() => { cancel?.abort(); if (share.open) discard(); }}
 >
   <form method="dialog" class="body" onsubmit={(event) => { event.preventDefault(); void send(); }}>
-    <h2 id="share-title">Send to a seat</h2>
+    <h2 id="share-title" class="th-heading th-heading--sm">Send to a seat</h2>
     {#if blocker}<p class="refusal" role="alert">{blocker}</p>{/if}
     {#each refusals as line (line)}<p class="refusal" role="alert">{line}</p>{/each}
     {#if seat && !app.typing.allowed}<Unlock />{/if}
@@ -241,7 +241,7 @@
       <p class="plain" role="status">{one.why === "checking" ? `Still asking ${one.label} for its seats.` : one.why === "locked" ? `${one.label} is locked, so its seats are not listed.` : `${one.label} is not answering, so its seats are not listed.`}</p>
     {/each}
     <label for="share-words">Words to go with it, if any</label>
-    <textarea id="share-words" bind:value={text} rows="3" disabled={phase === "sending"}></textarea>
+    <textarea id="share-words" class="th-textarea" bind:value={text} rows="3" disabled={phase === "sending"}></textarea>
     <!-- Sticky, so progress and a failure are seen wherever the seats are scrolled. -->
     <div class="foot">
       {#if note}<p class="refusal" role="alert">{note}</p>{/if}
@@ -266,10 +266,9 @@
   .sheet { margin: 0; padding: var(--top-clear) 0 0; border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
   .sheet::backdrop { background: var(--ground); }
   .body { display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 0; max-width: 560px; min-height: 100%; margin: 0 auto; box-sizing: border-box; }
-  h2 { margin: 0; font: 600 20px/1.2 var(--font-display); }
   label { font-size: 15px; color: var(--text); }
   .plain { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-soft); }
-  textarea { width: 100%; min-height: 72px; max-height: 30dvh; resize: vertical; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px/1.4 var(--font-body); }
+  textarea { max-height: 30dvh; }
   .chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 6px 0 0; list-style: none; }
   .chip { position: relative; min-width: 0; max-width: 100%; }
   .chip.named { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 22px 8px 12px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--terminal); }

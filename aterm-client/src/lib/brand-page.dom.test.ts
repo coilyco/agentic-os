@@ -8,6 +8,12 @@ describe("pageDocument carries the th- classes (COI-5276)", () => {
     expect(doc).toContain(".th-button--primary");
     expect(doc).toContain("--brand:");
   });
+  it("carries the footer and the empty state to a page (COI-5418)", () => {
+    const doc = pageDocument("<footer class=\"th-footer\">COILYCO</footer><p class=\"th-empty\">Nothing yet.</p>");
+    expect(doc).toContain(".th-footer");
+    expect(doc).toContain(".th-empty");
+    expect(doc).not.toContain("th-button--sm");
+  });
   it("leaves the shell's tokens out of the page", () => {
     const doc = pageDocument("<p>hi</p>");
     expect(doc).not.toContain("--ansi-");

@@ -72,7 +72,7 @@ func (s typedSpec) renderChecklist(b *strings.Builder) {
 // script hides has no class, since a kit display rule would beat `hidden`.
 func writeNote(b *strings.Builder, number int) {
 	note := fmt.Sprintf("th-note-%d", number)
-	b.WriteString("<div data-add-note><button type=\"button\" class=\"th-button th-button--quiet th-button--sm\" aria-controls=\"" + note + "\">Add a note</button></div>")
+	b.WriteString("<div data-add-note><button type=\"button\" class=\"th-button th-button--quiet\" aria-controls=\"" + note + "\">Add a note</button></div>")
 	b.WriteString("<div hidden data-note-wrap><div class=\"th-field\"><label class=\"th-label\" for=\"" + note + "\">Note</label>")
 	b.WriteString(fmt.Sprintf("<input class=\"th-input\" type=\"text\" id=\"%s\" data-value maxlength=\"%d\"></div></div>", note, maxPageLine))
 }

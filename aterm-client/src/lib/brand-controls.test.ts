@@ -96,7 +96,29 @@ describe("the touch targets", () => {
   ])("%s is 44px or more on %s", (selector, property) => {
     expect(minimum(selector, property)).toBeGreaterThanOrEqual(44);
   });
-  it("lifts the small button to 44px where the pointer is a finger", () => {
-    expect(controls).toMatch(/@media \(pointer: coarse\)\s*\{\s*:is\(\.th-button--sm\)\s*\{\s*min-height:\s*44px/);
+});
+
+describe("one version of each control (COI-5418)", () => {
+  const rule = (selector: string) => rules.find((each) => each.selector === selector)!.body;
+  const radius = (selector: string) => /border-radius:\s*(\d+)px/.exec(rule(selector))?.[1];
+  it("has no second button size", () => {
+    expect(controls).not.toMatch(/th-button--(sm|lg)/);
+  });
+  it("gives buttons, fields and option rows one corner, and cards and empty states another", () => {
+    const boxes = [":is(.th-button, .button)", ":is(.th-input, .th-textarea, .th-select)", ".th-option"].map(radius);
+    expect(new Set(boxes).size, `radii ${boxes}`).toBe(1);
+    const panels = [".th-card", ".th-empty"].map(radius);
+    expect(new Set(panels).size, `radii ${panels}`).toBe(1);
+    expect(Number(panels[0])).toBeGreaterThan(Number(boxes[0]));
+  });
+  it("has one heading scale, with a large and a small step off the page heading", () => {
+    const size = (selector: string) => Number(/font(?:-size)?:\s*(?:\d+\s+)?(\d+)px/.exec(rule(selector))?.[1]);
+    expect(size(".th-heading--lg")).toBeGreaterThan(size(".th-heading"));
+    expect(size(".th-heading--sm")).toBeLessThan(size(".th-heading"));
+    expect(size(".th-heading--sm")).toBe(size(".th-card__title"));
+  });
+  it("carries the footer and empty state the pages reach for", () => {
+    expect(rule(".th-footer")).toMatch(/border-top:\s*2px solid/);
+    expect(rule(".th-empty")).toMatch(/border:\s*1px dashed/);
   });
 });

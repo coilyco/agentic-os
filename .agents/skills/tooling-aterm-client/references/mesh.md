@@ -90,8 +90,10 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * `mesh_page_store` answers one page's answer store to a role.
 * `mesh_page_remove` removes a page this host keeps whose hosting seat has ended.
 * `mesh_page_owner` answers whether this host published a page, and when. `mesh_page_reply` types the owner's [reply](page-store.md#the-reply-box) there, and `mesh_page_director` asks a peer for a live director to take one.
+* `hello` and `welcome` carry `features` and `host_kind`, which is how a peer is known to take over [timers](seat-timers.md#when-the-host-is-gone).
 * `mesh_close` and `mesh_drop` end a session or discard its mail, for a director or the operator.
 * `mesh_redirect` queues one undelivered message from a stuck seat on the sender's host onto a same-role seat here, stamped with its original sender. The receipts then follow `mesh_event` back, forwarded on if that sender is on a third host.
+* `mesh_replica_sync` and `mesh_replica_push` move [replica sets](replica.md): notes, widgets and feedback reports. `mesh_feedback_file` fetches one screenshot of a feedback report.
 * `mesh_event` is one way: `receipt`, `idle`, `prompt`, `ended` or `expired`.
 
 An unknown frame type answers `error` and leaves the link up, so a later capability, file transfer first, is a new type on this link. Pings every 15 seconds drop a dead link. The code is `aterm/mesh.go` and `aterm/mesh_send.go`.

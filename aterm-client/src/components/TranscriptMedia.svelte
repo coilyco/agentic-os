@@ -69,10 +69,10 @@
   .picture img { display: block; max-width: 100%; max-height: 320px; object-fit: contain; }
   .caption { margin: 4px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .caption .name { color: var(--text-soft); }
-  .card { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 420px; min-height: 44px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); text-align: left; font: inherit; }
+  .card { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 420px; min-height: 44px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-align: left; font: inherit; }
   .words { display: flex; flex-direction: column; min-width: 0; }
   .card .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
   .what { font-size: 12px; color: var(--muted); }
-  .view { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--brand); font-weight: 600; font-size: 14px; }
+  .view { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--brand); font: 600 15px/1.2 var(--font-body); }
   .picture:focus-visible, .card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 </style>

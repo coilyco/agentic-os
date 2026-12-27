@@ -1,6 +1,6 @@
 # Open a page in the browser, or share it
 
-A person wants longer with a page a seat just made (COI-4965). The page reader's **More** menu has **Open in browser** everywhere, and **Share** on Android, which opens the system share sheet. The menu works by keyboard: arrows, Home and End move, Escape closes the menu and leaves the page up.
+A person wants longer with a page a seat just made (COI-4965). The page reader's **More** menu has **Open in browser** everywhere, **Copy link** under it (the page's own address, not a public link, with "Link copied" shown for 2 seconds and the address shown to copy by hand when the clipboard refuses, COI-5793), and **Share** on Android, which opens the system share sheet. The menu works by keyboard: arrows, Home and End move, Escape closes the menu and leaves the page up.
 
 **What a person sees, worst first.** A browser that will not open, or a sheet that will not show, leaves a sentence and the address on screen to copy. A link to a machine that is offline, or is not on the account, says which. A signed-out browser says it needs a sign-in to open the page. A page with no address has no menu item, and a menu with nothing in it is not drawn.
 

@@ -496,7 +496,7 @@
   <p class="pull" role="status">{pull === "release" ? "Release to reload" : pull === "pull" ? "Pull to reload" : ""}</p>
   <div class="feed" bind:this={list} onscroll={scrolled} tabindex="-1" use:pullToReload={{ enabled: IN_APP && !older, reload: reloadHere, onPull: (state) => (pull = state) }}>
     {#if older}
-      <button type="button" class="earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
+      <button type="button" class="button earlier" disabled={loadingOlder} onclick={() => void earlier()}>{loadingOlder ? "Reading earlier messages." : "Show earlier"}</button>
     {/if}
     {#if phase === "loading"}
       <p class="status" role="status">Climbing up. Reading this seat's transcript.</p>
@@ -573,14 +573,14 @@
       <div id="stale-note" class="stale-note" role="group" aria-label="Host not answering" transition:fade={{ duration: still ? 0 : 120 }}>
         <p>Not updating. The host did not answer.</p>
         <p class="when">{updatedAt === undefined ? "It has not answered yet." : `It last answered ${age}.`}</p>
-        <button type="button" class="retry" onclick={retry}>Retry</button>
+        <button type="button" class="button retry" onclick={retry}>Retry</button>
       </div>
     {/if}
   {/if}
   <!-- Said once as the button appears, since a button's arrival is not announced by itself. -->
   <p class="visually-hidden" role="status">{stale ? "Host not answering." : ""}</p>
   {#if !pinned || detached}
-    <button type="button" class="jump" class:beside={!searching && !!channel.search} onclick={() => void jump()}><span aria-hidden="true">↓</span> Jump to latest</button>
+    <button type="button" class="button jump" class:beside={!searching && !!channel.search} onclick={() => void jump()}><span aria-hidden="true">↓</span> Jump to latest</button>
   {/if}
   </div>
   <!-- The line speaks only while catching up. A current transcript says nothing, since the room
@@ -635,21 +635,18 @@
   .source { flex: none; margin: 0; padding: 6px 16px; border-top: 1px solid var(--line); font: 400 12px var(--font-body); color: var(--muted); min-height: 30px; }
   .peer { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--brand); font: 600 13px var(--font-body); text-decoration: underline; }
   .peer:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .earlier { flex: none; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
-  .earlier:disabled { opacity: 0.6; }
-  .earlier:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .jump { position: absolute; right: 12px; bottom: calc(8px); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); box-shadow: 0 6px 24px var(--shade); }
-  .jump:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .earlier { flex: none; align-self: center; }
+  .jump { position: absolute; right: 12px; bottom: calc(8px); --btn-bg: var(--surface); }
   /* A phone has no Find in its bar, so search sits bottom right, clear of the screen's Wrap and Aa corner. */
   .open-search { display: none; position: absolute; right: 12px; bottom: calc(8px); width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
   .open-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* One slot above the search button, on a desktop too, so it never sits by the composer. */
   .stale { position: absolute; right: 12px; bottom: calc(var(--stale-lift)); width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 6px 24px var(--shade); }
-  .stale:focus-visible, .retry:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .stale-note { position: absolute; right: 64px; bottom: calc(var(--stale-lift)); z-index: 1; width: min(280px, calc(100% - 88px)); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); }
+  .stale:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .stale-note { position: absolute; right: 64px; bottom: calc(var(--stale-lift)); z-index: 1; width: min(280px, calc(100% - 88px)); padding: 16px; border-radius: 12px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); }
   .stale-note p { margin: 0; font: 600 14px var(--font-body); }
   .stale-note .when { margin-top: 4px; font-weight: 400; font-size: 13px; color: var(--muted); }
-  .retry { margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
+  .retry { margin-top: 12px; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
     .transcript.searchable { --search-room: 52px; --stale-lift: 60px; }

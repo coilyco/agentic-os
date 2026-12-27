@@ -155,6 +155,7 @@ export class AccountsClient {
   // Refresh tokens work once and a spent one ends the session: callers share one request.
   #refreshing: Promise<AccountsSession> | null = null;
   #pages: { token: string; expiresAt: number } | null = null;
+  #share: { token: string; expiresAt: number } | null = null;
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #base: string;
@@ -381,6 +382,15 @@ export class AccountsClient {
     return reply.token;
   }
 
+  /** A pages share token, which makes and ends public links. Only a session earns one. */
+  async shareToken(fresh = false): Promise<string> {
+    const held = this.#share;
+    if (!fresh && held && held.expiresAt - this.#now() > RENEW_BEFORE_MS) return held.token;
+    const reply = await this.#authed<{ token: string; expires_in: number }>("POST", "/v1/pages/token", { scope: "share" });
+    this.#share = { token: reply.token, expiresAt: this.#now() + reply.expires_in * 1000 };
+    return reply.token;
+  }
+
   async daemons(): Promise<OwnedDaemon[]> {
     return (await this.#authed<{ daemons: OwnedDaemon[] }>("GET", "/v1/daemons")).daemons;
   }
@@ -460,7 +470,7 @@ export class AccountsClient {
 
   #start(reply: SessionReply): AccountsSession {
     this.#refreshToken = reply.refresh_token ?? null;
-    if (reply.account_id !== this.#session?.accountId) this.#pages = null;
+    if (reply.account_id !== this.#session?.accountId) this.#pages = this.#share = null;
     this.#session = {
       accountId: reply.account_id,
       name: reply.name,
@@ -479,7 +489,7 @@ export class AccountsClient {
     this.#kept = false;
     this.#cookie = false;
     this.#restored = false;
-    this.#pages = null;
+    this.#pages = this.#share = null;
   }
 
   async #ceremony<T>(run: () => Promise<T>): Promise<T> {

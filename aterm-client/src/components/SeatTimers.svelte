@@ -71,11 +71,11 @@
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
               <span class="confirm" role="group" use:backCloses={() => (asking = null)} aria-label={`Cancel the timer due ${at}?`} onkeydown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); asking = null; }}>
                 <span class="words">Cancel it? {session.identity} will not be woken.</span>
-                <button type="button" class="yes" onclick={() => confirm(timer)}>Cancel timer</button>
-                <button type="button" bind:this={keep} onclick={() => (asking = null)}>Keep</button>
+                <button type="button" class="button danger" onclick={() => confirm(timer)}>Cancel timer</button>
+                <button type="button" class="button" bind:this={keep} onclick={() => (asking = null)}>Keep</button>
               </span>
             {:else if app.typing.allowed}
-              <button type="button" aria-label={`Cancel the timer due ${at}`} disabled={sending === timer.id} onclick={() => ask(timer)}>{sending === timer.id ? "Cancelling" : "Cancel"}</button>
+              <button type="button" class="button" aria-label={`Cancel the timer due ${at}`} disabled={sending === timer.id} onclick={() => ask(timer)}>{sending === timer.id ? "Cancelling" : "Cancel"}</button>
             {/if}
           </li>
         {/each}
@@ -99,10 +99,6 @@
   .first { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .none, .result { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .result.refused { color: var(--warn-text); }
-  button { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
-  button:hover:not(:disabled), button:focus-visible { border-color: var(--brand); }
-  button:disabled { opacity: 0.45; }
   .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
   .words { flex-basis: 100%; font-size: 13px; color: var(--muted); }
-  .yes { border-color: var(--danger-text); color: var(--danger-text); }
 </style>

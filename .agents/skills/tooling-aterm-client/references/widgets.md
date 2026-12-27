@@ -72,6 +72,10 @@ The daemon runs no seat-written command. It reads two sources itself:
 * A server whose headers hold a `${VAR}` fails: the daemon never expands its own environment into one.
 * The `list_widgets` filter is not a boundary. A seat runs as the daemon's user, so it can subscribe to the socket or read `widgets.json`. The scope that holds is what the daemon fetches.
 
+## Peers' widgets
+
+Every linked daemon holds a read-only copy of this host's widgets, as the `widgets` [replica set](replica.md) (COI-5810), so a client attached to another host still draws them, last data included, with this host down. A peer's widget reaches a client in `widgets` and `/widgets` with `host` set to its owner and `seat_ended` true. Only the owner refreshes it. Removing one from a client removes it at its owner, once the link is up. `widget list` and `widget_listed` show a seat's own host only.
+
 ## Android home screen
 
 `aterm-android/plugins/tauri-plugin-homewidgets` draws them with `AppWidgetProvider` and `RemoteViews`, and Kotlin only lays a tile out.

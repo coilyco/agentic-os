@@ -21,7 +21,7 @@
 </div>
 
 <style>
-  .asked { margin: 8px 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); border-left: 4px solid var(--brand); background: var(--surface); color: var(--text); }
+  .asked { margin: 8px 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
   p { margin: 0; }
   .who { display: flex; align-items: center; gap: 8px; font: 600 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-text); }
   .chip { padding: 0 8px; border-radius: 999px; border: 1px solid var(--control-line); color: var(--text-soft); letter-spacing: 0; text-transform: none; }

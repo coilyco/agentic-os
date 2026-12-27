@@ -104,7 +104,7 @@
       <SeamVine seed={spotSeed(14)} edge="bottom" sides="end" reach={4} />
       <!-- The label says where a ! line runs. A floating line covered a fresh prompt. -->
       {#if bang}<span class="name bang" aria-hidden="true">{bang}</span>{:else}<span class="name">Shell beside {session.identity}</span>{/if}
-      <button type="button" class="quiet" onclick={dismiss}>Close</button>
+      <button type="button" class="button quiet" onclick={dismiss}>Close</button>
     </div>
     {#if staged}
       <section class="staged" aria-label={`A command ${session.identity} staged`}>
@@ -125,19 +125,19 @@
       {:else if view.kind === "exited"}
         <div class="note">
           <span>{exitText(view.code)}</span>
-          <button type="button" bind:this={primary} onclick={reopen}>Open a new terminal</button>
+          <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Open a new terminal</button>
         </div>
       {/if}
     </div>
   {:else if text}
-    <div class="empty" role={view.kind === "refused" ? "alert" : "status"} aria-busy={view.kind === "opening" || view.kind === "waiting"}>
-      <h2>{text.title}</h2>
-      <p>{text.body}</p>
+    <div class="th-empty" role={view.kind === "refused" ? "alert" : "status"} aria-busy={view.kind === "opening" || view.kind === "waiting"}>
+      <h2 class="th-empty__title">{text.title}</h2>
+      <p class="th-empty__body">{text.body}</p>
       {#if view.kind === "opening" || view.kind === "waiting"}<Vine seed={4113} shape="sprig" growing />{/if}
       {#if view.kind === "ready" || view.kind === "closed"}
-        <button type="button" bind:this={primary} onclick={reopen}>Open terminal</button>
+        <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Open terminal</button>
       {:else if view.kind === "refused"}
-        <button type="button" bind:this={primary} onclick={reopen}>Try again</button>
+        <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Try again</button>
       {/if}
     </div>
   {/if}
@@ -155,13 +155,7 @@
   .hint { margin: 0; padding: 4px 12px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--line); }
   /* A touch screen has no Ctrl to press. */
   @media (pointer: coarse) { .hint { display: none; } }
-  button { min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--brand); background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 14px; }
-  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .quiet { border-color: var(--line); color: var(--text-soft); }
   .note { margin: 0; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
-  .empty { padding: 20px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-  .empty h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 17px; }
-  .empty p { margin: 0 0 8px; color: var(--muted); font-size: 13px; max-width: 46ch; }
   .pane :global(.term-frame) { min-height: 200px; }
   .pane > :global(*) { animation: fade-in 150ms var(--ease-arrive); }
 </style>
