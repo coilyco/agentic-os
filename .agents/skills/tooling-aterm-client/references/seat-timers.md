@@ -1,6 +1,6 @@
 # Seat timers
 
-A timer a harness holds itself dies with its process, so a reload, a relaunch or a crash drops it without a word. `treehouse timer` puts it in the daemon instead (COI-4886). Use it for anything time-bound that a ship or another seat depends on.
+A timer a harness holds itself dies with its process, so a reload, a relaunch or a crash drops it without a word. `treehouse timer` puts it in the daemon instead (COI-4886). Use it for anything time-bound that a ship or another seat depends on. For an event instead (a merge, a run completing), [`treehouse watch`](seat-watches.md) wakes the seat when it happens.
 
 ## The verb
 
