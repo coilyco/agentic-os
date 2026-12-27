@@ -75,6 +75,9 @@ type ptySession struct {
 	origin  string
 	pid     int
 	started time.Time
+	// launcher names the seat whose new-instance send opened this one, and is empty for
+	// a seat a person opened. Guarded by mu.
+	launcher string
 	// mcpApps is whether the launch opted in to the MCP Apps gateway.
 	mcpApps bool
 	// heldGateways are the servers the holder kept from the daemon before this

@@ -124,6 +124,13 @@ func (d *daemon) stage(cl *client, message frame) error {
 	if sender == nil {
 		return withExit(exitUsage, errors.New("treehouse stage speaks for a session treehouse launched, and this token names no live one"))
 	}
+	sender.mu.Lock()
+	launcher := sender.launcher
+	sender.mu.Unlock()
+	if launcher != "" {
+		return cl.c.write(stageRefusal(message, sender.name+" was launched by "+launcher+", so no person is at the terminal "+
+			"beside it. Report the wall to "+launcher+" with send_message instead"))
+	}
 	if message.Target != "" || message.Session != "" || message.Role != "" || message.Identity != "" ||
 		message.Seat != "" || message.Label != "" || len(message.Argv) > 0 || len(message.Env) > 0 {
 		return cl.c.write(stageRefusal(message, "stage takes a command and a note and never names a terminal or another seat: "+
