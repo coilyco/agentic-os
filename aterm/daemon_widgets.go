@@ -62,6 +62,8 @@ type widgetView struct {
 	Error      string          `json:"error"`
 	Session    string          `json:"session"`
 	SeatEnded  bool            `json:"seat_ended"`
+	// Host names the peer whose widget this is, empty for this host's own.
+	Host string `json:"host,omitempty"`
 }
 
 type widgetsRecordFile struct {
@@ -155,9 +157,18 @@ func (d *daemon) widgetOwnerLive(record *widgetRecord) bool {
 	return live != nil && live.started.Equal(record.Started)
 }
 
-// widgetViews is the list as a reader gets it. reads says whether the reader may see one
-// MCP widget's data, nil for a client, which sees all.
+// widgetViews is the list as a reader gets it, with the peers' widgets a client also
+// sees. reads says whether the reader may see one MCP widget's data, nil for a client.
 func (d *daemon) widgetViews(reads func(*widgetRecord) bool) []widgetView {
+	views := d.ownWidgetViews(reads)
+	if reads == nil {
+		views = append(views, d.mirroredWidgets()...)
+	}
+	return views
+}
+
+// ownWidgetViews is this host's widgets alone.
+func (d *daemon) ownWidgetViews(reads func(*widgetRecord) bool) []widgetView {
 	d.widgets.mu.Lock()
 	defer d.widgets.mu.Unlock()
 	views := []widgetView{}
@@ -178,6 +189,7 @@ func (d *daemon) widgetViews(reads func(*widgetRecord) bool) []widgetView {
 func (d *daemon) pushWidgets() {
 	d.widgets.push.Lock()
 	defer d.widgets.push.Unlock()
+	d.mirrorWidgets(d.ownWidgetViews(nil))
 	views := d.widgetViews(nil)
 	d.broadcast(frame{Type: "widgets", Widgets: &views})
 }
@@ -399,6 +411,10 @@ func (d *daemon) removeWidget(id string, s *ptySession) error {
 	at := d.widgets.find(id)
 	var err error
 	switch {
+	case at < 0 && s == nil && d.removeMirroredWidget(id):
+		d.widgets.mu.Unlock()
+		d.pushWidgets()
+		return nil
 	case at < 0:
 		err = withReason(reasonUnknownWidget, fmt.Errorf("no widget %q", id))
 	case s != nil:
