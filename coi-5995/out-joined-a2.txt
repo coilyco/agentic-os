@@ -1,0 +1,9 @@
+GATE n 505 n_wait 505 median 119.8 p90 1411.9
+KAI n 17 n_wait 17 median 6.0 p90 1135.2
+KAI-unstamped n 28 n_wait 28 median 38.4 p90 139.2
+KAI-unstamped-unprompted n 5 n_wait 0 median None p90 None
+OTHER n 54 n_wait 0 median None p90 None
+SEAT n 3811 n_wait 3811 median 0.6 p90 1.0
+SEAT-role-unknown n 9 n_wait 9 median 0.6 p90 1.1
+SEAT-same-role n 642 n_wait 0 median None p90 None
+coi_refs 954
