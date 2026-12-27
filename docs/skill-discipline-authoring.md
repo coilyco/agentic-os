@@ -77,9 +77,9 @@ The validator and the dead-link checker catch structural drift. Voice and useful
 one explicitly in your repo's `.pre-commit-config.yaml`.
 
 **check-skills** checks frontmatter, prefix or exact match, status where
-enforced, the H1 pattern, required sections, forbidden body strings, stale
-skill-name backtick references, and size caps. Symlinks under
-`.agents/skills/` are skipped, since their target is validated where it lives.
+enforced, the H1 pattern, required sections, forbidden body strings, size caps,
+and stale skill-name backtick refs (a name leading a list item outside a fence
+must resolve, `retired_skill_names` lists absences). `check-skills-changed` is opt-in.
 
 **check-composed-skills** validates `.agents/composed/` against the ordinary
 taxonomy, requires `COMPOSED.md`, and rejects discoverable entrypoints,
