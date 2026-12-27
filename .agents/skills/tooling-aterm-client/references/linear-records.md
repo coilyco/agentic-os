@@ -43,3 +43,13 @@ Write `~/.config/aterm/linear.json` and restart the daemon. `--linear-config` or
 * **waiting_filter** - the connector's own issue filter, so which records wait on the user is the user's word. Absent, it is assigned to the sign-in's user, which on a key every seat shares is wide. A finished record is never waiting, whatever the filter says.
 * **write** - set only when the sign-in may comment and change status.
 * **Failure** - a file that does not parse turns the feature off and says why in the daemon log.
+
+## The client
+
+The Linear screen is `aterm-client/src/panels/LinearPanel.svelte` (COI-5984), reached from the **Linear** button on the seat overview. The button shows only when `welcome.features` lists `linear-records`, so a host with no file shows no tab.
+
+* **List** - the `waiting` records as rows (key, status, title, age). Empty is "Nothing is waiting on you", because which records wait is the user's `waiting_filter`, and no client code names a label or a team.
+* **Record** - description, parent, children and comments (oldest first, as sent), drawn as sanitised markdown. A `more` or `more_comments` line links the record's `url`.
+* **Reply and status** - only with `linear-write`. A comment box and one button per `next_statuses` name, each sent from a tap. The client keeps no status list.
+* **Failures** - each refusal reason has its own sentence (`lib/linear.ts`). A refused comment keeps its text in the box, and drafts survive Back.
+* **Checks** - `lib/linear.test.ts` (decoders and words) and `journeys/linear.dom.test.ts` against the mock daemon's `linear` option (`testing/mock-linear.ts`). No live daemon has a `linear.json` yet (COI-6126).

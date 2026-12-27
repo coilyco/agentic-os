@@ -17,7 +17,7 @@
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
@@ -41,6 +41,8 @@
   });
   // Shared with keyboard paging, so the two orders never drift.
   const view = $derived(seatsOverview(now));
+  // Only a host whose welcome lists `linear-records` offers the screen, and `arrived` says the welcome came.
+  const linearOffered = $derived(app.feedbackHost.arrived && !!app.connection?.linear);
   const needs = $derived(view.needs);
   const split = $derived(view.split);
   // A pinned row still says what its seat wants of Kai.
@@ -166,6 +168,7 @@
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
+      {#if linearOffered}<button type="button" class="button entry" onclick={openLinear}>Linear</button>{/if}
       <button type="button" class="button entry" onclick={openConfiguration}>Roles</button>
       <button type="button" class="button entry" onclick={openSettings}>Settings</button>
     </div>

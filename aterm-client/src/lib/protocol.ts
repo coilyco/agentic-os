@@ -22,6 +22,7 @@ import type { SeatHints } from "./slash";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 import type { LinkChannel } from "./link-refs";
+import type { LinearChannel } from "./linear";
 
 export type HostKind = "daemon" | "mock";
 
@@ -625,6 +626,8 @@ export interface HostConnection {
   readonly views?: ViewChannel;
   /** Only a daemon with a connector configured has one (COI-4760). */
   readonly links?: LinkChannel;
+  /** Only a daemon whose welcome lists `linear-records` has one (COI-5984). */
+  readonly linear?: LinearChannel;
   /** Only a daemon that reads web pages for you has one (COI-4809). */
   readonly previews?: PreviewChannel;
   readonly browser?: BrowserChannel;
