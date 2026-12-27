@@ -1,6 +1,8 @@
 // aosguard ops netlify - the Netlify site surface as an allowlist.
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "The one Netlify site on this estate - reads its domain and aliases, writes aliases. Every call names the site, and no other site is reachable."
+
 wrap aosguard ops netlify {
     provider ssm {
         exec aws ssm get-parameter --with-decryption --output text --query "Parameter.Value" --name

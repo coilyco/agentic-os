@@ -1,6 +1,8 @@
 // aosguard ops aws - the AWS CLI surface as an allowlist (umbra execverb).
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "AWS STS, SSM and S3 - reads identity and parameters, writes SSM and S3. Writes are ssm put-parameter (SecureString only), s3 cp and s3 sync."
+
 wrap aosguard ops aws {
     exec aws
     // identity - nothing to guard

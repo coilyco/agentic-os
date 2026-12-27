@@ -1,6 +1,8 @@
 // aosguard ops redis - the Redis read surface as an allowlist.
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "Redis scratch store - reads keys and server state, writes only by del. set, expire, flush, config set, eval and replication verbs are never granted."
+
 wrap aosguard ops redis {
     exec redis-cli
 
