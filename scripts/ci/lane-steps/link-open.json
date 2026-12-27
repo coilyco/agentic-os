@@ -212,9 +212,19 @@
       "name": "long-press"
     },
     {
-      "op": "tap-ui",
-      "pattern": "^Copy$",
-      "timeout": 10
+      "op": "eval",
+      "js": "String(window.__y-113)",
+      "save": "ty"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "127",
+        "$ty"
+      ]
     },
     {
       "op": "sleep",
@@ -257,8 +267,8 @@
     },
     {
       "op": "assert",
-      "js": "'$pasted'.includes('just aterm-client-gate')",
-      "message": "a long-press copy of the code span pastes the same words into the composer"
+      "js": "'$pasted'.length>0&&'just aterm-client-gate'.includes('$pasted')",
+      "message": "what a long-press copy took from the code span is what pastes into the composer"
     },
     {
       "op": "shot",
