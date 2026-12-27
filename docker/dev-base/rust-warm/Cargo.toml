@@ -1,0 +1,40 @@
+# Dependency set the Rust payload precompiles into sccache. It mirrors the
+# client dependencies and profiles of a Bevy wasm consumer, so a consumer that
+# locks the same versions finds each registry crate already built. Not a
+# product: nothing here is published or run. See docs/rust-warm-cache.md.
+[workspace]
+
+[package]
+name = "rust-warm"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+bevy = { version = "0.19", default-features = false, features = [
+  "default_app", "std", "bevy_winit", "bevy_window", "webgl2",
+  "bevy_render", "bevy_core_pipeline", "bevy_pbr", "tonemapping_luts",
+] }
+bevy_egui = { version = "0.42", default-features = false, features = ["default_fonts", "render"] }
+wasm-bindgen = "0.2"
+console_error_panic_hook = "0.1"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+web-sys = { version = "0.3", features = ["WebSocket", "MessageEvent", "CloseEvent", "ErrorEvent", "BinaryType"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = "debuginfo"
+
+[profile.wasm-dev]
+inherits = "dev"
+opt-level = 1
+debug = false
+
+[profile.wasm-dev.package."*"]
+opt-level = 2

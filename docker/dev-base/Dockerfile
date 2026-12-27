@@ -11,6 +11,7 @@ ARG NODE_VERSION=22.23.2
 ARG WASM_PACK_VERSION=0.15.0
 ARG WASM_BINDGEN_VERSION=0.2.128
 ARG BINARYEN_VERSION=119
+ARG SCCACHE_VERSION=0.23.0
 # Toolchains consumers pin in rust-toolchain.toml, baked so a pinned repo
 # never fetches a channel at build time. See docs/dev-base-image.md.
 ARG RUST_PINNED_VERSIONS="1.98.1"
@@ -79,6 +80,7 @@ ARG TRUNK_VERSION
 ARG WASM_PACK_VERSION
 ARG WASM_BINDGEN_VERSION
 ARG BINARYEN_VERSION
+ARG SCCACHE_VERSION
 ARG RUST_PINNED_VERSIONS
 ARG TARGETARCH
 ENV PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin \
@@ -156,6 +158,35 @@ RUN printf '%s\n' '#include <wayland-client.h>' '#include <xkbcommon/xkbcommon.h
     cc /tmp/rust-native-smoke.c $(pkg-config --cflags --libs wayland-client xkbcommon) \
       -o /tmp/rust-native-smoke; /tmp/rust-native-smoke; \
     rm /tmp/rust-native-smoke /tmp/rust-native-smoke.c
+# sccache holds a compile of the Bevy wasm dependency set, so a consumer building
+# that set links it instead of recompiling. The tree is built once per pinned
+# toolchain and profile, because sccache keys on the rustc version and flags.
+# CARGO_HOME stays fixed: registry crates compile from a path under it, and that
+# path is part of the key. Only amd64 is warmed, since the arm64 leg builds under
+# qemu and a Bevy compile there would outrun the job. docs/rust-warm-cache.md.
+RUN set -eux; . /opt/agentic-os/arch.env; \
+    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+      "https://github.com/mozilla/sccache/releases/download/v${SCCACHE_VERSION}/sccache-v${SCCACHE_VERSION}-${SCCACHE_ARCH}-unknown-linux-musl.tar.gz" \
+      -o /tmp/sccache.tar.gz; \
+    tar -xzf /tmp/sccache.tar.gz -C /usr/local/cargo/bin --strip-components=1 \
+      "sccache-v${SCCACHE_VERSION}-${SCCACHE_ARCH}-unknown-linux-musl/sccache"; \
+    chmod 0755 /usr/local/cargo/bin/sccache; rm /tmp/sccache.tar.gz; sccache --version
+ENV RUSTC_WRAPPER=sccache SCCACHE_DIR=/opt/sccache
+RUN --mount=type=bind,source=rust-warm,target=/tmp/rust-warm-src \
+    set -eux; test -n "${RUST_PINNED_VERSIONS}"; install -d /opt/sccache; \
+    if [ "${TARGETARCH}" = amd64 ]; then \
+      cp -r /tmp/rust-warm-src /tmp/rust-warm; cd /tmp/rust-warm; \
+      export CARGO_TARGET_DIR=/tmp/rust-warm-target; \
+      for pin in ${RUST_PINNED_VERSIONS}; do \
+        for profile in release wasm-dev; do \
+          cargo "+${pin}" build --locked --lib --target wasm32-unknown-unknown \
+            --profile "${profile}"; \
+          rm -rf "${CARGO_TARGET_DIR}"; \
+        done; \
+      done; \
+      sccache --show-stats; sccache --stop-server; cd /; rm -rf /tmp/rust-warm; \
+    fi; \
+    chmod -R a+rwX /usr/local/cargo /opt/sccache
 
 FROM ubuntu:24.04 AS dev-base-lang-python
 ARG UV_VERSION
