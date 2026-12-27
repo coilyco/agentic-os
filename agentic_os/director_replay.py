@@ -166,6 +166,8 @@ def complete(base: str, key: str, model: str, system: str, user: str, seed: int)
             "model": model,
             "temperature": 0,
             "seed": seed,
+            # LiteLLM's per-request cache bypass, so a rerun is a fresh generation.
+            "cache": {"no-cache": True},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
     ).encode()
