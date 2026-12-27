@@ -215,8 +215,10 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert "just aos-release-package" in workflow_script
     assert "just aterm-test" in workflow_script
     release_check = (ROOT / "scripts" / "check-aos-release.sh").read_text(encoding="utf-8")
-    assert 'grep -Fx "aosguard version $version"' in release_check
-    assert 'grep -Fx "treehouse version $version"' in release_check
+    assert '-Fx "aosguard version $version"' in release_check
+    assert '-Fx "treectl version $version"' in release_check
+    # A failing check names itself (COI-6128), so no bare grep ends the script silently.
+    assert "need_match()" in release_check
     assert "aos-bundle assets are retired" in release_check
     assert "--dry-run" in release_check
     assert "agent-compose" in release_check
