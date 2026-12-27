@@ -33,15 +33,15 @@ A dead lease waits out a 24-hour grace, since a crash and a clean exit look alik
 
 ## What holds a worktree, and what has landed
 
-The dry run and the cleaner share one rule and print each hold (COI-4967). Uncommitted changes hold, as does any branch the worktree had checked out with commits neither pushed nor landed (COI-5567). A clone or worktree under the session root holds it the same way, if it has a network remote and a remote-tracking ref.
+The dry run and the cleaner share one rule and print each hold (COI-4967). Uncommitted changes hold, as does any branch the worktree had checked out with commits neither pushed nor landed (COI-5567). A clone or worktree under the session root holds it the same way, if it has a network remote and a remote-tracking ref. `close` also checks those in the scratchpad (COI-6052).
 
 A squash leaves a branch "unpushed", and `git cherry` cannot see through it. A branch has landed when merging it into origin/main changes nothing, when its upstream is pruned and its paths match origin/main, or when its tip is origin's `refs/pull/N/head` and main has the `(#N)` commit. Main holding a branch whole releases it, pushed or not (agentic-os#8277). Warnings only silence a line, so they ask wider: a `merge-tree -X ours` that changes nothing, dropping only hunks main resolved itself (git 2.43, agentic-os#7687), and the dead-session one also a merge into an earlier main commit, for a file since deleted (COI-4620).
 
-Session branches are also the ID ledger `reserveNativeSession` reads, so one is reaped only when no lease and no worktree still names it. Recycling a live session's ID is the hazard, and the lease tells them apart.
+Session branches are also the ID ledger `reserveNativeSession` reads, so one is reaped only when no lease and no worktree names it. Recycling a live session's ID is the hazard.
 
 ## Hand-made worktrees
 
-An agent working without a shadow still needs isolation from a checkout holding foreign work. Those worktrees belong under the platform cache at `agentic-os/agent-worktrees`, not in the temporary directory. A hand-made worktree carries no session lease, so nothing sweeps or recreates it, and a purge there destroys the only copy of anything uncommitted.
+An agent working without a shadow still needs isolation from a checkout holding foreign work. Those worktrees belong under the platform cache at `agentic-os/agent-worktrees`, not in the temporary directory. A hand-made worktree has no session lease, so nothing sweeps it, and a purge destroys any uncommitted copy.
 
 A shadow stays on its session branch either way. Why, and the guards that enforce it: [default branch ownership](native-session-start.md).
 

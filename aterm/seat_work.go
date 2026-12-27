@@ -82,6 +82,29 @@ func cappedCheckouts(root string) ([]string, int) {
 	return found[:unpushedRepos], len(found) - unpushedRepos
 }
 
+// scratchCheckouts are the checkouts a seat made under its shadow's scratchpad, the
+// worktrees and clones it works in beside the shadow's own, and how many the cap cut.
+func scratchCheckouts(projects string) ([]string, int) {
+	var found []string
+	for _, pad := range globDirs(filepath.Join(filepath.Dir(projects), "tmp", "*", "s", "*", "scratchpad")) {
+		for _, depth := range []string{"*", "*/*"} {
+			matches, _ := filepath.Glob(filepath.Join(pad, depth, ".git"))
+			for _, match := range matches {
+				found = append(found, filepath.Dir(match))
+			}
+		}
+	}
+	if len(found) <= unpushedRepos {
+		return found, 0
+	}
+	return found[:unpushedRepos], len(found) - unpushedRepos
+}
+
+func globDirs(pattern string) []string {
+	matches, _ := filepath.Glob(pattern)
+	return matches
+}
+
 // shadowProjects is the projects directory of the aos session shadow dir sits in, or ""
 // when dir is in none. Its checkouts belong to that one seat.
 func shadowProjects(dir string) string {
@@ -128,7 +151,8 @@ func seatUnpushedWork(pid int, cwd string) string {
 	if projects := seatShadow(pid, cwd); projects != "" {
 		var shadow []string
 		shadow, beyond = cappedCheckouts(projects)
-		repos = append(shadow, repos...)
+		scratch, more := scratchCheckouts(projects)
+		repos, beyond = append(append(shadow, repos...), scratch...), beyond+more
 	}
 	return firstWork(ctx, dedupe(repos), beyond)
 }
