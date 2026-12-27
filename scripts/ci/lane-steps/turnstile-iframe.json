@@ -1,0 +1,45 @@
+{
+  "name": "a Turnstile iframe on the followed page trips cloudflare_check in the seat's browser pane (COI-3812). Not covered: a real Cloudflare challenge",
+  "start": "seat",
+  "opens": [
+    "{fixture}/turnstile.html"
+  ],
+  "steps": [
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "shot",
+      "name": "cards"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
+      "save": "lead_fixture"
+    },
+    {
+      "op": "assert",
+      "js": "'$lead_fixture'.includes('Show here')",
+      "message": "a page that is not a sign-in page is shown in the seat's browser pane, so only sign-in pages are sent outside"
+    },
+    {
+      "op": "tap",
+      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
+    },
+    {
+      "op": "wait",
+      "pattern": "Cloudflare check, which can't pass",
+      "timeout": 60
+    },
+    {
+      "op": "shot",
+      "name": "turnstile-in-pane"
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('[aria-label=\"Cloudflare check\"] button')",
+      "message": "a challenges.cloudflare.com iframe on the followed page trips cloudflare_check and the pane offers the device browser"
+    }
+  ]
+}

@@ -1,9 +1,7 @@
 {
-  "name": "a seat's /login and an accounts page open in the device browser, and a Turnstile iframe trips the pane's check (COI-3812). Not covered: a real Cloudflare challenge",
+  "name": "a seat's /login (claude.ai authorize) and an accounts.google.com page are offered the device browser, never Show here, and Chrome takes focus (COI-3812)",
   "start": "seat",
   "opens": [
-    "{fixture}/turnstile.html",
-    "https://example.com/plain",
     "https://accounts.google.com/o/oauth2/v2/auth?client_id=fixture",
     "https://claude.ai/oauth/authorize?client_id=fixture&response_type=code&state=fixture"
   ],
@@ -111,54 +109,6 @@
       "op": "assert",
       "js": "'$lead_google'.includes('Open in browser')&&!'$lead_google'.includes('Show here')",
       "message": "an accounts.google.com sign-in page is offered the device browser and never Show here"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');const b=c&&[...c.querySelectorAll('button')].find(x=>x.textContent.includes('Not now'));if(b)b.click();return b?'dismissed':'none'})()",
-      "expect": "dismissed"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
-      "save": "lead_plain"
-    },
-    {
-      "op": "assert",
-      "js": "'$lead_plain'.includes('Show here')",
-      "message": "a plain page is shown in the seat's browser pane, so the control is not sent outside"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');const b=c&&[...c.querySelectorAll('button')].find(x=>x.textContent.includes('Not now'));if(b)b.click();return b?'dismissed':'none'})()",
-      "expect": "dismissed"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
-      "save": "lead_fixture"
-    },
-    {
-      "op": "assert",
-      "js": "'$lead_fixture'.includes('Show here')",
-      "message": "the fixture page is shown in the pane"
-    },
-    {
-      "op": "tap",
-      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
-    },
-    {
-      "op": "wait",
-      "pattern": "Cloudflare check, which can't pass",
-      "timeout": 60
-    },
-    {
-      "op": "shot",
-      "name": "turnstile-in-pane"
-    },
-    {
-      "op": "assert",
-      "js": "!!document.querySelector('[aria-label=\"Cloudflare check\"] button')",
-      "message": "a challenges.cloudflare.com iframe on the followed page trips cloudflare_check and the pane offers the device browser"
     }
   ]
 }
