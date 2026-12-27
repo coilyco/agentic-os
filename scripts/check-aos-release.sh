@@ -156,12 +156,6 @@ case "$(uname -s)/$(uname -m)" in
         native_aosguard="$dist/aosguard-linux-amd64"
         native_treehouse="$dist/treehouse-linux-amd64"
         ;;
-    Linux/aarch64 | Linux/arm64)
-        native_aos="$dist/aos-linux-arm64"
-        native_aoscompose="$dist/aoscompose-linux-arm64"
-        native_aosguard="$dist/aosguard-linux-arm64"
-        native_treehouse="$dist/treehouse-linux-arm64"
-        ;;
     *)
         native_aos=""
         native_aoscompose=""
