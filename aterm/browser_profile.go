@@ -140,5 +140,11 @@ func (d *daemon) chooseProfile(session string) browserProfile {
 		release()
 		return browserProfile{note: fmt.Sprintf("%s The %s role's Playwright profile is locked by process %d outside treehouse, so its logins are not here.", tempProfileNote, role, pid)}
 	}
+	// A config path from another OS (a macOS home on Linux) cannot be made here, and
+	// failing before the launch is the last point a temporary profile can take over.
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		release()
+		return browserProfile{note: fmt.Sprintf("%s The %s role's Playwright profile directory %s cannot be created on this host: %v.", tempProfileNote, role, dir, err)}
+	}
 	return browserProfile{dir: dir, note: fmt.Sprintf("The %s role's Playwright profile, so its logins are here.", role), release: release}
 }
