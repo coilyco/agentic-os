@@ -1,6 +1,6 @@
 # Reading a reply aloud on Android
 
-COI-3466's first slice, "Read it to me". `aterm-android/plugins/tauri-plugin-speak` wraps the phone's `TextToSpeech`. The page calls it with `window.__TAURI__.core.invoke('plugin:speak|<command>')`. There is no event channel, so the page polls. The client loop (speaker toggle, stop control, which replies) is frontend-eng's. ElevenLabs is deferred.
+COI-3466's first slice, "Read it to me". `aterm-android/plugins/tauri-plugin-speak` wraps the phone's `TextToSpeech`. The page calls it with `window.__TAURI__.core.invoke('plugin:speak|<command>')`. There is no event channel, so the page polls. The client loop is `ReadAloud.svelte`, under the seat header on the Android app only: a speaker toggle (kept on the device, off until turned on), a Stop control while it speaks, and each new finished reply of the open seat read once, from the whole `last_reply` text with its markup dropped. Turning the toggle on never reads the reply already on screen. ElevenLabs is deferred (COI-6042).
 
 ## The shape
 
