@@ -310,10 +310,17 @@ verify() {
 debug_speech() {
   local apk="${1:?usage: debug_speech APK present|absent}" want="${2:?usage: debug_speech APK present|absent}" hits=0 work
   work=$(mktemp -d)
-  unzip -q -o "$apk" 'classes*.dex' 'AndroidManifest.xml' -d "$work"
-  hits=$(cat "$work"/classes*.dex | grep -ac -E 'VoskRecognitionService|FakeRecognitionService|Lorg/vosk/' || true)
+  # An AAB keeps its dex and a protobuf manifest under base/, which aapt2 cannot read.
+  if unzip -l "$apk" | grep -q ' base/manifest/AndroidManifest.xml$'; then
+    unzip -q -o "$apk" 'base/dex/*.dex' 'base/manifest/AndroidManifest.xml' -d "$work"
+    hits=$(cat "$work"/base/dex/*.dex | grep -ac -E 'VoskRecognitionService|FakeRecognitionService|Lorg/vosk/' || true)
+    hits=$((hits + $(grep -ac -E '(Vosk|Fake)RecognitionService' "$work/base/manifest/AndroidManifest.xml" || true)))
+  else
+    unzip -q -o "$apk" 'classes*.dex' 'AndroidManifest.xml' -d "$work"
+    hits=$(cat "$work"/classes*.dex | grep -ac -E 'VoskRecognitionService|FakeRecognitionService|Lorg/vosk/' || true)
+    hits=$((hits + $(aapt2 dump xmltree --file AndroidManifest.xml "$apk" | grep -c -E '(Vosk|Fake)RecognitionService' || true)))
+  fi
   hits=$((hits + $(unzip -l "$apk" | grep -c -E 'libvosk|libjnidispatch' || true)))
-  hits=$((hits + $(aapt2 dump xmltree --file AndroidManifest.xml "$apk" | grep -c -E '(Vosk|Fake)RecognitionService' || true)))
   rm -rf "$work"
   if [ "$want" = absent ]; then
     [ "$hits" -eq 0 ] || fail "$apk carries the debug-only recognizers ($hits hits), a release build must not"
@@ -459,6 +466,7 @@ verify_bundle() {
   if [ -n "$apk_cert" ] && [ "$cert" = "$apk_cert" ]; then
     fail "the bundle is signed with the APK key, the Play upload key must be a separate key"
   fi
+  debug_speech "$aab" absent
   manifest=$(bundletool dump manifest --bundle="$aab")
   printf '%s\n' "$manifest" | grep -q "package=\"$APP_ID\"" || fail "bundle package is not $APP_ID"
   if [ -n "${ATERM_ANDROID_VERSION_CODE:-}" ]; then

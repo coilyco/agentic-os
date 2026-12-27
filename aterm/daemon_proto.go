@@ -52,6 +52,10 @@ type frame struct {
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
+	// linear_list, linear_record, linear_comment and linear_status ask with List (a view
+	// name), Key (the record), Body (a comment) and To (a status), and answer in Linear.
+	List   string       `json:"list,omitempty"`
+	Linear *linearReply `json:"linear,omitempty"`
 	// discord_channels answers. It points, so an empty list is still sent.
 	Channels *[]discordChannel `json:"channels,omitempty"`
 	// seat_hints answers with the slash commands the composer completes.
