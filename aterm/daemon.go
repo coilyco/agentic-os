@@ -1607,6 +1607,15 @@ func (d *daemon) send(c *conn, message frame) error {
 	if message.Interrupt && (message.New || message.Launch || strings.Contains(message.Target, "@")) {
 		return withExit(exitUsage, errors.New("--interrupt stops a live seat on this host, so it takes no --new, --launch or name@host"))
 	}
+	if name, ref := splitRef(message.Target); ref != "" {
+		if live := d.session(name); live != nil {
+			if sessionRef(live.name, live.started) != ref {
+				return withExit(exitUsage, fmt.Errorf("%s@%s is not a session. `treehouse agents` shows its ref", name, ref))
+			}
+			message.Target = name
+			return d.sendLocal(c, message, sender)
+		}
+	}
 	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
 		if name == "" || host == "" {
 			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
