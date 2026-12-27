@@ -219,9 +219,7 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 	t.Setenv(daemonSocketEnv, socket)
 	ownState(t, dir)
 	// The fakes draw no box to read, so their sends skip the real grace.
-	grace := boxGrace
-	t.Cleanup(func() { boxGrace = grace })
-	boxGrace = 300 * time.Millisecond
+	fastBoxGrace(t)
 	stopped := make(chan struct{})
 	stop := make(chan struct{})
 	go func() {
@@ -273,6 +271,15 @@ type testClient struct {
 	t      *testing.T
 	c      *conn
 	output bytes.Buffer
+}
+
+// fastBoxGrace shortens the wait on a box a fake never draws. The grace is read on each
+// submitPoll, so one poll is the floor (COI-2567).
+func fastBoxGrace(t *testing.T) {
+	t.Helper()
+	grace := boxGrace
+	t.Cleanup(func() { boxGrace = grace })
+	boxGrace = 50 * time.Millisecond
 }
 
 func dialTest(t *testing.T) *testClient {

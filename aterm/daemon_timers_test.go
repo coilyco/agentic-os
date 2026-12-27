@@ -72,9 +72,7 @@ func capturingClaude(file string) string {
 func TestATimerFiresIntoTheSeatAfterAReload(t *testing.T) {
 	const conversation = "11111111-2222-4333-8444-555555555555"
 	const name = "eng-platform-beetle-ox"
-	grace := boxGrace
-	boxGrace = 300 * time.Millisecond
-	t.Cleanup(func() { boxGrace = grace })
+	fastBoxGrace(t)
 	typed := filepath.Join(t.TempDir(), "typed")
 	d, c, _ := reloadRig(t, idleClaude, idleClaude, conversation)
 	relaunch := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
