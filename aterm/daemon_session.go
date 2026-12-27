@@ -217,6 +217,9 @@ type ptySession struct {
 	// See harness_state.go.
 	notices  noticeState
 	settings settingsState
+	// reading and observed keep the regex work on the screen text while it holds still.
+	reading  screenReading
+	observed observedMemo
 	// activity is the line a seat set with `treehouse activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
@@ -1203,7 +1206,7 @@ func (s *ptySession) deliverLoop() {
 // keeps the seat at prompt through a repaint. Caller holds mu.
 func (s *ptySession) currentState(now time.Time, lines []string, ready bool, quiet time.Duration) string {
 	held := s.screenNow
-	s.screenNow = detectScreen(s.seat, s.cardLines(lines), ready, quiet)
+	s.screenNow = s.reading.detect(s.seat, strings.Join(s.cardLines(lines), "\n"), ready, quiet)
 	state := stateOf(s.screenNow, ready)
 	if ready && state != statePrompt && s.cardReason() != "" {
 		state = statePrompt
