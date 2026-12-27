@@ -1437,6 +1437,11 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 	d.lastActive = time.Now()
 	d.mu.Unlock()
 	for _, orphan := range adopted {
+		if orphan.fresh && orphan.sender != nil {
+			s.mu.Lock()
+			s.launcher = orphan.sender.name
+			s.mu.Unlock()
+		}
 		orphan.launched = true
 		d.noteSeenOne(orphan.sender, s)
 		s.enqueue(orphan)

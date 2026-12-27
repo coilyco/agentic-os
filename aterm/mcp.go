@@ -491,7 +491,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"return or any other control character is refused, and the terminal is always your own, " +
 			"found from your session. `note` is one line the client shows beside it. Returns staged, " +
 			"refused with the reason, or no client attached. Use it to hand Kai a command to run " +
-			"instead of pasting it into chat.",
+			"instead of pasting it into chat. A seat another seat launched is refused: it reports to its launcher.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input stageCommandInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.stage(input.Command, input.Note)
 		if err != nil {
