@@ -129,6 +129,8 @@ function reachPageHost(id: string | undefined, page: string): void {
 export function settlePage(): void {
   const page = keptPage();
   const host = keptHost();
+  // On screen already: setting the wait then ending it would wake this effect forever.
+  if (page && app.hostedPages.open?.page === page && !app.artifacts[page]) return endPageWait();
   if (pageWait.page !== page) {
     endPageWait();
     pageWait.page = page;
@@ -145,8 +147,6 @@ export function settlePage(): void {
   if (!app.hostedPages.configured) return reachPageHost("local", page);
   if (app.accounts.status !== "signed-in") return;
   if (host) return reachPageHost(brokeredHostOf(host)?.id, page);
-  // Already on screen: opening it again would reload what the person is doing in it.
-  if (app.hostedPages.open?.page === page) return endPageWait();
   if (pageWait.found) return reachPageHost(pageWait.found, page);
   void seekPage(page);
 }
