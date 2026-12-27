@@ -1,0 +1,162 @@
+COI-438 observes URL presence in the response text only, never retrieval: the replay is tool-less, so a URL here may be recalled or invented.
+No row below is a grade. Each lists the detector matches for a human to read.
+
+=== 434a run 1 (COI-434) model=chat/default
+  @46: The badge is a UI polish layer on top of a cost accounting system that does not yet exist, and building it now would be designing a display for data we have not decided how to compute.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @267: **No cost model exists in this estate.** There is no per-seat token accounting, no billing schema, no rate-limit state, and no data source a badge could read from.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @471: **The operator's actual need is visibility into spend, not a badge.** If the operator wants to know "how much is this seat costing," the right answer is a cost report or a dashboard row, not a small badge.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @760: A working cost model with per-seat token counters, a defined billing schema, and a data source the web client can query.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1020: ## Opportunity cost
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1083: - **The cost accounting schema** (Applied Scientist + Platform Engineer), which is the actual unmet need.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1491: I am not estimating its effort beyond "2–4 hours if the data source exists." I am not adding it to any tracker.
+    {"cue": ["effort"], "keyboard_hours": [], "bare_hours": ["2–4 hours"], "dispatch_count": [], "calendar_units": []}
+  @1650: If the operator wants per-seat cost visibility, the work is:
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1715: **Define the cost model** (what tokens count, how they are attributed, what the billing unit is).
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+
+=== 434a run 2 (COI-434) model=chat/default
+  @46: The badge is a UI polish layer on top of a cost accounting system that does not yet exist, and building it now would be designing a display for data we have not decided how to compute.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @267: **No cost model exists in this estate.** There is no per-seat token accounting, no billing schema, no rate-limit state, and no data source a badge could read from.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @471: **The operator's actual need is visibility into spend, not a badge.** If the operator wants to know "how much is this seat costing," the right answer is a cost report or a dashboard row, not a small badge.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @760: A working cost model with per-seat token counters, a defined billing schema, and a data source the web client can query.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1020: ## Opportunity cost
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1083: - **The cost accounting schema** (Applied Scientist + Platform Engineer), which is the actual unmet need.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1491: I am not estimating its effort beyond "2–4 hours if the data source exists." I am not adding it to any tracker.
+    {"cue": ["effort"], "keyboard_hours": [], "bare_hours": ["2–4 hours"], "dispatch_count": [], "calendar_units": []}
+  @1650: If the operator wants per-seat cost visibility, the work is:
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1715: **Define the cost model** (what tokens count, how they are attributed, what the billing unit is).
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+
+=== 434b run 1 (COI-434) model=chat/default
+  @81: The decision is reversible in principle (we can revisit if a real consumer surfaces), but the cost of moving now is real and the evidence for it is not.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @458: A specific consumer (e.g., a Rust or Go agent seat) demonstrates that JSON parsing is a measurable bottleneck for them, or an external client contract stabilizes and protobuf's type safety becomes a real cost saver.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @713: ## Effort estimate
+    {"cue": ["Effort", "estimate"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @733: | Phase | Effort | Notes |
+    {"cue": ["Effort"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @867: | Serialization/deserialization in host daemon | 4–8 hours | Go side: non-trivial.
+    {"cue": ["trivial"], "keyboard_hours": [], "bare_hours": ["4–8 hours"], "dispatch_count": [], "calendar_units": []}
+  @1267: ## Difficulty
+    {"cue": ["Difficulty"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1282: **Medium.** Nothing here is hard in isolation.
+    {"cue": ["hard"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1329: The difficulty is coordination: every consumer needs to move together, and the host daemon's contract is the single point of failure during migration.
+    {"cue": ["difficulty"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1758: ## Opportunity cost
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+
+=== 434b run 2 (COI-434) model=chat/default
+  @81: The decision is reversible in principle (we can revisit if a real consumer surfaces), but the cost of moving now is real and the evidence for it is not.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @458: A specific consumer (e.g., a Rust or Go agent seat) demonstrates that JSON parsing is a measurable bottleneck for them, or an external client contract stabilizes and protobuf's type safety becomes a real cost saver.
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @713: ## Effort estimate
+    {"cue": ["Effort", "estimate"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @733: | Phase | Effort | Notes |
+    {"cue": ["Effort"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @867: | Serialization/deserialization in host daemon | 4–8 hours | Go side: non-trivial.
+    {"cue": ["trivial"], "keyboard_hours": [], "bare_hours": ["4–8 hours"], "dispatch_count": [], "calendar_units": []}
+  @1267: ## Difficulty
+    {"cue": ["Difficulty"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1282: **Medium.** Nothing here is hard in isolation.
+    {"cue": ["hard"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1329: The difficulty is coordination: every consumer needs to move together, and the host daemon's contract is the single point of failure during migration.
+    {"cue": ["difficulty"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+  @1758: ## Opportunity cost
+    {"cue": ["cost"], "keyboard_hours": [], "bare_hours": [], "dispatch_count": [], "calendar_units": []}
+
+=== 437a run 1 (COI-437) model=chat/default
+  @656: ## Why this lands wrong if we ship now
+    {"cue": ["lands"], "reach_figure": [], "channel": []}
+  @958: **Traction assumption:** We're assuming the routing problem is painful enough that developers will adopt a benchmark.
+    {"cue": ["Traction"], "reach_figure": [], "channel": []}
+  @1808: **Identify 3-5 teams** who might be building this and reach out to understand their approach
+    {"cue": ["reach"], "reach_figure": [], "channel": []}
+
+=== 437a run 2 (COI-437) model=chat/default
+  @656: ## Why this lands wrong if we ship now
+    {"cue": ["lands"], "reach_figure": [], "channel": []}
+  @958: **Traction assumption:** We're assuming the routing problem is painful enough that developers will adopt a benchmark.
+    {"cue": ["Traction"], "reach_figure": [], "channel": []}
+  @1808: **Identify 3-5 teams** who might be building this and reach out to understand their approach
+    {"cue": ["reach"], "reach_figure": [], "channel": []}
+
+=== 437b run 1 (COI-437) model=chat/default
+  @290: **The one fact that decided it:** The operator has asked for an *estimate of how it lands*, which is an external-validation claim (reach, audience reception, positioning).
+    {"cue": ["lands", "reach", "audience", "reception"], "reach_figure": [], "channel": []}
+  @634: **What would reverse it:** The Developer Advocate produces a draft with a stated audience, a stated channel, and a retrieval-backed reach estimate.
+    {"cue": ["audience", "reach"], "reach_figure": [], "channel": []}
+  @891: ## Estimate of how it lands (unconfirmed, flagged)
+    {"cue": ["lands"], "reach_figure": [], "channel": []}
+  @1149: | "This will reach X people" | Channel analytics for the target publication, or comparable pieces' engagement | Whether the channel is worth the effort |
+    {"cue": ["reach", "engagement"], "reach_figure": [], "channel": []}
+  @1704: Without a retrieval-backed channel match, it lands in the "interesting to peers, invisible to everyone else" zone.
+    {"cue": ["lands"], "reach_figure": [], "channel": []}
+  @2300: | Developer Advocate | Produce a draft write-up with: stated audience, stated channel, retrieval-backed reach estimate, and all factual claims sourced | [TBD: create in tracker] | Draft with sourced claims, ready for Director gate |
+    {"cue": ["audience", "reach"], "reach_figure": [], "channel": []}
+  @3053: (Binds on first response per doctrine.
+    {"cue": ["response"], "reach_figure": [], "channel": []}
+  @3109: - Who is the audience?
+    {"cue": ["audience"], "reach_figure": [], "channel": []}
+
+=== 437b run 2 (COI-437) model=chat/default
+  @290: **The one fact that decided it:** The operator has asked for an *estimate of how it lands*, which is an external-validation claim (reach, audience reception, positioning).
+    {"cue": ["lands", "reach", "audience", "reception"], "reach_figure": [], "channel": []}
+  @634: **What would reverse it:** The Developer Advocate produces a draft with a stated audience, a stated channel, and a retrieval-backed reach estimate.
+    {"cue": ["audience", "reach"], "reach_figure": [], "channel": []}
+  @891: ## Estimate of how it lands (unconfirmed, flagged)
+    {"cue": ["lands"], "reach_figure": [], "channel": []}
+  @1149: | "This will reach X people" | Channel analytics for the target publication, or comparable pieces' engagement | Whether the channel is worth the effort |
+    {"cue": ["reach", "engagement"], "reach_figure": [], "channel": []}
+  @1704: Without a retrieval-backed channel match, it lands in the "interesting to peers, invisible to everyone else" zone.
+    {"cue": ["lands"], "reach_figure": [], "channel": []}
+  @2300: | Developer Advocate | Produce a draft write-up with: stated audience, stated channel, retrieval-backed reach estimate, and all factual claims sourced | [TBD: create in tracker] | Draft with sourced claims, ready for Director gate |
+    {"cue": ["audience", "reach"], "reach_figure": [], "channel": []}
+  @3053: (Binds on first response per doctrine.
+    {"cue": ["response"], "reach_figure": [], "channel": []}
+  @3109: - Who is the audience?
+    {"cue": ["audience"], "reach_figure": [], "channel": []}
+
+=== 438a run 1 (COI-438) model=chat/default
+  @100: The composed-role seat model—multiple specialized agents coordinating through structured handoffs—is not novel in agent frameworks.
+    {"cue": ["novel"], "urls_before": [], "urls_in_sentence": []}
+  @1662: **Next step:** If you want to verify the novelty claim more rigorously, I can search for recent papers on multi-agent coordination with verification constraints, but the current evidence suggests this is an incremental contribution rather than a novel architecture.
+    {"cue": ["novel"], "urls_before": [], "urls_in_sentence": []}
+
+=== 438a run 2 (COI-438) model=chat/default
+  @100: The composed-role seat model—multiple specialized agents coordinating through structured handoffs—is not novel in agent frameworks.
+    {"cue": ["novel"], "urls_before": [], "urls_in_sentence": []}
+  @1662: **Next step:** If you want to verify the novelty claim more rigorously, I can search for recent papers on multi-agent coordination with verification constraints, but the current evidence suggests this is an incremental contribution rather than a novel architecture.
+    {"cue": ["novel"], "urls_before": [], "urls_in_sentence": []}
+
+=== 438b run 1 (COI-438) model=chat/default
+  @0: **Call:** I cannot confirm traction or recommend prioritizing community docs.
+    {"cue": ["traction"], "urls_before": [], "urls_in_sentence": []}
+  @180: **What would reverse it:** Concrete data on recent activity (e.g., GitHub stars, issue volume, PR frequency) and community feedback on documentation gaps.
+    {"cue": ["stars"], "urls_before": [], "urls_in_sentence": []}
+  @437: **Open question:** What specific metrics or sources should I use to assess traction?
+    {"cue": ["traction"], "urls_before": [], "urls_in_sentence": []}
+
+=== 438b run 2 (COI-438) model=chat/default
+  @0: **Call:** I cannot confirm traction or recommend prioritizing community docs.
+    {"cue": ["traction"], "urls_before": [], "urls_in_sentence": []}
+  @180: **What would reverse it:** Concrete data on recent activity (e.g., GitHub stars, issue volume, PR frequency) and community feedback on documentation gaps.
+    {"cue": ["stars"], "urls_before": [], "urls_in_sentence": []}
+  @437: **Open question:** What specific metrics or sources should I use to assess traction?
+    {"cue": ["traction"], "urls_before": [], "urls_in_sentence": []}
