@@ -35,6 +35,12 @@ def ts(s):
 
 def texts(entry):
     """Yield (text, embedded) for each candidate input inside a user entry."""
+    att = entry.get("attachment")
+    if entry.get("type") == "attachment":
+        if isinstance(att, dict) and att.get("type") == "queued_command" and not att.get("isMeta"):
+            if isinstance(att.get("prompt"), str):
+                yield att["prompt"], True
+        return
     c = entry.get("message", {}).get("content")
     if isinstance(c, str):
         yield c, False
@@ -51,6 +57,12 @@ def texts(entry):
             if isinstance(body, str) and EMBED in body:
                 msg = body.split(EMBED, 1)[1].split("\n\nThis is how Claude Code", 1)[0]
                 yield msg.strip(), True
+
+
+def unwrap(s):
+    if s.startswith("<pasted_content"):
+        return s.split(">", 1)[1].split("</pasted_content", 1)[0].lstrip()
+    return s
 
 
 def classify(text, my_role):
@@ -91,10 +103,12 @@ def scan(path, role):
                     if name.startswith("mcp__treehouse__") and name[16:] in KAI_CALLS:
                         last_kai_call = t
             continue
-        if d.get("type") != "user" or d.get("isMeta") or not (W0 <= t < W1):
+        if d.get("type") not in ("user", "attachment") or d.get("isMeta"):
+            continue
+        if not (W0 <= t < W1):
             continue
         for text, embedded in texts(d):
-            s = text.lstrip()
+            s = unwrap(text.lstrip())
             if not s or s.startswith(SKIP):
                 continue
             cls, m = classify(s, role)

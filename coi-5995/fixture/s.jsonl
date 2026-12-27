@@ -15,3 +15,7 @@
 {"type": "user", "timestamp": "2026-12-28T00:00:00Z", "message": {"content": "[from prod-director Calm Griffin, sent 00:00Z] outside window"}}
 {"type": "user", "timestamp": "2026-12-21T00:10:00Z", "message": {"content": "[from prod-director Calm Griffin, sent 23:58Z] across midnight"}}
 {"type": "assistant", "timestamp": "2026-12-21T00:12:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "attachment", "timestamp": "2026-12-22T09:00:30Z", "attachment": {"type": "queued_command", "prompt": "[from sysadmin-senior Swift Turtle@kai-server, sent 09:00Z] queued COI-9", "commandMode": "prompt"}}
+{"type": "assistant", "timestamp": "2026-12-22T09:02:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-22T09:10:00Z", "message": {"content": "<pasted_content id=\"ab\">\n[from game-dev Kind Otter, sent 09:05Z] pasted\n</pasted_content id=\"ab\">"}}
+{"type": "assistant", "timestamp": "2026-12-22T09:11:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}

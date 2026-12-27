@@ -31,3 +31,13 @@ EXPECTED, written before computing, as a guess and not a probability:
 * KAI median 30 to 240 min.
 * SEAT median 1 to 15 min.
 * GATE median 15 to 90 min.
+
+Amendment 1, 2026-12-27T11:28:38Z, made after the first ser8 run (7b2ff7532) and disclosed here.
+The first run found 0 embedded inputs in 57 real stores. The real stores keep mid-turn messages as
+"attachment" entries of type "queued_command", not inside tool results. In the week's stores, 1146 queued
+peer messages never appear as user entries. Pasted peer messages are wrapped in <pasted_content ...>,
+which the "<" skip rule dropped. Changes, input detection only, with class rules and waits unchanged:
+* A1. An input is also a queued_command attachment whose isMeta is not set. Its text is the prompt
+  field, and its time is the entry timestamp.
+* A2. Text that opens with <pasted_content id=...> is unwrapped, and the inner text is classified.
+The 7b2ff7532 output is kept as the record of the pre-amendment rule.

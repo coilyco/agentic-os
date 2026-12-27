@@ -2,3 +2,4 @@ Hand-computed waits for fixture/s.jsonl, in file order:
 SEAT 6.0 COI-12, SEAT-same-role none, KAI 90.0, GATE 20.0, KAI-unstamped 180.0,
 SEAT 4.0 COI-7 (embedded in a tool result), SEAT 14.0 (sent across midnight).
 Out-of-window and system-reminder inputs produce no row. Coverage 143.8 seat-hours.
+Amendment 1 rows: SEAT 2.0 COI-9 (queued_command attachment), SEAT 6.0 (pasted_content unwrapped).
