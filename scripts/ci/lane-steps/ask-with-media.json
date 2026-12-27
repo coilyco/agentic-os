@@ -17,18 +17,6 @@
       "save": "labels"
     },
     {
-      "op": "tap-text",
-      "text": "1 more"
-    },
-    {
-      "op": "sleep",
-      "seconds": 1
-    },
-    {
-      "op": "tap-text",
-      "text": "emulator-ask"
-    },
-    {
       "op": "wait",
       "pattern": "Pick one",
       "timeout": 40

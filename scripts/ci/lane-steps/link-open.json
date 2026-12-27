@@ -4,6 +4,15 @@
   "reply": "Read the [docs page](https://example.com/docs) first, and also https://example.org/bare-url for the rest.\n\nThen run `just aterm-client-gate` before you push.",
   "steps": [
     {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h)h.click();return h?'opened':'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
       "op": "tap-text",
       "text": "1 more"
     },

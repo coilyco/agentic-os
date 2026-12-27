@@ -90,6 +90,21 @@ class Lane(J.Journey):
         seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "menu", self.args.socket, "emulator-menu", str(source), str(self.out / "menu-input.bin")]
         subprocess.run(seat, check=True, timeout=30)
 
+    def op_seat_typed(self, spec: dict) -> str:
+        """Wait for a regex to match what the stub seat has been typed, and keep the match."""
+        log = Path(self.args.seat_log)
+        deadline = time.monotonic() + spec.get("timeout", 20)
+        typed = ""
+        while time.monotonic() < deadline:
+            typed = log.read_text(errors="replace") if log.exists() else ""
+            found = re.search(spec["pattern"], typed, re.DOTALL)
+            if found:
+                if "save" in spec:
+                    self.saved[spec["save"]] = found.group(0)
+                return typed[-400:]
+            time.sleep(0.5)
+        raise Fail(f"the seat was never typed /{spec['pattern']}/. typed so far: {typed[-300:]!r}")
+
     def op_menu_input(self, spec: dict) -> str:
         """What the menu seat has been typed. `empty` or `contains` / `lacks` assert on it."""
         typed = (self.out / "menu-input.bin").read_bytes().decode(errors="replace")

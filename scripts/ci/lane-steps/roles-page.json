@@ -3,6 +3,15 @@
   "start": "seat",
   "steps": [
     {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h)h.click();return h?'opened':'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
       "op": "sleep",
       "seconds": 2
     },
