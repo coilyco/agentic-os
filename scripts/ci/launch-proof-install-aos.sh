@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Install a released aos the way a host fetches one: the release asset, its checksum
-# line, then a binary on PATH. RELEASE empty takes the newest carrying this platform.
+# line, then a binary on PATH. RELEASE empty takes the newest carrying the host's arch.
+# The host runs this binary, so it follows the host, never the image platform, which an
+# arm64 image on an amd64 host reaches through binfmt inside the container.
 
 set -euo pipefail
 
-asset=aos-linux-${PLATFORM#linux/}
+case "$(uname -m)" in aarch64 | arm64) arch=arm64 ;; *) arch=amd64 ;; esac
+asset=aos-linux-$arch
 release=${RELEASE:-}
 if [ -z "$release" ]; then
   for tag in $(gh release list --repo coilyco/agentic-os --limit 30 --json tagName --jq '.[].tagName' | grep '^aos-v'); do

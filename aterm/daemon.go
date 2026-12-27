@@ -2273,6 +2273,8 @@ type pendingSend struct {
 	// typed is that the text reached the seat's box, so a failure after it may still
 	// have been taken (COI-5022).
 	typed bool
+	// opens is that this message asked for a seat to be opened, set on launching.
+	opens bool
 }
 
 // markTyped records, before a failure is reported, that the text was typed.
@@ -2291,6 +2293,7 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
+	p.opens = p.opens || state == "launching"
 	var lost func()
 	if state == "failed" {
 		lost, p.lost = p.lost, nil
