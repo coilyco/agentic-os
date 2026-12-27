@@ -381,3 +381,36 @@ func TestPolicySourceFetchWarningsKeepPlanOrder(t *testing.T) {
 		last = at
 	}
 }
+
+func writeTestBuildStamp(t *testing.T, planFile, digest string) {
+	t.Helper()
+	body := `{"build_id":"abc123","files":{"repository-plan.yaml":"` + digest + `"}}`
+	if err := os.WriteFile(filepath.Join(filepath.Dir(planFile), buildStampName), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPlanBuildDriftWarnsOnlyWhenTheStampNamesAnotherPlan(t *testing.T) {
+	root := t.TempDir()
+	planFile := filepath.Join(root, "repository-plan.yaml")
+	if err := os.WriteFile(planFile, []byte("plan"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	warnPlanBuildDrift(&out, planFile)
+	if out.Len() != 0 {
+		t.Fatalf("a host with no stamp stays silent: %q", out.String())
+	}
+	sum := sha256.Sum256([]byte("plan"))
+	writeTestBuildStamp(t, planFile, fmt.Sprintf("%x", sum))
+	warnPlanBuildDrift(&out, planFile)
+	if out.Len() != 0 {
+		t.Fatalf("a plan the stamp names stays silent: %q", out.String())
+	}
+	writeTestBuildStamp(t, planFile, strings.Repeat("0", 64))
+	warnPlanBuildDrift(&out, planFile)
+	if !strings.Contains(out.String(), "differs from agent-compose build abc123") ||
+		!strings.Contains(out.String(), "agent-compose compose") {
+		t.Fatalf("a plan from another run must warn with the build id and the fix: %q", out.String())
+	}
+}

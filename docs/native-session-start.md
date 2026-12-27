@@ -43,7 +43,7 @@ repository selection, without stranding sessions on the sealed commit's code.
 
 The retry budget is exactly one, and it runs in silence: the converge report is captured for the error rather than forwarded. A
 regeneration that is unavailable, fails, or still mismatches leaves the loaded plan in place and launches anyway, and only a refresh
-that could not run says so, in one line. Stopping was the wrong half of this gate, and it owned the only automatic refresh, so
+that could not run says so, in one line. A plan the `build.json` beside it does not name (COI-5961) only warns. Stopping was the wrong half of this gate, so
 deleting it outright would trade a wedge for a plan that silently goes stale. It takes `HOME` from the plan it read, since a shadow
 composing into its own `HOME` leaves the canonical plan stale. The fetch is best-effort, so a host off the network still launches.
 
