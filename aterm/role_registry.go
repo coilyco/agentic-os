@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -20,7 +21,12 @@ type registryRole struct {
 	Slug        string `json:"slug"`
 	DisplayName string `json:"display_name"`
 	Color       string `json:"color"`
+	// OpensOn is the tab a client opens the role's seats on. Absent leaves it to the client.
+	OpensOn string `json:"opens_on,omitempty"`
 }
+
+// opensOnTabs are the values a registry role may name. A client opens only those it has.
+var opensOnTabs = []string{"messages", "views", "browser", "terminal"}
 
 var registryColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
@@ -56,6 +62,8 @@ func parseRoleRegistry(raw []byte) ([]registryRole, error) {
 			return nil, fmt.Errorf("the role list gives %q no display name", role.Slug)
 		case !registryColor.MatchString(role.Color):
 			return nil, fmt.Errorf("the role list gives %q color %q, want #rrggbb", role.Slug, role.Color)
+		case role.OpensOn != "" && !slices.Contains(opensOnTabs, role.OpensOn):
+			return nil, fmt.Errorf("the role list gives %q opens_on %q, want one of %v", role.Slug, role.OpensOn, opensOnTabs)
 		}
 		seen[role.Slug] = true
 	}

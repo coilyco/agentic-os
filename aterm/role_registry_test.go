@@ -17,6 +17,15 @@ func TestParseRoleRegistryReadsSlugNameAndColorInOrder(t *testing.T) {
 	}
 }
 
+func TestParseRoleRegistryReadsOpensOnAndLeavesItEmptyWhenAbsent(t *testing.T) {
+	roles, err := parseRoleRegistry([]byte(`{"format":"aos.roles.v1","roles":[
+		{"slug":"a","display_name":"A","color":"#000000","opens_on":"terminal"},
+		{"slug":"b","display_name":"B","color":"#000000"}]}`))
+	if err != nil || roles[0].OpensOn != "terminal" || roles[1].OpensOn != "" {
+		t.Fatalf("roles = %+v, err = %v, want opens_on kept on a and empty on b", roles, err)
+	}
+}
+
 func TestParseRoleRegistryRejectsWhatItCannotUse(t *testing.T) {
 	cases := map[string]struct{ raw, want string }{
 		"not json":        {`{`, "decode"},
@@ -26,6 +35,7 @@ func TestParseRoleRegistryRejectsWhatItCannotUse(t *testing.T) {
 		"duplicate":       {`{"format":"aos.roles.v1","roles":[{"slug":"a","display_name":"A","color":"#000000"},{"slug":"a","display_name":"B","color":"#000000"}]}`, "twice"},
 		"no display name": {`{"format":"aos.roles.v1","roles":[{"slug":"a","display_name":" ","color":"#000000"}]}`, "display name"},
 		"bad color":       {`{"format":"aos.roles.v1","roles":[{"slug":"a","display_name":"A","color":"green"}]}`, "#rrggbb"},
+		"unknown tab":     {`{"format":"aos.roles.v1","roles":[{"slug":"a","display_name":"A","color":"#000000","opens_on":"files"}]}`, "opens_on"},
 		"extra field":     {`{"format":"aos.roles.v1","roles":[{"slug":"a","display_name":"A","color":"#000000","seats":[]}]}`, "decode"},
 	}
 	for name, testCase := range cases {

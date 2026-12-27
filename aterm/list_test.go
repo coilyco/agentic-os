@@ -92,6 +92,36 @@ func TestListJSONThroughTheCommandAndTheFlagGuard(t *testing.T) {
 	}
 }
 
+// COI-3631: the registry names the tab a role opens on, and the roster frame carries it
+// beside the role, left out for a role that names none.
+func TestListRosterCarriesOpensOnFromTheRegistryAndLeavesItOutWhenAbsent(t *testing.T) {
+	raw := `{"format":"` + catalogFormat + `","items":[
+		{"slug":"ops","display_name":"O","seats":[{"key":"k","harness":"claude"}]},
+		{"slug":"other","display_name":"X","seats":[{"key":"k","harness":"claude"}]}]}`
+	registry := registryFromCatalogue(t, []byte(raw))
+	registry[0].OpensOn = "terminal"
+	document, err := parseRoster([]byte(raw), registry)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	encoded, err := json.Marshal(listRoster(document))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back struct {
+		Roles []map[string]any `json:"roles"`
+	}
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatal(err)
+	}
+	if got := back.Roles[0]["opens_on"]; got != "terminal" {
+		t.Errorf("the named role carries opens_on = %v, want terminal", got)
+	}
+	if _, present := back.Roles[1]["opens_on"]; present {
+		t.Errorf("a role naming no tab must leave opens_on out: %v", back.Roles[1])
+	}
+}
+
 // agent-compose owns the attribute, and the relay carries it as it is. A role without
 // it reads false, which the machine form leaves out.
 func TestListRosterRelaysPinnedByDefaultAndLeavesItOutWhenAbsent(t *testing.T) {

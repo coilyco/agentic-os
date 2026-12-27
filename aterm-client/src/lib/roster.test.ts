@@ -3,6 +3,12 @@ import fixture from "./fixtures/roster.json";
 import { parseRoster, RosterError } from "./roster";
 
 describe("parseRoster", () => {
+  it("reads opens_on when the host sends it and leaves it off when it does not", () => {
+    const roles = parseRoster(fixture);
+    expect(roles.find((role) => role.slug === "sysadmin-senior")?.opensOn).toBe("terminal");
+    expect(roles.find((role) => role.slug === "eng-platform")).not.toHaveProperty("opensOn");
+  });
+
   it("decodes the live aterm.roster.v1 snapshot", () => {
     const roles = parseRoster(fixture);
     const frontend = roles.find((role) => role.slug === "frontend-eng");

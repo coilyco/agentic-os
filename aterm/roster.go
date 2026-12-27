@@ -25,6 +25,8 @@ type listedRole struct {
 	Seats         []rosterSeat   `json:"seats"`
 	// PinnedByDefault says a client starts the role's seats pinned. Absent reads false.
 	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
+	// OpensOn is the tab a client opens this role's seats on. Absent: the client's own.
+	OpensOn string `json:"opens_on,omitempty"`
 }
 
 type listedRoster struct {
@@ -76,6 +78,8 @@ type rosterRole struct {
 	Archived bool `json:"archived,omitempty"`
 	// PinnedByDefault is agent-compose's role attribute, relayed as it is.
 	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
+	// OpensOn comes from the registry, never the catalogue.
+	OpensOn string `json:"-"`
 }
 
 type rosterDocument struct {
@@ -145,6 +149,7 @@ func listRoster(document rosterDocument) listedRoster {
 			Launchable:      len(seats) > 0,
 			Seats:           seats,
 			PinnedByDefault: item.PinnedByDefault,
+			OpensOn:         item.OpensOn,
 		})
 	}
 	return listedRoster{Format: rosterFormat, Roles: roles, IdentityAdjectives: document.IdentityAdjectives}
@@ -199,6 +204,7 @@ func parseRoster(raw []byte, registry []registryRole) (rosterDocument, error) {
 	for _, entry := range registry {
 		role := catalogued[entry.Slug]
 		role.Slug, role.DisplayName, role.FavoriteColor = entry.Slug, entry.DisplayName, entry.Color
+		role.OpensOn = entry.OpensOn
 		joined = append(joined, role)
 	}
 	document.Items = joined
