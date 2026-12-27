@@ -53,6 +53,12 @@ if [ "$rc" != 0 ]; then echo "FAIL the launch exited $rc"; failed=1; else echo "
 
 home=$(sed -n 's/^aos: done *stage session home .*(\(.*\))$/\1/p' "$work/stderr" | head -n1)
 echo "session home the launch staged: ${home:-not reported}"
+echo "--- diagnostics"
+ls -la "${home:-/nonexistent}" 2>&1 | head -20 || true
+find /tmp/aos -maxdepth 4 2>&1 | head -30 || true
+env -u GH_TOKEN -u GITHUB_TOKEN aos --role "$role" --agent claude --image "$image" --auth=false --dry-run \
+  -- --version 2>&1 | sed 's/-e [A-Z_]*TOKEN=[^ ]*/-e <redacted>/g' | head -c 4000 || true
+echo
 staged=$(find "$HOME" /tmp/aos -newer "$marker" -type f -name CLAUDE.md 2>/dev/null | head -20)
 echo "--- staged instruction files since the launch"; echo "$staged"
 hit=""
