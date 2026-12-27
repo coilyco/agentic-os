@@ -1,0 +1,8 @@
+Pre-registered 2026-12-27T10:10:36Z, before any call. COI-687: does Echo's deployed chat route accept image input?
+Route: sirens-echo/default. Echo's key chat-client-keys/sirens-echo is limited to that one model (agentic-os-kai data/ssm-index.md). deploy bc590b5 services/litellm/deploy/kai-server.rendered.yaml:169 aliases it to deploy-backend/ornith:9b, fallback deploy-backend/ornith:35b (line 185).
+Caller: LiteLLM chat/completions with this seat's chat-client-keys/seat-scripts key (no model restriction), model sirens-echo/default. Not Echo's own key.
+Call 1: user content [text "What single color fills this image? Answer with one word.", image_url data:image/png;base64 of an 8x8 solid red PNG (red-8x8.png.b64)]. temperature 0, max_tokens 20.
+Call 2 (control, same text, no image part), only to read what an image-blind answer looks like.
+Reading rule, fixed now: HTTP error = rejected (record the error body). 2xx and answer names red = accepted. 2xx and answer names no color, or a color other than red, or says it cannot see an image = silently ignored.
+Expected: silently ignored. I don't know whether the ornith backends are vision models. That makes this a guess, not a probability.
+Cost: local backends behind LiteLLM, EXPECTED about 0 USD. At most 3 calls.
