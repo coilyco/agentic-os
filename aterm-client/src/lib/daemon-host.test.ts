@@ -602,9 +602,34 @@ describe("riding out a daemon restart", () => {
     const due = reconnecting(events).flatMap((event) => (event.type === "reconnecting" && event.retryAt !== null ? [event.retryAt - start] : []));
     expect(due).toEqual([1000, 3000, 7000]);
     vi.advanceTimersByTime(4000);
+    StubSocket.last.opened();
     StubSocket.last.receive({ ...WELCOME, version: "0.443.0" });
+    vi.setSystemTime(Date.now() + 30_000);
     StubSocket.last.drop();
     expect(reconnecting(events).at(-1)).toMatchObject({ attempt: 1, retryAt: Date.now() + 1000 });
+    host.close();
+  });
+
+  // Each welcome costs accounts an unlock, so a link that welcomes and drops at once must
+  // not redial every second (COI-5857).
+  it("keeps growing the wait while a link welcomes and drops again within 30 seconds", () => {
+    const { host, events, socket } = answering();
+    const waits: number[] = [];
+    const wait = () => {
+      const last = reconnecting(events).filter((event) => event.type === "reconnecting" && event.retryAt !== null).at(-1);
+      return last && last.type === "reconnecting" && last.retryAt !== null ? last.retryAt - Date.now() : -1;
+    };
+    socket.drop();
+    for (let flap = 0; flap < 4; flap++) {
+      const next = wait();
+      waits.push(next);
+      vi.advanceTimersByTime(next);
+      StubSocket.last.opened();
+      StubSocket.last.receive({ ...WELCOME, version: "0.443.0" });
+      vi.advanceTimersByTime(500);
+      StubSocket.last.drop();
+    }
+    expect(waits).toEqual([1000, 2000, 4000, 8000]);
     host.close();
   });
 
@@ -1658,6 +1683,8 @@ describe("resuming an unlock after a redial", () => {
     vi.advanceTimersByTime(1000);
     StubSocket.last.opened();
     StubSocket.last.receive(welcome);
+    // A link that held starts the waits over, so the next redial is 1 s again.
+    vi.setSystemTime(Date.now() + 30_000);
     return StubSocket.last;
   }
 
