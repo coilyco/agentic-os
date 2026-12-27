@@ -1,14 +1,8 @@
-// Which tab the side panel opens on, by role, and the choice Kai made over it.
-// The role table is the only place a role name decides a tab.
+// Which tab the side panel opens on, from what the host says the role opens on, and the
+// choice Kai made over it. No role name decides a tab here.
 
 export const SIDE_TABS = ["files", "docs", "views", "browser", "terminal"] as const;
 export type SideTab = (typeof SIDE_TABS)[number];
-
-/** First match wins. An exact slug is a role, a trailing dash is a family of roles. */
-const ROLE_DEFAULTS: readonly { match: string; tab: SideTab }[] = [
-  { match: "sysadmin-", tab: "terminal" },
-  { match: "frontend-", tab: "browser" },
-];
 
 /** What a seat has to show right now, for the tabs that can be empty. */
 export interface TabFacts {
@@ -18,11 +12,11 @@ export interface TabFacts {
   views: boolean;
 }
 
-/** A tab that would open on an empty state is never the default, whatever the role. */
-export function defaultSideTab(role: string, facts: TabFacts = { browser: true, views: false }): SideTab {
-  const rule = ROLE_DEFAULTS.find(({ match }) => (match.endsWith("-") ? role.startsWith(match) : role === match));
+/** The host's `opens_on` if this client has that tab, else what the seat has to show.
+ *  An empty tab is never the default. */
+export function defaultSideTab(opensOn: string | undefined, facts: TabFacts = { browser: true, views: false }): SideTab {
   const fallback: SideTab = facts.views ? "views" : "terminal";
-  const tab = rule?.tab ?? fallback;
+  const tab = isSideTab(opensOn) ? opensOn : fallback;
   return tab === "browser" && !facts.browser ? fallback : tab;
 }
 
@@ -51,8 +45,8 @@ export function isSideTab(value: unknown): value is SideTab {
 export type SideTabOverrides = Record<string, SideTab>;
 
 /** A pick of Kai's stands even when the tab is empty, since she chose it. */
-export function sideTabFor(role: string, overrides: SideTabOverrides, facts?: TabFacts): SideTab {
-  return overrides[role] ?? defaultSideTab(role, facts);
+export function sideTabFor(role: { slug: string; opensOn?: string }, overrides: SideTabOverrides, facts?: TabFacts): SideTab {
+  return overrides[role.slug] ?? defaultSideTab(role.opensOn, facts);
 }
 
 const KEY = "aterm.side-tab.v1";

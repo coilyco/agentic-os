@@ -22,6 +22,8 @@ type listedRole struct {
 	Seats         []rosterSeat   `json:"seats"`
 	// PinnedByDefault says a client starts the role's seats pinned. Absent reads false.
 	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
+	// OpensOn is the tab a client opens this role's seats on. Absent: the client's own.
+	OpensOn string `json:"opens_on,omitempty"`
 }
 
 type listedRoster struct {
@@ -67,7 +69,8 @@ type rosterRole struct {
 	Seats         []rosterSeat   `json:"seats"`
 	FavoriteColor string         `json:"favorite_color"`
 	// PinnedByDefault says a client starts the role's seats pinned.
-	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
+	PinnedByDefault bool   `json:"pinned_by_default,omitempty"`
+	OpensOn         string `json:"opens_on,omitempty"`
 }
 
 type rosterDocument struct {
@@ -137,6 +140,7 @@ func listRoster(document rosterDocument) listedRoster {
 			Launchable:      len(seats) > 0,
 			Seats:           seats,
 			PinnedByDefault: item.PinnedByDefault,
+			OpensOn:         item.OpensOn,
 		})
 	}
 	return listedRoster{Format: rosterFormat, Roles: roles, IdentityAdjectives: document.IdentityAdjectives}
@@ -167,6 +171,7 @@ func rosterFromRoles(table roles.Document) rosterDocument {
 			Seats:           seats,
 			FavoriteColor:   role.Color,
 			PinnedByDefault: role.PinnedByDefault,
+			OpensOn:         role.OpensOn,
 		})
 	}
 	return rosterDocument{Format: roles.Format, Items: items, IdentityAdjectives: table.IdentityAdjectives}

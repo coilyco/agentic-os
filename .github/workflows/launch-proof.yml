@@ -1,0 +1,67 @@
+# A launch of a published dev-base image through a released aos (COI-118).
+# Dispatch only, since a container launch per push would load the runners.
+name: launch-proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: The dev-base image to launch
+        default: ghcr.io/coilyco/agentic-os:draft-dcc9eb3a02a9bd8d926f3a4fa912ab6c8505a98e
+      platform:
+        description: The image platform, docker default. arm64 needs binfmt on this amd64 host (COI-6032)
+        default: linux/amd64
+        type: choice
+        options: [linux/amd64, linux/arm64]
+      aos_release:
+        description: The aos release to install, empty for the newest carrying this platform's binary
+        default: ""
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install a released aos, the way a host fetches one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.aos_release }}
+          PLATFORM: ${{ inputs.platform }}
+        run: bash scripts/ci/launch-proof-install-aos.sh
+      - name: Name the pinned agent-compose release
+        id: acompose
+        run: echo "tag=$(bash scripts/ci/install-agent-compose.sh tag)" >> "$GITHUB_OUTPUT"
+      - name: Fetch the private agent-compose release
+        uses: coilyco/.github/actions/fetch-release@f45ce248324c000f311419e5d39d96b16c57c266
+        with:
+          app_id: ${{ secrets.COILYCO_TREEHOUSE_READ_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_TREEHOUSE_READ_APP_PRIVATE_KEY_BASE64 }}
+          tag: ${{ steps.acompose.outputs.tag }}
+          assets: agent-compose-linux-amd64 agent-compose-roster.tar.gz
+          dest: ${{ runner.temp }}/agent-compose-release
+      - name: Install the pinned agent-compose
+        env:
+          AGENT_COMPOSE_BASE: ${{ runner.temp }}/agent-compose-release
+        run: bash scripts/ci/install-agent-compose.sh
+      - name: Log in to ghcr with the job token
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: bash scripts/ci/launch-proof-login.sh
+      - name: Launch the image and assert the notice
+        env:
+          LAUNCH_PROOF_IMAGE: ${{ inputs.image }}
+          LAUNCH_PROOF_PLATFORM: ${{ inputs.platform }}
+        run: bash scripts/ci/launch-proof.sh
+      - name: Keep the raw output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-proof-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/launch-proof/

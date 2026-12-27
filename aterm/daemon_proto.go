@@ -326,10 +326,13 @@ type frame struct {
 	PasskeyChecks []passkeyCheck `json:"passkey_checks,omitempty"`
 	// Unlock rides the welcome of a brokered channel only, and UnlockToken is the accounts
 	// token an unlock frame presents. Token stays a seat's session token.
-	Unlock      *unlockOffer    `json:"unlock,omitempty"`
-	UnlockToken string          `json:"unlock_token,omitempty"`
-	Options     json.RawMessage `json:"options,omitempty"`
-	Credential  json.RawMessage `json:"credential,omitempty"`
+	Unlock      *unlockOffer `json:"unlock,omitempty"`
+	UnlockToken string       `json:"unlock_token,omitempty"`
+	// ClientKind says what unlocked: the Android app, another app or a browser. It rides the
+	// unlock frame and only the log reads it.
+	ClientKind string          `json:"client_kind,omitempty"`
+	Options    json.RawMessage `json:"options,omitempty"`
+	Credential json.RawMessage `json:"credential,omitempty"`
 	// Device key ceremonies. The binary fields are base64url, no padding, and
 	// Attestation is an array of DER certificates, leaf first.
 	Challenge string `json:"challenge,omitempty"`
@@ -433,6 +436,8 @@ type frame struct {
 	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
+	// HostRoute answers a host_resolve with where the target goes.
+	HostRoute *hostRoute `json:"host_route,omitempty"`
 	// Tailnet is this device's tailnet, up, down or unknown, on a loopback welcome.
 	Tailnet string `json:"tailnet,omitempty"`
 
