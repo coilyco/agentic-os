@@ -321,7 +321,10 @@ func buildBundlePlan(ctx context.Context, deps commandDeps, cmd *cli.Command) (b
 		if len(role.nativeSeats()) == 0 {
 			continue
 		}
-		seat := defaultSeat(ctx, deps, cmd.String("aos-bin"), role)
+		seat, err := defaultSeat(ctx, deps, cmd.String("aos-bin"), role)
+		if err != nil {
+			return bundlePlan{}, err
+		}
 		spec := bundleSpec{
 			Role:             role.Slug,
 			DisplayName:      role.DisplayName,
