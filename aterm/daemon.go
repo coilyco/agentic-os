@@ -71,8 +71,10 @@ type daemon struct {
 	// daemon_timers_mesh.go.
 	replicas  replicaStore
 	timerSync chan struct{}
-	// settleUntil is a unix nano before which a long-late timer is held back.
+	// settleUntil is a unix nano before which a long-late timer is held back. meshOn is
+	// set once configureMesh has written the mesh's trust and name, which timers read.
 	settleUntil atomic.Int64
+	meshOn      atomic.Bool
 	dismissals  dismissalStore
 	notes       noteStore
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.

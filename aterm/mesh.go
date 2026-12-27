@@ -327,6 +327,7 @@ func (d *daemon) configureMesh(options daemonOptions) {
 		return self.FQDN, err
 	}
 	d.mesh.trust = d.users.MeshTrust(node.get, options.MeshPeers)
+	d.meshOn.Store(true)
 }
 
 // keepMesh dials every trusted peer daemon that holds no link from here, until done.

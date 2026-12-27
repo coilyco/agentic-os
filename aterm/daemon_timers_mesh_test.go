@@ -14,6 +14,7 @@ func durable(t *testing.T, h *meshHost) {
 		t.Fatal(err)
 	}
 	h.d.mesh.trust = func(tailnetPeerNode) error { return nil }
+	h.d.meshOn.Store(true)
 }
 
 // inboxHolding counts the seat's inbox entries that carry id.
@@ -213,7 +214,7 @@ func TestReplicasAndClaimsSurviveARestartAndTheFirstClaimStands(t *testing.T) {
 func TestAHostWithNoSeatOfTheRoleTellsKaiAndDropsTheTimer(t *testing.T) {
 	d := newDaemon(t.Logf)
 	d.mesh.self = func() (string, error) { return "pod.example.ts.net", nil }
-	d.mesh.trust = func(tailnetPeerNode) error { return nil }
+	d.meshOn.Store(true)
 	if _, _, err := d.host.set(hostDurable); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +239,7 @@ func TestALongLateTimerWaitsForTheLinksAfterAWake(t *testing.T) {
 	if d.timersUnsettled(now) {
 		t.Fatal("a daemon with no mesh held a timer back")
 	}
-	d.mesh.trust = func(tailnetPeerNode) error { return nil }
+	d.meshOn.Store(true)
 	d.holdLateTimers(now.Add(timerSettle))
 	if !d.timersUnsettled(now) || d.timersUnsettled(now.Add(timerSettle+time.Second)) {
 		t.Fatal("the hold did not last exactly the settle time")

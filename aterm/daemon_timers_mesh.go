@@ -392,7 +392,7 @@ func (d *daemon) meshTimerClaimIn(link *meshLink, message frame) frame {
 // timersUnsettled is whether a long-late timer should wait, because this daemon has just
 // started or woken and a peer may be about to say it took the timer over.
 func (d *daemon) timersUnsettled(now time.Time) bool {
-	return d.mesh.trust != nil && now.UnixNano() < d.settleUntil.Load()
+	return d.meshOn.Load() && now.UnixNano() < d.settleUntil.Load()
 }
 
 func (d *daemon) holdLateTimers(until time.Time) { d.settleUntil.Store(until.UnixNano()) }
@@ -420,7 +420,7 @@ func (d *daemon) takeoverElected(owner string) bool {
 // takeOverTimers sends the timers of a host that has gone, and retries the ones whose
 // message did not reach a seat.
 func (d *daemon) takeOverTimers(now time.Time) {
-	if d.mesh.trust == nil {
+	if !d.meshOn.Load() {
 		return
 	}
 	d.replicas.sweep(now)
