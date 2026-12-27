@@ -1,4 +1,4 @@
-// Journey: a locked direct connection (COI-4762). The account's button leads, the code
+// Journey: a locked direct connection. The account's button leads, the code
 // is a closed fallback, and no line names an aterm command. 320px is layout, not here.
 import { mount, unmount } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";

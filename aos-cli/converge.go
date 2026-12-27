@@ -46,9 +46,6 @@ type environmentConvergeOptions struct {
 	Now        func() time.Time
 	// Environment judges the ${VAR} headers of the Claude registry, nil keeps them all.
 	Environment environmentLookup
-	// ExportCredentials fills Environment before an apply. Check never calls it,
-	// since check makes no network access.
-	ExportCredentials func(context.Context)
 }
 
 type environmentConvergeResult struct {
@@ -76,9 +73,6 @@ func runEnvironmentConverge(ctx context.Context, cmd *cli.Command) error {
 		Home:        cmd.String("home"),
 		Check:       cmd.Bool("check"),
 		Environment: os.LookupEnv,
-		ExportCredentials: func(ctx context.Context) {
-			applyNativeLaunchCredentials(ctx, os.Stderr, "")
-		},
 	})
 	if err != nil {
 		return err
@@ -113,7 +107,7 @@ func convergeEnvironment(
 	ctx context.Context,
 	opts environmentConvergeOptions,
 ) (environmentConvergeResult, error) {
-	home, err := resolveConvergeHome(opts.Home)
+	home, homeNote, err := resolveConvergeHome(opts.Home)
 	if err != nil {
 		return environmentConvergeResult{}, err
 	}
@@ -139,6 +133,9 @@ func convergeEnvironment(
 		return environmentConvergeResult{}, fmt.Errorf("parse AOS convergence config: %w", err)
 	}
 	result := environmentConvergeResult{Configured: true}
+	if homeNote != "" {
+		result.Warnings = append(result.Warnings, homeNote)
+	}
 	configDir := filepath.Dir(configPath)
 
 	if config.Catalogues != nil {
@@ -170,10 +167,6 @@ func convergeEnvironment(
 		projectNative := true
 		if config.MCP.ProjectNative != nil {
 			projectNative = *config.MCP.ProjectNative
-		}
-		if projectNative && !opts.Check && opts.ExportCredentials != nil {
-			// Before the projection, which leaves off a header whose variable is unset.
-			opts.ExportCredentials(ctx)
 		}
 		mcpResult, err := projectNativeMCP(nativeMCPOptions{
 			Inventory:     inventory,
@@ -286,20 +279,25 @@ func convergeCatalogues(
 	}, nil
 }
 
-func resolveConvergeHome(raw string) (string, error) {
-	home := strings.TrimSpace(raw)
+// resolveConvergeHome is the home converge writes into, and a note when that is not
+// the caller's. A session's shadow HOME is purged, so unnamed means the account's.
+func resolveConvergeHome(raw string) (string, string, error) {
+	home, note := strings.TrimSpace(raw), ""
 	if home == "" {
-		var err error
-		home, err = os.UserHomeDir()
+		current, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("resolve home: %w", err)
+			return "", "", fmt.Errorf("resolve home: %w", err)
+		}
+		home, _ = nativeRuntimeRoots(current, os.Getenv)
+		if home != current {
+			note = fmt.Sprintf("converging the account home %s, not this session's %s (--home names another)", home, current)
 		}
 	}
 	absolute, err := filepath.Abs(home)
 	if err != nil {
-		return "", fmt.Errorf("resolve home: %w", err)
+		return "", "", fmt.Errorf("resolve home: %w", err)
 	}
-	return filepath.Clean(absolute), nil
+	return filepath.Clean(absolute), note, nil
 }
 
 func resolveRequiredConfigPath(raw, home, base, label string) (string, error) {

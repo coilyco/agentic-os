@@ -1,4 +1,4 @@
-// COI-3760: a durable host's page opens live and answers through window.treehouse.
+// a durable host's page opens live and answers through window.treehouse.
 // What runs inside the sandboxed frame (the bridge, what the page sends and the policy
 // blocking a request) needs a real engine, so only the frame's attributes and policy, and
 // what the reader says around it, are checked here.
@@ -19,7 +19,7 @@ const frame = () => document.querySelector<HTMLIFrameElement>('iframe[title="Lau
 async function openHosted() {
   bed = await startBed({ artifacts: true, pageStore: true });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   bed.mock.addArtifact(SEATS.beetle.id, hosted());
   fireEvent.click(await until(() => screen.queryByRole("button", { name: /^Launch date, from / }), "the Launch date row"));
   return until(reader, "the reader");
@@ -28,7 +28,7 @@ async function openHosted() {
 it("a hosted page opens live, with the bridge, in a script-only sandbox, and no claude.ai link", async () => {
   const open = await openHosted();
   const shown = (await until(frame, "the page's frame"))!;
-  expect(shown.getAttribute("sandbox"), "scripts only, never the app's own origin").toBe("allow-scripts");
+  expect(shown.getAttribute("sandbox"), "scripts and forms, never the app's own origin").toBe("allow-scripts allow-forms");
   expect(shown.getAttribute("referrerpolicy")).toBe("no-referrer");
   const doc = shown.getAttribute("srcdoc") ?? "";
   expect(doc.indexOf("Content-Security-Policy"), "the policy is pinned first").toBeLessThan(doc.indexOf("window.treehouse"));
@@ -39,7 +39,7 @@ it("a hosted page opens live, with the bridge, in a script-only sandbox, and no 
 
 it("an offline machine says so in the reader", async () => {
   const open = await openHosted();
-  // It stays down, so the redial outlasts the quiet window (COI-4029).
+  // It stays down, so the redial outlasts the quiet window.
   bed.mock.dials("refuse");
   bed.mock.dropClients();
   await until(() => open.textContent?.includes("The machine that keeps this page is offline"), "the offline note", 20_000);
@@ -53,13 +53,13 @@ it("an unlock that lapses says answers are not saved, and the reader offers Unlo
   expect(bed.mock.storeOf(ID)).toEqual({});
 });
 
-// COI-4786: a page with no form of its own still takes free text.
+// a page with no form of its own still takes free text.
 const BARE = "<!doctype html><p>Nothing to fill in.</p>";
 
 async function openBare() {
   bed = await startBed({ artifacts: true, pageStore: true });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   bed.mock.addArtifact(SEATS.beetle.id, hosted({ html: BARE }));
   fireEvent.click(await until(() => screen.queryByRole("button", { name: /^Launch date, from / }), "the Launch date row"));
   return until(reader, "the reader");

@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from agentic_os.config import is_enabled
+from agentic_os.config import is_enabled, skip_notice
 from agentic_os.generators.generate_git_workflow import (
     check_drift,
     resolve_body,
@@ -35,8 +35,7 @@ def fail(msgs: list[str]) -> NoReturn:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
 
     agents = Path.cwd() / "AGENTS.md"
     if not agents.exists() or agents.is_symlink():

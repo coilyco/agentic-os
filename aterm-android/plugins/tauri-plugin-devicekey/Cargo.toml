@@ -34,3 +34,7 @@ tauri-plugin = { version = "=2.7.1", features = ["build"] }
 
 [dev-dependencies]
 serde_json = "1"
+# The Mac's pure halves are tested on any Unix, against the same crates.
+base64 = "0.22"
+p256 = { version = "0.14", features = ["ecdsa", "getrandom"] }
+sha2 = "0.10"

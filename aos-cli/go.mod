@@ -1,4 +1,4 @@
-module github.com/coilyco/agentic-os/aos
+module github.com/coilyco/agentic-os/aos-cli
 
 go 1.26.5
 

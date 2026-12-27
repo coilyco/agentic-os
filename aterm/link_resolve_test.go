@@ -38,6 +38,8 @@ func fakeIssues(t *testing.T, calls *atomic.Int32, authorized string) *httptest.
 			return say(false, string(issue))
 		case "ABC-403":
 			return say(true, `{"error":"forbidden","message":"You do not have access","status":403}`)
+		case "ABC-429":
+			return say(true, `{"error":"rate_limited","message":"Rate limited. Retry after 600 seconds","retryAfter":600}`)
 		case "ABC-500":
 			return say(true, `{"error":"internal","status":500}`)
 		}
@@ -87,7 +89,8 @@ func testLinks(t *testing.T, path string) *linkResolver {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(links.close)
+	// A call still out would log through a test that has ended.
+	t.Cleanup(func() { settleLinks(t, links); links.close() })
 	return links
 }
 
@@ -127,8 +130,8 @@ func TestLinkResolveAnswersEveryState(t *testing.T) {
 		t.Errorf("a bare ref and its URL are one call, so 5 calls, not %d", calls.Load())
 	}
 	links.resolve([]string{"ABC-1", "ABC-404", "ABC-403", "ABC-500"})
-	if calls.Load() != 6 {
-		t.Errorf("answers are cached and unavailable is not, so 6 calls, not %d", calls.Load())
+	if calls.Load() != 5 {
+		t.Errorf("answers are cached and a failure backs off, so 5 calls, not %d", calls.Load())
 	}
 }
 
@@ -158,11 +161,12 @@ func TestLinkResolveGivesUpOnASilentConnector(t *testing.T) {
 		}
 	}))
 	t.Cleanup(silent.Close)
-	t.Cleanup(func() { close(release) })
 	links, err := loadLinks(linksConfig(t, silent.URL, nil), t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Released first, so the call still out ends before the test does.
+	t.Cleanup(func() { close(release); settleLinks(t, links); links.close() })
 	started := time.Now()
 	got := links.resolve([]string{"ABC-1"})[0]
 	if got.State != linkUnavailable || got.Key != "ABC-1" || got.URL == "" || time.Since(started) > 5*time.Second {

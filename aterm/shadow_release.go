@@ -17,7 +17,7 @@ import (
 const shadowReleaseCeiling = 10 * time.Minute
 
 // shadowReleaser has aos collect an ended session's native shadow, one call at a time.
-// aos keeps dirty or unpushed worktrees, so close never costs work (COI-3427).
+// aos keeps dirty or unpushed worktrees, so close never costs work.
 func shadowReleaser(logf func(string, ...any)) func(pid int) {
 	var one sync.Mutex
 	return func(pid int) {

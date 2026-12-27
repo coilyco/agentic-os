@@ -77,9 +77,9 @@ The validator and the dead-link checker catch structural drift. Voice and useful
 one explicitly in your repo's `.pre-commit-config.yaml`.
 
 **check-skills** checks frontmatter, prefix or exact match, status where
-enforced, the H1 pattern, required sections, forbidden body strings, stale
-skill-name backtick references, and size caps. Symlinks under
-`.agents/skills/` are skipped, since their target is validated where it lives.
+enforced, the H1 pattern, required sections, forbidden body strings, size caps,
+and stale skill-name backtick refs (a name leading a list item outside a fence
+must resolve, `retired_skill_names` lists absences). `check-skills-changed` is opt-in.
 
 **check-composed-skills** validates `.agents/composed/` against the ordinary
 taxonomy, requires `COMPOSED.md`, and rejects discoverable entrypoints,
@@ -91,8 +91,8 @@ repo root is a hard violation rather than a skip, while an internal `../` link
 is existence-checked like any other. External URLs, anchors, and placeholders
 are skipped, and directory skipping mirrors `documentation-layout`.
 
-**source-doc-refs** validates documentation paths in tracked source comments,
-including both skill entrypoint forms, root pointers, and bare basenames.
+**source-doc-refs** validates documentation paths in source comments (skill entrypoints, root pointers, bare basenames).
+It fails a `path:line` citing a tracked file with no commit on the line, in comments or markdown outside fences.
 
 **catalog-trifecta** enforces the entrypoint set of `README.md`, `AGENTS.md`,
 and `docs/FEATURES.md`, each carrying `## See also` and linking the others.

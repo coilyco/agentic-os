@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v3"
 )
@@ -131,7 +132,7 @@ func resolvePaneRemote(deps commandDeps, terminalBin string) (paneRemote, error)
 				"kitty.conf needs `allow_remote_control socket-only` and `listen_on unix:/tmp/kitty`, "+
 				"and the window has to be reopened after that", listenEnv))
 	}
-	kitty, err := requireBinary(deps.lookPath, terminalBin)
+	kitty, err := requireTerminal(deps.lookPath, terminalBin)
 	if err != nil {
 		return paneRemote{}, fmt.Errorf("terminal binary: %w", err)
 	}
@@ -151,9 +152,33 @@ func (remote paneRemote) ask(
 	return raw, nil
 }
 
+// lsAttempts bounds the retry of `ls`, which only reads. A launch or close is never
+// retried, since a second one would act twice.
+const lsAttempts = 4
+
+// lsRetryDelay is a var so a test does not wait it out.
+var lsRetryDelay = 250 * time.Millisecond
+
 func (remote paneRemote) windows(ctx context.Context, deps commandDeps) ([]kittyOSWindow, error) {
-	raw, err := remote.ask(ctx, deps, "ls")
+	var raw []byte
+	var err error
+	attempts := 0
+	for attempts < lsAttempts {
+		attempts++
+		if raw, err = remote.ask(ctx, deps, "ls"); err == nil || !strings.Contains(err.Error(), "timeout") {
+			break
+		}
+		time.Sleep(time.Duration(attempts) * lsRetryDelay)
+	}
 	if err != nil {
+		if strings.Contains(err.Error(), "timeout") {
+			// A read timeout comes after a successful connect, so remote control is on.
+			// Another client of the socket holding it is the measured cause (COI-47).
+			return nil, withExit(exitFailure, fmt.Errorf(
+				"%w. The socket %s accepted the connection and then did not answer in %d attempts, "+
+					"so remote control is on and another client is saturating it. Stop the other "+
+					"kitty client, a terminal-browser for one, and run this again", err, remote.Socket, attempts))
+		}
 		return nil, withExit(exitFailure, fmt.Errorf(
 			"%w. The window was reachable at %s but refused remote control, which "+
 				"`allow_remote_control` in kitty.conf governs", err, remote.Socket))

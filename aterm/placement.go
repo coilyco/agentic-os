@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// A seat started with no host goes to a host the client picks by weight (COI-4101).
+// A seat started with no host goes to a host the client picks by weight.
 // The rule: .agents/skills/tooling-aterm-client/references/placement.md.
 const (
 	placementFeature   = "placement"

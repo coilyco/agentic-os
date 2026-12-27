@@ -14,7 +14,7 @@ import (
 var version = "dev"
 
 const (
-	defaultImage    = "forgejo.coilysiren.me/coilyco/agentic-os:release"
+	defaultImage    = "ghcr.io/coilyco/agentic-os:release"
 	defaultDelivery = "native-skills"
 )
 
@@ -337,6 +337,7 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					&cli.StringFlag{Name: "trust-paths"},
 					&cli.BoolFlag{Name: "trust-external"},
 					&cli.StringFlag{Name: "build-guard"},
+					&cli.BoolFlag{Name: "fleet-pass"},
 				},
 				Action: runNativeShadow,
 			},
@@ -367,6 +368,10 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					},
 					&cli.StringSliceFlag{
 						Name:   "tailnet-forward",
+						Hidden: true,
+					},
+					&cli.BoolFlag{
+						Name:   "no-push-auth",
 						Hidden: true,
 					},
 				},
@@ -572,6 +577,7 @@ func runContainerAcompose(ctx context.Context, cmd *cli.Command) error {
 		NoSubstrate:     cmd.Bool("no-substrate"),
 		MCPInventory:    cmd.String("mcp-inventory"),
 		TailnetForwards: forwards,
+		NoPushAuth:      cmd.Bool("no-push-auth"),
 	}, osCommandRunner{})
 	if err != nil {
 		return err

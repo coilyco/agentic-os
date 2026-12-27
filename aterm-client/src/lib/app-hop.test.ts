@@ -12,10 +12,13 @@ const script = vi.hoisted(() => ({
   opened: [] as string[],
   returned: null as null | ((url: string) => void),
   closed: null as null | (() => void),
+  shown: null as null | ((shown: { app: string; onscreen: boolean }) => void),
+  revealed: 0,
   cold: null as string | null,
   stopped: 0,
   signedOut: 0,
   kept: false,
+  keyed: false,
 }));
 const stored = new Map<string, string>();
 const session = new Map<string, string>();
@@ -42,6 +45,11 @@ vi.mock("./system-browser", () => ({
             script.closed = listener;
             return () => {};
           },
+          onShown: (listener: (shown: { app: string; onscreen: boolean }) => void) => {
+            script.shown = listener;
+            return () => {};
+          },
+          reveal: async () => void script.revealed++,
         }
       : null,
 }));
@@ -49,6 +57,7 @@ vi.mock("./accounts", async (original) => {
   const real = await original<typeof import("./accounts")>();
   class FakeAccounts {
     session: { accountId: string; name: string; accessToken: string; accessExpiresAt: number } | null = null;
+    readOnly = false;
     async handoff(code: string, verifier: string) {
       script.exchanged.push({ code, verifier });
       if (script.handoffFails) throw new real.AccountsError("code_invalid", "that sign-in code is not valid", 400);
@@ -57,6 +66,7 @@ vi.mock("./accounts", async (original) => {
     }
     async restore() {
       if (!script.kept) return null;
+      this.readOnly = !script.keyed;
       this.session = { accountId: "acct_1", name: "kai", accessToken: "access-0", accessExpiresAt: Date.now() + 600_000 };
       return this.session;
     }
@@ -95,6 +105,7 @@ const replaceState = vi.fn();
 async function boot(search = "") {
   vi.stubGlobal("location", { search, hostname: "coilyco.dev", protocol: "https:", host: "coilyco.dev", origin: "https://coilyco.dev", pathname: "/aterm/", href: `https://coilyco.dev/aterm/${search}`, assign });
   vi.stubGlobal("history", { replaceState });
+  vi.stubEnv("BASE_URL", "/aterm/");
   vi.stubGlobal("document", { visibilityState: "visible", title: "", addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) });
   vi.stubGlobal("sessionStorage", { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => void session.set(key, value), removeItem: (key: string) => void session.delete(key) });
@@ -111,10 +122,11 @@ beforeEach(() => {
   session.clear();
   assign.mockClear();
   replaceState.mockClear();
-  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, cold: null, stopped: 0, signedOut: 0, kept: false });
+  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, shown: null, revealed: 0, cold: null, stopped: 0, signedOut: 0, kept: false, keyed: false });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -214,6 +226,21 @@ describe("the app", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(script.exchanged).toEqual([]);
     expect(app.accounts.status).toBe("signed-out");
+  });
+
+  it("names the browser when its sign-in window opens on another desktop, brings it forward on ask, and clears it with the sign-in (COI-5731)", async () => {
+    script.inApp = true;
+    const { app, signInThroughBrowser, revealSignIn, cancelSignIn } = await boot();
+    await signInThroughBrowser();
+    script.shown!({ app: "Firefox", onscreen: true });
+    expect(app.accounts.openedIn).toBeNull();
+    script.shown!({ app: "Firefox", onscreen: false });
+    expect(app.accounts.openedIn).toMatchObject({ app: "Firefox" });
+    await revealSignIn();
+    expect(script.revealed).toBe(1);
+    expect(app.accounts.error).toBe("");
+    cancelSignIn();
+    expect(app.accounts.openedIn).toBeNull();
   });
 
   it("keeps the verifier in local storage while the browser is open, and drops it once the code is traded", async () => {
@@ -322,6 +349,13 @@ describe("the app with a stored sign-in (COI-4667)", () => {
     Object.assign(script, { inApp: true, kept: true });
     const { app } = await boot();
     expect(app.accounts).toMatchObject({ status: "signed-in", name: "kai", restored: true, error: "" });
+    expect(script.opened).toEqual([]);
+  });
+
+  it("is signed in able to type when the stored sign-in kept its key", async () => {
+    Object.assign(script, { inApp: true, kept: true, keyed: true });
+    const { app } = await boot();
+    expect(app.accounts).toMatchObject({ status: "signed-in", name: "kai", restored: false, error: "" });
     expect(script.opened).toEqual([]);
   });
 

@@ -297,7 +297,10 @@
  },
  "boundaries": {
   "modify-live-backend": {
-   "owner": "sysadmin-senior"
+   "owner": "sysadmin-senior",
+   "co_owners": [
+    "sysadmin-access"
+   ]
   }
  }
 }

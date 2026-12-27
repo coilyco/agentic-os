@@ -8,7 +8,7 @@
 
 {#if shown}
   <section class="install" aria-labelledby="install-title">
-    <h2 id="install-title">Install Treehouse as an app</h2>
+    <h2 id="install-title" class="th-heading th-heading--sm">Install Treehouse as an app</h2>
     {#if state.kind === "ready"}
       <p>It opens in its own window with its own icon, so it has an alt-tab entry and a Dock or app-list icon. Installing grants nothing new. A host still has to answer before any seat shows.</p>
       <button class="button primary" type="button" onclick={install}>Install Treehouse</button>
@@ -29,10 +29,10 @@
 {/if}
 
 <style>
-  .install { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-  h2 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; }
+  .install { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   p { margin: 0; color: var(--text-soft); font-size: 15px; }
   ul { margin: 0; padding-left: 18px; color: var(--text-soft); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
   .outcome { min-height: 0; color: var(--muted); font-size: 14px; }
   .outcome:empty { display: none; }
+  .install { animation: rise-in 220ms var(--ease-arrive); }
 </style>

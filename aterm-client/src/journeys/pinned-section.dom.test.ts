@@ -1,4 +1,4 @@
-// COI-3908: the Seats view gives pinned seats their own section above Needs you. A pinned
+// the Seats view gives pinned seats their own section above Needs you. A pinned
 // seat shows there once, whatever its state, and its card still says what it wants.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
@@ -39,7 +39,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   bed = await startBed({ device, sessions: ROSTER });
   localStorage.setItem("aterm.pins.v1", JSON.stringify({ pinned: ["eng-platform-pbsy0001", "eng-platform-pask0001"], unpinned: [] }));
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const overview = await screen.findByRole("region", { name: "Seats" });
   const headings = () => within(overview).queryAllByRole("heading", { level: 2 }).map((each) => each.textContent ?? "");
   await until(() => /^Pinned/.test(headings()[0] ?? ""), "Pinned to lead");
@@ -50,7 +50,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   const pinned = [...overview.querySelectorAll<HTMLElement>('section[data-group="pinned"] li')];
   expect(pinned).toHaveLength(2);
   const waiting = pinned.find((each) => each.textContent?.includes("Pinask-Ox"))!;
-  expect(waiting.textContent, "a pinned seat that asks still says Answer").toContain("Answer");
+  expect(waiting.querySelector("button")!.getAttribute("aria-label"), "a pinned seat that asks still says Answer").toContain("Answer");
   expect(waiting.getAttribute("data-group")).toBe("needs");
   expect(pinned.find((each) => each.textContent?.includes("Pinbusy-Ox"))?.getAttribute("data-group")).toBe("working");
   for (const name of ["Pinask-Ox", "Pinbusy-Ox"]) {

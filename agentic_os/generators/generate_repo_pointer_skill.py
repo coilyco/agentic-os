@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from agentic_os.config import get_str_option
@@ -97,10 +98,79 @@ def repo_skill_name(name: str, org: str = DEFAULT_ORG) -> str:
     return f"{SKILL_PREFIX}{owner_slug}-{repo_slug}-{digest}"
 
 
+@dataclass(frozen=True)
+class Banner:
+    """A repo that ships banner art, and the doc it keeps the settled numbers in."""
+
+    doc: str | None = None
+
+
+class _AnyBanner:
+    """check_drift sentinel: take the banner note as committed, whatever it is."""
+
+
+ANY_BANNER = _AnyBanner()
+
+_BANNER_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".svg", ".gif"}
+_BANNER_HEADING = "\n## Banner\n"
+_BANNER_DOC_RE = re.compile(r"\[`(?P<doc>[^`]+)`\]\(\.\./\.\./\.\./(?P=doc)\)")
+
+
+def detect_banner(repo_root: Path) -> Banner | None:
+    """The banner this checkout ships, read from its own tree and never a network.
+
+    Two shapes exist: a file under `assets/banner/`, or `assets/banner*.<image>`.
+    The doc is the first `docs/*banner*.md`. The ceiling is not read here, because
+    it belongs to the product repo's own doc.
+    """
+    assets = repo_root / "assets"
+    if not assets.is_dir():
+        return None
+
+    def is_image(path: Path) -> bool:
+        return path.is_file() and path.suffix.lower() in _BANNER_EXTS
+
+    folder = assets / "banner"
+    shipped = (folder.is_dir() and any(is_image(p) for p in folder.iterdir())) or any(
+        is_image(p) and p.stem.lower().startswith("banner") for p in assets.iterdir()
+    )
+    if not shipped:
+        return None
+    docs = sorted(
+        p for p in (repo_root / "docs").glob("*.md") if "banner" in p.name.lower()
+    ) if (repo_root / "docs").is_dir() else []
+    return Banner(doc=docs[0].relative_to(repo_root).as_posix() if docs else None)
+
+
+def render_banner_note(banner: Banner) -> str:
+    """The note a banner-carrying pointer adds. It states no ceiling: that is per product."""
+    note = (
+        f"{_BANNER_HEADING}\n"
+        "This repo ships a banner whose tagline is the opening of this skill's "
+        "description. Changing that opening means reminting the art, so look at the "
+        "banner before editing the GitHub description. The rest of the description is "
+        "free prose. Shortening the tagline is not the only fix, because the heading "
+        "size can change instead.\n"
+    )
+    if banner.doc:
+        note += f"\nThe settled numbers live in [`{banner.doc}`](../../../{banner.doc}).\n"
+    return note
+
+
+def parse_banner(text: str) -> Banner | None:
+    """The banner a committed pointer carries, or None when it has no note."""
+    head, found, tail = text.partition(_BANNER_HEADING)
+    if not found:
+        return None
+    doc = _BANNER_DOC_RE.search(tail)
+    return Banner(doc=doc.group("doc") if doc else None)
+
+
 def render_skill(
     name: str,
     description: str,
     org: str = DEFAULT_ORG,
+    banner: Banner | None = None,
 ) -> str:
     """Render the full SKILL.md text for `repo-<name>` from a final description.
 
@@ -119,6 +189,8 @@ def render_skill(
     Ordinary names render as `repo-<name>`. A repository name outside the
     skill grammar receives an owner-qualified, content-addressed fallback so
     repeated special names such as `.github` remain valid and globally unique.
+
+    A repo that ships banner art passes `banner`, which appends one note saying so.
     """
     skill_name = repo_skill_name(name, org)
     frontmatter_fields = {"name": skill_name, "description": description}
@@ -139,6 +211,8 @@ def render_skill(
         "\n"
         f"Read those before answering large questions about {name}.\n"
     )
+    if banner is not None:
+        body += render_banner_note(banner)
     return f"---\n{frontmatter}---\n\n{body}"
 
 
@@ -168,7 +242,18 @@ def parse_frontmatter(text: str) -> dict:
     return data
 
 
-def check_drift(skill_dir_name: str, text: str, org: str = DEFAULT_ORG) -> list[str]:
+def pointer_target(text: str) -> tuple[str, str] | None:
+    """The `(org, name)` a pointer body names, or None when it has no pointer."""
+    pointer = _POINTER_RE.search(text)
+    return (pointer.group("org"), pointer.group("name")) if pointer else None
+
+
+def check_drift(
+    skill_dir_name: str,
+    text: str,
+    org: str = DEFAULT_ORG,
+    banner: Banner | None | _AnyBanner = ANY_BANNER,
+) -> list[str]:
     """Return human-readable defects for a committed repo-pointer SKILL.md.
 
     Enforces the auto-generation guarantee offline (no network): the body and
@@ -177,6 +262,11 @@ def check_drift(skill_dir_name: str, text: str, org: str = DEFAULT_ORG) -> list[
     emoji, no em/en dash) and carry a `Triggers -` line. The byte-diff catches
     hand-edits to the pointer body; the hygiene checks catch a description that
     skipped `build_description`.
+
+    The banner note is the one body part this checkout's tree decides. A caller
+    that knows the pointer names its own checkout passes what `detect_banner`
+    found, so a missing or stale note fails. A projected copy of another repo's
+    pointer cannot know, so it leaves the default and takes the note as committed.
     """
     if not skill_dir_name.startswith(SKILL_PREFIX):
         return [f"{skill_dir_name}: not a repo-pointer skill (no {SKILL_PREFIX!r} prefix)"]
@@ -226,8 +316,14 @@ def check_drift(skill_dir_name: str, text: str, org: str = DEFAULT_ORG) -> list[
             f"match configured owner {org!r}"
         )
 
-    expected = render_skill(repo_name, description, org)
-    if text != expected:
+    expected_banner = parse_banner(text) if isinstance(banner, _AnyBanner) else banner
+    expected = render_skill(repo_name, description, org, expected_banner)
+    if text != expected and parse_banner(text) != expected_banner:
+        problems.append(
+            f"{skill_dir_name}/SKILL.md: banner note does not match this repo's "
+            f"assets. Regenerate."
+        )
+    elif text != expected:
         problems.append(
             f"{skill_dir_name}/SKILL.md: body or frontmatter drifted from generator "
             f"output. These skills are auto-generated; do not hand-edit. Regenerate."
@@ -290,6 +386,12 @@ def main(argv: list[str] | None = None) -> int:
         help="A GitHub topic. Repeatable. Used with --description.",
     )
     parser.add_argument(
+        "--no-banner",
+        action="store_true",
+        help="Skip the banner scan of --repo-root, for a pointer written into "
+        "a checkout other than the repo it names.",
+    )
+    parser.add_argument(
         "--print",
         action="store_true",
         help="Print to stdout instead of writing the SKILL.md file.",
@@ -309,7 +411,8 @@ def main(argv: list[str] | None = None) -> int:
         "repo-pointer-skills", "org", DEFAULT_ORG, repo_root=Path(ns.repo_root)
     )
     final_description = build_description(description, ns.name, topics)
-    content = render_skill(ns.name, final_description, org)
+    banner = None if ns.no_banner else detect_banner(Path(ns.repo_root).resolve())
+    content = render_skill(ns.name, final_description, org, banner)
 
     if ns.print:
         sys.stdout.write(content)

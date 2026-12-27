@@ -107,7 +107,7 @@ func squashFromUnpushed(t *testing.T, repository, branch string) {
 }
 
 // A never-pushed branch whose content main already holds loses nothing when
-// reaped, so the sweep releases it rather than holding it forever. #8277
+// reaped, so the sweep releases it rather than holding it forever.
 func TestANeverPushedBranchMainHoldsIsReleased(t *testing.T) {
 	root := t.TempDir()
 	repository, _ := createNativeTestRepository(t, root, "owner", "one")
@@ -118,14 +118,14 @@ func TestANeverPushedBranchMainHoldsIsReleased(t *testing.T) {
 	if nativeBranchWasPushedAndPruned(repository, "aos/claude/hh22") {
 		t.Fatal("the fixture pushed the branch, so it is not the never-pushed shape")
 	}
-	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/hh22"})
+	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/hh22"}, true)
 	if !reading.Releasable || reading.Held != "" {
 		t.Fatalf("reading = %+v, want releasable", reading)
 	}
 }
 
 // Main rewrote a line the branch touched. Landed-only holds it, and says why,
-// so the person deciding can see main has everything else. #8277
+// so the person deciding can see main has everything else.
 func TestANeverPushedBranchMainRewroteIsHeldAndNamed(t *testing.T) {
 	root := t.TempDir()
 	repository, _ := createNativeTestRepository(t, root, "owner", "one")
@@ -138,7 +138,7 @@ func TestANeverPushedBranchMainRewroteIsHeldAndNamed(t *testing.T) {
 	testGit(t, repository, "push", "origin", "main")
 	testGit(t, repository, "fetch", "origin")
 
-	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/jj33"})
+	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/jj33"}, true)
 	if reading.Releasable || !strings.Contains(reading.Held, "hunks it rewrote") {
 		t.Fatalf("reading = %+v, want held and named superseded", reading)
 	}
@@ -151,7 +151,7 @@ func TestANeverPushedBranchWithItsOwnContentStaysHeld(t *testing.T) {
 	commitFile(t, repository, "kept.txt", "kept")
 	testGit(t, repository, "switch", "main")
 
-	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/kk44"})
+	reading := inspectNativeArtifact(nativeArtifact{Repository: repository, Branch: "aos/claude/kk44"}, true)
 	if reading.Releasable || strings.Contains(reading.Held, "hunks it rewrote") {
 		t.Fatalf("reading = %+v, want held as branch-only work", reading)
 	}

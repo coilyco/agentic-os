@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Where a "!" draft runs (COI-3802). It floats above the field, so showing it never
+  // Where a "!" draft runs. It floats above the field, so showing it never
   // resizes the seat's terminal and its PTY. The parent sets position: relative.
   let { text, id }: { text: string; id: string } = $props();
 </script>

@@ -72,7 +72,7 @@ func fitCells(old [][]rune, rows, cols int) [][]rune {
 func (s *screen) write(data []byte) { s.parser.Parse(s.maskStrings(data)) }
 
 // maskStrings hides non-ASCII bytes in control strings, on a copy, since the parser
-// ends one at 0x9C, which "✳" holds. See references/screen-model.md (COI-4430).
+// ends one at 0x9C, which "✳" holds. See references/screen-model.md.
 func (s *screen) maskStrings(data []byte) []byte {
 	out, copied := data, false
 	for index, b := range data {

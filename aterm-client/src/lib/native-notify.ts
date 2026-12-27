@@ -1,5 +1,5 @@
 // The Mac and Android apps show a coordinator's notify through Tauri's notification
-// plugin (COI-3578). A browser has no such bridge, so it keeps the Notification API.
+// plugin. A browser has no such bridge, so it keeps the Notification API.
 import { pageId } from "./page-link";
 import type { Notify } from "./protocol";
 

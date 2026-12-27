@@ -1,4 +1,4 @@
-// COI-4462: Claude Code 2.1.341's three-question dialog on the card. Each question is
+// Claude Code 2.1.341's three-question dialog on the card. Each question is
 // asked once, and one tap or one Cancel ends it. The scene draws the real captures.
 import { afterEach, expect, it } from "vitest";
 import { ClaudeAsk341, TRIO } from "../testing/scenes.ts";
@@ -83,7 +83,7 @@ it("ends the card with one Cancel", async () => {
   expect(seen).toEqual(["colour"]);
 }, 20_000);
 
-// COI-4794: a filled typed row reads as a new menu, so only the wait keeps the card away.
+// a filled typed row reads as a new menu, so only the wait keeps the card away.
 /** Opens the rivers question, with every later key landing through `link`. */
 async function toTypedRow(link: (land: () => void, data: string) => void) {
   const { dialog } = await open();

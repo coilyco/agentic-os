@@ -33,7 +33,7 @@ func closeHeld(s *ptySession) error {
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)
-			way = fmt.Sprintf(". The operator or the director can discard them with `treehouse drop %s`", s.name)
+			way = fmt.Sprintf(". The operator or the director can read them with `treehouse queue %[1]s`, move them with `treehouse redirect %[1]s <seat>`, or discard them with `treehouse drop %[1]s`", s.name)
 		}
 	}
 	if held == "" {
@@ -64,20 +64,12 @@ func closeUnpushed(s *ptySession, force bool) error {
 	if force {
 		return nil
 	}
-	s.mu.Lock()
-	cwd := s.cwd
-	s.mu.Unlock()
-	// The harness works in its shadow, while the launch directory is often the shared
-	// projects root, so the live directory says which checkouts are the seat's.
-	if live := liveCwd(s.pid); live != "" {
-		cwd = live
-	}
-	work := unpushedWork(cwd)
+	work := seatUnpushedWork(s.pid, s.workingDir())
 	if work == "" {
 		return nil
 	}
 	return withReason(reasonUnpushedWork, withExit(exitUsage, fmt.Errorf(
-		"%s holds unpushed work in %s, so it stays open unless forced", s.name, work)))
+		"%s may hold unpushed work in %s, so it stays open unless forced", s.name, work)))
 }
 
 // closeSelf ends the session the caller's token names, never a Target (COI-3403). The
@@ -91,12 +83,14 @@ func (d *daemon) closeSelf(cl *client, message frame) error {
 		return err
 	}
 	d.logf("closing session %s (pid %d) for itself", s.name, s.pid)
-	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name}); err != nil {
+	// Read before the reply, since a test restores it once it has the answer.
+	delay := selfCloseDelay
+	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Text: d.timersLeft(s)}); err != nil {
 		return err
 	}
 	go func() {
 		defer d.guard("close self")
-		time.Sleep(selfCloseDelay)
+		time.Sleep(delay)
 		if err := endUnlessHeld(s, endedByClose); err != nil {
 			d.logf("kept session %s open after its self close: %v", s.name, err)
 		}

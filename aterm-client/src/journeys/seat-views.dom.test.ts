@@ -1,4 +1,4 @@
-// COI-3532: Focus, Default and Verbose views of a seat, read from its transcript.
+// Focus, Default and Verbose views of a seat, read from its transcript.
 // Peer messages never show in them. Two of the five choices show the raw screen.
 // Where the menu hangs, 44px targets and scroll position are layout, so not here.
 import { existsSync, readFileSync } from "node:fs";
@@ -60,7 +60,7 @@ it("shows all five views in one dropdown, says why the levels are off with no tr
   const radios = within(picker).getAllByRole("menuitemradio");
   expect(radios).toHaveLength(5);
   for (const [i, name] of ["Focus", "Default", "Verbose", "Raw wrapped", "Raw unwrapped"].entries()) expect(radios[i]!.textContent).toContain(name);
-  // No transcript here: one line says why, and the raw views remain (COI-4039).
+  // No transcript here: one line says why, and the raw views remain.
   expect(within(picker).getAllByText("This host sends no transcript, so only its screen shows.")).toHaveLength(1);
   for (const i of [0, 1, 2]) expect((radios[i] as HTMLButtonElement).disabled).toBe(true);
   expect(document.activeElement, "the view on screen has the focus").toBe(radios[4]);
@@ -87,18 +87,18 @@ it("opens on Focus with each turn's last reply, a line per tool, and another sea
   await until(view, "the view");
   await says("The stripe was placed by row number");
   await viewIs("View: Focus. Change the view");
-  for (const words of ["Why does the wrapped row hide the stripe?", "Ran just aterm-client-gate"]) expect(view()!.textContent).toContain(words);
+  for (const words of ["Why does the wrapped row hide the stripe?", "Shell"]) expect(view()!.textContent).toContain(words);
   absent("I will read the component first.");
   absent("gate line 1");
-  // COI-4091: another seat's message is part of the view, named, without its stamp.
+  // another seat's message is part of the view, named, without its stamp.
   const peer = view()!.querySelector<HTMLElement>(".from-seat")!;
   expect(peer.textContent).toContain("Is the frame fixed?");
-  // COI-4168: the header reads sender to this seat, a creature at each end.
+  // the header reads sender to this seat, a creature at each end.
   expect(peer.querySelector(".by")!.textContent!.replace(/\s+/g, " ")).toContain("Beetle-Ox to Imp-Dragonfly");
   expect(peer.querySelectorAll("img.creature")).toHaveLength(2);
   expect(view()!.querySelector(".turn:not(.from-seat):not(.me) img.creature"), "a reply's creature").toBeTruthy();
   absent("[from eng-platform");
-  for (const words of ["Yes, the frame is fixed.", "Ran git log", "Carrying on."]) expect(view()!.textContent).toContain(words);
+  for (const words of ["Yes, the frame is fixed.", "Shell", "Carrying on."]) expect(view()!.textContent).toContain(words);
   await until(() => view()!.getAttribute("data-phase") === "ready", "a current transcript");
   expect(view()!.querySelector(".source"), "a current transcript says something").toBeNull();
 });
@@ -132,7 +132,7 @@ it("keeps the stop as the seat's own, on the device", async () => {
   await until(() => screen.queryByRole("heading", { name: SEATS.imp.name, level: 1 }), "the seat");
   await viewIs("View: Default. Change the view");
   await bed.switchSeat(SEATS.beetle);
-  // That seat has nothing for Focus, so on Auto it opens on its screen (COI-4091).
+  // That seat has nothing for Focus, so on Auto it opens on its screen.
   await viewIs(/^View: Raw/);
 });
 
@@ -181,7 +181,7 @@ it("reads an item the host calls shared as an ordinary reply under the message",
   absent("May answer");
 });
 
-// COI-4142: the top reads the page before itself. Show earlier stays for a keyboard.
+// the top reads the page before itself. Show earlier stays for a keyboard.
 it("reads the page before the first one when the top is reached", async () => {
   bed = await startBed({ device: "phone", transcript: true });
   const long = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, kind: index % 2 === 0 ? "prompt" : "reply", text: `message ${index}` }));
@@ -215,14 +215,15 @@ const golden = process.env.ATERM_TRANSCRIPT_GOLDEN ?? `${import.meta.dirname}/..
 
 for (const reader of ["claude", "codex", "opencode"]) {
   it.skipIf(!existsSync(`${golden}claude.golden.json`))(`${reader}: reads as prompts, replies, tool lines and other seats' messages`, async () => {
-    const reply = JSON.parse(readFileSync(`${golden}${reader}.golden.json`, "utf8")) as { items: { kind: string; text?: string; tool?: { summary: string; ok?: boolean } }[] };
+    const reply = JSON.parse(readFileSync(`${golden}${reader}.golden.json`, "utf8")) as { items: { kind: string; text?: string; tool?: { class?: string; summary: string; ok?: boolean } }[] };
     bed = await startBed({ device: "phone", transcript: true });
     bed.mock.setTranscript(imp, reply.items);
     await bed.openSeat(SEATS.imp);
     await says(reply.items.find((item) => item.kind === "prompt")!.text!);
     await bed.pickView("Verbose");
     const failed = reply.items.find((item) => item.tool?.ok === false)!;
-    await says(failed.tool!.summary);
+    // A shell step reads Shell and Verbose gives its command under it (COI-4093).
+    await says(failed.tool!.class === "shell" ? failed.tool!.summary.replace(/^Ran /, "") : failed.tool!.summary);
     expect(view()!.textContent).toContain("failed");
     expect(view()!.querySelectorAll(".from-seat").length, "another seat's message is drawn").toBeGreaterThan(0);
   });

@@ -1,4 +1,4 @@
-// COI-3752: in the app, Notify when closed registers the push plugin's token with the
+// in the app, Notify when closed registers the push plugin's token with the
 // broker, and off drops it. The Treehouse build names accounts and a broker that never
 // resolve, so this journey plays both, and the plugin, itself.
 import { afterEach, expect, it, vi } from "vitest";
@@ -81,7 +81,7 @@ async function signIn(): Promise<void> {
 }
 
 async function settings() {
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   fireEvent.click(await until(() => screen.queryByRole("region", { name: "Seats" }) && within(screen.queryByRole("region", { name: "Seats" })!).queryByRole("button", { name: "Settings" }), "the Settings entry"));
   const open = await screen.findByRole("region", { name: "Settings" });
   return { open, toggle: () => within(open).getByRole<HTMLInputElement>("switch", { name: "Notify when closed" }) };

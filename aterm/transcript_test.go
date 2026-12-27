@@ -405,7 +405,7 @@ func TestTranscriptNamesWhyItCannotRead(t *testing.T) {
 		entry  ledgerEntry
 		reason string
 	}{
-		"a harness with no transcript":   {ledgerEntry{Name: "s", Seat: "goose"}, reasonUnsupportedSeat},
+		"a harness with no transcript":   {ledgerEntry{Name: "s", Seat: "shell"}, reasonUnsupportedSeat},
 		"claude with no conversation id": {ledgerEntry{Name: "s", Seat: "claude"}, reasonNoTranscript},
 		"codex with no rollout":          {ledgerEntry{Name: "s", Seat: "codex", Cwd: "/x", Home: t.TempDir(), Started: time.Now()}, reasonNoTranscript},
 	}
@@ -426,6 +426,15 @@ func TestTranscriptNamesWhyItCannotRead(t *testing.T) {
 }
 
 func transcriptRefusalReason(err error) string { return reasonFor(transcriptRefusal(err)) }
+
+func peerOf(text string) (transcriptFrom, string, bool) {
+	var item transcriptItem
+	body, ok := item.takeStamp(text)
+	if !ok {
+		return transcriptFrom{}, "", false
+	}
+	return *item.From, body, true
+}
 
 func TestPeerStampIsRecognisedOnlyAtTheStartOfTypedText(t *testing.T) {
 	stamped := envelope("eng-platform", "Beetle-Ox", "ship it")
@@ -457,15 +466,19 @@ func TestEveryStampTheDaemonTypesReadsBackAsAPeer(t *testing.T) {
 		"a feedback report":               {envelope("aterm", "feedback", feedbackBody(t.TempDir(), &feedbackReport{})), "aterm", "feedback"},
 	}
 	for name, c := range cases {
-		from, _, ok := peerOf(c.text)
-		if !ok || from.Role != c.role || from.Identity != c.name {
-			t.Errorf("%s: %q reads as %+v ok=%v", name, c.text, from, ok)
+		dated := stampAge(c.text, time.Now().Add(-time.Hour), time.Now())
+		for _, text := range []string{c.text, dated} {
+			from, _, ok := peerOf(text)
+			if !ok || from.Role != c.role || from.Identity != c.name {
+				t.Errorf("%s: %q reads as %+v ok=%v", name, text, from, ok)
+			}
 		}
 	}
 }
 
 func TestTheTranscriptFeatureIsAdvertisedAndGatedLikeTyping(t *testing.T) {
-	if !remoteLocked["transcript"] || !remoteLocked["send"] {
+	d, _ := wsDaemon(t)
+	if !d.lockedOut("transcript") || !d.lockedOut("send") {
 		t.Fatal("tool output can hold secrets, so a remote device needs its passkey, as for send")
 	}
 	if transcriptFeature != "transcript" {

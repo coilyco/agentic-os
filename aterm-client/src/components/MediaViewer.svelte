@@ -160,7 +160,7 @@
     }
   }
 
-  // Over the seat, Escape closes even when a button that just disabled has dropped focus (COI-4718).
+  // Over the seat, Escape closes even when a button that just disabled has dropped focus.
   function escape(event: KeyboardEvent): void {
     if (docked || event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
@@ -203,7 +203,7 @@
         <span>{describe(current)}{total > 1 ? `, ${at + 1} of ${total}` : ""}</span>
       </div>
       <div class="actions">
-        {#if docked && onpopout}<button type="button" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`} use:tip={`Pop out ${current.name}`}><Icon name="popout" /></button>{/if}
+        {#if docked && onpopout}<button type="button" class="button" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`} use:tip={`Pop out ${current.name}`}><Icon name="popout" /></button>{/if}
         <button type="button" class="close" bind:this={closeButton} onclick={onclose} aria-label={docked ? "Close preview" : "Close"} use:tip={docked ? "Close preview" : "Close"}><Icon name="close" /></button>
       </div>
     </header>
@@ -213,7 +213,7 @@
       {#if load?.error}
         <div class="card" role="alert">
           <p>{load.error}</p>
-          <button type="button" onclick={() => retry(current)}>Try again</button>
+          <button type="button" class="button" onclick={() => retry(current)}>Try again</button>
         </div>
       {:else if current.kind === "image"}
         {#if load?.url}
@@ -242,18 +242,18 @@
     {#if !bare}
     <footer>
       <SeamVine seed={spotSeed(16)} edge="top" sides="start" reach={12} />
-      <button type="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file" use:tip={"Previous file"}><Icon name="prev" /></button>
+      <button type="button" class="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file" use:tip={"Previous file"}><Icon name="prev" /></button>
       {#if current.kind === "image"}
-        <button type="button" onclick={() => (turns[current.id] = turned(turn))} aria-label="Rotate" use:tip={"Rotate"}><Icon name="rotate" /></button>
+        <button type="button" class="button" onclick={() => (turns[current.id] = turned(turn))} aria-label="Rotate" use:tip={"Rotate"}><Icon name="rotate" /></button>
       {/if}
-      {#if canSave}<button type="button" onclick={() => void save(current)} disabled={saving} aria-label="Download" use:tip={"Download"}><Icon name="download" /></button>{/if}
-      <button type="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file" use:tip={"Next file"}><Icon name="next" /></button>
+      {#if canSave}<button type="button" class="button" onclick={() => void save(current)} disabled={saving} aria-label="Download" use:tip={"Download"}><Icon name="download" /></button>{/if}
+      <button type="button" class="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file" use:tip={"Next file"}><Icon name="next" /></button>
     </footer>
     <p class="note" role="status">{note}</p>
     {/if}
   </div>
 {:else if docked}
-  <p class="empty">Nothing from {seat} on this branch yet. What it shows with <code>treehouse show</code> comes up here.</p>
+  <p class="th-empty">Nothing from {seat} on this branch yet. What it shows with <code>treehouse show</code> comes up here.</p>
 {/if}
 
 <style>
@@ -268,18 +268,16 @@
   img { max-width: 100cqw; max-height: 100cqh; object-fit: contain; transform: rotate(var(--turn, 0deg)); }
   .stage[data-turned="true"] img { max-width: calc(100cqh - 16px); max-height: calc(100cqw - 16px); }
   video { max-width: 100cqw; max-height: 100cqh; }
-  .card { max-width: 32rem; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: grid; gap: 8px; }
+  .card { max-width: 32rem; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 12px; }
   .card p, .status { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); overflow-wrap: anywhere; }
   footer { flex: none; display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
-  button { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
-  footer button { flex: 1 1 0; min-width: 44px; padding: 0 6px; }
-  button:disabled { opacity: 0.4; }
-  button:focus-visible, video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  footer button { flex: 1 1 0; min-width: 44px; }
+  video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .viewer[data-docked="true"] { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; background: transparent; padding: 0; }
   .viewer[data-docked="true"] header, .viewer[data-docked="true"] footer { padding-left: 0; padding-right: 0; }
   .viewer[data-docked="true"] .stage { padding: 8px 0; }
   .viewer[data-docked="true"] .note { padding: 0 0 4px; min-height: 0; }
   .viewer[data-docked="true"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .empty { margin: 0; padding-top: 12px; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   .note { flex: none; margin: 0; min-height: 22px; padding: 0 12px 24px; font: 400 12px var(--font-body); color: var(--muted); }
+  .viewer[data-docked="false"] { animation: swell-in 200ms var(--ease-arrive); }
 </style>

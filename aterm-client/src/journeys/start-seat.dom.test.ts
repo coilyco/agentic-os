@@ -1,5 +1,5 @@
 // Start a seat. The mock plays the daemon's `launch`, then lists the new seat.
-// COI-3480: the client opens that seat itself, unless a person has gone elsewhere first.
+// the client opens that seat itself, unless a person has gone elsewhere first.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
@@ -10,7 +10,7 @@ async function toStartPanel(options: Parameters<typeof startBed>[0] = {}) {
   bed = await startBed(options);
   await bed.openSeat(SEATS.beetle);
   await bed.openList();
-  // With a seat open the roles fold to one row (COI-4154).
+  // With a seat open the roles fold to one row.
   fireEvent.click(await screen.findByRole("button", { name: "Start a seat" }));
   fireEvent.click(await until(() => document.querySelector("#tab-role-frontend-eng"), "the role"));
   await screen.findByRole("group", { name: "Launch on a harness" });
@@ -30,7 +30,7 @@ it.each(["desktop", "phone"] as const)("starts a seat and opens it, on a %s", as
   await until(() => document.querySelector(".xterm"), "its terminal");
 });
 
-// COI-4101: no host picked. The bed's one daemon is the host placement picks.
+// no host picked. The bed's one daemon is the host placement picks.
 it("starts a seat on any host, and says which host it landed on", async () => {
   await toStartPanel();
   await press("Start on claude, any host");

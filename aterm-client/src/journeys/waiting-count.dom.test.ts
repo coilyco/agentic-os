@@ -1,4 +1,4 @@
-// COI-3342: the count names only seats that need Kai. 20 seats, 5 of them finished a turn
+// the count names only seats that need Kai. 20 seats, 5 of them finished a turn
 // she has not seen, 2 on a choice card and 1 with a page waiting: she is told 3.
 import { afterEach, expect, it } from "vitest";
 import { screen, SEATS, startBed, until, type Bed } from "./bed.ts";
@@ -36,7 +36,7 @@ it.each(["desktop", "phone"] as const)("names the 3 that need her among 20, and 
   await bed.openSeat(SEATS.imp);
   // Five seats write, then go quiet: each finished a turn while she looked elsewhere.
   for (const n of [11, 12, 13, 14, 15]) output(`eng-platform-seat-${n}`, "Finished the task.\r\n");
-  if (device === "desktop") await until(() => screen.queryAllByText("done, your turn")[0], "the finished seats", 12_000);
+  if (device === "desktop") await until(() => screen.queryAllByRole("tab", { name: /done, your turn/ })[0], "the finished seats", 12_000);
   else await new Promise((done) => setTimeout(done, 2500));
   expect(document.title, "finished seats are not waiting").toBe("Treehouse");
   expect(badge).toBe(0);

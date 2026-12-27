@@ -14,7 +14,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Iterable, NoReturn
 
-from agentic_os.config import is_enabled, load_str_list
+from agentic_os.config import is_enabled, load_str_list, skip_notice
 
 HOOK_ID = "misplaced-skills"
 TRACKER = "docs/skill-discipline-authoring.md"
@@ -64,8 +64,7 @@ def misplaced(names: Iterable[str], deny: list[str], allow: list[str]) -> list[s
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
 
     deny = load_str_list(HOOK_ID, "deny")
     if not deny:

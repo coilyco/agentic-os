@@ -18,7 +18,7 @@ from the same-commit Rust payload, grafts the other four, and installs the
 shared agent and operator surface once. Only the full image carries the
 entrypoint, common verification, release-pinned `aos`, `aosguard`,
 agent-compose, harnesses, operator CLIs, and full-only gate tools such as
-`golangci-lint`, `trufflehog`, and `kdlfmt`.
+`golangci-lint` and `kdlfmt`.
 
 The full image includes `kubectl`, but image builds own no host mounts,
 kubeconfig, or cluster transport: the standalone launcher may add an
@@ -32,7 +32,8 @@ payload targets as cache-only dependencies and loading only
 `agentic-os:dev-base-local` for smoke verification.
 
 [`dev-base-publish.yml`](../.github/workflows/dev-base-publish.yml) skips
-unless the promoted diff touches `docker/`. Its matrix publishes commit-scoped
+unless the promoted diff touches its `paths`: the image sources, and the
+actions and scripts the publish itself runs. Its matrix publishes commit-scoped
 payload drafts, the full job consumes those exact manifests and publishes
 `draft-${sha}`, and a successful full draft calls the root release workflow.
 
@@ -103,7 +104,8 @@ first, and skips any payload or full image whose exact checkpoint exists.
 Selecting `full` builds missing payloads before the fan-in image, and selecting
 one language rebuilds only that payload. An `all` or `full` resume continues
 into the root release after the full draft verifies, while a single-language
-resume stops there.
+resume stops there. The checkpoint needs the Docker CLI, which
+`install-docker.sh` pins, so a failed install fails the job before any skip.
 
 Promote verifies the draft manifest by its source tag, then stamps the version
 tag and the moving `release` and `latest` aliases onto it. The draft is already

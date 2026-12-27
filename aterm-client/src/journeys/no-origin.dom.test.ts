@@ -1,4 +1,4 @@
-// COI-4039: no seat shows where it started, and a host with no transcript says so once.
+// no seat shows where it started, and a host with no transcript says so once.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

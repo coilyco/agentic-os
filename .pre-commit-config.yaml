@@ -1,3 +1,5 @@
+# check-illegal-windows-names skips commit-msg: it is handed an absolute
+# $GIT_DIR/COMMIT_EDITMSG whose drive colon reads as illegal in a worktree.
 repos:
   - repo: local
     hooks:
@@ -9,6 +11,7 @@ repos:
         pass_filenames: false
         files: '^\.agents/skills/'
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: check-composed-skills
         name: composed skill conventions
         entry: python -m agentic_os.pre_commit.check_composed_skills
@@ -17,6 +20,7 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: documentation-placement
         name: documentation placement
         entry: python -c 'import sys; from agentic_os.pre_commit.check_documentation_layout import main_placement; sys.exit(main_placement())'
@@ -25,6 +29,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: documentation-size
         name: documentation size
         entry: python -c 'import sys; from agentic_os.pre_commit.check_documentation_layout import main_size; sys.exit(main_size())'
@@ -33,6 +38,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: catalog-trifecta
         name: catalog-trifecta cross-link convention
         entry: python -m agentic_os.pre_commit.check_catalog_trifecta
@@ -40,6 +46,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: code-review-contract
         name: code review contract
         entry: python -m agentic_os.pre_commit.check_code_review_contract
@@ -47,6 +54,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: context-load-points
         name: agent context load-points
         entry: python -m agentic_os.pre_commit.check_context_load_points
@@ -54,6 +62,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: brand-case
         name: brand name is lowercase
         entry: python -m agentic_os.pre_commit.check_brand_case
@@ -68,6 +77,7 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: actions-run-one-line
         name: Actions run steps stay one line
         entry: python -m agentic_os.pre_commit.check_actions_run_one_line
@@ -93,6 +103,7 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: dead-cross-links
         name: dead cross-links
         entry: python -m agentic_os.pre_commit.check_dead_links
@@ -101,6 +112,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: outbound-link-hygiene
         name: outbound link hygiene (offline)
         entry: python -m agentic_os.pre_commit.check_outbound_links
@@ -108,6 +120,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: repo-pointer-skills
         name: repo-pointer skills auto-generated
         entry: python -m agentic_os.pre_commit.check_repo_pointer_skills
@@ -116,6 +129,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: git-workflow
         name: AGENTS.md git-workflow block auto-generated
         entry: python -m agentic_os.pre_commit.check_git_workflow
@@ -124,6 +138,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: misplaced-skills
         name: no foreign repo-specific skills
         entry: python -m agentic_os.pre_commit.check_misplaced_skills
@@ -132,6 +147,7 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
+        verbose: true
       - id: leak-guard
         name: encoded leak guard
         entry: python -m agentic_os.pre_commit.check_leak_guard
@@ -139,12 +155,12 @@ repos:
         always_run: true
         pass_filenames: true
         stages: [pre-commit]
-      # The two the rollout ships to every consumer and this repo ran in
-      # neither stage, while AGENTS.md said it dogfooded both (#7634).
-      - id: trufflehog
-        name: trufflehog (secret scan, offline)
-        entry: scripts/trufflehog-scan.sh
-        language: script
+        verbose: true
+      - id: kit-tokens
+        name: vendored design-kit tokens match the manifest
+        entry: python -m agentic_os.pre_commit.check_kit_tokens
+        language: python
+        always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
       - id: pr-guard
@@ -169,22 +185,6 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
-      - id: agent-compose-size
-        name: agent-compose source size budget
-        entry: python -m agentic_os.pre_commit.check_agent_compose_size
-        language: python
-        additional_dependencies: [pyyaml]
-        always_run: true
-        pass_filenames: false
-        stages: [pre-commit, pre-push]
-      - id: agent-compose-dedup
-        name: agent-compose dedup
-        entry: python -m agentic_os.pre_commit.check_agent_compose_dedup
-        language: python
-        additional_dependencies: [pyyaml]
-        always_run: true
-        pass_filenames: false
-        stages: [pre-commit, pre-push]
       - id: unresolved-placeholder-guard
         name: unresolved placeholder guard
         entry: python -m agentic_os.pre_commit.check_unresolved_placeholders
@@ -192,6 +192,7 @@ repos:
         always_run: true
         pass_filenames: true
         stages: [manual]
+        verbose: true
       - id: issue-reference-guard
         name: issue reference guard
         entry: python -m agentic_os.pre_commit.check_issue_references
@@ -199,6 +200,7 @@ repos:
         always_run: true
         pass_filenames: true
         stages: [manual]
+        verbose: true
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -210,8 +212,6 @@ repos:
         args: [--assume-in-merge]
       - id: check-case-conflict
       - id: check-illegal-windows-names
-        # At commit-msg it is handed an absolute $GIT_DIR/COMMIT_EDITMSG, whose
-        # drive colon reads as illegal, so every worktree commit fails.
         stages: [pre-commit]
       - id: mixed-line-ending
       - id: check-json

@@ -1,4 +1,4 @@
-// The Mac app's unlock says Mac and Touch ID, never phone (COI-4111). The page gets the
+// The Mac app's unlock says Mac and Touch ID, never phone. The page gets the
 // Mac app's WebKit user agent and a key plugin that answers as the Mac's does.
 import { afterEach, expect, it } from "vitest";
 import { screen, SEATS, startBed, until, type Bed } from "./bed.ts";
@@ -12,7 +12,7 @@ afterEach(async () => {
 
 const MAC_APP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 
-// What each answer of the Mac's key plugin reads as. The key is software (COI-4187).
+// What each answer of the Mac's key plugin reads as. The key is software.
 const CASES = {
   unsupported: { says: "This Mac cannot ask for Touch ID or a login password, so it can watch but not type. The Treehouse app on an Android device can type.", enrolled: false, offered: false },
   none_enrolled: { says: "This Mac has no login password, so it cannot ask for one. Set a login password in System Settings, then come back.", enrolled: false, offered: false },

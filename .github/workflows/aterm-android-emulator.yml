@@ -46,6 +46,15 @@ jobs:
           tools: just
       - name: Let the runner use KVM
         run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android-emulator.sh" kvm
+      - name: Keep the Gradle downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('aterm-android/src-tauri/Cargo.lock', 'scripts/ci/aterm-android.sh') }}
+          restore-keys: android-gradle-
+
       - name: Install the Android toolchain
         run: mkdir -p "$GITHUB_WORKSPACE/aterm-emulator-out" && bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android.sh" toolchain
       - name: Build the debug x86_64 APK
@@ -54,8 +63,6 @@ jobs:
         env:
           ATERM_EMULATOR_IMAGE: ${{ inputs.image }}
         run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android-emulator.sh" avd
-      - name: Set up the virtual microphone
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android-emulator.sh" audio
       - name: Boot the emulator
         timeout-minutes: 10
         run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android-emulator.sh" boot
@@ -65,7 +72,6 @@ jobs:
         timeout-minutes: 20
         env:
           ATERM_JOURNEY_B: optional
-          ATERM_JOURNEY_DICTATION: required
         run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-android-emulator.sh" journey "$GITHUB_WORKSPACE/aterm-emulator-out/aterm-debug.apk"
       - name: Collect the final logs
         if: ${{ always() }}

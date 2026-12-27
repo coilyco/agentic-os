@@ -1,7 +1,7 @@
 ---
 name: coding-core-supply-chain-audit
 description: Audit third-party packages, libraries, plugins, MCP servers, or upstream repos before pulling them in. Confirms maintainers real, code not malicious, project maintained.
-allowed-tools: Bash Read Grep WebFetch
+allowed-tools: Bash Read Grep mcp__web__fetch
 ---
 
 # Supply chain audit
@@ -38,9 +38,9 @@ Skip this skill for:
 
 ## Audit checklist
 
-The full multi-step checklist (org reality, maintainer signals, repo health, code review, downstream adoption, supply-chain risk patterns, build-script red flags, hijack patterns) lives in [`references/audit-checklist.md`](references/audit-checklist.md), with deeper-detail companions in [`references/maintainer-signals.md`](references/maintainer-signals.md), [`references/build-script-redflags.md`](references/build-script-redflags.md), and [`references/hijack-patterns.md`](references/hijack-patterns.md).
+The full multi-step checklist (org reality, maintainer signals, repo health, code review, downstream adoption, supply-chain risk patterns) lives in [`references/audit-checklist.md`](references/audit-checklist.md), with deeper-detail companions in [`references/maintainer-signals.md`](references/maintainer-signals.md) beside it.
 
 ## More
 
-- [Invoking cargo / npm above board](references/ward-pkg-wrappers.md) - route package-manager actions through `ward pkg`.
+- Invoking `cargo` / `npm` above board - run package-manager steps through the repo's `justfile` verbs, and add a verb before invoking a tool that has none.
 - [Output format](references/output-format.md) - the verdict form to write to chat, and what this skill is NOT.

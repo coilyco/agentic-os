@@ -241,6 +241,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			},
 			newCardCommand(),
 			newBundlesCommand(deps),
+			newFocusCommand(deps),
 			newPaneCommand(deps),
 			newDaemonCommand(),
 			newVAPIDCommand(),
@@ -252,10 +253,17 @@ func newCommand(deps commandDeps) *cli.Command {
 			newStageCommand(),
 			newStatusCommand(),
 			newReplyCommand(),
+			newTranscriptCommand(),
 			newClearCommand(),
 			newDropCommand(),
+			newDraftCommand(),
+			newQueueCommand(),
+			newRedirectCommand(),
 			newReloadCommand(),
 			newActivityCommand(),
+			newProcsCommand(),
+			newTimerCommand(),
+			newWidgetCommand(),
 			newSessionSizeCommand(),
 			newHostCommand(),
 			newOpenCommand(),
@@ -267,7 +275,9 @@ func newCommand(deps commandDeps) *cli.Command {
 			newTreehouseCommand(),
 			newAskCommand(),
 			newGrantCommand(),
+			newGrantFoldersCommand(),
 			newAgentsCommand(),
+			newBrowserCommand(),
 			newGithubTokenCommand(),
 			newMCPCommand(),
 		},
@@ -302,6 +312,13 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	if !cmd.Bool("dry-run") {
 		if err := refuseNestedLaunch(); err != nil {
 			return err
+		}
+		if err := refuseDroppedOverrides(os.Environ()); err != nil {
+			return err
+		}
+		for _, standIn := range droppedStandIns(os.Getenv("PATH"), readCanonicalLaunch()) {
+			fmt.Fprintf(cmd.Root().ErrWriter,
+				"treehouse: %s is under this session's shadow, so the launch drops it from PATH\n", standIn)
 		}
 	}
 	cwd, err := launchWorkingDirectory(cmd.IsSet("working-directory"), cmd.String("working-directory"))
@@ -422,7 +439,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		}
 		return announce(stdout, plan)
 	}
-	terminal, err := requireBinary(deps.lookPath, request.TerminalBin)
+	terminal, err := requireTerminal(deps.lookPath, request.TerminalBin)
 	if err != nil {
 		return fmt.Errorf("terminal binary: %w", err)
 	}
@@ -525,6 +542,19 @@ func validateWindow(startAs, fontSize string) error {
 		return withExit(exitUsage, fmt.Errorf("--font-size %q is not a positive number", fontSize))
 	}
 	return nil
+}
+
+// requireTerminal falls back to the default terminal when an inherited
+// ATERM_TERMINAL_BIN is gone, since a prune can delete the launching bundle.
+func requireTerminal(lookPath func(string) (string, error), name string) (string, error) {
+	resolved, err := requireBinary(lookPath, name)
+	if err == nil || strings.TrimSpace(name) != os.Getenv(terminalBinEnv) || name == defaultTerminalBin {
+		return resolved, err
+	}
+	if fallback, fallbackErr := requireBinary(lookPath, defaultTerminalBin); fallbackErr == nil {
+		return fallback, nil
+	}
+	return "", err
 }
 
 func requireBinary(lookPath func(string) (string, error), name string) (string, error) {

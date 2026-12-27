@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageText, quietSince, stateWithAge } from "./age";
+import { ageText, quietSince, stalledAtStart, stalledText, stateWithAge } from "./age";
 
 describe("ageText", () => {
   it("says nothing for a moment that is not worth a number", () => {
@@ -65,5 +65,34 @@ describe("stateWithAge", () => {
 
   it("changes nothing without a reading", () => {
     expect(stateWithAge("idle", undefined, now)).toBe("idle");
+  });
+});
+
+describe("stalledAtStart", () => {
+  const now = 10_000_000;
+  const since = (seconds: number) => now - seconds * 1000;
+
+  it("holds a seat that has had no input box past the daemon's grace, as at the launcher's update prompt", () => {
+    expect(stalledAtStart({ state: "working", starting: true, stateSince: since(180) }, now)).toBe(true);
+    expect(stalledAtStart({ state: "working", starting: true, stateSince: since(21 * 3600) }, now)).toBe(true);
+  });
+
+  it("leaves a seat that is still within an ordinary start alone", () => {
+    expect(stalledAtStart({ state: "working", starting: true, stateSince: since(179) }, now)).toBe(false);
+  });
+
+  it("holds a seat the daemon found at the update prompt at the daemon's held grace, and names it", () => {
+    const parked = { state: "working", tui: "update_prompt", starting: true, stateSince: since(45) };
+    expect(stalledAtStart(parked, now)).toBe(true);
+    expect(stalledAtStart({ ...parked, stateSince: since(44) }, now)).toBe(false);
+    expect(stalledText(parked)).toBe("waiting at the update prompt");
+    expect(stalledText({ ...parked, tui: "starting" })).toBe("waiting at its start screen");
+    expect(stalledAtStart({ ...parked, tui: "starting", stateSince: since(100) }, now)).toBe(false);
+  });
+
+  it("never holds a seat that started, has no reading, or failed", () => {
+    expect(stalledAtStart({ state: "working", stateSince: since(900) }, now)).toBe(false);
+    expect(stalledAtStart({ state: "working", starting: true }, now)).toBe(false);
+    expect(stalledAtStart({ state: "failed", starting: true, stateSince: since(900) }, now)).toBe(false);
   });
 });

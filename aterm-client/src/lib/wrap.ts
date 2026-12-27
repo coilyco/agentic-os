@@ -1,5 +1,5 @@
-// Which seats this device shows with long lines wrapped to the screen (COI-3544), and
-// the device default for the ones nobody chose (COI-3612). Per seat and per device.
+// Which seats this device shows with long lines wrapped to the screen, and
+// the device default for the ones nobody chose. Per seat and per device.
 // Nothing here reaches the daemon: a wrap is how this client draws a PTY another client
 // holds wide, so no other view changes.
 const KEY = "aterm.terminal-wrap.v1";

@@ -15,8 +15,8 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
 
 - **Runner already ships** - Go, Node, Python, Rust with rustup, .NET, Docker,
   kubectl, Helm 3, AWS CLI, GitHub CLI, git-lfs, yq and jq.
-- **setup-ci adds** - `just`, `uv`, `pre-commit`, `trufflehog`, `golangci-lint`,
-  `kdlfmt`, `yq` and `umbra`, each pinned with a SHA-256 value. Pick a subset with
+- **setup-ci adds** - `just`, `uv`, `pre-commit`, `golangci-lint`, `kdlfmt`,
+  `yq` and `umbra`, each pinned with a SHA-256 value. Pick a subset with
   the `tools` input. The default is `just uv pre-commit`.
 - **agent-compose** - the treehouse roster guard reads it. `scripts/ci/install-agent-compose.sh`
   installs a pinned release and its roster from the directory the public fetch-release action
@@ -29,7 +29,7 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
   `.pre-commit-config.yaml`. dev-base pre-warmed hook environments. A hosted
   runner has no such cache, so the first run builds the Go and Rust hooks.
 
-## Agent and warded containers: the devcontainer spec
+## Agent containers: the devcontainer spec
 
 [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) builds on
 `mcr.microsoft.com/devcontainers/base:ubuntu-24.04` (272 MB compressed, amd64
@@ -41,8 +41,9 @@ and arm64) and layers features on it.
 - **`agentic-os-media`** - ffmpeg and ImageMagick.
 - **`agentic-os-agent`** - `aos`, `aosguard`, agent-compose, the claude, codex,
   goose, opencode and mcporter harnesses, the Claude managed settings, and the
-  guarded `git`, `rm`, `find` and `mv` shims. The shims build in place from
-  sources the `aos` release bundle carries ([`stage-shim-src.sh`](../scripts/stage-shim-src.sh)).
+  guarded `git`, `rm`, `find` and `mv` shims and the Go `kubectl`, `helm`, `ssh`, `scp`
+  and `sftp` guard. It installs the pinned `aos` and `aosguard` release binaries, and
+  builds the shims and the AOSguard skill in place from sources staged out of the checkout.
   The feature's build fails if a shim is not first on PATH or a guarded
   `git commit --no-verify` is not refused.
 
@@ -53,12 +54,17 @@ editors run it for you. **`devcontainer build` does not**, so run it first. CI
 reads the same pin. A bump edits its version and checksums from the release's
 `SHA256SUMS`.
 
+`initializeCommand` then runs [`devcontainer-stage-agent-surface.sh`](../scripts/devcontainer-stage-agent-surface.sh),
+which copies the shim sources, the AOSguard spec, its Python modules and the substrate list
+from the checkout into the feature. The release bundle that once carried them is retired (COI-1977).
+
 The user is root because `aos` replaces the entrypoint, bootstraps as root, then
 drops to the uid it was given. Build where it will run, then point `aos` at the
 tag, which skips its pull for any image but the default:
 
 ```
 bash scripts/devcontainer-fetch-agent-compose.sh
+bash scripts/devcontainer-stage-agent-surface.sh
 devcontainer build --workspace-folder . --image-name aos-devcontainer:local
 aos --role <role> --image aos-devcontainer:local acompose -- <command>
 ```
@@ -93,7 +99,12 @@ architectures without installing: `VERIFY_ONLY=1 ARCH=amd64 bash install.sh`, th
 
 [`workflow_contract.json`](../agentic_os/workflow_contract.json) owns the runner
 labels. No job uses a self-hosted runner (COI-2967, COI-3042), so the hook rejects
-`kai-server` and every other label outside the hosted list.
+`kai-server` and every other label outside the hosted list. `macos-15` is the one
+hosted label for public repos only, since it bills a private repo at 10x.
+`hosted_scoped` names a label one job may use, `ubuntu-24.04-arm` for the seat guard build (COI-5693). The hook
+reads visibility from the Actions event payload when it names this repo, else from
+the GitHub REST API (a token header when `GITHUB_TOKEN` or `GH_TOKEN` is set), and
+unknown reads as private, with the reason on stderr.
 
 - **By hand** - put `actions/setup-ci` first, then `actions/setup-go` with
   `go-version-file` where the repo builds Go, a `~/.cache/pre-commit` cache, and

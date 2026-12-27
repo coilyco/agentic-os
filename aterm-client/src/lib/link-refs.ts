@@ -1,5 +1,5 @@
 // Finds the refs a user's connector can read in a message, and reads the daemon's
-// `link_resolve` answers for them (COI-4509). references/link-resolve.md.
+// `link_resolve` answers for them. references/link-resolve.md.
 import { parseBlocks, type Block, type Inline } from "./markdown";
 
 export interface LinkPattern {

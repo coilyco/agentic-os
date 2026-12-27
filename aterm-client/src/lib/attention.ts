@@ -1,5 +1,5 @@
 // The glow marks a seat that starts waiting on you. Sound is the coordinator seat's ping,
-// on until switched off (COI-3517). A seat that waits makes no sound. Stored per browser.
+// on until switched off. A seat that waits makes no sound. Stored per browser.
 
 export interface AttentionSettings {
   sound: boolean;

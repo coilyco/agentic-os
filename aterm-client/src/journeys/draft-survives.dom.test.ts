@@ -1,4 +1,4 @@
-// COI-3533: the words in a seat's message box outlive a closed app, per seat, for a day.
+// the words in a seat's message box outlive a closed app, per seat, for a day.
 import { afterEach, expect, it } from "vitest";
 import { composer, pause, SEATS, startBed, typeAndKeep, until, type Bed } from "./bed.ts";
 

@@ -61,12 +61,15 @@ func createNativeTestRepository(
 }
 
 // shortNativeSessionsRoot keeps a Codex launch under the socket budget, which
-// t.TempDir on macOS exceeds by design.
+// t.TempDir on macOS and under a seat's long TMPDIR exceeds by design.
 func shortNativeSessionsRoot(t *testing.T) string {
 	t.Helper()
 	base := os.TempDir()
-	if info, err := os.Stat(nativeSharedTempRoot); err == nil && info.IsDir() {
-		base = nativeSharedTempRoot
+	for _, short := range []string{nativeSharedTempRoot, nativeLinuxSharedTempRoot} {
+		if info, err := os.Stat(short); err == nil && info.IsDir() {
+			base = short
+			break
+		}
 	}
 	dir, err := os.MkdirTemp(base, "aost")
 	if err != nil {
@@ -255,6 +258,64 @@ func TestNativeLaunchFetchesItsRepositoriesWhenThePassIsNotDue(t *testing.T) {
 	}
 }
 
+// the last fetched origin/main is already local, so an unreachable
+// origin must not stop the fast-forward, on a pass day or between passes.
+func TestNativeStartupFastForwardsWhenTheFetchFails(t *testing.T) {
+	cases := []struct {
+		name    string
+		passDue bool
+	}{
+		{"fleet pass", true},
+		{"launch between passes", false},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			repository, remote := createNativeTestRepository(t, root, "owner", "one")
+			runtime := nativeTestRuntime(t, root)
+			t.Setenv(nativeSessionsDirEnv, shortNativeSessionsRoot(t))
+			writeNativeTestPlan(t, runtime.PlanFile, "one")
+			writeNativeTestList(t, runtime.FleetFile, "owner")
+			if !testCase.passDue {
+				if err := writeNativeJSON(nativeStatePath(runtime, "sweep.json"), nativeSweepState{
+					Format: "agentic-os.native-sweep.v1", LastSweep: runtime.Now,
+					Candidates: map[string]nativeCandidate{},
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Cleanup trusts remote refs, so it waits for a fetch that worked.
+			testGit(t, repository, "branch", "landed")
+			behind := testGit(t, repository, "rev-parse", "HEAD")
+			testGit(t, repository, "commit", "--allow-empty", "-m", "landed elsewhere")
+			testGit(t, repository, "push", "--quiet", "origin", "main")
+			want := testGit(t, repository, "rev-parse", "HEAD")
+			testGit(t, repository, "reset", "--quiet", "--hard", behind)
+			testGit(t, repository, "remote", "set-url", "origin", "file://"+remote+".gone")
+			stderr := &bytes.Buffer{}
+			runtime.Stderr = stderr
+
+			launch, err := prepareNativeLaunch(runtime, "codex")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !strings.Contains(stderr.String(), "aos: fetch skipped for owner/one") {
+				t.Fatalf("the failed fetch is not named:\n%s", stderr)
+			}
+			if got := testGit(t, repository, "rev-parse", "HEAD"); got != want {
+				t.Fatalf("canonical main is at %s, want the last fetched %s\n%s", got, want, stderr)
+			}
+			if got := testGit(t, filepath.Join(launch, "owner", "one"), "rev-parse", "HEAD"); got != want {
+				t.Fatalf("session started at %s, want %s", got, want)
+			}
+			if testGit(t, repository, "branch", "--list", "landed") == "" {
+				t.Fatal("a branch was removed on the word of remote refs nothing refreshed")
+			}
+		})
+	}
+}
+
 // A launch that is not a pass day moves a clean canonical main, and leaves every
 // checkout it cannot move safely exactly as it found it.
 func TestNativeLaunchFastForwardSkipsWhatItCannotMoveSafely(t *testing.T) {
@@ -358,6 +419,11 @@ func TestNativeLaunchCanStartAtSessionProjectsRoot(t *testing.T) {
 	writeNativeTestPlan(t, runtime.PlanFile, "one")
 	writeNativeTestList(t, runtime.FleetFile, "owner")
 	t.Setenv(agentComposeRuntimeHomeEnv, "")
+	t.Setenv("UV_TOOL_DIR", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	if err := os.MkdirAll(filepath.Join(runtime.Home, ".local"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 
 	launch, err := prepareNativeLaunchWithOptions(
 		runtime,
@@ -374,6 +440,10 @@ func TestNativeLaunchCanStartAtSessionProjectsRoot(t *testing.T) {
 	}
 	if got := os.Getenv(agentComposeRuntimeHomeEnv); got != lease.SessionHome {
 		t.Fatalf("runtime home = %s, want %s", got, lease.SessionHome)
+	}
+	tools := filepath.Join(runtime.Home, ".local", "share", "uv", "tools")
+	if got := os.Getenv("UV_TOOL_DIR"); os.PathSeparator != '\\' && got != tools {
+		t.Fatalf("UV_TOOL_DIR = %q, want %q", got, tools)
 	}
 }
 
@@ -1088,6 +1158,9 @@ func TestNativeSweepPreservesLiveWorktreeAcrossPathAlias(t *testing.T) {
 	runtime.Now = runtime.Now.Add(nativeSweepInterval)
 
 	if _, err := prepareNativeLaunch(runtime, "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runNativeFleetPass(runtime); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2289,7 +2362,6 @@ func TestACleanCheckoutReportsNoOrphanBranches(t *testing.T) {
 }
 
 // The standalone case only pins that the credential is NOT copied.
-// teable:coilyco-flight-deck/agentic-os#7021.
 func TestStageNativeRoleHomeLinksClaudeCredential(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "source")
 	target := filepath.Join(t.TempDir(), "target")

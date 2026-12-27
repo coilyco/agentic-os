@@ -16,7 +16,6 @@ use crate::models::Biometric;
 
 const SERVICE: &str = "dev.coilyco.treehouse.devicekey";
 const SESSION_SERVICE: &str = "dev.coilyco.treehouse.session";
-pub const SESSION_ACCOUNT: &str = "refresh-token";
 const ITEM_NOT_FOUND: i32 = -25300;
 // With the dialog silenced, a read that would have shown it fails with one of these.
 const WOULD_PROMPT: [i32; 2] = [-25293, -25308];
@@ -164,6 +163,7 @@ impl Gate for TouchId {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::session::ACCOUNT as SESSION_ACCOUNT;
   use security_framework::os::macos::keychain::CreateOptions;
 
   // A keychain of its own under the temp directory, never the person's login keychain.
@@ -195,7 +195,7 @@ mod tests {
     let _ = std::fs::remove_dir_all(dir);
   }
 
-  // COI-4784: the app is signed with no team id, so macOS pins an item to the build that
+  // the app is signed with no team id, so macOS pins an item to the build that
   // made it. Only a keychain under Library/Keychains keeps that pin.
   #[test]
   fn an_item_another_build_made_is_noticed_without_a_dialog_and_taken_over() {
@@ -216,7 +216,7 @@ mod tests {
     let _ = std::fs::remove_dir_all(dir);
   }
 
-  // The same account under another service is another item (COI-4667).
+  // The same account under another service is another item.
   #[test]
   fn the_stored_sign_in_keeps_to_items_of_its_own() {
     let (keys, dir) = throwaway_named("session");

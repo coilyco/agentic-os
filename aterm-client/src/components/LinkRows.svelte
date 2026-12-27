@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeInNew } from "../lib/motion";
   import { linkAnswer, LINK_STALE_MS, wantLinks, type LinkAnswer } from "../lib/link-cache.svelte";
   import { findRefs, type LinkChannel } from "../lib/link-refs";
 
@@ -68,7 +69,7 @@
     {/each}
   </ul>
   {#if rows.length > FIRST}
-    <button type="button" class="button more" aria-expanded={all} onclick={() => (all = !all)}>{all ? "Show fewer" : `${rows.length - FIRST} more`}</button>
+    <button type="button" class="button more" aria-expanded={all} onclick={(event) => { fadeInNew(event.currentTarget.parentElement, ".links li"); all = !all; }}>{all ? "Show fewer" : `${rows.length - FIRST} more`}</button>
   {/if}
 {/if}
 

@@ -139,7 +139,8 @@ func writeShims(dir, executable string) error {
 func (d *daemon) installShims(dir string) {
 	executable, err := os.Executable()
 	if err == nil {
-		err = writeShims(dir, executable)
+		// The shim outlives an upgrade, so it names the path brew repoints (COI-5056).
+		err = writeShims(dir, stableBrewFile(executable))
 	}
 	if err != nil {
 		d.logf("no open shims, so a seat's browser requests open the native browser: %v", err)
@@ -156,11 +157,15 @@ func (d *daemon) withDaemonSocket(environ []string) []string {
 	}
 	kept := make([]string, 0, len(environ)+1)
 	for _, entry := range environ {
-		if key, _, _ := strings.Cut(entry, "="); key != daemonSocketEnv {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != daemonSocketEnv && key != daemonHostSocketEnv && key != daemonHostStateEnv {
 			kept = append(kept, entry)
 		}
 	}
-	return append(kept, daemonSocketEnv+"="+d.socket)
+	if d.ledgerDir != "" {
+		kept = append(kept, daemonHostStateEnv+"="+d.ledgerDir)
+	}
+	return append(kept, daemonSocketEnv+"="+d.socket, daemonHostSocketEnv+"="+d.socket)
 }
 
 // withOpenShims sets BROWSER and leads PATH with the shims, so a seat's page-opening

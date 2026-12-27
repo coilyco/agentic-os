@@ -1,4 +1,4 @@
-// COI-3346: switch a role off in Settings and its quiet seats leave the list. A seat that
+// switch a role off in Settings and its quiet seats leave the list. A seat that
 // asks, is pinned or is open stays, a note counts the hidden, a reload keeps the choice.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";

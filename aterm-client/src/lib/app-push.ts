@@ -1,4 +1,4 @@
-// The app's half of a notification with the app closed (COI-3752): the push plugin's FCM
+// The app's half of a notification with the app closed: the push plugin's FCM
 // token, registered with the broker. A browser keeps Web Push (push.ts). The plugin's
 // commands and the broker's shapes: the aterm-client skill's android-push reference.
 import { pageId } from "./page-link";
@@ -98,22 +98,62 @@ export async function disableAppPush(core: Core, registrar: AppRegistrar): Promi
   if (typeof token === "string" && token) await registrar.unregister(token);
 }
 
-/** At every sign-in with the switch on: the broker wants the token on each launch. */
-export async function reRegister(core: Core, registrar: AppRegistrar): Promise<boolean> {
-  try {
-    const { token, device } = await registered(core);
-    await registrar.register(token, device);
-    return true;
-  } catch {
-    return false;
+/** Words for a re-registration that kept failing with none of its own. */
+export const STILL_FAILING = "This device could not register for notifications with the app closed, so none will arrive yet. It tries again when you reopen the app.";
+
+/** How long each retry of a failed re-registration waits. The count is the retries. */
+export const RETRY_WAITS_MS = [2000, 10000, 30000, 120000];
+
+export type Registered = { ok: true } | { ok: false; error: unknown };
+
+/** Whether another try could change the answer. A refusal needing a person does not. */
+function worthRetrying(error: unknown): boolean {
+  if (error instanceof BrokerError) return error.status === 0 || error.status === 429 || error.status >= 500;
+  const code = codeOf(error);
+  return code !== "push_off" && code !== "unauthorized";
+}
+
+export interface ReRegisterOptions {
+  /** Pauses between tries. A test hands in its own. */
+  wait?: (ms: number) => Promise<void>;
+  /** False once the person signed out or switched it off, which ends the retries. */
+  proceed?: () => boolean;
+}
+
+/** At every sign-in with the switch on: the broker wants the token on each launch. A cold
+ * start often has no network yet, so a transient failure retries before it shows. */
+export async function reRegister(core: Core, registrar: AppRegistrar, options: ReRegisterOptions = {}): Promise<Registered> {
+  const wait = options.wait ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let failure: unknown;
+  for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt++) {
+    if (attempt > 0) {
+      await wait(RETRY_WAITS_MS[attempt - 1]!);
+      if (options.proceed && !options.proceed()) return { ok: false, error: failure };
+    }
+    try {
+      const { token, device } = await registered(core);
+      await registrar.register(token, device);
+      return { ok: true };
+    } catch (error) {
+      failure = error;
+      if (!worthRetrying(error)) break;
+    }
   }
+  return { ok: false, error: failure };
+}
+
+/** What a person reads when re-registering failed for good. */
+export function reRegisterRefusal(error: unknown, android: boolean): string {
+  const words = refusal(error, android);
+  return words === FAILED ? STILL_FAILING : words;
 }
 
 /** The plugin's tap, or null for anything that is not one. */
 export function parseTap(value: unknown): PushTap | null {
   const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown; tag?: unknown; choice?: unknown; page?: unknown } | null;
   if (!tap || typeof tap.daemon_id !== "string" || !tap.daemon_id) return null;
-  const session = typeof tap.session === "string" && tap.session ? tap.session : null;
+  // A note tap opens the machine like `reachable`, not its sender's seat (COI-5213).
+  const session = typeof tap.session === "string" && tap.session && tap.kind !== "note" ? tap.session : null;
   return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session, ...(typeof tap.tag === "string" && tap.tag ? { tag: tap.tag } : {}), ...(parseChoice(tap.choice) ? { choice: parseChoice(tap.choice) } : {}), ...(pageId(tap.page) ? { page: pageId(tap.page)! } : {}) };
 }
 

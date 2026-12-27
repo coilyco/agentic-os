@@ -93,6 +93,15 @@ def test_an_apk_missing_a_density_or_carrying_the_template_vector_fails_the_guar
     assert "template's launcher foreground" in done.stderr
 
 
+def test_the_templates_vector_is_found_early_in_a_long_apk_listing(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    padding = {f"res/pad/{n:05}.xml": b"x" for n in range(5000)}
+    apk = _apk(tree, extra={"res/drawable-v24/ic_launcher_foreground.xml": b"<vector/>", **padding})
+    done = _run(tree, "check-icon", str(apk))
+    assert done.returncode != 0
+    assert "template's launcher foreground" in done.stderr
+
+
 def _reencoded(png: Path) -> bytes:
     """The same picture as another encoder writes it, which is what a release build does to the icon."""
     spec = importlib.util.spec_from_file_location("aterm_png_same", ROOT / "scripts" / "ci" / "aterm_png_same.py")

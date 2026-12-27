@@ -1,4 +1,4 @@
-// COI-3330: the pages seats leave for Kai are listed, and one opens as the source it was
+// the pages seats leave for Kai are listed, and one opens as the source it was
 // published from, in a frame that runs scripts and has no origin of its own. What the
 // source draws inside the frame, and the Tab key staying off the page behind, need a
 // real engine, so the frame is read by its attributes and its policy.
@@ -29,7 +29,7 @@ const heading = () => screen.queryByRole("heading", { name: /Pages for you/ });
 async function onOverview(device: "desktop" | "phone" = "desktop") {
   bed = await startBed({ device, artifacts: true });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 }
 const openDesk = async (extra: Record<string, unknown> = {}) => {
@@ -56,17 +56,16 @@ it("a waiting page leads the overview, and it opens as its source in a script-on
 
   await until(reader, "the reader");
   const shown = (await until(frame, "the source frame"))!;
-  expect(shown.getAttribute("sandbox"), "scripts only, never the app's own origin").toBe("allow-scripts");
+  expect(shown.getAttribute("sandbox"), "scripts and forms, never the app's own origin").toBe("allow-scripts allow-forms");
   const doc = shown.getAttribute("srcdoc") ?? "";
   expect(doc.indexOf("Content-Security-Policy"), "the policy is pinned first").toBeLessThan(doc.indexOf("<title>"));
   expect(doc).toContain("https://fonts.googleapis.com");
   expect(doc).toContain("connect-src 'none'");
 });
 
-it("Open on claude.ai is a secondary link to the real address, and Back is the only button", async () => {
+it("Open on claude.ai is a secondary link to the real address, beside only Back and More", async () => {
   const open = await openDesk();
-  expect(within(open).getAllByRole("button")).toHaveLength(1);
-  expect(within(open).getByRole("button").getAttribute("aria-label") ?? within(open).getByRole("button").textContent).toMatch(/Back/);
+  expect(within(open).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Back", "More"]);
   expect(within(open).getByRole("link", { name: "Open on claude.ai" }).getAttribute("href")).toBe("https://claude.ai/artifact/desk-1");
 });
 
@@ -101,7 +100,7 @@ it("a page with no source says so and still offers the real page", async () => {
 it("a page its seat closes while open says so, and leaves the list", async () => {
   const open = await openDesk();
   bed.mock.closeArtifact(SEATS.beetle.id, "desk-1");
-  await until(() => reader()?.textContent?.includes("The seat closed this page"), "the closed note");
+  await until(() => reader()?.textContent?.includes("This page was removed."), "the closed note");
   fireEvent.click(within(open).getByRole("button", { name: "Back" }));
   await until(() => !reader(), "the reader to go");
   await until(() => !heading(), "the list to go");

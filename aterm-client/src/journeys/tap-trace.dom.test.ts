@@ -1,10 +1,10 @@
-// COI-3334 and COI-3243 bug 3: the ?taptrace record Kai hands back from her phone. The
+// the ?taptrace record Kai hands back from her phone. The
 // touch events a finger makes are fired by hand here, in the order a phone sends them.
 // Dropped: the three-question submit, the Settings switch's reload, and the app's own
 // "answer" mark, which the bed's reloaded modules do not hand to a trace started here.
 import { afterEach, expect, it } from "vitest";
 import type { TraceEvent } from "../lib/tap-trace.ts";
-import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, screen, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 let stopTrace: (() => void) | null = null;
@@ -63,7 +63,7 @@ function tap(element: Element): void {
 it("with no flag nothing is recorded and no bar shows", async () => {
   await openTraced("");
   bed.mock.push(ask);
-  const shown = await until(card, "the card");
+  const shown = await openCard();
   fireEvent.click(within(shown).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   expect(trace(), "the page offers a record with no flag").toBeNull();
@@ -73,7 +73,7 @@ it("with no flag nothing is recorded and no bar shows", async () => {
 it("one tap on a daemon card's option leaves an ordered record", async () => {
   await openTraced("?taptrace=1");
   bed.mock.push(ask);
-  const shown = await until(card, "the card");
+  const shown = await openCard();
   tap(within(shown).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   await until(() => kinds(trace() ?? []).includes("card-gone"), "the card to leave");
@@ -88,7 +88,7 @@ it("one tap on a daemon card's option leaves an ordered record", async () => {
   expect(order.indexOf("click")).toBeLessThan(order.indexOf("card-gone"));
   expect(events.map((event) => event.t), "times go backwards").toEqual([...events.map((event) => event.t)].sort((a, b) => a - b));
   const click = events.find((event) => event.type === "click" && /button\.option/.test(event.target))!;
-  expect(click.target).toMatch(/button\.option\[1\]$/);
+  expect(click.target).toMatch(/button\.option(\.th-option)?\[1\]$/);
   expect(click.renderer).toBe("daemon-card");
 });
 
@@ -97,12 +97,12 @@ it("the record holds no seat words, address or token, and one tap copies it", as
   await openTraced("?taptrace=1");
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => (copied = text) }, configurable: true });
   bed.mock.push(ask);
-  tap(within(await until(card, "the card")).getByRole("button", { name: /Behind a button/ }));
+  tap(within(await openCard()).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   fireEvent.click(await screen.findByRole("button", { name: /Copy trace/ }));
   await screen.findByRole("button", { name: "Trace copied" });
   expect(copied).toContain("taptrace v1");
-  expect(copied).toMatch(/click \S*button\.option\[1\] @/);
+  expect(copied).toMatch(/click \S*button\.option(\.th-option)?\[1\] @/);
   const host = new URL(bed.mock.url).host;
   for (const banned of ["Behind a button", "Pinned", "alerts pinned", "trace-1", host, "127.0.0.1", "token", "Bearer", SEATS.imp.name, SEATS.imp.id]) {
     expect(copied, `the record holds ${banned}`).not.toContain(banned);
@@ -113,7 +113,7 @@ it("the record holds no seat words, address or token, and one tap copies it", as
 it("a saved switch records on a phone with no flag in the address", async () => {
   await openTraced("", true);
   bed.mock.push(ask);
-  tap(within(await until(card, "the card")).getByRole("button", { name: /Behind a button/ }));
+  tap(within(await openCard()).getByRole("button", { name: /Behind a button/ }));
   await until(() => bed.mock.answers.length === 1, "the answer");
   expect(trace()).not.toBeNull();
   await screen.findByRole("button", { name: /Copy trace/ });

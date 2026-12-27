@@ -81,7 +81,7 @@ func TestCloseSelfOutsideASeatIsRefused(t *testing.T) {
 func TestCloseSelfCLIOutsideASeatExitsNonZero(t *testing.T) {
 	t.Setenv(sessionTokenEnv, "")
 	t.Setenv(daemonSocketEnv, t.TempDir()+"/absent.sock")
-	_, err := closeSelf(false)
+	_, _, err := closeSelf(false)
 	if err == nil || exitCodeFor(err) != exitUsage || !strings.Contains(err.Error(), "outside every session") {
 		t.Fatalf("closeSelf outside a seat = %v (code %d), want a usage refusal", err, exitCodeFor(err))
 	}
@@ -93,7 +93,7 @@ func TestCloseSelfCLIEndsTheSessionTheTokenNames(t *testing.T) {
 	self := dialTest(t)
 	self.spawn("eng-platform-weevil-ox", "eng-platform", "Weevil-Ox", `echo TOKEN=$ATERM_SESSION_TOKEN; sleep 30`)
 	t.Setenv(sessionTokenEnv, self.token())
-	name, err := closeSelf(false)
+	name, _, err := closeSelf(false)
 	if err != nil || name != "eng-platform-weevil-ox" {
 		t.Fatalf("closeSelf = %q, %v", name, err)
 	}
@@ -133,7 +133,7 @@ func TestTargetCloseStillRefusesTheCallersOwnSessionAfterSelf(t *testing.T) {
 	self := dialTest(t)
 	self.spawn("eng-platform-weevil-ox", "eng-platform", "Weevil-Ox", `echo TOKEN=$ATERM_SESSION_TOKEN; sleep 30`)
 	t.Setenv(sessionTokenEnv, self.token())
-	if _, _, err := closeSession("eng-platform-weevil-ox", true); err == nil || !strings.Contains(err.Error(), "is this session") {
+	if _, _, _, err := closeSession("eng-platform-weevil-ox", true); err == nil || !strings.Contains(err.Error(), "is this session") {
 		t.Fatalf("closeSession on the caller's own name must still refuse, got %v", err)
 	}
 }

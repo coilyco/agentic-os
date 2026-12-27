@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Treehouse Windows installer and its update feed (COI-4740). The workflow calls each
+# The Treehouse Windows installer and its update feed. The workflow calls each
 # subcommand as one step. Reference: tooling-aterm-client references/windows.md.
 
 set -euo pipefail

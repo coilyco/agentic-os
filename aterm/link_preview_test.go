@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -342,8 +343,9 @@ func TestASlowPageIsUnavailableInTime(t *testing.T) {
 }
 
 func TestAPreviewIsReusedAndTheCacheIsCapped(t *testing.T) {
+	var recovered atomic.Bool
 	web := newFakeWeb(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/down" {
+		if r.URL.Path == "/down" && !recovered.Load() {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
@@ -363,6 +365,9 @@ func TestAPreviewIsReusedAndTheCacheIsCapped(t *testing.T) {
 	}{
 		{ok, 0, 1}, {ok, previewRetry, 1}, {ok, previewFresh, 2},
 		{down, 0, 3}, {down, 0, 3}, {down, previewRetry, 4},
+		// Each failure in a row doubles the wait, up to previewRetryMax.
+		{down, previewRetry, 4}, {down, previewRetry, 5},
+		{down, 4 * previewRetry, 6}, {down, 8 * previewRetry, 7}, {down, previewRetryMax, 8},
 	} {
 		if step.older > 0 {
 			age(step.address, step.older)
@@ -371,6 +376,18 @@ func TestAPreviewIsReusedAndTheCacheIsCapped(t *testing.T) {
 		if _, asked := web.saw(); len(asked) != step.asked {
 			t.Fatalf("%s aged %s: %d requests, want %d", step.address, step.older, len(asked), step.asked)
 		}
+	}
+	// One good answer forgets the failures before it.
+	recovered.Store(true)
+	age(down, previewRetryMax)
+	p.preview(down)
+	recovered.Store(false)
+	age(down, previewFresh)
+	p.preview(down)
+	age(down, previewRetry)
+	p.preview(down)
+	if _, asked := web.saw(); len(asked) != 11 {
+		t.Fatalf("after a recovery: %d requests, want 11", len(asked))
 	}
 	for i := range previewCacheMax + 5 {
 		p.preview(fmt.Sprintf("https://a.example.com/%d", i))

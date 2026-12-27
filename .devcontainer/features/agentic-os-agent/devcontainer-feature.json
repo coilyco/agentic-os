@@ -7,7 +7,7 @@
     "aosVersion": {
       "type": "string",
       "default": "0.870.0",
-      "description": "aos release whose bundle carries aos, aosguard, their skill and the shim sources."
+      "description": "aos release whose per-binary assets carry aos and aosguard."
     },
     "aosReleaseBase": {
       "type": "string",
@@ -16,7 +16,7 @@
     },
     "claudeVersion": {
       "type": "string",
-      "default": "2.1.282",
+      "default": "2.1.346",
       "description": "@anthropic-ai/claude-code version."
     },
     "mcporterVersion": {

@@ -14,6 +14,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -47,10 +49,14 @@ type holdInfo struct {
 	Started  time.Time `json:"started"`
 	// ReplayStart is the stream offset of the first replayed byte, so offsets
 	// stay one sequence across daemons.
-	ReplayStart int64    `json:"replay_start"`
-	Paste       bool     `json:"paste,omitempty"`
-	PasteSeen   bool     `json:"paste_seen,omitempty"`
-	Degraded    []string `json:"degraded,omitempty"`
+	ReplayStart int64 `json:"replay_start"`
+	// ReplayEnd is the offset after the last replayed byte, and Sizes the size each
+	// part of the replay was drawn at. A holder from before COI-3246 sends neither.
+	ReplayEnd int64     `json:"replay_end,omitempty"`
+	Sizes     sizeMarks `json:"sizes,omitempty"`
+	Paste     bool      `json:"paste,omitempty"`
+	PasteSeen bool      `json:"paste_seen,omitempty"`
+	Degraded  []string  `json:"degraded,omitempty"`
 	// Rows and Cols are the PTY's size now, so a daemon rebuilding the screen
 	// from the replay lays it out the way the program drew it.
 	Rows   int  `json:"rows,omitempty"`
@@ -129,10 +135,13 @@ type holder struct {
 	ring    []byte
 	offset  int64
 	modes   modeTracker
+	sizes   sizeMarks
 	exited  bool
 	code    int
 	// gateways are the servers the daemon registered, by name.
 	gateways map[string]gatewaySpec
+	// views are the captured MCP App views, oldest first. See heldView.
+	views []heldView
 
 	released    chan struct{}
 	releaseOnce sync.Once
@@ -194,6 +203,7 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 		ptmx:     ptmx,
 		started:  time.Now(),
 		clients:  map[*conn]bool{},
+		sizes:    sizeMarks{{0, int(size.Rows), int(size.Cols)}},
 		released: make(chan struct{}),
 	}
 	h.spec.Env = nil
@@ -262,7 +272,8 @@ func (h *holder) pump(readDone chan struct{}) {
 			h.modes.scan(chunk)
 			h.ring = append(h.ring, chunk...)
 			if over := len(h.ring) - scrollbackLimit; over > 0 {
-				h.ring = append([]byte(nil), h.ring[over:]...)
+				h.ring = append([]byte(nil), h.ring[cutPoint(h.ring, over):]...)
+				h.sizes = h.sizes.trim(h.offset - int64(len(h.ring)))
 			}
 			clients := h.clientList()
 			h.mu.Unlock()
@@ -360,7 +371,7 @@ func (h *holder) serve(c *conn) {
 			}
 		case "resize":
 			if message.Rows > 0 && message.Cols > 0 {
-				_ = pty.Setsize(h.ptmx, &pty.Winsize{Rows: uint16(clampSize(message.Rows, 24)), Cols: uint16(clampSize(message.Cols, 80))})
+				h.resize(clampSize(message.Rows, 24), clampSize(message.Cols, 80))
 			}
 		case "gateway_set":
 			if message.Gateway != nil && message.Server != "" {
@@ -371,9 +382,24 @@ func (h *holder) serve(c *conn) {
 				h.gateways[message.Server] = *message.Gateway
 				h.mu.Unlock()
 			}
+		case "view_set":
+			h.setView(message)
+		case "view_update_set":
+			h.setViewUpdate(message)
+		case "view_drop":
+			h.dropView(message.ViewID)
 		case "release":
 			h.release()
 		}
+	}
+}
+
+// resize sizes the PTY and marks where in the output the new size starts.
+func (h *holder) resize(rows, cols int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if pty.Setsize(h.ptmx, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)}) == nil {
+		h.sizes = h.sizes.add(h.offset, rows, cols)
 	}
 }
 
@@ -397,6 +423,8 @@ func (h *holder) attach(c *conn, message frame) error {
 		PID:         h.cmd.Process.Pid,
 		Started:     h.started.UTC(),
 		ReplayStart: h.offset - int64(len(history)),
+		ReplayEnd:   h.offset,
+		Sizes:       slices.Clone(h.sizes),
 		Paste:       h.modes.paste,
 		PasteSeen:   h.modes.pasteSeen,
 		Degraded:    append([]string(nil), h.modes.degraded...),
@@ -419,6 +447,11 @@ func (h *holder) attach(c *conn, message frame) error {
 			return err
 		}
 	}
+	if message.HeldViews {
+		if err := h.replayViews(c, info.Name); err != nil {
+			return err
+		}
+	}
 	if h.exited {
 		return c.write(frame{Type: "exit", Session: info.Name, Code: h.code})
 	}
@@ -428,7 +461,7 @@ func (h *holder) attach(c *conn, message frame) error {
 // startHolder runs the hold verb detached and returns once the session runs.
 // The holder leads its own session, so the daemon ending signals nothing in it.
 func startHolder(socket string, spec frame) (int, error) {
-	self, err := os.Executable()
+	self, err := runnableSelf()
 	if err != nil {
 		return 0, err
 	}
@@ -437,7 +470,8 @@ func startHolder(socket string, spec frame) (int, error) {
 		return 0, err
 	}
 	defer log.Close()
-	command := exec.Command(self, holdCommand, "--socket", socket)
+	program, args := holderCommand(self, socket, runtime.GOOS, os.Getenv(seatSliceEnv), os.Getenv(seatCPUWeightEnv), seatScopeUsable)
+	command := exec.Command(program, args...)
 	command.Stderr = log
 	command.Dir = "/"
 	command.SysProcAttr = detachAttr()

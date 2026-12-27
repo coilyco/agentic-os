@@ -12,7 +12,7 @@ import (
 )
 
 // The logins a daemon can run for the person, and how each CLI's own words are read.
-// docs: .agents/skills/tooling-aterm-client/references/operator-logins.md (COI-4701)
+// docs: .agents/skills/tooling-aterm-client/references/operator-logins.md
 type loginProvider struct {
 	name, title, binary string
 	// needsCode is a CLI that waits on stdin for the code the sign-in page shows.

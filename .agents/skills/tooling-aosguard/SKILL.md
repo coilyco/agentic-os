@@ -40,23 +40,18 @@ login` yourself, and never ask for a sign-in code in chat.
 
 ## aosguard is not ward
 
-They share vocabulary and neither implies anything about the other.
-
-* **aosguard** is generated here by umbra from this repo's guardfiles. It
-  wraps operator APIs behind a rules.
-* **Ward** is a separate product with its own grammar, its own broker, and its
-  own fixed workflows. AOS ships no Ward rules.
-
-The same session that produced the incident above also filed a Ward issue
-citing aosguard's method resolution as evidence about Ward's internals, having
-inferred shared machinery from shared naming. That claim was wrong and was
-withdrawn. **Never reason from one to the other.** A negative fact of this kind
-is exactly what a generated skill will never contain.
+Ward is retired (`COI-2727`). It shared vocabulary with aosguard and nothing
+else, with its own grammar, broker, and fixed workflows. The same session that
+produced the incident above also filed a Ward issue citing aosguard's method
+resolution as evidence about Ward's internals, having inferred shared machinery
+from shared naming. That claim was wrong and was withdrawn. **Never reason from
+one to the other**, including from an old Ward record to aosguard. A negative fact
+of this kind is exactly what a generated skill will never contain.
 
 ## Where things live
 
 * Verbs per area - the generated `aosguard-<area>` skills.
 * Rules and vendored specs - `.umbra/guardfiles/aosguard/`.
-* The guarded `git` (no `--no-verify`, no force-push) - [`references/git-shim.md`](references/git-shim.md). The `rm`, `find`, `mv` fs guard - [`references/fs-shims.md`](references/fs-shims.md). The role-gated `ssh`, `scp`, `sftp` guard - [`references/ssh-shim.md`](references/ssh-shim.md). A seat's `claude` launch with no login - [`references/login-guard.md`](references/login-guard.md). Secrets kept out of a seat's transcript - [`references/secret-guard.md`](references/secret-guard.md).
+* The guarded `git` (no `--no-verify`, no force-push) - [`references/git-shim.md`](references/git-shim.md). The `rm`, `find`, `mv` fs guard - [`references/fs-shims.md`](references/fs-shims.md). The role-gated `ssh`, `scp`, `sftp` guard - [`references/ssh-shim.md`](references/ssh-shim.md). The role-gated `kubectl`, `helm` guard - [`references/kube-shim.md`](references/kube-shim.md). The `aws` guard that refuses a seat an SSM parameter delete - [`references/aws-shim.md`](references/aws-shim.md). A seat's `claude` launch with no login - [`references/login-guard.md`](references/login-guard.md). Secrets kept out of a seat's transcript - [`references/secret-guard.md`](references/secret-guard.md). A seat's read of a private key or the AWS credentials - [`references/key-guard.md`](references/key-guard.md). A stated rule that cites no written home - [`references/rule-claim-guard.md`](references/rule-claim-guard.md). Refusals as Honeycomb spans - [`references/refusal-telemetry.md`](references/refusal-telemetry.md).
 * Build rule and ownership - [`references/aosguard.md`](references/aosguard.md).
 * CERTIFICATE_VERIFY_FAILED on every call - [`references/tls-trust-store.md`](references/tls-trust-store.md). It is a local empty trust store, not a bad endpoint or credential.

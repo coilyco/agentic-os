@@ -9,7 +9,7 @@
   import { refusalText, type SeatSearchResult, type TranscriptMatch } from "../lib/transcript";
   import { matchKindText, splitMarks } from "../lib/transcript-search";
 
-  // One search over every live seat on this host, grouped by seat (COI-3797). A tap opens the seat at the match.
+  // One search over every live seat on this host, grouped by seat. A tap opens the seat at the match.
   const WAIT_MS = 300;
   let query = $state("");
   let results = $state<SeatSearchResult[]>([]);
@@ -67,7 +67,7 @@
     <h2 id="seat-search-title" class="visually-hidden">Search every seat</h2>
     <div class="bar" role="search">
       <div class="field">
-        <input bind:value={query} type="search" aria-label="Search every seat's transcript" placeholder="Search every seat" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={(event) => event.key === "Enter" && (clearTimeout(timer), void run())} />
+        <input class="th-input" bind:value={query} type="search" aria-label="Search every seat's transcript" placeholder="Search every seat" autocomplete="off" spellcheck="false" enterkeyhint="search" oninput={changed} onkeydown={(event) => event.key === "Enter" && (clearTimeout(timer), void run())} />
         {#if phase === "searching" && query.trim()}<span class="bar-vine"><Vine seed={4124} shape="rule" sides="end" growing /></span>{/if}
       </div>
       <span class="count" role="status" aria-live="polite">{status}</span>
@@ -112,8 +112,8 @@
   .field { position: relative; display: flex; }
   .bar-vine { position: absolute; left: 0; right: 0; bottom: 0; }
   .count:not(:empty) { padding: 4px 2px 0; }
-  input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px var(--font-body); }
-  input:focus-visible, .hit:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  input { flex: 1 1 auto; min-width: 0; }
+  .hit:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
   .count { font-size: 13px; color: var(--muted); }
   .seat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
   h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 14px var(--font-body); color: var(--text); }

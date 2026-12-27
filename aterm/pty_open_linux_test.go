@@ -20,7 +20,7 @@ func growStack(frames int) byte {
 }
 
 // creack/pty v1.1.24 lost the slave number when GC shrank the stack mid-call, and
-// opened /dev/pts/0, another seat's terminal. A spawn then failed EPERM (COI-4847).
+// opened /dev/pts/0, another seat's terminal. A spawn then failed EPERM.
 func TestPTYOpenNamesItsOwnSlaveWhileGCShrinksStacks(t *testing.T) {
 	// Holds the lowest free index, so a lost number cannot happen to be right.
 	first, firstSlave, err := pty.Open()

@@ -1,4 +1,4 @@
-// The view of a seat this device shows: a level, and whether the screen is up (COI-3532).
+// The view of a seat this device shows: a level, and whether the screen is up.
 // Kept per seat on the device. Nothing here reaches the host.
 import { LEVELS, type Level } from "./transcript";
 

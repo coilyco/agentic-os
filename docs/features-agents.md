@@ -15,10 +15,9 @@ The canonical base repos themselves (`agentic-os`, `agentic-os-kai`) are exempt 
 
 ## Enforcement and application
 
-- **`agents-pointer`** (pre-commit hook) regenerates the expected block offline from the repo's org, derived from its git remotes, and fails on drift, a missing block, or a legacy intro line lingering beside it. It no-ops for unmanaged orgs, exempt base repos, a symlinked `AGENTS.md`, or a repo with no root `AGENTS.md`.
 - **`apply-agents-pointer`** injects or refreshes the block in place. Idempotent: it strips any prior managed block and known legacy intro lines, then inserts the fresh block right after the first H1.
 
-This repo ships the validator and the applier. The fleet rollout that lands the block on every managed repo's canonical `main` is `scripts/agents-pointer-migrate.py` in infrastructure (`just agents-pointer-migrate`), per the authoring-vs-rollout split. (The earlier report-only Ansible `agents-pointer` role was retired when fleet pre-commit and pointer rollout moved onto the ward container.)
+This repo ships the generator and the applier. The `agents-pointer` drift hook was removed in COI-4990 because no consumer enabled it. The fleet rollout that lands the block on every managed repo's canonical `main` is `scripts/agents-pointer-migrate.py` in infrastructure (`just agents-pointer-migrate`), per the authoring-vs-rollout split. (The earlier report-only Ansible `agents-pointer` role was retired when fleet pre-commit and pointer rollout moved onto the ward container.)
 
 ## Features: managed git-workflow block
 
@@ -36,22 +35,15 @@ Agent naming and composition state.
 
 Every agent session names itself from its composition: `acompose whoami` prints the composed seat, its subject pronoun, and the dictatable session short id (`Angie [she] uz86`). `docker/dev-base/session-name.sh` wraps that in the SessionStart banner and prints nothing when there is no projection, rather than inventing a name.
 
-This replaces a locally derived `<harness>-<os>-<hostname>-<tag>-<pronouns>` name. That scheme could not know the composed seat, so an agent introduced itself as one thing while its status line said another, and it existed as two copies that had to stay format-identical.
+This replaces a locally derived `<harness>-<os>-<hostname>-<tag>-<pronouns>` name. That scheme could not know the composed seat, so an agent introduced itself as one thing while its banner said another, and it existed as two copies that had to stay format-identical.
 
-The claude-hooks ansible role wires Claude Code's status line and SessionStart
-hook without clobbering an operator setting. Its base merge also disables
+The claude-hooks ansible role wires Claude Code's SessionStart hook and removes
+the retired status line it once wrote, without clobbering an operator setting. Its base merge also disables
 auto-memory and denies the `claude-in-chrome` computer-use MCP while preserving
 other user denies. Other harnesses export `AOS_AGENT_HARNESS=<harness>` and use
 the hook points they expose. Local computation stays authoritative. The fleet
 permission denies it also converges are described in
 [native-claude-credentials.md](native-claude-credentials.md).
-
-### Composed status line
-
-The [status-line composer](dev-base-agent-identity.md) discovers ordered providers on hosts
-and in dev-base containers. Its built-in provider shows the active Agent
-Compose seat and bundle health. User and repository provider directories can
-add, replace, or mask rows without forking the composer.
 
 ## Composed cross-harness agent context
 
@@ -61,6 +53,8 @@ A missing source degrades rather than freezes: Agent Compose skips it with a
 warning and composes from the rest, while still refusing an empty result.
 Infrastructure convergence and bare `acompose` refresh the load points through
 the Go product. AOS ships no second composer or SessionStart refresh hook.
+
+A goose seat gets its [seat name and the role's denied tools](native-goose-identity.md) at launch.
 
 ## Features: shell and secret handling
 

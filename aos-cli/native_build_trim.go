@@ -14,7 +14,7 @@ import (
 )
 
 // A live session's Cargo targets are trimmed while it runs, because the shadow sweep
-// only takes them once it ends. docs/native-agent-workspaces.md (COI-4682).
+// only takes them once it ends. docs/native-agent-workspaces.md.
 const (
 	nativeBuildIdleEnv   = "AOS_BUILD_TRIM_IDLE"
 	nativeBuildBudgetEnv = "AOS_BUILD_TRIM_BUDGET_GB"

@@ -145,7 +145,7 @@ def test_apply_gives_a_repo_on_the_retired_lane_the_guarded_shape():
 
 def test_a_retired_declaration_is_refused_rather_than_read_as_undeclared():
     # This assertion used to be `check_drift(out) == []`, which is the silent
-    # pass itself: the block rendered guarded and nobody was told why. #7532
+    # pass itself: the block rendered guarded and nobody was told why.
     out = apply_to_text(AGENTS.format(lane=MERGE_MAIN))
 
     problems = check_drift(out)
@@ -236,7 +236,6 @@ def test_every_lane_carries_both_merge_directions():
 
 
 def test_every_lane_names_the_recovery_from_a_behind_base_405():
-    # 17 of 33 merge asks to Kai followed this 405 (teable:coilyco/agentic-os#8656).
     for lane in LANES:
         block = render_block(lane)
         assert 'is yours to fix, never a reason to ask' in block

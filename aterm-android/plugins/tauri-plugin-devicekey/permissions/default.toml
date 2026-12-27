@@ -1,5 +1,5 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Lets the aterm window ask for the device key's status, enroll it, sign an assertion or an approval, forget it, and keep the app's stored sign-in."
-permissions = ["allow-status", "allow-enroll", "allow-sign", "allow-sign-approval", "allow-forget", "allow-session-read", "allow-session-write", "allow-session-clear"]
+description = "Lets the aterm window ask for the device key's status, enroll it, sign an assertion or an approval, forget it, keep the app's stored sign-in, and keep a direct connection's unlock proof."
+permissions = ["allow-status", "allow-enroll", "allow-sign", "allow-sign-approval", "allow-forget", "allow-session-read", "allow-session-write", "allow-session-clear", "allow-resume-read", "allow-resume-write", "allow-resume-clear"]

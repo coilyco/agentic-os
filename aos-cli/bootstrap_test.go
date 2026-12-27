@@ -388,7 +388,7 @@ func environmentContains(environment []string, want string) bool {
 	return false
 }
 
-// refuseChownOnReadOnly mimics the Docker Desktop bind mount (COI-1841). Its
+// refuseChownOnReadOnly mimics the Docker Desktop bind mount. Its
 // users stay serial because they swap a package variable.
 func refuseChownOnReadOnly(t *testing.T) {
 	t.Helper()

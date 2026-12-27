@@ -163,7 +163,81 @@ def test_rm_still_runs_when_the_caller_passes_no_path(world, tmp_path: Path) -> 
     assert result.returncode == 0 and not victim.exists(), result.stderr
 
 
-# macOS mktemp ignores TMPDIR for the bare and -t forms (COI-3177), so the stub
+@pytest.fixture()
+def shell(world, tmp_path: Path):
+    """Run a shell line whose only real rm is a recorder, so no test can delete anything.
+
+    Returns the exit status, stderr and the arguments each rm that got past the
+    guard was called with. The stub stands where the system rm would, after the shims.
+    """
+    shadow, _, _ = world
+    shims = tmp_path / "shims"
+    recorder = tmp_path / "recorder"
+    recorder.mkdir()
+    log = tmp_path / "reached.log"
+    stub = recorder / "rm"
+    stub.write_text(f'#!/bin/sh\necho "$*" >> {log}\n')
+    stub.chmod(0o755)
+
+    def run(line: str, cwd: Path = shadow):
+        env = {**os.environ, "AOS_NATIVE_SESSION_PROJECTS": str(shadow / "projects"),
+               "PATH": f"{shims}{os.pathsep}{recorder}{os.pathsep}/usr/bin:/bin"}
+        done = subprocess.run(["/bin/sh", "-c", line], cwd=cwd, env=env,
+                              capture_output=True, text=True)
+        reached = log.read_text().splitlines() if log.exists() else []
+        return done.returncode, done.stderr, reached
+
+    return run
+
+
+# COI-5506: the reported call, as a seat typed it. A redirect hides the refusal text
+# and never changes the operands, so rm sees the same path and must refuse the same way.
+@pytest.mark.parametrize("operand", [
+    "/.agent-compose", "/x", "//x", "/./x", "/x/", "/x/.", "/x/../y",
+])
+def test_rm_of_a_path_directly_under_root_is_refused_with_its_redirect(shell, operand) -> None:
+    status, _, reached = shell(f"rm -rf {operand} 2>/dev/null")
+    assert status == 2 and reached == []
+
+
+def test_rm_of_a_name_under_root_is_refused_from_the_root_directory(shell) -> None:
+    status, err, reached = shell("rm -rf .agent-compose", cwd=Path("/"))
+    assert status == 2 and reached == [] and "outside the session shadow" in err
+
+
+def test_rm_is_refused_in_every_position_of_a_compound_line(shell) -> None:
+    for line in (
+        "true && rm -rf /x 2>/dev/null",
+        "false || rm -rf /x 2>/dev/null; true",
+        "echo a; rm -rf /x 2>/dev/null; ls -d /x",
+        "(rm -rf /x) 2>/dev/null",
+        "for m in a b; do rm -rf /x 2>/dev/null; done",
+        "rm -rf /x 2>/dev/null\nls /x\n",
+        "echo $(rm -rf /x 2>/dev/null)",
+    ):
+        status, _, reached = shell(line)
+        assert reached == [], line
+        assert status in (0, 2), line  # the line's own exit, not rm's
+
+
+def test_rm_inside_a_loop_runs_while_the_last_rm_outside_is_refused(world, shell) -> None:
+    shadow, _, _ = world
+    inside = shadow / "projects" / "cwd"
+    line = (f"for m in a b; do rm -rf {inside} && mkdir -p {inside}; done; "
+            "rm -rf /.agent-compose 2>/dev/null; ls -d /.agent-compose 2>&1 | tail -1")
+    _, _, reached = shell(line)
+    assert reached == [f"-rf {inside}"] * 2
+
+
+@pytest.mark.parametrize("line", [
+    'rm -rf "$UNSET/x"', 'rm -rf "${UNSET}/"', 'rm -rf $UNSET/x', 'rm -rf -- "$UNSET"/x',
+])
+def test_an_unset_variable_that_turns_the_operand_into_root_is_refused(shell, line) -> None:
+    status, _, reached = shell(f"unset UNSET; {line}")
+    assert status == 2 and reached == []
+
+
+# macOS mktemp ignores TMPDIR for the bare and -t forms, so the stub
 # exists there only. GNU mktemp honours TMPDIR and gets no stub.
 darwin_only = pytest.mark.skipif(sys.platform != "darwin", reason="the mktemp stub is macOS only")
 
@@ -261,3 +335,104 @@ def test_the_env_file_drops_a_find_function_and_fronts_the_guards(tmp_path: Path
     script = f'find() {{ echo function; }}; PATH=/usr/bin:/bin; . "{shims}/claude-env.sh"; command -v find git'
     out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
     assert out.stdout.split() == [str(shims / "find"), str(shims / "git")]
+
+
+def test_a_skipped_tool_keeps_the_binary_already_installed(tmp_path: Path) -> None:
+    shims = tmp_path / "shims"
+    shims.mkdir()
+    (shims / "rm").write_text("built guard binary")
+    env = {**os.environ, "AOS_SHIM_SKIP": "rm git"}
+    subprocess.run(["sh", str(INSTALL), str(shims)], check=True, capture_output=True, env=env)
+    assert (shims / "rm").read_text() == "built guard binary"
+    assert not (shims / "git").exists()
+    assert "fs_guard.py" in (shims / "mv").read_text()
+
+
+@pytest.fixture()
+def granting(world, tmp_path: Path):
+    """A config granting one role a write on app.cfg and a delete on app.cfg.tmp."""
+    shadow, outside, run = world
+    live, spare = outside / "app.cfg", outside / "app.cfg.tmp"
+    for path in (live, spare, outside / "other.cfg", shadow / "projects" / "new"):
+        path.write_text(path.name)
+    config = tmp_path / "home" / ".config" / "agentic-os" / "fs-guard.txt"
+    config.parent.mkdir(parents=True)
+    later = "2999-01-01T00:00Z"
+    config.write_text(f"# comment\nwrite builder {later} {live}\ndelete builder {later} {spare}\n")
+
+    def call(line: str, role: str = "builder"):
+        words = line.format(out=outside, new=shadow / "projects" / "new").split()
+        extra = {"HOME": str(tmp_path / "home"), "AGENT_GIT_ATTRIBUTION_ROLE": role}
+        return run(*words, extra=extra)
+
+    return outside, call
+
+
+@pytest.mark.parametrize("line", [
+    "mv {new} {out}/app.cfg",
+    "mv -f -- {new} {out}/app.cfg",
+    "rm {out}/app.cfg.tmp",
+    "rm -f {out}/app.cfg.tmp",
+    "mv {out}/app.cfg.tmp {out}/app.cfg",
+])
+def test_a_role_grant_admits_its_exact_file_and_use(granting, line) -> None:
+    _, call = granting
+    result = call(line)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("line", [
+    "mv {new} {out}/other.cfg",
+    "mv {new} {out}/app.cfg.tmp",
+    "mv {new} {out}/app.cfg.bak",
+    "mv {out}/app.cfg {new}.moved",
+    "mv {out}/other.cfg {out}/app.cfg",
+    "mv --backup {new} {out}/app.cfg",
+    "mv {new} {out}/other.cfg {out}/app.cfg",
+    "mv -t {out} {new}",
+    "rm {out}/app.cfg",
+    "rm {out}/other.cfg",
+    "rm {out}/app.cfg.tmp {out}/other.cfg",
+    "rm -rf {out}/app.cfg.tmp",
+    "find {out}/app.cfg.tmp -delete",
+])
+def test_a_role_grant_admits_nothing_beside_its_file_and_use(granting, line) -> None:
+    outside, call = granting
+    before = sorted((p.name, p.read_text()) for p in outside.iterdir())
+    assert call(line).returncode == 2
+    assert sorted((p.name, p.read_text()) for p in outside.iterdir()) == before
+
+
+@pytest.mark.parametrize("role", ["", "other-role"])
+def test_a_grant_belongs_to_its_role_alone(granting, role) -> None:
+    outside, call = granting
+    assert call("rm {out}/app.cfg.tmp", role).returncode == 2
+    assert (outside / "app.cfg.tmp").exists()
+
+
+@pytest.mark.parametrize("kind", ["directory", "symlink"])
+def test_a_grant_moves_only_a_regular_file(world, granting, kind) -> None:
+    shadow, outside, _ = world
+    _, call = granting
+    source = shadow / "projects" / "new"
+    source.unlink()
+    source.mkdir() if kind == "directory" else source.symlink_to(outside / "other.cfg")
+    assert call("mv {new} {out}/app.cfg").returncode == 2
+    assert (outside / "app.cfg").read_text() == "app.cfg"
+
+
+def test_a_granted_name_that_became_a_directory_is_refused(granting) -> None:
+    outside, call = granting
+    (outside / "app.cfg.tmp").unlink()
+    (outside / "app.cfg.tmp").mkdir()
+    assert call("rm -f {out}/app.cfg.tmp").returncode == 2
+    assert (outside / "app.cfg.tmp").is_dir()
+
+
+@pytest.mark.parametrize("until", ["2000-01-01T00:00Z", "soon", ""])
+def test_a_grant_without_a_future_end_admits_nothing(granting, tmp_path: Path, until) -> None:
+    outside, call = granting
+    config = tmp_path / "home" / ".config" / "agentic-os" / "fs-guard.txt"
+    config.write_text(f"delete builder {until} {outside / 'app.cfg.tmp'}\n")
+    assert call("rm {out}/app.cfg.tmp").returncode == 2
+    assert (outside / "app.cfg.tmp").exists()

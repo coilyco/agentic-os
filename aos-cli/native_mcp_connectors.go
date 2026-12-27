@@ -83,7 +83,10 @@ func writeConnectorSettings(dir, role, base string, allow []map[string]any, deny
 			return "", fmt.Errorf("parse settings %s: %w", base, err)
 		}
 	}
-	doc["allowedMcpServers"] = allow
+	// A deny-only launch names no allowlist, and a null one must not be written.
+	if len(allow) > 0 {
+		doc["allowedMcpServers"] = allow
+	}
 	if len(deny) > 0 {
 		permissions, _ := doc["permissions"].(map[string]any)
 		if permissions == nil {

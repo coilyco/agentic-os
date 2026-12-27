@@ -1,4 +1,4 @@
-// COI-2497: another seat launching must leave the open seat's terminal as it was.
+// another seat launching must leave the open seat's terminal as it was.
 import { afterEach, expect, it } from "vitest";
 import { pause, screenText, SEATS, startBed, until, type Bed } from "./bed.ts";
 

@@ -258,6 +258,7 @@ func runBundles(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		if err := writeBundle(item, plan.Icon, plan.Tag); err != nil {
 			return err
 		}
+		registerBundle(ctx, stdout, item.Path)
 	}
 	if cmd.Bool("prune") {
 		// Pruned only after every write landed, so a failed run removes nothing.
@@ -282,7 +283,7 @@ func buildBundlePlan(ctx context.Context, deps commandDeps, cmd *cli.Command) (b
 	if err != nil {
 		return bundlePlan{}, fmt.Errorf("aos binary: %w", err)
 	}
-	terminal, err := requireBinary(deps.lookPath, cmd.String("terminal-bin"))
+	terminal, err := requireTerminal(deps.lookPath, cmd.String("terminal-bin"))
 	if err != nil {
 		return bundlePlan{}, fmt.Errorf("terminal binary: %w", err)
 	}

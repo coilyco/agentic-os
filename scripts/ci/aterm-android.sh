@@ -48,6 +48,26 @@ use_java() {
   export PATH="$JAVA_HOME/bin:$build_tools_dir:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 }
 
+# Maven Central answers hosted runners with 429 (COI-5039), so CI asks Google's mirror
+# of it first. Central stays declared by the project as the fallback.
+central_mirror() {
+  [ -n "${CI:-}" ] || return 0
+  mkdir -p "$HOME/.gradle/init.d"
+  cat >"$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+}
+allprojects {
+    buildscript.repositories { maven { url = mirror } }
+    repositories { maven { url = mirror } }
+}
+GRADLE
+}
+
 toolchain() {
   # A hosted runner is not root. The JDK path below is Debian's openjdk-17 layout.
   local as_root=""
@@ -80,6 +100,7 @@ toolchain() {
     echo "${BUNDLETOOL_SHA256}  $bundletool_jar.part" | sha256sum -c -
     mv "$bundletool_jar.part" "$bundletool_jar"
   fi
+  central_mirror
   java -version
   echo "toolchain ready: platform $ANDROID_PLATFORM, build-tools $BUILD_TOOLS, ndk $NDK_VERSION, rust target $RUST_TARGET"
 }
@@ -125,6 +146,7 @@ build() {
   cd "$repo_root"
   just aterm-client-install
   VITE_ATERM_APP=1 just aterm-client-build
+  just aterm-android-words
   just aterm-android-install
   cargo metadata --locked --format-version 1 --filter-platform "$RUST_TARGET" \
     --manifest-path "$android_dir/src-tauri/Cargo.toml" >/dev/null || fail "Cargo.lock is missing or stale, run just aterm-android-lock"
@@ -142,7 +164,7 @@ build() {
 }
 
 # ime_patch: swap in our MainActivity, which keeps the keyboard off the message box
-# on Android 15 and later (COI-3575). Run after every android init.
+# on Android 15 and later. Run after every android init.
 ime_patch() {
   local target
   target=$(find "$android_dir/src-tauri/gen/android/app/src/main" -name MainActivity.kt 2>/dev/null)
@@ -151,7 +173,7 @@ ime_patch() {
 }
 
 # icon_patch: put our launcher icons over the template's, which `android init` leaves
-# behind (COI-3616). Run after every android init, with ime_patch.
+# behind. Run after every android init, with ime_patch.
 icon_patch() {
   local res="$android_dir/src-tauri/gen/android/app/src/main/res"
   [ -d "$res" ] || fail "no generated res directory at $res"
@@ -161,7 +183,7 @@ icon_patch() {
 }
 
 # push_patch [fixture]: ATERM_ANDROID_GOOGLE_SERVICES_JSON as the resources Firebase
-# reads, unset leaves push off. Contract: references/android-push.md (COI-3750).
+# reads, unset leaves push off. Contract: references/android-push.md.
 push_patch() {
   local values="$android_dir/src-tauri/gen/android/app/src/main/res/values" json="${ATERM_ANDROID_GOOGLE_SERVICES_JSON:-}" from=deployment
   if [ -z "$json" ] && [ "${1:-}" = fixture ]; then
@@ -215,7 +237,8 @@ check_icon() {
     cmp -s "$work/$entry" "$ours" || python3 -I "$repo_root/scripts/ci/aterm_png_same.py" "$work/$entry" "$ours" \
       || fail "$entry in $apk ($(wc -c <"$work/$entry") bytes) is not the repo's picture ($(wc -c <"$ours") bytes), so the launcher icon is not ours (COI-3616)"
   done
-  if unzip -l "$apk" | grep -q 'res/drawable-v24/ic_launcher_foreground.xml'; then
+  # Not `| grep -q`: under pipefail its early exit fails unzip and reads as absent.
+  if unzip -l "$apk" res/drawable-v24/ic_launcher_foreground.xml >/dev/null 2>&1; then
     fail "$apk still carries the template's launcher foreground (COI-3616)"
   fi
   rm -rf "$work"
@@ -267,7 +290,6 @@ verify() {
   printf '%s\n' "$badging" | grep -q "^native-code: 'arm64-v8a'$" || fail "native code is not arm64-v8a only"
   printf '%s\n' "$badging" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:)"
   check_icon "$apk"
-  debug_speech "$apk" absent
   work=$(mktemp -d)
   unzip -q -o "$apk" 'lib/arm64-v8a/*.so' -d "$work"
   libs=$(find "$work/lib/arm64-v8a" -name '*.so')
@@ -280,24 +302,6 @@ verify() {
   done
   rm -rf "$work"
   echo "signer SHA-256: $cert"
-}
-
-# debug_speech APK present|absent: the debug-only recognizers (Fake, Vosk) are in a debug
-# build and in no release build. Dex strings, native libs and the manifest are all read.
-debug_speech() {
-  local apk="${1:?usage: debug_speech APK present|absent}" want="${2:?usage: debug_speech APK present|absent}" hits=0 work
-  work=$(mktemp -d)
-  unzip -q -o "$apk" 'classes*.dex' 'AndroidManifest.xml' -d "$work"
-  hits=$(cat "$work"/classes*.dex | grep -ac -E 'VoskRecognitionService|FakeRecognitionService|Lorg/vosk/' || true)
-  hits=$((hits + $(unzip -l "$apk" | grep -c -E 'libvosk|libjnidispatch' || true)))
-  hits=$((hits + $(aapt2 dump xmltree --file AndroidManifest.xml "$apk" | grep -c -E '(Vosk|Fake)RecognitionService' || true)))
-  rm -rf "$work"
-  if [ "$want" = absent ]; then
-    [ "$hits" -eq 0 ] || fail "$apk carries the debug-only recognizers ($hits hits), a release build must not"
-  else
-    [ "$hits" -gt 0 ] || fail "$apk has no debug recognizer, so the release assertion would pass for nothing"
-  fi
-  echo "debug recognizers $want in $apk ($hits hits)"
 }
 
 # same-app PREV NEW: Android updates in place on the same package, the same signer, and a
@@ -346,6 +350,7 @@ build_debug() {
   cd "$repo_root"
   just aterm-client-install
   VITE_ATERM_APP=1 just aterm-client-build
+  just aterm-android-words
   just aterm-android-install
   rustup target add "$rust_target"
   rm -rf "$android_dir/src-tauri/gen/android"
@@ -363,7 +368,7 @@ build_debug() {
   printf '%s\n' "$badging" | grep -q "^native-code: '$native'$" || fail "native code is not $native only"
   printf '%s\n' "$badging" | grep -q "^application-debuggable" || fail "the APK is not debuggable"
   check_icon "$found"
-  debug_speech "$found" present
+  unzip -l "$found" | grep -q ' assets/home-words.js$' || fail "the APK has no home-words.js, so a closed app could not word its widgets"
   # wry builds the DevTools call only with debug_assertions or its devtools feature.
   unzip -p "$found" "lib/$native/*.so" | strings -a | grep -q 'setWebContentsDebuggingEnabled' \
     || fail "the debug APK's native library has no WebView DevTools call, so the emulator verbs cannot drive it"
@@ -456,10 +461,9 @@ case "$cmd" in
   push-patch) push_patch "$@" ;;
   push-fixture) push_fixture ;;
   check-icon) check_icon "$@" ;;
-  debug-speech) debug_speech "$@" ;;
   version-code) version_code "$@" ;;
   sign-bundle) sign_bundle "$@" ;;
   verify-bundle) verify_bundle "$@" ;;
   app-id) echo "$APP_ID" ;;
-  *) fail "usage: aterm-android.sh toolchain | build VERSION OUT | sign IN OUT | verify APK | same-app PREV NEW | against-release TAG NEW | bundle VERSION OUT | build-debug ABI OUT | sign-bundle IN OUT | verify-bundle AAB | icon-patch | push-patch [fixture] | push-fixture | check-icon APK | debug-speech APK present|absent | version-code [EPOCH] | app-id" ;;
+  *) fail "usage: aterm-android.sh toolchain | build VERSION OUT | sign IN OUT | verify APK | same-app PREV NEW | against-release TAG NEW | bundle VERSION OUT | build-debug ABI OUT | sign-bundle IN OUT | verify-bundle AAB | icon-patch | push-patch [fixture] | push-fixture | check-icon APK | version-code [EPOCH] | app-id" ;;
 esac

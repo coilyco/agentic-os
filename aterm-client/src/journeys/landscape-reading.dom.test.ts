@@ -1,4 +1,4 @@
-// COI-3341: a phone on its side reads one seat. The chrome folds into a rail, the seat's
+// a phone on its side reads one seat. The chrome folds into a rail, the seat's
 // terminal takes the rest, the side panel opens over it, and rotating back restores the
 // portrait layout. How many rows fit and where the rail sits are measured on a screen.
 import { afterEach, expect, it, vi } from "vitest";

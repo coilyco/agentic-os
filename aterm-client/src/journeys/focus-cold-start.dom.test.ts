@@ -1,4 +1,4 @@
-// COI-3646: a seat whose view is Focus opens in Focus on a cold start, with no switching.
+// a seat whose view is Focus opens in Focus on a cold start, with no switching.
 import { afterEach, expect, it } from "vitest";
 import { pause, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
@@ -37,6 +37,7 @@ it("does not strand the seat on its screen when a first read is refused for now"
   await bed.openSeat(SEATS.imp);
   await until(fallback, "the screen fallback");
   bed.mock.refuseTranscript(imp, null);
+  bed.mock.unlockAll();
   await until(() => feed()?.textContent?.includes("The stripe was placed by row number."), "Focus to follow once the host answers", 8000);
   await until(() => !fallback(), "the fallback to go");
 });

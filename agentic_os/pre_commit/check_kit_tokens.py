@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Fail when inlined design-kit `:root` values drift from a published manifest.
+
+Opt in per repo. Without the config section the hook does nothing.
+
+    [tool.agentic-os.kit-tokens]
+    manifest = "https://.../kit.json"
+    pin = "<manifest hash>"  # in config, so re-copying the CSS keeps it
+    files = ["path/to/vendored.css"]
+"""
+
+from __future__ import annotations
+
+import json
+import os.path
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+from agentic_os.config import (
+    get_str_option,
+    has_hook_config,
+    is_enabled,
+    load_str_list,
+)
+
+HOOK_ID = "kit-tokens"
+REPO_ROOT = Path.cwd()
+TIMEOUT_SECONDS = 10
+
+COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+# Only a bare `:root`: `:root[data-theme]` and `html:root` are grounds, not primitives.
+ROOT_BLOCK = re.compile(r"(?<![\w\])-]):root\s*\{([^{}]*)\}")
+DECLARATION = re.compile(r"(--[A-Za-z0-9_-]+)\s*:\s*([^;}]+)")
+
+
+class Unverified(Exception):
+    """The manifest could not be read, which is never the same as in sync."""
+
+
+def fetch_manifest(url: str) -> tuple[str, dict[str, str]]:
+    """Return (hash, tokens) from the published manifest."""
+    if not url.startswith(("https://", "http://")):
+        raise Unverified(f"manifest must be an http(s) URL, got {url!r}")
+    request = urllib.request.Request(url, headers={"User-Agent": "agentic-os"})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+            data = json.load(response)
+    except (OSError, ValueError) as error:
+        raise Unverified(f"could not read {url}: {error}") from error
+    if not isinstance(data, dict):
+        raise Unverified(f"{url} is not a manifest object")
+    digest, tokens = data.get("hash"), data.get("tokens")
+    if not isinstance(digest, str) or not isinstance(tokens, dict) or not tokens:
+        raise Unverified(f"{url} carries no hash and tokens")
+    return digest, {str(k): str(v) for k, v in tokens.items()}
+
+
+def normalize(value: str) -> str:
+    """Fold the differences a CSS compiler introduces without changing a value."""
+    value = " ".join(value.split()).lower()
+    return re.sub(r"(?<![\d.])0+(?=\.\d)", "", value)
+
+
+def vendored_primitives(text: str) -> list[tuple[str, str]]:
+    """Every literal custom property declared on a bare `:root`."""
+    return [
+        (name, value.strip())
+        for block in ROOT_BLOCK.findall(COMMENT.sub("", text))
+        for name, value in DECLARATION.findall(block)
+        if "var(" not in value
+    ]
+
+
+def drift(rel: str, text: str, tokens: dict[str, str]) -> list[str]:
+    """Problems in one vendored file, judged against the manifest tokens."""
+    # A kit-namespaced name the manifest no longer has is a retired token. A
+    # manifest with no shared namespace gives nothing to tell that apart by.
+    prefix = os.path.commonprefix(list(tokens))
+    namespaced = len(prefix) > 2
+    problems: list[str] = []
+    matched = 0
+    for name, value in vendored_primitives(text):
+        published = tokens.get(name)
+        if published is None:
+            if namespaced and name.startswith(prefix):
+                problems.append(f"{rel}: {name} is not in the manifest")
+            continue
+        matched += 1
+        if normalize(value) != normalize(published):
+            problems.append(f"{rel}: {name} is {value}, the manifest says {published}")
+    if not matched:
+        problems.append(f"{rel}: no manifest token on :root, so nothing was checked")
+    return problems
+
+
+def check(root: Path) -> list[str]:
+    """Problems for the repo at `root`, empty when unconfigured or in sync."""
+    if not has_hook_config(HOOK_ID, root) or not is_enabled(HOOK_ID, root):
+        return []
+    url = get_str_option(HOOK_ID, "manifest", "", root)
+    pin = get_str_option(HOOK_ID, "pin", "", root)
+    files = load_str_list(HOOK_ID, "files", root)
+    missing = [k for k, v in (("manifest", url), ("pin", pin), ("files", files)) if not v]
+    if missing:
+        return [f"[tool.agentic-os.{HOOK_ID}] is missing: {', '.join(missing)}"]
+
+    digest, tokens = fetch_manifest(url)
+    problems: list[str] = []
+    for rel in files:
+        try:
+            text = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f"{rel}: unreadable ({error})")
+            continue
+        problems.extend(drift(rel, text, tokens))
+    if pin != digest:
+        problems.append(
+            f"pin {pin} is stale, the manifest is {digest}. Re-copy the kit, "
+            "then move the pin."
+        )
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    del argv
+    try:
+        problems = check(REPO_ROOT)
+    except Unverified as error:
+        print(f"{HOOK_ID}: UNVERIFIED, {error}", file=sys.stderr)
+        return 1
+    for problem in problems:
+        print(f"{HOOK_ID}: {problem}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

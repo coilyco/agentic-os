@@ -1,4 +1,4 @@
-// COI-3521: one Settings page, reached from home, holding this device's settings.
+// one Settings page, reached from home, holding this device's settings.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

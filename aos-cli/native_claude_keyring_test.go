@@ -104,7 +104,7 @@ func TestSeedCanonicalClaudeCredentialNeverOverwritesALiveFile(t *testing.T) {
 	}
 }
 
-// The trap #7258 names: a husk stamped into the future disarmed the seed for
+// The trap: a husk stamped into the future disarmed the seed for
 // good, against a file that can never work.
 func TestSeedCanonicalClaudeCredentialRepairsAStampedHusk(t *testing.T) {
 	home := t.TempDir()

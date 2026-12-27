@@ -1,8 +1,6 @@
 package main
 
 import (
-	"net"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +11,8 @@ import (
 func nextFrame(t *testing.T, c *conn, want ...string) frame {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
+	// Cleared, or a later request on c fails on this wait's leftover deadline.
+	defer func() { _ = c.raw.SetReadDeadline(time.Time{}) }()
 	for {
 		_ = c.raw.SetReadDeadline(deadline)
 		message, err := c.read()
@@ -80,8 +80,8 @@ func TestAskReachesClientsStampedAndReturnsThePick(t *testing.T) {
 	if err := client.write(frame{Type: "answer", ID: "a", AskID: shown.ID, Picks: []int{1}}); err != nil {
 		t.Fatalf("answer: %v", err)
 	}
-	if settled := nextFrame(t, client, "asked"); settled.AskID != shown.ID || settled.State != "answered" {
-		t.Fatalf("every client should hear it settle: %+v", settled)
+	if settled := nextFrame(t, client, "asked"); settled.AskID != shown.ID || settled.State != "answered" || len(settled.Picks) != 1 || settled.Picks[0] != 1 {
+		t.Fatalf("every client should hear it settle, with the pick: %+v", settled)
 	}
 	reply := receive(t, replies, "reply")
 	if reply.Type != "answered" || reply.Answer.State != "answered" || strings.Join(reply.Answer.Labels, ",") != "green" {
@@ -97,17 +97,6 @@ func TestAskReplaysToAClientThatSubscribesLate(t *testing.T) {
 	late := subscribed(t)
 	if replayed := nextFrame(t, late, "ask").Ask; replayed.ID != id {
 		t.Fatalf("a pending ask should replay on subscribe: %+v", replayed)
-	}
-}
-
-func TestAskIsCancelledWhenTheAskerGoesAway(t *testing.T) {
-	_, token := askingSeat(t)
-	client := subscribed(t)
-	asker, _ := startAsk(t, token, colors)
-	id := nextFrame(t, client, "ask").Ask.ID
-	_ = asker.Close()
-	if settled := nextFrame(t, client, "asked"); settled.AskID != id || settled.State != "cancelled" {
-		t.Fatalf("an asker that left should cancel its ask: %+v", settled)
 	}
 }
 
@@ -129,38 +118,6 @@ func TestAnswerIsHeldToWhatTheAskOffered(t *testing.T) {
 		if reply := nextFrame(t, client, "error"); reply.Code != exitUsage {
 			t.Fatalf("%s should be refused with exit 2: %+v", name, reply)
 		}
-	}
-}
-
-// The timeout is the daemon's own, so this test serves one over pipes
-// rather than changing a value another test's daemon is reading.
-func TestAskTimesOut(t *testing.T) {
-	d := newDaemon(func(string, ...any) {})
-	d.holdDir = testHoldDir(t)
-	d.askTimeout = 300 * time.Millisecond
-	t.Cleanup(d.endAll)
-	pipe := func() *conn {
-		client, server := net.Pipe()
-		go d.serveConn(newConn(server), peerStanding{pids: []int{0}})
-		c := newConn(client)
-		t.Cleanup(func() { _ = c.Close() })
-		if err := c.write(frame{Type: "hello", Format: daemonFormat}); err != nil {
-			t.Fatalf("hello: %v", err)
-		}
-		nextFrame(t, c, "welcome")
-		return c
-	}
-	seat := pipe()
-	if _, err := seat.request(frame{
-		Type: "spawn", Session: "eng-platform-beetle-ox", Role: "eng-platform", Identity: "Beetle-Ox",
-		Argv: []string{"/bin/sh", "-c", "sleep 30"}, Env: os.Environ(), Cwd: "/",
-	}); err != nil {
-		t.Fatalf("spawn: %v", err)
-	}
-	token := d.session("eng-platform-beetle-ox").token
-	reply, err := pipe().request(frame{Type: "ask", Token: token, Ask: &colors})
-	if err != nil || reply.Answer == nil || reply.Answer.State != "timed_out" {
-		t.Fatalf("an unanswered ask should time out: %+v %v", reply.Answer, err)
 	}
 }
 

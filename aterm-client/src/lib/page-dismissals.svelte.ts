@@ -1,5 +1,5 @@
-// The only reads and writes of what has been dismissed from "Pages for you" (COI-4790).
-// Kept here, and shared through any daemon that holds dismissals (COI-4804).
+// The only reads and writes of what has been dismissed from "Pages for you".
+// Kept here, and shared through any daemon that holds dismissals.
 import type { ListRow, PageMemory } from "./page-list";
 import type { PageDecision } from "./protocol";
 

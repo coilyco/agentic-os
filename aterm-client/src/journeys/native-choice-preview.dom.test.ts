@@ -1,4 +1,4 @@
-// A question with previews shows its box and takes a note (COI-4045).
+// A question with previews shows its box and takes a note.
 // The dialog is the bed's emulation of Claude Code 2.1.334, so it reflows for a phone.
 // The box being monospace is a stylesheet's, which no layout means is not checked here.
 import { afterEach, expect, it } from "vitest";

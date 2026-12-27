@@ -1,13 +1,12 @@
-// A message the person sent, as the transcript shows it: the words apart from the image
-// markers, and each image's upload path, shown from this device's copy when it holds one
-// and from the host's thumbnail otherwise (COI-3800, references/seat-views.md).
+// A sent message as the transcript shows it: the words apart from the markers, and each
+// upload's path. A picture shows, a file is named (COI-3800, references/seat-views.md).
 
-/** `[Attached image: /path]` or `[Attached image 2 of 3: /path]`, from `imagePrefix`. */
-const ATTACHED = /\[Attached image(?: \d+ of \d+)?: ([^\]\n]+)\][ \t]*/g;
+/** `[Attached image: /path]` or `[Attached file 2 of 3: /path]`, as we send them. */
+const ATTACHED = /\[Attached (?:image|file)(?: \d+ of \d+)?: ([^\]\n]+)\][ \t]*/g;
 /** A harness's marker for a pasted picture: `[Image #1]`, or opencode's `[Image 1]`. */
 const MARKER = /\[Image #?\d+\][ \t]*/g;
 /** A file the daemon named, typed bare by a seat with no bracketed paste. */
-const BARE = /^(\/\S*\/images\/[^/\s]+\/[0-9a-f]+\.(?:png|jpg|gif|webp))(?:\s+|$)/;
+const BARE = /^(\/\S*\/images\/[^/\s]+\/[0-9a-f]+(?:\.(?:png|jpg|gif|webp)|-[A-Za-z0-9._-]+))(?:\s+|$)/;
 /** Claude wraps a long paste in these, and the wrapper is not the person's words. */
 const WRAPPER = /<\/?pasted_content(?: id="[^"]*")?>[ \t]*/g;
 
@@ -16,7 +15,7 @@ export interface SentMessage {
   paths: string[];
 }
 
-/** The words and the image paths of a sent message. */
+/** The words and the attachment paths of a sent message. */
 export function parseSent(text: string): SentMessage {
   const paths: string[] = [];
   // A marker takes the spaces after it. Indentation inside the words is markdown's.
@@ -32,6 +31,9 @@ export function parseSent(text: string): SentMessage {
 
 /** The file's own name, which the viewer titles it with. */
 export const fileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1) || "image";
+
+/** The name the file was sent under, without the daemon's random lead. */
+export const sentName = (path: string): string => fileName(path).replace(/^[0-9a-f]+-(?=.)/, "");
 
 /** A refusal of an `image_thumb`, by the daemon's reason. */
 export class ImageReadRefused extends Error {

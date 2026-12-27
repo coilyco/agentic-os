@@ -1,4 +1,4 @@
-// COI-3914: a host that stops answering the transcript shows a round hourglass over the
+// a host that stops answering the transcript shows a round hourglass over the
 // search button, not a line by the composer. A tap says what and when, Retry reads again.
 // Where it sits and its target size are layout, so only what it says and does is here.
 import { afterEach, expect, it } from "vitest";

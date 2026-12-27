@@ -1,4 +1,4 @@
-// COI-4509: a ref in a message gets a row from the user's connector, over the daemon's
+// a ref in a message gets a row from the user's connector, over the daemon's
 // `link_resolve` frame (references/link-resolve.md).
 import { afterEach, expect, it, vi } from "vitest";
 import type { MockLinks } from "../testing/mock-daemon.ts";
@@ -44,6 +44,18 @@ it("says why a ref has no card, and stays tappable when it has an address", asyn
   await until(() => rows().length === 3 && rows().every((row) => row.dataset.state !== "loading"), "three answers");
   expect(rows().map((row) => row.dataset.state)).toEqual(["not_found", "no_access", "unavailable"]);
   expect(rows().map((row) => Boolean(row.querySelector("a")))).toEqual([false, true, false]);
+});
+
+it("turns a bare COI ref into a tappable link on a phone, even when the connector gives no answer", async () => {
+  const seen: string[] = [];
+  vi.spyOn(window, "open").mockImplementation((url) => (seen.push(String(url)), null));
+  const ISSUE = "https://linear.app/coilyco/issue/COI-5413";
+  await open({ patterns: [{ source: "linear", pattern: "\\bCOI-\\d+\\b" }], answers: { "COI-5413": { state: "unavailable", url: ISSUE } } }, "Working on COI-5413 now.");
+  const row = await until(() => rows()[0]?.dataset.state === "unavailable" && rows()[0], "the row");
+  const link = within(row).getByRole("link");
+  expect(link.getAttribute("href")).toBe(ISSUE);
+  fireEvent.click(link);
+  expect(seen).toEqual([ISSUE]);
 });
 
 it("asks for an unlock on a locked device, once, and answers as soon as it is unlocked", async () => {

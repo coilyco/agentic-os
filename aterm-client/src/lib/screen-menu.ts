@@ -1,4 +1,4 @@
-// The native control for a harness menu the daemon's detector names (COI-3788): the
+// The native control for a harness menu the daemon's detector names: the
 // resume picker and the /mcp server list. The daemon says which screen is up, this reads
 // only the highlighted row, and the card drives the menu with its own keys.
 import type { TuiState } from "./protocol";

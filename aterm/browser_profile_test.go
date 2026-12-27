@@ -25,17 +25,6 @@ func roleConfigs(t *testing.T, role, body string) string {
 	return dir
 }
 
-func TestRolePlaywrightDirStillReadsTheConfigNameBeforeTheRename(t *testing.T) {
-	dir, good := t.TempDir(), t.TempDir()
-	t.Setenv(playwrightConfigEnv, dir)
-	if err := os.WriteFile(filepath.Join(dir, "local_coilyco_playwright_eng-platform.json"), []byte(profileConfig(good)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got, why := rolePlaywrightDir("eng-platform"); got != good {
-		t.Fatalf("dir %q why %q, want %q", got, why, good)
-	}
-}
-
 func profileConfig(userDataDir string) string {
 	return fmt.Sprintf(`{"browser":{"isolated":false,"userDataDir":%q,"launchOptions":{"headless":true}}}`, userDataDir)
 }
@@ -125,6 +114,25 @@ func TestChooseProfileFallsBackWhenAnotherProcessHoldsTheProfileLock(t *testing.
 	}
 }
 
+// COI-5938: a role config written on another OS names a directory this host cannot make.
+func TestChooseProfileFallsBackWhenTheProfileDirectoryCannotBeCreated(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	profile := filepath.Join(blocker, "profile")
+	roleConfigs(t, "eng-platform", profileConfig(profile))
+	d := profileDaemon(map[string]string{"eng-platform-a": "eng-platform"})
+
+	chosen := d.chooseProfile("eng-platform-a")
+	if chosen.dir != "" || chosen.release != nil || !strings.Contains(chosen.note, "cannot be created on this host") {
+		t.Fatalf("an uncreatable profile should send the session to a temporary one: %+v", chosen)
+	}
+	if holder, ok := d.browsers.claims.claim(profile, "probe"); !ok {
+		t.Fatalf("a refused profile must not stay claimed by %s", holder)
+	}
+}
+
 // fakeBrowserBinary is an ATERM_BROWSER that exits at once, so launchChromium's
 // profile handling is judged without a real Chromium.
 func fakeBrowserBinary(t *testing.T) {
@@ -208,7 +216,7 @@ func TestRealChromiumRoleProfileKeepsACookieAcrossLaunches(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		// A call that never answers says nothing by itself, so a failure carries
-		// what the browser printed and whether it was still running (COI-4156).
+		// what the browser printed and whether it was still running.
 		fail := func(format string, args ...any) {
 			t.Helper()
 			alive := "still running"

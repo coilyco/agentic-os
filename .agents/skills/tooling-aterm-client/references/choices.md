@@ -16,7 +16,11 @@ A terminal shorter than the dialog loses its top for good: Claude Code draws the
 
 A card is the same card while only digits in the dialog's text change (an away-timer, a counter), and its question updates in place. Its text box, draft and ticked rows live in `card-memo.svelte.ts`, keyed by seat and options, so a card rebuilt for any reason comes back with them and the keyboard. They are dropped when the card is answered or cancelled, or 5 seconds after the dialog stays gone (COI-3314).
 
-On a phone (720px and under) the card takes at most 58% of the terminal area, so the output behind it stays readable, and its options scroll inside it. While a text box is open it may use all of it, since the keyboard takes the rest. At 480px and under, a card over the terminal runs from one side inset to the other, with no side border or rounded corner (COI-3772). A Hide question button folds the card to a one-line bar, and Show question brings it back. The folded state is kept like the draft (COI-3320).
+On a phone (720px and under) the card takes at most 58% of the terminal area, so the output behind it stays readable, and its options scroll inside it. While a text box is open it may use all of it, since the keyboard takes the rest. At 480px and under, a card over the terminal runs from one side inset to the other, with no side border or rounded corner (COI-3772). Those heights are what a card outside the sheet below gets, such as a login.
+
+**What an ask carries** (COI-5008). The daemon sends recommended options first, so frame order is display order, and `recommended` draws a badge beside the untouched label. An option's `preview` is the card's to hold: Preview opens and closes it and types nothing into the seat, unlike a screen dialog's box, which follows the highlight. `position` and `total` draw "2 of 4". A question stays pending after the asking call returns, so one seat can hold several. The card shows the oldest, and "Next question // 1 of 2" steps through them. A director's "Go to" shows the one it names.
+
+**A phone's question opens as a full-screen sheet** (COI-4955), both a seat's `ask` and a dialog read off the screen: the question, every option's whole description, the typed-answer box, Answer and Cancel. The transcript under it is not drawn, and everything behind is inert. The sheet is sized to `visualViewport`, so it ends at the keyboard's top. Minimize, or Android's Back, puts it to a one-line bar, and Show question brings it back. The seat banner is clipped while a sheet is up, since it covered Minimize, and the sheet names whoever else is waiting on a button that goes to their question. The minimized state is kept like the draft (COI-3320). A desktop's card is unchanged.
 
 ## The 2.1.341 layout
 
@@ -40,11 +44,20 @@ The daemon's detector sends a session's `tui` reading (COI-3788, [the daemon doc
 
 ## The composer never types into a menu
 
-The composer types raw keys, so any select menu on the screen would take its text and Enter as picks, and a typed row would fill (COI-3689). It holds its send on three signals, any one of which is enough. A card is up. The screen still shows a menu after the card was answered, since a card answered at the wrong moment leaves a menu the keys did not reach. Or a menu footer (`Enter to select`, `Enter to confirm`, `Esc to cancel`, `Esc to go back`) is on the last four rows, which holds for a menu the card reader does not know (`menu-footer.ts`). A reply that quotes a footer sits above the input box and does not count. A menu that stays up 3 seconds after its card was answered did not take the keys, so its card returns. The delayed Enter of a pasted send is dropped if a menu opened in between. The daemon's own `treehouse send` path is the daemon's, COI-3243.
+The composer types raw keys, so any select menu on the screen would take its text and Enter as picks, and a typed row would fill (COI-3689). It holds its send on three signals, any one of which is enough. A card read off the screen is up. A daemon ask is not a signal, since a question never expires and its seat works on (COI-5008). The screen still shows a menu after the card was answered, since a card answered at the wrong moment leaves a menu the keys did not reach. Or a menu footer (`Enter to select`, `Enter to confirm`, `Esc to cancel`, `Esc to go back`) is on the last four rows, which holds for a menu the card reader does not know (`menu-footer.ts`). A reply that quotes a footer sits above the input box and does not count. A menu that stays up 3 seconds after its card was answered did not take the keys, so its card returns. The delayed Enter of a pasted send is dropped if a menu opened in between. The daemon's own `treehouse send` path is the daemon's, COI-3243.
 
 ## The durable path
 
 Screen reading is per harness and breaks when a harness redraws its menu differently. Kai chose `ask_choice`: a tool on the daemon's MCP server that any seat can call. The daemon broadcasts an `ask` frame, the client answers with the picked indexes and any typed text, and an `asked` frame closes the card everywhere. An ask outranks a screen menu in the same seat, and because it is a daemon event it can flag a seat you are not viewing. The frame shape in `daemon-host.ts` is the one proposed to eng-platform, and the daemon's version wins.
+
+## A question never expires (COI-5008)
+
+* **The wait.** The asking call blocks for 15 minutes, then returns `waiting` with an `ask_id` and leaves the question up. A harness that cuts the call off leaves it up too.
+* **The late answer.** It is typed into the seat as `[from treehouse answer-<ask_id>]`, on the [seat timers'](seat-timers.md) delivery, so it follows the conversation and lands once. A dismissed question says so the same way.
+* **What ends it.** An answer, a client's `cancel_ask`, the seat's own `withdraw_question` (`treehouse ask --withdraw`), or the seat ending. A reload keeps it.
+* **Restart.** Pending questions are kept in `asks.json` beside the timers and come back under the same ids. A grant ask is the exception: it still times out and ends with its call.
+* **The frame.** An option may carry `preview` and `recommended`. The tools send recommended options first. A multi-question call shows one `ask` at a time with `position` and `total`. A seat can have more than one question up.
+* **The tools.** `ask_choice` and `send_user_question` take 2 to 4 options with a description each, `multiSelect`, and typed answers unless `allow_other` is false.
 
 ## Where a daemon card sits (COI-3865)
 
@@ -57,6 +70,6 @@ A worker that needs Kai calls `send_user_question`, shaped like `ask_choice`, in
 
 * **Which director.** The live `prod-director` session other than the asker. With several, the one a client has open, then the one typed into last, then the oldest. With none up, `card_seat` is empty and it behaves as an `ask_choice`.
 * **Busy or closed.** A card is a client frame, so a busy director shows the button at once. If the director ends while the question is pending, the daemon sends the same `ask` again with the next director, or an empty `card_seat`.
-* **The answer.** `answered` goes straight to the asking worker with `card_seat` on it (MCP `shown_on`), and the director gets one `[from aterm daemon]` line quoting it. A cancelled or timed-out question reaches the director the same way.
+* **The answer.** `answered` goes straight to the asking worker with `card_seat` on it (MCP `shown_on`), and the director gets one `[from aterm daemon]` line quoting it. A dismissed or withdrawn question reaches the director the same way.
 * **Not built.** The director cannot edit or add context before Kai sees the question.
 * **The client.** The answer card sits on the asker. The director's pane lists one strip per waiting worker, under the screen, with the question's first two lines and "Go to Beetle-Ox" (`RelayNotice.svelte`, which `no-jump.test.ts` holds to a tap). A strip is no dialog, so the director's composer still sends. The tap opens the seat, unfolds a card folded on a phone, and gives the card the keyboard. Both rows are marked until `asked`: the asker's says "asking you" and the director's "Beetle-Ox asks you". The glow, sound, toast and title point at the asker only, so one question counts once, as the phone push already does. A repeated `ask` with a known id replaces the first, which moves the button. A daemon without feature `ask-relay` never sets the fields, and the tool refuses to run against one.

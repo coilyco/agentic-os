@@ -63,8 +63,6 @@
   .link[data-state="reconnecting"] strong, .link[data-state="resting"] strong { color: var(--warn-text); }
   .rule { position: absolute; left: 0; right: 0; bottom: 0; }
   .count { font-size: 13px; color: var(--muted); }
-  .button { min-height: 44px; }
-  .button:disabled { opacity: 0.5; cursor: default; }
   /* A phone has no height to spare above the sheet, so the bar is one row. The words stay announced. */
   @media (max-width: 720px) {
     .link.shown { padding: 8px 16px; }
@@ -72,4 +70,5 @@
     .extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .count { display: none; }
   }
+  .link.shown > :global(*) { animation: fade-in 180ms var(--ease-arrive); }
 </style>

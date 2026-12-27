@@ -1,4 +1,4 @@
-// A coordinator seat's ping (COI-3517): played once per id, shown as a notice.
+// A coordinator seat's ping: played once per id, shown as a notice.
 import type { Notify } from "./protocol";
 
 const KEEP = 64;

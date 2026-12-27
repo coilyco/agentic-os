@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -76,6 +77,16 @@ func gooseRub(tail []rune, alt bool) int {
 // enough to be followed.
 func (s *ptySession) followed() bool { return wordRubs[s.seat] != nil }
 
+// countsWords is whether the key count says the box holds more than whitespace. A
+// moved cursor or a recalled line leaves the tail unable to say, so those count.
+func (s *ptySession) countsWords() bool {
+	if s.draft == 0 {
+		return false
+	}
+	known := !s.keys.lost && len(s.keys.tail) == s.draft
+	return !known || slices.ContainsFunc(s.keys.tail, func(r rune) bool { return !unicode.IsSpace(r) })
+}
+
 // typed counts one character a person typed.
 func (s *ptySession) typed(r rune) {
 	s.draft++
@@ -109,7 +120,7 @@ func (s *ptySession) clearDraft() {
 }
 
 // enterOrCancel is Enter or Ctrl+C. In a history search either may only close it
-// and leave a line in the box, and so may either at a popup or dialog (COI-4637).
+// and leave a line in the box, and so may either at a popup or dialog.
 func (s *ptySession) enterOrCancel() {
 	switch {
 	case s.keys.searching:

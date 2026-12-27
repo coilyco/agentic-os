@@ -50,9 +50,13 @@ func TestOpencodeRowsRefusesAnIdThatIsNotASessionId(t *testing.T) {
 	}
 }
 
+// needSqlite skips off CI and fails on it, so a runner without sqlite3 cannot pass.
 func needSqlite(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("sqlite3"); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("sqlite3 is not on PATH, and CI must run the real-database tests")
+		}
 		t.Skip("sqlite3 is not on PATH, so the real-database test cannot run")
 	}
 }

@@ -192,6 +192,7 @@ func (d *daemon) saveFeedback(cl *client, message frame) error {
 	if err := cl.c.write(frame{Type: "feedback_saved", ID: message.ID, Record: report.ID}); err != nil {
 		return err
 	}
+	d.publishFeedback(d.replicaName(), report)
 	go func() {
 		defer d.guard("feedback hand-off")
 		d.handFeedback(report, true)
@@ -344,7 +345,12 @@ func feedbackBody(dir string, report *feedbackReport) string {
 // handFeedback queues a report on a frontend-eng seat the way `send` does. launch asks
 // for a seat when none is live, and a startup hand-off leaves it off.
 func (d *daemon) handFeedback(report *feedbackReport, launch bool) {
-	dir := filepath.Join(d.feedbackDir, report.ID)
+	d.handFeedbackIn(filepath.Join(d.feedbackDir, report.ID), d.replicaName(), report, launch)
+}
+
+// handFeedbackIn is handFeedback for a report whose files are in dir, kept for the peer
+// named origin when that is not this host.
+func (d *daemon) handFeedbackIn(dir, origin string, report *feedbackReport, launch bool) {
 	d.feedback.mu.Lock()
 	if d.feedback.inflight == nil {
 		d.feedback.inflight = map[string]bool{}
@@ -360,12 +366,15 @@ func (d *daemon) handFeedback(report *feedbackReport, launch bool) {
 		delete(d.feedback.inflight, report.ID)
 		d.feedback.mu.Unlock()
 	}
+	// Zero if unreadable, which dates the message from now.
+	kept, _ := time.Parse(time.RFC3339Nano, report.Received)
 	pending := &pendingSend{
 		msg: peerMessage{
 			ID:       randomID(6),
 			From:     feedbackFrom,
 			Target:   feedbackRole,
 			Accepted: time.Now().UTC(),
+			SentAt:   kept,
 		},
 		text:   envelope("aterm", "feedback", feedbackBody(dir, report)),
 		target: feedbackRole,
@@ -404,6 +413,7 @@ func (d *daemon) handFeedback(report *feedbackReport, launch bool) {
 		if err := writeReport(dir, report); err != nil {
 			d.logf("feedback %s was delivered but its record could not be marked: %v", report.ID, err)
 		}
+		d.publishFeedback(origin, report)
 	}()
 }
 

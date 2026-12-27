@@ -1,4 +1,4 @@
-// Journey: sign out of the Treehouse account from Settings (COI-3980). The Treehouse
+// Journey: sign out of the Treehouse account from Settings. The Treehouse
 // build names accounts and a broker that never resolve, so this journey plays both.
 // The 44px target and sideways scroll are layout, so not here.
 import { afterEach, expect, it, vi } from "vitest";
@@ -56,7 +56,7 @@ async function accountSettings(everywhere?: () => number): Promise<{ account: HT
   await bed.reload();
   await until(() => screen.queryByText("Signed in as Tester."), "the sign-in to finish");
 
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const overview = await until(() => screen.queryByRole("region", { name: "Seats" }), "the overview");
   fireEvent.click(await until(() => within(overview).queryByRole("button", { name: "Settings" }), "Settings"));
   expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();

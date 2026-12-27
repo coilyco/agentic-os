@@ -181,7 +181,7 @@ func TestSeedNativeClaudeTrustCreatesStandaloneSessionConfig(t *testing.T) {
 	}
 }
 
-// A token login gets onboarding answered, and no token changes nothing (COI-4758).
+// A token login gets onboarding answered, and no token changes nothing.
 func TestSeedNativeClaudeTokenOnboarding(t *testing.T) {
 	home := t.TempDir()
 	host := filepath.Join(home, ".claude.json")

@@ -26,7 +26,7 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 		}
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, ref != "")
 	if err != nil {
 		return err
 	}
@@ -59,6 +59,8 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 		by = caller.name
 	}
 	d.logf("reloading session %s (pid %d) for %s", s.name, s.pid, by)
+	// The role stands empty until the reopen, which the seat keeper must not fill.
+	defer d.keeper.hold(s.role)()
 	if err := endUnlessHeld(s, endedByReload); err != nil {
 		return err
 	}

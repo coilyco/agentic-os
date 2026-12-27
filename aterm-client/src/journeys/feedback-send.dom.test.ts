@@ -1,4 +1,4 @@
-// COI-3434: Feedback works on a real host, and says "newer" only of an older one.
+// Feedback works on a real host, and says "newer" only of an older one.
 import { afterEach, expect, it } from "vitest";
 import { attachFile, fireEvent, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
 
@@ -6,7 +6,7 @@ let bed: Bed;
 afterEach(() => bed.stop());
 
 const DEVICES: Device[] = ["desktop", "phone"];
-// Over a seat the entry is in the seat sidebar on every width (COI-4088).
+// Over a seat the entry is in the seat sidebar on every width.
 async function entry(): Promise<HTMLElement> {
   const panel = await bed.seatMenu();
   return within(panel).getByRole("button", { name: /Send feedback/ });

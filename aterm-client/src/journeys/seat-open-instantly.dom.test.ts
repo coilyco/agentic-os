@@ -1,4 +1,4 @@
-// COI-3534: a seat opens on the transcript this device last read, then catches up, with a
+// a seat opens on the transcript this device last read, then catches up, with a
 // marker where new output starts. The host's answer is held so the first paint is seen.
 import { afterEach, expect, it } from "vitest";
 import { pause, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -84,7 +84,7 @@ it("drops the kept page when the seat moved on past it, and marks everything sho
   await bed.reopenSeat(SEATS.imp);
   await feedSays("Reply number 159.");
   await until(() => marker()[0]?.textContent === "New since you were last here", "the marker");
-  // An earlier turn may show above, but only as a read back from the host (COI-4142).
+  // An earlier turn may show above, but only as a read back from the host.
   if (feed().textContent?.includes("Why is the stripe wrong?")) {
     expect(bed.mock.transcriptCalls.some((call) => call.before !== undefined), "read from the host").toBe(true);
   }

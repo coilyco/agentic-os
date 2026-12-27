@@ -1,4 +1,4 @@
-// One connection's answers, shared by every message that names the same ref (COI-4509).
+// One connection's answers, shared by every message that names the same ref.
 import { LINK_BATCH, type LinkChannel, type LinkResult } from "./link-refs";
 
 export type LinkAnswer = LinkResult | { ref: string; state: "loading" | "locked" };

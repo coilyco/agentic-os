@@ -208,8 +208,8 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	runtime.RequestedID = requestedID
 	runtime.Progress.Begin(harness, command)
 	// Before any session state exists, and after `--probe` returned, so a
-	// metadata read never waits. teable:coilyco-bridge/infrastructure#7054
-	if err := gateNativeUpdateOnce(ctx, runtime, defaultNativeUpdateGate()); err != nil {
+	// metadata read never waits.
+	if err := gateNativeUpdate(ctx, runtime, defaultNativeUpdateGate()); err != nil {
 		return err
 	}
 	if err := convergeNativeEnvironment(ctx, runtime); err != nil {
@@ -223,6 +223,7 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	}
 	// Ahead of the launch credentials, which a long-lived helper must not hold.
 	startNativeBuildGuard(runtime, workspace.ID)
+	startNativeFleetPass(workspace)
 	launchCWD := workspace.CWD
 	if err := os.Chdir(launchCWD); err != nil {
 		return fmt.Errorf("enter native session workspace %s: %w", launchCWD, err)
@@ -287,18 +288,22 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 			return err
 		}
 	}
-	credentialsApplied := false
 	if nativeLaunchSpecEnabled() {
 		if command, err = resolveSpecLaunch(ctx, command); err != nil {
 			return err
 		}
-		// resolveSpecLaunch exported them before it wrote the MCP config.
-		credentialsApplied = true
 	}
 	if command, err = applyConfiguredPermissionMode(command, harness); err != nil {
 		return err
 	}
-	applyNativeSessionHeader(harness, workspace.SessionHome, runtime.Stderr)
+	hostHome := os.Getenv(nativeCanonicalHomeEnv)
+	if err := applyNativeGooseShell(harness, hostHome, workspace.SessionHome, os.Getenv("HOME")); err != nil {
+		return err
+	}
+	// Ahead of the guard step, so the guard sits in front and sees the caller's own args.
+	if err := applyNativeGitAttribution(harness, hostHome); err != nil {
+		return err
+	}
 	if err := prependNativeShimPath(workspace.SessionHome); err != nil {
 		return err
 	}
@@ -306,9 +311,6 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 		if strings.TrimSpace(os.Getenv(key)) != "" {
 			fmt.Fprintf(runtime.Stderr, "aos: withheld %s from %s: an Anthropic API key is for operational checks only\n", key, harness)
 		}
-	}
-	if !credentialsApplied {
-		applyNativeLaunchCredentials(ctx, runtime.Stderr, role)
 	}
 	runtime.Progress.Ready()
 	recheckNativeClaudeTrust(runtime, workspace.Trust)
@@ -555,6 +557,8 @@ type nativeLaunchWorkspace struct {
 	ClaudeSeat string
 	// Trust is what a Claude launch seeded, checked again before the hand-off.
 	Trust nativeTrustPlan
+	// FleetPassDue is whether the launcher should detach the fleet pass.
+	FleetPassDue bool
 }
 
 func prepareNativeLaunch(runtime nativeRuntime, harness string) (string, error) {
@@ -598,25 +602,12 @@ func prepareNativeLaunchWorkspaceWithOptions(
 		}
 		resolve.Done("%d resident, %d projected",
 			len(projection.Resident), len(projection.Projected))
-		due, state := nativeSweepDue(runtime)
-		// The pass is the only fetch on a launch that runs it. Otherwise the
-		// session fetches its own repositories. docs/native-agent-workspaces.md
-		if due {
-			if err := runNativeWorkspaceSweep(
-				runtime, projection.Resident, projection.Expected, live, state); err != nil {
-				return err
-			}
-		} else {
-			runtime.Progress.Skip("fleet pass", "last pass %s ago, interval %s",
-				formatNativeDuration(runtime.Now.Sub(state.LastSweep)), nativeSweepInterval)
-		}
 		workspace, err = createNativeSession(
 			runtime,
 			harness,
 			projection.Projected,
 			options,
 			live,
-			due,
 		)
 		return err
 	})
@@ -625,6 +616,14 @@ func prepareNativeLaunchWorkspaceWithOptions(
 	}
 	if workspace.CWD == "" {
 		workspace.CWD = runtime.CWD
+	}
+	// The pass is the launcher's to start once the lock is released and the
+	// session exists. docs/native-session-start.md
+	due, state := nativeSweepDue(runtime)
+	workspace.FleetPassDue = due
+	if !due {
+		runtime.Progress.Skip("fleet pass", "last pass %s ago, interval %s",
+			formatNativeDuration(runtime.Now.Sub(state.LastSweep)), nativeSweepInterval)
 	}
 	return workspace, nil
 }
@@ -667,9 +666,9 @@ func withNativeLock(runtime nativeRuntime, name string, wait time.Duration, acti
 		}
 		waited := time.Since(began)
 		if waited >= wait {
-			return fmt.Errorf(
+			return nativeLockBusyError{fmt.Sprintf(
 				"native %s pid %d has held %s for %s; wait for that launch or remove the lock directory",
-				name, holder.PID, lock, formatNativeDuration(waited))
+				name, holder.PID, lock, formatNativeDuration(waited))}
 		}
 		if time.Since(announced) >= nativeLockNotice {
 			announced = time.Now()
@@ -679,6 +678,12 @@ func withNativeLock(runtime nativeRuntime, name string, wait time.Duration, acti
 		time.Sleep(nativeLockPoll)
 	}
 }
+
+// nativeLockBusyError is a lock a live process held past the caller's wait. A
+// caller that wants only one holder, such as the fleet pass, treats it as done.
+type nativeLockBusyError struct{ message string }
+
+func (err nativeLockBusyError) Error() string { return err.message }
 
 func nativeLockOwnerPath(lock string) string {
 	return filepath.Join(lock, "owner.json")
@@ -791,6 +796,42 @@ func (live nativeLiveWorktrees) holdsBranch(branch string) bool {
 	}
 	_, found := live.branches[branch]
 	return found
+}
+
+// withLeases is the snapshot plus every lease on disk now, since the fleet pass
+// runs outside the startup lock. Over-holding costs a stale ref.
+func (live nativeLiveWorktrees) withLeases(runtime nativeRuntime) nativeLiveWorktrees {
+	merged := nativeLiveWorktrees{
+		roots:     append([]string(nil), live.roots...),
+		paths:     map[string]struct{}{},
+		branches:  map[string]struct{}{},
+		uncertain: live.uncertain,
+	}
+	for path := range live.paths {
+		merged.paths[path] = struct{}{}
+	}
+	for branch := range live.branches {
+		merged.branches[branch] = struct{}{}
+	}
+	leaseDir := nativeStatePath(runtime, "leases")
+	entries, err := os.ReadDir(leaseDir)
+	if err != nil {
+		merged.uncertain = merged.uncertain || !errors.Is(err, fs.ErrNotExist)
+		return merged
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		var lease nativeLease
+		if err := readNativeJSON(filepath.Join(leaseDir, entry.Name()), &lease); err != nil {
+			merged.uncertain = true
+			continue
+		}
+		merged.addArtifacts(lease.Artifacts)
+		merged.addRoot(lease.SessionRoot)
+	}
+	return merged
 }
 
 func (live nativeLiveWorktrees) contains(path string) bool {
@@ -1025,6 +1066,12 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			}
 			if !result.cleaned {
 				remaining = append(remaining, artifact)
+				// A purged worktree is reportNativeStuckLeases's to name.
+				if expired && result.held != "" {
+					if _, err := os.Stat(artifact.Worktree); err == nil {
+						fmt.Fprintf(runtime.Stderr, "aos: preserving %s: %s\n", artifact.Worktree, result.held)
+					}
+				}
 				if result.stuck {
 					stuck = append(stuck, result.reading)
 				}
@@ -1037,7 +1084,17 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			released++
 		}
 		live.addArtifacts(remaining)
-		if len(remaining) > 0 || !expired {
+		keep := len(remaining) > 0 || !expired
+		if !keep {
+			if hold := nativeSessionRootHold(lease.SessionRoot, nil); hold != "" {
+				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %s\n", lease.ID, hold)
+				keep = true
+			} else if err := os.RemoveAll(lease.SessionRoot); err != nil {
+				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %v\n", lease.ID, err)
+				keep = true
+			}
+		}
+		if keep {
 			if expired {
 				lease.PID = 0
 				lease.ProcessStart = ""
@@ -1048,10 +1105,10 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			}
 			continue
 		}
-		_ = os.RemoveAll(lease.SessionRoot)
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nativeLiveWorktrees{}, fmt.Errorf("remove native lease: %w", err)
 		}
+		fmt.Fprintf(runtime.Stderr, "aos: released session %s\n", lease.ID)
 	}
 	reportNativeStuckLeases(runtime, stuck)
 	return live, nil
@@ -1067,6 +1124,7 @@ type nativePendingLease struct {
 
 type nativeArtifactResult struct {
 	cleaned bool
+	held    string
 	err     error
 	stuck   bool
 	reading nativeStuckArtifact
@@ -1092,7 +1150,7 @@ func cleanNativeArtifactsByRepository(pending []nativePendingLease) {
 			entry := pending[item.lease]
 			artifact := entry.lease.Artifacts[item.artifact]
 			result := &entry.results[item.artifact]
-			result.cleaned, result.err = cleanNativeArtifact(artifact)
+			result.cleaned, result.held, result.err = cleanNativeArtifact(artifact)
 			if result.err == nil && !result.cleaned && entry.expired {
 				result.reading, result.stuck = nativeStuckReading(entry.lease.ID, artifact)
 			}
@@ -1224,27 +1282,35 @@ func reconcileNativeArtifactBranch(artifact nativeArtifact) string {
 	return actual
 }
 
-func cleanNativeArtifact(artifact nativeArtifact) (bool, error) {
+// cleanNativeArtifact removes one worktree, or says why it is held.
+func cleanNativeArtifact(artifact nativeArtifact) (bool, string, error) {
 	if _, err := os.Stat(artifact.Worktree); errors.Is(err, fs.ErrNotExist) {
 		_, _ = nativeGit(artifact.Repository, "worktree", "prune")
-		return deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+		if hold := nativeCommitHold(artifact); hold != "" {
+			return false, hold, nil
+		}
+		cleaned, err := deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+		return cleaned, "", err
 	}
 	if humanWorkdir(artifact.Worktree) {
-		return false, fmt.Errorf("human workdir is outside automation")
+		return false, "", fmt.Errorf("human workdir is outside automation")
+	}
+	clean, err := nativeWorktreeClean(artifact.Worktree, false)
+	if err != nil {
+		return false, "", err
+	}
+	if !clean {
+		return false, "the worktree has uncommitted changes", nil
+	}
+	if hold := nativeCommitHold(artifact); hold != "" {
+		return false, hold, nil
 	}
 	artifact.Branch = reconcileNativeArtifactBranch(artifact)
-	clean, err := nativeWorktreeClean(artifact.Worktree, false)
-	if err != nil || !clean {
-		return false, err
-	}
-	safe, err := nativeHeadIsRemote(artifact.Worktree)
-	if err != nil || !safe {
-		return false, err
-	}
 	if _, err := nativeGit(artifact.Repository, "worktree", "remove", artifact.Worktree); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+	cleaned, err := deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+	return cleaned, "", err
 }
 
 func nativeWorktreeClean(path string, includeIgnored bool) (bool, error) {
@@ -1313,6 +1379,7 @@ func runNativeWorkspaceSweep(
 	runParallel(len(repositories), nativeParallelLimit(), func(index int) {
 		repository := repositories[index]
 		reading := &readings[index]
+		live := live.withLeases(runtime)
 		identity := repository.Owner + "/" + repository.Name
 		runtime.Progress.Item("fetch", index+1, len(repositories), "%s", identity)
 		began := time.Now()
@@ -1320,6 +1387,11 @@ func runNativeWorkspaceSweep(
 		sweepRuntime.Stderr = &reading.notices
 		if _, err := nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--prune", "origin"); err != nil {
 			fmt.Fprintf(&reading.notices, "aos: fetch skipped for %s: %v\n", identity, err)
+			// The last fetched origin/main is local, so it still applies. Cleanup
+			// waits, since it would trust remote refs nothing has pruned.
+			if err := fastForwardNativeCanonical(repository, live); err != nil {
+				fmt.Fprintf(&reading.notices, "aos: fast-forward skipped for %s: %v\n", identity, err)
+			}
 		} else if err := normalizeNativeRepository(sweepRuntime, repository, live); err != nil {
 			fmt.Fprintf(&reading.notices, "aos: normalization skipped for %s: %v\n",
 				repository.Path, err)
@@ -1813,7 +1885,7 @@ func cleanUnleasedNativeWorktrees(
 			Worktree:   worktree.Path,
 			Branch:     worktree.Branch,
 		}
-		cleaned, err := cleanNativeArtifact(artifact)
+		cleaned, _, err := cleanNativeArtifact(artifact)
 		if err != nil {
 			fmt.Fprintf(runtime.Stderr, "aos: preserving worktree %s: %v\n", worktree.Path, err)
 			continue
@@ -1932,7 +2004,6 @@ func createNativeSession(
 	repositories []nativeRepository,
 	options nativeLaunchOptions,
 	live nativeLiveWorktrees,
-	fetched bool,
 ) (nativeLaunchWorkspace, error) {
 	relative, inside := relativeWithin(runtime.ProjectsRoot, runtime.CWD)
 	id, sessionRoot, err := reserveNativeSession(runtime, harness, repositories)
@@ -1968,6 +2039,9 @@ func createNativeSession(
 		} else {
 			stageErr = stageNativeRoleHome(runtime.Home, sessionHome, runtime.ProjectsRoot)
 		}
+		if stageErr == nil {
+			stageErr = exportNativeUvDirs(sessionHome, runtime.Home)
+		}
 		if stageErr != nil {
 			stage.Fail(stageErr)
 			_ = os.RemoveAll(sessionRoot)
@@ -1978,6 +2052,23 @@ func createNativeSession(
 	branch := "aos/" + harness + "/" + id
 	artifacts := make([]nativeArtifact, 0, len(repositories))
 	created := map[string]string{}
+	leasePath := nativeStatePath(runtime, "leases", id+".json")
+	leaseWith := func(held []nativeArtifact) nativeLease {
+		return nativeLease{
+			Format:            "agentic-os.native-lease.v1",
+			ID:                id,
+			Harness:           harness,
+			PID:               runtime.PID,
+			ProcessStart:      runtime.ProcessStart,
+			OriginalCWD:       runtime.CWD,
+			SessionRoot:       sessionRoot,
+			SessionProjects:   sessionProjects,
+			SessionHome:       sessionHome,
+			CanonicalHome:     runtime.Home,
+			CanonicalProjects: runtime.ProjectsRoot,
+			Artifacts:         held,
+		}
+	}
 	link := runtime.Progress.Step("link %d session worktrees", len(repositories))
 	targets := make([]string, len(repositories))
 	for index, repository := range repositories {
@@ -1985,6 +2076,21 @@ func createNativeSession(
 		if err := os.MkdirAll(filepath.Dir(targets[index]), 0o755); err != nil {
 			link.Fail(err)
 			return nativeLaunchWorkspace{}, err
+		}
+	}
+	// The fleet pass reads leases outside the startup lock, so the claim must
+	// land before an add creates the branch.
+	if len(repositories) > 0 {
+		planned := make([]nativeArtifact, len(repositories))
+		for index, repository := range repositories {
+			planned[index] = nativeArtifact{
+				Repository: repository.Path, Worktree: targets[index], Branch: branch,
+			}
+		}
+		if err := writeNativeJSON(leasePath, leaseWith(planned)); err != nil {
+			link.Fail(err)
+			_ = os.RemoveAll(sessionRoot)
+			return nativeLaunchWorkspace{}, fmt.Errorf("write native lease: %w", err)
 		}
 	}
 	// One worktree per repository and every repository has its own .git, so
@@ -1995,13 +2101,10 @@ func createNativeSession(
 	runParallel(len(repositories), nativeParallelLimit(), func(index int) {
 		repository := repositories[index]
 		began := time.Now()
-		if !fetched {
-			runtime.Progress.Item("fetch", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
-			_, fetchErrors[index] = nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--quiet", "origin")
-			if fetchErrors[index] == nil {
-				fastForwardErrors[index] = fastForwardNativeCanonical(repository, live)
-			}
-		}
+		runtime.Progress.Item("fetch", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
+		_, fetchErrors[index] = nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--quiet", "origin")
+		// After a failed fetch too, since the last fetched origin/main is local.
+		fastForwardErrors[index] = fastForwardNativeCanonical(repository, live)
 		runtime.Progress.Item("worktree", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
 		_, addErrors[index] = nativeGit(repository.Path,
 			"worktree", "add", "--quiet", "-b", branch, targets[index], nativeWorktreeBase)
@@ -2031,23 +2134,11 @@ func createNativeSession(
 	link.Done("%d linked", len(artifacts))
 	if len(artifacts) == 0 {
 		if sessionHome == "" {
+			_ = os.Remove(leasePath)
 			_ = os.RemoveAll(sessionRoot)
 			return nativeLaunchWorkspace{CWD: runtime.CWD}, nil
 		}
-		if err := writeNativeJSON(nativeStatePath(runtime, "leases", id+".json"), nativeLease{
-			Format:            "agentic-os.native-lease.v1",
-			ID:                id,
-			Harness:           harness,
-			PID:               runtime.PID,
-			ProcessStart:      runtime.ProcessStart,
-			OriginalCWD:       runtime.CWD,
-			SessionRoot:       sessionRoot,
-			SessionProjects:   sessionProjects,
-			SessionHome:       sessionHome,
-			CanonicalHome:     runtime.Home,
-			CanonicalProjects: runtime.ProjectsRoot,
-			Artifacts:         artifacts,
-		}); err != nil {
+		if err := writeNativeJSON(leasePath, leaseWith(artifacts)); err != nil {
 			return nativeLaunchWorkspace{}, fmt.Errorf("write native lease: %w", err)
 		}
 		if err := os.Setenv(agentComposeRuntimeHomeEnv, sessionHome); err != nil {
@@ -2055,21 +2146,7 @@ func createNativeSession(
 		}
 		return nativeLaunchWorkspace{CWD: runtime.CWD, SessionHome: sessionHome}, nil
 	}
-	lease := nativeLease{
-		Format:            "agentic-os.native-lease.v1",
-		ID:                id,
-		Harness:           harness,
-		PID:               runtime.PID,
-		ProcessStart:      runtime.ProcessStart,
-		OriginalCWD:       runtime.CWD,
-		SessionRoot:       sessionRoot,
-		SessionProjects:   sessionProjects,
-		SessionHome:       sessionHome,
-		CanonicalHome:     runtime.Home,
-		CanonicalProjects: runtime.ProjectsRoot,
-		Artifacts:         artifacts,
-	}
-	if err := writeNativeJSON(nativeStatePath(runtime, "leases", id+".json"), lease); err != nil {
+	if err := writeNativeJSON(leasePath, leaseWith(artifacts)); err != nil {
 		return nativeLaunchWorkspace{}, fmt.Errorf("write native lease: %w", err)
 	}
 	// A session with no linked worktree launches in the canonical checkout, so
@@ -2180,7 +2257,7 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 	if err != nil {
 		return "", err
 	}
-	// Linux has no Keychain to take the file, so a missing one is refilled (COI-4755).
+	// Linux has no Keychain to take the file, so a missing one is refilled.
 	if created || nativeClaudeSeatsGOOS == "linux" {
 		seeded, err := seedNativeClaudeSeatsCredential(runtime.Home, runtime.Now)
 		if err != nil {
@@ -2189,7 +2266,7 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 			runtime.Progress.Note("seeded %s with the host login", nativeClaudeSeatsDir(runtime.Home))
 		}
 	}
-	// A config this directory already holds is never relinked to the host's (COI-4749).
+	// A config this directory already holds is never relinked to the host's.
 	own := filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
 	if err := seedNativeClaudeTokenOnboarding(own); err != nil {
 		fmt.Fprintf(runtime.Stderr, "aos: shared Claude onboarding not seeded: %v\n", err)
@@ -2309,7 +2386,7 @@ func stageStandaloneRoleHome(source, target string) error {
 }
 
 // standaloneClaudeRuntimeState is what the harness writes as it runs, never config.
-// Its projects transcripts alone were 4 GiB in every shadow home. COI-2799
+// Its projects transcripts alone were 4 GiB in every shadow home.
 var standaloneClaudeRuntimeState = []string{
 	"projects", "backups", "telemetry", "file-history", "shell-snapshots", "debug",
 	"paste-cache", "session-env", "sessions", "todos", "ide", "statsig", "security",
@@ -2386,7 +2463,7 @@ var nativeProjectedLoadPoints = map[string]bool{
 }
 
 // nativeSessionRecords are agent-compose records about this home's own
-// projection. A shared one lets one seat refuse or prune another's. #8259
+// projection. A shared one lets one seat refuse or prune another's.
 var nativeSessionRecords = map[string]bool{
 	".agent-compose/projection.json":   true,
 	".agent-compose/skill-mounts.json": true,
@@ -2534,9 +2611,12 @@ func reclaimRequestedSession(runtime nativeRuntime, harness, id string, reposito
 		return
 	}
 	for _, artifact := range artifacts {
-		if cleaned, err := cleanNativeArtifact(artifact); err != nil || !cleaned {
+		if cleaned, _, err := cleanNativeArtifact(artifact); err != nil || !cleaned {
 			return
 		}
+	}
+	if nativeSessionRootHold(sessionRoot, nil) != "" {
+		return
 	}
 	_ = os.Remove(leasePath)
 	_ = os.RemoveAll(sessionRoot)

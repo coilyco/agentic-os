@@ -24,6 +24,7 @@ from agentic_os.config import (
     is_enabled,
     is_excluded,
     load_excludes,
+    skip_notice,
 )
 from agentic_os.pre_commit.check_dead_links import (
     strip_fenced_code,
@@ -273,8 +274,7 @@ def check_tree(roots: list[Path], rules: dict, canonical_host: str, excludes: li
 
 def main(argv: list[str] | None = None) -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     parser = argparse.ArgumentParser(
         prog="check-outbound-links",
         description="Offline hygiene for links that leave the repository.",

@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -39,7 +41,7 @@ func callThroughGateway(t *testing.T, addr, path, tool string) string {
 }
 
 // A daemon killed under an opted-in seat leaves its gateway servers callable
-// from the next one, and the spec's env never reaches a file (COI-2522).
+// from the next one, and the spec's env never reaches a file.
 func TestGatewaySurvivesADaemonRestart(t *testing.T) {
 	rig := newHoldRig(t)
 	rig.websocket = freeLoopbackAddr(t)
@@ -89,4 +91,82 @@ func TestGatewaySurvivesADaemonRestart(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// A captured view comes back after a daemon restart under the id its page already
+// knows, with the result it had, and still reaches its server (COI-2565).
+func TestViewsSurviveADaemonRestart(t *testing.T) {
+	rig := newHoldRig(t)
+	rig.websocket = freeLoopbackAddr(t)
+	t.Setenv(mcpAppsEnv, "1")
+	rig.startDaemon()
+	first := dialTest(t)
+	first.spawn("eng-platform-test", "eng-platform", "Beetle-Ox", "echo TOKEN=$ATERM_SESSION_TOKEN; echo READY; exec cat")
+	first.until("READY")
+	spec := stdioSpec()
+	reply, err := first.c.request(frame{Type: "gateway_add", Token: first.token(), Server: "fake", Gateway: &spec})
+	if err != nil || reply.Gateway == nil {
+		t.Fatalf("gateway_add: %+v %v", reply, err)
+	}
+	path := reply.Gateway.Path
+	if got := callThroughGateway(t, rig.websocket, path, "chart"); got != "ran chart" {
+		t.Fatalf("before the restart the call returned %q", got)
+	}
+	before := dialTest(t)
+	if err := before.c.write(frame{Type: "subscribe", Channel: "views"}); err != nil {
+		t.Fatal(err)
+	}
+	was := before.frameOfType("view").View
+	wasResult := before.frameOfType("view_update").ToolResult
+
+	rig.killDaemon(syscall.SIGKILL)
+	rig.startDaemon()
+
+	after := dialTest(t)
+	if err := after.c.write(frame{Type: "subscribe", Channel: "views"}); err != nil {
+		t.Fatal(err)
+	}
+	now := after.frameOfType("view").View
+	if now.ID != was.ID || now.HTML != fakeViewHTML || now.Server != "fake" || now.Tool != "chart" {
+		t.Fatalf("the view came back as %+v, was %+v", now, was)
+	}
+	if got := after.frameOfType("view_update").ToolResult; string(got) != string(wasResult) {
+		t.Fatalf("the result came back as %s, was %s", got, wasResult)
+	}
+	params, _ := json.Marshal(map[string]string{"uri": "ui://fake/chart"})
+	called, err := after.c.request(frame{Type: "view_call", ViewID: was.ID, Method: "resources/read", Params: params})
+	if err != nil || called.Type != "view_result" {
+		t.Fatalf("a restored view should still reach its server: %+v %v\n%s", called, err, rig.log.String())
+	}
+
+	// A dismissed view stays gone across the next restart.
+	if err := after.c.write(frame{Type: "view_close", ID: "close", ViewID: was.ID}); err != nil {
+		t.Fatal(err)
+	}
+	after.frameOfType("view_closed")
+	// The holder applies view_drop on its own goroutine, after the daemon answers.
+	time.Sleep(300 * time.Millisecond)
+	rig.killDaemon(syscall.SIGKILL)
+	rig.startDaemon()
+	last := dialTest(t)
+	if err := last.c.write(frame{Type: "subscribe", Channel: "views"}); err != nil {
+		t.Fatal(err)
+	}
+	last.frameOfType("subscribed")
+	// The replay follows `subscribed` and a later reply follows the replay.
+	if err := last.c.write(frame{Type: "list", ID: "after"}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		message, err := last.c.read()
+		if err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		if message.Type == "view" {
+			t.Fatalf("a closed view came back: %+v", message.View)
+		}
+		if message.ID == "after" {
+			break
+		}
+	}
 }

@@ -171,7 +171,7 @@ def test_umbra_ward_cycle_ignores_prose_naming_the_consumer(monkeypatch, tmp_pat
     assert _run(monkeypatch, repo, [rule]) == 0
 
 
-# --- which files the hook scans, through the real pre-commit (COI-1743) ------
+# --- which files the hook scans, through the real pre-commit ------
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

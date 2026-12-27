@@ -1,6 +1,8 @@
 // aosguard ops aws - the AWS CLI surface as an allowlist (umbra execverb).
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "AWS STS, SSM and S3 - reads identity and parameters, writes SSM and S3. Writes are ssm put-parameter (SecureString only), s3 cp and s3 sync."
+
 wrap aosguard ops aws {
     exec aws
     // identity - nothing to guard
@@ -18,6 +20,10 @@ wrap aosguard ops aws {
         allow-flag --overwrite
         allow-flag --no-overwrite
         allow-flag --description
+        // Read file:// and env:// here, so a stored secret is trimmed (COI-1009).
+        resolve-flag "--value"
+        // No provider reads fileb://, so it would be stored as the path text.
+        deny-when value matches "fileb://*"
     }
     // A second verb because no clause says "optional, but only this key". A plain
     // put-parameter overwrite takes the default key, so rotate through this one.
@@ -32,12 +38,16 @@ wrap aosguard ops aws {
         allow-flag --overwrite
         allow-flag --no-overwrite
         allow-flag --description
+        resolve-flag "--value"
+        deny-when value matches "fileb://*"
         describe "write one SecureString that only KMS admins can decrypt"
     }
-    can run ssm delete-parameter {
-        when name matches "/*"
-        allow-flag --name
-        describe "delete one explicitly named SSM parameter"
+    // A deleted parameter cannot be brought back, so no agent deletes one (COI-5072).
+    withhold ssm delete-parameter {
+        reason "A deleted parameter cannot be brought back. A person can run aws ssm delete-parameter outside a seat."
+    }
+    withhold ssm delete-parameters {
+        reason "A deleted parameter cannot be brought back. A person can run aws ssm delete-parameters outside a seat."
     }
     can run s3 ls
     can run s3 cp

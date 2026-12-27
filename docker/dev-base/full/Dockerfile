@@ -10,8 +10,11 @@ FROM ${LANG_DOTNET_IMAGE} AS dev-base-lang-dotnet-graft
 FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 
 FROM ubuntu:24.04 AS dev-base-tool-builder
-ARG UMBRA_VERSION=0.256.0
+ARG UMBRA_VERSION=0.324.0
 ARG AOS_VERSION=0.491.0
+# A release carries a guard tarball only when its inputs changed, so each arch has its own pin.
+ARG SEAT_GUARDS_RELEASE_AMD64=aos-v0.1011.0
+ARG SEAT_GUARDS_RELEASE_ARM64=aos-v0.1055.0
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
 ENV PATH=/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
@@ -46,11 +49,22 @@ RUN set -eux; \
 COPY --from=aosguard-spec . /tmp/aosguard-spec
 COPY --from=aosguard-python . /tmp/aosguard-python/agentic_os
 COPY --from=fs-shims . /tmp/fs-shims
-# The git/rm/find/mv script guards, into one dir the final stage puts first on
-# PATH. There is no gh guard: seats run the real gh (COI-3072).
+# The git/rm/find/mv script guards and the released Go kube and ssh guard, into one dir
+# the final stage puts first on PATH. There is no gh guard: seats run the real gh (COI-3072).
 RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
+    guards_asset="seat-guards-linux-${TARGETARCH}.tar.gz"; \
+    if [ "${TARGETARCH}" = arm64 ]; then guards_release="${SEAT_GUARDS_RELEASE_ARM64}"; \
+    else guards_release="${SEAT_GUARDS_RELEASE_AMD64}"; fi; \
+    guards_base="https://github.com/coilyco/agentic-os/releases/download/${guards_release}"; \
+    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+      "${guards_base}/${guards_asset}" -o "/tmp/${guards_asset}"; \
+    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+      "${guards_base}/${guards_asset}.sha256" -o "/tmp/${guards_asset}.sha256"; \
+    (cd /tmp && sha256sum -c "${guards_asset}.sha256"); \
+    tar -xzf "/tmp/${guards_asset}" -C /opt/agentic-os/shims ./kubectl ./helm ./ssh ./scp ./sftp; \
+    rm "/tmp/${guards_asset}" "/tmp/${guards_asset}.sha256"; \
     chmod -R a+rX /opt/agentic-os/shims; rm -rf /tmp/fs-shims
 RUN set -eux; \
     umbra --project-root /tmp/aosguard-spec/guardfiles \
@@ -66,10 +80,10 @@ RUN set -eux; \
 
 FROM ${BASE_IMAGE} AS dev-base-full
 ARG AGENT_COMPOSE_VERSION=2.225.0
-ARG CLAUDE_VERSION=2.1.282
+ARG CLAUDE_VERSION=2.1.346
 ARG MCPORTER_VERSION=0.12.3
 ARG CODEX_VERSION=0.146.0
-ARG GOOSE_VERSION=1.45.0
+ARG GOOSE_VERSION=1.63.0
 ARG OPENCODE_VERSION=1.18.12
 ARG AWSCLI_VERSION=2.36.15
 ARG GH_VERSION=2.97.0
@@ -110,8 +124,7 @@ RUN --mount=type=bind,source=install-common.sh,target=/tmp/install-common.sh \
 RUN set -eux; ln -sf /usr/bin/python3 /usr/local/bin/python; \
     ln -sf /usr/bin/pip3 /usr/local/bin/pip; \
     chmod -R a+rX /opt/uv; python --version; pip --version; pipenv --version
-COPY --chmod=0755 session-name.sh git-identity.sh statusline.sh shell-entrypoint.sh /opt/agentic-os/
-COPY --chmod=0755 statusline.d/ /opt/agentic-os/statusline.d/
+COPY --chmod=0755 session-name.sh git-identity.sh shell-entrypoint.sh /opt/agentic-os/
 COPY --chmod=0644 claude-managed-settings.json /etc/claude-code/managed-settings.json
 COPY --from=repo-lists --chmod=0644 substrate-repos.txt /opt/agentic-os/substrate-repos.txt
 COPY --from=dev-base-tool-builder /usr/local/bin/aos /usr/local/bin/aos
@@ -130,6 +143,7 @@ RUN set -eux; \
     rmdir /tmp/agentic-os-python; \
     python3 -c 'import agentic_os; print(agentic_os.__file__)'
 RUN --mount=type=bind,source=verify-common.sh,target=/tmp/verify-common.sh \
+    --mount=type=bind,source=verify-roster.sh,target=/tmp/verify-roster.sh \
     bash /tmp/verify-common.sh
 
 # install-hooks needs a work tree, so it gets a throwaway one. Consumer repos
@@ -145,7 +159,6 @@ RUN --mount=type=bind,source=fleet-precommit-hooks.yaml,target=/tmp/fleet-precom
     test -d "${PRE_COMMIT_HOME}"
 
 ARG GOLANGCI_LINT_VERSION=2.12.2
-ARG TRUFFLEHOG_VERSION=3.96.0
 ARG KDLFMT_VERSION=0.1.7
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
@@ -155,13 +168,6 @@ RUN set -eux; . /opt/agentic-os/arch.env; \
       "golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${GOLANGCI_ARCH}/golangci-lint"; \
     chmod 0755 /usr/local/bin/golangci-lint; \
     rm /tmp/golangci-lint.tar.gz; golangci-lint --version
-RUN set -eux; . /opt/agentic-os/arch.env; \
-    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
-      "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_${TRUFFLEHOG_ARCH}.tar.gz" \
-      -o /tmp/trufflehog.tar.gz; \
-    tar -xzf /tmp/trufflehog.tar.gz -C /usr/local/bin trufflehog; \
-    chmod 0755 /usr/local/bin/trufflehog; \
-    rm /tmp/trufflehog.tar.gz; trufflehog --version
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "https://github.com/hougesen/kdlfmt/releases/download/v${KDLFMT_VERSION}/kdlfmt-${KDL_ARCH}-unknown-linux-gnu.tar.xz" \
@@ -191,7 +197,7 @@ RUN node --version && go version && dotnet --list-sdks && cargo --version && \
 ENV PATH=/opt/agentic-os/shims:${PATH}
 ENV CLAUDE_ENV_FILE=/opt/agentic-os/shims/claude-env.sh
 RUN set -eux; \
-    for t in git rm find mv; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
+    for t in git rm find mv kubectl helm ssh scp sftp; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
     scratch="$(mktemp -d)"; cd "${scratch}"; \
     git init -q .; git config user.email a@b.invalid; git config user.name t; \
     echo x > f; git add f; \

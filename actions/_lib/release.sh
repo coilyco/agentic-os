@@ -21,6 +21,12 @@ release_init() {
   )
 }
 
+# GitHub can refuse a job token's tag on an old commit with other workflows (COI-5553).
+# Args: the commit to tag, the default branch head, workflow paths differing between them.
+release_tag_would_be_stale() {
+  [ "$1" != "$2" ] && [ -n "$3" ]
+}
+
 release_json_tool() {
   if command -v python3 >/dev/null 2>&1; then
     printf '%s\n' python3

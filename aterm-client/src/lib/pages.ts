@@ -1,4 +1,4 @@
-// Pages seats asked to open (COI-3258): a card each, and nothing moves until a click.
+// Pages seats asked to open: a card each, and nothing moves until a click.
 
 export interface OpenedPage {
   id: number;

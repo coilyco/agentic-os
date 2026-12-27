@@ -81,7 +81,7 @@ was handed or fails loudly on a missing, malformed, or irregular file. No role
 slug narrows that, `engineer` and `qa` included.
 
 The mount belongs to the standalone AOS runtime. It does not transfer a
-permission into Ward, agent-compose, or AOSguard merely because those layers
+permission into agent-compose or AOSguard merely because those layers
 use the same role slug.
 
 ### Container projection

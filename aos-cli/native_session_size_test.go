@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// COI-4808: the guard measures a session root and names where the size sits.
+// the guard measures a session root and names where the size sits.
 
 func writeSized(t *testing.T, path string, kib int) {
 	t.Helper()

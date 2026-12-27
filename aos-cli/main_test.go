@@ -8,9 +8,10 @@ import (
 )
 
 // A seat exports its own launch context to everything it runs, so the suite would
-// otherwise read the host seat instead of the fixture each test builds (COI-4833).
+// otherwise read the host seat instead of the fixture each test builds.
 func TestMain(m *testing.M) {
 	clearLaunchContext()
+	spawnNativeFleetPass = func() {}
 	os.Exit(m.Run())
 }
 

@@ -22,7 +22,7 @@ Windows.
 - `kitty/` - portable Sombra appearance and terminal security defaults for `treehouse` windows, with host preferences left to the local wrapper.
 - `alacritty/` - the same baseline for Alacritty, retained for Windows, where kitty does not ship.
 - `aterm/` - `treehouse`, the branded launcher for one composed agent session, and the macOS `.app` bundle it generates per role.
-- `aos-cli/` - the Go composition root for standalone and Ward-governed agent launches.
+- `aos-cli/` - the Go composition root for standalone agent launches.
 - `karabiner/` - Karabiner-Elements complex modification assets (`brew install --cask karabiner-elements`), symlinked into the local Karabiner config tree.
 - `scripts/` - portable utilities (gpg-ssm wrapper, session-name hooks, aws-config lint).
 - `.agents/skills/` - ordinary `SKILL.md` sources that every composed role can discover.
@@ -38,8 +38,7 @@ Full breakdown: [docs/repo-layout.md](docs/repo-layout.md).
 `agentic_os/` ships `aos-precommit`, released independently as `aos-precommit-v*`
 and consumed by every repo in the fleet through
 [`.pre-commit-config.yaml`](.pre-commit-config.yaml) rather than forked. It
-validates repository layout and documentation shape (`documentation-layout`,
-`catalog-doc-size`), the README, AGENTS, and FEATURES trifecta plus its
+validates repository layout and documentation shape (`documentation-layout`), the README, AGENTS, and FEATURES trifecta plus its
 cross-links (`catalog-trifecta`, `dead-cross-links`, `source-doc-refs`), skill
 and composed-skill conventions (`check-skills`, `check-composed-skills`),
 comment density (`code-comments`), and an offline secret scan.
@@ -117,7 +116,7 @@ cleartext-on-disk dump (`~/.cache/ssm-env.sh`) are removed.
 
 ## agent-compose
 
-Opt-in tooling that composes global agent context and symlinks each harness load point to it. Sources are shared unless optional `harnesses` frontmatter selects a harness-specific slice. Agent-compose embeds the canonical personalities. AOS publishes the [capability provider](docs/context-budget.md): ordinary skills and [role-composed skills](docs/role-composed-skills.md). Host composition stays inert until `~/.config/agent-compose/agent-compose.yaml` exists.
+Opt-in tooling that composes global agent context and symlinks each harness load point to it. Sources are shared unless optional `harnesses` frontmatter selects a harness-specific slice. Agent-compose embeds the canonical personalities. AOS publishes the [capability provider](docs/context-budget.md): ordinary skills and role-composed skills. Host composition stays inert until `~/.config/agent-compose/agent-compose.yaml` exists.
 
 **Prior art.** The idea is fresh in the agentic space but well-trodden in config management, and agent-compose is best understood as **Hiera-for-agent-doctrine, deployed Stow-style, scoped chezmoi-style**:
 

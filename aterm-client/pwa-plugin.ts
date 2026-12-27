@@ -32,7 +32,7 @@ export function appShell(): Plugin {
     closeBundle() {
       const built = walk(outDir)
         .map((path) => relative(outDir, path).split("\\").join("/"))
-        // A gzip twin is the same file, which the server sends in its place (COI-4030).
+        // A gzip twin is the same file, which the server sends in its place.
         .filter((file) => !LEFT_OUT.has(file) && !isFallbackFont(file) && !file.endsWith(".gz"))
         .sort();
       const hash = createHash("sha256");

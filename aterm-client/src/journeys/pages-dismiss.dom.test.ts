@@ -1,5 +1,5 @@
-// COI-4790: a page can be dismissed, an ended seat's page leaves by itself, and published
-// pages share the list. A daemon that holds dismissals shares them (COI-4804).
+// a page can be dismissed, an ended seat's page leaves by itself, and published
+// pages share the list. A daemon that holds dismissals shares them.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
@@ -12,7 +12,7 @@ const rowOf = (title: string) => (list() ? within(list()!).queryByRole("button",
 const button = (name: string | RegExp) => within(list()!).getByRole("button", { name });
 
 async function toOverview(): Promise<void> {
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  await bed.pickHost();
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 }
 async function onOverview(): Promise<void> {

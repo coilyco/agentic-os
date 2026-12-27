@@ -11,6 +11,9 @@ for the director merge lane, and `remote-branch-only` never merges.
 
 ## Merge
 
+Merge once [the Actions runs are green](monitoring-ci.md). Do not confirm with
+`gh pr checks`, which answers 403 to a fine-grained PAT on a private repo.
+
 **With gh:**
 
 ```bash

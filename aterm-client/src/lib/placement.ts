@@ -1,4 +1,4 @@
-// Starting a seat with no host picked (COI-4101): each daemon's own weight, then the
+// Starting a seat with no host picked: each daemon's own weight, then the
 // fewest running seats, then the name. Why: tooling-aterm-client/references/placement.md.
 import type { Host } from "./protocol";
 

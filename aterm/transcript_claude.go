@@ -26,7 +26,7 @@ type claudeLine struct {
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	Attachment    struct {
 		Type string `json:"type"`
-		// Prompt is a string, or a block list when the message carried an image (COI-4160).
+		// Prompt is a string, or a block list when the message carried an image.
 		// Typing it as a string made json.Unmarshal fail and the reader skip the whole line.
 		Prompt json.RawMessage `json:"prompt"`
 		Origin json.RawMessage `json:"origin"`
@@ -212,8 +212,8 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 				continue
 			}
 			item := transcriptItem{ID: entry.UUID, Kind: transcriptKindPrompt, At: entry.Timestamp, pos: line.pos}
-			if from, body, ok := peerOf(text); ok {
-				item.Kind, item.From, text = transcriptKindPeer, &from, body
+			if body, ok := item.takeStamp(text); ok {
+				text = body
 				node.peer = true
 			}
 			item.setText(text)
@@ -233,8 +233,8 @@ func parseClaude(lines []jsonLine, all []ledgerEntry) parsedLines {
 				item.Kind, item.From, text = transcriptKindPeer, &from, firstNonEmpty(origin.Body, text)
 				node.peer = true
 			case origin.Kind == "human":
-				if from, body, ok := peerOf(text); ok {
-					item.Kind, item.From, text = transcriptKindPeer, &from, body
+				if body, ok := item.takeStamp(text); ok {
+					text = body
 					node.peer = true
 				}
 			default:
@@ -301,7 +301,7 @@ func firstNonEmpty(values ...string) string {
 }
 
 // pastedTag is the wrapper claude keeps around a multi-line or long send, a peer's
-// included, so a stamp inside it is not at the start (COI-3912).
+// included, so a stamp inside it is not at the start.
 var pastedTag = regexp.MustCompile(`</?pasted_content(?:\s+id="[^"]*")?\s*>`)
 
 // unwrapPasted drops the wrapper tags as the client's decodeItem does, keeping the words.
@@ -358,6 +358,9 @@ func claudeToolItem(block claudeBlock, entry claudeLine, pos int64) transcriptIt
 		tool.Class, tool.Summary = transcriptClassSearch, "Searched "+summaryLine(firstNonEmpty(str("pattern"), str("query")), 80)
 	case strings.HasPrefix(name, "mcp__"):
 		tool.Class, tool.Summary = transcriptClassMCP, "Called "+strings.Replace(strings.TrimPrefix(name, "mcp__"), "__", ".", 1)
+	}
+	for _, key := range transcriptArgKeys {
+		tool.setArg(key, str(key))
 	}
 	return transcriptItem{ID: block.ID, Kind: transcriptKindTool, At: entry.Timestamp, Model: entry.Message.Model, Tool: tool, pos: pos}
 }

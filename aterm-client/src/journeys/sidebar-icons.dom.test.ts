@@ -1,4 +1,4 @@
-// COI-4717: the seat sidebar shrinks to icons, and this device keeps the choice.
+// the seat sidebar shrinks to icons, and this device keeps the choice.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

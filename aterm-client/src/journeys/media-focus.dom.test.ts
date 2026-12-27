@@ -1,10 +1,10 @@
-// COI-3895: a seat puts the file it is asking about in front of Kai. Beside the seat it
+// a seat puts the file it is asking about in front of Kai. Beside the seat it
 // opens the Files tab on that file. On a phone the question keeps the sheet down, so the
 // file sits above the question instead. The host's frames are scripted here.
 // Where the picture ends against the question, and the screen's edge, are layout.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+import { fireEvent, openCard, pause, screen, SEATS, startBed, type Bed, type Device, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -39,6 +39,7 @@ it.each(["desktop", "phone"] as const)("brings a focused share up beside the que
   bed.mock.shareMedia(imp, frame(2), { focus: true });
   bed.mock.shareMedia(imp, frame(3));
   bed.mock.push(ask("pick"));
+  await openCard();
   await until(() => screen.queryByText("Which frame goes on the sticker?"), "the question");
   if (device === "phone") {
     const above = await until(glance, "the file above the question");

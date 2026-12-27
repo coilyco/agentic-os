@@ -61,9 +61,7 @@ func (c *profileClaims) release(dir, session string) {
 // playwrightConfigDir is where `playwright_<role>.json` lives.
 // The files are Kai's per-host input, so they are read here and never embedded.
 
-// playwrightConfigNames is newest first. The second is the pre-COI-4073 name,
-// read until every host's agentic-os-kai checkout has the rename (COI-4075).
-var playwrightConfigNames = []string{"playwright_%s.json", "local_coilyco_playwright_%s.json"}
+const playwrightConfigName = "playwright_%s.json"
 
 func playwrightConfigDir() string {
 	if named := strings.TrimSpace(os.Getenv(playwrightConfigEnv)); named != "" {
@@ -78,14 +76,7 @@ func rolePlaywrightDir(role string) (dir, why string) {
 	if !safeRoleSlug(role) {
 		return "", "this session has no role"
 	}
-	var raw []byte
-	err := os.ErrNotExist
-	for _, name := range playwrightConfigNames {
-		raw, err = os.ReadFile(filepath.Join(playwrightConfigDir(), fmt.Sprintf(name, role)))
-		if !errors.Is(err, os.ErrNotExist) {
-			break
-		}
-	}
+	raw, err := os.ReadFile(filepath.Join(playwrightConfigDir(), fmt.Sprintf(playwrightConfigName, role)))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Sprintf("No Playwright profile is configured for the %s role.", role)
 	}
@@ -148,6 +139,12 @@ func (d *daemon) chooseProfile(session string) browserProfile {
 	if pid := profileLockPID(dir); pid != 0 {
 		release()
 		return browserProfile{note: fmt.Sprintf("%s The %s role's Playwright profile is locked by process %d outside treehouse, so its logins are not here.", tempProfileNote, role, pid)}
+	}
+	// A config path from another OS (a macOS home on Linux) cannot be made here, and
+	// failing before the launch is the last point a temporary profile can take over.
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		release()
+		return browserProfile{note: fmt.Sprintf("%s The %s role's Playwright profile directory %s cannot be created on this host: %v.", tempProfileNote, role, dir, err)}
 	}
 	return browserProfile{dir: dir, note: fmt.Sprintf("The %s role's Playwright profile, so its logins are here.", role), release: release}
 }

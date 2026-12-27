@@ -1,4 +1,4 @@
-// Finding the link a tap landed on when rows are folded to the screen (COI-3564).
+// Finding the link a tap landed on when rows are folded to the screen.
 // xterm maps a pointer to a cell by cell size, which a folded row breaks, so the
 // tap is mapped through the text under the finger instead.
 

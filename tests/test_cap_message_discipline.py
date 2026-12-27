@@ -2,7 +2,7 @@
 
 Agents read a cap as a defect and open a record asking for a raise. The
 message is the only surface present at the moment that happens, so each of
-the four cap-enforcing validators appends CAP_IS_DELIBERATE. This test is
+the three cap-enforcing validators appends CAP_IS_DELIBERATE. This test is
 the thing that notices when a new cap message ships without it.
 """
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import agentic_os.config as config
-import agentic_os.pre_commit.check_agent_compose_size as compose_size
 import agentic_os.pre_commit.check_code_comments as comments
 import agentic_os.pre_commit.check_documentation_layout as docs_layout
 import agentic_os.pre_commit.check_skill as skill
@@ -66,21 +65,9 @@ def test_skill_size_caps_say_not_to_ask(tmp_path: Path, monkeypatch) -> None:
     assert all(CAP_IS_DELIBERATE in v for v in report.failures)
 
 
-def test_agent_compose_caps_say_not_to_ask(tmp_path: Path) -> None:
-    over = compose_size.DEFAULT_MAX_SOURCE_CHARS + 1
-    for name in ("a", "b", "c"):
-        target = tmp_path / name / "AGENTS.COMPOSE.md"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("x" * over, encoding="utf-8")
-    violations = compose_size.find_violations(tmp_path)
-    assert [v for v in violations if "per-source cap" in v]
-    assert [v for v in violations if "budget" in v]
-    assert all(CAP_IS_DELIBERATE in v for v in violations)
-
-
 def test_every_cap_validator_imports_the_constant() -> None:
     # A new cap message in a module that never imported it cannot carry it.
-    for module in (docs_layout, comments, skill, compose_size):
+    for module in (docs_layout, comments, skill):
         assert module.CAP_IS_DELIBERATE is CAP_IS_DELIBERATE
 
 

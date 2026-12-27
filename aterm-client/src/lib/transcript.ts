@@ -2,6 +2,7 @@
 // The client only reads it. See the transcript reference in the aterm-client skill.
 import { isSend, sendTarget } from "./direction";
 import { parseShown, type Shown } from "./media";
+import { pageShown, type PageShown } from "./page-shown";
 
 export type Level = "focus" | "default" | "verbose";
 export const LEVELS: readonly Level[] = ["focus", "default", "verbose"];
@@ -33,6 +34,9 @@ export interface TranscriptItem {
   text?: string;
   /** Epoch milliseconds, when the harness wrote it. */
   at?: number;
+  /** Peer items: when it was sent, and the daemon's late mark (COI-4919). */
+  sentAt?: number;
+  late?: boolean;
   model?: string;
   /** For a reply: the turn ended on it. */
   complete?: boolean;
@@ -142,6 +146,8 @@ export function decodeItem(raw: unknown): TranscriptItem | null {
     kind,
     ...(str(item.text) ? { text: kind === "prompt" ? unwrapPasted(str(item.text) as string) : str(item.text) } : {}),
     ...(stamp(item.at) !== undefined ? { at: stamp(item.at) } : {}),
+    ...(stamp(item.sent_at) !== undefined ? { sentAt: stamp(item.sent_at) } : {}),
+    ...(item.late === true ? { late: true } : {}),
     ...(str(item.model) ? { model: str(item.model) } : {}),
     ...(typeof item.complete === "boolean" ? { complete: item.complete } : {}),
     ...(item.truncated === true ? { truncated: true } : {}),
@@ -195,8 +201,9 @@ export function mergeItems(held: readonly TranscriptItem[], next: readonly Trans
   return out;
 }
 
-// The daemon's stamp on what another seat typed in, `[from <role> <identity>]`.
-const STAMP = /^\[from (\S+) ([^\]\n]+)\]\s*/;
+// The daemon's stamp on what another seat typed in, `[from <role> <identity>]`, which
+// may go on to say when it was sent after a comma (COI-4919).
+const STAMP = /^\[from (\S+) ([^\]\n,]+)(?:,[^\]\n]*)?\]\s*/;
 
 /** Another seat's message: who sent it, and its words without the stamp (COI-4091). */
 export function peerMessage(item: TranscriptItem): { from?: { role: string; identity: string }; text: string } {
@@ -218,12 +225,17 @@ export function withoutThinking(text: string): string {
   return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
 }
 
+/** When a row's words were sent, where the daemon says, and its late mark. */
+type Sent = { sentAt?: number; late?: boolean };
+
+const sentOf = (item: Sent): Sent => ({ ...(item.sentAt ? { sentAt: item.sentAt } : {}), ...(item.late ? { late: true } : {}) });
+
 /** A row the view draws. */
 export type Row =
-  | { key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean }
-  | { key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean }
-  | { key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean }
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; send?: { to?: string } };
+  | ({ key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean } & Sent)
+  | ({ key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean } & Sent)
+  | ({ key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean } & Sent)
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; command?: string; shown?: Shown; page?: PageShown; send?: { to?: string } };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
@@ -240,6 +252,9 @@ function shellLines(text: string | undefined, level: Level): { shown: string[]; 
   const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
   return { shown, hidden: all.length - shown.length };
 }
+
+// The daemon's shell summary is "Ran <command>". The command alone is the detail.
+const shellCommand = (tool: NonNullable<TranscriptItem["tool"]>): string => (tool.fullSummary || tool.summary).replace(/^Ran /, "");
 
 // Focus and Default leave out a reply's `<think>` text. Verbose keeps it.
 const replyText = (item: TranscriptItem, level: Level): string => (level === "verbose" ? (item.text ?? "") : withoutThinking(item.text ?? ""));
@@ -264,7 +279,7 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
     if (item.kind === "peer") {
       turn += 1;
       const message = peerMessage(item);
-      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}) });
+      if (message.text) rows.push({ key: item.id, kind: "peer", text: message.text, cut: item.truncated === true, ...(message.from ? { from: message.from } : {}), ...(item.at ? { at: item.at } : {}), ...sentOf(item) });
     } else if (item.kind === "prompt" && item.text && parseBash(item.text)) {
       const bash = parseBash(item.text) as Bash;
       const last = rows.at(-1);
@@ -285,13 +300,14 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         hidden: lines.hidden + errors.hidden,
         cut: item.truncated === true || into?.cut === true,
         ...(at ? { at } : {}),
+        ...sentOf(into ?? item),
       };
       if (bash.stdout !== undefined || bash.stderr !== undefined) answered.add(row.key);
       if (into) rows[rows.length - 1] = row;
       else rows.push(row);
     } else if (item.kind === "prompt") {
       turn += 1;
-      if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}) });
+      if (item.text) rows.push({ key: item.id, kind: "prompt", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}), ...sentOf(item) });
     } else if (item.kind === "reply") {
       const text = replyText(item, level);
       if (!text) continue;
@@ -302,22 +318,27 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
       const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
       // A file the step shared shows at every level, Focus included.
       const shared = parseShown(item.tool.output);
+      const page = pageShown(item.tool);
       rows.push({
         key: item.id,
         kind: "tool",
         name: item.tool.name,
-        summary: (level === "verbose" && item.tool.fullSummary) || item.tool.summary,
+        // A shell step reads "Shell", and Verbose keeps its command (COI-4093).
+        ...(item.tool.class === "shell"
+          ? { summary: "Shell", ...(level === "verbose" ? { command: shellCommand(item.tool) } : {}) }
+          : { summary: (level === "verbose" && item.tool.fullSummary) || item.tool.summary }),
         lines: shown,
         hidden: all.length - shown.length,
         ok: item.tool.ok,
         cut: item.tool.truncated === true,
         ...(item.at ? { at: item.at } : {}),
         ...(shared ? { shown: shared } : {}),
+        ...(page ? { page } : {}),
         // A send to another seat says where it went, once its receipt is in (COI-4168).
         ...(isSend(item.tool) ? { send: { ...(sendTarget(item.tool) ? { to: sendTarget(item.tool) } : {}) } } : {}),
       });
     } else if (item.kind === "note" && level !== "focus" && item.text) {
-      rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true });
+      rows.push({ key: item.id, kind: "note", text: item.text, cut: item.truncated === true, ...(item.at ? { at: item.at } : {}) });
     }
   }
   return rows;

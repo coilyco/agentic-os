@@ -1,12 +1,9 @@
 # Per-repo task manifest. Run `just` (or `just --list`) to see every verb.
 #
-# Recipes take trailing arguments directly, e.g. `just aos-role-question cloud eng-platform`,
-# where the retired form routed through `ward exec <verb> -- args`.
+# Recipes take trailing arguments directly, e.g. `just aos-role-question cloud eng-platform`.
 #
 # One line of comment per recipe on purpose: just reads only the LAST comment
 # line above a recipe, so a wrapped description silently truncates to its tail.
-#
-# `ward exec` is retired, and so is the `.ward/ward.yaml` that outlived it.
 
 set positional-arguments
 
@@ -17,7 +14,11 @@ pnpm := if `command -v pnpm || true` != "" { "pnpm" } else { "corepack pnpm" }
 default:
     @just --list --unsorted
 
-# Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive ward and umbra's Go port build against. See docs/build-output-is-not-content.md.
+# Print each repo's documentation usage against every band, from the size hook's own file selection: docs count, largest doc, largest guide, the lowest band it fits, and its ratio to the band below. `--projects DIR` names the checkouts, repo names narrow it, `--json` emits JSON. Read-only. See docs/documentation-bands.md.
+docs-band-usage *ARGS:
+    @uv run python -m agentic_os.docs_band_usage "$@"
+
+# Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive umbra's Go port builds against. See docs/build-output-is-not-content.md.
 agent-id *ARGS:
     @uv run python -m agentic_os.agent_id "$@"
 
@@ -81,6 +82,10 @@ aos-release-package *ARGS:
 aos-role-question *ARGS:
     @sh scripts/aos-role-question.sh "$@"
 
+# Replay fixed prompts against the composed prod-director doctrine through LiteLLM and write raw output plus deterministic check matches, never a grade (COI-434, COI-437, COI-438). Usage: `just director-replay --doctrine-repo PATH --out DIR`.
+director-replay *ARGS:
+    @uv run python -m agentic_os.director_replay "$@"
+
 # Launch the selected agent in one standalone AOS container with composed context and the aosguard skill, then print the agent version.
 aos-standalone-composition-smoke *ARGS:
     @./aos-cli/aos --agent codex --role eng-platform --image agentic-os:aos-local --auth=false -- --version "$@"
@@ -102,7 +107,7 @@ aosguard-build *ARGS:
     @umbra --project-root .umbra/guardfiles --skills-out dist/skills build --out dist/aosguard "$@"
     @uv run python -m agentic_os.generators.generate_aosguard_skills --skills-root dist/skills
 
-# Install the git, rm, find, mv, ssh, scp and sftp guard stubs into a shim directory (an arbitrary path, never the live one unless rolling out by hand). See the tooling-aosguard skill's git-shim and fs-shims references.
+# Install the git, rm, find, mv, ssh, scp, sftp, kubectl, helm and aws guard stubs into a shim directory (an arbitrary path, never the live one unless rolling out by hand). See the tooling-aosguard skill's shim references.
 fs-shims-install DEST:
     @sh scripts/fs-shims/install.sh "{{DEST}}"
 
@@ -196,13 +201,13 @@ aterm-conn-watch *ARGS:
 
 # Build the aterm web client's production bundle into aterm-client/dist/. An app build (VITE_ATERM_APP set) gets the accounts, broker and pages addresses unless it sets them, empty to opt out.
 aterm-client-build *ARGS:
-    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}"; fi && {{pnpm}} run build "$@"
+    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}" VITE_TREEHOUSE_PAGE_LINK="${VITE_TREEHOUSE_PAGE_LINK-https://treehouse.coilyco.dev/}"; fi && {{pnpm}} run build "$@"
 
 # Test the web research MCP server, without a browser. See docs/web-mcp.md.
 web-mcp-test *ARGS:
     @cd web-mcp && uv run pytest "$@"
 
-# Move web-mcp to the newest Playwright release. --dry-run only reports. See docs/web-mcp.md.
+# Move web-mcp to the newest Playwright release and SearXNG tag. --dry-run only reports. See docs/web-mcp.md.
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
 
@@ -238,6 +243,10 @@ aterm-client-embed:
 aterm-client-install-dir:
     @just aterm-client-build
     @dir="${ATERM_CLIENT_DIR:?set ATERM_CLIENT_DIR, the daemon serves its embedded client unless it is set}"; mkdir -p "$dir" && rsync -a --delete aterm-client/dist/ "$dir/" && echo "installed to $dir"
+
+# Build the home screen's wording script into the homewidgets plugin, after the client install. See references/widgets.md.
+aterm-android-words:
+    @cd aterm-client && {{pnpm}} exec vite build --config vite.words.config.ts
 
 # Install the aterm Android app's Tauri CLI from its frozen pnpm-lock.yaml. See docs/aterm-android.md.
 aterm-android-install *ARGS:
@@ -307,6 +316,10 @@ treehouse-mac-update:
 treehouse-mac-refresh:
     @bash scripts/treehouse-mac.sh refresh
 
+# Print the installed treehouse bundle's signature, its running daemon, and a bounded ls and read of Desktop, Documents and Downloads, for the folder grant proof. Mac only. See docs/treehouse-desktop-grant.md.
+treehouse-desktop-proof:
+    @sh scripts/treehouse-desktop-proof.sh
+
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:
     @bash scripts/treehouse-mac.sh sign-setup
@@ -314,6 +327,10 @@ treehouse-mac-sign-setup:
 # Show, set (on) or undo (off) Treehouse as this Mac's login item, replacing Portfolio Director so there is one.
 treehouse-mac-login ACTION="status":
     @bash scripts/treehouse-mac.sh login "{{ACTION}}"
+
+# Show, set (on) or undo (off) the Mac app's sign-in file and Secure Enclave key, which are off by default.
+treehouse-mac-enclave-sign-in ACTION="status":
+    @bash scripts/treehouse-mac.sh enclave-sign-in "{{ACTION}}"
 
 # Build the aterm web client for a hosted deployment: ATERM_CLIENT_BASE sets the base path, hosts are added per device and none are baked in.
 aterm-client-build-hosted:
@@ -339,6 +356,14 @@ apply-git-workflow *ARGS:
 apply-base-claude-settings *ARGS:
     @python3 scripts/apply-base-claude-settings.py "$@"
 
+# Print this host's rule claims from its Claude transcripts, one JSON line each (date, sentence, cited), `--days N` to widen (COI-5144).
+rule-claims *ARGS:
+    @python3 scripts/rule_claim_audit.py "$@"
+
+# Print this host's Playwright profile lockouts, `--days N` to widen (COI-1007).
+browser-lockouts *ARGS:
+    @python3 scripts/seat_browser_lockout.py --report "$@"
+
 # Repoint this host's shell entry symlinks (~/.zshrc, ~/.bashrc, gpg-ssm) and the git settings naming them (gpg.program) at the canonical agentic-os files. Idempotent; pass -- --check to fail on drift. Refuses to run from a native-session checkout.
 apply-shell-links *ARGS:
     @uv run python scripts/apply-shell-links.py "$@"
@@ -347,7 +372,7 @@ apply-shell-links *ARGS:
 audit-pre-commit-coverage *ARGS:
     @uv run python scripts/audit-pre-commit-coverage.py "$@"
 
-# Lint ~/.aws/config (or $AWS_CONFIG_FILE) for the [profile default] trap the AWS SDK silently ignores, which surfaces later as a cryptic NoRegion from SSM/S3. No-op when the file is absent. A machine-env check, not repo content, so it is ward-fenced rather than a commit-path hook.
+# Lint ~/.aws/config (or $AWS_CONFIG_FILE) for the [profile default] trap the AWS SDK silently ignores, which surfaces later as a cryptic NoRegion from SSM/S3. No-op when the file is absent. A machine-env check, not repo content, so it is an on-demand verb rather than a commit-path hook.
 aws-config *ARGS:
     @uv run python -m agentic_os.pre_commit.check_aws_config "$@"
 
@@ -378,6 +403,10 @@ gen-repo-pointer-skill *ARGS:
 # Regenerate agentic_os/seed_skills_data.py from seed: frontmatter on the composed coding-<lang> sources. Run after editing a seed block; check-seed-skills-drift fails on staleness. See docs/skill-discipline-authoring.md.
 gen-seed-skills *ARGS:
     @uv run python -m agentic_os.generators.generate_seed_skills "$@"
+
+# Fail when this change deletes a composed source another repo's roles.kdl still selects. Reads every repo of the owner with GH_TOKEN. Pass --base REF to judge against another ref (default origin/main).
+composed-consumers *ARGS:
+    @uv run python -m agentic_os.composed_consumers "$@"
 
 # Run all pre-commit hooks against all files in the current repo.
 pre-commit-all *ARGS:
@@ -423,9 +452,13 @@ release *ARGS:
 repo-test-gate *ARGS:
     @bash scripts/ci/repo-test-gate.sh "$@"
 
-# Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is ward-fenced rather than a commit-path hook. See docs/aos-cli.md.
+# Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is an on-demand verb rather than a commit-path hook. See docs/aos-cli.md.
 ssm-path *ARGS:
     @uv run python -m agentic_os.pre_commit.check_ssm_path "$@"
+
+# Compare each workspace repo's committed pointer description with GitHub's. Exit 1 on a diff, 2 on a fetch error. `--write` regenerates, and writes nothing if a fetch failed.
+sweep-repo-pointers *ARGS:
+    @uv run python -m agentic_os.repo_pointer_sweep "$@"
 
 # Read-only sweep: run the documentation-layout check across every workspace git repo and report passing/failing/disabled plus per-repo violation detail.
 sweep-documentation-layout *ARGS:
@@ -443,6 +476,6 @@ sync-actions-secrets *ARGS:
 test *ARGS:
     @uv run pytest "$@"
 
-# On Windows, update every installed app from the Flight Deck Scoop bucket. Ward self-updates through its audited path; pass -- -WhatIf to preview.
+# On Windows, update every installed app from the Flight Deck Scoop bucket. Pass -- -WhatIf to preview.
 update-flight-deck-scoop *ARGS:
     @pwsh -NoProfile -File scripts/update-flight-deck-scoop.ps1 "$@"

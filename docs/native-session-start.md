@@ -43,12 +43,12 @@ repository selection, without stranding sessions on the sealed commit's code.
 
 The retry budget is exactly one, and it runs in silence: the converge report is captured for the error rather than forwarded. A
 regeneration that is unavailable, fails, or still mismatches leaves the loaded plan in place and launches anyway, and only a refresh
-that could not run says so, in one line. Stopping was the wrong half of this gate, and it owned the only automatic refresh, so
+that could not run says so, in one line. A plan the `build.json` beside it does not name (COI-5961) only warns. Stopping was the wrong half of this gate, so
 deleting it outright would trade a wedge for a plan that silently goes stale. It takes `HOME` from the plan it read, since a shadow
 composing into its own `HOME` leaves the canonical plan stale. The fetch is best-effort, so a host off the network still launches.
 
-`repository-plan.json` seals nothing to verify: it warns until 2026-10-01 and then goes. An unverified plan is never authoritative,
-so cleanup stays off for it as for an absent plan.
+`repository-plan.json` seals nothing to verify and only warns. It, and a `v2` plan with a field this `aos` does not know (COI-48),
+is never authoritative, so cleanup stays off.
 
 ## Branch reaping
 
@@ -79,23 +79,23 @@ On a terminal, the row is redrawn about ten times a second, so a slow phase stil
 launch:
 
 ```text
-aos ⠹ fleet pass over 19 repositories // 7/19 coilyco/infrastructure 6.20s
+aos ⠹ link 19 session worktrees // 7/19 coilyco/infrastructure 6.20s
 ```
 
 Off a terminal, each phase prints `start` before it runs and `done` with its elapsed time after. Per-repository `fetch` and
 `worktree` lines name the checkout the command is on, and a looping phase closes by naming its slowest item:
 
 ```text
-aos: start    fleet pass over 19 repositories
+aos: start    link 19 session worktrees
 aos: fetch    1/19 coilyco/agentic-os
-aos: done     fleet pass over 19 repositories 14.8s (slowest infrastructure 2.10s)
+aos: done     link 19 session worktrees 14.8s (slowest infrastructure 2.10s)
 ```
 
 Either way the run closes on one `ready` line carrying the total, the session, and each phase over 0.1s. A warning written to
 stderr erases the row first and lands on its own line.
 
 ```text
-aos: ready    native startup 16.2s // 19 worktrees // /tmp/aos/native/ab85/projects // slowest fleet pass 14.8s
+aos: ready    native startup 16.2s // 19 worktrees // /tmp/aos/native/ab85/projects // slowest link 14.8s
 ```
 
 `skip` explains a phase that did not need to run. `exec` marks the boundary off a terminal, and waiting after it belongs to Agent
@@ -110,7 +110,7 @@ level. The fleet pass, reclaim, and worktree creation run repositories on at mos
 Startup cleanup is serialized by a lock directory under the native state root, recording the PID and process-start identity of its
 holder, so an interrupted launch is reclaimed at once, printing `wait  reclaiming startup lock abandoned by pid N`. A live
 holder is never stolen from: the waiting launch reports its PID every five seconds and gives up after two minutes naming that
-PID and the lock path. The update check takes its own `update-gate.lock`, so launches ask once, and never a headless seat.
+PID and the lock path. The update check's own `update-gate.lock` means launches ask once, never a headless seat, and stays free while asking.
 
 ## Terminal titles
 

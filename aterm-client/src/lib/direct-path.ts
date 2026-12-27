@@ -1,5 +1,5 @@
 // A host saved by its bare name is Tailscale Serve on 443. Same-LAN drops were cut
-// in that proxy (COI-3981), so the daemon's own listener is tried first (COI-4031).
+// in that proxy, so the daemon's own listener is tried first.
 export const DIRECT_PORT = 7419;
 /** How long a Serve answer waits for the direct one, so a LAN keeps the direct path. */
 export const DIRECT_GRACE_MS = 400;

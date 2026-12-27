@@ -14,12 +14,8 @@ changes go to engineer as a bounded source change, not this whole catalog.
 
 ## Handbook
 
-Start with [skill admission](references/admission.md) and
-[placement](references/placement.md). Structural rules live in the
-[handbook](references/handbook.md), with drafting in the
-[authoring walkthrough](references/authoring-walkthrough.md) and behavioral
-checks in the [evaluation loop](references/evaluation.md). Shaped sources live
-in [`templates/`](templates/).
+Structural rules live in the [handbook](references/handbook.md). Shaped sources
+live in [`templates/`](templates/).
 
 ## Location
 
@@ -30,8 +26,7 @@ Role-scoped sources live at `<provider-repo>/.agents/composed/`. They use
 agent-compose selects the role. Never place `SKILL.md` under `.agents/composed/`.
 
 Per-repo co-location is only for design or usage reference scoped to that repo.
-Runbooks and partial-failure playbooks stay central. Requirements live in
-[`references/co-location.md`](references/co-location.md).
+Runbooks and partial-failure playbooks stay central.
 
 ## Authoring
 
@@ -51,20 +46,11 @@ The structural validators enforce the category taxonomy from
 
 ## Opinionated discipline
 
-Decision reasoning for these rules lives in
-[`references/opinionated-discipline.md`](references/opinionated-discipline.md):
+Decision reasoning for these rules:
 
 - **Encode why** - preserve reasoning across fresh sessions.
 - **Keep sources flat** - every source is a peer directory.
 - **Use deterministic helpers** - scripts parse and transform, models synthesize.
-
-Description budgets and router exceptions live in
-[`references/frontmatter-aliases.md`](references/frontmatter-aliases.md).
-
-## Extended discipline
-
-Extended rules for runbooks, plugins, and documentation live in
-[`references/discipline.md`](references/discipline.md).
 
 ## Triggers
 

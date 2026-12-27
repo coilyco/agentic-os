@@ -9,7 +9,7 @@ import (
 )
 
 // pageReplyFeature is in welcome beside page-store. It tells a client to put its
-// reply box on every hosted page (COI-4786).
+// reply box on every hosted page.
 const pageReplyFeature = "page-reply"
 
 // replyKeyPrefix holds the owner's replies in a page's store. page_store_put refuses
@@ -21,18 +21,29 @@ const maxReplyTitle = 80
 // replyLine stamps a reply. A peer's stamp is `[from <role> <identity>]`, and no
 // role has a space, so no seat can produce this one.
 func replyLine(title, body string) string {
-	title = strings.NewReplacer("]", ")", "[", "(", `"`, "'").Replace(caretControls(title))
-	if runes := []rune(title); len(runes) > maxReplyTitle {
-		title = string(runes[:maxReplyTitle]) + "..."
+	return fmt.Sprintf("%sthe owner, on page \"%s\"] %s", envelopeOpen, stampSafe(title), escapeBody(body))
+}
+
+// heirLine is replyLine for a seat that did not publish the page, so it can act unasked.
+func heirLine(page publishedPage, body string) string {
+	return fmt.Sprintf("%sthe owner, on page \"%s\" (%s), published by %s, which has closed] %s",
+		envelopeOpen, stampSafe(page.Title), page.Page, stampSafe(page.Owner), escapeBody(body))
+}
+
+// stampSafe keeps a name from closing the stamp it is written into.
+func stampSafe(name string) string {
+	name = strings.NewReplacer("]", ")", "[", "(", `"`, "'").Replace(caretControls(name))
+	if runes := []rune(name); len(runes) > maxReplyTitle {
+		name = string(runes[:maxReplyTitle]) + "..."
 	}
-	return fmt.Sprintf("%sthe owner, on page \"%s\"] %s", envelopeOpen, title, escapeBody(body))
+	return name
 }
 
 // pageReply keeps the owner's words and types them into the hosting seat. It is its
 // own frame, not a store write, so the page inside the frame cannot send one.
 func (d *daemon) pageReply(cl *client, message frame) error {
-	if err := d.requireDurable(); err != nil {
-		return err
+	if !d.keepsPage(message.ArtifactID) {
+		return d.publishedReply(cl, message)
 	}
 	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reply as the owner, use `treehouse send`"); err != nil {
 		if reasonFor(err) == reasonPasskeyRequired {
@@ -53,36 +64,54 @@ func (d *daemon) pageReply(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
-	delivered := 0
-	if seat, title := d.replySeat(message.ArtifactID); seat != nil {
-		pending := &pendingSend{
-			msg:  peerMessage{ID: randomID(6), From: "the owner", Target: seat.name, Accepted: time.Now().UTC()},
-			text: replyLine(title, body),
-			done: make(chan struct{}), d: d,
+	entry, hosted := d.hostedPublisher(message.ArtifactID)
+	// Off the client's read loop, since a seat may have to open for it.
+	go func() {
+		defer d.guard("page reply")
+		answer := frame{}
+		if hosted {
+			var err error
+			if answer, err = d.deliverReply(entry, body); err != nil {
+				d.logf("a reply on %s is kept and no seat got it: %v", entry.Page, err)
+				answer = frame{}
+			}
 		}
-		pending.shown, pending.cut = bodyHead(body)
-		seat.enqueue(pending)
-		if pending.snapshot().State != "failed" {
-			delivered = 1
-		}
-	}
-	return cl.c.write(frame{Type: "page_replied", ID: message.ID, ArtifactID: message.ArtifactID, Rev: rev, Delivered: delivered})
+		answer.Type, answer.ID, answer.ArtifactID, answer.Rev = "page_replied", message.ID, message.ArtifactID, rev
+		_ = cl.c.write(answer)
+	}()
+	return nil
 }
 
-// replySeat is the live seat that hosted a page, nil once it has ended. The reply
-// stays in the store either way.
-func (d *daemon) replySeat(id string) (*ptySession, string) {
+// keepsPage says whether this daemon hosts the page, rather than it being published.
+func (d *daemon) keepsPage(id string) bool {
+	if d.requireDurable() != nil {
+		return false
+	}
 	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	_, err := d.hostedLocked(id)
+	return err == nil
+}
+
+// hostedPublisher is who hosted a page, as a reply is delivered to.
+func (d *daemon) hostedPublisher(id string) (publishedPage, bool) {
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
 	entry, err := d.hostedLocked(id)
 	if err != nil {
-		d.apps.mu.Unlock()
+		return publishedPage{}, false
+	}
+	return publishedPage{Page: id, Title: entry.Title, Owner: entry.Owner, Started: entry.Started, Role: entry.Role}, true
+}
+
+// replySeat is the seat that hears a typed page's answer (noticeSeat), nil if none is up.
+func (d *daemon) replySeat(id string) (*ptySession, string) {
+	page, ok := d.hostedPublisher(id)
+	if !ok {
 		return nil, ""
 	}
-	owner, started, title := entry.Owner, entry.Started, entry.Title
-	d.apps.mu.Unlock()
-	seat := d.session(owner)
-	if seat == nil || !seat.started.Equal(started) {
-		return nil, ""
+	if seat := d.noticeSeat(page.Owner, page.Started, page.Role); seat != nil {
+		return seat, page.Title
 	}
-	return seat, title
+	return nil, ""
 }

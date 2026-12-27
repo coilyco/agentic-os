@@ -11,7 +11,7 @@ import (
 )
 
 // headlessEnv makes every launch headless unless it says otherwise. It is an operator's
-// preference, unset by default, read from the environment or daemon.env (COI-3901).
+// preference, unset by default, read from the environment or daemon.env.
 const headlessEnv = "ATERM_HEADLESS"
 
 // headlessConfig is the daemon.env read, a variable so the tests never see the host's.

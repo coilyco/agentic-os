@@ -1,6 +1,6 @@
 #!/bin/sh
 # Print the agentic_os module files aosguard guardfiles exec, one path per line.
-# From each argv `-m` operand only: prose names modules it never execs (#6836).
+# From each argv `-m` operand only: prose names modules it never execs.
 set -eu
 
 repo_root=${1:?repo root required}

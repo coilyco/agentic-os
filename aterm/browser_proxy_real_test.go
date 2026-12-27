@@ -207,7 +207,7 @@ func TestCDPProxyLetsARealPlaywrightConnectWhileAPersonHoldsControl(t *testing.T
 }
 
 // Chromium sends no targetInfoChanged for a title-only change, so a script that sets
-// document.title after load reaches the pane only if the daemon asks (COI-2556).
+// document.title after load reaches the pane only if the daemon asks.
 func TestBrowserTitleFollowsAScriptThatSetsItAfterLoad(t *testing.T) {
 	r := startRealProxy(t)
 	if got := r.tool(t, "browser_navigate", map[string]any{"url": r.pages.URL + "/titled"}); strings.HasPrefix(got, "ERROR") {

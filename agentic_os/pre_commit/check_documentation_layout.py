@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
 from agentic_os.config import (
@@ -26,6 +27,7 @@ from agentic_os.config import (
     ratified_guides,
     ratified_patterns,
     shipped_policy_path,
+    skip_notice,
 )
 from agentic_os.pre_commit.tree import should_skip
 from agentic_os.pre_commit.caps import CAP_IS_DELIBERATE
@@ -156,8 +158,7 @@ def is_vendored(rel: Path, patterns: list[str]) -> bool:
 
 ROOT_MARKDOWN_ALLOWLIST = {
     "AGENTS.md",
-    # agent-compose's disjoint root source. Has its own size/dedup hooks
-    # (check-agent-compose-*), and no AGENTS.md/CLAUDE.md cascade loads it.
+    # agent-compose's disjoint root source. No AGENTS.md/CLAUDE.md cascade loads it.
     "AGENTS.COMPOSE.md",
     "CLAUDE.md",
     "CODE_OF_CONDUCT.md",
@@ -255,7 +256,7 @@ def check_guides_are_ratified() -> list[str]:
 
     That makes it where content goes when it fits nowhere else, so which repos
     may open one is ratified rather than decided by whoever creates the
-    directory. See docs/ratifying-an-exclusion.md.
+    directory.
     """
     root = REPO_ROOT / GUIDES_DIRNAME
     if not root.is_dir() or ratified_guides():
@@ -655,8 +656,8 @@ def _oversize_remedy(rel: Path) -> str:
     return "Split large docs into smaller docs/*.md files."
 
 
-def check_markdown_sizes() -> list[str]:
-    violations: list[str] = []
+def sized_markdown() -> Iterator[tuple[Path, int, int]]:
+    """Every Markdown file the size check caps, as (path, lines, chars)."""
     vendored = vendored_trees()
     size_excludes = size_excluded_trees()
     for rel in markdown_files(apply_excludes=False):
@@ -670,8 +671,12 @@ def check_markdown_sizes() -> list[str]:
             continue
         path = REPO_ROOT / rel
         text = strip_frontmatter(path.read_text(encoding="utf-8", errors="replace"))
-        n_lines = len(text.splitlines())
-        n_chars = len(text)
+        yield rel, len(text.splitlines()), len(text)
+
+
+def check_markdown_sizes() -> list[str]:
+    violations: list[str] = []
+    for rel, n_lines, n_chars in sized_markdown():
         max_lines, max_chars = caps_for(rel)
         remedy = f"{_oversize_remedy(rel)} {CAP_IS_DELIBERATE}"
         if n_lines > max_lines:
@@ -691,7 +696,7 @@ def _enabled(hook_id: str) -> bool:
     """The combined id still disables both halves.
 
     It stays the config namespace for band and every cap, so splitting the
-    entry points churns no consumer pyproject (#1111).
+    entry points churns no consumer pyproject.
     """
     return is_enabled(HOOK_ID) and is_enabled(hook_id)
 
@@ -708,8 +713,7 @@ def _report(hook_id: str, violations: list[str]) -> int:
 
 def main_placement() -> int:
     if not _enabled(PLACEMENT_HOOK_ID):
-        print(f"{PLACEMENT_HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(PLACEMENT_HOOK_ID)
     return _report(
         PLACEMENT_HOOK_ID,
         check_docs_flatness()
@@ -723,8 +727,7 @@ def main_placement() -> int:
 
 def main_size() -> int:
     if not _enabled(SIZE_HOOK_ID):
-        print(f"{SIZE_HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(SIZE_HOOK_ID)
     return _report(
         SIZE_HOOK_ID,
         check_band_declaration()

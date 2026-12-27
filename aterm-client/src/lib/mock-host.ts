@@ -1,5 +1,7 @@
 // The mock host: scripted sessions shaped like aterm.daemon.v1, for working on
 // the surface with no daemon running. Nothing here reaches a real PTY.
+import { MOCK_PAGE_HTML, MOCK_PAGE_ID, MOCK_PAGE_SEAT, mockPageOn } from "./mock-page";
+import { SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import rosterJson from "./fixtures/roster.json";
 import { envelope } from "./messages";
 import { FEEDBACK_TEXT_MAX, feedbackRefusal } from "./feedback";
@@ -8,13 +10,14 @@ import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
 import type { PreviewChannel } from "./link-preview";
-import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
 import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
+import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
 
@@ -39,6 +42,9 @@ const LOGIN_SEAT = "scientist-heron-ox-lg01";
 function session(id: string, role: string, seat: string, identity: string, state: Session["state"], pending = 0, context?: ContextReading): Session {
   return { id, role, seat, identity, state, pending, drafting: false, paste: true, degraded: [], ...(context ? { context } : {}) };
 }
+
+// A seat's own line about its work, set this many seconds ago.
+const said = (text: string, age: number) => ({ activity: { text, at: Date.now() - age * 1000 } });
 
 // Each mode reaches one pane state without a daemon. They script COI-2498's frame, with
 // the list ahead of the `spawned` reply and the exit, the order hardest on the pane.
@@ -95,7 +101,9 @@ function mockTranscriptOn(): boolean {
 const STARTED_BY_PEER = "eng-platform-beetle-ox-gd85";
 const PEER_TURN: TranscriptItem[] = [
   { id: "p1", kind: "peer", text: "[from frontend-eng Imp-Dragonfly] Can you rebuild the dev-base image?", from: { role: "frontend-eng", identity: "Imp-Dragonfly" } },
-  { id: "p2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", ok: true }, for: "p1" },
+  { id: "p2", kind: "tool", tool: { name: "Skill", class: "other", summary: "Skill", ok: true }, for: "p1" },
+  { id: "p4", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran grep -rnE 'dev-base|ARG BASE' docker/ .github/workflows/ --include=*.yml", ok: true }, for: "p1" },
+  { id: "p5", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", fullSummary: "Ran cd /tmp/aterm-mock/agentic-os && just dev-base-build", ok: true }, for: "p1" },
   { id: "p3", kind: "reply", text: "Rebuilt and pushed. The new tag is on the registry.", complete: true, for: "p1" },
   // An address you sent, which gets a preview card (COI-4809).
   { id: "u1", kind: "prompt", text: "Match the vines in https://example.com/vines" },
@@ -106,8 +114,24 @@ const PEER_TURN: TranscriptItem[] = [
   { id: "b2", kind: "prompt", text: "<bash-stdout>PROJECT_ID  NAME      PROJECT_NUMBER\ncoilyco     coilyco   746076889816\ndefault-1   Default   499196345540\nthird       Third     1\nfourth      Fourth    2</bash-stdout><bash-stderr>Listed 4 items.</bash-stderr>" },
 ];
 
+const MOCK_REPOS: Record<string, Record<string, string>> = {
+  "acme/widgets-with-a-long-repository-name": {
+    "AGENTS.md": "---\nward:\n  workflow: pull-request-and-merge\n---\n# Agent instructions\n\nRoute every command through the `justfile`.\n\n* Commit to a task branch.\n* See https://example.com/a/very/long/address/that/has/to/wrap/on/a/phone\n\n```\njust aterm-client-check --and-a-flag-long-enough-to-scroll-sideways\n```",
+    "README.md": "# Widgets",
+    "docs/a-rather-long-document-name-that-wraps.md": "# A document",
+    "docs/build.md": "# Building",
+  },
+  "acme/gadgets": { "AGENTS.md": "# Gadgets" },
+};
+
 export class MockHost implements HostConnection {
   readonly canLaunch = true;
+  readonly readsHarness = true;
+  readonly cancelTimer = async (timerId: string): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    this.sessions = this.sessions.map((each) => (each.timers ? { ...each, timers: each.timers.filter((timer) => timer.id !== timerId) } : each));
+    this.emit({ type: "sessions", sessions: this.sessions });
+  };
   readonly canReopen: boolean;
   readonly canDismiss: boolean;
   private dead: DeadSeat[] = [];
@@ -133,6 +157,29 @@ export class MockHost implements HostConnection {
         },
       }
     : undefined;
+  // A seat with two checkouts, so the list and the reader both draw.
+  readonly seatFiles: SeatFileChannel = {
+    list: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return Object.entries(MOCK_REPOS).map(([repo, files]) => ({ repo, branch: "main", files: Object.entries(files).map(([path, text]) => ({ path, size: text.length })) }));
+    },
+    read: async (_sessionId, repo, path) => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const text = MOCK_REPOS[repo]?.[path];
+      if (text === undefined) throw new SeatFileRefused("no_file");
+      return { repo, branch: "main", path, text, updatedAt: Date.now() - 240_000, redacted: false };
+    },
+  };
+  // Words a person sends from a mock page, kept for a test or a look at the console.
+  readonly pageReplies: string[] = [];
+  readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }> = mockPageOn()
+    ? async (_artifactId, text) => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        this.pageReplies.push(text);
+        return { delivered: true };
+      }
+    : undefined;
+  readonly publishedReply = this.pageReply;
   readonly terminals?: TerminalChannel;
   readonly transcripts?: TranscriptChannel = mockTranscriptOn()
     ? {
@@ -167,6 +214,19 @@ export class MockHost implements HostConnection {
     },
   };
   private uploaded = new Map<string, Blob>();
+  // The daemon's `file_upload` in the dev host: 100 MB, and slow enough to watch.
+  readonly files: FileChannel = {
+    maxBytes: 100_000_000,
+    upload: async (sessionId, source, progress, signal) => {
+      for (let sent = 0; sent < source.size; ) {
+        if (signal?.aborted) throw new Error("Upload cancelled.");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        sent = Math.min(source.size, sent + 1_000_000);
+        progress(sent);
+      }
+      return `/tmp/aterm-mock/images/${sessionId}-1/0000-${source.name.replace(/[^A-Za-z0-9._-]+/g, "-")}`;
+    },
+  };
   // COI-3345's frames, scripted before the daemon has them, under the image rules above.
   readonly feedback: FeedbackChannel = {
     maxBytes: IMAGE_UPLOAD_MAX_BYTES,
@@ -194,9 +254,9 @@ export class MockHost implements HostConnection {
   private roles = parseRoster(rosterJson);
   // Real-shaped names: one role on two harnesses, and a degraded start.
   private sessions: Session[] = [
-    session("frontend-eng-imp-dragonfly-dj99", "frontend-eng", "claude", "Imp-Dragonfly", "idle", 0, { tokens: 84_200, source: "claude" }),
-    session("eng-platform-beetle-ox-gd85", "eng-platform", "codex", "Beetle-Ox", "working", 0, { tokens: 116_857, window: 258_400, source: "codex" }),
-    session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }),
+    { ...said("Checking whether a card's text box keeps focus on a phone", 40), ...session("frontend-eng-imp-dragonfly-dj99", "frontend-eng", "claude", "Imp-Dragonfly", "idle", 0, { tokens: 84_200, source: "claude" }), harness: { mode: "bypassPermissions", model: "claude-sonnet-5-5", effort: "high" }, timers: [{ id: "timer-1a2b3c4d", due: Date.now() + 26 * 60_000, note: "merge the client pull request if CI is green, then tell prod-director" }, { id: "timer-5e6f7a8b", due: Date.now() + 19 * 3_600_000, note: "read the overnight error count" }] },
+    { ...session("eng-platform-beetle-ox-gd85", "eng-platform", "codex", "Beetle-Ox", "working", 0, { tokens: 116_857, window: 258_400, source: "codex" }), ...said("COI-4982: host goose and opencode to LiteLLM", 90) },
+    { ...session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }), ...said("Waiting for the daemon to come back after its restart", 3 * 3600) },
     { ...session("sysadmin-senior-turtle-ox-gj84", "sysadmin-senior", "goose", "Turtle-Ox", "idle", 0, { tokens: 4_260, window: 1_000_000, source: "proxy" }), degraded: ["host-converge", "telemetry"] },
     session("scientist-frog-ox-va67", "scientist", "claude", "Frog-Ox", "working", 1),
     // A Claude seat with no login, so its sign-in screens can be driven (COI-3678).
@@ -246,7 +306,7 @@ export class MockHost implements HostConnection {
     this.asks = this.asks.filter((each) => each.id !== askId);
     const labels = picks.map((pick) => ask.options[pick]?.label ?? text ?? "");
     this.write(ask.session, `\r\n${DIM}● ask_choice answered: ${labels.join(", ")}${RESET}${PROMPT}`);
-    this.emit({ type: "asked", id: askId, outcome: "answered" });
+    this.emit({ type: "asked", id: askId, outcome: "answered", picks, ...(text ? { text } : {}) });
   }
 
   cancelAsk(askId: string): void {
@@ -303,6 +363,21 @@ export class MockHost implements HostConnection {
     if (this.media && mockMediaAskOn()) this.emit({ type: "media_focus", session: MEDIA_SEAT, id: "demo-2" });
   }
 
+  private readonly drafts = mockDrafts(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
+
+  restoreDraft(draftId: string): void {
+    const draft = this.drafts.restore(draftId, (id) => this.sessions.some((each) => each.id === id));
+    if (draft) this.write(draft.session, draft.text.replaceAll("\n", "\r\n"));
+  }
+
+  discardDraft(draftId: string): void {
+    this.drafts.discard(draftId);
+  }
+
+  seeDraft(draftId: string): void {
+    this.drafts.see(draftId);
+  }
+
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
 
   /** One page with a picture, so a card has something to draw. */
@@ -334,6 +409,9 @@ export class MockHost implements HostConnection {
     if (this.terminalMode === "locked") listener({ type: "typing", typing: { allowed: false, reason: "peer_unread" } });
     listener({ type: "features", terminals: this.terminals !== undefined, feedback: true });
     listener({ type: "machine_kind", kind: this.kind });
+    const stash = this.drafts.current();
+    if (stash) listener(stash);
+    if (this.pageReply) listener({ type: "artifact", artifact: { id: MOCK_PAGE_ID, session: MOCK_PAGE_SEAT, title: "Pothos wall plan", origin: "treehouse", url: "", html: MOCK_PAGE_HTML, standing: false, waiting: true, seatEnded: false } });
     if (this.media) for (const file of MOCK_FILES) listener({ type: "media", item: { id: file.id, session: MEDIA_SEAT, name: file.name, mime: file.mime, kind: file.kind, size: Math.floor((file.base64.length * 3) / 4) } });
     if (this.terminals && this.terminalMode !== "mute") listener({ type: "terminals", terminals: this.listShells() });
     if (this.canReopen) listener({ type: "dead_seats", seats: this.dead });

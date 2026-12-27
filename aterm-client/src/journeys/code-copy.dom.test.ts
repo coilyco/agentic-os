@@ -1,4 +1,4 @@
-// COI-3952: a code block in a reply carries a Copy button that copies its exact text.
+// a code block in a reply carries a Copy button that copies its exact text.
 // Where the button sits and its focus ring are style, which jsdom does not draw.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";

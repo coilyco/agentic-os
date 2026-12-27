@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,11 +15,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
 	"github.com/goccy/go-yaml"
 )
 
-// Per-role MCP narrowing for a spec-mode launch, moved from agent-compose
-// mcpscope. docs/native-harness-config.md
+// Per-role MCP narrowing for a spec-mode launch. docs/native-harness-config.md
 
 type mcpScopeServer struct {
 	Command string            `json:"command"`
@@ -29,7 +30,8 @@ type mcpScopeServer struct {
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
 	AOS     struct {
-		Roles []string `json:"roles"`
+		SeatProfile string   `json:"seat_profile"`
+		Harnesses   []string `json:"harnesses"`
 	} `json:"x-aos"`
 }
 
@@ -37,7 +39,6 @@ type mcpScopeSelection struct {
 	Role     string
 	Selected []string
 	Omitted  []string
-	Scoped   int
 	servers  map[string]mcpScopeServer
 	// lookup resolves the ${VAR} sources of a header, os.LookupEnv unless a test sets it.
 	lookup environmentLookup
@@ -95,8 +96,8 @@ func (selection mcpScopeSelection) headerOmissions() []string {
 
 var errNoMCPInventory = errors.New("no MCP inventory")
 
-// loadMCPScopeInventory refuses a tag that names no roster role, so a renamed
-// role cannot silently lose its servers. Retired aliases are not resolved here.
+// loadMCPScopeInventory refuses a seat_profile that names no roster role, so a
+// renamed role cannot silently lose its browser. Retired aliases are not resolved here.
 func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServer, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -116,52 +117,119 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 		known[role] = true
 	}
 	for _, name := range mcpScopeNames(top.Servers) {
-		for _, tag := range top.Servers[name].AOS.Roles {
-			if !known[tag] {
-				return nil, fmt.Errorf("MCP server %q is tagged for role %q, which is not a roster role", name, tag)
-			}
+		if err := validateMCPHarnesses(name, top.Servers[name].AOS.Harnesses); err != nil {
+			return nil, err
+		}
+		if profile := top.Servers[name].AOS.SeatProfile; profile != "" && !known[profile] {
+			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a roster role", name, profile)
 		}
 	}
 	return top.Servers, nil
 }
 
-// selectMCPScope keeps every untagged server and every server tagged for role.
-func selectMCPScope(servers map[string]mcpScopeServer, role string) mcpScopeSelection {
+// selectMCPScope keeps every server but another role's browser profile, less any
+// server limited away from harness.
+func selectMCPScope(servers map[string]mcpScopeServer, role, harness string) mcpScopeSelection {
 	selection := mcpScopeSelection{Role: role, servers: map[string]mcpScopeServer{}}
 	for _, name := range mcpScopeNames(servers) {
 		server := servers[name]
-		tagged := false
-		for _, tag := range server.AOS.Roles {
-			tagged = tagged || tag == role
-		}
-		switch {
-		case len(server.AOS.Roles) == 0:
-			selection.Selected = append(selection.Selected, name)
-			selection.servers[name] = server
-		case tagged:
-			selection.Selected = append(selection.Selected, name)
-			selection.servers[name] = server
-			selection.Scoped++
-		default:
+		if !mcpOfferedTo(server.AOS.Harnesses, harness) || !mcpscope.ForSeatProfile(server.AOS.SeatProfile, role) {
 			selection.Omitted = append(selection.Omitted, name)
+			continue
 		}
+		selection.Selected = append(selection.Selected, name)
+		selection.servers[name] = server
 	}
 	return selection
 }
 
 func (selection mcpScopeSelection) summary() string {
-	return fmt.Sprintf("aos: MCP for %s: %d servers (%d role-scoped), %d omitted",
-		selection.Role, len(selection.Selected), selection.Scoped, len(selection.Omitted))
+	return fmt.Sprintf("aos: MCP for %s: %d servers, %d omitted",
+		selection.Role, len(selection.Selected), len(selection.Omitted))
 }
 
-// codexOverrides disables each omitted server for one launch, since the Codex
-// registry is a shared host file that cannot hold a per-seat list.
+// codexOverrides disables each omitted server for one launch. It is the
+// fallback when no session home exists, since the host file is shared.
 func (selection mcpScopeSelection) codexOverrides() []string {
 	var args []string
 	for _, name := range selection.Omitted {
 		args = append(args, "-c", "mcp_servers."+name+".enabled=false")
 	}
 	return args
+}
+
+// scopeCodexConfig drops the omitted servers from the session's Codex config.toml,
+// replacing the host link by rename. False means fall back to codexOverrides.
+func (selection mcpScopeSelection) scopeCodexConfig(spec nativeLaunchSpec, stderr io.Writer) (bool, error) {
+	skip := func(reason string) (bool, error) {
+		fmt.Fprintf(stderr, "aos: codex: MCP scope left to launch flags, %s\n", reason)
+		return false, nil
+	}
+	if strings.TrimSpace(spec.RuntimeHome) == "" {
+		return skip("the seat has no runtime home of its own")
+	}
+	if samePath(spec.RuntimeHome, os.Getenv(nativeCanonicalHomeEnv)) {
+		return skip("the runtime home is the host's own")
+	}
+	home, err := filepath.Abs(spec.RuntimeHome)
+	if err != nil {
+		return false, err
+	}
+	codexHome := filepath.Join(home, ".codex")
+	if !gooseConfigDirIsInside(home, codexHome) {
+		return skip("the Codex home resolves outside the runtime home")
+	}
+	path := filepath.Join(codexHome, "config.toml")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read Codex config %s: %w", path, err)
+	}
+	omitted := map[string]bool{}
+	for _, name := range selection.Omitted {
+		omitted[name] = true
+	}
+	scoped := dropCodexServerTables(string(raw), omitted)
+	if scoped == string(raw) {
+		return true, nil
+	}
+	tmp, err := os.CreateTemp(codexHome, ".config-*.toml")
+	if err != nil {
+		return false, err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(scoped); err != nil {
+		tmp.Close()
+		return false, err
+	}
+	if err := tmp.Close(); err != nil {
+		return false, err
+	}
+	return true, os.Rename(tmp.Name(), path)
+}
+
+// dropCodexServerTables removes each omitted server's tables and subtables,
+// keeping the managed block's end marker a dropped final table would swallow.
+func dropCodexServerTables(existing string, omitted map[string]bool) string {
+	lines := strings.SplitAfter(existing, "\n")
+	kept := make([]string, 0, len(lines))
+	drop := false
+	for _, line := range lines {
+		switch trimmed := strings.TrimSpace(line); {
+		case trimmed == aosMCPBlockEnd || trimmed == legacyMCPBlockEnd:
+			drop = false
+		default:
+			if tablePath, ok := nativeTOMLTablePath(line); ok {
+				drop = len(tablePath) >= 2 && tablePath[0] == "mcp_servers" && omitted[tablePath[1]]
+			}
+		}
+		if !drop {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "")
 }
 
 // writeClaudeConfig names the file by its content so seats of one role share it.
@@ -281,7 +349,7 @@ func agentComposeRoleSlugs(ctx context.Context) ([]string, error) {
 }
 
 // nativeSpecMCPScope narrows the inventory at <home>/.mcporter/mcporter.json to
-// the role, and refuses without one, as agent-compose's launch does (#8260).
+// the role, and refuses without one, as agent-compose's launch does.
 func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, inventoryHome, stateDir string, args []string) (mcpScopeLaunch, error) {
 	switch spec.Harness {
 	case "claude":
@@ -311,13 +379,17 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	selection := selectMCPScope(servers, role)
+	selection := selectMCPScope(servers, role, spec.Harness)
 	fmt.Fprintln(os.Stderr, selection.summary())
 	for _, line := range selection.headerOmissions() {
 		fmt.Fprintln(os.Stderr, line)
 	}
 	switch spec.Harness {
 	case "codex":
+		scoped, err := selection.scopeCodexConfig(spec, os.Stderr)
+		if err != nil || scoped {
+			return mcpScopeLaunch{}, err
+		}
 		return mcpScopeLaunch{Flags: selection.codexOverrides()}, nil
 	case "goose":
 		keep, err := gooseKeptExtensions(inventoryHome)

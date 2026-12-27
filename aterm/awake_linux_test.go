@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -23,16 +24,18 @@ func TestInhibitLockShowsInLogindAndReleases(t *testing.T) {
 	if _, err := os.Stat("/run/systemd/seats"); err != nil {
 		t.Skip("logind is not running on this host")
 	}
-	lock, err := acquireAwake(awakeWhy)
+	// A running seat holds its own lock under awakeWhy, so this test names its own.
+	why := fmt.Sprintf("%s (test %d)", awakeWhy, os.Getpid())
+	lock, err := acquireAwake(why)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(inhibitList(t), "Treehouse") {
+	if !strings.Contains(inhibitList(t), why) {
 		t.Fatalf("logind should list Treehouse while held: %s", lock.describe())
 	}
 	t.Log(lock.describe())
 	lock.release()
-	if lock.alive() || strings.Contains(inhibitList(t), "Treehouse") {
+	if lock.alive() || strings.Contains(inhibitList(t), why) {
 		t.Fatal("a released lock should leave logind's list")
 	}
 }

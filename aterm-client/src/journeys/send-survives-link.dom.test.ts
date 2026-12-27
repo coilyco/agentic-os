@@ -1,4 +1,4 @@
-// COI-4409: a phone's link drops seconds after Send, over and over (the daemon log shows
+// a phone's link drops seconds after Send, over and over (the daemon log shows
 // a redial after most sends). A send is delivered or visibly failed with a Retry, and is
 // never put quietly back in the box. Backgrounding right after Send cannot strand it.
 import { afterEach, expect, it, vi } from "vitest";
@@ -64,8 +64,8 @@ const sendingRow = () => document.querySelector<HTMLElement>('[data-row^="sendin
 const typed = () => sentTo(bed).replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "");
 const submits = () => bed.mock.typed(imp).filter((one) => one.endsWith("\r")).length;
 
-async function toSeat(compose = false): Promise<void> {
-  bed = await startBed({ device: "phone", lock: true, transcript: true, compose });
+async function toSeat(compose = false, inputId = false): Promise<void> {
+  bed = await startBed({ device: "phone", lock: true, transcript: true, compose, inputId });
   bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
   plugin();
   await bed.load();
@@ -169,7 +169,7 @@ it("lands 10 sends in a row, 3 of them with the app backgrounded right after Sen
   for (let n = 1; n <= 10; n++) expect(landed(`send number ${String(n).padStart(2, "0")}`), `send ${n}`).toBe(true);
 }, 120_000);
 
-// COI-4414: a host that lists `compose` takes the send as one frame and says it holds it.
+// a host that lists `compose` takes the send as one frame and says it holds it.
 // Not confirmed and Retry follow that receipt. A repeated send id types nothing twice.
 const sendIds = () => bed.mock.composeFrames;
 const lastRow = () => [...document.querySelectorAll<HTMLElement>('[data-row^="sending-"]')].at(-1);
@@ -204,7 +204,67 @@ it("a send whose receipt the link lost is not confirmed, and its Retry types it 
   expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
 }, 40_000);
 
-// COI-4828: "reconnecting" is held back over a quick redial, so the link reads live.
+// COI-4880: the host may have typed a send from the link that died. Taking the words back
+// and sending them unchanged repeats the id, so the seat gets them once.
+it("words put back from a not confirmed send go again under the same id and type once", async () => {
+  await toSeat(true);
+  bed.mock.withholdReceipts(true);
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => bed.mock.composes.length === 1, "the daemon to take it");
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  bed.mock.withholdReceipts(false);
+  fireEvent.click(await until(() => within(sendingRow()!).queryByRole("button", { name: "Put it back" }), "a Put it back button"));
+  await slow(() => composer().value === "are you there", "the words back in the box");
+  await pressSend();
+  await slow(() => sendIds().length === 2, "the resend to reach the daemon");
+  expect(sendIds()[1], "the resend took a new id").toBe(sendIds()[0]);
+  expect(bed.mock.composes, "the daemon took it as new twice").toHaveLength(1);
+  expect(bed.mock.typed(imp), "the seat got it once").toEqual(["are you there", "\r"]);
+}, 40_000);
+
+// COI-5474: a host with no `compose` takes raw input. The resend after Put it back
+// repeats the frames' ids, so the host types nothing twice.
+it("words put back from a not confirmed raw send repeat its input ids and type once", async () => {
+  await toSeat(false, true);
+  bed.mock.silenceClients();
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => sendingRow(), "the entry");
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  fireEvent.click(await until(() => within(sendingRow()!).queryByRole("button", { name: "Put it back" }), "a Put it back button"));
+  await slow(() => composer().value === "are you there", "the words back in the box");
+  await pressSend();
+  await slow(() => submits() >= 1, "the seat to be told to submit");
+  await pause(500);
+  const ids = bed.mock.inputIds.filter((one): one is string => Boolean(one));
+  expect(ids.length, "the frames carried no input ids").toBeGreaterThan(0);
+  expect(new Set(ids.map((one) => one.replace(/-\d+$/, ""))).size, "the resend took a new base id").toBe(1);
+  expect(typed().match(/are you there/g), "the seat got it once").toHaveLength(1);
+  expect(submits(), "the seat was told to submit once").toBe(1);
+}, 40_000);
+
+it("words edited after Put it back are a new message under a new id", async () => {
+  await toSeat(true);
+  bed.mock.withholdReceipts(true);
+  typeInto(composer(), "are you there");
+  await pressSend();
+  await until(() => bed.mock.composes.length === 1, "the daemon to take it");
+  await slow(() => sendingRow()?.dataset.state === "dropped", "the not confirmed state");
+  await slow(() => bed.mock.resumes.length === 1 && !readOnly(), "the redial to resume");
+  bed.mock.withholdReceipts(false);
+  fireEvent.click(await until(() => within(sendingRow()!).queryByRole("button", { name: "Put it back" }), "a Put it back button"));
+  await slow(() => composer().value === "are you there", "the words back in the box");
+  typeInto(composer(), "are you there, friend");
+  await pressSend();
+  await slow(() => sendIds().length === 2, "the resend to reach the daemon");
+  expect(sendIds()[1], "edited words kept the old id").not.toBe(sendIds()[0]);
+  expect(bed.mock.composes.map((one) => one.body)).toEqual(["are you there", "are you there, friend"]);
+}, 40_000);
+
+// "reconnecting" is held back over a quick redial, so the link reads live.
 it("a Retry tapped the moment it can be tapped sends", async () => {
   await toSeat(true);
   bed.mock.withholdReceipts(true);

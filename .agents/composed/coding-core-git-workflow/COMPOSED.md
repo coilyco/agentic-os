@@ -5,7 +5,7 @@ description: Git workflow for Kai's repositories. Covers GitHub for git, the Lin
 
 # Git workflow
 
-Default across `~/projects/coilyco-*/*` and `~/projects/coilysiren/*`:
+Default across `~/projects/coilyco/*` and `~/projects/coilysiren/*`:
 
 <!-- TODO: a different ruleset for bridge -->
 
@@ -31,7 +31,7 @@ Below are the exceptions and details.
 
 ## Recovering a commit dropped by rebase
 
-`ward git pull --rebase` can silently drop a local commit when upstream `main` was force-pushed (release-please rewriting history). Git's default `--fork-point` heuristic reads the upstream reflog, decides the local commit is "already upstream," and drops it - no error, no conflict, just gone from `HEAD` and the working tree. The wrapper does **not** guard against this by design: it stays thin and security-focused, and the commit is only dangling, never lost. Recover it from reflog:
+`git pull --rebase` can silently drop a local commit when upstream `main` was force-pushed (release-please rewriting history). Git's default `--fork-point` heuristic reads the upstream reflog, decides the local commit is "already upstream," and drops it - no error, no conflict, just gone from `HEAD` and the working tree. The commit is only dangling, never lost. Recover it from reflog:
 
 ```
 git reflog                 # find the pre-rebase HEAD (the entry just before "rebase ...")
@@ -42,8 +42,7 @@ Use `git reset --hard <sha>` instead of cherry-pick only when nothing else has m
 
 ## Repo-specific exceptions
 
-- **ward** - auto-push only when session's primary cwd is ward. Not if started in a sibling and cd'd in. Check env block, not live cwd.
-- **infrastructure** - branch and PR, never direct push. Confirm before SSM/kubectl/cloud writes. Never print decrypted SSM values. Reach for `ward` before raw aws/kubectl.
+- **infrastructure** - branch and PR, never direct push. Confirm before SSM/kubectl/cloud writes. Never print decrypted SSM values. Reach for `aosguard ops <area>` before raw aws/kubectl.
 - **message-ops** - confirm before destructive social ops (archive, delete, block). Friends-list check before any archive pass.
 
 ## Deploy knowledge
@@ -52,19 +51,6 @@ Use `git reset --hard <sha>` instead of cherry-pick only when nothing else has m
 
 ## Pre-commit canonical entry
 
-Every repo has `.pre-commit-config.yaml` with offline trufflehog:
-
-```yaml
-- id: trufflehog
-  name: trufflehog (secret scan, offline)
-  entry: trufflehog git file://. --since-commit HEAD --no-verification --no-update --fail
-  language: system
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-```
+Every repo's `.pre-commit-config.yaml` carries the managed agentic-os hook block, pinned to a catalog tag. No secret scanner runs at commit time or in CI (COI-4049), so keeping secrets out of tracked files rests on the author.
 
 ## More detail
-
-- [GitHub issues as work tracker](references/github-issue-tracker.md) - precedence, close-via-commit, tracker issues stay open, bot-attribution signature.
-- [Guarded operator work](references/guarded-operator-work.md) - AOSguard discovery, approved bare reads, and the GitHub GraphQL wall.
-- [Default TODO destination and flake discipline](references/default-todo-and-flake.md) - Linear as default tracker, never-ask-just-file, flaky-test rule.

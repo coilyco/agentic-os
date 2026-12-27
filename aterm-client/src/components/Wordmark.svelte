@@ -2,7 +2,7 @@
   import { canopy, coil } from "../lib/theme.svelte";
 
   // foot: a menu's last line. hero: the top of the seat overview. screen: the logo screen.
-  // paired: coilyco's mark beside Treehouse's, which only Settings shows (COI-4717).
+  // paired: coilyco's mark beside Treehouse's, which only Settings shows.
   let { size = "foot", inline = false, paired = false }: { size?: "foot" | "hero" | "screen"; inline?: boolean; paired?: boolean } = $props();
 </script>
 

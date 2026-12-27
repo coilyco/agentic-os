@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,7 +91,7 @@ func TestDoctorPassesTheNativeSessionCheckAtTheTopLevel(t *testing.T) {
 
 func TestRefusalUnwrapsToItsExitCode(t *testing.T) {
 	// A modern shadow publishes the canonical trio, and inheriting it makes the
-	// launch complete, so the refusal under test never fires. #1460
+	// launch complete, so the refusal under test never fires.
 	clearShadowEnv(t)
 	clearShadowEnv(t)
 	t.Setenv(nativeSessionEnv, "ds74")
@@ -259,7 +261,7 @@ func TestDefaultWorkingDirectoryPrefersTheCanonicalProjectsRoot(t *testing.T) {
 }
 
 // An incomplete shadow with no PROJECTS_ROOT falls back to <home>/projects,
-// which a shadow home does not hold (COI-2668).
+// which a shadow home does not hold.
 func TestDefaultWorkingDirectoryCheckNamesTheVariablesThatShouldHaveSettledIt(t *testing.T) {
 	clearShadowEnv(t)
 	t.Setenv(defaultWorkingEnvVar, "")
@@ -296,5 +298,71 @@ func TestSendNewFailsBeforeDialingWhenTheDefaultDirectoryIsGone(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), defaultWorkingEnvVar) {
 			t.Fatalf("%+v: want an immediate error naming %s, got %v", opts, defaultWorkingEnvVar, err)
 		}
+	}
+}
+
+// A test daemon driven from a seat points its override variables under the
+// shadow, which a nested launch drops. COI-3673
+func TestNestedLaunchRefusesWhenAnOverrideWouldBeDropped(t *testing.T) {
+	for _, name := range []string{daemonSocketEnv, daemonHostSocketEnv, stateDirEnv, composeRosterEnv} {
+		t.Run(name, func(t *testing.T) {
+			var spawns []recordedSpawn
+			launch := shadowEnv(t)
+			t.Setenv(name, launch.Root+"/test-daemon/value")
+			out, err := runAtermRaw(t, stubDeps(t, &spawns, true), "eng-platform", "claude")
+			if err == nil {
+				t.Fatalf("a launch that drops %s should refuse\n%s", name, out)
+			}
+			if code := exitCodeFor(err); code != exitNested {
+				t.Fatalf("exit code = %d, want %d: %v", code, exitNested, err)
+			}
+			if !strings.Contains(err.Error(), name) {
+				t.Fatalf("the refusal should name %s: %v", name, err)
+			}
+			if len(spawns) != 0 {
+				t.Fatalf("spawned %d windows before refusing", len(spawns))
+			}
+		})
+	}
+}
+
+func TestNestedLaunchKeepsAnOverrideOutsideTheShadow(t *testing.T) {
+	var spawns []recordedSpawn
+	shadowEnv(t)
+	t.Setenv(daemonSocketEnv, "/run/user/1000/aterm/daemon.sock")
+	if _, err := runAtermRaw(t, stubDeps(t, &spawns, true), "eng-platform", "claude"); err != nil {
+		t.Fatalf("an override the filter keeps is no reason to refuse: %v", err)
+	}
+}
+
+func TestRunSelfRefusesWhenAnOverrideWouldBeDropped(t *testing.T) {
+	launch := shadowEnv(t)
+	t.Setenv(daemonSocketEnv, launch.Root+"/test-daemon/d.sock")
+	err := runSelf([]string{"--headless", "eng-platform"})
+	if err == nil || exitCodeFor(err) != exitNested || !strings.Contains(err.Error(), daemonSocketEnv) {
+		t.Fatalf("runSelf should refuse naming %s with exit %d, got %v", daemonSocketEnv, exitNested, err)
+	}
+}
+
+func TestDroppedStandInsNamesOnlyHarnessBinariesUnderTheShadow(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	write := func(dir, name string, mode os.FileMode) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	standIn := write(root, "claude", 0o755)
+	write(root, "git", 0o755)
+	write(root, "codex", 0o644)
+	write(outside, "claude", 0o755)
+	launch := canonicalLaunch{Session: "s", Root: root, Home: "/home/x", Projects: "/home/x/projects"}
+	path := strings.Join([]string{root, outside}, string(os.PathListSeparator))
+	if got := droppedStandIns(path, launch); !slices.Equal(got, []string{standIn}) {
+		t.Fatalf("droppedStandIns = %v, want %v", got, []string{standIn})
+	}
+	if got := droppedStandIns(path, canonicalLaunch{}); got != nil {
+		t.Fatalf("outside a shadow nothing is dropped, got %v", got)
 	}
 }

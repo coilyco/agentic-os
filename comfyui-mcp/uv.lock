@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -416,12 +416,13 @@ wheels = [
 
 [[package]]
 name = "comfy-cli"
-version = "1.20.0"
+version = "1.31.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "blake3" },
     { name = "certifi" },
     { name = "charset-normalizer" },
+    { name = "comfy-sdk" },
     { name = "cookiecutter" },
     { name = "gitpython" },
     { name = "httpx" },
@@ -443,9 +444,9 @@ dependencies = [
     { name = "uv" },
     { name = "websocket-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/32/5388a43a6239f4e859b2c852804f11d1e67a0dc7a02c37580563fe5a2d3b/comfy_cli-1.20.0.tar.gz", hash = "sha256:1ad5fdb3fab62f1179e765755bbeb45eda72968ac2e4a72810445d3903d48990", size = 1217732, upload-time = "2026-09-01T21:39:07.407Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/11/d6/2e103755ebd366deb18a85fc1f141868d1c38316daf2b281d6cc0616a4de/comfy_cli-1.31.0.tar.gz", hash = "sha256:e94cd5d68400ebe87e6b1b492e3921e759cb96a75230a986fc9e0c49527f8cb9", size = 1944466, upload-time = "2026-12-12T04:33:49.116Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/5c/38ce566cfec9fa596da3035cd7a472cdf0b35aecc84bfa6592786c86e8da/comfy_cli-1.20.0-py3-none-any.whl", hash = "sha256:c46901fe677ef92478b511a753ca0ae603bb6959d4a4be6a2383b8ec9bdf0ff8", size = 1316467, upload-time = "2026-09-01T21:39:05.623Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/26/a7b6a4a08ca4e41c14cee74ea8bbf37ff228b7d2f0f8efdb5d44fd8c1728/comfy_cli-1.31.0-py3-none-any.whl", hash = "sha256:e866e80ac2406395e01303be7f24db804e9b4f2e1f95d33e14388b46fe72bef1", size = 2078585, upload-time = "2026-12-12T04:33:46.776Z" },
 ]
 
 [[package]]
@@ -460,6 +461,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/88/7f/2f135a5c9a9a72fa5e839370b59984e8ea3275f554a9f167785961243bb1/comfy_mcp-0.10.0.tar.gz", hash = "sha256:1912b7b157c932b8cdaec626c9e4582aece54d9154f4d74236215906e6d85043", size = 695683, upload-time = "2026-08-10T23:41:25.48Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/ba/b6adfb517983a5eed2d86b7b4e8199dc42aa2b028ef7d8b05f61f721195f/comfy_mcp-0.10.0-py3-none-any.whl", hash = "sha256:23f5e02a9865a54d85811e9a4242beca911400e083a3c8dedbebb07309baecb0", size = 327673, upload-time = "2026-08-10T23:41:23.721Z" },
+]
+
+[[package]]
+name = "comfy-sdk"
+version = "0.7.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "blake3" },
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d5/72/16a4130d0da98f374394d439af87a1db37506946c6c9d6858d6ea52981df/comfy_sdk-0.7.0.tar.gz", hash = "sha256:f7f61dce349e21de49891fb4693c8904526b8cf38cdc2320ed21c9602996b441", size = 467251, upload-time = "2026-12-10T01:13:31.799Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b1/1a/c2b051d57eaa53b43b71e73ffc1f1409a4a582dd5b09fe0e6a9908c046aa/comfy_sdk-0.7.0-py3-none-any.whl", hash = "sha256:6256d36ac02a09b0b63900957333e4bd5dc3d5e102942e55d3bb1f25d41f7529", size = 208063, upload-time = "2026-12-10T01:13:30.292Z" },
 ]
 
 [[package]]
@@ -480,9 +495,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "comfy-cli", specifier = "==1.20.0" },
+    { name = "comfy-cli", specifier = "==1.31.0" },
     { name = "comfy-mcp", specifier = "==0.10.0" },
-    { name = "mcp", specifier = "==2.1.1" },
+    { name = "mcp", specifier = "==2.2.0" },
     { name = "pillow", specifier = "==13.0.0" },
 ]
 
@@ -888,7 +903,7 @@ wheels = [
 
 [[package]]
 name = "mcp"
-version = "2.1.1"
+version = "2.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -906,22 +921,22 @@ dependencies = [
     { name = "typing-inspection" },
     { name = "uvicorn", marker = "sys_platform != 'emscripten'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d4/6e/21fb8e5d579dbe21d96ea4d5034200d46d8bdf2261053b5bd041f3c2f612/mcp-2.1.1.tar.gz", hash = "sha256:50b7ba1ebbe117008ea7bdd288234043e69c20b403d6851d19661e6d431a75ef", size = 3984589, upload-time = "2026-08-25T16:14:02.376Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/31/ac54fb0fdd5b37de704486e288bba4fbbb463f24cfcfedbede407b854513/mcp-2.2.0.tar.gz", hash = "sha256:2dc37ecb1974becdcebdbf7561e7c15a07dbbf20ba21ba16c3593b3038b3afbd", size = 4084129, upload-time = "2026-09-07T16:06:23.439Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/50/af/8644cc5fa26a59afd2df2e98eeb19e72926887fa4b7441aba4ff661140db/mcp-2.1.1-py3-none-any.whl", hash = "sha256:1c6c31c5d6471c58db76af3af8af67f46d11d01f0a59077d0a308cbdb3d3e915", size = 357912, upload-time = "2026-08-25T16:13:59.024Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/ff/8e7eade68b8a28f7da0ed1085544341b51f9c935dbf6b95c76b7edfea6a0/mcp-2.2.0-py3-none-any.whl", hash = "sha256:bde982589473a060ae145e3406e9a5333fe538c97229ba841f5a7f92be004f81", size = 365656, upload-time = "2026-09-07T16:06:19.711Z" },
 ]
 
 [[package]]
 name = "mcp-types"
-version = "2.1.1"
+version = "2.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6a/dd/1c4417dc0b722c23a1669032d5f044e41170fe5d4773b488a50fcce98c32/mcp_types-2.1.1.tar.gz", hash = "sha256:77dcbe48fba73cca71a673f2646a5f037a017b7a0a07ac89cec1113028890eda", size = 66674, upload-time = "2026-08-25T16:14:03.861Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/91/762d7755d971aff8a28d75f7961656148edf27875c8026e6385aaab08ae7/mcp_types-2.2.0.tar.gz", hash = "sha256:d3ed53703ddd10d9c6399f29d322bb66f3f67ab41348ac8556ba23e07fedefad", size = 65892, upload-time = "2026-09-07T16:06:25.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/d0/242e63c510f4a17381f55b1549a3f94f5687a0595984febd2b6f87a687a0/mcp_types-2.1.1-py3-none-any.whl", hash = "sha256:26f9f7f03f2a5730717a5b98e2ab7eb640ac352d05a00cdc725c311864778295", size = 69656, upload-time = "2026-08-25T16:14:00.667Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/d7/6ffba5d8cd5dd9b8a19478875c50e04945314ba5074e84d749283f27f62d/mcp_types-2.2.0-py3-none-any.whl", hash = "sha256:ea476b73ee86709ab5abc9452385ed36cc05907e582355622e294595c9a04f13", size = 69106, upload-time = "2026-09-07T16:06:21.461Z" },
 ]
 
 [[package]]
@@ -1672,18 +1687,17 @@ wheels = [
 
 [[package]]
 name = "typer"
-version = "0.29.3"
+version = "0.28.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
     { name = "colorama", marker = "sys_platform == 'win32'" },
-    { name = "pydantic" },
     { name = "rich" },
     { name = "shellingham" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f4/8f/4583099c74623e04610d9df01ff58a9217935e88fdbd4b14167ebe99c134/typer-0.29.3.tar.gz", hash = "sha256:8189a53bb9684dc551e0b61e71904b323214884f2eb14bfe71aa859ae980d10a", size = 205982, upload-time = "2026-11-26T08:20:50.693Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/8f/21021859316f44289101638dc74d82e13d722d8533e4b8708a3ab7c8461a/typer-0.28.0.tar.gz", hash = "sha256:69ab84ef79fd601cff071bbd2566d855ecadfd93adbc4b3360b9924359bdd857", size = 205415, upload-time = "2026-11-06T08:37:19.779Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/43/a3e7ce867dc4fa852f4223ada99d29bc9ba5faf32496b63ec587cd10a0d7/typer-0.29.3-py3-none-any.whl", hash = "sha256:1fd37275046faecc86caa2e0e313978c10db71533fc0fe1a48f4e03a60efc23c", size = 121082, upload-time = "2026-11-26T08:20:49.527Z" },
+    { url = "https://files.pythonhosted.org/packages/19/98/8ef60c7cd773dbab9d276a4c7bff505913a25b61acd8a9ef01ceeb70f554/typer-0.28.0-py3-none-any.whl", hash = "sha256:afd18929180b706c5e9a239f53c3c8136903553c0c2d460598bbaa924191d4ab", size = 123253, upload-time = "2026-11-06T08:37:18.611Z" },
 ]
 
 [[package]]

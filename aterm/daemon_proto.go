@@ -42,6 +42,10 @@ type frame struct {
 	Features []string `json:"features,omitempty"`
 	Session  string   `json:"session,omitempty"`
 
+	// Due is when a timer_add fires, and Timers what the timer frames answer.
+	Due    *time.Time  `json:"due,omitempty"`
+	Timers []timerView `json:"timers,omitempty"`
+
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
@@ -77,15 +81,28 @@ type frame struct {
 	// and on each terminals entry. The daemon attaches no meaning to it.
 	Label string `json:"label,omitempty"`
 
+	// Stashed drafts (draft_stash.go): DraftID names one, Drafts answers a `drafts`.
+	DraftID string          `json:"draft_id,omitempty"`
+	Drafts  *[]stashedDraft `json:"drafts,omitempty"`
+
 	// attach. Scales says this client renders a PTY larger than its box by panning.
 	Replay bool `json:"replay,omitempty"`
 	Scales bool `json:"scales,omitempty"`
 
-	// input and output, and the image bytes of an image_upload
+	// input and output, and the bytes of an image_upload or a file_upload piece
 	Data   []byte `json:"data,omitempty"`
 	Offset int64  `json:"offset,omitempty"`
-	// Path is the absolute file an image_uploaded names, and an image_thumb reads back.
+	// Path is the absolute file an image_uploaded or file_uploaded names, and an
+	// image_thumb reads back.
 	Path string `json:"path,omitempty"`
+	// file_upload: UploadID names one arriving file after its first piece, Name and
+	// Size (below) are read from that piece, Abort drops it. The byte counts are welcome's.
+	UploadID     string `json:"upload_id,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Abort        bool   `json:"abort,omitempty"`
+	FileMaxBytes int64  `json:"file_max_bytes,omitempty"`
+	// FileBudgetBytes is what one seat keeps, so what one message can hold.
+	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
@@ -116,16 +133,39 @@ type frame struct {
 	ArtifactID string        `json:"artifact_id,omitempty"`
 	// Treehouse pages (treehouse_pages.go): PageID names a page, Page is one published,
 	// Pages answers a page_list.
-	PageID  string     `json:"page_id,omitempty"`
-	Page    *pageItem  `json:"page,omitempty"`
-	Pages   []pageItem `json:"pages,omitempty"`
-	Waiting *bool      `json:"waiting,omitempty"`
+	PageID string `json:"page_id,omitempty"`
+	// Held answers a page_find: this daemon keeps the page.
+	Held bool `json:"held,omitempty"`
+	// Gone answers a page_find: this daemon hosted the page and it was removed.
+	Gone bool `json:"gone,omitempty"`
+	// PublishedAt answers a mesh_page_owner beside held.
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	Page        *pageItem  `json:"page,omitempty"`
+	Pages       []pageItem `json:"pages,omitempty"`
+	// Views answers a page_view with the new count, LastViewed its time, and Counted whether
+	// this open was one. PageViews answers a page_views_get. See daemon_page_views.go.
+	Views      *int                    `json:"views,omitempty"`
+	LastViewed string                  `json:"last_viewed,omitempty"`
+	Counted    *bool                   `json:"counted,omitempty"`
+	PageViews  map[string]pageViewInfo `json:"page_views,omitempty"`
+	Waiting    *bool                   `json:"waiting,omitempty"`
+	// Form is a page_ask's questions (question_page.go) or a page_typed's spec
+	// (typed_page.go). PageKind names the latter, and a typed page's store read.
+	Form     json.RawMessage `json:"form,omitempty"`
+	PageKind string          `json:"page_kind,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
 	Pinned *bool   `json:"pinned,omitempty"`
 	Pins   *pinSet `json:"pins,omitempty"`
 	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
 	Dismissed  *bool            `json:"dismissed,omitempty"`
 	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
+	// Replica sets (replica_mesh.go): the set a mesh frame names, the stamps its sender
+	// holds, the entries it carries, the keys it wants back, and whether more follow.
+	ReplicaSet     string            `json:"replica_set,omitempty"`
+	ReplicaHave    map[string]string `json:"replica_have,omitempty"`
+	ReplicaEntries []replicaEntry    `json:"replica_entries,omitempty"`
+	ReplicaWant    []string          `json:"replica_want,omitempty"`
+	ReplicaMore    bool              `json:"replica_more,omitempty"`
 	// EndedAt is when a page's seat ended, on an artifact_update that says it has.
 	EndedAt   string `json:"ended_at,omitempty"`
 	SeatEnded *bool  `json:"seat_ended,omitempty"`
@@ -148,13 +188,28 @@ type frame struct {
 	New bool `json:"new,omitempty"`
 	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
 	// uploaded images, Duplicate says the send was already held. See references/compose.md.
-	SendID    string   `json:"send_id,omitempty"`
+	SendID string `json:"send_id,omitempty"`
+	// InputID is the client's id for one raw input frame, repeated by a resend. COI-5474
+	InputID   string   `json:"input_id,omitempty"`
 	Paths     []string `json:"paths,omitempty"`
 	Duplicate bool     `json:"duplicate,omitempty"`
 	// Wait is seconds a send holds its reply for the final state, 3 when absent.
 	Wait int `json:"wait,omitempty"`
 	// NotifyIdle asks for one notice typed into the sender when the target next goes idle.
 	NotifyIdle bool `json:"notify_idle,omitempty"`
+	// Operator is a mesh close or drop asked by the operator's client, not by a seat.
+	Operator bool `json:"operator,omitempty"`
+	// Moved is a queued message a mesh_redirect carries to a seat on a linked host.
+	Moved *movedMessage `json:"moved,omitempty"`
+	// To is the seat a redirect moves Target's undelivered messages to, and Queued
+	// what a queue read answers (COI-5354).
+	To     string        `json:"to,omitempty"`
+	Queued []heldMessage `json:"queued,omitempty"`
+	// Urgent and Deadline mark a send that must not wait unseen.
+	Urgent   bool       `json:"urgent,omitempty"`
+	Deadline *time.Time `json:"deadline,omitempty"`
+	// Interrupt stops the target's turn with Esc before the message is queued.
+	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
 	// her recent typing and undelivered messages still hold a close (COI-3856).
 	Force bool `json:"force,omitempty"`
@@ -166,6 +221,12 @@ type frame struct {
 	Peek bool `json:"peek,omitempty"`
 	// All asks an inbox for the messages already read as well as the unread.
 	All bool `json:"all,omitempty"`
+
+	// seat_files answers Repos, and seat_file takes Repo and Path and answers Text,
+	// with Redacted set when a token in it was blanked (seat_files.go).
+	Repos    []seatRepo `json:"repos,omitempty"`
+	Branch   string     `json:"branch,omitempty"`
+	Redacted bool       `json:"redacted,omitempty"`
 
 	// replies and events
 	Message *peerMessage   `json:"message,omitempty"`
@@ -224,7 +285,9 @@ type frame struct {
 	LoginCode  string      `json:"login_code,omitempty"`
 	Logins     []loginView `json:"logins,omitempty"`
 	// ask_choice
-	Ask    *choiceAsk    `json:"ask,omitempty"`
+	Ask *choiceAsk `json:"ask,omitempty"`
+	// Asks is a multi-question call, shown one at a time.
+	Asks   []choiceAsk   `json:"asks,omitempty"`
 	AskID  string        `json:"ask_id,omitempty"`
 	Picks  []int         `json:"picks,omitempty"`
 	Text   string        `json:"text,omitempty"`
@@ -287,9 +350,13 @@ type frame struct {
 	// Notify is a `notify` event for clients, and NotifyID the id a `notified` reply names.
 	Notify   *notifyEvent `json:"notify,omitempty"`
 	NotifyID string       `json:"notify_id,omitempty"`
-	Holder   string       `json:"holder,omitempty"`
-	Tab      int          `json:"tab,omitempty"`
-	Tabs     int          `json:"tabs,omitempty"`
+	// Notes is the whole set of notes a `notes` frame carries, newest first, and NoteID the
+	// note a `noted` reply or a `note_dismiss` names. See daemon_notes.go.
+	Notes  *[]noteRecord `json:"notes,omitempty"`
+	NoteID string        `json:"note_id,omitempty"`
+	Holder string        `json:"holder,omitempty"`
+	Tab    int           `json:"tab,omitempty"`
+	Tabs   int           `json:"tabs,omitempty"`
 	// CloudflareCheck: the followed page shows a Cloudflare check (COI-3803).
 	CloudflareCheck bool `json:"cloudflare_check,omitempty"`
 	// Stalled: the followed page left the daemon's probe unanswered (COI-3825).
@@ -311,6 +378,8 @@ type frame struct {
 	Result     json.RawMessage `json:"result,omitempty"`
 	ToolResult json.RawMessage `json:"tool_result,omitempty"`
 	Cancelled  string          `json:"cancelled,omitempty"`
+	// HeldViews, on an attach, asks the holder to replay the views it kept (COI-2565).
+	HeldViews bool `json:"held_views,omitempty"`
 
 	// Mesh asks a list for the linked hosts' seats too, answered in Remote. See mesh.go.
 	Mesh   bool       `json:"mesh,omitempty"`
@@ -322,6 +391,9 @@ type frame struct {
 	HostKind string `json:"host_kind,omitempty"`
 	// DaemonID is this daemon's Treehouse identity, on a welcome. See daemonID.
 	DaemonID string `json:"daemon_id,omitempty"`
+	// Node is the daemon's machine, and Contained says it runs in a container on it.
+	Node      string `json:"node,omitempty"`
+	Contained bool   `json:"contained,omitempty"`
 	// Placement is this host's weight for a seat started with no host, on a welcome.
 	// A pointer, since 0 means never and absent means a daemon that predates it.
 	Placement *int `json:"placement,omitempty"`
@@ -331,6 +403,8 @@ type frame struct {
 	SeatLimit int `json:"seat_limit,omitempty"`
 	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
 	SeatRoles []string `json:"seat_roles,omitempty"`
+	// Kept answers host_keep, one entry per role this host keeps (COI-5052).
+	Kept []keptSeat `json:"kept,omitempty"`
 	// DeviceKeyDomain is the store a device key lands in, on a web welcome. COI-4006
 	DeviceKeyDomain string `json:"device_key_domain,omitempty"`
 	// Approval frames carry ApprovalID and Approve, and approvals lists the pending ones.
@@ -347,6 +421,12 @@ type frame struct {
 	// browser's PushSubscription.toJSON(). See docs/aterm-daemon.md.
 	Key  string            `json:"key,omitempty"`
 	Push *pushSubscription `json:"push,omitempty"`
+	// Widgets (daemon_widgets.go): WidgetID names one, Definition and WidgetData are a
+	// seat's, and Widgets is the whole list, sent even when empty.
+	WidgetID   string          `json:"widget_id,omitempty"`
+	Definition json.RawMessage `json:"definition,omitempty"`
+	WidgetData json.RawMessage `json:"widget_data,omitempty"`
+	Widgets    *[]widgetView   `json:"widgets,omitempty"`
 }
 
 // sessionView is one live session as a client sees it. It is the roster the
@@ -365,11 +445,13 @@ type sessionView struct {
 	Ready   bool `json:"ready"`
 	Drafted bool `json:"kai_drafting"`
 	Pending int  `json:"pending"`
+	// PendingFrom names who sent the queued messages, once each, oldest first.
+	PendingFrom []string `json:"pending_from,omitempty"`
 	// State is what the screen shows: starting, busy, idle, or prompt. Both fields
 	// are absent from a daemon that predates them. See docs/aterm-daemon.md.
 	State string `json:"state,omitempty"`
 	// TUI is the screen detector's finer reading: idle, busy, starting, choice, permission,
-	// mcp_menu, resume_picker, login, or unknown. Absent from a daemon that predates it.
+	// mcp_menu, resume_picker, login, update_prompt, or unknown. Absent from an old daemon.
 	TUI          string `json:"tui,omitempty"`
 	QuietSeconds int    `json:"quiet_seconds"`
 	// StateSeconds is how long State has lasted since the daemon first saw it, so a restart
@@ -408,6 +490,8 @@ type sessionView struct {
 	// both absent when unread. See references/seat-state.md.
 	Notices []noticeView `json:"notices,omitempty"`
 	Harness *harnessView `json:"harness,omitempty"`
+	// Timers are the seat's pending daemon timers, soonest first (COI-4886).
+	Timers []timerView `json:"timers,omitempty"`
 }
 
 // terminalView is one plain terminal as a client sees it. Cwd is where the shell
@@ -431,6 +515,11 @@ type peerMessage struct {
 	State    string    `json:"state"`
 	Reason   string    `json:"reason,omitempty"`
 	Accepted time.Time `json:"accepted"`
+	// Urgent and Deadline alert the operator while the target waits at a card.
+	Urgent   bool       `json:"urgent,omitempty"`
+	Deadline *time.Time `json:"deadline,omitempty"`
+	// SentAt is when the sender sent it, or for a timer when it was due.
+	SentAt time.Time `json:"sent_at,omitzero"`
 	// Text is set by broadcastMessage alone, never on a `sent` reply or receipt.
 	Text    string `json:"text,omitempty"`
 	TextCut bool   `json:"text_cut,omitempty"`
@@ -713,14 +802,14 @@ var daemonStartArgs []string
 // startDaemon runs this binary's daemon verb detached, logging beside the
 // socket. A second start loses the lock race and exits on its own.
 func startDaemon(socket string) error {
-	if startViaLaunchd(socket) {
-		return nil
+	if handled, err := startViaLaunchd(socket); handled {
+		return err
 	}
 	dir := filepath.Dir(socket)
 	if err := ensureSocketDir(dir); err != nil {
 		return fmt.Errorf("prepare the daemon directory: %w", err)
 	}
-	self, err := os.Executable()
+	self, err := runnableSelf()
 	if err != nil {
 		return err
 	}

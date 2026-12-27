@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hw_name">Treehouse widget</string>
+    <string name="hw_description">Something a seat keeps up to date for you.</string>
+    <string name="hw_pick">Choose a widget</string>
+    <string name="hw_sample_title">Pull requests</string>
+    <string name="hw_sample_label">Waiting for review</string>
+    <string name="hw_sample_value">3</string>
+    <string name="hw_sample_status">Example</string>
+    <string name="hw_none">No widgets yet. Ask a seat for one, then open Treehouse once.</string>
+    <string name="hw_how_often">They refresh about every 15 minutes when this phone can reach the computer.</string>
+    <string name="hw_refresh">Refresh</string>
+    <string name="hw_refreshing">Refreshing</string>
+    <string name="hw_missed">%1$s // not refreshed</string>
+    <string name="hw_gone">Widget removed</string>
+    <string name="hw_gone_hint">Touch and hold to take it off your home screen.</string>
+    <string name="hw_nothing">Nothing to list</string>
+    <string name="hw_more">+%1$d more</string>
+    <string name="hw_of">%1$s of %2$s</string>
+    <!-- The app's own dark tokens (app.css), since a widget cannot read them. -->
+    <color name="hw_plate">#1f1307</color>
+    <color name="hw_text">#f9f4f0</color>
+    <color name="hw_muted">#b4a99e</color>
+    <color name="hw_warn">#ffc98a</color>
+    <color name="hw_brand">#66dd8a</color>
+</resources>

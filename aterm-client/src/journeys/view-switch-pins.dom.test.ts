@@ -1,4 +1,4 @@
-// COI-3647: a view switch lands on the last item, and the view follows arrivals.
+// a view switch lands on the last item, and the view follows arrivals.
 // Where the feed is scrolled is layout, so what is checked is that every view shows the
 // newest rows after a switch, and after the screen was up while the seat wrote more.
 import { afterEach, expect, it } from "vitest";

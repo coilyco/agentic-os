@@ -1,4 +1,4 @@
-// `@` offers every matching live seat, this host's and the linked hosts' (COI-4787).
+// `@` offers every matching live seat, this host's and the linked hosts'.
 import { afterEach, expect, it } from "vitest";
 import { composer, fireEvent, screen, startBed, typeInto, until, within, SEATS, type Bed } from "./bed.ts";
 

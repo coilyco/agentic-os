@@ -3,7 +3,7 @@
   import { pinnedNow, togglePinned } from "../lib/app.svelte";
   import type { Session } from "../lib/protocol";
 
-  // Pin a seat to the top of the list (COI-3346). A toggle, so its state is announced.
+  // Pin a seat to the top of the list. A toggle, so its state is announced.
   // The label carries no seat name, so a row's name stays one button to find.
   let { session }: { session: Session } = $props();
   const pinned = $derived(pinnedNow(session));

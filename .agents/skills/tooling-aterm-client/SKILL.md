@@ -13,8 +13,7 @@ that owns the protocol and the PTYs.
 
 Svelte 5, TypeScript, and Vite, with xterm.js for terminals. `src/lib/` holds the
 state, the roster decoder, and the mock host. `src/components/` and `src/panels/`
-hold the surface. The design reference is the treehouse host app flows canvas linked
-from `teable:coilyco/agentic-os#8220`.
+hold the surface. Design reference: `teable:coilyco/agentic-os#8220`.
 
 ## Boundaries
 
@@ -54,7 +53,9 @@ than editing it by hand.
 
 * [windows.md](references/windows.md) - the Windows app.
 * [bang-hint.md](references/bang-hint.md) - where a `!` line runs.
+* [seat-files.md](references/seat-files.md) - reading a seat's docs.
 * [features.md](references/features.md) - shipped.
+* [brand-controls.md](references/brand-controls.md) - the `th-` buttons, fields and cards, and how a page frame gets them.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
 * [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, its lock, and the debug APK.
@@ -81,31 +82,35 @@ than editing it by hand.
 * [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: its identity, what it does at launch, and the verbs that build and install it.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
-* [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, the one-time ask, and what a tap does.
-* [android-dictation.md](references/android-dictation.md) - the composer's mic on Android and why that engine.
-* [android-speak.md](references/android-speak.md) - read a reply aloud on Android: the `speak` plugin's four commands, what it does with focus, and what is measured.
-* [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
-* [android-sharetarget.md](references/android-sharetarget.md) - Treehouse as an Android Share target for images: the sheet and the plugin.
-* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, and the return to the page.
-* [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key, as a person sees it.
-* [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
+* [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, and what a tap does.
+* [android-speak.md](references/android-speak.md) - read a reply aloud on Android with the `speak` plugin.
+* [save-file.md](references/save-file.md) - the `savefile` plugin: what Download does in the app, and where a file lands.
+* [android-sharetarget.md](references/android-sharetarget.md) - Android's Share sheet.
+* [attachments.md](references/attachments.md) - any file on a message.
+* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab, and the return.
+* [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key.
+* [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: frames, attestation checks, app origin.
 * [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
-* [resume.md](references/resume.md) - the unlock that survives a phone lock: the resume proof, the window setting, the gate it leaves closed, and the Pixel procedure.
+* [resume.md](references/resume.md) - the unlock that survives a phone lock, and its window.
+* [replica.md](references/replica.md) - state every linked daemon copies, so notes outlive their host.
 * [passkey-replica.md](references/passkey-replica.md) - one enrollment for every daemon: a primary publishes it, replicas follow.
 * [operator-logins.md](references/operator-logins.md) - AWS and gcloud renewal from a phone.
-* [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: the three settings, how a brokered channel unlocks with an accounts token, and what is not built yet.
+* [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: its three settings and how a channel unlocks with an accounts token.
 * [views-and-browser.md](references/views-and-browser.md) - MCP Apps views and the shared browser.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
-* [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, the frames, and what the service worker builds against.
-* [image-upload.md](references/image-upload.md) - the `image_upload` frame: a pasted image becomes a file on the host, where it lives, the cap, and the guards.
+* [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, its frames, and the service worker.
+* [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): files, caps, guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
+* [page-ask.md](references/page-ask.md) - `ask_page`, a daemon-rendered question page.
+* [Typed pages](references/page-typed.md)
+* [page-open.md](references/page-open.md) - open, share or cite a page by URL.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
-* [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits, and what a standing page does when its seat ends.
+* [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits.
 * [terminal-split.md](references/terminal-split.md) - the Terminal tab, the split, and the side panel's default tab by role.
 * [screen-model.md](references/screen-model.md) - the daemon's own copy of a seat's screen, what it got wrong about the input box, and what a sender is told.
 * [compose.md](references/compose.md) - the `compose` frame: one composer send with a receipt, typed by the daemon, never twice.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
 * [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
-* [running.md](references/running.md) - alt-tab use and running it.
+* [widgets.md](references/widgets.md) - a seat's widget format and tile words.
 * [slack-adapter.md](references/slack-adapter.md) - the Slack client design, frozen 2026-10-02.

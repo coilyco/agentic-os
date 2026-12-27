@@ -16,15 +16,15 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.7.1", features = [] }
 
 # The page talks to the daemon over its own websocket, so the plugins are the device key,
-# dictation, the share target, saving a file, the system browser and push. The Mac's notification
+# speech, the share target, saving a file, the system browser and push. The Mac's notification
 # commands (references/native-notify.md) are the only app IPC commands. See .agents/skills/tooling-aterm-client/references/android.md.
 [dependencies]
 tauri = { version = "=2.12.1", features = [] }
 tauri-plugin-devicekey = { path = "../plugins/tauri-plugin-devicekey" }
-tauri-plugin-dictation = { path = "../plugins/tauri-plugin-dictation" }
 tauri-plugin-speak = { path = "../plugins/tauri-plugin-speak" }
 tauri-plugin-sharetarget = { path = "../plugins/tauri-plugin-sharetarget" }
 tauri-plugin-savefile = { path = "../plugins/tauri-plugin-savefile" }
+tauri-plugin-homewidgets = { path = "../plugins/tauri-plugin-homewidgets" }
 tauri-plugin-systembrowser = { path = "../plugins/tauri-plugin-systembrowser" }
 # FCM push with the app closed (COI-3750). Reference: .agents/skills/tooling-aterm-client/references/android-push.md
 tauri-plugin-push = { path = "../plugins/tauri-plugin-push" }
@@ -39,6 +39,8 @@ tauri-plugin-notification = "=2.7.0"
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-updater = "=2.14.1"
+# Open at sign-in, off until the person turns it on (COI-5626).
+tauri-plugin-autostart = "=2.7.0"
 # How long since the last key or click, before an open app installs an update.
 windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
 

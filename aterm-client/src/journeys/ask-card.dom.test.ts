@@ -1,6 +1,6 @@
 // A seat calls ask_choice, a card shows, a person answers it. The durable path.
 import { afterEach, expect, it } from "vitest";
-import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, screen, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -25,7 +25,7 @@ async function shown(): Promise<HTMLElement> {
   bed = await startBed();
   await bed.openSeat(SEATS.imp);
   bed.mock.push(ask);
-  return until(card, "the card");
+  return openCard();
 }
 
 it("answers a choice card, and the card goes", async () => {

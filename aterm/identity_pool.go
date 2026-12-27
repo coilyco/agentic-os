@@ -45,7 +45,7 @@ var shuffleAdjectives = func(words []string) {
 }
 
 // chooseIdentity picks a new seat's name, "" for the base name and slot suffix. A draw
-// skips held names, or takes the oldest held once all are (COI-4105, COI-4736).
+// skips held names, or takes the oldest held once all are.
 func chooseIdentity(pool identityPool, role, requested, preferred string, claim func(string, bool) string, held func(string) (time.Time, bool)) (string, error) {
 	free := func(name string) bool {
 		base := sessionName(name, role, "")

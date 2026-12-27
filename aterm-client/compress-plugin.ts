@@ -1,5 +1,5 @@
 // A gzip twin beside each text file the build writes, for a daemon to send when the
-// browser accepts it (COI-4030, daemon half COI-4034). About 1 MB off a cold load.
+// browser accepts it. About 1 MB off a cold load.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";

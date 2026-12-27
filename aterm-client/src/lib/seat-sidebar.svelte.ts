@@ -7,7 +7,7 @@ export const seatSidebar = $state<{
 
 export const SIDEBAR_BUTTON = "side-toggle";
 
-/** Gives focus back to the one button, after the sidebar closes. */
+/** Gives focus back on close: a phone's button, or the rail's for the view (COI-4717). */
 export function focusSidebarButton(): void {
-  document.getElementById(SIDEBAR_BUTTON)?.focus();
+  (document.getElementById(SIDEBAR_BUTTON) ?? document.querySelector<HTMLElement>("[data-rail-current]"))?.focus();
 }

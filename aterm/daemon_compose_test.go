@@ -131,7 +131,7 @@ func untilFrame(t *testing.T, tc *testClient, kind string) frame {
 	return frame{}
 }
 
-// Her composer send waits too, since its Enter would submit her draft with it (COI-4618).
+// Her composer send waits too, since its Enter would submit her draft with it.
 func TestComposeWaitsBehindADraftInTheBox(t *testing.T) {
 	testDaemon(t)
 	seat := dialTest(t)

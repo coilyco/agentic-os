@@ -33,16 +33,12 @@ siren_aos_repo_root() {
   for repo in "${AOS_REPO_ROOT:-}" \
     "${GITHUB_WORKSPACE:-}" \
     /workspace/coilyco/agentic-os \
-    /workspace/coilyco-flight-deck/agentic-os \
     "${BASH_SOURCE[0]:-}" \
     "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" \
     /workspace/agentic-os \
     X:/projects/coilyco/agentic-os \
     /x/projects/coilyco/agentic-os \
-    "$HOME/projects/coilyco/agentic-os" \
-    X:/projects/coilyco-flight-deck/agentic-os \
-    /x/projects/coilyco-flight-deck/agentic-os \
-    "$HOME/projects/coilyco-flight-deck/agentic-os"; do
+    "$HOME/projects/coilyco/agentic-os"; do
     [ -n "$repo" ] || continue
     if [ "$repo" = "${BASH_SOURCE[0]:-}" ]; then
       source_dir="$(dirname "$(readlink "$repo" 2>/dev/null || printf '%s' "$repo")")"
@@ -191,81 +187,17 @@ bat() {
   command bat --no-pager "$@"
 }
 
-# AOS gives native agents one leased, fleet-shaped worktree workspace and cleans
-# dead predecessors before agent-compose converges the real harness.
-siren_native_shadow_available() {
-  if [ -z "${_SIREN_NATIVE_SHADOW_PROBED+x}" ]; then
-    _SIREN_NATIVE_SHADOW_PROBED=1
-    if command -v aos >/dev/null 2>&1 &&
-      command aos _native-shadow --probe >/dev/null 2>&1; then
-      _SIREN_NATIVE_SHADOW_AVAILABLE=1
-    else
-      _SIREN_NATIVE_SHADOW_AVAILABLE=0
-    fi
+# A hand-run upgrade resolves against stale tap metadata and reports success (COI-955).
+brew() {
+  if [ "${1:-}" = upgrade ] && ! command brew update; then
+    echo "brew: update failed, not upgrading against stale tap metadata" >&2
+    return 1
   fi
-  [ "$_SIREN_NATIVE_SHADOW_AVAILABLE" = 1 ]
-}
-
-siren_agent_launch() {
-  local cli="$1"
-  shift
-  if command -v agent-compose >/dev/null 2>&1; then
-    if siren_native_shadow_available; then
-      command aos _native-shadow --harness "$cli" -- agent-compose compose -- "$cli" "$@"
-      return
-    fi
-    command agent-compose compose -- "$cli" "$@"
-    return
-  fi
-  if siren_native_shadow_available; then
-    command aos _native-shadow --harness "$cli" -- "$cli" "$@"
-    return
-  fi
-  command "$cli" "$@"
-}
-
-acompose() {
-  local role="${1:-}"
-  local harness="${2:-}"
-  case "$role" in
-    ""|-*) ;;
-    *)
-      # A flag in second place is a harness argument, never a seat.
-      case "$harness" in
-        -*) harness="" ;;
-      esac
-      if [ -n "$harness" ]; then
-        shift 2
-      else
-        # No seat typed, so take the role's configured agent. aos owns the
-        # launch profiles, so the shell asks rather than parsing them.
-        harness=$(command aos _launch-agent "$role" 2>/dev/null) || harness=""
-        [ -n "$harness" ] && shift 1
-      fi
-      # The seat is handed on unchecked: agent-compose owns the launchable set
-      # and already refuses an unsupported one by name.
-      if [ -n "$harness" ] && command -v agent-compose >/dev/null 2>&1; then
-        if siren_native_shadow_available; then
-          # This file is symlinked live while aos ships on the release train,
-          # so an aos too old to scope projection takes --role and ignores it.
-          command aos _native-shadow --harness "$harness" --role "$role" \
-            --assigned-role -- agent-compose launch "$role" "$harness" "$@"
-          return
-        fi
-        command agent-compose launch "$role" "$harness" "$@"
-        return
-      fi
-      ;;
-  esac
-  if command -v agent-compose >/dev/null 2>&1; then
-    command agent-compose compose "$@"
-    return
-  fi
-  command acompose "$@"
+  command brew "$@"
 }
 
 # treehouse completes slugs and seats from the live roster. zsh calls this after
-# compinit. A host not yet on treehouse falls back to aterm, its old name (COI-3950).
+# compinit. A host not yet on treehouse falls back to aterm, its old name.
 _siren_aterm_completion() {
   local shell_name="${1:-}"
   case "$shell_name" in
@@ -281,11 +213,6 @@ _siren_aterm_completion() {
   [ -n "$script" ] || return 0
   eval "$script"
 }
-
-claude() { siren_agent_launch claude "$@"; }
-codex() { siren_agent_launch codex "$@"; }
-goose() { siren_agent_launch goose "$@"; }
-opencode() { siren_agent_launch opencode "$@"; }
 
 pre-commit-aos-version-defined() {
   local repo

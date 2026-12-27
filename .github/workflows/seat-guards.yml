@@ -1,0 +1,40 @@
+# Builds the seat guardfiles with the released umbra and runs the fs guard cases.
+name: seat-guards
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/seat-guards/**"
+      - "scripts/ci/seat-guards-test.sh"
+      - ".github/workflows/seat-guards.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/seat-guards/**"
+      - "scripts/ci/seat-guards-test.sh"
+      - ".github/workflows/seat-guards.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seat-guards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: Install the released umbra
+        run: scripts/ci/install-umbra.sh
+      - name: Build the guardfiles and run the cases
+        run: scripts/ci/seat-guards-test.sh

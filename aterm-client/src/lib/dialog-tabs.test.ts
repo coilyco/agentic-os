@@ -72,7 +72,7 @@ describe("progressText", () => {
   });
 });
 
-// COI-4462: 2.1.341's bar, as captured at 77 columns and joined from two rows at 34.
+// 2.1.341's bar, as captured at 77 columns and joined from two rows at 34.
 describe("the 2.1.341 Ask tab bar", () => {
   const bar = "  Ask  Colour ✔   Rivers ✔   Cargo   Submit";
   const wrapped = "  Ask  Colour ✔   Rivers ✔           Cargo ✔   Submit";

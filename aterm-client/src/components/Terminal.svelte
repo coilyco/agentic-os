@@ -4,7 +4,7 @@
   import { WebLinksAddon } from "@xterm/addon-web-links";
   import { Terminal, type IDisposable } from "@xterm/xterm";
   import "@xterm/xterm/css/xterm.css";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import FindBar from "./FindBar.svelte";
   import { AT_END, jumpLabel, linesAbove, scrolled, wrote, type Follow } from "../lib/follow";
   import { envelopeRows } from "../lib/messages";
@@ -14,12 +14,13 @@
   import { ansiTheme, resolveColour } from "../lib/brand";
   import { theme } from "../lib/theme.svelte";
   import { openLink } from "../lib/link-notice.svelte";
-  import { boxToReport, focusDue, letterboxed, nextTall } from "../lib/pty-size";
+  import { boxToReport, focusDue, keepsRows, letterboxed, nextTall } from "../lib/pty-size";
   import { detectChoice } from "../lib/choices";
   import { linkTarget, opensLink, wantsFind } from "../lib/terminal-extras";
   import { coastRows, swipeGoesTo, takeRows } from "../lib/touch-scroll";
   import { loadWrap, loadWrapDefault, loadWrapPick, storeWrap, wrapsByDefault } from "../lib/wrap";
   import { lineChars, urlAtChain } from "../lib/wrap-links";
+  import { terminalUtc } from "../lib/terminal-utc";
   import { DEFAULT_TEXT_SIZE, loadTextSize, stepTextSize, storeTextSize, TEXT_SIZES } from "../lib/text-size";
   import { isBlank, screenRows, tabBarReading, type TabBarCells } from "../lib/screen";
   import { afterQueued, safely, watchDelay } from "../lib/pane-watch";
@@ -96,9 +97,9 @@
   // Measured in pixels, not columns: a smaller size adds columns and must not take its own button away.
   let narrow = $state(false);
   const NARROW_PX = 360;
-  // Long lines fold to the screen's width in this client alone. The daemon is told nothing, so no other view of the seat moves (COI-3544).
+  // Long lines fold to the screen's width in this client alone. The daemon is told nothing, so no other view of the seat moves.
   let wrapping = $state(false);
-  // What a person chose with the button, or nothing. Without a choice the device default wraps a seat once it overflows (COI-3612).
+  // What a person chose with the button, or nothing. Without a choice the device default wraps a seat once it overflows.
   let wrapPick = $state<boolean | undefined>(undefined);
   // Offered where dragging sideways is the tedious part: a touch screen or a narrow window, and only while the
   // PTY is wider than the box or the switch is on. A desktop pane scrolls its long lines.
@@ -106,10 +107,12 @@
   let overflows = $state(false);
   const canWrap = $derived((handheld && overflows) || wrapping);
   const showSize = $derived(narrow || sizing || textSize !== DEFAULT_TEXT_SIZE);
-  // A card overlays the terminal, and on a short screen it reaches the top where these controls sit, over its Hide question (COI-3574).
+  // A card overlays the terminal, and on a short screen it reaches the top where these controls sit, over its Hide question.
   // A new size also resizes the PTY, which makes the harness redraw the menu the card was read from, so they wait for the card.
   $effect(() => {
     if (covered) sizing = false;
+    // The rows a card held back are given up once it has gone.
+    else untrack(() => refit());
   });
   let refit = () => {};
   let finding = $state(false);
@@ -255,7 +258,7 @@
 
   // Whether text lies past either side, for the cue a phone's hidden scroll bar cannot give.
   let past = $state({ left: false, right: false });
-  // The PTY is smaller than this box, as when another client's box holds it (COI-4197).
+  // The PTY is smaller than this box, as when another client's box holds it.
   let boxed = $state(false);
   // Where the visible part sits along the full width, in percent, for the thin position bar.
   let thumb = $state({ x: 0, w: 100 });
@@ -362,7 +365,7 @@
     terminal.open(host);
     // Above the end when xterm's own view or the pan box is scrolled away from the newest row.
     const above = () => linesAbove(terminal.buffer.active) + (panning && !atBottom() ? 1 : 0);
-    // One layout read per frame: a replay scrolls xterm thousands of times (COI-3422).
+    // One layout read per frame: a replay scrolls xterm thousands of times.
     let tracking = 0;
     trackView = () => {
       if (tracking) return;
@@ -373,6 +376,8 @@
     };
     terminal.onScroll(trackView);
     terminal.onRender(paintStripes);
+    const localTimes = terminalUtc(terminal, host);
+    terminal.onRender(() => safely("showing local times", () => localTimes.paint(wrapping)));
     const onTap = (event: MouseEvent) => {
       if (!wrapping || event.defaultPrevented) return;
       const href = linkTarget(urlUnder(event.clientX, event.clientY) ?? "");
@@ -390,7 +395,7 @@
     });
     const drawn = host.querySelector(".xterm-screen");
     if (drawn) grown.observe(drawn);
-    // A finger's vertical drag scrolls the history: xterm reads wheels and keys, not touch (COI-3253).
+    // A finger's vertical drag scrolls the history: xterm reads wheels and keys, not touch.
     const rowPx = () => (host.querySelector<HTMLElement>(".xterm-screen")?.clientHeight ?? 0) / Math.max(terminal.rows, 1);
     let fingerY = 0;
     let carry = 0;
@@ -476,7 +481,7 @@
     let hidden = 0;
     // Blank rows under a floating box hide with it, but only its height is asked of the PTY.
     let boxRows = 0;
-    // Rows asked beyond the box while a dialog is taller than the screen (COI-3447).
+    // Rows asked beyond the box while a dialog is taller than the screen.
     // A frame can land after the terminal is gone, when its pane closes.
     let gone = false;
     let tall = 0;
@@ -504,15 +509,19 @@
         panning = true;
         const box = boxToReport(fit.proposeDimensions(), true, own());
         const asked = box && { rows: box.rows + ask + tall, cols: box.cols };
-        if (asked && (asked.rows !== reported?.rows || asked.cols !== reported?.cols)) {
+        if (asked && !keepsRows(asked, reported, covered) && (asked.rows !== reported?.rows || asked.cols !== reported?.cols)) {
           reported = asked;
           connection.resize(sessionId, asked.rows, asked.cols);
         }
       } else {
         panning = more > 0;
-        fit.fit();
-        if (more > 0) terminal.resize(terminal.cols, terminal.rows + ask);
-        connection.resize(sessionId, terminal.rows, terminal.cols);
+        const box = fit.proposeDimensions();
+        if (!box || !keepsRows({ rows: box.rows + ask, cols: box.cols }, reported, covered)) {
+          fit.fit();
+          if (more > 0) terminal.resize(terminal.cols, terminal.rows + ask);
+          reported = own();
+          connection.resize(sessionId, terminal.rows, terminal.cols);
+        }
       }
       remark();
       // Cut at a row, whatever the box height, so no sliver of the hidden box shows.
@@ -562,7 +571,7 @@
       const found = harnessBox(rows);
       const now = performance.now();
       if (found) boxSeenAt = now;
-      // A frame the harness is still drawing is not the box leaving. A menu is, and lets go at once (COI-3576).
+      // A frame the harness is still drawing is not the box leaving. A menu is, and lets go at once.
       else if (hidden > 0 && now - boxSeenAt < BOX_GRACE_MS && detectChoice(rows) === null) {
         settle = setTimeout(checkHarness, BOX_GRACE_MS - (now - boxSeenAt) + HIDE_SETTLE_MS);
         return;
@@ -796,6 +805,11 @@
   });
 
   $effect(() => onwrap?.(wrapping));
+  // Every row is drawn again, so times converted for one shape do not stay in the other.
+  $effect(() => {
+    void wrapping;
+    untrack(() => term?.refresh(0, term.rows - 1));
+  });
 
   /** A pick from the View button, kept as this seat's own choice like the toolbar switch. */
   export function wrap(next: boolean): void {
@@ -886,6 +900,13 @@
   .term-host.boxed :global(.xterm) { background: var(--terminal); box-shadow: -16px 0 0 var(--terminal), 1px 0 0 var(--chip-line), 0 1px 0 var(--chip-line); }
   .term-host.panning :global(.xterm) { width: max-content; }
   /* Rows fold at the box's width. Inline styles carry xterm's fixed sizes, so these override them. */
+  .term-host :global(.term-utc) { position: absolute; inset: 0; z-index: 8; pointer-events: none; white-space: pre; }
+  .term-host :global(.term-time) { position: absolute; pointer-events: auto; text-decoration: underline dotted; text-underline-offset: 3px; box-sizing: border-box; }
+  /* A time left as drawn is under an empty mark, so its line is a border. */
+  .term-host :global(.term-time[data-fits="false"]), .term-host :global(.term-time[data-open]) { border-bottom: 1px dotted currentColor; }
+  .term-host :global(.term-time[data-fits="true"]:not([data-open])) { overflow: hidden; }
+  .term-host :global(.term-time-said) { position: absolute; left: 0; bottom: 100%; padding: 0 6px; border-radius: 4px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); }
+  .term-host :global(.term-time-said[data-below]) { bottom: auto; top: 100%; }
   .term-host.wrapping { overflow-x: hidden; }
   .term-host.wrapping :global(.xterm) { width: 100%; }
   .term-host.wrapping :global(.xterm-screen) { width: 100% !important; height: auto !important; }

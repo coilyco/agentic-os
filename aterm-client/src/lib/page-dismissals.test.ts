@@ -1,4 +1,4 @@
-// COI-4804: which decision stands when a daemon's set meets this device's own.
+// which decision stands when a daemon's set meets this device's own.
 import { beforeEach, expect, it } from "vitest";
 import { decisions, dismissRows, pageMemory, putAway, restoreRow, takeDismissals } from "./page-dismissals.svelte";
 

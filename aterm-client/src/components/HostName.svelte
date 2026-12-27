@@ -62,6 +62,7 @@
     <div class="row">
       <input
         id="host-name"
+        class="th-input"
         bind:this={field}
         bind:value={draft}
         maxlength={HOST_NAME_MAX * 2}
@@ -87,9 +88,10 @@
   .rename { display: flex; flex-direction: column; gap: 8px; }
   label { font-weight: 600; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  .row input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: inherit; }
+  .row input { flex: 1 1 220px; width: auto; min-width: 0; }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .hint.error { color: var(--danger-text); }
   .rename-open { align-self: flex-start; }
   button:disabled { opacity: 0.6; cursor: progress; }
+  .rename { animation: fade-in 150ms var(--ease-arrive); }
 </style>

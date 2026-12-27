@@ -15,19 +15,31 @@ import sys
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from seat_shell_words import split_substitutions, strip_comments, strip_heredocs  # noqa: E402
+from seat_shell_words import (  # noqa: E402
+    array_spans,
+    expanding_heredocs,
+    expands_nothing,
+    split_substitutions,
+    strip_comments,
+    strip_heredocs,
+)
 
 SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|KEY|AUTHORIZATION|CREDENTIAL", re.I)
 # Names that match above and hold a setting, a count or a path.
 PLAIN_NAME = re.compile(r"^GIT_CONFIG_KEY_\d+$|KEYRING|TOKENS$|_(PATH|FILE|DIR|SOCK)$", re.I)
 TOKEN_SHAPES = re.compile(
     r"gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
+    r"|lin_(?:api|oauth)_[A-Za-z0-9]{32,}"
     r"|sk-ant-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
 )
 # `$X`, `${X}` and `${X:-y}` print the value. `${X:+y}` and `${#X}` do not.
 EXPANSION = re.compile(r"(?<!\\)\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)(?:\}|:?[-=?]))")
 ENVIRON_FILE = re.compile(r"/proc/[^/\s]+/environ")
 OPERATORS = set(";&|()<>")
+MESSAGE_FLAGS = {
+    "git": re.compile(r"-[a-zA-Z]*m|--message"),
+    "gh": re.compile(r"-[bt]|--body|--title"),
+}
 KEYWORDS = {"if", "then", "do", "while", "until", "else", "elif", "!", "{", "}"}
 WRAPPERS = {"command", "builtin", "exec", "nohup", "time", "nice", "caffeinate", "sudo", "timeout"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
@@ -40,6 +52,12 @@ REASON = (
     "program through its environment or a pipe, never through the output."
 )
 REDACTED = "<REDACTED>"
+# A parameter a command fetches itself is in no variable and has no token shape.
+SSM_FETCH = re.compile(r"\bssm[\s\\]+get-parameter")
+JSON_VALUE = re.compile(r'("Value"\s*:\s*")(?:\\.|[^"\\\n])*(?=")')
+# `--output text` rows end in the value and then the version.
+TEXT_VALUE = re.compile(r"^(PARAMETERS?\t(?:[^\t\n]*\t)*)[^\t\n]*(?=\t[^\t\n]*$)", re.M)
+SHOWN_WHEN_HIDDEN = ("An error occurred (", "aws: error:", "seat_redact_shell: ")
 
 
 def is_secret_name(name: str) -> bool:
@@ -84,33 +102,98 @@ def _segments(words: list[str]) -> list[tuple[list[str], bool]]:
     return segments
 
 
-def _inspect(command: str, found: list[str]) -> None:
+def _splice(words: list[str], arrays: dict[str, list[str]]) -> list[str]:
+    """Words with each `${name[@]}` of a stored array replaced by what it holds."""
+    spliced: list[str] = []
+    for word in words:
+        use = re.fullmatch(r"\$\{([A-Za-z_]\w*)\[[@*]\]\}", word)
+        spliced += arrays.get(use.group(1), [word]) if use else [word]
+    return spliced
+
+
+def _take_arrays(
+    outer: str, inners: list[str], whole: str, arrays: dict[str, list[str]]
+) -> str:
+    """Empty each array used only as a whole word, so it is judged where it runs."""
+    spans = array_spans(outer)
+    if not spans:
+        return outer
+    names = [name for _, _, name, _ in spans]
+    seen = [word for text in (outer, *inners) for word in _words(text)]
+    kept, last = [], 0
+    for start, end, name, body in spans:
+        words = [word for word in _words(body) if word != ";"]
+        uses = len(re.findall(rf"\$\{{?[#!]?{name}\b", whole))
+        exact = rf"\$\{{#?{name}\[[@*]\]\}}"
+        # Anything else stays in the line, judged as a command as before.
+        if names.count(name) > 1 or "`" in body or any(w and set(w) <= OPERATORS for w in words):
+            continue
+        if uses == sum(bool(re.fullmatch(exact, word)) for word in seen):
+            arrays[name] = _splice(words, arrays)
+            kept.append(f"{outer[last:start]}{name}=")
+            last = end
+    return "".join([*kept, outer[last:]])
+
+
+def _prose(words: list[str]) -> list[str]:
+    """Arguments that are text to send, which no command opens as a path."""
+    index = _command_index(words)
+    if index >= len(words):
+        return []
+    name, arguments = PurePosixPath(words[index]).name, words[index + 1:]
+    if name == "treehouse" and arguments[:1] == ["send"]:
+        texts = arguments[1:]
+    else:
+        flags = MESSAGE_FLAGS.get(name)
+        pairs = zip(arguments, arguments[1:]) if flags else []
+        texts = [value for flag, value in pairs if flags.fullmatch(flag)]
+    return [text for text in texts if any(map(str.isspace, text))]
+
+
+def _reads_environ(words: list[str], command: str) -> bool:
+    mentions = sum(bool(ENVIRON_FILE.search(word)) for word in words)
+    # No message is exempt beside an expansion, which can make quoting read wrong.
+    if not mentions or not expands_nothing(command):
+        return bool(mentions)
+    prose = [word for segment, _ in _segments(words) for word in _prose(segment)]
+    return mentions > sum(bool(ENVIRON_FILE.search(word)) for word in prose)
+
+
+def _inspect(command: str, found: list[str], inherited: dict[str, list[str]] | None = None) -> None:
     outer, inners = split_substitutions(strip_comments(strip_heredocs(command)))
+    arrays = dict(inherited or {})
+    outer = _take_arrays(outer, inners, command, arrays)
+    for body, runs in expanding_heredocs(command):
+        if ENVIRON_FILE.search(body):
+            found.append("reading a process environment file")
+        inners += runs
     for inner in inners:
-        _inspect(inner, found)
-    words = _words(outer)
-    if any(ENVIRON_FILE.search(word) for word in words):
+        _inspect(inner, found, arrays)
+    words = _splice(_words(outer), arrays)
+    if _reads_environ(words, command):
         found.append("reading a process environment file")
     for segment, elsewhere in _segments(words):
-        _inspect_words(segment, elsewhere, found)
+        _inspect_words(segment, elsewhere, found, arrays)
 
 
-def _inspect_words(words: list[str], elsewhere: bool, found: list[str]) -> None:
+def _inspect_words(
+    words: list[str], elsewhere: bool, found: list[str], arrays: dict[str, list[str]]
+) -> None:
     # `kubectl exec pod -- env`. A `--` elsewhere mostly precedes paths.
     if "--" in words and "exec" in words:
-        _inspect_words(words[words.index("--") + 1:], elsewhere, found)
+        _inspect_words(words[words.index("--") + 1:], elsewhere, found, arrays)
     index = _command_index(words)
     if index >= len(words):
         return
     name, arguments = PurePosixPath(words[index]).name, words[index + 1:]
     if name == "env":
-        _env(arguments, elsewhere, found)
+        _env(arguments, elsewhere, found, arrays)
     elif name in SHELLS:
         for position, flag in enumerate(arguments[:-1]):
             if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", flag):
                 _inspect(arguments[position + 1], found)
     elif name == "eval":
-        _inspect(" ".join(arguments), found)
+        _inspect(" ".join(arguments), found, arrays)
     elif name == "ssh":
         _inspect(" ".join(_remote_command(arguments)), found)
     elif name in {"tmux", "screen", "script", "su", "watch"}:
@@ -142,7 +225,9 @@ def _command_index(words: list[str]) -> int:
     return index
 
 
-def _env(arguments: list[str], elsewhere: bool, found: list[str]) -> None:
+def _env(
+    arguments: list[str], elsewhere: bool, found: list[str], arrays: dict[str, list[str]]
+) -> None:
     index = 0
     while index < len(arguments):
         word = arguments[index]
@@ -154,7 +239,7 @@ def _env(arguments: list[str], elsewhere: bool, found: list[str]) -> None:
         elif word in {"--help", "--version"}:
             return
         elif not (word.startswith("-") or ("=" in word and word.partition("=")[0].isidentifier())):
-            _inspect_words(arguments[index:], elsewhere, found)
+            _inspect_words(arguments[index:], elsewhere, found, arrays)
             return
         index += 1
     found.append("`env` with no command")
@@ -211,22 +296,52 @@ def secret_values() -> list[str]:
     return sorted(values, key=len, reverse=True)
 
 
-def redact(text: str, values: list[str]) -> str:
+def fetch_mode(command: str) -> str:
+    """What an SSM fetch hides: its value fields, or every line when it decrypts."""
+    if not SSM_FETCH.search(command):
+        return ""
+    return "all" if "--with-decryption" in command else "value"
+
+
+def _hidden(line: str) -> str:
+    body = line.rstrip("\r\n")
+    if not body or body.startswith(SHOWN_WHEN_HIDDEN):
+        return line
+    return REDACTED + line[len(body):]
+
+
+def redact(text: str, values: list[str], mode: str = "") -> str:
     for value in values:
         text = text.replace(value, REDACTED)
-    return TOKEN_SHAPES.sub(REDACTED, text)
+    text = TOKEN_SHAPES.sub(REDACTED, text)
+    if mode:
+        text = TEXT_VALUE.sub(rf"\g<1>{REDACTED}", JSON_VALUE.sub(rf"\g<1>{REDACTED}", text))
+    if mode == "all":
+        text = "".join(map(_hidden, text.splitlines(keepends=True)))
+    return text
 
 
-def redacted_response(response: object) -> dict | None:
+def redacted_response(response: object, command: str = "") -> dict | None:
     """The Bash response with secrets replaced, or None when it held none."""
     if not isinstance(response, dict):
         return None
-    values = secret_values()
+    values, mode = secret_values(), fetch_mode(command)
     cleaned = dict(response)
     for stream in ("stdout", "stderr"):
         if isinstance(cleaned.get(stream), str):
-            cleaned[stream] = redact(cleaned[stream], values)
+            cleaned[stream] = redact(cleaned[stream], values, mode)
     return None if cleaned == response else cleaned
+
+
+def span(rule):
+    """Report a refusal to telemetry. A failure to do so never changes the refusal."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "fs-shims"))
+        from refusal_span import emit
+
+        emit("secret-guard", rule, "claude-hook", "Bash")
+    except BaseException:  # noqa: BLE001 - telemetry is best effort
+        pass
 
 
 def main() -> int:
@@ -234,19 +349,21 @@ def main() -> int:
         payload = json.load(sys.stdin)
         if payload.get("tool_name") != "Bash":
             return 0
+        command = (payload.get("tool_input") or {}).get("command")
         if payload.get("hook_event_name") == "PostToolUse":
-            cleaned = redacted_response(payload.get("tool_response"))
+            ran = command if isinstance(command, str) else ""
+            cleaned = redacted_response(payload.get("tool_response"), ran)
             if cleaned is not None:
                 output = {"hookEventName": "PostToolUse", "updatedToolOutput": cleaned}
                 print(json.dumps({"hookSpecificOutput": output}))
             return 0
-        command = (payload.get("tool_input") or {}).get("command")
         reason = refusal(command) if isinstance(command, str) else ""
     except Exception as error:  # noqa: BLE001 - a broken guard fails open
         print(f"seat_secret_guard: passed the call, it could not read it: {error}", file=sys.stderr)
         return 0
     if reason:
         print(reason, file=sys.stderr)
+        span("secret-read")
         return 2
     return 0
 

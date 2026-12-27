@@ -1,6 +1,6 @@
 # The seat's five views
 
-A seat on a host whose welcome lists `transcript` shows three views of it, read from the transcript the daemon takes from the seat's own harness files (claude, codex, opencode). COI-3532. Kai chose the three stops, Focus as the phone default, and one release behind the daemon read. The frame belongs to the daemon, so [transcript.md](transcript.md) is the contract. This page is the client half. Escape and Back out of a seat are [back-to-seats.md](back-to-seats.md).
+A seat on a host whose welcome lists `transcript` shows three views of it, read from the transcript the daemon takes from the seat's own harness files (claude, codex, opencode, goose). COI-3532. Kai chose the three stops, Focus as the phone default, and one release behind the daemon read. The frame belongs to the daemon, so [transcript.md](transcript.md) is the contract. This page is the client half. Escape and Back out of a seat are [back-to-seats.md](back-to-seats.md).
 
 ## The rule
 
@@ -16,6 +16,7 @@ Named from Claude Code's `viewMode`. **Focus** is each turn's prompt, one line p
 * **Peer messages** show at every level, Focus included (COI-4091). Each names its sender with that seat's creature, on its own tinted ground with the sender's colour down the side, apart from Kai's own messages. The stamp is taken off the words (`peerMessage`). A peer opens a turn as a prompt does, so Focus keeps that turn's last reply, which shows as an ordinary reply with the seat's own creature. Every reply carries its seat's creature.
 * **Every header reads `sender -> recipient`** (COI-4168), a creature or the person icon at each end, built by `Direction.svelte`. Kai's message is You to this seat, a reply is this seat to You, a stamped line is its sender to this seat, and a send step (`treehouse send` or `send_message`) is this seat to the seat its receipt names (`sendTarget`, resolved against the listed sessions). A seat the host no longer lists keeps its name with a plain swatch, and a send still waiting for its receipt reads "a seat". "You" is the viewer, never a name. A line the daemon typed itself (`[from aterm daemon]`) shows the app icon and no name, announced as "Treehouse" (COI-4505, `seatParty`). The daemon sends no target on the step itself, so the receipt line is the only source.
 * **An empty Focus opens on the screen** - a seat on Auto (no view picked for it, and the device default Auto) shows Raw while Focus has nothing, and Focus once the first row lands. The transcript keeps reading out of sight to see it. A view the person picked, or a device default they set, holds.
+* **A shell step reads Shell** (COI-4093) - one line, as Skill or ListAgents read, at every level. The daemon's "Ran <command>" summary stays on the wire for other readers. Verbose keeps the whole command, with any leading `cd`, under the line, and Default and Verbose keep the output lines as before.
 * **Think text** - a reply's `<think>` block (opencode writes one into the reply from some models) is left out at Focus and Default, and a reply that was only thought draws nothing. Verbose keeps it (`withoutThinking`).
 * **No transcript** (a refusal such as `unreadable_format`) opens the raw screen with one line saying why. Picking a stop asks again. Every refusal but `unreadable_format` and `unsupported_harness` is also asked again every 5 seconds, and at once when a locked device unlocks, so a refusal on a cold start does not strand the seat on its screen (COI-3646, `mayClear`). A host without the feature keeps the two raw choices, and the three stops are disabled and say why.
 * **It polls** `since` the last cursor every 2 seconds while open, paused while the page is hidden, and refetches the newest page on `bad_cursor`.
@@ -36,6 +37,12 @@ A seat opens on the transcript this device last read, then catches up. The measu
 ## Refs under a message (COI-4509)
 
 A prompt, a reply and a peer message list the refs they name under their words, three rows and an "N more" button. A row shows the ref, the title, then status and assignee, and opens its address. Without an answer it says why: looking, locked, not found, no access, or no answer. The patterns and answers come from the daemon's `link_resolve` ([link-resolve.md](link-resolve.md)), so a host with no connector shows no rows. An answer is shared across messages and asked again after a minute. Answers with one `source` and `key` share a row, a ref inside a longer one is dropped, and only an `https` address opens. The raw screen has no rows.
+
+## When each entry was said (COI-4921)
+
+Every entry with a time shows it as `4m ago`, redrawn every 10 seconds by one shared timer (`when.svelte.ts`, `When.svelte`). A hover gives the whole date and time. A tap on any time, which is how a phone asks, swaps them all to clock times and back. The keyboard has one stop, on the newest.
+
+A peer message, or one of Kai's composer sends (COI-4922), that the daemon marks `late` also carries an amber `Delivered 4h late`, read from `sent_at` and `at`. The daemon owns what counts as late (COI-4919), so the client never decides it. In clock form the mark reads `Late, sent 15:35`. A host that sends neither field gets no mark, and words typed into a terminal carry neither.
 
 ## A message just sent (COI-3690)
 

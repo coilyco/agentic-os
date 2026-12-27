@@ -1,4 +1,4 @@
-// Which transcript step a seat's MCP App belongs under (COI-3854).
+// Which transcript step a seat's MCP App belongs under.
 import type { Row } from "./transcript";
 import type { View } from "./mcp-apps";
 

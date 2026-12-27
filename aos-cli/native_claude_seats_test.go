@@ -184,7 +184,7 @@ func TestSeedNativeClaudeSeatsCredentialSkipsAnUnusableHostLogin(t *testing.T) {
 }
 
 // A host that signs in after the directory exists reaches the next seat on Linux, while a
-// Mac leaves the Keychain as the owner (COI-4755).
+// Mac leaves the Keychain as the owner.
 func TestPrepareNativeClaudeSeatsRefillsAMissingLoginOnLinux(t *testing.T) {
 	t.Setenv(agentComposeClaudeConfigDirEnv, "")
 	t.Setenv(claudeAdditionalDirectoriesClaudeMdEnv, "")
@@ -221,7 +221,7 @@ func TestPrepareNativeClaudeSeatsRefillsAMissingLoginOnLinux(t *testing.T) {
 }
 
 // A seats directory kept on a volume can hold its own config from before the host had
-// one. It is never relinked, so the token seed has to reach it (COI-4749).
+// one. It is never relinked, so the token seed has to reach it.
 func TestPrepareNativeClaudeSeatsOnboardsAConfigItAlreadyHolds(t *testing.T) {
 	t.Setenv(agentComposeClaudeConfigDirEnv, "")
 	t.Setenv(claudeAdditionalDirectoriesClaudeMdEnv, "")

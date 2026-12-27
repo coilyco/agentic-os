@@ -30,7 +30,7 @@ describe("accountPath", () => {
     expect(machineNamed([machine("ser8", true, "a"), machine("ser8", true, "b")], "ser8")).toBeNull();
   });
 
-  // A pod's tailnet name is kai-server-aterm, and it enrolled as kai-server (COI-4827).
+  // A pod's tailnet name is kai-server-aterm, and it enrolled as kai-server.
   const pod: Host = { ...direct, id: "saved:pod", label: "kai-server-aterm", daemonId: "dmn_pod" };
   const enrolled = machine("kai-server", true, "dmn_pod");
 

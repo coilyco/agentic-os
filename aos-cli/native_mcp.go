@@ -25,6 +25,9 @@ var legacyMCPHeaderLines = []string{
 	"# Do not edit the managed block by hand.",
 }
 
+// environmentLookup reads one variable, so a test supplies the environment.
+type environmentLookup func(string) (string, bool)
+
 type nativeMCPOptions struct {
 	Inventory     string
 	Home          string
@@ -43,14 +46,24 @@ type nativeMCPResult struct {
 }
 
 type nativeMCPServer struct {
-	Command string            `json:"command"`
-	Args    []string          `json:"args"`
-	Env     map[string]string `json:"env"`
-	Cwd     string            `json:"cwd"`
-	URL     string            `json:"url"`
-	BaseURL string            `json:"baseUrl"`
-	Headers map[string]string `json:"headers"`
-	Codex   nativeCodexPolicy `json:"x-codex"`
+	Command string             `json:"command"`
+	Args    []string           `json:"args"`
+	Env     map[string]string  `json:"env"`
+	Cwd     string             `json:"cwd"`
+	URL     string             `json:"url"`
+	BaseURL string             `json:"baseUrl"`
+	Headers map[string]string  `json:"headers"`
+	Codex   nativeCodexPolicy  `json:"x-codex"`
+	Claude  nativeClaudePolicy `json:"x-claude"`
+	AOS     struct {
+		Harnesses []string `json:"harnesses"`
+	} `json:"x-aos"`
+}
+
+type nativeClaudePolicy struct {
+	// ToolTimeoutSec bounds one tool call. Unset, Claude gives an HTTP server
+	// 60s to start answering, which a slow tool never does.
+	ToolTimeoutSec int `json:"toolTimeoutSec"`
 }
 
 type nativeCodexPolicy struct {
@@ -187,6 +200,9 @@ func loadNativeMCPInventory(path string) (nativeMCPInventory, error) {
 				name,
 			)
 		}
+		if err := validateMCPHarnesses(name, config.AOS.Harnesses); err != nil {
+			return nativeMCPInventory{}, fmt.Errorf("native MCP: %w", err)
+		}
 		mode := strings.TrimSpace(config.Codex.DefaultToolsApprovalMode)
 		if !validNativeCodexApprovalMode(mode) {
 			return nativeMCPInventory{}, fmt.Errorf(
@@ -280,7 +296,9 @@ func renderNativeClaude(
 	}
 	desired := map[string]any{}
 	for name, config := range servers {
-		desired[name] = nativeClaudeServer(config, home, lookup)
+		if mcpOfferedTo(config.AOS.Harnesses, "claude") {
+			desired[name] = nativeClaudeServer(config, home, lookup)
+		}
 	}
 	mcpRaw, err := json.Marshal(desired)
 	if err != nil {
@@ -348,7 +366,7 @@ func nativeClaudeServer(config nativeMCPServer, home string, lookup environmentL
 		if headers, _ := nativeClaudeHeaders(config, home, lookup); len(headers) > 0 {
 			output["headers"] = headers
 		}
-		return output
+		return withNativeClaudeTimeout(output, config)
 	}
 	output := map[string]any{
 		"command": expandNativeHomePath(config.Command, home),
@@ -361,6 +379,14 @@ func nativeClaudeServer(config nativeMCPServer, home string, lookup environmentL
 	}
 	if strings.TrimSpace(config.Cwd) != "" {
 		output["cwd"] = expandNativeHomePath(config.Cwd, home)
+	}
+	return withNativeClaudeTimeout(output, config)
+}
+
+// withNativeClaudeTimeout writes Claude's per-server `timeout`, in milliseconds.
+func withNativeClaudeTimeout(output map[string]any, config nativeMCPServer) map[string]any {
+	if config.Claude.ToolTimeoutSec > 0 {
+		output["timeout"] = config.Claude.ToolTimeoutSec * 1000
 	}
 	return output
 }
@@ -391,6 +417,9 @@ func nativeCodexBlock(servers map[string]nativeMCPServer, home string) string {
 	output.WriteString("# Do not edit this managed block by hand.\n\n")
 	for _, name := range sortedNativeKeys(servers) {
 		config := servers[name]
+		if !mcpOfferedTo(config.AOS.Harnesses, "codex") {
+			continue
+		}
 		fmt.Fprintf(&output, "[mcp_servers.%s]\n", strconv.Quote(name))
 		if endpoint := config.endpoint(); strings.TrimSpace(endpoint) != "" {
 			fmt.Fprintf(

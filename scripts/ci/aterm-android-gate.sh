@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Required gate for the Android release build (COI-3634). A PR that touches it must
+# Required gate for the Android release build. A PR that touches it must
 # see its `apk` job pass, any other passes at once. See references/android.md.
 set -euo pipefail
 
@@ -9,7 +9,8 @@ wait_s="${ATERM_GATE_WAIT:-3600}" absent_s="${ATERM_GATE_ABSENT:-300}" poll_s="$
 paths='^(aterm-android/|scripts/ci/aterm-android[^/]*\.sh$|\.github/workflows/aterm-android\.yml$)'
 
 files=$(gh api "repos/$repo/pulls/$pr/files" --paginate --jq '.[].filename')
-if ! printf '%s\n' "$files" | grep -q -E "$paths"; then
+# No pipe: under pipefail, `grep -q` leaving early fails the writer and reads as no match.
+if ! grep -q -E "$paths" <<<"$files"; then
   echo "no Android build path in this PR, so there is no apk job to wait for"
   exit 0
 fi

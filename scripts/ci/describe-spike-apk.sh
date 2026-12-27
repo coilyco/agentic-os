@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the on-device describe spike APK (COI-4492) on a GitHub-hosted runner.
+# Build the on-device describe spike APK on a GitHub-hosted runner.
 # See tooling-aterm-client references/android-describe-spike.md.
 set -euo pipefail
 

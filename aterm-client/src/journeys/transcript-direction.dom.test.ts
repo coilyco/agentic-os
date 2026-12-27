@@ -1,4 +1,4 @@
-// COI-4168: every message header reads `from -> to`, in Focus and Default. That a long
+// every message header reads `from -> to`, in Focus and Default. That a long
 // name is cut inside its header and never widens the page is layout, not drawn in jsdom.
 import { afterEach, expect, it } from "vitest";
 import { SEATS, startBed, until, type Bed } from "./bed.ts";

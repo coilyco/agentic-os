@@ -24,6 +24,7 @@ from agentic_os.config import (
     is_enabled,
     is_excluded,
     load_excludes,
+    skip_notice,
 )
 from agentic_os.pre_commit.tree import is_repo_content
 from agentic_os.pre_commit.caps import CAP_IS_DELIBERATE
@@ -503,9 +504,8 @@ def sorts_yaml_keys(repo_root: Path | None = None) -> bool:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
-    # On by default since #1119. The docstring above carries the reason.
+        return skip_notice(HOOK_ID)
+    # On by default. The docstring above carries the reason.
     header_cap = get_bool_option(HOOK_ID, "header_cap", True)
     comments_below_content = get_bool_option(
         HOOK_ID, "yaml_comments_below_content", False

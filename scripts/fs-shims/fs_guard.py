@@ -2,11 +2,12 @@
 
 The rm, find and mv stubs beside this file call it as `fs_guard.py <tool> <args>`.
 A path inside the shadow, the scratchpad or AOS_FS_GUARD_ROOTS runs the real tool,
-and any other exits 2. With none of those set it is inert, because the dev-base
-image carries it for CI jobs too. The mktemp stub is not a guard: it keeps macOS
-mktemp inside TMPDIR. Why a script, and what it misses:
+as does a file fs-guard.txt grants the role. Any other exits 2. With no root set it is
+inert, because the dev-base image carries it for CI jobs too. The mktemp stub is not
+a guard: it keeps macOS mktemp inside TMPDIR. Why a script, and what it misses:
 tooling-aosguard references/fs-shims.md.
 """
+import datetime
 import getopt
 import os
 import shutil
@@ -19,6 +20,13 @@ FIND_WRITES = {
 }
 # find predicates whose next word is a file they write.
 FIND_OUTPUTS = {"-fprint", "-fprint0", "-fprintf", "-fls"}
+# The env var naming the seat's role, which a grant is held against.
+ROLE_ENV = "AGENT_GIT_ATTRIBUTION_ROLE"
+# A grant covers a plain call only, since --backup, -r or -t reaches past the named file.
+PLAIN_FLAGS = {
+    "mv": {"-f", "-v", "-n", "--force", "--verbose", "--no-clobber"},
+    "rm": {"-f", "-v", "--force", "--verbose"},
+}
 
 
 def allowed_roots():
@@ -56,6 +64,60 @@ def resolve(path):
 
 def inside(path, roots):
     return any(os.path.commonpath([path, root]) == root for root in roots)
+
+
+def unexpired(stamp):
+    """Whether a grant's UTC end is still ahead. A stamp that does not parse has ended."""
+    try:
+        until = datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%MZ")
+    except ValueError:
+        return False
+    utc = datetime.timezone.utc
+    return datetime.datetime.now(utc) < until.replace(tzinfo=utc)
+
+
+def grants():
+    """The (use, file) pairs this seat's role holds. No readable config grants nothing."""
+    role = os.environ.get(ROLE_ENV, "")
+    config = os.path.join(os.path.expanduser("~"), ".config", "agentic-os", "fs-guard.txt")
+    try:
+        with open(config, encoding="utf-8") as handle:
+            lines = [line.strip().split(None, 3) for line in handle]
+    except (OSError, UnicodeError):
+        return set()
+    return {
+        (words[0], resolve(words[3])) for words in lines
+        if len(words) == 4 and words[0] in ("write", "delete") and words[1] == role
+        and unexpired(words[2]) and os.path.isabs(words[3])
+    }
+
+
+def uses(tool, args):
+    """The grant each operand of a plain rm, or a two-operand mv, would need."""
+    words, flags_done = [], False
+    for arg in args:
+        if not flags_done and arg == "--":
+            flags_done = True
+        elif not flags_done and arg.startswith("-") and arg != "-":
+            if arg not in PLAIN_FLAGS.get(tool, ()):
+                return {}
+        else:
+            words.append(arg)
+    if tool == "rm":
+        return dict.fromkeys(words, "delete")
+    # Only a regular file moves under a grant, so no directory or link takes the name.
+    if tool == "mv" and len(words) == 2:
+        if os.path.isfile(words[0]) and not os.path.islink(words[0]):
+            return {words[0]: "delete", words[1]: "write"}
+    return {}
+
+
+def granted(tool, args, path):
+    """Whether a role grant admits this operand. Never a directory, or a link to one."""
+    use = uses(tool, args).get(path)
+    if use is None or os.path.isdir(path):
+        return False
+    return (use, resolve(path)) in grants()
 
 
 def find_operands(args):
@@ -127,7 +189,7 @@ def real_tool(tool):
     kept = os.pathsep.join(p for p in rest if os.path.realpath(p) != shim_dir)
     found = shutil.which(tool, path=kept)
     if found is None:
-        # No PATH at all, as trufflehog's children run: try the system locations.
+        # No PATH at all, as some children run: try the system locations.
         found = next((p for d in ("/bin", "/usr/bin", "/usr/local/bin")
                       for p in [os.path.join(d, tool)]
                       if os.access(p, os.X_OK) and os.path.realpath(d) != shim_dir), None)
@@ -155,6 +217,23 @@ def mktemp_args(args, roots):
     return ["-p", tmpdir, *args]
 
 
+def span(layer, rule, tool="", verb="", reason=False):
+    """Report a refusal to telemetry. refusal_span.py sits beside this file; any failure is dropped.
+
+    With reason set, rule is the free-text refusal reason and becomes a stable slug.
+    """
+    try:
+        import importlib.util
+
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "refusal_span.py")
+        spec = importlib.util.spec_from_file_location("refusal_span", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.emit(layer, mod.classify(layer, rule) if reason else rule, tool, verb)
+    except BaseException:  # noqa: BLE001 - telemetry never changes a refusal
+        pass
+
+
 def main(argv):
     tool, args = argv[1], argv[2:]
     real, kept = real_tool(tool)
@@ -171,14 +250,16 @@ def main(argv):
             "find: refused by umbra fs guard, -files0-from takes the start points from a "
             "file, so they cannot be checked (COI-2724).\n"
         )
+        span("fs", "files0-from", tool)
         return 2
     for path in paths:
-        if not roots or not inside(resolve(path), roots):
+        if not (roots and inside(resolve(path), roots)) and not granted(tool, args, path):
             sys.stderr.write(
                 f"{tool}: refused by umbra fs guard, {path!r} is outside the session shadow "
                 "and the scratchpad (COI-2724). Work on a copy inside the shadow, or hand "
                 "the operation to Kai.\n"
             )
+            span("fs", "outside-shadow", tool)
             return 2
     os.execve(real, [tool, *args], {**os.environ, "PATH": kept})
 

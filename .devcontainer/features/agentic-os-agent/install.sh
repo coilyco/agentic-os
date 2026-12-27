@@ -28,28 +28,38 @@ install_packages() {
   rm -rf /var/lib/apt/lists/*
 }
 
-install_aos_bundle() {
-  local site
-  fetch_listed "$AOSRELEASEBASE/aos-v$AOSVERSION" "aos-bundle-linux-$arch.tar.gz"
-  mkdir -p "$work/bundle"
-  tar -xzf "$work/aos-bundle-linux-$arch.tar.gz" -C "$work/bundle"
-  install -m 0755 "$work/bundle/bin/aos" /usr/local/bin/aos
-  install -m 0755 "$work/bundle/bin/aosguard" /usr/local/bin/aosguard
+install_aos_binaries() {
+  local site surface="$feature_dir/surface" name
+  [ -d "$surface" ] || { echo "surface is missing, initializeCommand stages it: docs/dev-container.md" >&2; exit 1; }
+  for name in aos aosguard; do
+    fetch_listed "$AOSRELEASEBASE/aos-v$AOSVERSION" "$name-linux-$arch"
+    install -m 0755 "$work/$name-linux-$arch" "/usr/local/bin/$name"
+  done
   install -d /opt/agentic-os
-  cp -R "$work/bundle/share/aos/aosguard-skill" /opt/agentic-os/aosguard-skill
-  install -m 0644 "$work/bundle/share/aos/repositories/substrate-repos.txt" /opt/agentic-os/substrate-repos.txt
+  install -m 0644 "$surface/substrate-repos.txt" /opt/agentic-os/substrate-repos.txt
   site=$(python3 -c 'import site; print(site.getsitepackages()[0])')
   mkdir -p "$site"
-  cp -R "$work/bundle/share/aos/python/agentic_os" "$site/agentic_os"
+  cp -R "$surface/python/agentic_os" "$site/agentic_os"
   python3 -c 'import agentic_os'
   aos --version
   aosguard --version
 }
 
+install_aosguard_skill() {
+  local source="$work/umbra" skills=/opt/agentic-os/aosguard-skill
+  cp -R "$feature_dir/surface/umbra" "$source"
+  umbra --project-root "$source/guardfiles" --skills-out "$skills" build \
+    --set-version "aos-v$AOSVERSION" --out "$work/aosguard-skill-host"
+  test -s "$skills/aosguard/SKILL.md"
+  test -s "$skills/aosguard/references/commands.yaml"
+}
+
 build_shims() {
-  local src="$work/bundle/share/aos/shim-src"
-  [ -d "$src" ] || { echo "the aos $AOSVERSION bundle carries no shim-src" >&2; exit 1; }
+  local src="$feature_dir/surface/shim-src"
   sh "$src/fs-shims/install.sh" /opt/agentic-os/shims
+  (cd "$src/seatguard" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+    -o /opt/agentic-os/shims/kubectl ./seatguard)
+  for tool in helm ssh scp sftp; do ln -f /opt/agentic-os/shims/kubectl "/opt/agentic-os/shims/$tool"; done
   chmod -R a+rX /opt/agentic-os/shims
 }
 
@@ -81,11 +91,10 @@ install_harnesses() {
 install_identity_and_settings() {
   git config --system user.name "$git_name"
   git config --system user.email "$git_email"
-  install -d /etc/claude-code /opt/agentic-os/statusline.d
+  install -d /etc/claude-code /opt/agentic-os
   install -m 0644 "$feature_dir/files/claude-managed-settings.json" /etc/claude-code/managed-settings.json
   install -m 0755 "$feature_dir"/files/session-name.sh "$feature_dir"/files/git-identity.sh \
-    "$feature_dir"/files/statusline.sh "$feature_dir"/files/shell-entrypoint.sh /opt/agentic-os/
-  install -m 0755 "$feature_dir"/files/statusline.d/* /opt/agentic-os/statusline.d/
+    "$feature_dir"/files/shell-entrypoint.sh /opt/agentic-os/
 }
 
 install_uv_pythons() {
@@ -125,7 +134,8 @@ for needed in npm go umbra just uv codex goose; do require "$needed"; done
 work=$(mktemp -d "${TMPDIR:-/tmp}/agent-surface.XXXXXX")
 trap '/bin/rm -rf "$work"' EXIT
 install_packages
-install_aos_bundle
+install_aos_binaries
+install_aosguard_skill
 build_shims
 install_agent_compose
 install_harnesses

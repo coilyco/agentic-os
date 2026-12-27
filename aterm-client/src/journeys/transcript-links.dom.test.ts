@@ -1,4 +1,4 @@
-// COI-4095: a reply's link opens on a tap, and its text can be selected and kept. That
+// a reply's link opens on a tap, and its text can be selected and kept. That
 // nothing sits over the text, and what a double-click picks, need real hit testing.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, SEATS, startBed, until, type Bed } from "./bed.ts";

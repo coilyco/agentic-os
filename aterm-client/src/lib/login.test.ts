@@ -5,7 +5,7 @@ import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS,
 
 const X = (count: number): string => "x".repeat(count);
 
-// Captured from Claude Code v2.1.327 started with no login, at 134 columns (COI-3679).
+// Captured from Claude Code v2.1.327 started with no login, at 134 columns.
 // One-use state and challenge are blanked one character for one, so row lengths hold.
 const method = [
   "Welcome to Claude Code v2.1.327",

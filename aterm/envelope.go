@@ -21,7 +21,11 @@ func withReplyLine(seat, replyTo, text string) string {
 	if seat != "goose" || replyTo == "" {
 		return text
 	}
-	return text + "\n(Reply with send_message to " + replyTo + ". Text on your screen does not reach them.)"
+	return text + peerReplyLine(replyTo)
+}
+
+func peerReplyLine(replyTo string) string {
+	return "\n(Reply with send_message to " + replyTo + ". Text on your screen does not reach them.)"
 }
 
 // escapeBody neutralises an envelope-shaped line and every control byte, since

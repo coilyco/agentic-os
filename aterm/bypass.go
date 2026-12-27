@@ -158,7 +158,7 @@ func newBypassCommand() *cli.Command {
 				views:       listAgents,
 				entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
 				inBypass:    screenShowsBypass,
-				closeSeat:   func(name string) error { _, _, err := closeSession(name, false); return err },
+				closeSeat:   func(name string) error { _, _, _, err := closeSession(name, false); return err },
 				gone:        func(name string) bool { return !liveSessionNames()[name] },
 				self:        strings.TrimSpace(os.Getenv(sessionNameEnv)),
 				includeBusy: cmd.Bool("busy"),

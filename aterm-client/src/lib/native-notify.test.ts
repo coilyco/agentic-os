@@ -53,7 +53,7 @@ describe("showNative", () => {
 describe("tappedSeat", () => {
   it("names the seat from the plugin's tap payload", () => {
     expect(tappedSeat({ actionId: "tap", notification: { extra: { session: "s1" } } })).toEqual({ session: "s1" });
-    // A page notice carries the page a tap opens (COI-4648).
+    // A page notice carries the page a tap opens.
     expect(tappedSeat({ notification: { extra: { session: "s1", page: "pg_abcdefghijklmnopqrst" } } })).toEqual({ session: "s1", page: "pg_abcdefghijklmnopqrst" });
     expect(tappedSeat({ notification: { extra: { session: "s1", page: "../x" } } })).toEqual({ session: "s1" });
   });

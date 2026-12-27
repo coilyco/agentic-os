@@ -57,7 +57,7 @@ func TestImportsApprovedOnlyForExactlyTheTwoBaseFiles(t *testing.T) {
 	}
 }
 
-// A pod keeps its projects root beside its home, not under it (COI-4749).
+// A pod keeps its projects root beside its home, not under it.
 func TestImportsApprovedUnderAProjectsRootOutsideHome(t *testing.T) {
 	data := t.TempDir()
 	home, projects := filepath.Join(data, "home"), filepath.Join(data, "projects")
@@ -137,7 +137,7 @@ func projectEntry(t *testing.T, config, project string) map[string]json.RawMessa
 }
 
 // Another claude rewriting the shared config at the wrong instant erased the seed with no
-// error, which left five seats at the imports dialog (COI-3305).
+// error, which left five seats at the imports dialog.
 func TestAnErasedSeedIsRepairedByTheReadBack(t *testing.T) {
 	config := filepath.Join(t.TempDir(), ".claude.json")
 	project := filepath.Join(t.TempDir(), "projects")

@@ -8,18 +8,22 @@ import (
 
 const redacted = "<REDACTED>"
 
-// tokenShapes are what a linked host is shown only as redacted. A pattern's first group,
-// when it has one, is the secret, and the rest is a label that stays readable.
-var tokenShapes = []*regexp.Regexp{
+// issuedShapes are tokens known by their own prefix, safe to blank in any text.
+var issuedShapes = []*regexp.Regexp{
 	regexp.MustCompile(`lin_(?:api|oauth)_[A-Za-z0-9_-]{4,}`),
-	regexp.MustCompile(`(?i)bearer\s*([A-Za-z0-9._~+/=-]{8,})`),
 	// A JWT, or one cut short by the edge of the screen.
 	regexp.MustCompile(`eyJ[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]*)*`),
 	regexp.MustCompile(`(?:gh[pousr]_|github_pat_|sk-ant-|tskey-|xox[abposr]-)[A-Za-z0-9_-]{8,}`),
 	regexp.MustCompile(`AKIA[0-9A-Z]{16}`),
+}
+
+// tokenShapes are what a linked host is shown only as redacted. A pattern's first group,
+// when it has one, is the secret, and the rest is a label that stays readable.
+var tokenShapes = append([]*regexp.Regexp{
+	regexp.MustCompile(`(?i)bearer\s*([A-Za-z0-9._~+/=-]{8,})`),
 	// A named assignment or flag, ATERM_SESSION_TOKEN=x and --api-key=x among them.
 	regexp.MustCompile(`(?i)(?:token|secret|passw(?:or)?d|api[_-]?key)["']?\s*[=:]\s*["']?([^\s"']{8,})`),
-}
+}, issuedShapes...)
 
 // isGutter is what a harness draws around a row, and not part of what the row says.
 func isGutter(r rune) bool {

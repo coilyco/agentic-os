@@ -1,4 +1,4 @@
-// Images attached to an unsent message outlive a closed app (COI-3582), beside the
+// Images attached to an unsent message outlive a closed app, beside the
 // draft's words in draft-store.ts. A File cannot sit in local storage: IndexedDB.
 import { KEEP_MS } from "./draft-store";
 

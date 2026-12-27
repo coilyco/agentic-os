@@ -1,4 +1,4 @@
-// An operator login the daemon is running (COI-4701): aws or gcloud, not a seat's own
+// An operator login the daemon is running: aws or gcloud, not a seat's own
 // sign-in, which is login.ts. Reference: references/operator-logins.md.
 
 export type OperatorLoginState = "starting" | "waiting" | "finishing" | "done" | "failed";

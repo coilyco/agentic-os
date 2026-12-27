@@ -47,10 +47,16 @@ func betterDirector(a, b directorCandidate) bool {
 // directorFor names the live director seat other than the asker. With none up it is "",
 // and nothing points at the card on the asker's own pane, as with an ask_choice.
 func (d *daemon) directorFor(asker *ptySession) string {
+	return d.liveSeatOf(directorRole, asker)
+}
+
+// liveSeatOf names the live seat of a role that pickDirector prefers, leaving out except.
+// It is "" when no such seat is up.
+func (d *daemon) liveSeatOf(role string, except *ptySession) string {
 	d.mu.Lock()
 	seats := make([]*ptySession, 0, len(d.sessions))
 	for _, s := range d.sessions {
-		if s.role == directorRole && s != asker {
+		if s.role == role && s != except {
 			seats = append(seats, s)
 		}
 	}
@@ -124,11 +130,7 @@ func relayText(ask choiceAsk, answer choiceAnswer) string {
 	if answer.State != "answered" {
 		return fmt.Sprintf("%s's question \"%s\" ended unanswered: %s", ask.From, question, strings.ReplaceAll(answer.State, "_", " "))
 	}
-	given := append([]string{}, answer.Labels...)
-	if answer.Text != "" {
-		given = append(given, "typed: "+answer.Text)
-	}
-	return fmt.Sprintf("Kai answered %s's question \"%s\": %s", ask.From, question, oneLine(strings.Join(given, ", "), 200))
+	return fmt.Sprintf("Kai answered %s's question \"%s\": %s", ask.From, question, oneLine(givenText(answer.Labels, answer.Text), 200))
 }
 
 // oneLine folds whitespace and cuts to limit runes, for a one-line notice.

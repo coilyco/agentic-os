@@ -4,8 +4,8 @@
   import type { MediaChannel } from "../lib/protocol";
   import Icon from "./Icon.svelte";
 
-  // What a seat shared, as one small chip with a look at the newest file (COI-3896), and a way
-  // to put it away. It has its own slim row above the composer, so it covers no text (COI-4789).
+  // What a seat shared, as one small chip with a look at the newest file, and a way
+  // to put it away. It has its own slim row above the composer, so it covers no text.
   let { seat, items, unseen, channel, onopen, ondismiss }: { seat: string; items: MediaItem[]; unseen: number; channel?: MediaChannel; onopen: () => void; ondismiss: (byKeyboard: boolean) => void } = $props();
 
   // A larger image waits for the viewer, as in the transcript.

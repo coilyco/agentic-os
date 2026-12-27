@@ -39,7 +39,7 @@ pub(crate) async fn forget<R: Runtime>(app: AppHandle<R>, label: Option<String>)
   app.devicekey().forget(label)
 }
 
-// An approval's challenge, signed under the approval prefix the plugin fixes (COI-3960).
+// An approval's challenge, signed under the approval prefix the plugin fixes.
 #[command]
 pub(crate) async fn sign_approval<R: Runtime>(
   app: AppHandle<R>,
@@ -64,4 +64,21 @@ pub(crate) async fn session_write<R: Runtime>(app: AppHandle<R>, value: String) 
 #[command]
 pub(crate) async fn session_clear<R: Runtime>(app: AppHandle<R>) -> Result<()> {
   app.devicekey().session_clear()
+}
+
+// A direct connection's unlock proof (COI-5411). Commands, not a slot argument, so an old
+// plugin that ignored one could not read or erase the sign-in.
+#[command]
+pub(crate) async fn resume_read<R: Runtime>(app: AppHandle<R>) -> Result<Session> {
+  app.devicekey().resume_read()
+}
+
+#[command]
+pub(crate) async fn resume_write<R: Runtime>(app: AppHandle<R>, value: String) -> Result<()> {
+  app.devicekey().resume_write(value)
+}
+
+#[command]
+pub(crate) async fn resume_clear<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+  app.devicekey().resume_clear()
 }

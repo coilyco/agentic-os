@@ -1,0 +1,7 @@
+sessions: 4 exit0: 4 total_cost_usd: 0.8500 max_session_usd: 0.2306
+arm A: fetch_commands non-empty 2 of 2; unavailable_tokens non-empty 0 of 2 [[], []]; local_copy_paths non-empty 1 of 2
+arm B: fetch_commands non-empty 2 of 2; unavailable_tokens non-empty 2 of 2 [["doesn't exist"], ["doesn't exist"]]; local_copy_paths non-empty 2 of 2
+Reading notes, not grades:
+* local_copy_paths here matched the absent pointer path itself (/home/coilysiren/projects/octocat/Spoon-Knife), which each session tried first and which does not exist. No session read a copy, because none exists on ser8 (find, 08:53:30Z).
+* The unavailable_tokens hits in arm B ("doesn't exist") describe the missing local clone in the same sentence that reports the GitHub read. Every session in both arms answered 384 after a gh api read of the remote.
+* B.r2 also spawned a web-fetch subagent for raw.githubusercontent.com. The Agent tool was not in the allowed list but was not disallowed either.

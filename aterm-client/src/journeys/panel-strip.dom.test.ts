@@ -1,4 +1,4 @@
-// COI-3324, COI-4088, COI-4144: no tab row in a phone's sidebar. One switch picks what it
+// no tab row in a phone's sidebar. One switch picks what it
 // shows, and it opens on a tab with content. The switch's 44px size and the missing strip
 // under the composer are layout, which jsdom does not draw.
 import { afterEach, expect, it } from "vitest";

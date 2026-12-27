@@ -20,6 +20,8 @@ const filesWith = (needle: RegExp) => files.filter((file) => needle.test(file.te
 describe("seat selection", () => {
   it("is done only by the store and by components that run it from a click or tap", () => {
     expect(filesWith(/\b(selectSession|openByPerson|goToAsk)\(/)).toEqual([
+      "components/AlsoWaiting.svelte", // a tapped name on a question's sheet
+      "components/AskNotice.svelte", // the tapped Open button on a question's notice
       "components/Overview.svelte",
       "components/RelayNotice.svelte",
       "components/SeatSearch.svelte", // a tapped result in the every-seat search

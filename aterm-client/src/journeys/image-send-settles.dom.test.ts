@@ -1,4 +1,4 @@
-// COI-3964: a picture the seat took settles its pending entry, with no "Not in the
+// a picture the seat took settles its pending entry, with no "Not in the
 // transcript yet" warning. The prompts are the shape a real claude transcript holds.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { attachImage, composer, pause, pressSend, screen, SEATS, startBed, typeInto, until, type Bed } from "./bed.ts";

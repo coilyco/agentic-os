@@ -2,7 +2,7 @@
   import Creature from "./Creature.svelte";
   import type { Party } from "../lib/direction";
 
-  // A message header: who it is from, an arrow, who it is to (COI-4168). "You" is the person
+  // A message header: who it is from, an arrow, who it is to. "You" is the person
   // looking, never a name, so every user reads their own messages the same way.
   let { from, to, colorOf, size = 24 }: { from: Party; to: Party; colorOf: (role: string) => string; size?: number } = $props();
 </script>

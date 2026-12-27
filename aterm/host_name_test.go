@@ -11,12 +11,12 @@ import (
 )
 
 func TestCheckHostNameMatchesTheContractShape(t *testing.T) {
-	for _, good := range []string{"kai-server", "Kai's Mac", "x", strings.Repeat("x", hostNameMax)} {
+	for _, good := range []string{"kai-server", "Kai's Mac", "x", strings.Repeat("x", hostNameMax), strings.Repeat("é", hostNameMax)} {
 		if err := checkHostName(good); err != nil {
 			t.Errorf("%q refused: %v", good, err)
 		}
 	}
-	for _, bad := range []string{"", " padded", "padded ", "two\nlines", "tab\there", strings.Repeat("x", hostNameMax+1)} {
+	for _, bad := range []string{"", " padded", "padded ", "two\nlines", "tab\there", strings.Repeat("x", hostNameMax+1), strings.Repeat("é", hostNameMax+1)} {
 		if checkHostName(bad) == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -74,7 +74,8 @@ func TestARenameOnTheHostReachesAccountsTheCertificateAndTheBroker(t *testing.T)
 // A brokered or browser client renames through accounts, not the daemon.
 func TestABrokeredClientCannotRenameThroughTheDaemon(t *testing.T) {
 	r := newBrokeredRig(t)
-	c, _ := r.openLocked(t, "c1")
+	c, welcome := r.openLocked(t, "c1")
+	r.unlock(t, c, welcome.Unlock.Nonce)
 	c.send(frame{Type: "host_name", ID: "n1", HostName: "stolen"})
 	if reply := c.next("error"); !strings.Contains(reply.Error, "host list") {
 		t.Fatalf("a brokered rename is refused with where to rename: %+v", reply)

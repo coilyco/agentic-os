@@ -1,5 +1,7 @@
 // The client's view of a host. `DaemonHost` maps aterm.daemon.v1 onto it,
 // and `MockHost` scripts it for `just dev`. Why: the architecture reference.
+import type { Source } from "./attach";
+import type { SeatFileChannel } from "./seat-files";
 import type { PreviewChannel } from "./link-preview";
 import type { UsageLimit } from "./usage-limit";
 import type { SeatSearchResult, TranscriptReply, TranscriptSearchReply } from "./transcript";
@@ -15,6 +17,7 @@ import type { Activity } from "./seat-activity";
 import type { InputKind, SharedBrowser } from "./screencast";
 import type { ListedTerminal } from "./terminals";
 import type { Pins } from "./pins";
+import type { Widget } from "./widgets";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 import type { LinkChannel } from "./link-refs";
@@ -39,16 +42,29 @@ export interface Host {
   answered?: boolean;
   /** The daemon's own id from its welcome, so two routes to it read as one (COI-4788). */
   daemonId?: string;
+  /** The machine its welcome says it runs on. Two daemons may share one (COI-5053). */
+  node?: HostNode;
   /** Listed by the broker for the signed-in account, and reached through it. */
   brokered?: { daemonId: string; substrate: string };
   /** Personal, ephemeral or durable, as the daemon, a peer or the broker last said. */
   machineKind?: MachineKind;
   /** The daemon's own listener, when it answered before Serve (COI-4031). Not stored. */
   dial?: string;
+  /** What it last listed while not attached, and whether that ask failed (COI-4933). */
+  seats?: Session[];
+  seatsFailed?: boolean;
+  /** The daemon refused the ask because it is locked, which a person's unlock ends. */
+  seatsLocked?: boolean;
   /** The daemon's weight for a seat started with no host, from its welcome. */
   placement?: number;
   /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */
   seatLimit?: number;
+}
+
+/** A machine's key, and whether this daemon runs in a container on it. */
+export interface HostNode {
+  key: string;
+  contained: boolean;
 }
 
 /** The attached host's link: live, lost and being redialed, or just back. */
@@ -64,7 +80,7 @@ export type SessionState = "idle" | "working" | "failed";
 export type ReloadState = "reloading" | "reloaded" | "refused";
 
 /** The daemon detector's reading. Unknown is a screen with no signature. */
-export type TuiState = "starting" | "idle" | "busy" | "choice" | "permission" | "mcp_menu" | "resume_picker" | "login" | "unknown";
+export type TuiState = "starting" | "idle" | "busy" | "choice" | "permission" | "mcp_menu" | "resume_picker" | "login" | "update_prompt" | "unknown";
 
 /** How full a seat's context is, from whichever source its harness has. */
 export interface ContextReading {
@@ -73,6 +89,20 @@ export interface ContextReading {
   window?: number;
   /** Where the daemon read it: `claude` or `codex` transcript, or `proxy`. */
   source: string;
+}
+
+/** A seat's harness settings. A field the daemon could not read is absent. */
+export interface HarnessSettings {
+  mode?: string;
+  model?: string;
+  effort?: string;
+}
+
+/** A wake the daemon holds for a seat. `note` is the first line of what it will read. */
+export interface SeatTimer {
+  id: string;
+  due: number;
+  note: string;
 }
 
 export interface Session {
@@ -95,6 +125,9 @@ export interface Session {
   limit?: UsageLimit;
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
+  harness?: HarnessSettings;
+  /** Pending timers, soonest first. */
+  timers?: SeatTimer[];
   /** When that reply ended, in ms. Absent from a daemon without `last-reply`. */
   lastReplyAt?: number;
   /** When it last wrote, in ms. Absent from a daemon that predates `quiet_seconds`. */
@@ -141,9 +174,13 @@ export interface Ask {
   session: string;
   header: string;
   question: string;
-  options: { label: string; description: string }[];
+  /** The seat sends recommended options first (COI-5008). */
+  options: { label: string; description: string; preview?: string; recommended?: boolean }[];
   allowOther: boolean;
   multi: boolean;
+  /** Which question of a multi-question call this is, from 1. */
+  position?: number;
+  total?: number;
   /** A worker's question relayed to a director, so `session` is the asker (COI-3241). */
   relay?: boolean;
   /** The session whose pane shows the card. Absent when no director was up. */
@@ -167,6 +204,8 @@ export interface SeatArtifact {
   standing: boolean;
   waiting: boolean;
   seatEnded: boolean;
+  /** The store rev, from `store_rev` then `page_store_changed`. Above 0: a write. */
+  storeRev?: number;
   /** When added or last replaced, and when its seat ended. Older daemons send neither. */
   updatedAt?: number;
   endedAt?: number;
@@ -177,6 +216,33 @@ export interface PageDecision {
   pageId: string;
   at: number;
   dismissed: boolean;
+}
+
+/** A short message a seat left for the person, kept until it is dismissed (COI-5213). */
+export interface Note {
+  id: string;
+  session: string;
+  role: string;
+  identity: string;
+  text: string;
+  at: number;
+}
+
+/** An unsent draft the daemon stashed out of a seat's box (COI-5489). */
+export interface StashedDraft {
+  id: string;
+  session: string;
+  /** Tells the seat from a later one under the same name. */
+  ref: string;
+  role: string;
+  identity: string;
+  /** The seat that stashed it, "auto", or "operator". */
+  by: string;
+  text: string;
+  typedAt: number;
+  stashedAt: number;
+  /** The person put the line about it away. */
+  seen: boolean;
 }
 
 /** One key of a hosted page's store. A null value is a deletion. */
@@ -196,6 +262,19 @@ export interface PageStoreRead {
 }
 
 /** A durable host's page stores, behind its `page-store` feature. */
+/** What a daemon counted of one page: opens by a person, and the time of the last. */
+export interface PageViewCount {
+  views: number;
+  lastViewed?: string;
+}
+
+export interface PageViewChannel {
+  /** Reports a page the person opened. The daemon counts it once a minute at most. */
+  opened(page: string): Promise<PageViewCount>;
+  /** Every page the daemon counts, to mark the unopened ones. */
+  counts(): Promise<Record<string, PageViewCount>>;
+}
+
 export interface PageStoreChannel {
   read(artifactId: string, sinceRev?: number): Promise<PageStoreRead>;
   /** A null value deletes. Rejects with PageStoreRefused. */
@@ -244,12 +323,18 @@ export type HostEvent =
   // The link died before the host's receipt for this send, so it may not hold it.
   | { type: "compose_lost"; session: string; sendId: string }
   | { type: "ask"; ask: Ask }
-  | { type: "asked"; id: string; outcome: AskOutcome }
+  | { type: "asked"; id: string; outcome: AskOutcome; picks?: number[]; text?: string }
   | { type: "artifact"; artifact: SeatArtifact }
   | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean; endedAt?: number }
   // The daemon's whole set of dismissals. `own` is the page this client just decided.
   | { type: "page_dismissals"; dismissals: PageDecision[]; own?: string }
   | { type: "page_dismissals_refused" }
+  // The daemon's whole set of notes, newest first.
+  | { type: "notes"; notes: Note[] }
+  | { type: "note_refused"; text: string }
+  // The daemon's whole stash, newest first.
+  | { type: "drafts"; drafts: StashedDraft[] }
+  | { type: "draft_refused"; text: string }
   | { type: "artifact_closed"; id: string }
   // A seat asked to bring one of its pages up (COI-3905). `session` is the page's owner.
   | { type: "artifact_focus"; session: string; id: string }
@@ -284,13 +369,14 @@ export type HostEvent =
   | { type: "view_closed"; id: string }
   | { type: "browser"; browser: SharedBrowser }
   // `webPush` is only ever true: a daemon without it sends the event as it always did.
-  | { type: "features"; terminals: boolean; pageDismissals?: true; webPush?: true; feedback?: true; daemonVersion?: string }
+  | { type: "features"; terminals: boolean; pageDismissals?: true; notes?: true; webPush?: true; feedback?: true; daemonVersion?: string }
   // Whether this daemon runs a passkey ceremony. Apart from `features`, which tests pin.
   | { type: "passkey"; available: boolean }
   // Whether the daemon lists `device-key`. The page also needs the app's plugin.
   | { type: "device_key"; available: boolean }
   // The attached host's kind. Null from a daemon without `host-kind`, which sets none.
   | { type: "machine_kind"; kind: MachineKind | null }
+  | { type: "node"; node: HostNode | undefined }
   // The PTY's effective size, which a client sets its terminal to exactly.
   | { type: "size"; sessionId: string; rows: number; cols: number }
   | { type: "terminals"; terminals: ListedTerminal[] }
@@ -300,6 +386,9 @@ export type HostEvent =
   | { type: "pins"; pins: Pins }
   | { type: "pin_refused"; text: string }
   | { type: "pins_merge_refused" }
+  /** Every widget this daemon holds (its `widgets` feature, COI-4938). */
+  | { type: "widgets"; widgets: Widget[] }
+  | { type: "widget_refused"; text: string }
   | { type: "terminal_opened"; label: string; id: string }
   | { type: "terminal_exit"; id: string; code: number }
   | { type: "terminal_refused"; label: string; text: string };
@@ -360,6 +449,17 @@ export interface ImageChannel {
   upload(sessionId: string, image: Blob): Promise<string>;
   /** A sent image by its upload path, a thumbnail unless `full`. Needs `image-thumb`. */
   read?(sessionId: string, path: string, full: boolean): Promise<Blob>;
+}
+
+/** Any file for a seat, in pieces (COI-4928). Needs `file-upload`. */
+export interface FileChannel {
+  /** The host's own limit in bytes, from its welcome. */
+  maxBytes: number;
+  /** Most bytes one seat holds, so no message carries more. Some hosts do not say. */
+  budgetBytes?: number;
+  /** Puts the file on the seat's host and resolves its path, telling `progress` the bytes
+   * held so far. Rejects in words. An aborted `signal` drops the partial file. */
+  upload(sessionId: string, source: Source, progress: (sent: number) => void, signal?: AbortSignal): Promise<string>;
 }
 
 /** The screen as the client saw it. Display text, never trusted. */
@@ -454,6 +554,15 @@ export interface LinkedSeat {
   state: string;
 }
 
+/** What a reply box hears back. A daemon that names the seat says which one has it. */
+export interface ReplyReceipt {
+  readonly delivered: boolean;
+  /** The seat that has it, `name@host` from a linked host. */
+  readonly seat?: string;
+  /** Held for the seat, which has not read it yet. */
+  readonly queued?: boolean;
+}
+
 /** A Discord channel the daemon lists. `name` has no `#`. */
 export interface DiscordChannel {
   id: string;
@@ -467,6 +576,8 @@ export interface HostConnection {
   discordChannels?(): Promise<DiscordChannel[]>;
   /** Seats on linked hosts, asked on demand. A daemon with no mesh answers none. */
   linkedSeats?(): Promise<LinkedSeat[]>;
+  /** Where a closed app reads this daemon's widgets, and "" through the broker. */
+  readonly widgetsUrl?: string;
   readonly canLaunch: boolean;
   readonly machineKind?: MachineKindChannel;
   readonly canReopen?: boolean;
@@ -476,6 +587,8 @@ export interface HostConnection {
   readonly brokered?: boolean;
   /** Asks accounts for a new unlock token. Only a brokered connection has it. */
   unlockAgain?(): void;
+  /** Ends the unlock now. The daemon answers only a remote device (COI-5407). */
+  lock?(): void;
   readonly passkey?: PasskeyChannel;
   readonly approvals?: ApprovalChannel;
   readonly operatorLogins?: OperatorLoginChannel;
@@ -489,17 +602,29 @@ export interface HostConnection {
   readonly browser?: BrowserChannel;
   readonly terminals?: TerminalChannel;
   readonly images?: ImageChannel;
+  /** Absent until the welcome lists `file-upload`. */
+  readonly files?: FileChannel;
   /** Only a daemon with `last-reply` has one. */
   readonly lastReplies?: LastReplyChannel;
   /** The seat's transcript, which the Focus, Default and Verbose views read. */
   readonly transcripts?: TranscriptChannel;
+  /** Only a welcome listing `seat-files` reads a seat's AGENTS.md and docs (COI-4979). */
+  readonly seatFiles?: SeatFileChannel;
   /** Files a seat has shared, which the viewer reads. */
   readonly media?: MediaChannel;
   readonly feedback?: FeedbackChannel;
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
+  /** Counts a person opening a page, behind `page-views` (COI-5679). */
+  readonly pageViews?: PageViewChannel;
+  /** The host reads each seat's mode, model and effort (COI-4108). */
+  readonly readsHarness?: boolean;
+  /** Present when the host keeps seat timers. Rejects in the host's words. */
+  readonly cancelTimer?: (timerId: string) => Promise<void>;
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
-  readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
+  readonly pageReply?: (artifactId: string, text: string) => Promise<ReplyReceipt>;
+  /** Types a published page reply into its publishing seat, behind `published-reply`. */
+  readonly publishedReply?: (page: string, text: string) => Promise<ReplyReceipt>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
   retry?(): void;
@@ -511,10 +636,21 @@ export interface HostConnection {
   setPin?(session: string, pinned: boolean): void;
   /** Moves this device's local pins to the daemon once. The daemon's own choices win. */
   mergePins?(pins: Pins): void;
+  /** The daemon lists `widgets`, so its set is the one on screen. */
+  readonly hasWidgets?: boolean;
+  /** Deletes a widget on the daemon, for every device. Answered by a `widgets` event. */
+  removeWidget?(id: string): void;
   /** Dismisses or restores a page for all this daemon's clients (`page-dismissals`). */
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */
   mergeDismissals?(decisions: PageDecision[]): void;
+  /** Puts one note away on the daemon, for every device (COI-5213). */
+  dismissNote?(noteId: string): void;
+  /** Types a stashed draft back into its seat's box, unsent (`draft-stash`). */
+  restoreDraft?(draftId: string): void;
+  discardDraft?(draftId: string): void;
+  /** Puts the line about a stash away, keeping the draft. */
+  seeDraft?(draftId: string): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss`, COI-4018. */
@@ -529,7 +665,9 @@ export interface HostConnection {
   /** Asks again for a seat's screen when its replay never drew. No new reference. */
   replay(sessionId: string): void;
   detach(sessionId: string): void;
-  input(sessionId: string, data: string): void;
+  /** `inputId` lets a host that lists `input_id` drop a resend it already typed. */
+  input(sessionId: string, data: string, inputId?: string): void;
+  readonly canInputId?: boolean;
   /** The host takes a composer send as one frame (`compose`). It answers `composed`. */
   readonly canCompose?: boolean;
   compose?(sessionId: string, body: string, paths: readonly string[], sendId: string): void;
