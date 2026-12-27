@@ -2722,10 +2722,12 @@ var nativeSerializedIdentities = map[string]bool{
 	"coilyco/eco-app":  true,
 	"coilyco/eco-mods": true,
 	"coilyco/eco-ops":  true,
+	"coilyco/tally":    true,
 	// Legacy owner dir, until the tower's checkouts move under coilyco/.
 	"coilyco-gaming/eco-app":  true,
 	"coilyco-gaming/eco-mods": true,
 	"coilyco-gaming/eco-ops":  true,
+	"coilyco-gaming/tally":    true,
 }
 
 // nativeClaudeSeatsGOOS decides whether a launch refills the shared Claude login.
