@@ -5,8 +5,7 @@
   "steps": [
     {
       "op": "tap-text",
-      "text": "Home",
-      "within": "nav"
+      "text": "Open emulator-seat's sidebar"
     },
     {
       "op": "sleep",
@@ -14,7 +13,24 @@
     },
     {
       "op": "shot",
-      "name": "overview"
+      "name": "drawer"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const b=[...document.querySelectorAll('button')].find(e=>/more seat|^\\s*\\d+\\s*more/i.test((e.getAttribute('aria-label')||'')+' '+e.textContent));if(b){b.click();return 'clicked '+(b.getAttribute('aria-label')||b.textContent.trim())}return 'none'})()",
+      "save": "more"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify([...document.querySelectorAll('button')].map(b=>(b.getAttribute('aria-label')||b.textContent).trim().slice(0,50)).filter(Boolean).slice(0,30))"
+    },
+    {
+      "op": "shot",
+      "name": "drawer-expanded"
     },
     {
       "op": "tap-text",
