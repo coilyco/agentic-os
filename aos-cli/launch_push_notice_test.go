@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -55,16 +56,16 @@ func planArgsFor(t *testing.T, opts launchOptions) []string {
 
 func TestLaunchPlanTellsTheContainerWhenNoPushCredentialIsHanded(t *testing.T) {
 	t.Parallel()
-	if !containsArg(planArgsFor(t, launchOptions{}), "--no-push-auth") {
-		t.Fatal("a plan with no push credential did not carry --no-push-auth")
+	if !containsArg(planArgsFor(t, launchOptions{}), noPushAuthEnv+"=1") {
+		t.Fatal("a plan with no push credential did not carry the no-push-auth env")
 	}
 	for name, opts := range map[string]launchOptions{
 		"forwarded token": {ForwardedEnvs: []string{"GITHUB_TOKEN"}},
 		"pinned token":    {PinnedEnvs: map[string]string{"GH_TOKEN": "x"}},
 		"mounted file":    {AuthMounts: []authMount{{HostPath: "/h/c", ContainerPath: "/home/agent/.git-credentials"}}},
 	} {
-		if containsArg(planArgsFor(t, opts), "--no-push-auth") {
-			t.Fatalf("%s: a plan carrying push auth still got --no-push-auth", name)
+		if containsArg(planArgsFor(t, opts), noPushAuthEnv+"=1") {
+			t.Fatalf("%s: a plan carrying push auth still carried the no-push-auth env", name)
 		}
 	}
 }
@@ -125,5 +126,31 @@ func TestLaunchNoticeKeepsTheComposedContextAndLandsInEveryLayoutsFile(t *testin
 		if !strings.HasPrefix(string(body), "composed\n") || !strings.Contains(string(body), pushAuthNotice) {
 			t.Fatalf("%s: instruction file = %q", layout, body)
 		}
+	}
+}
+
+// containerEntryFlags are the flags the pinned aos-v0.491.0 container entry
+// accepts. A flag outside it makes an image on that pin refuse to start.
+var containerEntryFlags = map[string]bool{
+	"--role": true, "--layout": true, "--delivery": true, "--composed": true, "--guarded": true,
+	"--no-substrate": true, "--workspace": true, "--uid": true, "--gid": true,
+	"--mcp-inventory": true, "--tailnet-forward": true,
+}
+
+func TestNoCredentialPlanSendsNoNewContainerEntryFlag(t *testing.T) {
+	t.Parallel()
+	args := planArgsFor(t, launchOptions{})
+	entry := slices.Index(args, "/usr/local/bin/aos")
+	end := slices.Index(args, "--")
+	if entry < 0 || end < entry {
+		t.Fatalf("plan has no container entry: %v", args)
+	}
+	for _, arg := range args[entry:end] {
+		if strings.HasPrefix(arg, "--") && !containerEntryFlags[arg] {
+			t.Fatalf("the container entry gets %q, which an older pinned image rejects", arg)
+		}
+	}
+	if !containsArg(args, noPushAuthEnv+"=1") {
+		t.Fatal("the no-credential plan lost the env that carries the notice")
 	}
 }
