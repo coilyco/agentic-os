@@ -229,8 +229,14 @@ func matchRemote(seats []meshSeat, target string) []meshSeat {
 	return nil
 }
 
-// isSelfHost is whether host names this node, so `name@thishost` stays local.
+// isSelfHost is whether host names this node, so `name@thishost` stays local. An
+// operator alias for this node counts (COI-6009).
 func (d *daemon) isSelfHost(host string) bool {
+	return d.isThisNode(d.resolveHost(host))
+}
+
+// isThisNode is whether host is this node's own name, with no alias read.
+func (d *daemon) isThisNode(host string) bool {
 	if d.mesh.self == nil {
 		return false
 	}
@@ -241,6 +247,7 @@ func (d *daemon) isSelfHost(host string) bool {
 
 // linkTo is the link to host, sweeping once for one this daemon can dial itself.
 func (d *daemon) linkTo(host string) *meshLink {
+	host = d.resolveHost(host)
 	if link := d.mesh.link(host); link != nil {
 		return link
 	}
@@ -278,9 +285,13 @@ func (d *daemon) hostAlias(host string) string {
 
 // noLink is the refusal for a host this daemon holds no link with.
 func (d *daemon) noLink(host string) error {
+	named := fmt.Sprintf("%q", clip(host))
+	if resolved := d.resolveHost(host); !strings.EqualFold(resolved, host) {
+		named += fmt.Sprintf(", an alias for %q,", clip(resolved))
+	}
 	return withExit(exitOffRoster, fmt.Errorf(
-		"no mesh link to %q. Linked hosts: %s. A host links once both daemons run the mesh and one of them can dial and trusts the other",
-		clip(host), d.mesh.hostNames()))
+		"no mesh link to %s. Linked hosts: %s. A host links once both daemons run the mesh and one of them can dial and trusts the other",
+		named, d.mesh.hostNames()))
 }
 
 // sendRemote hands a send to the daemon on host and answers the sender with what it
