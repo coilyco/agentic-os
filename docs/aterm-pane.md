@@ -35,3 +35,5 @@ Tracked as agentic-os#1434, which carries the interface question that kept it ou
 **Control bytes are refused, because that shell is Kai's, outside the seat's sandbox.** A newline, carriage return, Ctrl-C, escape, tab, or a format or line-separator character is refused in the command or the note (`checkStagedText`).
 
 **The note is a `staged` frame to subscribers, never typed.** A terminal holding an unsent line refuses a second stage. The answers are `staged`, `refused` with the reason (exit 2), and `no_client` with nothing opened (exit 8).
+
+**A seat reads the terminal back with `treehouse status terminal`** (or the terminal's name), and no other seat's. The reply is the shell's last screen rows with token-shaped values redacted, and `Drafted` is true while a staged line waits for Enter (COI-4098).
