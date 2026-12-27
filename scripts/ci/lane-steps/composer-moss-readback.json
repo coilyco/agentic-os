@@ -1,0 +1,51 @@
+{
+  "name": "type and paste an image over the moss composer (COI-4120 readback, Stop is blocked: the stub seat's screen is blank)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('form.composer > .moss')",
+      "message": "the moss is under the composer"
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "typed words with the moss showing"
+    },
+    {
+      "op": "assert",
+      "js": "document.querySelector('#composer-input').value === 'typed words with the moss showing'",
+      "message": "typing lands in the field"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const bytes=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0));const dt=new DataTransfer();dt.items.add(new File([bytes],'pasted.png',{type:'image/png'}));document.querySelector('#composer-input').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));return 'pasted'})()",
+      "expect": "pasted"
+    },
+    {
+      "op": "retry",
+      "times": 10,
+      "every": 0.5,
+      "steps": [
+        {
+          "op": "assert",
+          "js": "document.querySelectorAll('ul.chips li.chip').length === 1",
+          "message": "the pasted image is a chip"
+        }
+      ]
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('form.composer > .moss')",
+      "message": "the moss is still there with a chip"
+    },
+    {
+      "op": "shot",
+      "name": "typed-and-pasted"
+    }
+  ]
+}
