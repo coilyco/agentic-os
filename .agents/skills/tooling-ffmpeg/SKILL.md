@@ -99,3 +99,7 @@ options.
 * The agent collapses work that can be one filter graph into one filter graph.
   Three re-encodes chained by hand cost three generations of quality for one
   result.
+
+## More
+
+* [macOS screen recordings](references/macos-screen-recordings.md) - U+202F in file names, variable frame rate with `-t`, finding still windows, and no `drawtext`.

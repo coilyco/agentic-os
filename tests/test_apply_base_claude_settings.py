@@ -384,3 +384,18 @@ def test_the_goose_plugin_is_written_once_and_repointed(tmp_path: Path) -> None:
     hooks.write_text(written.replace("seat_rule_claim_guard", "moved"))
     assert MODULE.write_goose_plugin(tmp_path)
     assert hooks.read_text() == written
+
+
+def test_every_registered_hook_script_is_executable() -> None:
+    # A bare-path hook that is not 0755 fails open with "permission denied" (COI-5834).
+    settings: dict = {}
+    MODULE.merge_base_settings(settings, [])
+    commands = {
+        hook["command"]
+        for groups in settings["hooks"].values()
+        for group in groups
+        for hook in group["hooks"]
+    }
+    assert commands
+    for command in commands:
+        assert os.access(command.split()[0], os.X_OK), command

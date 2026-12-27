@@ -17,6 +17,7 @@ import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
 import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
+import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
@@ -379,6 +380,12 @@ export class MockHost implements HostConnection {
     this.drafts.see(draftId);
   }
 
+  private readonly noteBook = mockNotes(typeof location === "undefined" ? "" : location.search);
+
+  dismissNote(noteId: string): void {
+    this.emit({ type: "notes", notes: this.noteBook.dismiss(noteId) });
+  }
+
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
 
   /** One page with a picture, so a card has something to draw. */
@@ -416,7 +423,8 @@ export class MockHost implements HostConnection {
     for (const message of this.messages) listener({ type: "message", message });
     for (const ask of this.asks) listener({ type: "ask", ask });
     if (this.terminalMode === "locked") listener({ type: "typing", typing: { allowed: false, reason: "peer_unread" } });
-    listener({ type: "features", terminals: this.terminals !== undefined, feedback: true });
+    listener({ type: "features", terminals: this.terminals !== undefined, feedback: true, ...(this.noteBook.on ? { notes: true as const } : {}) });
+    if (this.noteBook.on) listener({ type: "notes", notes: this.noteBook.list() });
     listener({ type: "machine_kind", kind: this.kind });
     const stash = this.drafts.current();
     if (stash) listener(stash);

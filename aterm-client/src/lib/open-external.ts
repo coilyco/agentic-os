@@ -19,6 +19,12 @@ export function inApp(io: Pick<OpenIo, "invoke"> = defaults()): boolean {
   return io.invoke !== null;
 }
 
+/** What an unlock tells the daemon it came from, for its log. */
+export function unlockClientKind(io: Pick<OpenIo, "invoke"> = defaults(), agent: string = globalThis.navigator?.userAgent ?? ""): "android-app" | "app" | "web" {
+  if (inAndroidApp(io, agent)) return "android-app";
+  return inApp(io) ? "app" : "web";
+}
+
 /** The Android app on a phone, where no host's own browser opens (COI-3559). */
 export function inAndroidApp(io: Pick<OpenIo, "invoke"> = defaults(), agent: string = globalThis.navigator?.userAgent ?? ""): boolean {
   return inApp(io) && /Android/i.test(agent);

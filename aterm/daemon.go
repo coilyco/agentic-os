@@ -21,6 +21,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 const (
@@ -55,6 +57,8 @@ type daemon struct {
 	// seatUser is who seats run as, nil to run them as the daemon. See seat_user.go.
 	seatUser  *seatUser
 	seatRoles []string
+	// hostAliases maps a typed `@host` to a daemon host, set once at start (COI-6009).
+	hostAliases map[string]string
 	// keeper opens a seat for each kept role that has none, nil when the host keeps none.
 	keeper *seatKeeper
 	// seatEnv is set once at start. See daemon_seatenv.go.
@@ -126,6 +130,7 @@ type daemon struct {
 	seen    map[string]map[string]string
 	retired map[string]time.Time
 	asks    map[string]*pendingAsk
+	secrets secretBook
 	// asksPath is where pending questions are kept, empty for in memory only.
 	asksMu    sync.Mutex
 	asksPath  string
@@ -178,7 +183,9 @@ type daemon struct {
 	shimDir string
 	// openers are the clients subscribed to open_url, guarded by mu.
 	openers map[*conn]bool
-	tailnet tailnetState
+	// menuWatchers are the clients subscribed to menus, guarded by mu.
+	menuWatchers map[*conn]*client
+	tailnet      tailnetState
 	// awake holds the OS sleep assertion while a seat runs, nil in tests. keepawake.go
 	awake *keepAwake
 	// loopbackAddr is where the loopback listener bound, empty while it is not
@@ -298,16 +305,17 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	return d
 }
 
+// daemonRoleTable is the role list the daemon's roster reads. Nil reads the embedded
+// roles.json, and a test sets it because the daemon builds its own deps.
+var daemonRoleTable func() (roles.Document, error)
+
 // launchableRoster is `treehouse --list --json` for a client that cannot shell
 // out. It is read per request, since the read is fast and roles turn over.
 func launchableRoster(ctx context.Context) (listedRoster, error) {
 	deps := systemDeps()
 	deps.notice = nil
-	agentCompose, err := requireBinary(deps.lookPath, envOr("AGENT_COMPOSE_BIN", defaultOverlayBin))
-	if err != nil {
-		return listedRoster{}, err
-	}
-	document, err := loadRoster(ctx, deps, agentCompose)
+	deps.roles = daemonRoleTable
+	document, err := loadRoster(deps)
 	if err != nil {
 		return listedRoster{}, err
 	}
@@ -368,6 +376,8 @@ type daemonOptions struct {
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
 	SeatRoles []string
+	// HostAliases maps a typed `@host` to a daemon host name, none when unset.
+	HostAliases map[string]string
 	// KeepSeats names the roles this host keeps one live seat of, empty for none (COI-5052).
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
@@ -605,6 +615,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
+	d.hostAliases = options.HostAliases
 	d.idleLimit = options.IdleLock
 	d.draftAfter = options.DraftStashAfter
 	d.seatEnv = options.SeatEnv
@@ -868,7 +879,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, secretFormFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -944,6 +955,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		delete(d.idleClients, cl)
 		delete(d.openers, c)
 		delete(d.mediaWatchers, c)
+		delete(d.menuWatchers, c)
 		d.mu.Unlock()
 		d.unwatchViews(c)
 		d.pushSessions()
@@ -1306,6 +1318,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "host_keep", ID: message.ID, Kept: d.keeper.report()})
 	case "host_name":
 		return d.hostNameFrame(cl, message)
+	case "host_resolve":
+		return d.hostRouteFrame(cl, message)
 	case "pin", "pins_merge":
 		return d.pinFrame(cl, message)
 	case "page_dismiss", "page_dismissals_merge":
@@ -1327,6 +1341,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 		}
 		if message.Channel == "media" {
 			return d.watchMedia(cl, message)
+		}
+		if message.Channel == "menus" {
+			return d.watchMenus(cl, message)
 		}
 		if message.Channel != "sessions" {
 			return fmt.Errorf("no channel named %q", message.Channel)
@@ -1365,6 +1382,11 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		for _, ask := range d.secrets.list() {
+			if err := cl.c.write(frame{Type: "secret_ask", SecretAsk: &ask}); err != nil {
+				return err
+			}
+		}
 		if waiting := d.users.PendingApprovals(); cl.web && len(waiting) > 0 {
 			return cl.c.write(frame{Type: "approvals", Approvals: waiting})
 		}
@@ -1391,10 +1413,20 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.viewCall(cl, message)
 	case "view_close":
 		return d.closeView(cl, message)
+	case "secret_ask":
+		return d.secretAskFrame(cl, message)
+	case "secret_answer", "secret_cancel":
+		return d.secretAnswer(cl, message)
 	case "ask":
 		return d.ask(cl, message)
 	case "answer":
 		return d.answer(cl, message)
+	case "menu_answer":
+		return d.menuAnswer(cl, message)
+	case "menu_preview":
+		return d.menuPreview(cl, message)
+	case "menu_cancel":
+		return d.menuCancel(cl, message)
 	case "grant_request":
 		return d.grantRequest(cl, message)
 	case "grant_check":

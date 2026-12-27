@@ -6,3 +6,4 @@
 # two-terminal adapter scoped to exactly two, which that issue priced.
 darwin/arm64
 linux/amd64
+linux/arm64
