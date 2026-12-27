@@ -2,14 +2,14 @@
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import PageMenu from "./PageMenu.svelte";
   import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
   import HostedPageShare from "./HostedPageShare.svelte";
   import PageReply from "./PageReply.svelte";
   import QuoteButton from "./QuoteButton.svelte";
-  import { app, closeHostedPage, publishedPageAddress } from "../lib/app.svelte";
+  import { app, attachForReply, closeHostedPage, publishedPageAddress, replyMachineNear } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { focusComposer } from "../lib/page-ref.svelte";
@@ -33,6 +33,14 @@
     return app.connection?.publishedReply;
   });
   const offline = $derived(app.link.state !== "live");
+  // No machine to type through, and the person has none to pick: this one is taken for them.
+  $effect(() => {
+    if (open === null || open.removed) return;
+    void app.connection;
+    void app.selectedHostId;
+    for (const host of app.hosts) void host.status.kind;
+    untrack(() => attachForReply());
+  });
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
   let frame = $state<HTMLIFrameElement>();
@@ -117,7 +125,7 @@
       {/key}
       <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
       {#if !reply}
-        <p class="note" role="status">{app.connection ? "This machine cannot pass a reply to the seat that published this page. Update it, or answer in that seat's chat. Your draft stays here." : "No machine is connected, so a reply cannot be sent. Your draft stays here until one is."}</p>
+        <p class="note" role="status">{app.connection ? "This machine cannot pass a reply to the seat that published this page. Update it, or answer in that seat's chat. Your draft stays here." : replyMachineNear() ? "Connecting to a machine so the reply can go. Your draft stays here." : "No machine is answering, so a reply cannot be sent. Your draft stays here until one does."}</p>
       {:else if offline}
         <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
       {:else if locked}

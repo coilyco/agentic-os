@@ -777,6 +777,24 @@ export function selectHost(host: Host): void {
   attach(host, connection);
 }
 
+/** A reply to a published page goes through any machine of the account, and the pages
+ * host names none. So a reader with none attached takes one, a durable one first. */
+export function attachForReply(): void {
+  if (app.connection || app.selectedHostId) return;
+  const coming = restoring && app.hosts.find((host) => host.id === restoring!.host);
+  if (coming && coming.status.kind !== "unreachable") return;
+  const online = app.hosts.filter((host) => host.kind === "daemon" && host.status.kind === "online");
+  const pick = online.find((host) => host.machineKind === "durable") ?? online[0];
+  if (pick) selectHost(pick);
+}
+
+/** Whether a machine is on its way, which the reply box's note says. */
+export function replyMachineNear(): boolean {
+  const picked = app.hosts.find((host) => host.id === app.selectedHostId);
+  if (app.selectedHostId) return picked !== undefined && picked.status.kind !== "unreachable";
+  return app.hosts.some((host) => host.kind === "daemon" && (host.status.kind === "online" || host.status.kind === "checking"));
+}
+
 /** The host being left keeps the count it last showed live (COI-4112). */
 function keepCount(): void {
   const left = app.hosts.find((each) => each.id === app.attachedHostId);
