@@ -1,0 +1,1 @@
+[{"name": "x", "role": "eng-platform", "seat": "claude", "started": "2026-12-21T00:00:00Z", "path": "coi-5995/fixture/s.jsonl"}, {"name": "y", "role": "eng-platform", "seat": "goose", "started": "2026-12-21T00:00:00Z", "reason": "no_transcript"}]
