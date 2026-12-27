@@ -108,7 +108,7 @@ def _add_browse(server: MCPServer, renderer: Renderer) -> None:
         wait_for is a selector to wait on before reading. Nothing carries over
         between calls, so a login and the page behind it go in one call.
         format "elements" returns the visible controls as a numbered table plus
-        the page text, in under 6000 characters. A step names control 12 as
+        the page text, in a window of 5500 characters. A step names control 12 as
         selector "@12", so a flow needs no guessed selectors.
         """
         try:
