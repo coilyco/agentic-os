@@ -1160,6 +1160,9 @@ func TestNativeSweepPreservesLiveWorktreeAcrossPathAlias(t *testing.T) {
 	if _, err := prepareNativeLaunch(runtime, "claude"); err != nil {
 		t.Fatal(err)
 	}
+	if err := runNativeFleetPass(runtime); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := os.Stat(active.Worktree); err != nil {
 		t.Fatalf("live worktree was removed through its path alias: %v", err)
