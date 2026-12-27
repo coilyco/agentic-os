@@ -55,6 +55,8 @@ type frame struct {
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
 	// discord_channels answers. It points, so an empty list is still sent.
 	Channels *[]discordChannel `json:"channels,omitempty"`
+	// seat_hints answers with the slash commands the composer completes.
+	Hints *seatHints `json:"hints,omitempty"`
 	// link_preview answers. The request names one address in url.
 	Preview *linkPreview `json:"preview,omitempty"`
 
