@@ -1,4 +1,4 @@
-# Release the portable AOS bundle only when one of its shipped inputs changes.
+# Release the AOS binaries only when one of their shipped inputs changes.
 # Runs on the release branch promote.yml advances. See docs/release.md.
 
 name: aos-cli-release
@@ -24,7 +24,6 @@ on:
       - "scripts/seat-guards/**"
       - "scripts/ci/seat-guards-package.sh"
       - "scripts/ci/install-umbra.sh"
-      - "scripts/stage-shim-src.sh"
   workflow_dispatch:
     inputs:
       tag:

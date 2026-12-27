@@ -188,7 +188,7 @@ interface MessageView {
   text_cut?: boolean;
 }
 
-// ask_choice as the daemon sends it (coilyco/agentic-os#1724).
+// ask_choice as the daemon sends it.
 interface AskView {
   id: string;
   session: string;

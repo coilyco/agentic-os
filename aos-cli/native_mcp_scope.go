@@ -274,7 +274,7 @@ func agentComposeRoleSlugs(ctx context.Context) ([]string, error) {
 }
 
 // nativeSpecMCPScope narrows the inventory at <home>/.mcporter/mcporter.json to
-// the role, and refuses without one, as agent-compose's launch does (#8260).
+// the role, and refuses without one, as agent-compose's launch does.
 func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, inventoryHome, stateDir string, args []string) (mcpScopeLaunch, error) {
 	switch spec.Harness {
 	case "claude":

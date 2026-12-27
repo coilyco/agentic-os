@@ -111,10 +111,8 @@ that smoke proves composition and harness startup only.
 path and asks Codex a public-safe question. A successful response proves the
 separate authenticated inference boundary.
 
-## Linear MCP key
+## Linear MCP
 
-A native launch reads SSM `/coilysiren/linear/key` and exports `LINEAR_API_KEY` and `LINEAR_MCP_AUTHORIZATION` (`Bearer
-<key>`, since Codex sends the header verbatim) for `linear`. An ambient value skips the key fetch. A role with
-SSM `/coilysiren/linear/apps/<role>/client-id` and `client-secret` swaps the authorization for its app's
-`client_credentials` token (`read,write`, 30 days), ambient value or not, so its comments show the app, not Kai, and its
-requests leave Kai's hourly budget (COI-5579). Both are read by exact name. No app is silent. A failed read or mint warns by role and keeps the shared key. A failed SSM read prints the parameter and `aws sso login` as the fix. In spec mode (`AOS_LAUNCH_SPEC=1`) the credentials are exported before the per-role MCP config is written, and a header whose `${VAR}` is unset or blank is left out of that config, since an empty `Authorization` turns off Claude's OAuth fallback and every seat then reads "token invalid". `aos converge` applies the same rule to the host `~/.claude.json` after it exports the credentials, so a plain `claude` session falls back to OAuth and the converge warning names `aws sso login`. Nothing touches disk. Source: `aos-cli/native_linear_credentials.go` (COI-967). `aos-cli/native_mcp_credentials.go` exports further Bearer variables the same way, one SSM SecureString per entry and only for the roles it lists (COI-2720).
+A launch exports no Linear credential. The `linear` entry is the fleet gateway, which holds the key and reads SSM `/coilysiren/linear/key` on every call, so a rotation is one SSM write and no seat holds a copy (COI-5826, COI-5833). A seat host gets the entry when the ansible `aos-native` role copies the inventory, so a seat launched before that keeps an old entry until it relaunches (COI-5842).
+
+In spec mode (`AOS_LAUNCH_SPEC=1`) a header whose `${VAR}` is unset or blank is left out of the per-role MCP config, since an empty `Authorization` turns off Claude's OAuth fallback and the seat then reads "token invalid". `aos converge` applies the same rule to the host `~/.claude.json`. Nothing touches disk. Source: `aos-cli/native_mcp.go`.

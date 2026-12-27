@@ -674,7 +674,7 @@ func TestTokenIsReadWhenTheLineArrivesInTwoChunks(t *testing.T) {
 }
 
 // opencode turns paste on two seconds before its prompt and drops a paste typed in
-// between, one line or several (teable:coilyco/agentic-os#8453).
+// between, one line or several.
 func TestReadyWaitsForTheOpencodePromptNotBracketedPaste(t *testing.T) {
 	now := time.Now()
 	seat := &ptySession{seat: "opencode", started: now.Add(-3 * time.Second), lastOutput: now}

@@ -132,3 +132,52 @@ def test_check_drift_rejects_non_prefixed_dir():
     text = render_skill("website", "A site. Triggers - website")
     problems = check_drift("website", text)
     assert problems and "prefix" in problems[0]
+
+
+def test_detect_banner_reads_both_asset_shapes(tmp_path):
+    from agentic_os.generators.generate_repo_pointer_skill import Banner, detect_banner
+
+    assert detect_banner(tmp_path) is None
+    (tmp_path / "assets").mkdir()
+    assert detect_banner(tmp_path) is None
+    (tmp_path / "assets" / "logo.png").write_bytes(b"")
+    assert detect_banner(tmp_path) is None
+
+    folder = tmp_path / "assets" / "banner"
+    folder.mkdir()
+    (folder / "x-banner.jpg").write_bytes(b"")
+    assert detect_banner(tmp_path) == Banner(doc=None)
+
+    (folder / "x-banner.jpg").unlink()
+    (tmp_path / "assets" / "banner-2x.jpg").write_bytes(b"")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "x-banner.md").write_text("")
+    assert detect_banner(tmp_path) == Banner(doc="docs/x-banner.md")
+
+
+def test_banner_note_states_no_ceiling_and_round_trips():
+    from agentic_os.generators.generate_repo_pointer_skill import Banner, parse_banner
+
+    for banner in (Banner(), Banner(doc="docs/x-banner.md")):
+        text = render_skill("x", "A tool. Triggers - x", DEFAULT_ORG, banner)
+        note = text.split("## Banner", 1)[1]
+        assert "reminting the art" in note
+        assert not re.search(r"\d", note.replace("`docs/x-banner.md`", "").replace("../../../docs/x-banner.md", ""))
+        assert parse_banner(text) == banner
+    assert parse_banner(render_skill("x", "A tool. Triggers - x")) is None
+
+
+def test_check_drift_banner_expectation():
+    from agentic_os.generators.generate_repo_pointer_skill import Banner
+
+    banner = Banner(doc="docs/x-banner.md")
+    with_note = render_skill("x", "A. Triggers - x", DEFAULT_ORG, banner)
+    plain = render_skill("x", "A. Triggers - x")
+    # A copy of another repo's pointer is taken as committed, either way.
+    assert check_drift("repo-x", with_note) == []
+    assert check_drift("repo-x", plain) == []
+    # The repo that owns the art must carry the note, and the doc it names.
+    assert check_drift("repo-x", with_note, DEFAULT_ORG, banner) == []
+    assert any("banner note" in p for p in check_drift("repo-x", plain, DEFAULT_ORG, banner))
+    assert any("banner note" in p for p in check_drift("repo-x", with_note, DEFAULT_ORG, None))
+    assert any("banner note" in p for p in check_drift("repo-x", with_note, DEFAULT_ORG, Banner()))

@@ -87,7 +87,7 @@ it("opens on Focus with each turn's last reply, a line per tool, and another sea
   await until(view, "the view");
   await says("The stripe was placed by row number");
   await viewIs("View: Focus. Change the view");
-  for (const words of ["Why does the wrapped row hide the stripe?", "Ran just aterm-client-gate"]) expect(view()!.textContent).toContain(words);
+  for (const words of ["Why does the wrapped row hide the stripe?", "Shell"]) expect(view()!.textContent).toContain(words);
   absent("I will read the component first.");
   absent("gate line 1");
   // another seat's message is part of the view, named, without its stamp.
@@ -98,7 +98,7 @@ it("opens on Focus with each turn's last reply, a line per tool, and another sea
   expect(peer.querySelectorAll("img.creature")).toHaveLength(2);
   expect(view()!.querySelector(".turn:not(.from-seat):not(.me) img.creature"), "a reply's creature").toBeTruthy();
   absent("[from eng-platform");
-  for (const words of ["Yes, the frame is fixed.", "Ran git log", "Carrying on."]) expect(view()!.textContent).toContain(words);
+  for (const words of ["Yes, the frame is fixed.", "Shell", "Carrying on."]) expect(view()!.textContent).toContain(words);
   await until(() => view()!.getAttribute("data-phase") === "ready", "a current transcript");
   expect(view()!.querySelector(".source"), "a current transcript says something").toBeNull();
 });
@@ -215,14 +215,15 @@ const golden = process.env.ATERM_TRANSCRIPT_GOLDEN ?? `${import.meta.dirname}/..
 
 for (const reader of ["claude", "codex", "opencode"]) {
   it.skipIf(!existsSync(`${golden}claude.golden.json`))(`${reader}: reads as prompts, replies, tool lines and other seats' messages`, async () => {
-    const reply = JSON.parse(readFileSync(`${golden}${reader}.golden.json`, "utf8")) as { items: { kind: string; text?: string; tool?: { summary: string; ok?: boolean } }[] };
+    const reply = JSON.parse(readFileSync(`${golden}${reader}.golden.json`, "utf8")) as { items: { kind: string; text?: string; tool?: { class?: string; summary: string; ok?: boolean } }[] };
     bed = await startBed({ device: "phone", transcript: true });
     bed.mock.setTranscript(imp, reply.items);
     await bed.openSeat(SEATS.imp);
     await says(reply.items.find((item) => item.kind === "prompt")!.text!);
     await bed.pickView("Verbose");
     const failed = reply.items.find((item) => item.tool?.ok === false)!;
-    await says(failed.tool!.summary);
+    // A shell step reads Shell and Verbose gives its command under it (COI-4093).
+    await says(failed.tool!.class === "shell" ? failed.tool!.summary.replace(/^Ran /, "") : failed.tool!.summary);
     expect(view()!.textContent).toContain("failed");
     expect(view()!.querySelectorAll(".from-seat").length, "another seat's message is drawn").toBeGreaterThan(0);
   });

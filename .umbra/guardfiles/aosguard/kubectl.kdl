@@ -124,7 +124,7 @@ wrap aosguard ops kubectl {
         deny-when cluster matches "*"
         describe "roll a workload back to a prior revision"
     }
-    // incident surface - one annotation key on one kind, Kai's grant (#8288).
+    // incident surface - one annotation key on one kind, Kai's grant.
     // argv pins --overwrite, so no boolean flag sits beside the argN guards.
     can run annotate {
         argv "annotate" "--overwrite"

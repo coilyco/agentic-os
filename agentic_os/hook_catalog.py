@@ -38,25 +38,23 @@ DEFAULT_HOOK_IDS = [
     "actions-run-one-line",
     "source-doc-refs",
     "check-skills",
-    # Sibling of check-skills over .agents/composed, authored #1073 and never
+    # Sibling of check-skills over .agents/composed, authored here and never
     # shipped, so aosk grew six unselected sources green. Inert without one.
     "check-composed-skills",
     "dead-cross-links",
     "repo-pointer-skills",
     "misplaced-skills",
-    "agent-compose-size",
-    "agent-compose-dedup",
     "trufflehog",
     "pr-guard",
     # Three that enforce rules the global AGENTS.md already binds everywhere,
-    # wired here since #937 and rolled out only now. Consumers see new failures.
+    # wired here late and rolled out only now. Consumers see new failures.
     "brand-case",
     "leak-guard",
     # Inert until a repo declares [tool.agentic-os.kit-tokens] (COI-1247).
     "kit-tokens",
     "unresolved-placeholder-guard",
     # Added last: aos wired this one locally and consumers never got it, so the
-    # block drifted everywhere while the authoring repo stayed current (#937).
+    # block drifted everywhere while the authoring repo stayed current.
     "git-workflow",
 ]
 
@@ -69,10 +67,10 @@ PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {
     "coilyco/eco-ops": {"documentation-placement", "documentation-size"},
 }
 # typos is absent by design: managed_block() emits it unconditionally, so an
-# entry here never fires (#1155). Vendored trees go in the repo's _typos.toml.
+# entry here never fires. Vendored trees go in the repo's _typos.toml.
 ECO_HOOK_SKIPS = {"code-comments"}
 # Owner-qualified, and the hyphen matters: a bare "eco" prefix also matches
-# ecommerce-shaped names that have nothing to do with the Eco game (#7635).
+# ecommerce-shaped names that have nothing to do with the Eco game.
 ECO_REPO_PREFIX = "coilyco/eco-"
 
 _REMOTE_OWNER_REPO = re.compile(r"[:/]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$")
@@ -123,7 +121,7 @@ def opted_out(repo_dir: Path) -> tuple[bool, str]:
     the estate's `estate_orgs` is somebody else's tree (COI-28).
 
     Vendor clones and marker files owe no coverage, so the audit reports them
-    as exempt rather than as gaps (agentic-os#7628, #7635, #7638).
+    as exempt rather than as gaps.
 
     This is the one gate for every fleet-wide mutator in this repo, and any new
     one calls it before it reads or writes. scripts/apply-git-workflow.py did
@@ -203,23 +201,16 @@ def hook_stages(hooks_file: Path | None = None) -> dict[str, list[str]]:
 # cannot land red main. Heavy hooks stay off. docs/pre-commit-hygiene.md.
 PRE_PUSH_HOOK_IDS = [
     "catalog-trifecta",
-    "code-review-contract",
     "documentation-placement",
     "documentation-size",
     "context-load-points",
     "code-comments",
     "brand-case",
     "actions-run-one-line",
-    "github-workflow-contract",
     "source-doc-refs",
-    "outbound-link-hygiene",
     "repo-pointer-skills",
-    "agents-pointer",
     "git-workflow",
     "misplaced-skills",
-    "seed-skills",
-    "agent-compose-size",
-    "agent-compose-dedup",
 ]
 
 

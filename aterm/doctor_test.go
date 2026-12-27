@@ -80,7 +80,6 @@ func TestDoctorNamesAnUnleasedLaunchWithoutFailing(t *testing.T) {
 }
 
 // The state that costs a login every launch is invisible until doctor names it.
-// teable:coilyco-flight-deck/agentic-os#7234
 func TestDoctorWarnsOnAnUnstampedClaudeCredential(t *testing.T) {
 	var spawns []recordedSpawn
 	deps := stubDeps(t, &spawns, true)
