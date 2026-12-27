@@ -90,6 +90,11 @@ class Lane(J.Journey):
         seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "menu", self.args.socket, "emulator-menu", str(source), str(self.out / "menu-input.bin")]
         subprocess.run(seat, check=True, timeout=30)
 
+    def op_seat_widget(self, spec: dict) -> str:
+        """Save the stub seat's push widget on first use, and set its data to `count`."""
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "widget", self.args.socket, "emulator-seat", self.args.seat_log, str(spec["count"])]
+        return subprocess.run(seat, check=True, timeout=30, capture_output=True, text=True).stdout.strip()
+
     def op_seat_typed(self, spec: dict) -> str:
         """Wait for a regex to match what the stub seat has been typed, and keep the match."""
         log = Path(self.args.seat_log)

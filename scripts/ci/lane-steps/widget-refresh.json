@@ -1,0 +1,161 @@
+{
+  "name": "a widget on the home screen is read again with Treehouse closed, and its time moves (COI-4940)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "seat-widget",
+      "count": 1
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const b=document.querySelector('button[aria-label=\"Home\"]');if(b)b.click();return b?'home':'none'})()",
+      "save": "home"
+    },
+    {
+      "op": "wait",
+      "pattern": "CI pull requests",
+      "timeout": 40
+    },
+    {
+      "op": "shot",
+      "name": "tile-in-app"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "wm",
+        "density",
+        "540"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "assert",
+      "js": "innerWidth <= 321",
+      "message": "the page is 320 CSS px wide"
+    },
+    {
+      "op": "shot",
+      "name": "tile-in-app-320"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "wm",
+        "density",
+        "reset"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "tap-text",
+      "text": "Add to home screen"
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "ui-dump",
+      "name": "pin-dialog"
+    },
+    {
+      "op": "shot",
+      "name": "pin-dialog"
+    },
+    {
+      "op": "tap-ui",
+      "pattern": "^add( automatically)?$|add to home screen",
+      "timeout": 20
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "3"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "ui-dump",
+      "name": "home-before"
+    },
+    {
+      "op": "shot",
+      "name": "home-widget-before"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "am",
+        "kill",
+        "dev.coilyco.treehouse"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "pidof",
+        "dev.coilyco.treehouse"
+      ],
+      "check": false
+    },
+    {
+      "op": "sleep",
+      "seconds": 75
+    },
+    {
+      "op": "seat-widget",
+      "count": 2
+    },
+    {
+      "op": "tap-ui",
+      "pattern": "^refresh$",
+      "timeout": 20
+    },
+    {
+      "op": "sleep",
+      "seconds": 25
+    },
+    {
+      "op": "ui-dump",
+      "name": "home-after"
+    },
+    {
+      "op": "shot",
+      "name": "home-widget-after"
+    },
+    {
+      "op": "logcat",
+      "name": "homewidgets",
+      "pattern": "homewidgets"
+    }
+  ]
+}
