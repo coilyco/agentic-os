@@ -13,9 +13,24 @@
       "seconds": 1
     },
     {
-      "op": "eval",
-      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Menu.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Menu'));if(t)t.click();return t?'tapped':'no tab'})()",
-      "save": "switch"
+      "op": "retry",
+      "times": 5,
+      "every": 1,
+      "steps": [
+        {
+          "op": "eval",
+          "js": "(()=>{const b=[...document.querySelectorAll('button')].find(e=>/\\d+\\s+more/.test(e.textContent));if(b)b.click();return b?'folded':'no fold'})()"
+        },
+        {
+          "op": "sleep",
+          "seconds": 1
+        },
+        {
+          "op": "eval",
+          "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Menu.'))return 'tapped';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Menu'));if(t)t.click();return t?'tapped':'no tab: '+[...document.querySelectorAll('[role=tab]')].map(e=>e.textContent.trim().slice(0,24)).join(' | ')})()",
+          "expect": "^tapped$"
+        }
+      ]
     },
     {
       "op": "wait",

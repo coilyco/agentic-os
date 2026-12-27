@@ -74,7 +74,11 @@ func publishedPasskeys(raw []byte) ([]byte, error) {
 }
 
 // putSSM writes the value through a mode 600 file, so it stays out of argv.
-func putSSM(name string, value []byte) error {
+func putSSM(name string, value []byte) error { return putSSMValue(name, value, true) }
+
+// putSSMValue writes the value through a mode 600 file, so it stays out of argv. Without
+// overwrite an existing parameter is refused.
+func putSSMValue(name string, value []byte, overwrite bool) error {
 	aws, err := awsCLI()
 	if err != nil {
 		return err
@@ -88,8 +92,11 @@ func putSSM(name string, value []byte) error {
 	if err := os.WriteFile(file, value, 0o600); err != nil {
 		return err
 	}
-	out, err := exec.Command(aws, "ssm", "put-parameter", "--region", "us-east-1", "--name", name,
-		"--type", "SecureString", "--tier", "Intelligent-Tiering", "--overwrite", "--value", "file://"+file).CombinedOutput()
+	args := []string{"ssm", "put-parameter", "--region", "us-east-1", "--name", name, "--type", "SecureString", "--tier", "Intelligent-Tiering", "--value", "file://" + file}
+	if overwrite {
+		args = append(args, "--overwrite")
+	}
+	out, err := exec.Command(aws, args...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("aws ssm put-parameter %s: %v: %s", name, err, out)
 	}

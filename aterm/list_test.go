@@ -5,19 +5,17 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 func rosterFixture(t *testing.T) rosterDocument {
 	t.Helper()
-	document, err := parseCatalogueRoster(t, fixture(t, "roster.json"))
-	if err != nil {
-		t.Fatalf("parse the roster fixture: %v", err)
-	}
-	return document
+	return rosterFrom(t, fixture(t, "roster.json"))
 }
 
 // The machine form carries the launchable view, so a caller does not have to
-// re-derive which catalogue seats `agent-compose launch` can actually start.
+// re-derive which role seats `agent-compose launch` can actually start.
 func TestListRosterProjectsOnlyLaunchableSeats(t *testing.T) {
 	document := rosterFixture(t)
 	listed := listRoster(document)
@@ -41,7 +39,7 @@ func TestListRosterProjectsOnlyLaunchableSeats(t *testing.T) {
 			}
 		}
 		if len(role.Seats) == len(source.Seats) && len(source.Seats) > len(source.nativeSeats()) {
-			t.Fatalf("%s kept a catalogue seat that cannot launch", role.Slug)
+			t.Fatalf("%s kept a seat that cannot launch", role.Slug)
 		}
 	}
 }
@@ -92,16 +90,37 @@ func TestListJSONThroughTheCommandAndTheFlagGuard(t *testing.T) {
 	}
 }
 
-// agent-compose owns the attribute, and the relay carries it as it is. A role without
+// COI-3631: roles.json names the tab a role opens on, and the roster carries it, or
+// leaves it out for a role that names none.
+func TestListRosterCarriesOpensOnAndLeavesItOutWhenAbsent(t *testing.T) {
+	raw := `{"format":"` + roles.Format + `","roles":[
+		{"slug":"ops","display_name":"O","color":"#000001","identity":{"name":"Cy"},"opens_on":"terminal","seats":[{"key":"k","harness":"claude","name":"Cy"}]},
+		{"slug":"other","display_name":"X","color":"#000002","identity":{"name":"Oscar"},"seats":[{"key":"k","harness":"claude","name":"Oscar"}]}]}`
+	encoded, err := json.Marshal(listRoster(rosterFrom(t, []byte(raw))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back struct {
+		Roles []map[string]any `json:"roles"`
+	}
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatal(err)
+	}
+	if got := back.Roles[0]["opens_on"]; got != "terminal" {
+		t.Errorf("the named role carries opens_on = %v, want terminal", got)
+	}
+	if _, present := back.Roles[1]["opens_on"]; present {
+		t.Errorf("a role naming no tab must leave opens_on out: %v", back.Roles[1])
+	}
+}
+
+// roles.json owns the attribute, and the relay carries it as it is. A role without
 // it reads false, which the machine form leaves out.
 func TestListRosterRelaysPinnedByDefaultAndLeavesItOutWhenAbsent(t *testing.T) {
-	raw := `{"format":"` + catalogFormat + `","items":[
-		{"slug":"coordinator","display_name":"C","pinned_by_default":true,"seats":[{"key":"k","harness":"claude"}]},
-		{"slug":"other","display_name":"O","seats":[{"key":"k","harness":"claude"}]}]}`
-	document, err := parseCatalogueRoster(t, []byte(raw))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	raw := `{"format":"` + roles.Format + `","roles":[
+		{"slug":"coordinator","display_name":"C","color":"#000001","identity":{"name":"Cy"},"pinned_by_default":true,"seats":[{"key":"k","harness":"claude","name":"Cy"}]},
+		{"slug":"other","display_name":"O","color":"#000002","identity":{"name":"Oscar"},"seats":[{"key":"k","harness":"claude","name":"Oscar"}]}]}`
+	document := rosterFrom(t, []byte(raw))
 	encoded, err := json.Marshal(listRoster(document))
 	if err != nil {
 		t.Fatal(err)

@@ -23,6 +23,16 @@ object ShareRules {
     const val UNREADABLE = "unreadable"
     const val TOO_MANY = "too_many"
     const val NO_SPACE = "no_space"
+    const val NOT_IMAGE = "not_image"
+
+    /** Most pictures one pick returns, as the composer takes. */
+    const val MAX_PICKS = 4
+
+    /** Read cap per picked picture, whose bytes cross the bridge as base64. */
+    const val PICK_MAX_BYTES = 20_000_000L
+
+    /** The pictures the host takes. A HEIC or a video is named and left out. */
+    private val PICTURES = setOf("image/png", "image/jpeg", "image/gif", "image/webp")
 
     /** Why this item is not copied, or null to copy it. */
     fun skipReason(index: Int, size: Long?): String? = when {
@@ -65,6 +75,14 @@ object ShareRules {
                 throw NoRoom(e)
             }
         }
+    }
+
+    /** Why this picked item is not read, or null to read it. */
+    fun pickReason(index: Int, mime: String?, size: Long?): String? = when {
+        index >= MAX_PICKS -> TOO_MANY
+        mime == null || mime.lowercase() !in PICTURES -> NOT_IMAGE
+        size != null && size > PICK_MAX_BYTES -> TOO_BIG
+        else -> null
     }
 
     /** Only a web address goes out to the share sheet. */

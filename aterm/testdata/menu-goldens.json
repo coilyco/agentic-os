@@ -1,0 +1,3707 @@
+{
+ "typed": "typed words",
+ "note": "a note",
+ "screens": {
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-134-01-q2.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which model routes should be enabled?",
+    "options": [
+     {
+      "label": "Qwen",
+      "description": "Route requests to the Qwen model family",
+      "freeText": false,
+      "checked": false,
+      "number": 1
+     },
+     {
+      "label": "Llama",
+      "description": "Route requests to the Llama model family",
+      "freeText": false,
+      "checked": false,
+      "number": 2
+     },
+     {
+      "label": "Frontier",
+      "description": "Route requests to frontier-class models",
+      "freeText": false,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 4
+     },
+     {
+      "label": "Submit",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 5
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": true
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[B\u001b[B\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r",
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 4
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-34x20-multi-highlight-off-screen.txt": {
+   "choice": {
+    "header": "",
+    "question": "",
+    "options": [
+     {
+      "label": "Frontier",
+      "description": "Frontier proprietary models deliver the highest capability for complex reasoning, coding, and long-context tasks.",
+      "freeText": false,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 4
+     },
+     {
+      "label": "Submit",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 5
+     }
+    ],
+    "cursor": -1,
+    "cancellable": true,
+    "multi": true,
+    "hidden": 2
+   },
+   "each": [
+    {
+     "single": [
+      "3"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [],
+     "typed": [],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "5"
+     ],
+     "preview": [],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [],
+    "each": [
+     [],
+     [],
+     [],
+     []
+    ],
+    "every": []
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 2
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-34x20-multi-top-off-screen.txt": {
+   "choice": {
+    "header": "",
+    "question": "",
+    "options": [
+     {
+      "label": "Frontier",
+      "description": "Frontier proprietary models deliver the highest capability for complex reasoning, coding, and long-context tasks.",
+      "freeText": false,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 4
+     },
+     {
+      "label": "Submit",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 5
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": true,
+    "hidden": 2
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 2
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-34x20-single-highlight-off-screen.txt": {
+   "choice": {
+    "header": "",
+    "question": "",
+    "options": [
+     {
+      "label": "Teal",
+      "description": "Cool blue-green tone that feels calm, modern, and quietly confident in use.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Black",
+      "description": "Neutral high-contrast tone that feels sleek, minimal, and understated across all interfaces.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Gold",
+      "description": "Warm yellow tone that feels premium, energetic, and optimistic when used sparingly.",
+      "freeText": false,
+      "number": 4
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 5
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 6
+     }
+    ],
+    "cursor": -1,
+    "cancellable": true,
+    "multi": false,
+    "hidden": 1
+   },
+   "each": [
+    {
+     "single": [
+      "2"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "3"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "4"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [],
+     "typed": [],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "6"
+     ],
+     "preview": [],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-72-01-q1.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which accent color do you want?",
+    "options": [
+     {
+      "label": "Purple",
+      "description": "Deep violet tone with a bold, creative feel.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Teal",
+      "description": "Cool blue-green tone that reads calm and modern.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Black",
+      "description": "High-contrast monochrome, minimal and sharp.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Gold",
+      "description": "Warm metallic yellow for a premium look.",
+      "freeText": false,
+      "number": 4
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 5
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 6
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-72-03-after-enter-q2.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which routes do you want enabled?",
+    "options": [
+     {
+      "label": "Qwen",
+      "description": "Route requests to the Qwen model family.",
+      "freeText": false,
+      "checked": false,
+      "number": 1
+     },
+     {
+      "label": "Llama",
+      "description": "Route requests to the Llama model family.",
+      "freeText": false,
+      "checked": false,
+      "number": 2
+     },
+     {
+      "label": "Frontier",
+      "description": "Route requests to frontier Claude models.",
+      "freeText": false,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 4
+     },
+     {
+      "label": "Next",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 5
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": true
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[B\u001b[B\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r",
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 4
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-72-05-q2-cursor-on-next.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which routes do you want enabled?",
+    "options": [
+     {
+      "label": "Qwen",
+      "description": "Route requests to the Qwen model family.",
+      "freeText": false,
+      "checked": true,
+      "number": 1
+     },
+     {
+      "label": "Llama",
+      "description": "Route requests to the Llama model family.",
+      "freeText": false,
+      "checked": false,
+      "number": 2
+     },
+     {
+      "label": "Frontier",
+      "description": "Route requests to frontier Claude models.",
+      "freeText": false,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 4
+     },
+     {
+      "label": "Next",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 5
+     }
+    ],
+    "cursor": 4,
+    "cancellable": true,
+    "multi": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[A",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[A\u001b[A\u001b[A\u001b[A",
+     "\r",
+     "\u001b[B\u001b[B\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\u001b[A\u001b[A\u001b[A",
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 4
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-72-09-after-q3-enter.txt": {
+   "choice": {
+    "header": "",
+    "question": "Review your answers\n\n● Which accent color do you want?\n→ Teal\n● Which routes do you want enabled?\n→ Qwen\n● Which name do you want?\n→ Cedar\n\nReady to submit your answers?",
+    "options": [
+     {
+      "label": "Submit answers",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Cancel",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     }
+    ],
+    "cursor": 0,
+    "cancellable": false,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": 0,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.318-72-20-single-q.txt": {
+   "choice": {
+    "header": "Accent",
+    "question": "Which accent color do you want?",
+    "options": [
+     {
+      "label": "Purple",
+      "description": "Deep violet tone with a bold, creative feel.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Teal",
+      "description": "Cool blue-green tone that reads calm and modern.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Black",
+      "description": "High-contrast monochrome, minimal and sharp.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Gold",
+      "description": "Warm metallic yellow for a premium look.",
+      "freeText": false,
+      "number": 4
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 5
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 6
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.319-34x60-single-whole.txt": {
+   "choice": {
+    "header": "Task",
+    "question": "What would you like to work on in this session?",
+    "options": [
+     {
+      "label": "Start a new project",
+      "description": "Scaffold a fresh codebase here from scratch, choosing a language, framework, and layout, then set up tooling such as linting, tests, and a basic README so you can begin building right away.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Explore existing code",
+      "description": "Walk through a repository or directory you point me at, map its structure, trace key execution paths, and summarize how the pieces fit together before making any changes.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Fix a bug or issue",
+      "description": "Investigate a specific failure, error message, or unexpected behavior you describe, reproduce it where possible, identify the root cause, and apply a targeted fix with verification.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Write or review docs",
+      "description": "Draft, edit, or review documentation such as READMEs, design notes, or API references, focusing on clarity and accuracy, and publish a shareable page if that would help your team.",
+      "freeText": false,
+      "number": 4
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 5
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 6
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.327-100-security-notes.txt": {
+   "choice": {
+    "header": "",
+    "question": "Security notes:\n1. Claude can make mistakes. You're responsible for Claude's actions and should always review them, especially when running code.\n2. Due to prompt injection risks, only use it with code you trust Learn more: https://code.claude.com/docs/en/security",
+    "options": [
+     {
+      "label": "Continue",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 0,
+    "cancellable": false,
+    "multi": false,
+    "waiting": true
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.332-120-preview-q.txt": {
+   "choice": {
+    "header": "Send in blip",
+    "question": "How should Send behave while a blip is in flight?",
+    "options": [
+     {
+      "label": "Hold, then send (Recommended)",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Keep refusing, quieter",
+      "description": "",
+      "freeText": false,
+      "number": 2,
+      "preview": "[ Send ]  idle\n[ Send ]  blip in flight, dimmed\n[ Send ]  click ignored, no message\n[ Send ]  idle again after blip"
+     },
+     {
+      "label": "Disable Send briefly",
+      "description": "",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 1,
+    "cancellable": true,
+    "multi": false,
+    "notes": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "noted": [
+      "\u001b[B\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[B",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.332-80-preview-chat-row.txt": {
+   "choice": {
+    "header": "Send in blip",
+    "question": "How should Send behave while a blip is in flight?",
+    "options": [
+     {
+      "label": "Hold, then send (Recommended)",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Keep refusing, quieter",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Disable Send briefly",
+      "description": "",
+      "freeText": false,
+      "number": 3,
+      "preview": "[ Send ]  (disabled)\n[blip: in flight ]\n  ...waiting...\n[ re-enables on finish ]\n[ no queue ]"
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 3,
+    "cancellable": true,
+    "multi": false,
+    "notes": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A\u001b[A\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.334-120-notes-open.txt": {
+   "choice": {
+    "header": "Send in blip",
+    "question": "How should Send behave while a blip is in flight?",
+    "options": [
+     {
+      "label": "Hold, then send (Recommended)",
+      "description": "",
+      "freeText": false,
+      "number": 1,
+      "preview": "[ Send ]  idle\n[ Send ]  blip in flight -> held\n[ Sending... ]  after blip completes\n[ Send ]  done, ready again"
+     },
+     {
+      "label": "Keep refusing, quieter",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Disable Send briefly",
+      "description": "",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.340-80-single.txt": {
+   "choice": {
+    "header": "Store",
+    "question": "Which store?",
+    "options": [
+     {
+      "label": "Store A",
+      "description": "First store option",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Store B",
+      "description": "Second store option",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Store C",
+      "description": "Third store option",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-34-ask-q3.txt": {
+   "choice": {
+    "header": "",
+    "question": "Raise how much the airship can carry before launch?",
+    "options": [
+     {
+      "label": "After launch ✔",
+      "description": "Keep the tested values for launch.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Before launch",
+      "description": "Change the values and test once more.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "No change",
+      "description": "Close the suggestion.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-44-multi-select.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which fruit?",
+    "options": [
+     {
+      "label": "Apple",
+      "description": "Apple",
+      "freeText": false,
+      "checked": false,
+      "number": 1
+     },
+     {
+      "label": "Pear",
+      "description": "Pear",
+      "freeText": false,
+      "checked": false,
+      "number": 2
+     },
+     {
+      "label": "Plum",
+      "description": "Plum",
+      "freeText": false,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 4
+     },
+     {
+      "label": "Next",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": true
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[B\u001b[B\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r",
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 4
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-77-ask-q1.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which colour should the new banner use? The current one clashes with the sidebar, and the print shop needs the final value before the end of the week.",
+    "options": [
+     {
+      "label": "Purple",
+      "description": "Matches the sidebar and the logo, so nothing else has to change.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Teal",
+      "description": "Stands apart from the sidebar, which makes the banner easier to spot.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "number": 3
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-77-ask-q2-typed-row.txt": {
+   "choice": {
+    "header": "",
+    "question": "The river on the sample map stops short of the sea. The map is rebuilt from this file on Friday, so a fix can still land. Fix it?",
+    "options": [
+     {
+      "label": "Fix before Friday",
+      "description": "Cut a channel to the sea and test the map once before the rebuild.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Leave as is",
+      "description": "The river ends in a lake and boats stay inland until a later change.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "number": 3
+     }
+    ],
+    "cursor": 2,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "typed": [
+      "typed words",
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-77-ask-q3.txt": {
+   "choice": {
+    "header": "",
+    "question": "Raise how much the airship can carry before launch?",
+    "options": [
+     {
+      "label": "After launch",
+      "description": "Keep the tested values for launch.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Before launch",
+      "description": "Change the values and test once more.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "No change",
+      "description": "Close the suggestion.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-77-ask-review.txt": {
+   "choice": {
+    "header": "",
+    "question": "Colour:  Purple\nRivers:  Fix before Friday\nCargo:   After launch",
+    "options": [
+     {
+      "label": "Submit answers",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Cancel",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": 0,
+   "echo": 1,
+   "nextRow": -1
+  },
+  "aterm-client/src/testing/fixtures/captures/claude-2.1.341-80-single.txt": {
+   "choice": {
+    "header": "Store",
+    "question": "Which store?",
+    "options": [
+     {
+      "label": "Artifact store",
+      "description": "Save the data to the published artifact's own store, so it travels with the page.",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Local file store",
+      "description": "Keep the data in a local file in the project directory.",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Remote database",
+      "description": "Write the data to an external database service that other tools can read.",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Type something else",
+      "description": "",
+      "freeText": true,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/busy-hooks.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/idle-fresh.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/idle-named-rule.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/idle-no-rule.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/idle-ready.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/idle-slash-menu.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/login-method.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/login-theme.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/mcp-menu-connectors.txt": {
+   "choice": {
+    "header": "",
+    "question": "claude.ai Eco Server · ◯ hidden — same URL as your server 'public_coilyco_eco' To use this connector instead, run claude mcp remove public_coilyco_eco claude.ai github · ◯ hidden — same URL as your server 'plugin:github:github' To use this connector instead, disable the plugin server in /plugin\n\nPlugin MCPs (/plugin to manage) ✔ easel                                    1 tool ✔ plugin:claude-platform:docs              4 tools ✘ plugin:github:github",
+    "options": [
+     {
+      "label": "Other MCPs",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "◯ computer-use",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 1,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/mcp-menu.txt": {
+   "choice": {
+    "header": "",
+    "question": "▝▝   ▝▝   /tmp/work · /rc\n\n▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ MCP servers 61 servers",
+    "options": [
+     {
+      "label": "User MCPs (~/.claude-seats/.claude.json)",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_aterm                     14 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_basic_memory              21 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_blender                   25 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_blender_3026              25 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_comfyui                   39 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_playwright_analyst        24 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_playwright_dev-advocate   24 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_playwright_eng-platform   24 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ local_coilyco_playwright_frontend-eng   24 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_game-dev",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_prod-director",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_prod-manager",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_scientist",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_sysadmin-access",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_sysadmin-junior",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "… local_coilyco_playwright_sysadmin-senior",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ public_coilyco_eco                      20 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✘ public_coilyco_linear",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ tailnet_coilyco_bluesky                 11 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ tailnet_coilyco_chat                    3 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "✔ tailnet_coilyco_discord                 8 tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "↓ 40 more",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 1,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/mcp-server.txt": {
+   "choice": {
+    "header": "",
+    "question": "▝▝   ▝▝   /tmp/work · /rc\n\n▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ scroll wheel is sending arrow keys · PgUp/PgDn to scroll ▔ claude.ai Drive MCP server\n\nStatus:           ✔ connected\nURL:              https://drive.example.com\nConfig location:  claude.ai\nCapabilities:     16 tools",
+    "options": [
+     {
+      "label": "View tools",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Clear authentication",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Reconnect",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Disable in this project",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Back",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/permission-create.txt": {
+   "choice": {
+    "header": "",
+    "question": "Create file notes.txt ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ 1 hi ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ Do you want to create notes.txt?",
+    "options": [
+     {
+      "label": "Yes",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this",
+      "description": "session (shift+tab)",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "No",
+      "description": "",
+      "freeText": false,
+      "number": 3
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/q-preview-chat-row.txt": {
+   "choice": {
+    "header": "Send in blip",
+    "question": "How should Send behave while a blip is in flight?",
+    "options": [
+     {
+      "label": "Hold, then send (Recommended)",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Keep refusing, quieter",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Disable Send briefly",
+      "description": "",
+      "freeText": false,
+      "number": 3,
+      "preview": "[ Send ]  (disabled)\n[blip: in flight ]\n  ...waiting...\n[ re-enables on finish ]\n[ no queue ]"
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 3,
+    "cancellable": true,
+    "multi": false,
+    "notes": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A\u001b[A\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/q-preview.txt": {
+   "choice": {
+    "header": "Send in blip",
+    "question": "How should Send behave while a blip is in flight?",
+    "options": [
+     {
+      "label": "Hold, then send (Recommended)",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Keep refusing, quieter",
+      "description": "",
+      "freeText": false,
+      "number": 2,
+      "preview": "[ Send ]  idle\n[ Send ]  blip in flight, dimmed\n[ Send ]  click ignored, no message\n[ Send ]  idle again after blip"
+     },
+     {
+      "label": "Disable Send briefly",
+      "description": "",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 1,
+    "cancellable": true,
+    "multi": false,
+    "notes": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "noted": [
+      "\u001b[B\u001b[A",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "noted": [
+      "\u001b[B",
+      "n",
+      "a note",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/q1-free-text-row.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which color?",
+    "options": [
+     {
+      "label": "Red",
+      "description": "The color red",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Blue",
+      "description": "The color blue",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 4
+     }
+    ],
+    "cursor": 2,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "typed": [
+      "typed words",
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/q1-typing-other.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which color?",
+    "options": [
+     {
+      "label": "Red",
+      "description": "The color red",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Blue",
+      "description": "The color blue",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "hello",
+      "description": "",
+      "freeText": false,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 4
+     }
+    ],
+    "cursor": 2,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/q1.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which color?",
+    "options": [
+     {
+      "label": "Red",
+      "description": "The color red",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Blue",
+      "description": "The color blue",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/q2-multi.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which pets?",
+    "options": [
+     {
+      "label": "Cat",
+      "description": "A cat",
+      "freeText": false,
+      "checked": false,
+      "number": 1
+     },
+     {
+      "label": "Dog",
+      "description": "A dog",
+      "freeText": false,
+      "checked": false,
+      "number": 2
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Next",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": true
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[B\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\r",
+     "\u001b[B",
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 3
+  },
+  "aterm/testdata/claude-screens/q2-next-row.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which pets?",
+    "options": [
+     {
+      "label": "Cat",
+      "description": "A cat",
+      "freeText": false,
+      "checked": true,
+      "number": 1
+     },
+     {
+      "label": "Dog",
+      "description": "A dog",
+      "freeText": false,
+      "checked": false,
+      "number": 2
+     },
+     {
+      "label": "Type something",
+      "description": "",
+      "freeText": true,
+      "checked": false,
+      "number": 3
+     },
+     {
+      "label": "Next",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 4
+     }
+    ],
+    "cursor": 3,
+    "cancellable": true,
+    "multi": true
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[A",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "picks": {
+    "none": [
+     "\u001b[A\u001b[A\u001b[A",
+     "\r",
+     "\u001b[B\u001b[B\u001b[B",
+     "\r"
+    ],
+    "each": [
+     [
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B",
+      "\r",
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B",
+      "typed words",
+      "\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     [
+      "\u001b[A\u001b[A\u001b[A",
+      "\r",
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ]
+    ],
+    "every": [
+     "\u001b[A\u001b[A",
+     "\r",
+     "\u001b[B",
+     "typed words",
+     "\u001b[B",
+     "\r"
+    ]
+   },
+   "advance": -1,
+   "echo": -1,
+   "nextRow": 3
+  },
+  "aterm/testdata/claude-screens/q3.txt": {
+   "choice": {
+    "header": "",
+    "question": "Which size?",
+    "options": [
+     {
+      "label": "Small",
+      "description": "A small size",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Large",
+      "description": "A large size",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Type something.",
+      "description": "",
+      "freeText": true,
+      "number": 3
+     },
+     {
+      "label": "Chat about this",
+      "description": "",
+      "freeText": false,
+      "number": 4
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "typed": [
+      "\u001b[B\u001b[B",
+      "typed words",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B\u001b[B"
+     ],
+     "chat": true
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/resume-picker-empty.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/resume-picker.txt": {
+   "choice": null
+  },
+  "aterm/testdata/claude-screens/review-cancel-row.txt": {
+   "choice": {
+    "header": "",
+    "question": "Review your answers\n\n● Which color?\n→ Red\n● Which pets?\n→ Cat\n● Which size?\n→ Small\n\nReady to submit your answers?",
+    "options": [
+     {
+      "label": "Submit answers",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Cancel",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     }
+    ],
+    "cursor": 1,
+    "cancellable": false,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\u001b[A",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[A"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    }
+   ],
+   "advance": 0,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/review.txt": {
+   "choice": {
+    "header": "",
+    "question": "Review your answers\n\n● Which color?\n→ Red\n● Which pets?\n→ Cat\n● Which size?\n→ Small\n\nReady to submit your answers?",
+    "options": [
+     {
+      "label": "Submit answers",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Cancel",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     }
+    ],
+    "cursor": 0,
+    "cancellable": false,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": 0,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/trust-folder.txt": {
+   "choice": {
+    "header": "",
+    "question": "Accessing workspace:\n\n/tmp/work\n\nQuick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first.\n\nClaude Code'll be able to read, edit, and execute files here.\n\nSecurity guide",
+    "options": [
+     {
+      "label": "No, exit",
+      "description": "",
+      "freeText": false
+     },
+     {
+      "label": "Yes, I trust this folder",
+      "description": "",
+      "freeText": false
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  },
+  "aterm/testdata/claude-screens/usage-limit.txt": {
+   "choice": {
+    "header": "",
+    "question": "What do you want to do?",
+    "options": [
+     {
+      "label": "Stop and wait for limit to reset",
+      "description": "",
+      "freeText": false,
+      "number": 1
+     },
+     {
+      "label": "Wait here, then continue automatically shortly",
+      "description": "",
+      "freeText": false,
+      "number": 2
+     },
+     {
+      "label": "Switch to usage credits",
+      "description": "",
+      "freeText": false,
+      "number": 3
+     }
+    ],
+    "cursor": 0,
+    "cancellable": true,
+    "multi": false
+   },
+   "each": [
+    {
+     "single": [
+      "\r"
+     ],
+     "preview": [],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B"
+     ],
+     "chat": false
+    },
+    {
+     "single": [
+      "\u001b[B\u001b[B",
+      "\r"
+     ],
+     "preview": [
+      "\u001b[B\u001b[B"
+     ],
+     "chat": false
+    }
+   ],
+   "advance": -1,
+   "echo": -1,
+   "nextRow": -1
+  }
+ }
+}

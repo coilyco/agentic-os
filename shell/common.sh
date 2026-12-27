@@ -160,6 +160,12 @@ if [ -z "${_SIREN_SHELL_ENV:-}" ]; then
       export MSYS_NO_PATHCONV=1
       ;;
   esac
+  # Shims, unlike a prompt hook, reach non-interactive children (COI-301). None exists
+  # until mise has installed some node, so node falls through to Homebrew's before then.
+  if command -v mise >/dev/null 2>&1; then
+    export MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=node
+    _siren_path_prepend "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims"
+  fi
   # Guarded replacements front the real tool for an agent session and nowhere
   # else. Reference: the tooling-aosguard skill, references/git-shim.md.
   [ -n "${AOS_NATIVE_SESSION:-}" ] && _siren_path_prepend "$HOME/.local/umbra/shims"

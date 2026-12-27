@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 	"github.com/urfave/cli/v3"
 )
 
@@ -48,13 +49,13 @@ var openStates = map[string]bool{"in progress": true, "in review": true}
 // adjective and animal, which a seat that ended on another host still reads as.
 type seatNamer func(name string) bool
 
-func newSeatNamer(known map[string]*time.Time, roles []registryRole) seatNamer {
+func newSeatNamer(known map[string]*time.Time, live []roles.Role) seatNamer {
 	shaped := regexp.MustCompile(`^[a-z]+-[a-z]+(?:-[0-9]+)?$`)
 	return func(name string) bool {
 		if _, ok := known[name]; ok {
 			return true
 		}
-		for _, role := range roles {
+		for _, role := range live {
 			if rest, found := strings.CutPrefix(name, role.Slug+"-"); found && shaped.MatchString(rest) {
 				return true
 			}
@@ -95,8 +96,8 @@ func seatMentions(text string, isSeat seatNamer) []string {
 
 // orphanedRecords lists open records whose owner (first seat in the newest text naming
 // one) is not live. known maps seat names to their end, nil while running.
-func orphanedRecords(records []sweepRecord, known map[string]*time.Time, roles []registryRole, live map[string]bool) []orphanedRecord {
-	isSeat := newSeatNamer(known, roles)
+func orphanedRecords(records []sweepRecord, known map[string]*time.Time, list []roles.Role, live map[string]bool) []orphanedRecord {
+	isSeat := newSeatNamer(known, list)
 	var orphans []orphanedRecord
 	for _, record := range records {
 		if !openStates[strings.ToLower(strings.TrimSpace(record.State))] {
@@ -210,11 +211,11 @@ func newSweepCommand() *cli.Command {
 					checked = append(checked, seat.Host)
 				}
 			}
-			roles, err := loadRoleRegistry()
+			table, err := roles.Load()
 			if err != nil {
 				return err
 			}
-			orphans := orphanedRecords(records, sweepSeats(readLedger(ledgerDir()), live), roles, live)
+			orphans := orphanedRecords(records, sweepSeats(readLedger(ledgerDir()), live), table.Roles, live)
 			writer := cmd.Root().Writer
 			if cmd.Bool("json") {
 				encoded, _ := json.MarshalIndent(orphans, "", "  ")

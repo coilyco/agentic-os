@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_secret, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -37,6 +37,7 @@ type mcpBackend struct {
 	close        func(target string, force bool) (string, int, string, error)
 	closeSelf    func(force bool) (string, string, error)
 	stage        func(command, note string) (stageResult, error)
+	askSecret    func(ctx context.Context, path, note string) (secretOutcome, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
 	artifact    func(frame) (frame, error)
@@ -77,6 +78,7 @@ var liveBackend = mcpBackend{
 	close:       closeSession,
 	closeSelf:   closeSelf,
 	stage:       stageCommand,
+	askSecret:   askSecret,
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
 	showMedia:   showMedia,
@@ -228,6 +230,11 @@ type artifactRefInput struct {
 type artifactWaitingInput struct {
 	artifactRefInput
 	Waiting bool `json:"waiting" jsonschema:"true while the page waits on the owner, false once it does not"`
+}
+
+type askSecretInput struct {
+	SSMPath string `json:"ssm_path" jsonschema:"where the secret is stored, under the prefix the daemon allows"`
+	Note    string `json:"note,omitempty" jsonschema:"one line shown on the form saying what the secret is for"`
 }
 
 type stageCommandInput struct {
@@ -492,13 +499,27 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"return or any other control character is refused, and the terminal is always your own, " +
 			"found from your session. `note` is one line the client shows beside it. Returns staged, " +
 			"refused with the reason, or no client attached. Use it to hand Kai a command to run " +
-			"instead of pasting it into chat.",
+			"instead of pasting it into chat. A seat another seat launched is refused: it reports to its launcher.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input stageCommandInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.stage(input.Command, input.Note)
 		if err != nil {
 			return nil, nil, err
 		}
 		return textResult(describeStage(result), result.State != stageStaged)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "ask_secret",
+		Description: "Ask Kai for a secret on a form, which the daemon writes to SSM at `ssm_path` without it " +
+			"ever entering your session, the terminal or a transcript. The path must sit under the prefix the daemon " +
+			"allows and not exist yet. Blocks until it is stored, cancelled or timed out, and returns that state and the " +
+			"path, never the value. Read it back from SSM by that path where you need it.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input askSecretInput) (*mcp.CallToolResult, any, error) {
+		result, err := backend.askSecret(ctx, input.SSMPath, input.Note)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(describeSecret(result), result.State != "stored")
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

@@ -9,6 +9,8 @@ import (
 
 const (
 	idleLockEnv = "ATERM_IDLE_LOCK"
+	// loopbackUnlockEnv is the environment spelling of --loopback-unlock.
+	loopbackUnlockEnv = "ATERM_LOOPBACK_UNLOCK"
 	// idleLockDefault is Jev's pick for how long a remote device's unlock lasts with no
 	// action from its person (COI-5407).
 	idleLockDefault = "15m"

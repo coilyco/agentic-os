@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 // The fixtures are real `agent-compose catalog` and `overlay` captures, so
@@ -41,7 +43,7 @@ type recordedSpawn struct {
 // alphabet. It names the shadow, never the session.
 const stubInstance = "ab84"
 
-// stubDeps answers the two Agent Compose reads from fixtures and records the
+// stubDeps answers the Agent Compose reads from fixtures and records the
 // window it would have opened, so no test needs a terminal or a real harness.
 func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps {
 	t.Helper()
@@ -49,8 +51,8 @@ func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps 
 	// keeps these answers about the code rather than about this machine.
 	t.Setenv("HOME", t.TempDir())
 	return commandDeps{
-		// The role list is the fixture catalogue's live roles, so no test restates roles.json.
-		roles: func() ([]registryRole, error) { return registryFromCatalogue(t, fixture(t, "roster.json")), nil },
+		// The role list is the fixture's, so no test restates roles.json.
+		roles: func() (roles.Document, error) { return fixtureRoles(t, fixture(t, "roster.json")), nil },
 		lookPath: func(name string) (string, error) {
 			if strings.HasPrefix(name, "/missing") {
 				return "", fmt.Errorf("not found")
@@ -59,8 +61,6 @@ func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps 
 		},
 		output: func(_ context.Context, _ string, args ...string) ([]byte, error) {
 			switch {
-			case len(args) > 0 && args[0] == "catalog":
-				return fixture(t, "roster.json"), nil
 			case len(args) > 0 && args[0] == "_session-id":
 				// An aos with no shadow verb has no minting verb either.
 				if !shadowed {
@@ -295,11 +295,6 @@ func TestListPrintsEveryLiveRole(t *testing.T) {
 	if strings.Contains(out, "penpot") {
 		t.Fatal("the listing should only offer launchable seats")
 	}
-	// The fixture archives analyst, so the listing is the launchable view
-	// rather than a relay of the catalogue.
-	if strings.Contains(out, "analyst") {
-		t.Fatalf("the listing should drop the archived role: %s", out)
-	}
 }
 
 func TestStaleRoleAndSeatAreRejectedBeforeAnyWindowOpens(t *testing.T) {
@@ -351,7 +346,7 @@ func TestDefaultSeatTakesTheAgentAosReports(t *testing.T) {
 			return []byte("codex\n"), nil
 		},
 	}
-	if got := defaultSeat(context.Background(), deps, "aos", role); got != "codex" {
+	if got, err := defaultSeat(context.Background(), deps, "aos", role); err != nil || got != "codex" {
 		t.Fatalf("default seat = %q, want the reported codex", got)
 	}
 	if len(asked) != 1 || !strings.Contains(asked[0], "_launch-agent eng-platform") {
@@ -388,8 +383,8 @@ func TestDefaultSeatFallsBackWhenAosCannotAnswer(t *testing.T) {
 	}
 	for name, deps := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := defaultSeat(context.Background(), deps, "aos", role); got != want {
-				t.Fatalf("default seat = %q, want the catalogue's %q", got, want)
+			if got, err := defaultSeat(context.Background(), deps, "aos", role); err != nil || got != want {
+				t.Fatalf("default seat = %q, want the first native seat %q", got, want)
 			}
 		})
 	}
@@ -695,5 +690,41 @@ func TestShadowIDNamesTheShadowAndABadCodeIsRefused(t *testing.T) {
 	}
 	if _, err := runAterm(t, deps, "--dry-run", "--shadow-id", "../x", "eng-platform", "claude"); exitCodeFor(err) != exitUsage {
 		t.Fatalf("a path-shaped shadow code must refuse with usage: %v", err)
+	}
+}
+
+// A refusal from aos is the one answer the default does not paper over (COI-1123).
+func TestDefaultSeatPassesOnAnUnattendedCrossRoleRefusal(t *testing.T) {
+	document := loadRosterFixture(t)
+	role, _ := document.role("eng-platform")
+	deps := commandDeps{
+		lookPath: func(name string) (string, error) { return "/stub/" + name, nil },
+		output: func(context.Context, string, ...string) ([]byte, error) {
+			return nil, withExit(exitCrossRole, fmt.Errorf("a game-dev seat running unattended cannot launch a eng-platform seat"))
+		},
+	}
+	got, err := defaultSeat(context.Background(), deps, "aos", role)
+	if err == nil || exitCodeFor(err) != exitCrossRole || got != "" {
+		t.Fatalf("default seat = %q, %v, want the refusal with exit %d and no seat", got, err, exitCrossRole)
+	}
+}
+
+// The real aos call keeps the refusal's exit code, which prose would lose.
+func TestSystemOutputKeepsTheCrossRoleExitCode(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "aos")
+	body := fmt.Sprintf("#!/bin/sh\necho 'refused' >&2\nexit %d\n", exitCrossRole)
+	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := systemDeps().output(context.Background(), script, "_launch-agent", "game-dev")
+	if err == nil || exitCodeFor(err) != exitCrossRole || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("output error = %v (exit %d), want the refusal with exit %d", err, exitCodeFor(err), exitCrossRole)
+	}
+	other := filepath.Join(t.TempDir(), "aos")
+	if err := os.WriteFile(other, []byte("#!/bin/sh\necho 'nope' >&2\nexit 3\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := systemDeps().output(context.Background(), other); err == nil || exitCodeFor(err) == exitCrossRole {
+		t.Fatalf("an ordinary failure was classified as a cross-role refusal: %v", err)
 	}
 }

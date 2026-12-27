@@ -30,8 +30,6 @@ type nativeLaunchSpec struct {
 	RuntimeHome  string            `json:"runtime_home"`
 	EnvSet       map[string]string `json:"env_set"`
 	EnvUnset     []string          `json:"env_unset"`
-	// ClaudeAIConnectors is absent from an older agent-compose, which reads as no grant.
-	ClaudeAIConnectors []nativeSpecConnector `json:"claude_ai_connectors"`
 	// DeniedTools: tool names the role removes, in Claude's spelling. Claude takes
 	// them as settings and flags, goose as never_allow, and the rest ignore them.
 	DeniedTools []string `json:"denied_tools"`

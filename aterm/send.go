@@ -88,6 +88,16 @@ func newDaemonCommand() *cli.Command {
 			},
 			&cli.StringFlag{Name: "client-dir", Value: defaultClientDir(), Usage: "built treehouse client served at /"},
 			&cli.DurationFlag{Name: "idle", Value: daemonIdle, Usage: "exit after this long with no session and no client, 0 for never"},
+			&cli.StringFlag{
+				Name:    "seat-user",
+				Usage:   "uid:gid to run seats as, so a seat cannot read the daemon's files. Linux only, the daemon must be root",
+				Sources: cli.EnvVars("ATERM_SEAT_USER"),
+			},
+			&cli.StringFlag{
+				Name:    "seat-proof",
+				Usage:   "one command to run as the seat user at start, its output logged, to show what a seat sees",
+				Sources: cli.EnvVars("ATERM_SEAT_PROOF"),
+			},
 			&cli.BoolFlag{Name: "end-sessions", Usage: "end every session when the daemon stops, instead of leaving them for the next daemon"},
 			&cli.StringFlag{
 				Name:    "sentry-dsn",
@@ -204,6 +214,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device stays unlocked with no action from its person, then it is locked and shown nothing. 0 or off never ends it",
 				Sources: cli.EnvVars(idleLockEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "loopback-unlock",
+				Usage:   "a browser on this host unlocks with a passkey or device key before it types, as a remote device does",
+				Sources: cli.EnvVars(loopbackUnlockEnv),
+			},
 			&cli.IntFlag{
 				Name:    "seat-limit",
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
@@ -218,6 +233,11 @@ func newDaemonCommand() *cli.Command {
 				Name:    "seat-roles",
 				Usage:   "the only roles this host runs seats of, any role when unset",
 				Sources: cli.EnvVars(seatRolesEnv),
+			},
+			&cli.StringSliceFlag{
+				Name:    "host-aliases",
+				Usage:   "alias=host pairs, so `seat@alias` reaches a daemon host by another name. None when unset",
+				Sources: cli.EnvVars(hostAliasesEnv),
 			},
 			&cli.StringSliceFlag{
 				Name:    "keep-seats",
@@ -313,6 +333,10 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
+			hostAliases, err := parseHostAliases(cmd.StringSlice("host-aliases"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
 			own, err := isolateBesideHost(cmd.String("socket"))
 			if err != nil {
 				return withExit(exitUsage, err)
@@ -349,16 +373,20 @@ func newDaemonCommand() *cli.Command {
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),
+				SeatUser:           cmd.String("seat-user"),
+				SeatProof:          cmd.String("seat-proof"),
 				SentryDSN:          cmd.String("sentry-dsn"),
 				VAPIDKey:           cmd.String("vapid-key"),
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				IdleLock:           idleLock,
+				LoopbackUnlock:     cmd.Bool("loopback-unlock"),
 				DraftStashAfter:    cmd.Duration("draft-stash-after"),
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,
+				HostAliases:        hostAliases,
 				SeatEnv:            cmd.StringSlice("seat-env"),
 				GuardShims:         cmd.String("guard-shims"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
@@ -406,10 +434,27 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "dispatch", Usage: "a dispatch of work: --ack 5m when --ack is absent"},
 			&cli.StringFlag{Name: "deadline", Usage: "when the message stops being useful (15m, 16:31Z, or a full time), which alerts like --urgent"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
+			&cli.BoolFlag{Name: "dry-run", Usage: "print the host the target resolves to and send nothing, so an alias can be checked"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			args := cmd.Args().Slice()
+			if cmd.Bool("dry-run") {
+				if len(args) < 1 {
+					return withExit(exitUsage, fmt.Errorf("treehouse send --dry-run needs a target"))
+				}
+				route, err := hostRouteOf(args[0])
+				if err != nil {
+					return err
+				}
+				if cmd.Bool("json") {
+					encoded, _ := json.MarshalIndent(route, "", "  ")
+					_, err = fmt.Fprintf(cmd.Root().Writer, "%s\n", encoded)
+				} else {
+					_, err = fmt.Fprintln(cmd.Root().Writer, describeHostRoute(route))
+				}
+				return err
+			}
 			if len(args) < 2 {
 				return withExit(exitUsage, fmt.Errorf("treehouse send needs a target and a message. `treehouse agents` lists targets"))
 			}
