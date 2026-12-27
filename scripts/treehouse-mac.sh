@@ -83,14 +83,22 @@ identity_present() {
 # id. Ad-hoc is a new identity per build to macOS, and its privacy grants do not survive.
 sign_app() {
   if [ -n "${TREEHOUSE_SIGN_IDENTITY:-}" ]; then
-    codesign --force --deep --sign "$TREEHOUSE_SIGN_IDENTITY" --identifier "$bundle_id" "$1"
+    codesign --force --deep --options runtime --sign "$TREEHOUSE_SIGN_IDENTITY" --identifier "$bundle_id" "$1"
   elif identity_present; then
     sign_from_keychain "$1"
   elif [ -n "${TREEHOUSE_SIGN_ADHOC:-}" ]; then
-    codesign --force --deep --sign - --identifier "$bundle_id" "$1"
+    codesign --force --deep --options runtime --sign - --identifier "$bundle_id" "$1"
   else
     fail "no signing identity. Run the sign-setup verb, or set TREEHOUSE_SIGN_ADHOC=1 for a throwaway build"
   fi
+  require_runtime "$1"
+}
+
+# A build whose signature lost the flag must not install, whatever signed it.
+require_runtime() {
+  local info
+  info=$(codesign -dvv "$1" 2>&1) || fail "$1 has no readable signature"
+  grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$info" || fail "$1 is signed without the hardened runtime"
 }
 
 # codesign finds an untrusted self-signed identity only through the search list, and a
@@ -103,7 +111,7 @@ sign_from_keychain() {
   done < <(security list-keychains -d user)
   security unlock-keychain -p "" "$sign_keychain"
   security list-keychains -d user -s ${listed[@]+"${listed[@]}"} "$sign_keychain"
-  codesign --force --deep --sign "$sign_name" --identifier "$bundle_id" "$1" || status=$?
+  codesign --force --deep --options runtime --sign "$sign_name" --identifier "$bundle_id" "$1" || status=$?
   security list-keychains -d user -s ${listed[@]+"${listed[@]}"}
   return "$status"
 }
