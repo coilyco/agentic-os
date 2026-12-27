@@ -30,9 +30,9 @@
     <p class="asker">
       <span>{identity}: not signed in{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
       <!-- The visible word is short so the heading keeps one line on a phone. The name says what it does. -->
-      <button type="button" class="fold" aria-expanded={!folded} aria-label={folded ? "Show sign-in" : "Show terminal"} onclick={onfold}>{folded ? "Sign-in" : "Terminal"}</button>
+      <button type="button" class="button fold" aria-expanded={!folded} aria-label={folded ? "Show sign-in" : "Show terminal"} onclick={onfold}>{folded ? "Sign-in" : "Terminal"}</button>
     </p>
-    <h2 id="login-heading" class:peek={folded}>{heading}</h2>
+    <h2 id="login-heading" class="th-heading th-heading--sm" class:peek={folded}>{heading}</h2>
     {#if !folded}
       {#if login.kind === "error"}
         <p class="said" role="alert">{login.message}</p>
@@ -52,7 +52,7 @@
           }}
         >
           <label for="login-code">Code from Claude</label>
-          <input id="login-code" bind:value={code} placeholder="Paste the code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" disabled={locked} />
+          <input id="login-code" class="th-input" bind:value={code} placeholder="Paste the code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" disabled={locked} />
           <button class="button primary" type="submit" disabled={locked || !code.trim()}>Sign in</button>
         </form>
       {:else}
@@ -74,28 +74,23 @@
 
 <style>
   .card { margin: 0 12px; border-radius: 12px; border: 1px solid var(--brand); background: var(--raised); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-  .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   .asker { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); }
-  .fold { flex: none; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); letter-spacing: 0; text-transform: none; }
+  .fold { flex: none; letter-spacing: 0; text-transform: none; }
   .fold:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip { margin-left: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--chip-line); color: var(--text-soft); text-transform: none; letter-spacing: 0; }
-  h2 { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
-  .peek { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  h2 { overflow-wrap: anywhere; }
+  .peek { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; }
   .say { margin: 0; font-size: 13px; color: var(--muted); }
   /* A bar, not a box: the seat's own words are the one thing here that must not be clipped. */
   .said { margin: 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--warn); color: var(--warn-text); font-size: 13px; overflow-wrap: anywhere; }
   .open { align-self: flex-start; }
   form { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
   label { flex: 1 0 100%; font-size: 12px; color: var(--text-soft); }
-  input { flex: 1 1 140px; min-width: 0; min-height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--brand); background: var(--terminal); color: var(--text); font: 15px var(--font-mono); }
-  .actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
-  .body:has(+ .actions) { padding-bottom: 10px; }
+  input { flex: 1 1 140px; min-width: 0; border-color: var(--brand); }
+  .actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
+  .body:has(+ .actions) { padding-bottom: 12px; }
   .card.folded .body { padding: 6px 12px 10px; gap: 2px; overflow: hidden; }
   button:disabled { opacity: 0.5; cursor: default; }
-  @media (max-width: 480px) {
-    .card { margin: 0 8px; }
-    .body { padding: 10px 12px; gap: 8px; }
-    .actions { padding: 0 12px 10px; }
-  }
   .card { animation: lift-in 200ms var(--ease-arrive); }
 </style>

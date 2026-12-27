@@ -19,12 +19,12 @@
     <button type="button" class="button" onclick={() => (asking = false)}>Keep</button>
   </span>
 {:else if offered}
-  <button type="button" class="seat-row" aria-label={`Reload connectors for ${session.identity}`} onclick={() => (asking = true)}><Icon name="connectors" />Reload connectors</button>
+  <button type="button" class="button seat-row" aria-label={`Reload connectors for ${session.identity}`} onclick={() => (asking = true)}><Icon name="connectors" />Reload connectors</button>
 {/if}
 {#if last}<p class="note" class:refused={last.state === "refused"} role="status">{last.text}</p>{/if}
 
 <style>
-  .seat-row { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
+  .seat-row { min-width: 44px; }
   .seat-row:hover, .seat-row:focus-visible { border-color: var(--brand); }
   .ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
   .words { font-size: 13px; color: var(--muted); }

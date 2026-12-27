@@ -161,7 +161,7 @@
   <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
   <header>
     <div class="who">
-      <h1 id="overview-title">Seats</h1>
+      <h1 id="overview-title" class="th-heading">Seats</h1>
       <p class="host">{machine?.label ?? host?.label ?? ""} // {total} {total === 1 ? "seat" : "seats"}</p>
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
@@ -220,7 +220,6 @@
   :global(:root[data-theme="light"]) .backdrop img { opacity: 0.11; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .who { flex: 1 1 120px; min-width: 0; }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .also { flex-basis: 100%; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }

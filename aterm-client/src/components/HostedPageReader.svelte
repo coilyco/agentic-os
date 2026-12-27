@@ -102,7 +102,7 @@
   <div class="reader" use:backCloses={closeHostedPage} role="dialog" aria-modal="true" aria-labelledby="hosted-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closeHostedPage}><Icon name="back" /></button>
-      <h2 id="hosted-title">{open.title}</h2>
+      <h2 id="hosted-title" class="th-heading th-heading--sm">{open.title}</h2>
       <span role="status">
         {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
       </span>
@@ -146,7 +146,7 @@
     padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
   }
   header { display: flex; align-items: center; gap: 10px; }
-  h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }
   .failure { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--danger-text); background: var(--danger-fill); }
   /* No fill of our own: a page on the dark scheme draws light text, and the engine paints

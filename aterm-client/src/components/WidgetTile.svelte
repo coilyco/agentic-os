@@ -44,7 +44,7 @@
   <div class="head">
     <h3 id={heading}><UtcText text={widget.title} /></h3>
     {#if onremove && !asking}
-      <button type="button" class="tool" bind:this={remove} aria-label={`Remove widget ${widget.title}`} onclick={ask}>Remove</button>
+      <button type="button" class="button quiet tool" bind:this={remove} aria-label={`Remove widget ${widget.title}`} onclick={ask}>Remove</button>
     {/if}
   </div>
 
@@ -53,7 +53,7 @@
     <div class="ask" role="group" aria-label={`Remove widget ${widget.title}?`} onkeydown={(event) => event.key === "Escape" && cancel()}>
       <p>Remove this widget from every device?</p>
       <button type="button" class="button" bind:this={keep} onclick={cancel}>Keep it</button>
-      <button type="button" class="button gone" onclick={() => onremove?.()}>Remove it</button>
+      <button type="button" class="button danger" onclick={() => onremove?.()}>Remove it</button>
     </div>
   {:else}
     {#each blocks as block}
@@ -87,24 +87,21 @@
 
   <div class="foot">
     <p class="status">{status.words}{#if from}<span class="from">{` // from ${from}`}</span>{/if}</p>
-    {#if widget.link}<button type="button" class="tool link" onclick={open}>Open {site}</button>{/if}
-    {#if onpin && !asking}<button type="button" class="tool link" onclick={pin}>Add to home screen</button>{/if}
+    {#if widget.link}<button type="button" class="button quiet tool link" onclick={open}>Open {site}</button>{/if}
+    {#if onpin && !asking}<button type="button" class="button quiet tool link" onclick={pin}>Add to home screen</button>{/if}
   </div>
   {#if pinFailed}<p class="failed" role="alert">Android did not add it. Touch and hold your home screen, then pick Widgets.</p>{/if}
   {#if openFailed}<p class="failed" role="alert">{openFailed}</p>{/if}
 </article>
 
 <style>
-  .tile { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--terminal); overflow-wrap: anywhere; }
+  .tile { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--terminal); overflow-wrap: anywhere; }
   p, ul { margin: 0; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
-  h3 { margin: 0; min-width: 0; font-size: 15px; font-weight: 600; }
-  .tool { flex: none; min-height: 44px; min-width: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; }
-  .tool:hover { border-color: var(--control-line); color: var(--text); }
-  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  h3 { margin: 0; min-width: 0; font: 600 18px/1.25 var(--font-display); }
+  .tool { flex: none; }
   .ask { display: flex; flex-wrap: wrap; gap: 8px; }
   .ask p { flex-basis: 100%; font-size: 14px; }
-  .gone { border-color: var(--danger-line); color: var(--danger-text); }
   .stat { display: flex; flex-direction: column; }
   .label, .more { font-size: 13px; color: var(--muted); }
   .value { font-family: var(--font-display); font-size: 32px; font-weight: 600; line-height: 1.15; }
@@ -120,6 +117,6 @@
   .foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
   .status { min-height: 24px; font-size: 12px; color: var(--muted); }
   .tile[data-tone="warn"] .status { color: var(--warn-text); }
-  .link { flex: 0 1 auto; margin-left: -8px; color: var(--brand); text-align: left; overflow-wrap: anywhere; }
+  .link { flex: 0 1 auto; color: var(--brand); overflow-wrap: anywhere; }
   .failed { font-size: 13px; color: var(--danger-text); }
 </style>

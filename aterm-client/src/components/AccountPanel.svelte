@@ -23,7 +23,7 @@
 {#if app.accounts.configured}
   <section class="account" aria-labelledby="account-title">
     {#if app.accounts.status === "signed-in"}
-      <h2 id="account-title">Your machines</h2>
+      <h2 id="account-title" class="th-heading th-heading--sm">Your machines</h2>
       <p class="who" role="status">Signed in as {app.accounts.name}.</p>
       {#if app.accounts.listError}
         <div class="alert" role="alert">
@@ -38,7 +38,7 @@
       {/if}
       <button class="button" type="button" onclick={() => signOut()}>Sign out</button>
     {:else}
-      <h2 id="account-title">Sign in to see your machines</h2>
+      <h2 id="account-title" class="th-heading th-heading--sm">Sign in to see your machines</h2>
       {#if hop}
         <p>Machines register to your account, so signing in lists them here. This opens the accounts page in your browser, where you verify with {deviceWords().verifies}. Come back here when it finishes.</p>
       {:else}
@@ -62,7 +62,7 @@
         <summary>No account yet? Create one</summary>
         <form class="row" onsubmit={create}>
           <label for="account-name" class="visually-hidden">Account name</label>
-          <input id="account-name" bind:value={name} placeholder="Account name" autocomplete="username webauthn" spellcheck="false" disabled={held} />
+          <input id="account-name" class="th-input" bind:value={name} placeholder="Account name" autocomplete="username webauthn" spellcheck="false" disabled={held} />
           <button class="button" type="submit" disabled={busy || unsupported !== null || !name.trim()}>Create account with a passkey</button>
         </form>
       </details>
@@ -73,15 +73,14 @@
 
 <style>
   .account { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border: 1px solid var(--control-line); border-radius: 10px; }
-  h2 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
   p { margin: 0; color: var(--text-soft); font-size: 15px; }
   .who { color: var(--text); }
-  .alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; align-self: stretch; padding: 12px 16px; border: 1px solid var(--danger); border-radius: 10px; background: var(--danger-fill); }
+  .alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; align-self: stretch; padding: 16px; border: 1px solid var(--danger); border-radius: 12px; background: var(--danger-fill); }
   .alert p { flex: 1 1 220px; }
   .failure { color: var(--danger-text); }
   details { align-self: stretch; }
   summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-soft); }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  .row input { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); }
+  .row input { flex: 1 1 200px; width: auto; min-width: 0; }
   button:disabled { opacity: 0.6; cursor: progress; }
 </style>

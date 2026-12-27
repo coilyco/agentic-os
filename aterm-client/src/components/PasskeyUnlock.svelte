@@ -87,7 +87,7 @@
   summary::before { content: "+"; width: 1em; font-family: var(--font-mono); color: var(--brand); }
   details[open] > summary::before { content: "\2212"; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-self: stretch; }
-  .row :global(input) { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font-family: var(--font-mono); }
+  .row :global(input) { flex: 1 1 200px; width: auto; min-width: 0; }
   .failure { margin: 0; color: var(--danger-text); }
   button:disabled { opacity: 0.6; cursor: progress; }
 </style>

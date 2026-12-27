@@ -21,9 +21,7 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 2px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-family: var(--font-display); }
-  .card :global(ul), .card :global(.refusal) { margin-right: 10px; margin-bottom: 8px; }
+  .card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-family: var(--font-display); }
   .head { display: flex; align-items: center; gap: 8px; }
   .line { flex: 1; min-width: 0; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-  .head .button { min-height: 44px; }
 </style>

@@ -21,7 +21,7 @@
 
 {#if pages.configured && app.accounts.status === "signed-in"}
   <section class="pages" aria-labelledby="pages-title">
-    <h2 id="pages-title">Your pages</h2>
+    <h2 id="pages-title" class="th-heading th-heading--sm">Your pages</h2>
     {#if pages.listError}
       <div class="alert" role="alert">
         <p>{pages.listError}{pages.listed ? " The list below is the last one this window got." : ""}</p>
@@ -54,7 +54,7 @@
   </section>
 {:else if compact && pages.configured}
   <section class="pages" aria-labelledby="pages-title">
-    <h2 id="pages-title">Your pages</h2>
+    <h2 id="pages-title" class="th-heading th-heading--sm">Your pages</h2>
     <p>Sign in to see the pages seats send you.</p>
     <button class="button primary" type="button" disabled={busy} onclick={() => (app.accounts.hop ? signInThroughBrowser() : signIn())}>{busy ? "Waiting to finish" : "Sign in"}</button>
     {#if app.accounts.error}<p class="failure" role="alert">{app.accounts.error}</p>{/if}
@@ -63,7 +63,6 @@
 
 <style>
   .pages { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--control-line); border-radius: 10px; }
-  h2 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
   p { margin: 0; color: var(--text-soft); font-size: 15px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .row:has(.row-vine) { position: relative; }
@@ -76,7 +75,7 @@
   .row[aria-busy="true"] { cursor: progress; opacity: 0.7; }
   .title { font-weight: 600; overflow-wrap: anywhere; }
   .meta { font-size: 13px; color: var(--muted); }
-  .alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--danger); border-radius: 10px; background: var(--danger-fill); }
+  .alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px; border: 1px solid var(--danger); border-radius: 12px; background: var(--danger-fill); }
   .alert p { flex: 1 1 220px; }
   .failure { color: var(--danger-text); }
 </style>

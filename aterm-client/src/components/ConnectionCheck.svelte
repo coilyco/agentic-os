@@ -61,7 +61,7 @@
 
 <section class="check" aria-labelledby="check-title">
   <SeamVine seed={spotSeed(22)} edge="top" sides="end" reach={8} />
-  <h2 id="check-title">Connection check</h2>
+  <h2 id="check-title" class="th-heading th-heading--sm">Connection check</h2>
   <p class="lede">Tests each hop between this page and {host.label}, in order, and says which broke.</p>
   <div class="actions">
     <button class="button primary" type="button" onclick={check} disabled={running}>{running ? "Checking" : report ? "Check again" : "Check connection"}</button>
@@ -122,7 +122,6 @@
 
 <style>
   .check { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
-  h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 22px; }
   .lede, .hint, .note { margin: 0; color: var(--muted); }
   .lede { font-size: 15px; }
   .hint, .note { font-size: 13px; }
@@ -131,7 +130,7 @@
   .verdict { margin: 0; min-height: 1.5em; font-size: 17px; font-weight: 600; }
   .verdict.bad { color: var(--danger-text); }
   .hops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  li[data-hop], li[data-status="waiting"] { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow-wrap: anywhere; }
+  li[data-hop], li[data-status="waiting"] { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
   li[data-status="fail"] { border-color: var(--danger); background: var(--danger-fill); }
   li[data-status="maybe"] { border-color: var(--warn); background: var(--warn-fill); }
   li[data-status="skipped"] { opacity: 0.7; }
@@ -149,5 +148,5 @@
   details { font-size: 14px; color: var(--muted); }
   summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
   details ul { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
-  .fallback { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font-size: 12px; }
+  .fallback { width: 100%; padding: 16px; border-radius: 12px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font-size: 12px; }
 </style>

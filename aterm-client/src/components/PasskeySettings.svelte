@@ -124,11 +124,11 @@
             {#if renaming?.id === each.id}
               <label class="rename">
                 <span>Name for this passkey</span>
-                <input type="text" maxlength="64" bind:value={renaming.text} autocomplete="off" />
+                <input type="text" class="th-input" maxlength="64" bind:value={renaming.text} autocomplete="off" />
               </label>
               <div class="row">
-                <button type="button" disabled={busy !== null || !renaming.text.trim()} onclick={() => rename(each)}>{busy === "rename" ? "Saving" : "Save"}</button>
-                <button type="button" disabled={busy !== null} onclick={() => (renaming = null)}>Cancel</button>
+                <button type="button" class="button" disabled={busy !== null || !renaming.text.trim()} onclick={() => rename(each)}>{busy === "rename" ? "Saving" : "Save"}</button>
+                <button type="button" class="button" disabled={busy !== null} onclick={() => (renaming = null)}>Cancel</button>
               </div>
             {:else}
               <div class="head">
@@ -139,9 +139,9 @@
               {#if each.created}<span class="meta">Created {day(each.created)}</span>{/if}
               {#if each.lastUsed}<span class="meta">Last used {day(each.lastUsed)}</span>{/if}
               <div class="row">
-                <button type="button" disabled={busy !== null} aria-label="Rename {each.label}" onclick={() => (renaming = { id: each.id, text: each.label })}>Rename</button>
+                <button type="button" class="button" disabled={busy !== null} aria-label="Rename {each.label}" onclick={() => (renaming = { id: each.id, text: each.label })}>Rename</button>
                 {#if list.length > 1}
-                  <button type="button" disabled={busy !== null} aria-label="Remove {each.label}" onclick={() => (asking = each)}>Remove</button>
+                  <button type="button" class="button" disabled={busy !== null} aria-label="Remove {each.label}" onclick={() => (asking = each)}>Remove</button>
                 {/if}
               </div>
             {/if}
@@ -160,8 +160,8 @@
       <p class="title">Remove passkey?</p>
       <p>{asking.label} will no longer sign in to this account. Devices that are already signed in stay signed in.</p>
       <div class="row">
-        <button type="button" disabled={busy !== null} onclick={() => remove(asking!)}>{busy === "remove" ? "Removing" : "Remove passkey"}</button>
-        <button type="button" disabled={busy !== null} onclick={() => (asking = null)}>Cancel</button>
+        <button type="button" class="button" disabled={busy !== null} onclick={() => remove(asking!)}>{busy === "remove" ? "Removing" : "Remove passkey"}</button>
+        <button type="button" class="button" disabled={busy !== null} onclick={() => (asking = null)}>Cancel</button>
       </div>
     </div>
   {/if}
@@ -170,15 +170,15 @@
       <p class="title">Passkey removed</p>
       <p>{removed} can no longer be used with any device.</p>
       <p class="meta">Optional step: to stop your passkey manager offering it, remove it there too.</p>
-      <div class="row"><button type="button" onclick={() => (removed = null)}>OK</button></div>
+      <div class="row"><button type="button" class="button" onclick={() => (removed = null)}>OK</button></div>
     </div>
   {/if}
   <div class="row">
-    <button type="button" class="create" disabled={busy !== null} onclick={create}>{busy === "create" ? "Opening the accounts page" : "Create a passkey"}</button>
+    <button type="button" class="button primary" disabled={busy !== null} onclick={create}>{busy === "create" ? "Opening the accounts page" : "Create a passkey"}</button>
   </div>
   <p class="meta">This opens the accounts page, where you confirm with a passkey you already have, then create the new one. Your browser can also use a phone.</p>
   <div class="row">
-    <button type="button" disabled={busy !== null} onclick={another}>{busy === "code" ? "Opening the accounts page" : "Add a passkey on another browser"}</button>
+    <button type="button" class="button" disabled={busy !== null} onclick={another}>{busy === "code" ? "Opening the accounts page" : "Add a passkey on another browser"}</button>
   </div>
   <p class="meta">This opens the accounts page, where you confirm with a passkey you already have, then read the code for the other browser.</p>
   {#if googleLinked}
@@ -193,7 +193,7 @@
   .passkeys { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
   h3 { margin: 0; font: 600 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .card { display: flex; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--control-line); }
+  .card { display: flex; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--line); }
   .icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: #fff; color: var(--brand); }
   .body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
@@ -201,13 +201,8 @@
   .badge { font: 600 11px var(--font-body); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--brand); color: var(--brand); }
   .plain, .meta { color: var(--muted); font-size: 13px; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
-  button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  button.create { background: var(--brand); border-color: var(--brand); color: var(--brand-ink, #fff); }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  button:disabled { opacity: 0.5; cursor: progress; }
   .rename { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-  input { min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 15px var(--font-body); }
-  .confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
+  .confirm { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
   .confirm p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
   .confirm .title { font-weight: 600; }
   .note { margin: 0; color: var(--text); font-size: 14px; }

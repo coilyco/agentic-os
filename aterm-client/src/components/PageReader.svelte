@@ -131,7 +131,7 @@
     <header>
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closePage}><Icon name="back" /></button>
       <div class="who">
-        <h2 id="reader-title">{row?.title ?? "This page is gone"}</h2>
+        <h2 id="reader-title" class="th-heading th-heading--sm">{row?.title ?? "This page is gone"}</h2>
         {#if row}<p class="from">{fromText(row)}</p>{/if}
       </div>
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
@@ -207,7 +207,7 @@
   }
   header { display: flex; align-items: center; gap: 10px; }
   .who { flex: 1; min-width: 0; }
-  h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+  h2 { overflow-wrap: anywhere; }
   .from { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .leave { min-width: 44px; font-size: 14px; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

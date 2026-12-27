@@ -88,7 +88,7 @@ it("one tap on a daemon card's option leaves an ordered record", async () => {
   expect(order.indexOf("click")).toBeLessThan(order.indexOf("card-gone"));
   expect(events.map((event) => event.t), "times go backwards").toEqual([...events.map((event) => event.t)].sort((a, b) => a - b));
   const click = events.find((event) => event.type === "click" && /button\.option/.test(event.target))!;
-  expect(click.target).toMatch(/button\.option\[1\]$/);
+  expect(click.target).toMatch(/button\.option(\.th-option)?\[1\]$/);
   expect(click.renderer).toBe("daemon-card");
 });
 
@@ -102,7 +102,7 @@ it("the record holds no seat words, address or token, and one tap copies it", as
   fireEvent.click(await screen.findByRole("button", { name: /Copy trace/ }));
   await screen.findByRole("button", { name: "Trace copied" });
   expect(copied).toContain("taptrace v1");
-  expect(copied).toMatch(/click \S*button\.option\[1\] @/);
+  expect(copied).toMatch(/click \S*button\.option(\.th-option)?\[1\] @/);
   const host = new URL(bed.mock.url).host;
   for (const banned of ["Behind a button", "Pinned", "alerts pinned", "trace-1", host, "127.0.0.1", "token", "Bearer", SEATS.imp.name, SEATS.imp.id]) {
     expect(copied, `the record holds ${banned}`).not.toContain(banned);

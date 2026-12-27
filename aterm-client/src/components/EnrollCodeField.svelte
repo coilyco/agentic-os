@@ -17,6 +17,7 @@
 
 <label for={id} class="visually-hidden">Enrollment code</label>
 <input
+  class="th-input"
   {id}
   {value}
   oninput={reshape}
