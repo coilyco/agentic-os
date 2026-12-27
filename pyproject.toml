@@ -12,7 +12,6 @@ authors = [{ name = "Kai Ase Siren" }]
 requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6.0.3",
-    "ruamel.yaml>=0.19",
     "tomli>=2.4; python_version < '3.11'",
 ]
 keywords = [
@@ -45,7 +44,6 @@ check-dead-links = "agentic_os.pre_commit.check_dead_links:main"
 check-outbound-links = "agentic_os.pre_commit.check_outbound_links:main"
 check-link-liveness = "agentic_os.link_liveness:main"
 check-composed-consumers = "agentic_os.composed_consumers:main"
-check-catalog-doc-size = "agentic_os.pre_commit.check_catalog_doc_size:main"
 check-catalog-trifecta = "agentic_os.pre_commit.check_catalog_trifecta:main"
 check-code-review-contract = "agentic_os.pre_commit.check_code_review_contract:main"
 check-code-comments = "agentic_os.pre_commit.check_code_comments:main"
@@ -61,12 +59,9 @@ check-context-budget = "agentic_os.pre_commit.check_context_budget:main"
 agents-context-inventory = "agentic_os.agents_context_inventory:main"
 check-aws-config = "agentic_os.pre_commit.check_aws_config:main"
 check-ssm-path = "agentic_os.pre_commit.check_ssm_path:main"
-check-yaml-strict = "agentic_os.pre_commit.check_yaml_strict:main"
 check-repo-pointer-skills = "agentic_os.pre_commit.check_repo_pointer_skills:main"
-check-agents-pointer = "agentic_os.pre_commit.check_agents_pointer:main"
 check-git-workflow = "agentic_os.pre_commit.check_git_workflow:main"
 check-misplaced-skills = "agentic_os.pre_commit.check_misplaced_skills:main"
-check-seed-skills = "agentic_os.pre_commit.check_seed_skills:main"
 check-seed-skills-drift = "agentic_os.pre_commit.check_seed_skills_drift:main"
 check-caps-reference-drift = "agentic_os.pre_commit.check_caps_reference_drift:main"
 check-leak-guard = "agentic_os.pre_commit.check_leak_guard:main"

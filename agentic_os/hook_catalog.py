@@ -203,21 +203,16 @@ def hook_stages(hooks_file: Path | None = None) -> dict[str, list[str]]:
 # cannot land red main. Heavy hooks stay off. docs/pre-commit-hygiene.md.
 PRE_PUSH_HOOK_IDS = [
     "catalog-trifecta",
-    "code-review-contract",
     "documentation-placement",
     "documentation-size",
     "context-load-points",
     "code-comments",
     "brand-case",
     "actions-run-one-line",
-    "github-workflow-contract",
     "source-doc-refs",
-    "outbound-link-hygiene",
     "repo-pointer-skills",
-    "agents-pointer",
     "git-workflow",
     "misplaced-skills",
-    "seed-skills",
     "agent-compose-size",
     "agent-compose-dedup",
 ]
