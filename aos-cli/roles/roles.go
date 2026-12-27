@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -36,9 +37,14 @@ type Role struct {
 	Purpose     string   `json:"purpose"`
 	Identity    Identity `json:"identity"`
 	// PinnedByDefault says a client starts the role's seats pinned. Absent reads false.
-	PinnedByDefault bool   `json:"pinned_by_default,omitempty"`
-	Seats           []Seat `json:"seats"`
+	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
+	// OpensOn is the tab a client opens the role's seats on. Absent leaves it to the client.
+	OpensOn string `json:"opens_on,omitempty"`
+	Seats   []Seat `json:"seats"`
 }
+
+// OpensOnTabs are the values OpensOn may take. A client opens only the tabs it has.
+var OpensOnTabs = []string{"messages", "views", "browser", "terminal"}
 
 type Identity struct {
 	Name     string `json:"name"`
@@ -115,6 +121,8 @@ func validateRole(role Role, seen map[string]bool) error {
 		return fmt.Errorf("the role list gives %q color %q, want #rrggbb", role.Slug, role.Color)
 	case strings.TrimSpace(role.Identity.Name) == "":
 		return fmt.Errorf("the role list gives %q no identity name", role.Slug)
+	case role.OpensOn != "" && !slices.Contains(OpensOnTabs, role.OpensOn):
+		return fmt.Errorf("the role list gives %q opens_on %q, want one of %v", role.Slug, role.OpensOn, OpensOnTabs)
 	}
 	keys := map[string]bool{}
 	for _, seat := range role.Seats {

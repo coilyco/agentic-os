@@ -381,6 +381,8 @@ def test_the_goose_plugin_is_written_once_and_repointed(tmp_path: Path) -> None:
     assert not MODULE.write_goose_plugin(tmp_path)
 
     written = hooks.read_text()
+    guard = json.loads(written)["hooks"]["PreToolUse"][0]
+    assert guard["matcher"] == "^shell$" and "seat_login_guard" in guard["hooks"][0]["command"]
     hooks.write_text(written.replace("seat_rule_claim_guard", "moved"))
     assert MODULE.write_goose_plugin(tmp_path)
     assert hooks.read_text() == written

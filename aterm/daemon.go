@@ -57,6 +57,8 @@ type daemon struct {
 	// seatUser is who seats run as, nil to run them as the daemon. See seat_user.go.
 	seatUser  *seatUser
 	seatRoles []string
+	// hostAliases maps a typed `@host` to a daemon host, set once at start (COI-6009).
+	hostAliases map[string]string
 	// keeper opens a seat for each kept role that has none, nil when the host keeps none.
 	keeper *seatKeeper
 	// seatEnv is set once at start. See daemon_seatenv.go.
@@ -128,6 +130,7 @@ type daemon struct {
 	seen    map[string]map[string]string
 	retired map[string]time.Time
 	asks    map[string]*pendingAsk
+	secrets secretBook
 	// asksPath is where pending questions are kept, empty for in memory only.
 	asksMu    sync.Mutex
 	asksPath  string
@@ -215,6 +218,8 @@ type daemon struct {
 	// idleClients are the unlocked remote devices the idle sweep watches, guarded by mu.
 	idleClients map[*client]struct{}
 	idleLimit   time.Duration
+	// loopbackUnlock makes a browser on this host unlock before it types. COI-3569.
+	loopbackUnlock bool
 	// pushMu orders roster pushes, so a delta never overtakes the one before it.
 	pushMu     sync.Mutex
 	conns      int
@@ -367,12 +372,16 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// IdleLock is how long a remote device stays unlocked with no action, 0 for no limit.
 	IdleLock time.Duration
+	// LoopbackUnlock asks a browser on this host for an unlock before it types.
+	LoopbackUnlock bool
 	// DraftStashAfter stashes a draft left untouched this long, 0 for never (COI-5489).
 	DraftStashAfter time.Duration
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
 	SeatRoles []string
+	// HostAliases maps a typed `@host` to a daemon host name, none when unset.
+	HostAliases map[string]string
 	// KeepSeats names the roles this host keeps one live seat of, empty for none (COI-5052).
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
@@ -610,7 +619,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
+	d.hostAliases = options.HostAliases
 	d.idleLimit = options.IdleLock
+	d.loopbackUnlock = options.LoopbackUnlock
 	d.draftAfter = options.DraftStashAfter
 	d.seatEnv = options.SeatEnv
 	d.guardShims = options.GuardShims
@@ -873,7 +884,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, secretFormFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -1312,6 +1323,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "host_keep", ID: message.ID, Kept: d.keeper.report()})
 	case "host_name":
 		return d.hostNameFrame(cl, message)
+	case "host_resolve":
+		return d.hostRouteFrame(cl, message)
 	case "pin", "pins_merge":
 		return d.pinFrame(cl, message)
 	case "page_dismiss", "page_dismissals_merge":
@@ -1374,6 +1387,11 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		for _, ask := range d.secrets.list() {
+			if err := cl.c.write(frame{Type: "secret_ask", SecretAsk: &ask}); err != nil {
+				return err
+			}
+		}
 		if waiting := d.users.PendingApprovals(); cl.web && len(waiting) > 0 {
 			return cl.c.write(frame{Type: "approvals", Approvals: waiting})
 		}
@@ -1400,6 +1418,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.viewCall(cl, message)
 	case "view_close":
 		return d.closeView(cl, message)
+	case "secret_ask":
+		return d.secretAskFrame(cl, message)
+	case "secret_answer", "secret_cancel":
+		return d.secretAnswer(cl, message)
 	case "ask":
 		return d.ask(cl, message)
 	case "answer":
@@ -2145,12 +2167,21 @@ func (d *daemon) typingRefusalVia(cl *client, message string, under func(pid int
 		return withReason(reasonPasskeyRequired, errors.New("unlock this device with its passkey or device key before it types"))
 	}
 	if !clientUnder(cl, under) {
+		if d.loopbackLocked(cl) {
+			return withReason(reasonPasskeyRequired, errors.New("unlock this browser with its passkey or device key before it types"))
+		}
 		return nil
 	}
 	if len(cl.pids) == 0 {
 		return withReason(reasonPeerUnread, errors.New("the daemon could not tell which process this connection is, so it cannot type"))
 	}
 	return withReason(reasonSessionDescendant, errors.New(message))
+}
+
+// loopbackLocked says a browser on this host has not yet proved a person is there. A
+// process outside every session otherwise types as the operator. COI-3569.
+func (d *daemon) loopbackLocked(cl *client) bool {
+	return d.loopbackUnlock && cl.web && !cl.remote && !d.users.Unlocked(cl)
 }
 
 // typingStanding is the answer a welcome carries, so a client can show its
@@ -2160,7 +2191,7 @@ func (d *daemon) typingStanding(cl *client) *typingStanding {
 	if err := d.typingRefusal(cl, ""); err != nil {
 		standing = &typingStanding{Reason: reasonFor(err)}
 	}
-	if cl.remote {
+	if cl.remote || (d.loopbackUnlock && cl.web) {
 		standing.Passkey, standing.DeviceKey = d.users.Standing(cl)
 	}
 	return standing
