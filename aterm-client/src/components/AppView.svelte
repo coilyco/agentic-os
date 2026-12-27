@@ -6,7 +6,7 @@
   import { app } from "../lib/app.svelte";
   import { openLink } from "../lib/link-notice.svelte";
   import { PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
-  import { resultText, ViewBridge, viewDocument, type DisplayMode, type View } from "../lib/mcp-apps";
+  import { resultText, AppBridgeHandshakeBuffer, viewDocument, type DisplayMode, type View } from "../lib/mcp-apps";
 
   let { view }: { view: View } = $props();
 
@@ -20,7 +20,7 @@
   let fullscreen = $state(false);
   let silent = $state(false);
   let showText = $state(false);
-  let bridge: ViewBridge | undefined;
+  let bridge: AppBridgeHandshakeBuffer | undefined;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   // A view re-sent with its result carries the same html, so srcdoc does not change and the view does not reload.
   const doc = $derived(viewDocument(view.html, view.csp));
@@ -32,7 +32,7 @@
   }
 
   onMount(() => {
-    bridge = new ViewBridge(
+    bridge = new AppBridgeHandshakeBuffer(
       {
         callTool: (name, args) => app.connection?.views?.call(view.id, "tools/call", { name, arguments: args }) ?? Promise.reject(new Error("This host no longer forwards view calls.")),
         readResource: (uri) => app.connection?.views?.call(view.id, "resources/read", { uri }) ?? Promise.reject(new Error("This host no longer forwards view calls.")),
