@@ -1,8 +1,8 @@
 #!/bin/bash
-# COI-4764 runner: 5h of watch.py, pushed hourly so a relaunch loses nothing.
+# COI-4764 runner: 5h of watch.py, committed hourly on real disk. The seat pushes.
 set -u
 R=/home/coilysiren/coi4764-run/agentic-os; D=$R/coi-4764; cd $R
-commit() { git add coi-4764 && git commit -q --no-gpg-sign -m "data(coi-4764): $1" && git push -q origin coi-4764-prompt-count; } >>$D/push.log 2>&1
+commit() { git add coi-4764 && git commit -q --no-gpg-sign -m "data(coi-4764): $1"; } >>$D/push.log 2>&1
 START=$(date +%s); END=$((START + 5*3600))
 echo "{\"t\": \"$(date -u +%FT%TZ)\", \"ev\": \"run_start\", \"end\": \"$(date -u -d @$END +%FT%TZ)\"}" >> $D/events.jsonl
 python3 -I $D/watch.py $END 30 $D/events.jsonl 2>>$D/watch.err &
