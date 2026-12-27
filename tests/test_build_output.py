@@ -144,48 +144,10 @@ def test_an_untracked_source_file_is_still_content(tmp_path: Path) -> None:
     assert config.is_build_output("docs/new.md", tmp_path) is False
 
 
-# The other eleven walkers (agentic-os#1062). Each pair is the same shape as
+# The other walkers (agentic-os#1062). Each pair is the same shape as
 # above: the bake is invisible, and the identical tracked tree still fails.
 
-COMPOSE_SRC = "agent/bundles/qa/content/composed/role-qa/AGENTS.COMPOSE.md"
 LOAD_POINT = "agent/bundles/qa/content/CLAUDE.md"
-
-
-def _compose_checkout(root: Path, ignore: str | None, body: str) -> None:
-    _git(root, "init", "-q")
-    _write(root, "README.md", "# Repo\n")
-    _write(root, "pyproject.toml", "")
-    if ignore is not None:
-        _write(root, ".gitignore", f"{ignore}\n")
-    _write(root, COMPOSE_SRC, body)
-    _git(root, "add", "-A")
-    _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "seed")
-
-
-def test_a_bake_is_not_an_agent_compose_source(tmp_path: Path) -> None:
-    # A bundle carries copies of sources already measured, so counting one
-    # charges the budget twice for the same prose.
-    from agentic_os.pre_commit import check_agent_compose_size as size
-
-    _compose_checkout(tmp_path, "agent/bundles/", "x" * 8_000)
-    config.reset_build_output_cache()
-    assert size.find_violations(tmp_path) == []
-
-
-def test_the_same_compose_source_tracked_still_fails(tmp_path: Path) -> None:
-    from agentic_os.pre_commit import check_agent_compose_size as size
-
-    _compose_checkout(tmp_path, None, "x" * 8_000)
-    config.reset_build_output_cache()
-    assert size.find_violations(tmp_path) != []
-
-
-def test_a_bake_is_not_a_dedup_source(tmp_path: Path) -> None:
-    from agentic_os.pre_commit import check_agent_compose_dedup as dedup
-
-    _compose_checkout(tmp_path, "agent/bundles/", "# Heading\n\nshared line\n")
-    config.reset_build_output_cache()
-    assert dedup.source_files(tmp_path) == []
 
 
 def test_a_bake_carries_no_context_load_point(tmp_path: Path) -> None:

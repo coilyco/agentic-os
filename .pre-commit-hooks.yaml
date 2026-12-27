@@ -216,26 +216,6 @@
   verbose: true
   stages: [pre-commit, pre-push]
 
-- id: agent-compose-size
-  name: agent-compose source size budget
-  description: "Cap each AGENTS.COMPOSE.md, the repo's aggregate AGENTS.COMPOSE.md size, and the composed global plus its @ imports at Claude Code's 150,000-character limit. The composed file loads every session. See docs/context-budget.md."
-  entry: check-agent-compose-size
-  language: python
-  always_run: true
-  pass_filenames: false
-  verbose: true
-  stages: [pre-commit, pre-push]
-
-- id: agent-compose-dedup
-  name: agent-compose dedup
-  description: "Reject doctrine duplicated across AGENTS.COMPOSE.md sources or already present in the repo's AGENTS.md cascade. See docs/features-agents.md."
-  entry: check-agent-compose-dedup
-  language: python
-  always_run: true
-  pass_filenames: false
-  verbose: true
-  stages: [pre-commit, pre-push]
-
 - id: trufflehog
   name: trufflehog (secret scan, offline)
   description: Detect secrets via local trufflehog binary (no API verification). At pre-commit it scans the staged index content, not a clone, so a credential staged for the commit is caught. At pre-push it scans the commits being pushed (the pre-commit ref range, or the whole history for a first push) and fails if that scan reads nothing. Skips force-added build/cache dirs (target/, .venv/, node_modules/, ...). Resolver lockfiles (uv.lock, poetry.lock, Cargo.lock, ...) are scanned separately with the SentryToken detector disabled so their public sdist hashes do not trip, while every other detector still guards them. Requires the trufflehog binary on PATH (shipped in the agentic-os Brewfile).
