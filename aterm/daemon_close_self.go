@@ -64,12 +64,12 @@ func closeUnpushed(s *ptySession, force bool) error {
 	if force {
 		return nil
 	}
-	work := unpushedWork(s.workingDir())
+	work := seatUnpushedWork(s.pid, s.workingDir())
 	if work == "" {
 		return nil
 	}
 	return withReason(reasonUnpushedWork, withExit(exitUsage, fmt.Errorf(
-		"%s holds unpushed work in %s, so it stays open unless forced", s.name, work)))
+		"%s may hold unpushed work in %s, so it stays open unless forced", s.name, work)))
 }
 
 // closeSelf ends the session the caller's token names, never a Target (COI-3403). The

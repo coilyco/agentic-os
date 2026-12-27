@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -107,26 +108,92 @@ func seatCheckouts(ctx context.Context, dir string) []string {
 }
 
 // unpushedWork names the first checkout the seat working in dir owns that holds work no
-// remote has, or "". A checkout git cannot read counts as holding nothing.
+// remote has, or "". One git cannot read, or a check out of time, is named (COI-5904).
 func unpushedWork(dir string) string {
+	return seatUnpushedWork(0, dir)
+}
+
+// seatUnpushedWork is unpushedWork for the seat process pid working in cwd, plus the
+// shadow its launcher variable names, since cwd and a path marker can both miss it.
+func seatUnpushedWork(pid int, cwd string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), unpushedBudget)
 	defer cancel()
-	for _, repo := range seatCheckouts(ctx, dir) {
-		if work := checkoutWork(ctx, repo); work != "" {
+	repos := seatCheckouts(ctx, cwd)
+	if projects := seatShadow(pid, cwd); projects != "" {
+		repos = append(checkouts(projects), repos...)
+	}
+	return firstWork(ctx, dedupe(repos))
+}
+
+// seatShadow is the projects directory of the shadow pid was launched into, where the
+// seat's cwd is in it or its launcher variable names a shadow that is still there.
+func seatShadow(pid int, cwd string) string {
+	if projects := shadowOf(pid, cwd); projects != "" {
+		return projects
+	}
+	projects := resolved(processEnv(pid, nativeSessionProjectsEnv))
+	if !filepath.IsAbs(projects) || filepath.Base(projects) != "projects" {
+		return ""
+	}
+	if info, err := os.Stat(projects); err != nil || !info.IsDir() {
+		return ""
+	}
+	return projects
+}
+
+func dedupe(repos []string) []string {
+	seen := map[string]bool{}
+	var kept []string
+	for _, repo := range repos {
+		if !seen[repo] {
+			seen[repo] = true
+			kept = append(kept, repo)
+		}
+	}
+	return kept
+}
+
+func firstWork(ctx context.Context, repos []string) string {
+	for _, repo := range repos {
+		work, err := checkoutWork(ctx, repo)
+		if err != nil {
+			return fmt.Sprintf("%s (not verified: %v)", repo, err)
+		}
+		if work != "" {
 			return fmt.Sprintf("%s (%s)", repo, work)
 		}
+	}
+	if ctx.Err() != nil {
+		return fmt.Sprintf("its checkouts (not verified: %v)", ctx.Err())
 	}
 	return ""
 }
 
 // checkoutWork is changed files plus current-branch commits no remote has and that have
 // not landed. A shadow shares its other branches with every seat.
-func checkoutWork(ctx context.Context, repo string) string {
-	commits := gitCount(ctx, repo, "rev-list", "--count", "HEAD", "--not", "--remotes")
+func checkoutWork(ctx context.Context, repo string) (string, error) {
+	commits := 0
+	// A checkout with no commit yet has none to push, and its status still counts.
+	if _, err := gitRun(ctx, repo, "rev-parse", "--verify", "--quiet", "HEAD"); err == nil {
+		counted, err := gitRun(ctx, repo, "rev-list", "--count", "HEAD", "--not", "--remotes")
+		if err != nil {
+			return "", err
+		}
+		if commits, err = strconv.Atoi(counted); err != nil {
+			return "", err
+		}
+	}
 	if commits > 0 && landed(ctx, repo) {
 		commits = 0
 	}
-	changed := gitLines(ctx, repo, "status", "--porcelain")
+	status, err := gitRun(ctx, repo, "status", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	changed := 0
+	if status != "" {
+		changed = len(strings.Split(status, "\n"))
+	}
 	var parts []string
 	if commits > 0 {
 		parts = append(parts, fmt.Sprintf("%d commit(s) on no remote", commits))
@@ -134,7 +201,7 @@ func checkoutWork(ctx context.Context, repo string) string {
 	if changed > 0 {
 		parts = append(parts, fmt.Sprintf("%d changed file(s)", changed))
 	}
-	return strings.Join(parts, ", ")
+	return strings.Join(parts, ", "), nil
 }
 
 // defaultRefs are where a merged branch's content lands, the first one present used.
@@ -204,24 +271,18 @@ func touching(ctx context.Context, repo, span string, files []string) []string {
 }
 
 func gitOutput(ctx context.Context, repo string, args ...string) string {
+	output, _ := gitRun(ctx, repo, args...)
+	return output
+}
+
+// gitRun is gitOutput that says when git failed or ran out of time, for a check that
+// must not read a failure as an empty answer.
+func gitRun(ctx context.Context, repo string, args ...string) (string, error) {
 	output, err := exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...).Output()
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return strings.TrimSpace(string(output))
-}
-
-func gitCount(ctx context.Context, repo string, args ...string) int {
-	count, _ := strconv.Atoi(gitOutput(ctx, repo, args...))
-	return count
-}
-
-func gitLines(ctx context.Context, repo string, args ...string) int {
-	output := gitOutput(ctx, repo, args...)
-	if output == "" {
-		return 0
-	}
-	return len(strings.Split(output, "\n"))
+	return strings.TrimSpace(string(output)), nil
 }
 
 // knownOrigin keeps a launcher's origin only when it is one of the two values.
