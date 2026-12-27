@@ -28,9 +28,13 @@ A dismissed note is deleted, with no restore. The set keeps its newest 64.
 * **Web Push** - `pushPayload{kind: "note", session, role, identity, title: "<identity> sent a note", body: <text>, tag: "treehouse-note-<id>"}`. A body that would overflow one record (a `<` is six bytes once JSON escapes it) is shortened by `fitPush` to fit 3600 bytes.
 * **Android** - the broker event `treehouse.reg.event.v1` with `kind: "note"` and a body of up to 1024, then FCM. A broker whose ready lacks `note-event` gets a `notify` with the body cut to 140 (`noteForBroker`), so the phone still rings and the tap opens the app. A phone with the app on screen shows nothing, since the stack already does.
 
+## One set per daemon, and its peers
+
+A note is an entry of the `notes` [replica set](replica.md), key the note id. Every linked daemon holds a copy, so a client attached to any host reads the note and dismisses it, with the host that took it stopped. A dismissal is a tombstone, so a peer that was away drops the note when its link returns. Only the daemon that took `send_note` sends the push, so a copy raises no second one. The cap of 64 holds across the union, each replica dismissing the oldest. Peers reconcile on link-up, so a note a seat sent while a link was down reaches the peer then.
+
 ## On disk
 
-`notes.json` sits beside `page-dismissals.json` in the daemon's state directory, as `{format: "aterm.notes.v1", notes}` oldest first, at 0600, written to a temp file and renamed. A missing file is an empty set, and a file in another format starts empty and is logged.
+`replica-notes.json` sits beside `page-dismissals.json` in the daemon's state directory ([format](replica.md#on-disk)). A daemon that has only the older `notes.json` (`{format: "aterm.notes.v1", notes}`) takes its notes into the set once, and leaves that file as it was. A file in another format starts empty and is logged.
 
 ## The client
 
@@ -38,7 +42,7 @@ The notification area is one stack of mixed items **under the text entry**, newe
 
 * **Where.** One stack, always atop the view and never in or below a text entry (COI-5263, reversing COI-5213's "under the entry"). On a seat above phone width it fills the seat header's band, between the vines and clear of the right rail, scrolls inside it, and moves nothing below. The pages card is one row there. Elsewhere (the overview, settings, a host, a phone) it heads the main column in the flow. The soft keyboard folds it (`app.keyboardUp`) so the seat keeps its output.
 * **A note** shows its whole text with its line breaks, wrapped, never cut, with who left it (identity, then role as the roster names it) and when. Dismiss sends `note_dismiss` and the `notes` answer takes it off, on every device. A refusal (a locked device) is said in the stack in the lock's own words, and the note stays. Focus moves to the next Dismiss.
-* **One set per daemon.** `app.notes` is keyed by host, and the stack shows the attached host's. A daemon without the `notes` feature drops its set.
+* **The attached host's set, which holds its peers' notes too** ([replica sets](replica.md), COI-5810). `app.notes` is keyed by host, and the stack shows the attached host's. A daemon without the `notes` feature drops its set.
 * **Web Push.** The worker shows `kind: "note"` with the whole text as the body and `requireInteraction`, so it stays until tapped. A focused window gets it silent and closed, since the stack has it. The tap carries no seat: it focuses the window, or opens the app at its start.
 * **The Android app.** `parseTap` reads a `note` tap as a machine tap (`session` null), so it opens that machine and no seat, as `reachable` does. The Kotlin side is another seat's.
 * **Ordering across clocks.** A note's time is the daemon's, an opened page's is this device's. They are compared as they stand.

@@ -69,6 +69,8 @@ type daemon struct {
 	timers     timerStore
 	dismissals dismissalStore
 	notes      noteStore
+	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
+	replica *replicas
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
@@ -253,9 +255,13 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
 		discovery:   newHostDiscovery(),
 		mesh:        newMeshNet(),
+		replica:     newReplicas(),
 		logf:        logf,
 	}
 	d.users = newLocalUsers(d.userHost())
+	d.notes.init()
+	d.notes.set.remote = func([]replicaEntry) { d.notesReplicated() }
+	d.registerReplica(&d.notes.set)
 	return d
 }
 

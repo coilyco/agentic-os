@@ -511,6 +511,7 @@ func (d *daemon) serveLink(link *meshLink) {
 		defer close(served)
 		d.readLink(link)
 	}()
+	go d.watchReplicas(link, served)
 	ticker := time.NewTicker(meshPace.ping)
 	defer ticker.Stop()
 	defer func() {
@@ -616,6 +617,10 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshRedirected(link, message), true
 	case meshBlocked:
 		return d.meshBlockedNotice(link, message), true
+	case meshReplicaSync:
+		return d.meshReplicaSynced(message), true
+	case meshReplicaPush:
+		return d.meshReplicaPushed(message), true
 	case meshEvent:
 		d.meshNotice(link, message)
 		return frame{}, false
