@@ -117,3 +117,9 @@ transcript by tool_use id. Tested on the 11:20Z COI-1929 call (fixture-linear/).
 That test turned up a C3 arithmetic bug, fixed here before any real dwell was computed: intervals were not
 clipped to the window, so changes after the window end added time past it. The rule text is unchanged, and
 each interval is now clipped to [window start, window end]. The fixture gives 10080.0 min as expected.
+
+Parsing-only change under 3a, 2026-12-27T13:13:44Z, before any real pull. The allowlist went live on ser8 at 13:11Z
+(genial-turtle, aos-native apply ab630f2f, mcporter.json readback grep -c QueryIssueActivity = 1). A probe
+of 2 records at about 13:12Z (fixture-mcporter/) returned rc 0 in shape {"results": [{issue, pagination, timeline}]}.
+linear_dwell.py now reads "results", and it reads only *.json pages from the raw directory. Rules are unchanged.
+Both fixtures still parse, and fixture-linear still gives 10080.0 min. Tomorrow's 05:50Z timer takes branch 2a.

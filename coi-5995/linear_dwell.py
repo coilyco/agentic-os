@@ -58,7 +58,7 @@ def ts(s):
 def timelines(raw):
     """Map identifier to its status changes, from every saved page."""
     got, errored = {}, set()
-    for f in sorted(os.listdir(raw)):
+    for f in sorted(x for x in os.listdir(raw) if x.endswith(".json")):
         page = json.load(open(os.path.join(raw, f)))
         if page["rc"] != 0:
             errored.update(page["ids"])
@@ -71,7 +71,7 @@ def timelines(raw):
                     if c.get("type") == "text":
                         items.append(json.loads(c["text"]))
                 continue
-            for issue in it.get("issues", [it]) if isinstance(it, dict) else []:
+            for issue in (it.get("results") or it.get("issues") or [it]) if isinstance(it, dict) else []:
                 ident = (issue.get("issue") or {}).get("identifier")
                 if not ident:
                     continue
