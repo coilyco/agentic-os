@@ -125,7 +125,7 @@ func rootFlagTakesValue(name string) bool {
 
 func isRootSubcommand(value string) bool {
 	switch value {
-	case "repositories", "version", "converge", "models", "claude-ui", "acompose", "acompose-checkin",
+	case "repositories", "version", "converge", "models", "claude-ui", "mcp-bridge", "acompose", "acompose-checkin",
 		"_native-shadow", "_session-id", "_launch-agent", "_launch-profiles",
 		"_container-acompose",
 		"_container-socks-forward":
@@ -258,6 +258,16 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					&cli.StringFlag{Name: "spinner-mode", Usage: "replace the harness spinner verbs or append to them", Value: "replace"},
 				},
 				Action: runClaudeUI,
+			},
+			{
+				Name:        "mcp-bridge",
+				Usage:       "serve one inventory MCP server over stdio, sending its headers (a goose launch runs this)",
+				Description: "Goose's URL flag carries no header, so a server that needs one mounts through this. Header variables expand here, in memory.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "server", Required: true, Usage: "inventory server name"},
+					&cli.StringFlag{Name: "inventory", Usage: "mcporter inventory (defaults to ~/.mcporter/mcporter.json)"},
+				},
+				Action: runMCPBridge,
 			},
 			{
 				Name:  "version",
