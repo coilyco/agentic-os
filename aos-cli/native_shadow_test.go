@@ -2359,7 +2359,6 @@ func TestACleanCheckoutReportsNoOrphanBranches(t *testing.T) {
 }
 
 // The standalone case only pins that the credential is NOT copied.
-// teable:coilyco-flight-deck/agentic-os#7021.
 func TestStageNativeRoleHomeLinksClaudeCredential(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "source")
 	target := filepath.Join(t.TempDir(), "target")

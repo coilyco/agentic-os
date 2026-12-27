@@ -52,7 +52,7 @@ spelling, such as SSM parameters, pass with no allowlist. Liveness is
 job is not built yet. `check-composed-consumers` is a second network CLI, run by
 CI on pull requests: it fails a deleted composed source another repo's `roles.kdl` still selects. Page-shape validation is deferred until the format has
 more than one instance: its only draft is
-coilysiren/inbox#417.
+a record in the inbox repo.
 
 ## Manual opt-ins
 

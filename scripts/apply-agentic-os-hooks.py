@@ -509,7 +509,7 @@ def apply_to_repo(repo_dir: Path, rev: str, dry_run: bool) -> tuple[str, str]:
     if not (repo_dir / ".git").exists():
         return ("skipped", "not a git working tree")
     # The source repo dogfoods through `repo: local`, so writing the managed
-    # block would duplicate every hook id. Its git hooks still install (#1192).
+    # block would duplicate every hook id. Its git hooks still install.
     if repo == hook_catalog.SOURCE_REPO:
         if dry_run:
             return ("dryrun", "install hooks only, config is hand-maintained")
