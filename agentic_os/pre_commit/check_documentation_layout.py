@@ -27,6 +27,7 @@ from agentic_os.config import (
     ratified_guides,
     ratified_patterns,
     shipped_policy_path,
+    skip_notice,
 )
 from agentic_os.pre_commit.tree import should_skip
 from agentic_os.pre_commit.caps import CAP_IS_DELIBERATE
@@ -712,8 +713,7 @@ def _report(hook_id: str, violations: list[str]) -> int:
 
 def main_placement() -> int:
     if not _enabled(PLACEMENT_HOOK_ID):
-        print(f"{PLACEMENT_HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(PLACEMENT_HOOK_ID)
     return _report(
         PLACEMENT_HOOK_ID,
         check_docs_flatness()
@@ -727,8 +727,7 @@ def main_placement() -> int:
 
 def main_size() -> int:
     if not _enabled(SIZE_HOOK_ID):
-        print(f"{SIZE_HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(SIZE_HOOK_ID)
     return _report(
         SIZE_HOOK_ID,
         check_band_declaration()

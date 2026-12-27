@@ -21,7 +21,7 @@ except ModuleNotFoundError:
     )
     sys.exit(2)
 
-from agentic_os.config import is_enabled
+from agentic_os.config import is_enabled, skip_notice
 from agentic_os.pre_commit.caps import CAP_IS_DELIBERATE
 
 HOOK_ID = "check-skills"
@@ -584,8 +584,7 @@ def skills_for_paths(paths: list[str]) -> set[str] | None:
 
 def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
     if not is_enabled(hook_id):
-        print(f"{hook_id}: disabled by repo config")
-        return 0
+        return skip_notice(hook_id)
     if argv is None:
         argv = sys.argv
 
