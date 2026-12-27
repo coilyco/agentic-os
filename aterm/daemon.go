@@ -75,6 +75,14 @@ type daemon struct {
 	widgetSet replicaSet
 	// feedbackSet copies feedback reports to peers, so a seat there can file them.
 	feedbackSet replicaSet
+	// timerSet copies this host's pending timers to its peers, and claimSet says which
+	// a peer took over (daemon_timers_mesh.go).
+	timerSet, claimSet replicaSet
+	timerSync          chan struct{}
+	// settleUntil is a unix nano before which a long-late timer is held back. meshOn is
+	// set once configureMesh has written the mesh's trust and name, which timers read.
+	settleUntil atomic.Int64
+	meshOn      atomic.Bool
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
@@ -259,9 +267,11 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
 		discovery:   newHostDiscovery(),
 		mesh:        newMeshNet(),
+		timerSync:   make(chan struct{}, 1),
 		replica:     newReplicas(),
 		logf:        logf,
 	}
+	d.timers.changed = d.nudgeTimerSync
 	d.users = newLocalUsers(d.userHost())
 	d.notes.init()
 	d.notes.set.remote = func([]replicaEntry) { d.notesReplicated() }
@@ -272,6 +282,11 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	d.feedbackSet.name = "feedback"
 	d.feedbackSet.remote = d.feedbackReplicated
 	d.registerReplica(&d.feedbackSet)
+	d.timerSet.name, d.timerSet.tombstones = "timers", maxTimerTombstones
+	d.registerReplica(&d.timerSet)
+	d.claimSet.name, d.claimSet.tombstones = "timer-claims", maxTimerTombstones
+	d.claimSet.remote = func([]replicaEntry) { d.nudgeTimerSync() }
+	d.registerReplica(&d.claimSet)
 	return d
 }
 
@@ -439,6 +454,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.timers.load(filepath.Join(filepath.Dir(d.ledgerDir), timersFile)); err != nil {
 			logf("seat timers: %v", err)
 		}
+		d.loadTimerReplicas()
 	}
 	logf("serving %s as pid %d, build %s", socket, os.Getpid(), version)
 	stop := make(chan os.Signal, 1)
@@ -599,6 +615,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		go d.serveTailnetWhenUp(done, listen)
 		if !d.mesh.off {
 			go d.keepMesh(done)
+			go d.keepTimerSync(done)
 		}
 	}
 	go d.watchIdle(listener, idle)

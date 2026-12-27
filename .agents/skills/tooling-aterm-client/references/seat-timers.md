@@ -42,4 +42,24 @@ It is your own note coming back, not Kai and not a peer. Its [age](message-text.
 
 A timer 5 minutes past due and not delivered sends Kai one notification, naming the seat and the due time and none of the prompt (COI-4360). One no seat takes is dropped 7 days past due, with a line in the daemon log.
 
-**Nothing fires while the host is asleep or the daemon is down**, and the notification goes out on wake. A step that cannot wait for wake belongs on a host that does not sleep.
+**A host that is asleep or whose daemon is down fires nothing itself.** Its notification goes out on wake, and a linked durable peer covers the gap, below.
+
+## When the host is gone
+
+Each daemon copies its pending timers to every linked peer as the `timers` [replica set](replica.md), keyed `<host>:<id>` (COI-5809). A timer the daemon arms for a late answer is not copied. The prompt crosses the mesh, which already carries seat messages between these hosts.
+
+A peer takes a timer over when all of these hold:
+
+* it is more than 5 minutes past due,
+* this host holds no link to the owner, and
+* this host is `durable` and the lowest-named durable host that is linked and reports `timer-takeover` in its mesh hello. A personal host such as a laptop never takes one.
+
+The taker writes a claim into the `timer-claims` set first, then types the timer into a live seat of the **same role** on its own host, idle seats first. The stamp is `[from treehouse takeover-timer-<id>]`, and the text names the owner, the identity that armed it and the due time. The seat there is not the one that armed it, so the text says the original may already have acted. A host with no live seat of that role tells Kai once, naming the owner and due time and none of the prompt, and drops it. A message that fails is retried like the owner's.
+
+The claim reaches every peer, and the owner when its link returns, and the owner then drops the timer unsent. A daemon that has just started, or woken after a gap of 30 seconds, holds a timer more than 5 minutes late for 45 seconds, so that claim arrives before it sends a second copy. Copies and claims 7 days past due are dropped.
+
+What this does not cover:
+
+* **A partition, not a death.** A peer cannot tell them apart. If the owner stays up and cut off across a due time, it sends at due and the peer sends again at due plus 5 minutes.
+* **Two durable hosts that cannot see each other** and both see the owner gone each send once.
+* **A host that never linked** a timer's owner holds no copy, so nothing is taken over.

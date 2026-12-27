@@ -35,3 +35,4 @@ Build a `replicaSet` with a name and a tombstone cap, `registerReplica` it in `n
 * **notes** - key is the note id, value the note. See [notes.md](notes.md#one-set-per-daemon-and-its-peers).
 * **widgets** - key is `<host>:<widget id>`, value the host's widget as its client sees it. Removals keep 256. See [widgets.md](widgets.md#peers-widgets).
 * **feedback** - key is `report/<record>`, value the report and the host that took it. Removals never occur. See [feedback.md](feedback.md#when-the-host-is-down-coi-5810).
+* **timers** and **timer-claims** - key is `<host>:<timer id>`, value the pending timer, or the claim a peer made on it. Removals keep 1024. See [seat-timers.md](seat-timers.md#when-the-host-is-gone).
