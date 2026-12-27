@@ -33,7 +33,7 @@
     },
     {
       "op": "tap",
-      "selector": "section[aria-label=\\\"A seat opened a page\\\"] button.primary"
+      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
     },
     {
       "op": "wait",
@@ -117,7 +117,7 @@
     },
     {
       "op": "tap",
-      "selector": "section[aria-label=\\\"A seat opened a page\\\"] button.primary"
+      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
     },
     {
       "op": "sleep",
