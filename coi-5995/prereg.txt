@@ -89,3 +89,12 @@ Amendment 3a, 2026-12-27T11:46:51Z, written before any pull. The pull path for C
   its harness MCP tool at the same pace, and a committed script takes the raw tool_result text from the
   seat's own transcript by tool_use id. A model never re-types data. The extraction was checked on the
   11:20Z call. If the fallback is used, that gets recorded here.
+
+Note on amendment 3, 2026-12-27T11:50:38Z, written before any pull. Record set computed (select_records.py,
+52271d208): 9 files hold a KAI input, 4 of them also hold a SEAT input, and those 4 name 920 records.
+The full set was 954, so the input-type cut removed 34 records (3.6%). Reason: the 4 qualifying files are
+long director-side transcripts, and a director dispatches most records, so restricting to files with a Kai
+answer did not narrow the set. The pull stays at 920 as pre-registered, unless the ruling below changes it.
+Hold: calm-griffin at 11:50Z, default sent to merry-griffin, confirmation at 12:30Z. The default is to run
+all 920 as pre-registered, overnight, starting 2026-12-28 06:00Z, at 1 call per 2 min, unattended by
+script, once the mcporter allowlist is live. Nothing has been pulled.
