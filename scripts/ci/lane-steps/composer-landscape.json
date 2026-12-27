@@ -13,8 +13,16 @@
       "seconds": 1
     },
     {
+      "op": "tap-text",
+      "text": "more"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
       "op": "eval",
-      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()",
+      "js": "(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(e=>/reply/i.test(e.textContent));if(t)t.click();return t?'tapped':'no tab'})()",
       "save": "switch"
     },
     {
