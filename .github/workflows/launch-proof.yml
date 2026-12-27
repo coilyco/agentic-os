@@ -27,11 +27,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - name: Register qemu binfmt for a foreign image platform
+        if: inputs.platform != 'linux/amd64'
+        run: docker run --privileged --rm tonistiigi/binfmt --install "${PLATFORM#linux/}"
+        env:
+          PLATFORM: ${{ inputs.platform }}
       - name: Install a released aos, the way a host fetches one
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.aos_release }}
-          PLATFORM: ${{ inputs.platform }}
         run: bash scripts/ci/launch-proof-install-aos.sh
       - name: Name the pinned agent-compose release
         id: acompose
