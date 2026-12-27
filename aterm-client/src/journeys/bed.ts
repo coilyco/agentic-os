@@ -32,12 +32,38 @@ const reach = (address: string): string => {
   if (!allowed.has(url.host)) throw new Error(`a test tried to reach ${url.href}`);
   return url.href;
 };
+// The runtime's own timer, taken before it is wrapped below or a test fakes the clock.
+const realTimeout = globalThis.setTimeout.bind(globalThis);
+const realClear = globalThis.clearTimeout.bind(globalThis);
+
+// A page the bed leaves still holds timeouts and sockets, which a real page dies with.
+// The app redials from them, beside the next test's page (COI-4841).
+interface LeftPage {
+  timers: ReturnType<typeof realTimeout>[];
+  sockets: { removeAllListeners(): void; on(type: string, listener: () => void): void; terminate(): void }[];
+}
+let page: LeftPage | undefined;
+globalThis.setTimeout = ((...args: Parameters<typeof realTimeout>) => {
+  const id = realTimeout(...args);
+  page?.timers.push(id);
+  return id;
+}) as unknown as typeof setTimeout;
+function endPage(left: LeftPage): void {
+  for (const id of left.timers) realClear(id);
+  for (const socket of left.sockets) {
+    socket.removeAllListeners();
+    socket.on("error", () => {});
+    socket.terminate();
+  }
+}
+
 // jsdom's own socket delivers no event, so Node's stands in. It throws an unheard error.
 const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as typeof WebSocket;
 class MockOnlySocket extends NodeSocket {
   constructor(address: string | URL, protocols?: string | string[]) {
     super(reach(String(address)), protocols);
     this.addEventListener("error", () => {});
+    page?.sockets.push(this as unknown as LeftPage["sockets"][number]);
   }
 }
 const nodeFetch = globalThis.fetch;
@@ -187,8 +213,6 @@ export async function openCard(): Promise<HTMLElement> {
   return until(() => document.querySelector<HTMLElement>("[data-card='daemon'] section.card, aside.panel section.card"), "the opened card");
 }
 
-// The runtime's own timer, taken before a test can fake the clock.
-const realTimeout = globalThis.setTimeout.bind(globalThis);
 /** Waits real time, so the socket can speak, whatever the clock is doing. */
 export const pause = (ms: number) => new Promise<void>((resolve) => realTimeout(resolve, ms));
 
@@ -255,6 +279,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   async function load(): Promise<void> {
     await leave?.();
     const release = recordLeftovers();
+    const mine: LeftPage = (page = { timers: [], sockets: [] });
     vi.resetModules();
     const { mount, unmount } = await import("svelte");
     const { default: App } = await import("../App.svelte");
@@ -264,6 +289,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await unmount(app);
       release();
       target.remove();
+      endPage(mine);
+      if (page === mine) page = undefined;
     };
   }
 
