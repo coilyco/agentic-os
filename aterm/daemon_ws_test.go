@@ -41,8 +41,7 @@ func wsDaemon(t *testing.T) (*daemon, string) {
 	d.holdDir = testHoldDir(t)
 	d.launch = noLauncher
 	d.roster = func(context.Context) (listedRoster, error) {
-		document, err := parseCatalogueRoster(t, fixture(t, "roster.json"))
-		return listRoster(document), err
+		return listRoster(rosterFrom(t, fixture(t, "roster.json"))), nil
 	}
 	server := httptest.NewServer(d.websocketHandler())
 	t.Cleanup(server.Close)

@@ -87,6 +87,8 @@ npm_config_cache=/tmp/npm-cache \
 rm -rf /tmp/npm-cache
 claude --version
 timeout 1m mcporter --help >/dev/null
+mcporter --version
+test "$(mcporter --version)" = "${MCPORTER_VERSION:?}"
 opencode --version
 rm -rf /root/.npm
 

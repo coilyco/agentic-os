@@ -26,7 +26,7 @@ func liveDeps(t *testing.T) (commandDeps, string) {
 		if strings.TrimSpace(os.Getenv(liveRosterEnv)) != "" {
 			t.Fatalf("%s is set but agent-compose is not on PATH: %v", liveRosterEnv, err)
 		}
-		t.Skipf("no agent-compose on PATH, so the live roster cannot be read. Set %s to make this a failure.", liveRosterEnv)
+		t.Skipf("no agent-compose on PATH, so the live overlays cannot be read. Set %s to make this a failure.", liveRosterEnv)
 	}
 	return deps, agentCompose
 }
@@ -34,9 +34,9 @@ func liveDeps(t *testing.T) (commandDeps, string) {
 func liveRoster(t *testing.T) (commandDeps, string, rosterDocument) {
 	t.Helper()
 	deps, agentCompose := liveDeps(t)
-	roster, err := loadRoster(context.Background(), deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
-		t.Fatalf("read the live roster: %v", err)
+		t.Fatalf("read the role list: %v", err)
 	}
 	return deps, agentCompose, roster
 }
@@ -97,29 +97,6 @@ func TestLiveOverlayDiscardsNoField(t *testing.T) {
 	}
 }
 
-// The same check for the catalogue, where a dropped `archived` kept retired seats live.
-func TestLiveRosterDiscardsNoField(t *testing.T) {
-	deps, agentCompose := liveDeps(t)
-	raw, err := deps.output(context.Background(), agentCompose, "catalog", "roles", "--json")
-	if err != nil {
-		t.Fatalf("read the live catalogue: %v", err)
-	}
-	for _, field := range droppedRosterFields(t, raw) {
-		t.Errorf("the live catalogue ships %s and aterm does not keep it", field)
-	}
-}
-
-// roles.json is a name list. A role it names that agent-compose does not know, or has
-// archived, is a role nobody can launch, so the file has drifted from the catalogue.
-func TestLiveRoleRegistryNamesOnlyCataloguedLiveRoles(t *testing.T) {
-	_, _, roster := liveRoster(t)
-	for _, role := range roster.Items {
-		if role.Purpose == "" && len(role.Seats) == 0 {
-			t.Errorf("roles.json lists %s, which the live catalogue does not carry as a live role", role.Slug)
-		}
-	}
-}
-
 func TestLiveRosterEveryLaunchableSeatResolvesToAPlan(t *testing.T) {
 	deps, agentCompose, roster := liveRoster(t)
 	launchable := 0
@@ -153,7 +130,7 @@ func TestLiveRosterEveryLaunchableSeatResolvesToAPlan(t *testing.T) {
 	}
 }
 
-// A catalogue seat outside the native set is real and unlaunchable, and the
+// A seat outside the native set is real and unlaunchable, and the
 // refusal has to say which of the two it failed.
 func TestLiveRosterRefusesEveryNonNativeSeat(t *testing.T) {
 	deps, _, roster := liveRoster(t)
@@ -184,7 +161,7 @@ func TestLiveRosterRefusesEveryNonNativeSeat(t *testing.T) {
 		}
 	}
 	if checked == 0 {
-		t.Skip("the live roster ships no unlaunchable catalogue seat to refuse")
+		t.Skip("the live roster ships no unlaunchable seat to refuse")
 	}
 }
 
@@ -286,7 +263,7 @@ func TestLiveDefaultSeatBelongsToItsRole(t *testing.T) {
 			t.Fatalf("%s pins default seat %q, which it cannot launch", role.Slug, seat)
 		}
 	}
-	// aterm degrades to the catalogue order against an aos too old for the
+	// aterm degrades to the role list order against an aos too old for the
 	// verb, so this does too. Refusing some roles and not others is the defect.
 	if refused == asked && asked > 0 {
 		t.Skipf("this aos does not answer `_launch-agent`, so it is too old for the verb: %s", firstRefusal)

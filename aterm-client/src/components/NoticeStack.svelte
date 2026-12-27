@@ -4,10 +4,11 @@
   import AskNotice from "./AskNotice.svelte";
   import NewPageCard from "./NewPageCard.svelte";
   import NoteCard from "./NoteCard.svelte";
+  import SecretCard from "./SecretCard.svelte";
   import OpenedPageCard from "./OpenedPageCard.svelte";
   import StashCard from "./StashCard.svelte";
   import { tip } from "../lib/tip";
-  import { app, attachedDrafts, attachedNotes, revealSignIn, unopenedAsks } from "../lib/app.svelte";
+  import { app, attachedDrafts, attachedNotes, attachedSecrets, revealSignIn, unopenedAsks } from "../lib/app.svelte";
   import { unseenStashes } from "../lib/stash";
   import { clearLinkNotice, linkNotice } from "../lib/link-notice.svelte";
   import { newestOf, orderStack, type StackItem } from "../lib/notice-stack";
@@ -28,6 +29,7 @@
   const items = $derived(
     orderStack([
       ...unopenedAsks().map((ask): StackItem => ({ kind: "ask", key: `ask-${ask.id}`, at: app.askAt[ask.id] ?? 0, ask })),
+      ...attachedSecrets().map((secret): StackItem => ({ kind: "secret", key: `secret-${secret.id}`, at: secret.at, secret })),
       ...attachedNotes().map((note): StackItem => ({ kind: "note", key: `note-${note.id}`, at: note.at, note })),
       ...(news.length ? [{ kind: "pages", key: "pages", at: newestOf(news.map((entry) => entry.updated)) } satisfies StackItem] : []),
       ...(opened ? [{ kind: "opened", key: `opened-${opened.id}`, at: opened.at } satisfies StackItem] : []),
@@ -67,6 +69,8 @@
   {#each items as item (item.key)}
     {#if item.kind === "note"}
       <NoteCard note={item.note} />
+    {:else if item.kind === "secret"}
+      <SecretCard secret={item.secret} />
     {:else if item.kind === "stash"}
       <StashCard unseen={item.unseen} />
     {:else if item.kind === "ask"}

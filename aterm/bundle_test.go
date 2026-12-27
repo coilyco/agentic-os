@@ -409,24 +409,9 @@ func TestBundlePlanStaysQuietWhenTheBuildsMatchOrAreUnknown(t *testing.T) {
 // The roster `bundles` itself reads, filtered the way buildBundlePlan filters.
 // roles.kdl is a composed-skill map and missed prod-manager (agentic-os#8160).
 func TestEveryLaunchableRoleHasArtAndNoArtIsOrphaned(t *testing.T) {
-	bin, err := exec.LookPath("agent-compose")
-	if err != nil {
-		if os.Getenv("CI") != "" {
-			t.Fatal("agent-compose is not on PATH, so the roster this guard reads is missing")
-		}
-		t.Skip("agent-compose is not on PATH; CI runs this guard against the pinned one")
-	}
-	raw, err := exec.Command(bin, "catalog", "roles", "--json").Output()
+	roster, err := loadRoster(commandDeps{})
 	if err != nil {
 		t.Fatalf("read the roster: %v", err)
-	}
-	registry, err := loadRoleRegistry()
-	if err != nil {
-		t.Fatalf("read the role list: %v", err)
-	}
-	roster, err := parseRoster(raw, registry)
-	if err != nil {
-		t.Fatalf("parse the roster: %v", err)
 	}
 	declared := map[string]bool{}
 	for _, role := range roster.Items {

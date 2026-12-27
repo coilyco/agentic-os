@@ -55,10 +55,7 @@ func TestANonCoordinatorSeatSendsNoPushAndTheCoordinatorStillDoes(t *testing.T) 
 // roster is a function and not the agent-compose binary.
 func flaggedRoster(t *testing.T, role string) func(context.Context) (listedRoster, error) {
 	t.Helper()
-	document, err := parseCatalogueRoster(t, fixture(t, "roster.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	document := rosterFrom(t, fixture(t, "roster.json"))
 	for index := range document.Items {
 		document.Items[index].PinnedByDefault = document.Items[index].Slug == role
 	}

@@ -326,15 +326,23 @@ type frame struct {
 	PasskeyChecks []passkeyCheck `json:"passkey_checks,omitempty"`
 	// Unlock rides the welcome of a brokered channel only, and UnlockToken is the accounts
 	// token an unlock frame presents. Token stays a seat's session token.
-	Unlock      *unlockOffer    `json:"unlock,omitempty"`
-	UnlockToken string          `json:"unlock_token,omitempty"`
-	Options     json.RawMessage `json:"options,omitempty"`
-	Credential  json.RawMessage `json:"credential,omitempty"`
+	Unlock      *unlockOffer `json:"unlock,omitempty"`
+	UnlockToken string       `json:"unlock_token,omitempty"`
+	// ClientKind says what unlocked: the Android app, another app or a browser. It rides the
+	// unlock frame and only the log reads it.
+	ClientKind string          `json:"client_kind,omitempty"`
+	Options    json.RawMessage `json:"options,omitempty"`
+	Credential json.RawMessage `json:"credential,omitempty"`
 	// Device key ceremonies. The binary fields are base64url, no padding, and
 	// Attestation is an array of DER certificates, leaf first.
 	Challenge string `json:"challenge,omitempty"`
 	PublicKey string `json:"public_key,omitempty"`
 	KeyID     string `json:"key_id,omitempty"`
+	// SecretPath is where a secret form's value is stored. Secret is the typed value, set on
+	// one secret_answer from a client and on no frame the daemon sends (COI-5710).
+	SecretPath string     `json:"secret_path,omitempty"`
+	Secret     string     `json:"secret,omitempty"`
+	SecretAsk  *secretAsk `json:"secret_ask,omitempty"`
 	// Passkeys is the reply to passkey_list.
 	Passkeys    []passkeyEntry  `json:"passkeys,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
