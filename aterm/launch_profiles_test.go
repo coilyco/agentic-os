@@ -37,7 +37,7 @@ func seatsOf(t *testing.T, listed listedRoster) []map[string]any {
 
 func profiledListing(t *testing.T, reply string, refusal error) ([]map[string]any, string) {
 	t.Helper()
-	document, err := parseRoster([]byte(profiledRoster))
+	document, err := parseCatalogueRoster(t, []byte(profiledRoster))
 	if err != nil {
 		t.Fatal(err)
 	}
