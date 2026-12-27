@@ -248,6 +248,9 @@ func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target st
 	state.ID, state.From, state.Target = id, sender.role+" "+sender.identity, target+"@"+link.host
 	state.Accepted = time.Now().UTC()
 	state.SentAt = state.Accepted
+	if within := ackWithin(message.Ack); within > 0 {
+		d.trackAck(sender, id, target, link.host, "", "", within, func() string { return state.State })
+	}
 	if finalState(state.State) && (!message.NotifyIdle || state.State == "failed") {
 		d.mesh.settle(key)
 	}
@@ -402,6 +405,7 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 		return refused(exitUsage, "%q matches %s, name one", target, strings.Join(names, ", "))
 	case len(targets) == 1:
 		targets[0].enqueue(pending)
+		d.clearAcks(targets[0], link.host, message.Role, message.Identity)
 	case (message.New || message.Launch) && safeRoleSlug(target):
 		if message.New && d.session(target) != nil {
 			return refused(exitUsage, "new opens an instance of a role, and %q is not a role slug", target)
