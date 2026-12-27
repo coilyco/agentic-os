@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/coilyco/agentic-os/aos/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
 )
 
 // knownHarnesses are the names x-aos.harnesses may carry, as agent-compose has them.

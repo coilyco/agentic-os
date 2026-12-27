@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/coilyco/agentic-os/aos/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
 	"github.com/goccy/go-yaml"
 )
 
