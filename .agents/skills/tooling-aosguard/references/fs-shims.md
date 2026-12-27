@@ -45,6 +45,7 @@ umbra cannot say "inside a directory known only at runtime". A `can run "*"` fun
 ## What it does not stop
 
 * **Shell redirection.** `> file` truncates through the shell and no binary sees it.
+* **Writers.** `touch`, `cp`, `tee`, `install` and `rsync` create or overwrite a file outside the roots. COI-6003 kept the scope at delete and move (COI-2724), since a shim is no floor and each added one costs every seat latency and false refusals. It reverses if an incident has `cp`, `tee`, `rsync` or `install` destroy untracked or home content.
 * **Other deleters.** `cp`, `tee`, `dd of=`, `truncate`, `shred`, `rsync --delete`, `git clean`, `git reset --hard`, and any interpreter calling `unlink` or `rmtree`.
 * **The variable.** `AOS_NATIVE_SESSION_PROJECTS=/ rm ...` is a bad root and is dropped, but a caller can still point it at another real directory. The environment is the caller's.
 * **A shim is not an enforcement floor.** `/bin/rm` walks around it.
