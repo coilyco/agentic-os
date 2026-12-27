@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_os import hook_registry
+from agentic_os import hook_catalog, hook_registry
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "audit-pre-commit-coverage.py"
 
@@ -26,12 +26,15 @@ def _offline_registry(monkeypatch):
     monkeypatch.setattr(hook_registry, "registry_repos", lambda *a, **k: [])
 
 
+ESTATE_HOST = hook_catalog.load_rules()["estate_hosts"][0]
+
+
 def _checkout(path: Path, owner: str) -> Path:
     path.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(path)], check=True)
     subprocess.run(
         ["git", "-C", str(path), "remote", "add", "origin",
-         f"https://forgejo.example/{owner}/{path.name}.git"],
+         f"https://{ESTATE_HOST}/{owner}/{path.name}.git"],
         check=True,
     )
     return path

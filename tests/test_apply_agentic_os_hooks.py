@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agentic_os import hook_registry
+from agentic_os import hook_catalog, hook_registry
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "apply-agentic-os-hooks.py"
 REPO_ROOT = SCRIPT.parent.parent
@@ -519,12 +519,15 @@ def test_the_source_repo_dry_run_says_hooks_only(tmp_path: Path) -> None:
     assert "install hooks only" in detail
 
 
-def _origin_repo(path: Path, owner: str) -> Path:
+ESTATE_HOST = hook_catalog.load_rules()["estate_hosts"][0]
+
+
+def _origin_repo(path: Path, owner: str, host: str = ESTATE_HOST) -> Path:
     _make_repo(path)
     subprocess.run(["git", "init", "-q", str(path)], check=True)
     subprocess.run(
         ["git", "-C", str(path), "remote", "add", "origin",
-         f"https://forgejo.example/{owner}/{path.name}.git"],
+         f"https://{host}/{owner}/{path.name}.git"],
         check=True,
     )
     return path
@@ -578,12 +581,33 @@ def test_the_source_repo_pins_every_shared_hook_repo_like_its_consumers() -> Non
 def test_a_third_party_clone_beside_owned_repos_is_never_written_to(tmp_path: Path) -> None:
     script = _load_script()
     repo = _origin_repo(tmp_path / "coilyco" / "Eco", "StrangeLoopGames")
+    owned = _origin_repo(tmp_path / "coilyco" / "lore", "coilyco")
 
     status, detail = script.apply_to_repo(repo, "v1.0.0", dry_run=False)
 
     assert (status, detail) == ("skipped", "not an estate owner (StrangeLoopGames)")
     assert not (repo / ".gitattributes").exists()
     assert (repo / ".pre-commit-config.yaml").read_text() == "repos: []\n"
+    # The negative control: a refusal alone also passes if the applier writes nothing.
+    assert script.apply_to_repo(owned, "v1.0.0", dry_run=False)[0] == "applied"
+    assert script.BEGIN_MARKER in (owned / ".pre-commit-config.yaml").read_text()
+
+
+# An owner name proves nothing on a host the estate does not hold (COI-950).
+@pytest.mark.parametrize("host", ["mirror.example", "gitlab.com"])
+def test_an_estate_owner_name_on_a_foreign_host_is_never_written_to(
+    tmp_path: Path, host: str
+) -> None:
+    script = _load_script()
+    foreign = _origin_repo(tmp_path / "coilyco" / "mirror", "coilyco", host=host)
+    owned = _origin_repo(tmp_path / "coilyco" / "lore", "coilyco")
+
+    status, detail = script.apply_to_repo(foreign, "v1.0.0", dry_run=False)
+
+    assert (status, detail) == ("skipped", f"not an estate host ({host})")
+    assert (foreign / ".pre-commit-config.yaml").read_text() == "repos: []\n"
+    assert script.apply_to_repo(owned, "v1.0.0", dry_run=False)[0] == "applied"
+    assert script.BEGIN_MARKER in (owned / ".pre-commit-config.yaml").read_text()
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:

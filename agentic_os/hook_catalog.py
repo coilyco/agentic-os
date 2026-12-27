@@ -74,6 +74,11 @@ ECO_REPO_PREFIX = "coilyco/eco-"
 _REMOTE_OWNER_REPO = re.compile(r"[:/]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$")
 # Only a remote on a host names an owner. A local path or file:// origin does not.
 HOSTED_REPO = re.compile(r"^(?:[\w+.-]+://(?!/)[^/]+/|(?:[\w.-]+@)?[\w.-]{2,}:(?!/))([^/]+)/([^/]+)")
+# HOSTED_REPO with the host captured, for the one question it cannot answer: an
+# owner name is only an estate owner on an estate host.
+_ORIGIN_HOST_OWNER = re.compile(
+    r"^(?:[\w+.-]+://(?!/)(?:[^@/]*@)?([^/:]+)(?::\d+)?/|(?:[\w.-]+@)?([\w.-]{2,}):(?!/))([^/]+)/"
+)
 
 
 def _origin_url(repo_dir: Path) -> str:
@@ -116,7 +121,9 @@ def opted_out(repo_dir: Path) -> tuple[bool, str]:
     """Whether this checkout is outside the suite entirely, and why.
 
     Where a checkout sits grants nothing: an origin whose owner is not one of
-    the estate's `estate_orgs` is somebody else's tree (COI-28).
+    the estate's `estate_orgs`, or whose host is not one of its `estate_hosts`,
+    is somebody else's tree (COI-28, COI-950). A checkout with no origin or a
+    local-path origin names no owner and stays in scope.
 
     Vendor clones and marker files owe no coverage, so the audit reports them
     as exempt rather than as gaps.
@@ -130,10 +137,16 @@ def opted_out(repo_dir: Path) -> tuple[bool, str]:
         return True, f"vendor org ({repo_dir.parent.name})"
     if (repo_dir / IGNORE_MARKER).exists():
         return True, f"opted out ({IGNORE_MARKER})"
-    hosted = HOSTED_REPO.match(_origin_url(repo_dir))
-    owned = {org.lower() for org in load_rules()["estate_orgs"]}
-    if hosted and hosted.group(1).lower() not in owned:
-        return True, f"not an estate owner ({hosted.group(1)})"
+    origin = _ORIGIN_HOST_OWNER.match(_origin_url(repo_dir))
+    if origin:
+        host = (origin.group(1) or origin.group(2)).lower()
+        owner = origin.group(3)
+        rules = load_rules()
+        if owner.lower() not in {org.lower() for org in rules["estate_orgs"]}:
+            return True, f"not an estate owner ({owner})"
+        # A mirror under an estate-looking owner name on another host is not ours.
+        if host not in {h.lower() for h in rules["estate_hosts"]}:
+            return True, f"not an estate host ({host})"
     return False, ""
 
 

@@ -296,3 +296,31 @@ def test_another_owners_checkout_is_opted_out(tmp_path: Path, origin: str) -> No
 )
 def test_an_estate_or_local_checkout_stays_in(tmp_path: Path, origin: str | None) -> None:
     assert hook_catalog.opted_out(_checkout(tmp_path / "lore", origin)) == (False, "")
+
+
+# scp-style and ssh:// origins carry the host in other positions than https, and
+# a userinfo or port must not be read as the host (COI-950).
+@pytest.mark.parametrize(
+    ("origin", "out"),
+    [
+        ("git@{h}:coilyco/x.git", False),
+        ("ssh://git@{h}:22/coilyco/x.git", False),
+        ("https://user:token@{h}/coilyco/x", False),
+        ("https://{h}/coilyco/x.git", False),
+        ("git@evil.example:coilyco/x.git", True),
+        ("ssh://git@evil.example:22/coilyco/x.git", True),
+        ("https://{h}:tok@evil.example/coilyco/x", True),
+        ("https://{h}/StrangeLoopGames/Eco.git", True),
+    ],
+)
+def test_opted_out_reads_the_host_out_of_every_origin_form(
+    tmp_path: Path, origin: str, out: bool
+) -> None:
+    host = hook_catalog.load_rules()["estate_hosts"][0]
+    repo = _checkout(tmp_path / "x", origin.format(h=host))
+    assert hook_catalog.opted_out(repo)[0] is out
+
+
+def test_a_checkout_naming_no_owner_stays_in_scope(tmp_path: Path) -> None:
+    assert not hook_catalog.opted_out(_checkout(tmp_path / "none", None))[0]
+    assert not hook_catalog.opted_out(_checkout(tmp_path / "local", "/srv/git/x.git"))[0]
