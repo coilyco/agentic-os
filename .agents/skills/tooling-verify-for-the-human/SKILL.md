@@ -1,6 +1,6 @@
 ---
 name: tooling-verify-for-the-human
-description: Before telling a human their ask is done, split their literal words into every item they named and reproduce their own observation per item. Triggers - verify for the human, ask is done, both, all, every, plush, acceptance check, reply done.
+description: Before telling a human their ask is done, split their literal words into every item they named and reproduce their own observation per item. Triggers - verify for the human, ask is done, both, all, every, plush, acceptance check, reply done, probe, baseline, failing tests, reported clean.
 ---
 
 # Verify against the requester's words
@@ -50,3 +50,38 @@ recorded on COI-2683, since that change has fixed the state.
 COI-2672's acceptance, "`get_mods` lists `AlpacacornItemPack`", passes this
 state. Under the rule it is the `pack 1 on server` line only, and the two
 failing lines above stop the report.
+
+## A probe counts once it has failed
+
+A probe is the command, query, or test a seat runs to show a defect is fixed
+(COI-939: three seats verified three different claims through a probe that
+could not observe the defect). Before its pass is evidence, run it on the
+unfixed state and paste the failing output beside the passing one.
+
+1. **Run the probe on the unfixed state first.** Check out the parent commit,
+   revert the fix, or point it at the surface still holding the defect.
+2. **The probe fails there, and the failure names the defect.** The output
+   carries the symptom the human reported, such as the missing folder, the
+   zero-hit search, or the wrong value.
+3. **Report the pair.** One line holds the probe, its output on the unfixed
+   state, and its output on the fixed state. A probe that passes on both states
+   observes neither, so write a sharper one and report that.
+4. **A state that cannot be reproduced** (the defect lived in a live system
+   since repaired) is named as such, and the claim is marked `unproven`.
+
+## A clean report names its baseline
+
+A change is reported clean against the failing-test set measured at HEAD
+before the change (COI-1142). A suite that was already red hides a regression
+inside the noise, and a suite that was green once does not say what it is now.
+
+1. **Measure first.** Run the suite at the base commit before the first edit,
+   and keep the list of failing test names with that commit's short SHA.
+2. **Run the same suite after the change** and diff the two name lists.
+3. **Report the diff.** Say "clean against the baseline" only when no name
+   fails after that did not fail before. Name each pre-existing failure with
+   its record or say it has none.
+4. **A test fixed by the change** moves off the list and is reported as fixed.
+   A flaky name is rerun alone, and its result is reported beside the baseline.
+5. **No baseline run** means the report says "baseline not measured" and gives
+   the post-change failures as the whole list.
