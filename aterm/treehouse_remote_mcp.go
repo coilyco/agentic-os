@@ -41,64 +41,77 @@ type mcpClaims struct {
 	Exp   int64  `json:"exp"`
 }
 
-// checkMCP holds a remote MCP token to this daemon's owner, a passkey, and its life. The
-// broker checked its audience, and one token may serve several calls in its life.
-func (v *unlockVerifier) checkMCP(ctx context.Context, raw string) error {
+// checkMCP holds a remote MCP token to this daemon's owner, a passkey and its life, and
+// returns when it ends. The broker checked its audience.
+func (v *unlockVerifier) checkMCP(ctx context.Context, raw string) (time.Time, error) {
 	payload, err := verifyJWS(ctx, v.keys, raw, mcpTokenType)
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
 	var c mcpClaims
 	if err := json.Unmarshal(payload, &c); err != nil {
-		return errors.New("bad claims")
+		return time.Time{}, errors.New("bad claims")
 	}
 	now := v.now()
 	iat, exp := time.Unix(c.Iat, 0), time.Unix(c.Exp, 0)
 	switch {
 	case c.Iss == "" || c.Iss != v.issuer:
-		return errors.New("wrong issuer")
+		return time.Time{}, errors.New("wrong issuer")
 	case c.Use != "mcp" || c.Scope != "seats":
-		return errors.New("not a remote MCP token")
+		return time.Time{}, errors.New("not a remote MCP token")
 	case c.Sub != v.identity.Owner || v.identity.Owner == "":
-		return errors.New("not this daemon's owner")
+		return time.Time{}, errors.New("not this daemon's owner")
 	case c.Acr != "uv":
-		return errors.New("no user verification")
+		return time.Time{}, errors.New("no user verification")
 	case iat.After(now.Add(unlockSkew)):
-		return errors.New("issued in the future")
+		return time.Time{}, errors.New("issued in the future")
 	case !exp.After(now):
-		return errors.New("expired")
+		return time.Time{}, errors.New("expired")
 	case exp.Sub(iat) > mcpMaxLife:
-		return errors.New("lives too long")
+		return time.Time{}, errors.New("lives too long")
 	}
-	return nil
+	return exp, nil
 }
 
 // remoteMCP answers relayed calls for the seats its owner listed.
 type remoteMCP struct {
 	d      *daemon
-	verify func(ctx context.Context, raw string) error
+	verify func(ctx context.Context, raw string) (time.Time, error)
 	seats  []string
+	// stream serves the seats as MCP resources, built by serve.
+	stream *seatMCP
+}
+
+// serve starts the resumable MCP server beside the per-call answers, until ctx ends.
+func (r *remoteMCP) serve(ctx context.Context) {
+	r.stream = newSeatMCP(r)
+	r.stream.start(ctx)
 }
 
 // answer runs one relayed call and returns what the caller reads. A refusal names its
 // reason in the text, never the token.
 func (r *remoteMCP) answer(ctx context.Context, m brokerMsg) (bool, string) {
-	if err := r.verify(ctx, m.Token); err != nil {
+	if _, err := r.verify(ctx, m.Token); err != nil {
 		r.d.logf("refused a remote MCP %s: the token %v", m.Tool, err)
 		return false, "This machine refused the call: the sign-in it carried is not valid here."
 	}
-	if !slices.Contains(r.seats, m.To) {
-		r.d.logf("refused a remote MCP %s to %q: not a remote seat", m.Tool, m.To)
-		return false, fmt.Sprintf("%s is not open to remote calls. These are: %s.", m.To, strings.Join(r.seats, ", "))
+	return r.act(m.Tool, m.To, m.Message)
+}
+
+// act runs a tool on a seat the owner opened. The caller has checked the token.
+func (r *remoteMCP) act(tool, to, message string) (bool, string) {
+	if !slices.Contains(r.seats, to) {
+		r.d.logf("refused a remote MCP %s to %q: not a remote seat", tool, to)
+		return false, fmt.Sprintf("%s is not open to remote calls. These are: %s.", to, strings.Join(r.seats, ", "))
 	}
-	s := r.d.session(m.To)
+	s := r.d.session(to)
 	if s == nil {
-		return false, m.To + " is not running right now."
+		return false, to + " is not running right now."
 	}
-	r.d.logf("a remote MCP %s to %s", m.Tool, m.To)
-	switch m.Tool {
+	r.d.logf("a remote MCP %s to %s", tool, to)
+	switch tool {
 	case "send_message":
-		return r.send(s, m.Message)
+		return r.send(s, message)
 	case "session_status":
 		return true, statusSentence(s.status(defaultStatusLines))
 	}
@@ -184,11 +197,11 @@ func (s *brokerSession) mcpCall(ctx context.Context, m brokerMsg) {
 	}
 }
 
-// helloFeatures names the broker messages this daemon reads. mcp-call only with a seat
-// open to it, so a broker never relays to a daemon that would refuse every call.
+// helloFeatures names the broker messages this daemon reads, mcp-call and mcp-http only
+// with a seat open to them.
 func (l *brokerLink) helloFeatures() []string {
 	if l.remote != nil && len(l.remote.seats) > 0 {
-		return []string{remoteMCPFeature}
+		return []string{remoteMCPFeature, remoteHTTPFeature}
 	}
 	return []string{}
 }

@@ -88,6 +88,12 @@ type brokerMsg struct {
 	Tool        string          `json:"tool,omitempty"`
 	To          string          `json:"to,omitempty"`
 	Message     string          `json:"message,omitempty"`
+	// Method, Headers and Data carry a relayed MCP HTTP request, and Status and Data its
+	// response (treehouse_remote_mcp_http.go).
+	Method  string            `json:"method,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Data    string            `json:"data,omitempty"`
+	Status  int               `json:"status,omitempty"`
 }
 
 // brokerLink is the daemon's standing connection to the broker.
@@ -240,6 +246,8 @@ type brokerSession struct {
 	// notifyKind is set by a ready listing notify-event, noteKind by one with note-event.
 	notifyKind bool
 	noteKind   bool
+	// tunnels cancels each relayed MCP HTTP request that is open, by call id.
+	tunnels map[string]context.CancelFunc
 }
 
 func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
@@ -306,6 +314,10 @@ func (s *brokerSession) serve(ctx context.Context) error {
 			s.closeChannel(m.Channel, false, "", &channelEnded{"broker", "the broker closed it: " + clip(m.Reason)})
 		case "treehouse.reg.mcp-call.v1":
 			go s.mcpCall(ctx, m)
+		case "treehouse.reg.mcp-http.v1":
+			s.mcpHTTPStart(ctx, m)
+		case "treehouse.reg.mcp-http-cancel.v1":
+			s.mcpHTTPCancel(m.Call)
 		}
 	}
 }
@@ -585,6 +597,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 	users.brokerEnroll = link.emitEnroll
 	if len(o.RemoteSeats) > 0 {
 		link.remote = &remoteMCP{d: d, verify: users.brokered.verifier.checkMCP, seats: o.RemoteSeats}
+		link.remote.serve(ctx)
 	}
 	if o.Pages != "" {
 		if pages, err := newPagesClient(o.Pages, link); err != nil {

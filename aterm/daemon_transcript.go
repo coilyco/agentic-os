@@ -48,13 +48,8 @@ func transcriptRefusal(err error) error {
 	return err
 }
 
-// transcript answers a transcript request: the seat's conversation, oldest first. It is
-// gated like typing, since tool output can hold secrets (lockedOut).
-func (d *daemon) transcript(cl *client, message frame) error {
-	s, err := d.oneTarget(firstNonEmpty(message.Session, message.Target))
-	if err != nil {
-		return err
-	}
+// transcriptOfSeat finds a live seat's ledger record and reads its transcript.
+func (d *daemon) transcriptOfSeat(s *ptySession, req transcriptRequest) (transcriptReply, error) {
 	d.mu.Lock()
 	ledger := d.ledgerDir
 	d.mu.Unlock()
@@ -64,10 +59,20 @@ func (d *daemon) transcript(cl *client, message frame) error {
 	}
 	entry, err := findRecorded(recorded, s.name)
 	if err != nil {
-		return withReason(reasonNoTranscript, fmt.Errorf("%s has no ledger record to find its transcript by: %w", s.name, errNoTranscript))
+		return transcriptReply{}, withReason(reasonNoTranscript, fmt.Errorf("%s has no ledger record to find its transcript by: %w", s.name, errNoTranscript))
 	}
 	entry = withLiveCwd(entry, s.pid)
-	reply, err := transcriptOf(entry, recorded, transcriptRequest{Limit: message.Limit, Before: message.Before, Since: message.Since})
+	return transcriptOf(entry, recorded, req)
+}
+
+// transcript answers a transcript request: the seat's conversation, oldest first. It is
+// gated like typing, since tool output can hold secrets (lockedOut).
+func (d *daemon) transcript(cl *client, message frame) error {
+	s, err := d.oneTarget(firstNonEmpty(message.Session, message.Target))
+	if err != nil {
+		return err
+	}
+	reply, err := d.transcriptOfSeat(s, transcriptRequest{Limit: message.Limit, Before: message.Before, Since: message.Since})
 	if err != nil {
 		return err
 	}
