@@ -1,0 +1,5 @@
+Pre-registered 2026-12-27T10:40:05Z, before the window starts. COI-4764 rerun, deterministic count, no verdict.
+Window: starts at 11:20:00Z on 2026-12-27 (systemd-run --user transient timer), runs 5h from its actual start (run_start line in events.jsonl).
+Instrument: watch.py, restored from the 05:28:34Z transcript copy of the first run (that run's data was lost to a shadow reclaim at a relaunch). Subscribes to the ser8 treehouse daemon sessions channel, logs held-prompt enter and exit for local seats, ask cards, ask lifecycle and notify frames, and polls mesh list every 30s for linked hosts.
+Reported: totals per frame type, per seat role, per hour, plus start, stop and branch. No rate judgment or comparison.
+EXPECTED, written now so the count has a timestamped expectation before it: 5 to 40 ask frames and 5 to 40 notify frames over 5h. This is a guess, not a probability, because the first run's counts were lost.
