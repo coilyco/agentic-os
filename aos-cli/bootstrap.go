@@ -63,6 +63,7 @@ type bootstrapOptions struct {
 	AOSGuardSkill     string
 	MCPInventory      string
 	TailnetForwards   []tailnetForward
+	NoPushAuth        bool
 }
 
 type execSpec struct {
@@ -117,6 +118,11 @@ func prepareContainer(
 	}
 	if opts.Guarded {
 		if err := stageAOSGuardContext(opts.Layout, opts.Role, opts.AgentHome, opts.AOSGuardSkill); err != nil {
+			return execSpec{}, err
+		}
+	}
+	if opts.NoPushAuth {
+		if err := stageLaunchNotice(opts.Layout, opts.AgentHome, pushAuthNotice); err != nil {
 			return execSpec{}, err
 		}
 	}
@@ -233,6 +239,32 @@ func stageAOSGuardContext(layout, role, home, source string) error {
 	}
 	if err := os.CopyFS(target, os.DirFS(source)); err != nil {
 		return fmt.Errorf("stage generated aosguard skill: %w", err)
+	}
+	return nil
+}
+
+// stageLaunchNotice appends the notice to the instruction file the harness
+// loads, so the agent reads it where it reads the rest of its launch context.
+func stageLaunchNotice(layout, home, notice string) error {
+	instruction, _, err := selectedContextLayout(layout)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(home, filepath.FromSlash(instruction))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create launch notice directory: %w", err)
+	}
+	existing, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read selected instruction file: %w", err)
+	}
+	body := string(existing)
+	if body != "" && !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	body += "\n## AOS launch notice\n\n" + notice + "\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		return fmt.Errorf("write launch notice: %w", err)
 	}
 	return nil
 }

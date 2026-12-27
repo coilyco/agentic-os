@@ -1,0 +1,38 @@
+{
+  "name": "the full image viewer closes by Close, Escape, a tap outside and Android Back (COI-4718 readback)",
+  "start": "seat",
+  "steps": [
+    {"op": "keyboard", "action": "close"},
+    {"op": "attach-image"},
+    {"op": "retry", "times": 10, "every": 0.5, "steps": [
+      {"op": "assert", "js": "!!document.querySelector('button.chip-open')", "message": "the image is a chip"}
+    ]},
+    {"op": "tap", "selector": "button.chip-open"},
+    {"op": "retry", "times": 10, "every": 0.5, "steps": [
+      {"op": "assert", "js": "!!document.querySelector('.viewer')", "message": "the viewer opened"}
+    ]},
+    {"op": "shot", "name": "viewer-open"},
+    {"op": "tap", "selector": ".viewer button.close"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "assert", "js": "!document.querySelector('.viewer')", "message": "Close closed the viewer"},
+    {"op": "tap", "selector": "button.chip-open"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "assert", "js": "!!document.querySelector('.viewer')", "message": "the viewer opened again"},
+    {"op": "adb", "args": ["shell", "input", "keyevent", "111"]},
+    {"op": "sleep", "seconds": 1},
+    {"op": "assert", "js": "!document.querySelector('.viewer')", "message": "Escape closed the viewer"},
+    {"op": "tap", "selector": "button.chip-open"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "assert", "js": "!!document.querySelector('.viewer')", "message": "the viewer opened a third time"},
+    {"op": "eval", "js": "(()=>{document.querySelector('.viewer .stage').click();return 'clicked'})()", "expect": "clicked"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "assert", "js": "!document.querySelector('.viewer')", "message": "a tap on the stage outside the image closed the viewer"},
+    {"op": "tap", "selector": "button.chip-open"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "assert", "js": "!!document.querySelector('.viewer')", "message": "the viewer opened a fourth time"},
+    {"op": "adb", "args": ["shell", "input", "keyevent", "4"]},
+    {"op": "sleep", "seconds": 2},
+    {"op": "assert", "js": "!document.querySelector('.viewer') && !!document.querySelector('.xterm-rows, #composer-input')", "message": "Android Back closed the viewer and stayed in the seat"},
+    {"op": "shot", "name": "after-back"}
+  ]
+}

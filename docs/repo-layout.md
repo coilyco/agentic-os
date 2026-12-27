@@ -36,6 +36,8 @@ Setup, after `brew install --cask karabiner-elements`:
   finds its profile held, and the report over that count.
 - `seat_secret_guard.py` - Bash hook on both events keeping secret environment
   values out of a transcript.
+- `seat_key_guard.py` - Bash, Read and Grep hook refusing a seat's read of a private key
+  or the AWS credentials.
 - `seat_rule_claim_guard.py` - Stop hook blocking once on a stated rule that cites no
   commit, pull request or repo path, and `rule_claim_audit.py` (`just rule-claims`) listing
   those claims from a host's transcripts. Both read `rule_claims.py`.

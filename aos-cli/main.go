@@ -370,6 +370,10 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 						Name:   "tailnet-forward",
 						Hidden: true,
 					},
+					&cli.BoolFlag{
+						Name:   "no-push-auth",
+						Hidden: true,
+					},
 				},
 				Action: runContainerAcompose,
 			},
@@ -573,6 +577,7 @@ func runContainerAcompose(ctx context.Context, cmd *cli.Command) error {
 		NoSubstrate:     cmd.Bool("no-substrate"),
 		MCPInventory:    cmd.String("mcp-inventory"),
 		TailnetForwards: forwards,
+		NoPushAuth:      cmd.Bool("no-push-auth"),
 	}, osCommandRunner{})
 	if err != nil {
 		return err

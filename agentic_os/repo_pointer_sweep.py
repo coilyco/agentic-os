@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agentic_os import config as cfg
+from agentic_os import hook_registry
 from agentic_os.generators.generate_repo_pointer_skill import (
     SKILL_PREFIX,
     build_description,
@@ -33,6 +34,7 @@ SKILLS_DIRS = (".agents/skills", ".claude/skills", "skills")
 FETCH_TIMEOUT = 30
 
 Fetch = Callable[[str, str], dict]
+ReadFile = Callable[[str, str, str], str | None]
 
 
 class FetchError(Exception):
@@ -72,6 +74,25 @@ def gh_fetch(org: str, name: str) -> dict:
     if not isinstance(payload, dict) or "description" not in payload:
         raise FetchError("gh answered with no description field")
     return payload
+
+
+def gh_read(org: str, name: str, path: str) -> str | None:
+    """One file from the default branch, or None when the repo has no such file."""
+    try:
+        done = subprocess.run(
+            ["gh", "api", f"repos/{org}/{name}/contents/{path}",
+             "-H", "Accept: application/vnd.github.raw+json"],
+            capture_output=True, text=True, check=False, timeout=FETCH_TIMEOUT,
+        )
+    except FileNotFoundError as exc:
+        raise FetchError("gh is not on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise FetchError(f"timed out after {FETCH_TIMEOUT}s") from exc
+    if done.returncode == 0:
+        return done.stdout
+    if "404" in done.stderr or "Not Found" in done.stderr:
+        return None
+    raise FetchError(f"gh exited {done.returncode}: {done.stderr.strip()[:200]}")
 
 
 def self_pointers(repo: Path) -> list[tuple[Path, str, str]]:
@@ -116,6 +137,42 @@ def sweep(repos: list[Path], fetch: Fetch = gh_fetch) -> list[Finding]:
     return findings
 
 
+def sweep_github(
+    registry: list[hook_registry.RegistryRepo],
+    fetch: Fetch = gh_fetch,
+    read: ReadFile = gh_read,
+) -> list[Finding]:
+    """The same comparison with no checkout: each repo's own pointer is read from GitHub."""
+    findings = []
+    for repo in registry:
+        key = f"{repo.owner}/{repo.name}"
+        try:
+            found = next(
+                (
+                    (base, text) for base in SKILLS_DIRS
+                    if (text := read(repo.owner, repo.name, f"{base}/{SKILL_PREFIX}{repo.name}/SKILL.md"))
+                    is not None
+                ),
+                None,
+            )
+            if found is None or not _names_itself(found[1], repo.name):
+                continue
+            skill = Path(found[0]) / f"{SKILL_PREFIX}{repo.name}" / "SKILL.md"
+            committed = str(parse_frontmatter(found[1]).get("description") or "")
+            payload = fetch(repo.owner, repo.name)
+        except (FetchError, ValueError) as exc:
+            findings.append(Finding(key, Path(f"{SKILLS_DIRS[0]}/{SKILL_PREFIX}{repo.name}/SKILL.md"), "", error=str(exc)))
+            continue
+        live = build_description(payload.get("description") or "", repo.name, _extract_topics(payload))
+        findings.append(Finding(key, skill, committed, live=live))
+    return findings
+
+
+def _names_itself(text: str, name: str) -> bool:
+    target = pointer_target(text)
+    return bool(target and target[1].lower() == name.lower())
+
+
 def write_back(finding: Finding) -> None:
     org, name = finding.repo.split("/", 1)
     repo = finding.skill.parents[3]
@@ -135,17 +192,32 @@ def report(findings: list[Finding]) -> None:
         print(f"  DIFFERS {f.repo}\n    committed: {f.committed}\n    github:    {f.live}")
 
 
-def main(argv: list[str] | None = None, fetch: Fetch = gh_fetch) -> int:
+def main(
+    argv: list[str] | None = None, fetch: Fetch = gh_fetch, read: ReadFile = gh_read
+) -> int:
     parser = argparse.ArgumentParser(prog="sweep-repo-pointers", description=__doc__)
     parser.add_argument("--write", action="store_true",
                         help="Regenerate each differing pointer. Writes nothing if any fetch failed.")
+    parser.add_argument("--source", choices=["local", "github"], default="local",
+                        help="local walks the workspace. github reads every registry repo, for CI.")
+    parser.add_argument("--owner", action="append",
+                        help="registry owner to read with --source github, repeatable")
     ns = parser.parse_args(argv)
-    try:
-        repos = cfg.iter_workspace_repos()
-    except cfg.WorkspaceRootMissing as exc:
-        print(f"sweep-repo-pointers: {exc}", file=sys.stderr)
-        return 2
-    findings = sweep(repos, fetch)
+    if ns.source == "github":
+        if ns.write:
+            parser.error("--write needs a checkout, so it only works with --source local")
+        try:
+            findings = sweep_github(hook_registry.registry_repos(ns.owner), fetch, read)
+        except hook_registry.RegistryError as exc:
+            print(f"sweep-repo-pointers: registry unreadable: {exc}", file=sys.stderr)
+            return 2
+    else:
+        try:
+            repos = cfg.iter_workspace_repos()
+        except cfg.WorkspaceRootMissing as exc:
+            print(f"sweep-repo-pointers: {exc}", file=sys.stderr)
+            return 2
+        findings = sweep(repos, fetch)
     report(findings)
     if any(f.error for f in findings):
         if ns.write:

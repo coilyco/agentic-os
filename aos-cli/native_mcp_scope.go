@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -147,14 +148,88 @@ func (selection mcpScopeSelection) summary() string {
 		selection.Role, len(selection.Selected), len(selection.Omitted))
 }
 
-// codexOverrides disables each omitted server for one launch, since the Codex
-// registry is a shared host file that cannot hold a per-seat list.
+// codexOverrides disables each omitted server for one launch. It is the
+// fallback when no session home exists, since the host file is shared.
 func (selection mcpScopeSelection) codexOverrides() []string {
 	var args []string
 	for _, name := range selection.Omitted {
 		args = append(args, "-c", "mcp_servers."+name+".enabled=false")
 	}
 	return args
+}
+
+// scopeCodexConfig drops the omitted servers from the session's Codex config.toml,
+// replacing the host link by rename. False means fall back to codexOverrides.
+func (selection mcpScopeSelection) scopeCodexConfig(spec nativeLaunchSpec, stderr io.Writer) (bool, error) {
+	skip := func(reason string) (bool, error) {
+		fmt.Fprintf(stderr, "aos: codex: MCP scope left to launch flags, %s\n", reason)
+		return false, nil
+	}
+	if strings.TrimSpace(spec.RuntimeHome) == "" {
+		return skip("the seat has no runtime home of its own")
+	}
+	if samePath(spec.RuntimeHome, os.Getenv(nativeCanonicalHomeEnv)) {
+		return skip("the runtime home is the host's own")
+	}
+	home, err := filepath.Abs(spec.RuntimeHome)
+	if err != nil {
+		return false, err
+	}
+	codexHome := filepath.Join(home, ".codex")
+	if !gooseConfigDirIsInside(home, codexHome) {
+		return skip("the Codex home resolves outside the runtime home")
+	}
+	path := filepath.Join(codexHome, "config.toml")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read Codex config %s: %w", path, err)
+	}
+	omitted := map[string]bool{}
+	for _, name := range selection.Omitted {
+		omitted[name] = true
+	}
+	scoped := dropCodexServerTables(string(raw), omitted)
+	if scoped == string(raw) {
+		return true, nil
+	}
+	tmp, err := os.CreateTemp(codexHome, ".config-*.toml")
+	if err != nil {
+		return false, err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(scoped); err != nil {
+		tmp.Close()
+		return false, err
+	}
+	if err := tmp.Close(); err != nil {
+		return false, err
+	}
+	return true, os.Rename(tmp.Name(), path)
+}
+
+// dropCodexServerTables removes each omitted server's tables and subtables,
+// keeping the managed block's end marker a dropped final table would swallow.
+func dropCodexServerTables(existing string, omitted map[string]bool) string {
+	lines := strings.SplitAfter(existing, "\n")
+	kept := make([]string, 0, len(lines))
+	drop := false
+	for _, line := range lines {
+		switch trimmed := strings.TrimSpace(line); {
+		case trimmed == aosMCPBlockEnd || trimmed == legacyMCPBlockEnd:
+			drop = false
+		default:
+			if tablePath, ok := nativeTOMLTablePath(line); ok {
+				drop = len(tablePath) >= 2 && tablePath[0] == "mcp_servers" && omitted[tablePath[1]]
+			}
+		}
+		if !drop {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "")
 }
 
 // writeClaudeConfig names the file by its content so seats of one role share it.
@@ -311,6 +386,10 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	}
 	switch spec.Harness {
 	case "codex":
+		scoped, err := selection.scopeCodexConfig(spec, os.Stderr)
+		if err != nil || scoped {
+			return mcpScopeLaunch{}, err
+		}
 		return mcpScopeLaunch{Flags: selection.codexOverrides()}, nil
 	case "goose":
 		keep, err := gooseKeptExtensions(inventoryHome)

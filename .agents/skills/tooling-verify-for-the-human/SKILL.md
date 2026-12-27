@@ -1,6 +1,6 @@
 ---
 name: tooling-verify-for-the-human
-description: Before telling a human their ask is done, split their literal words into every item they named and reproduce their own observation per item. Triggers - verify for the human, ask is done, both, all, every, plush, acceptance check, reply done, probe, baseline, failing tests, reported clean.
+description: Before telling a human their ask is done, split their literal words into every item they named and reproduce their own observation per item. Triggers - verify for the human, ask is done, both, all, every, plush, acceptance check, reply done, probe, baseline, failing tests, reported clean, single reading, dated observation, still, currently, derived view, omits, complete with respect to what.
 ---
 
 # Verify against the requester's words
@@ -85,3 +85,37 @@ inside the noise, and a suite that was green once does not say what it is now.
    A flaky name is rerun alone, and its result is reported beside the baseline.
 5. **No baseline run** means the report says "baseline not measured" and gives
    the post-change failures as the whole list.
+
+## A single reading is a dated observation
+
+One read of a state (a log tail, a pod list, a queue depth, a green check, an
+empty search) tells what the thing was at that moment (COI-1286). Report it
+as an observation with its time and source, and let a standing condition wait
+for a second reading at another time or a source that holds history.
+
+1. **Stamp the reading.** Give the UTC time (`date -u`) and the command or
+   surface that produced it: "as of 09:12Z, `kubectl get pods` lists 3 Running".
+2. **Spot the present-tense tell.** A sentence carrying `is`, `are`, `has`,
+   `currently`, `now`, `still`, `always`, `never`, `no longer`, or `stopped`
+   about a live system, with no stamp beside it, is a standing claim. Restate
+   it as the dated observation, or find the second reading that earns it.
+3. **A window is an observation of that window.** "Zero errors in the last 400
+   lines" covers those lines, and "no pushes in 7 days" covers the days the log
+   reached.
+4. **Say what would change it.** One clause names the reading that would
+   overturn the report, such as a later tail or the owner's own record.
+
+## A derived view states what it omits
+
+A derived view (a summary, a count, a generated index, a filtered list, a
+search result) holds part of its source and leaves the rest (COI-1488). Ask it
+"complete with respect to what?" and put the answer beside it.
+
+1. **Name the source and the cut.** Say which items, fields, window, or sizes
+   the view leaves out, such as "the first 25 of 40" or "pods in one namespace".
+2. **Compare the view to its source.** Count both, diff the name lists, or list
+   the items the view omits, and paste the comparison.
+3. **Or make the drop raise.** A builder that meets an item it cannot place
+   fails with that item's name, so a drop stops the run where it happens.
+4. **A view that did neither** is reported as "a view of <its scope>", never
+   as the whole.
