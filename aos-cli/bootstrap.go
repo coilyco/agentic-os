@@ -22,6 +22,7 @@ const (
 	defaultAgentHome         = "/home/aos"
 	aosProviderRef           = "coilyco/agentic-os"
 	defaultAOSGuardBinary    = "/usr/local/bin/aosguard"
+	containerGuardShims      = "/opt/agentic-os/shims"
 	defaultAOSGuardSkill     = "/opt/agentic-os/aosguard-skill/aosguard"
 )
 
@@ -140,14 +141,28 @@ func prepareContainer(
 	return execSpec{
 		Command:         opts.Command,
 		TailnetForwards: append([]tailnetForward(nil), opts.TailnetForwards...),
-		Environment: environmentWith(map[string]string{
+		Environment: environmentWith(withContainerGuardShims(containerGuardShims, map[string]string{
 			"HOME":            opts.AgentHome,
 			"USER":            "aos",
 			"LOGNAME":         "aos",
 			"CODEX_HOME":      filepath.Join(opts.AgentHome, ".codex"),
 			"XDG_CONFIG_HOME": filepath.Join(opts.AgentHome, ".config"),
-		}),
+		})),
 	}, nil
+}
+
+// withContainerGuardShims leads the seat's PATH with the image's guard dir, which the
+// plain image PATH no longer holds (COI-5450). An image with no such dir changes nothing.
+func withContainerGuardShims(dir string, overrides map[string]string) map[string]string {
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return overrides
+	}
+	overrides["PATH"] = dir + string(os.PathListSeparator) + os.Getenv("PATH")
+	envFile := filepath.Join(dir, "claude-env.sh")
+	if _, err := os.Stat(envFile); err == nil && os.Getenv("CLAUDE_ENV_FILE") == "" {
+		overrides["CLAUDE_ENV_FILE"] = envFile
+	}
+	return overrides
 }
 
 func bootstrapDefaults(opts bootstrapOptions) bootstrapOptions {
