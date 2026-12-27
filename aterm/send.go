@@ -175,6 +175,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(linkConfigEnv),
 			},
 			&cli.StringFlag{
+				Name:    "linear-config",
+				Usage:   "file naming the connector for Linear records, else ~/.config/aterm/linear.json. off reads none",
+				Sources: cli.EnvVars(linearConfigEnv),
+			},
+			&cli.StringFlag{
 				Name:    "discord-config",
 				Usage:   "file naming the connector that lists Discord channels, else ~/.config/aterm/discord.json. off reads none",
 				Sources: cli.EnvVars(discordConfigEnv),
@@ -364,6 +369,7 @@ func newDaemonCommand() *cli.Command {
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
 				ClientDir:          cmd.String("client-dir"),
 				LinksFile:          linksFile(cmd.String("links-config")),
+				LinearFile:         linearFile(cmd.String("linear-config")),
 				DiscordFile:        connectorFile(cmd.String("discord-config"), "discord.json"),
 				LinkPreviews:       cmd.Bool("link-previews"),
 				LinkPreviewSkip:    cmd.StringSlice("link-preview-skip"),

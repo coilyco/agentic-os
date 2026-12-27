@@ -1,6 +1,6 @@
 # The link resolve
 
-**The daemon resolves a ref such as `ABC-123` in a transcript to its live title and status, with the user's own connector sign-in, so no token or connector address reaches a client** (COI-4760, the daemon half of COI-4509). Linear is the one source so far. Code: `aterm/link_resolve.go`. The client's half: `aterm-client/src/lib/link-refs.ts`.
+**The daemon resolves a ref such as `ABC-123` in a transcript to its live title and status, with the user's own connector sign-in, so no token or connector address reaches a client** (COI-4760, the daemon half of COI-4509). Linear is the one source so far. Code: `aterm/link_resolve.go`. The client's half: `aterm-client/src/lib/link-refs.ts`. Whole records, comments and status changes are [linear-records.md](linear-records.md).
 
 ## The frame
 
