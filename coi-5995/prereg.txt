@@ -98,3 +98,13 @@ answer did not narrow the set. The pull stays at 920 as pre-registered, unless t
 Hold: calm-griffin at 11:50Z, default sent to merry-griffin, confirmation at 12:30Z. The default is to run
 all 920 as pre-registered, overnight, starting 2026-12-28 06:00Z, at 1 call per 2 min, unattended by
 script, once the mcporter allowlist is live. Nothing has been pulled.
+
+Amendment 3 WITHDRAWN, 2026-12-27T11:51:33Z, before any pull. Ruling from merry-griffin, 11:50Z, relayed by
+calm-griffin: "Amendment 3 is WITHDRAWN because it didn't narrow the set (920 vs 954). Run all records as
+originally pre-registered, so the after-table compares against all of them."
+* Record set: the original Linear join, every COI-<n> named in a SEAT-class input. Under amendment 2's B2
+  that includes SEAT-role-unknown inputs. Both hosts, taken from out-joined-a2.json coi_refs, gives 954
+  records in records-all.txt. records-a3.txt and select_records.py stay as the record of the withdrawn cut.
+* C2 (the pull mechanics), C3 (the dwell rule) and amendment 3a (the pull path) still apply, on records-all.txt.
+* Schedule: start 2026-12-28 06:00Z, at 1 call per 2 min, by script, unattended, once the mcporter allowlist
+  is live. Nothing is pulled before then. Expected: 96 calls plus any extra pages, about 3.2 h.
