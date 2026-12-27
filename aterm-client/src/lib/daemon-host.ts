@@ -4,6 +4,7 @@ import { widgetsReadUrl } from "./home-widgets";
 import { COMPOSE_FEATURE, INPUT_ID_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
+import { unlockClientKind } from "./open-external";
 import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
@@ -2342,7 +2343,7 @@ export class DaemonHost implements HostConnection {
     }
     // A token is for one channel, so it is never sent down the socket that replaced it.
     if (socket !== this.socket || !this.open || this.channel !== channel) return;
-    this.request({ type: "unlock", unlock_token: token });
+    this.request({ type: "unlock", unlock_token: token, client_kind: unlockClientKind() });
   }
 
   /** Ends this unlock now, which hides the host until its person unlocks again. */
@@ -2484,7 +2485,7 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
       unlocking = true;
       unlock(offer.daemon_id, offer.nonce).then(
         (token) => {
-          if (!settled) socket.send(JSON.stringify({ type: "unlock", unlock_token: token }));
+          if (!settled) socket.send(JSON.stringify({ type: "unlock", unlock_token: token, client_kind: unlockClientKind() }));
         },
         (error: unknown) => finish(new Refusal(error instanceof Error ? error.message : "accounts did not unlock this machine", "unlock_failed")),
       );
