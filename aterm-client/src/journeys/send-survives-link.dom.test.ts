@@ -1,18 +1,11 @@
 // a phone's link drops seconds after Send, over and over (the daemon log shows
 // a redial after most sends). A send is delivered or visibly failed with a Retry, and is
 // never put quietly back in the box. Backgrounding right after Send cannot strand it.
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { redialTuning } from "../lib/daemon-host.ts";
+import { afterEach, expect, it, vi } from "vitest";
 import { composer, fireEvent, pause, pressSend, screen, SEATS, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
-// These journeys drop the link after nearly every send, so each redial must be the short
-// first wait. The backoff itself is covered in daemon-host.test.ts.
-beforeEach(() => {
-  redialTuning.stableLinkMs = 0;
-});
 afterEach(async () => {
-  redialTuning.stableLinkMs = 30_000;
   await bed.stop();
   vi.useRealTimers();
   delete (window as unknown as { __TAURI__?: object }).__TAURI__;
@@ -76,6 +69,9 @@ async function toSeat(compose = false, inputId = false): Promise<void> {
   bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
   plugin();
   await bed.load();
+  // These journeys drop the link after nearly every send, so each redial must be the
+  // short first wait. The bed reloads the modules, so the live instance is imported here.
+  (await import("../lib/daemon-host.ts")).redialTuning.stableLinkMs = 0;
   fireEvent.click(await bed.host());
   fireEvent.click(await until(() => bed.entry(SEATS.imp), "the seat"));
   await until(readOnly, "the seat's own lock");
