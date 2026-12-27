@@ -338,7 +338,7 @@ func publishedLine(page pageItem) string {
 
 // hostedLine is what host reports on the CLI and MCP: the id, then its address.
 func hostedLine(reply frame) string {
-	line := fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered)
+	line := fmt.Sprintf("hosted %s, shown to %d clients%s", reply.PageID, reply.Delivered, displacedNote(reply.Text))
 	if reply.URL != "" {
 		line += "\n" + reply.URL
 	}

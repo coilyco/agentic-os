@@ -36,7 +36,7 @@ func newArtifactCommand() *cli.Command {
 					if err != nil {
 						return err
 					}
-					_, err = fmt.Fprintf(cmd.Root().Writer, "added %s, shown to %d clients\n", reply.ArtifactID, reply.Delivered)
+					_, err = fmt.Fprintf(cmd.Root().Writer, "added %s, shown to %d clients%s\n", reply.ArtifactID, reply.Delivered, displacedNote(reply.Text))
 					return err
 				},
 			},
@@ -100,6 +100,14 @@ func addArtifact(address, title, source string, waiting, standing, focus bool) (
 		return frame{}, withExit(exitUsage, err)
 	}
 	return artifactCall(frame{Type: "artifact_add", URL: address, Title: title, Path: path, Waiting: &waiting, Standing: standing, Focus: focus})
+}
+
+// displacedNote is the clause naming the standing page an add made room by closing.
+func displacedNote(text string) string {
+	if text == "" {
+		return ""
+	}
+	return ". " + text
 }
 
 func describeArtifactFocused(reply frame) string {
