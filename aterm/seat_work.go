@@ -207,12 +207,20 @@ func checkoutWork(ctx context.Context, repo string) (string, error) {
 	}
 	var parts []string
 	if commits > 0 {
-		parts = append(parts, fmt.Sprintf("%d commit(s) on no remote", commits))
+		parts = append(parts, fmt.Sprintf("%d commit(s) on no remote, on %s", commits, onBranch(ctx, repo)))
 	}
 	if changed > 0 {
 		parts = append(parts, fmt.Sprintf("%d changed file(s)", changed))
 	}
 	return strings.Join(parts, ", "), nil
+}
+
+// onBranch names the branch HEAD is on, so a refusal tells the closer where the work is.
+func onBranch(ctx context.Context, repo string) string {
+	if name := gitOutput(ctx, repo, "symbolic-ref", "--short", "--quiet", "HEAD"); name != "" {
+		return "branch " + name
+	}
+	return "a detached HEAD"
 }
 
 // defaultRefs are where a merged branch's content lands, the first one present used.
