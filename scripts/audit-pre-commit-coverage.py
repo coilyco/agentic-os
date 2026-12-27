@@ -3,10 +3,9 @@
 
 The expected set is what the applier would write for that repo, read from
 agentic_os.hook_catalog rather than re-derived, so the two cannot disagree
-silently. Walks every git working tree under ~/projects/<org>/*,
-or `--source github` to query the contents API. Override the root with
-$PROJECTS_ROOT. Run it after an apply-agentic-os-hooks.py sweep to verify every
-consumer landed the managed block.
+silently. Local mode walks the checkouts under ~/projects/<org>/* and lists
+registry repos with no checkout. `--source github` reads every registry repo.
+$PROJECTS_ROOT sets the root. Run it after an apply-agentic-os-hooks.py sweep.
 """
 from __future__ import annotations
 
@@ -33,9 +32,9 @@ except ModuleNotFoundError:
 from agentic_os import config as cfg  # noqa: E402
 from agentic_os import hook_catalog  # noqa: E402
 from agentic_os import freshness  # noqa: E402
+from agentic_os import hook_registry  # noqa: E402
 
-OWNER = "coilysiren"
-AGENTIC_OS_URL = "https://github.com/coilysiren/agentic-os"
+AGENTIC_OS_URL = "https://github.com/coilyco/agentic-os"
 
 
 def gh(*args: str) -> str:
@@ -50,18 +49,6 @@ def gh(*args: str) -> str:
     return result.stdout
 
 
-def list_active_repos() -> list[str]:
-    out = gh(
-        "repo", "list", OWNER,
-        "--limit", "200",
-        "--no-archived",
-        "--source",
-        "--json", "name",
-        "--jq", ".[].name",
-    )
-    return [line.strip() for line in out.splitlines() if line.strip()]
-
-
 def read_local_config(repo_dir: Path) -> str | None:
     path = repo_dir / ".pre-commit-config.yaml"
     if not path.is_file():
@@ -69,10 +56,21 @@ def read_local_config(repo_dir: Path) -> str | None:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def read_remote_config(repo: str) -> str | None:
+def remote_opted_out(owner: str, repo: str) -> bool:
+    """Whether the repo carries the opt-out marker, read from its default branch."""
+    try:
+        gh("api", f"repos/{owner}/{repo}/contents/{hook_catalog.IGNORE_MARKER}")
+    except RuntimeError as exc:
+        if "404" in str(exc) or "Not Found" in str(exc):
+            return False
+        raise
+    return True
+
+
+def read_remote_config(owner: str, repo: str) -> str | None:
     try:
         payload_raw = gh(
-            "api", f"repos/{OWNER}/{repo}/contents/.pre-commit-config.yaml"
+            "api", f"repos/{owner}/{repo}/contents/.pre-commit-config.yaml"
         )
     except RuntimeError as exc:
         if "404" in str(exc) or "Not Found" in str(exc):
@@ -166,6 +164,15 @@ def main(argv=None) -> int:
     )
     ap.add_argument("--repo", help="audit a single repo by name")
     ap.add_argument("--skip", nargs="*", default=[])
+    ap.add_argument(
+        "--owner", action="append",
+        help="registry owner to read, repeatable (default: every estate owner)",
+    )
+    ap.add_argument(
+        "--no-registry",
+        action="store_true",
+        help="local source only: skip listing registry repos with no checkout",
+    )
     args = ap.parse_args(argv)
 
     skip = set(args.skip)
@@ -175,8 +182,22 @@ def main(argv=None) -> int:
     # Github mode keeps querying the coilysiren owner via the contents API.
     results = []
     unarmed: list[tuple[str, list[str]]] = []
+    not_resident: list[hook_registry.RegistryRepo] = []
+    registry_error = ""
     if args.source == "local":
         dirs = cfg.iter_workspace_repos()
+        if not args.no_registry:
+            try:
+                not_resident = hook_registry.missing_checkouts(
+                    hook_registry.registry_repos(args.owner),
+                    {hook_catalog.repo_key(d) for d in dirs},
+                )
+            except hook_registry.RegistryError as exc:
+                registry_error = str(exc)
+            not_resident = [
+                r for r in not_resident
+                if r.name not in skip and (not args.repo or r.name == args.repo)
+            ]
         if args.repo:
             dirs = [d for d in dirs if d.name == args.repo]
         else:
@@ -209,27 +230,39 @@ def main(argv=None) -> int:
             if found:
                 unarmed.append((d.name, found))
     else:
-        names = [args.repo] if args.repo else [
-            r for r in list_active_repos() if r not in skip
+        try:
+            registry = hook_registry.registry_repos(args.owner)
+        except hook_registry.RegistryError as exc:
+            print(f"Registry unreadable, so coverage is unknown: {exc}")
+            return 1
+        targets = [
+            r for r in registry
+            if r.name not in skip and (not args.repo or r.name == args.repo)
         ]
         print(
-            f"Auditing {len(names)} repo(s) against the {len(base)} hook(s) the "
+            f"Auditing {len(targets)} repo(s) against the {len(base)} hook(s) the "
             f"applier ships, per repo after its skips ({AGENTIC_OS_URL})"
         )
         print(f"Source: {args.source}")
         print()
-        for name in names:
+        for target in targets:
             try:
+                if remote_opted_out(target.owner, target.name):
+                    results.append({
+                        "repo": target.key, "status": "exempt", "missing": [],
+                        "why": f"opted out ({hook_catalog.IGNORE_MARKER})",
+                    })
+                    continue
                 results.append(
                     audit_config(
-                        name,
-                        read_remote_config(name),
-                        hook_catalog.hook_ids_for(f"{OWNER}/{name}"),
+                        target.key,
+                        read_remote_config(target.owner, target.name),
+                        hook_catalog.hook_ids_for(target.key),
                     )
                 )
             except RuntimeError as exc:
                 results.append(
-                    {"repo": name, "status": "error", "missing": [], "error": str(exc)}
+                    {"repo": target.key, "status": "error", "missing": [], "error": str(exc)}
                 )
 
     by_status: dict[str, list[dict[str, Any]]] = {}
@@ -250,6 +283,15 @@ def main(argv=None) -> int:
                 print(f"  {r['repo']:28} error: {r['error']}")
             else:
                 print(f"  {r['repo']:28}")
+        print()
+
+    if not_resident:
+        print(f"== not-resident ({len(not_resident)}) ==")
+        for repo in not_resident:
+            print(f"  {repo.key:28} no checkout here, `just apply-agentic-os-hooks --clone-missing`")
+        print()
+    if registry_error:
+        print(f"Registry unreadable, non-resident repos unchecked: {registry_error}")
         print()
 
     # Runs, passes, and evaluates nothing, so it reads as coverage in every
@@ -292,7 +334,9 @@ def main(argv=None) -> int:
             f"Enforcement incomplete: {len(unarmed)} repo(s) run a hook with no "
             f"spec for it to read."
         )
-    if bad_repos or inert or undeclared or unarmed:
+    if not_resident:
+        print(f"Registry gap: {len(not_resident)} repo(s) have no checkout to audit here.")
+    if bad_repos or inert or undeclared or unarmed or not_resident or registry_error:
         return 1
     print("Coverage complete.")
     return 0
