@@ -71,8 +71,8 @@ func (d *daemon) dropSession(cl *client, message frame) error {
 	if relayed, err := d.relayEnd(cl, &message, meshDrop); relayed || err != nil {
 		return err
 	}
-	target, ref := splitRef(message.Target)
-	s, err := d.oneNamed(target, onHost != "" || ref != "")
+	target, ref, qualified := d.localTarget(message.Target)
+	s, err := d.oneNamed(target, onHost != "" || qualified)
 	if err != nil {
 		return err
 	}
