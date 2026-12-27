@@ -33,7 +33,7 @@ Agent naming and composition state.
 
 ## Agent self-name
 
-Every agent session names itself from its composition: `acompose whoami` prints the composed seat, its subject pronoun, and the dictatable session short id (`Angie [she] uz86`). `docker/dev-base/session-name.sh` wraps that in the SessionStart banner and prints nothing when there is no projection, rather than inventing a name.
+Every agent session names itself from its composition: `agent-compose whoami` prints the composed seat, its subject pronoun, and the dictatable session short id (`Angie [she] uz86`). `docker/dev-base/session-name.sh` wraps that in the SessionStart banner and prints nothing when there is no projection, rather than inventing a name.
 
 This replaces a locally derived `<harness>-<os>-<hostname>-<tag>-<pronouns>` name. That scheme could not know the composed seat, so an agent introduced itself as one thing while its banner said another, and it existed as two copies that had to stay format-identical.
 

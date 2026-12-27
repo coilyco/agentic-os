@@ -15,11 +15,25 @@ project_dir="$(printf '%s' "$payload_flat" \
 [ -z "$project_dir" ] && project_dir="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 # Agent Compose is the single authority; this never derives a name of its own.
-# See docs/dev-base-agent-identity.md.
-command -v acompose >/dev/null 2>&1 || exit 0
-name="$(acompose whoami --target "$project_dir" 2>/dev/null || true)"
+# `acompose` injects the compose verb, so ask the binary by its own name.
+bin="$(command -v agent-compose 2>/dev/null || true)"
+[ -n "$bin" ] || exit 0
+
+# A native launch binds its bundle in env, and its shadow has no projection above it.
+if [ -n "${AGENT_COMPOSE_SESSION_BUNDLE:-}" ] && [ -n "${AGENT_COMPOSE_SESSION_LAYOUT:-}" ]; then
+  target=""
+else
+  target="$project_dir"
+fi
+name="$("$bin" whoami --target "$target" 2>/dev/null || true)"
 
 # No projection means no composed name. Announce nothing rather than invent one.
 [ -n "$name" ] || exit 0
 
 printf '🐾 You are %s this session. When asked "who are you" or "what is your status", lead with this name.\n' "$name"
+
+# The fingerprint joins a transcript to its bundle. An older binary has no --json.
+record="$("$bin" whoami --json --target "$target" 2>/dev/null || true)"
+case "$record" in
+  '{"format":"agent-compose.whoami.v1"'*) printf '%s\n' "$record" ;;
+esac
