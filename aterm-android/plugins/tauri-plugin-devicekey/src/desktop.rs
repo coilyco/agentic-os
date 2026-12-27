@@ -20,7 +20,7 @@ use crate::{
   enclave::EnclaveKeys,
   error::{Code, Error},
   mac,
-  session::SignIn,
+  session::{RESUME_ACCOUNT, SignIn},
 };
 #[cfg(windows)]
 use crate::windows;
@@ -57,6 +57,8 @@ pub struct DeviceKey<R: Runtime> {
   switched_on: bool,
   #[cfg(target_os = "macos")]
   sign_in: SignIn,
+  #[cfg(target_os = "macos")]
+  resume: SignIn,
   _runtime: PhantomData<fn() -> R>,
 }
 
@@ -70,6 +72,7 @@ impl<R: Runtime> DeviceKey<R> {
       enclave: EnclaveKeys::new(Box::new(chip::Enclave::asking()), dir.join("enclave-keys")),
       switched_on,
       sign_in: SignIn::new(Box::new(mac::Keychain::login_session()), dir.join("session-token"), switched_on),
+      resume: SignIn::named(Box::new(mac::Keychain::login_session()), RESUME_ACCOUNT, dir.join("resume-proof"), switched_on),
       _runtime: PhantomData,
     }
   }
@@ -110,6 +113,18 @@ impl<R: Runtime> DeviceKey<R> {
 
   pub fn session_clear(&self) -> Result<()> {
     self.sign_in.clear()
+  }
+
+  pub fn resume_read(&self) -> Result<Session> {
+    Ok(Session { value: self.resume.read()? })
+  }
+
+  pub fn resume_write(&self, value: String) -> Result<()> {
+    self.resume.write(&value)
+  }
+
+  pub fn resume_clear(&self) -> Result<()> {
+    self.resume.clear()
   }
 }
 
@@ -159,6 +174,18 @@ impl<R: Runtime> DeviceKey<R> {
   pub fn session_clear(&self) -> Result<()> {
     windows::delete(windows::SESSION_TARGET)
   }
+
+  pub fn resume_read(&self) -> Result<Session> {
+    Ok(Session { value: windows::read(windows::RESUME_TARGET)? })
+  }
+
+  pub fn resume_write(&self, value: String) -> Result<()> {
+    windows::write(windows::RESUME_TARGET, &value)
+  }
+
+  pub fn resume_clear(&self) -> Result<()> {
+    windows::delete(windows::RESUME_TARGET)
+  }
 }
 
 // No secure store here, so the app signs in on each launch.
@@ -173,6 +200,18 @@ impl<R: Runtime> DeviceKey<R> {
   }
 
   pub fn session_clear(&self) -> Result<()> {
+    Ok(())
+  }
+
+  pub fn resume_read(&self) -> Result<Session> {
+    Ok(Session { value: None })
+  }
+
+  pub fn resume_write(&self, _value: String) -> Result<()> {
+    Ok(())
+  }
+
+  pub fn resume_clear(&self) -> Result<()> {
     Ok(())
   }
 }

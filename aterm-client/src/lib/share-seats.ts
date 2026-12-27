@@ -24,7 +24,7 @@ export function rankSeats(lists: readonly { host: Host; label: string; sessions:
 
 export interface Missing {
   label: string;
-  why: "checking" | "unreachable";
+  why: "checking" | "unreachable" | "locked";
 }
 
 /** What the list is missing, said rather than left out in silence. */
@@ -36,7 +36,7 @@ export function missingSeats(rows: readonly MachineRow[], groups: readonly SeatG
       const routes = all.filter((host) => host.kind === "daemon");
       if (routes.length === 0) return [];
       const group = groups.find((each) => all.some((host) => host.id === each.host.id));
-      if (group) return group.listing === "listed" ? [] : [{ label: row.label, why: group.listing === "asking" ? "checking" : "unreachable" }];
+      if (group) return group.listing === "listed" ? [] : [{ label: row.label, why: group.listing === "asking" ? "checking" : group.listing === "locked" ? "locked" : "unreachable" }];
       // An online daemon with no group listed no seats, which leaves nothing out.
       if (routes.some((host) => host.status.kind === "online")) return [];
       return [{ label: row.label, why: routes.some((host) => host.status.kind === "checking") ? "checking" : "unreachable" }];

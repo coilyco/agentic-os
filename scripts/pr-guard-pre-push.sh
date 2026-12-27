@@ -13,11 +13,18 @@
 #      allowing further pushes to it. GitHub remotes only, through `gh`; it
 #      degrades to a notice when `gh` is missing or unauthenticated so that
 #      never blocks a push.
-#   3. Name the merged PR when one exists, because "no open PR" and "its PR
+#   3. Allow a push to an already-published branch whose tip is no commits ahead
+#      of the default branch. A commit whose hook failed leaves exactly this branch,
+#      and GitHub cannot open a PR on it ("No commits between"), so rule 2 would
+#      otherwise refuse the only push that can ever fix it (COI-5384). Refusing the
+#      first push of such a branch cannot live here: pre-commit runs no pre-push hook
+#      when every pushed commit is already on the remote, which an empty branch is.
+#   4. Name the merged PR when one exists, because "no open PR" and "its PR
 #      already merged" want opposite next moves: open one, versus branch again
 #      from main. Asking the forge is the only way to see a squash or rebase
 #      merge, whose branch tip is not an ancestor of the commit it merged as
-#      (agentic-os#1034).
+#      (agentic-os#1034). Delete-on-merge removes that branch, and a follow-up push
+#      then recreates it, so a new ref is checked for a merged PR's commits (COI-102).
 #
 # Strength: this is client-side and `git push --no-verify` skips it, as does
 # pushing a ref pre-commit does not surface. It stops accidents, not intent.
@@ -106,9 +113,35 @@ fi
 
 slug="$(printf '%s' "$remote_url" | sed -E 's#^(https?://[^/]+/|git@[^:]+:|ssh://git@[^/]+/)##; s#\.git$##')"
 
+# Prints the merged PR whose commits, still absent from the default branch, this push
+# carries. Commits rather than the head, which update-branch moves off the local line.
+revived_pr() {
+  local tip="${PRE_COMMIT_TO_REF:-}" carried merged
+  [ -n "$tip" ] || return 0
+  carried="$(git rev-list "$remote_name/$default_branch..$tip" 2>/dev/null)"
+  [ -n "$carried" ] || return 0
+  merged="$(gh pr list --repo "$slug" --head "$branch" --state merged --limit 20 \
+    --json number,commits --jq '.[] | .number as $n | .commits[].oid | "\(.) \($n)"' 2>/dev/null)"
+  local oid number
+  while read -r oid number; do
+    case $'\n'"$carried"$'\n' in
+      *$'\n'"$oid"$'\n'*) [ -n "$oid" ] && { printf '%s' "$number"; return; } ;;
+    esac
+  done <<<"$merged"
+}
+
 # Unpublished branch: no PR can exist yet, so this push is the one that
-# creates the ref a PR will later point at.
-gh api "repos/$slug/branches/$branch" >/dev/null 2>&1 || exit 0
+# creates the ref a PR will later point at, unless it revives a merged one.
+if ! gh api "repos/$slug/branches/$branch" >/dev/null 2>&1; then
+  revived="$(revived_pr)"
+  [ -z "$revived" ] ||
+    die "'$branch' already merged as PR #$revived and was deleted. This push would
+       recreate it and strand the new work where nothing points at it.
+       Branch again from '$default_branch' and cherry-pick only the new commits:
+         git fetch && git switch -c <new-branch> $remote_name/$default_branch
+       Deliberate override: git push --no-verify"
+  exit 0
+fi
 
 # Prints jq's answer over the PRs whose head is this branch, in one state.
 branch_prs() {
@@ -136,6 +169,15 @@ if [ -n "$merged_pr" ]; then
        Branch again from '$default_branch' and open a new PR:
          git switch $default_branch && git pull && git switch -c <new-branch>
        Deliberate override: git push --no-verify"
+fi
+
+# An empty published branch can never get a PR, so this push is the way out. It runs
+# after the merged lookup, because a merge-commit merge also leaves nothing ahead.
+ahead="$(gh api "repos/$slug/compare/$default_branch...$branch" --jq .ahead_by 2>/dev/null)"
+if [ "$ahead" = 0 ]; then
+  printf "[pr-guard] '%s' is on the remote with no commits beyond '%s', so no PR can open yet. Allowing this push.\n" \
+    "$branch" "$default_branch" >&2
+  exit 0
 fi
 
 die "'$branch' is already on the remote but has no open PR.

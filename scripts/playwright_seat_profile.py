@@ -21,7 +21,7 @@ import threading
 import time
 from pathlib import Path
 
-from seat_browser_lockout import lock_pid
+from seat_browser_lockout import REFUSAL, held_by, lock_pid, note_refusal
 
 try:
     import fcntl
@@ -52,6 +52,15 @@ def config_profile(command: list[str]) -> str:
         except (OSError, ValueError, KeyError, AttributeError):
             return ""
     return ""
+
+
+def host_profile(named: str, platform: str = sys.platform) -> str:
+    """Where this host keeps a profile the config names by its macOS path."""
+    _, found, rest = named.partition("/Library/Application Support/")
+    if not (found and named.startswith("/Users/") and platform.startswith("linux")):
+        return named
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(data, rest)
 
 
 def claim_slot(profile: str) -> tuple[str, object]:
@@ -112,6 +121,24 @@ def decoded(line: bytes) -> dict:
     return message if isinstance(message, dict) else {}
 
 
+def error_text(message: dict) -> str:
+    """What a failed tool call said, empty for anything else."""
+    result = message.get("result")
+    if not isinstance(result, dict) or not result.get("isError"):
+        return ""
+    parts = result.get("content") or []
+    return " ".join(str(part.get("text", "")) for part in parts if isinstance(part, dict))
+
+
+def told(message: dict, hint: str) -> bytes:
+    """The response line with hint added to the text part that carries the refusal."""
+    for part in message["result"]["content"]:
+        if isinstance(part, dict) and REFUSAL.search(str(part.get("text", ""))):
+            part["text"] = f"{part['text']}\n{hint}"
+            break
+    return json.dumps(message).encode() + b"\n"
+
+
 class Relay:
     def __init__(self, child: subprocess.Popen, traffic: Traffic, out) -> None:
         self.child, self.traffic, self.out = child, traffic, out
@@ -138,6 +165,12 @@ class Relay:
                 self.open_for_calls.set()
                 return
             self.traffic.from_server(message)
+        said = error_text(message)
+        # Before the harness reads the line, so its failure hook finds it.
+        note_refusal(said)
+        # In the result itself, since not every harness lets a hook add to it.
+        if hint := held_by(said):
+            line = told(message, hint)
         self.out.write(line)
         self.out.flush()
 
@@ -205,21 +238,21 @@ def main() -> int:
     command = [shutil.which(command[0]) or command[0], *command[1:]]
 
     # A browser reached over CDP belongs to someone else, so it is left alone.
-    profile = config_profile(command)
+    named = config_profile(command)
     shared = os.environ.get(CDP_ENV) or any(a.startswith("--cdp-endpoint") for a in command)
-    if fcntl is None or shared or not profile:
+    if fcntl is None or shared or not named:
         return subprocess.call(command)
 
+    profile = directory = host_profile(named)
     held = None
     if args.slots:
         try:
             directory, held = claim_slot(profile)
         except OSError as error:
             print(f"playwright_seat_profile: no slot, using the role's profile: {error}", file=sys.stderr)
-        else:
-            if directory != profile:
-                command = [*command, "--user-data-dir", directory]
-                print(f"playwright_seat_profile: profile {directory}", file=sys.stderr, flush=True)
+    if directory != named:
+        command = [*command, "--user-data-dir", directory]
+        print(f"playwright_seat_profile: profile {directory}", file=sys.stderr, flush=True)
     return relay(command, args.idle_minutes * 60, held)
 
 

@@ -18,7 +18,7 @@ const seats = [{ id: "role-imp", identity: "Imp-Dragonfly" }];
 
 describe("the frame a page is drawn in", () => {
   it("is sandboxed to scripts alone, so a page never gets this app's origin or storage", () => {
-    expect(PAGE_SANDBOX).toBe("allow-scripts");
+    expect(PAGE_SANDBOX).toBe("allow-scripts allow-forms");
     expect(PAGE_SANDBOX).not.toContain("allow-same-origin");
   });
 

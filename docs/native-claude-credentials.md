@@ -96,7 +96,7 @@ matched the command string, missing `just <verb>` while blocking the direct call
 
 `BASE_ALLOWED_PERMISSIONS` carries three ssh host rules, the first two Kai's call 2026-09-20 and `kai@kai-server` added under COI-2723, that each miss a flagged `ssh -o ...`: `teable:coilyco-flight-deck/agentic-os#7992`. A `sudo -n` on kserv matches its sudoers entry by absolute path and exact arguments, so `autoMode.allow` names those forms.
 Its `aosguard` rules (COI-2659, COI-2662) are exact `describe` for `aws`, then `*`, `ops *`, `update *`, and `ops <area> *` per area in `aosguard ops --help`.
-`autoMode.allow` merges beside `$defaults` the same way, never `Bash(*)`.
+`autoMode.allow` merges beside `$defaults` the same way, never `Bash(*)`. `enabledPlugins` gets `cc-plugin-easel@builtin: false` from the policy row `disabled_plugins` (COI-5614): the unused chart tool ships inside the claude binary, so settings are its only switch, and the merge keeps the operator's other entries.
 Whether these rules skip the classifier is unverified until a host converges.
 
 `effortLevel` is deliberately not a fleet key. It tunes latency and spend per

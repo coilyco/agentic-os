@@ -50,6 +50,9 @@ build_shims() {
   local src="$work/bundle/share/aos/shim-src"
   [ -d "$src" ] || { echo "the aos $AOSVERSION bundle carries no shim-src" >&2; exit 1; }
   sh "$src/fs-shims/install.sh" /opt/agentic-os/shims
+  (cd "$src/seatguard" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+    -o /opt/agentic-os/shims/kubectl ./seatguard)
+  for tool in helm ssh scp sftp; do ln -f /opt/agentic-os/shims/kubectl "/opt/agentic-os/shims/$tool"; done
   chmod -R a+rX /opt/agentic-os/shims
 }
 
@@ -81,11 +84,10 @@ install_harnesses() {
 install_identity_and_settings() {
   git config --system user.name "$git_name"
   git config --system user.email "$git_email"
-  install -d /etc/claude-code /opt/agentic-os/statusline.d
+  install -d /etc/claude-code /opt/agentic-os
   install -m 0644 "$feature_dir/files/claude-managed-settings.json" /etc/claude-code/managed-settings.json
   install -m 0755 "$feature_dir"/files/session-name.sh "$feature_dir"/files/git-identity.sh \
-    "$feature_dir"/files/statusline.sh "$feature_dir"/files/shell-entrypoint.sh /opt/agentic-os/
-  install -m 0755 "$feature_dir"/files/statusline.d/* /opt/agentic-os/statusline.d/
+    "$feature_dir"/files/shell-entrypoint.sh /opt/agentic-os/
 }
 
 install_uv_pythons() {

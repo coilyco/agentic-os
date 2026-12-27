@@ -134,8 +134,8 @@ async function openSeat(session, page) {
     open.postMessage(page ? { type: "aterm-open-page", page } : { type: "aterm-open-seat", session });
     return;
   }
-  const query = page ? `?page=${encodeURIComponent(page)}` : session ? `?seat=${encodeURIComponent(session)}` : "";
-  await self.clients.openWindow(inScope(`./${query}`));
+  const path = page ? `p/${encodeURIComponent(page)}` : session ? `?seat=${encodeURIComponent(session)}` : "";
+  await self.clients.openWindow(inScope(`./${path}`));
 }
 
 self.addEventListener("notificationclick", (event) => {

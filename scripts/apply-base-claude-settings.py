@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply public-safe base preference keys into ~/.claude/settings.json.
+"""Apply public-safe base keys into ~/.claude/settings.json, and goose's hook plugin.
 
 The fleet-wide keys every host gets whether or not the private overlay is
 present. Auto-memory is off because point-in-time memory drifts, and Claude in
@@ -13,11 +13,16 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fleet_policy import FLEET_POLICY  # noqa: E402
+from seat_browser_lockout import GOOSE_PLUGIN  # noqa: E402
 
 HOME = Path.home()
 SETTINGS_PATH = HOME / ".claude" / "settings.json"
@@ -25,20 +30,12 @@ SETTINGS_PATH = HOME / ".claude" / "settings.json"
 # Public-safe keys applied on every host. Private/personal keys stay in the
 # bridge overlay's own merge, never here.
 
-# effortLevel is deliberately absent: operator-local preference, not a fleet
-# guardrail. Reasoning in docs/native-claude-credentials.md.
-BASE_SETTINGS: dict = {
-    "autoMemoryEnabled": False,
-    # The env var CLAUDE_CODE_NO_FLICKER outranks this key, so a host whose
-    # terminal cannot take the alternate screen opts out in ~/.shellrc.local.
-    "tui": "fullscreen",
-}
-BASE_DENIED_MCP_SERVERS = [{"serverName": "claude-in-chrome"}]
+BASE_SETTINGS: dict = FLEET_POLICY["claude"]["settings"]
+BASE_DENIED_MCP_SERVERS = FLEET_POLICY["claude"]["denied_mcp_servers"]
+BASE_DISABLED_PLUGINS = FLEET_POLICY["claude"]["disabled_plugins"]
 
 # Fleet-wide permission denies. See docs/native-claude-credentials.md.
-BASE_DENIED_PERMISSIONS = [
-    "Edit(**/.claude/projects/**/memory/**)",
-]
+BASE_DENIED_PERMISSIONS = FLEET_POLICY["claude"]["denied_permissions"]
 
 # The one exception to append-only: dropping a rule from the list above leaves
 # it on every converged host. See docs/native-claude-credentials.md.
@@ -204,6 +201,33 @@ def merge_rule_claim_hook(settings: dict) -> bool:
     return merge_guard_hook(settings, "Stop", RULE_CLAIM_GUARD_SCRIPT, None)
 
 
+def goose_hook(script: Path, matcher: str | None = None) -> list[dict]:
+    group = {"hooks": [{"type": "command", "command": shlex.quote(str(script)), "timeout": 20}]}
+    return [{"matcher": matcher, **group} if matcher else group]
+
+
+def write_goose_plugin(home: Path) -> bool:
+    """goose reads hooks from ~/.agents/plugins, not settings.json. True when written."""
+    if os.name == "nt":
+        return False
+    hooks = {
+        "PostToolUseFailure": goose_hook(BROWSER_LOCKOUT_SCRIPT, "^playwright"),
+        "Stop": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
+        "UserPromptSubmit": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
+    }
+    about = "agentic-os seat hooks: browser lockouts and uncited rule claims"
+    manifest = {"name": GOOSE_PLUGIN.name, "version": "1.0.0", "description": about}
+    changed = False
+    for name, body in (("plugin.json", manifest), ("hooks/hooks.json", {"hooks": hooks})):
+        path, text = home / GOOSE_PLUGIN / name, json.dumps(body, indent=2) + "\n"
+        if path.is_file() and path.read_text() == text:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        changed = True
+    return changed
+
+
 def parse_ops_areas(help_text: str) -> list[str]:
     """Area names from the COMMANDS block of `aosguard ops --help`."""
     areas: list[str] = []
@@ -292,6 +316,18 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
                 changed.append("deniedMcpServers")
     settings["deniedMcpServers"] = denied
 
+    # Key-wise, so a plugin the operator enabled for themselves survives.
+    enabled = settings.get("enabledPlugins")
+    if not isinstance(enabled, dict):
+        enabled = {}
+    for plugin_id in BASE_DISABLED_PLUGINS:
+        if enabled.get(plugin_id) is not False:
+            enabled[plugin_id] = False
+            if "enabledPlugins" not in changed:
+                changed.append("enabledPlugins")
+    if enabled:
+        settings["enabledPlugins"] = enabled
+
     # Append-only against deny and allow, so an operator's own rules and the
     # sibling ask/defaultMode keys survive untouched.
     permissions = settings.get("permissions")
@@ -369,6 +405,8 @@ def main() -> int:
 
     # Before the settings that name it, and every run, so it follows the checkout.
     write_shell_launcher()
+    if write_goose_plugin(HOME):
+        print(f"wrote   {HOME / GOOSE_PLUGIN} (goose hooks)")
 
     if not changed:
         print(f"base settings unchanged in {os.path.realpath(SETTINGS_PATH)}")

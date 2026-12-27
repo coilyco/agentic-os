@@ -580,7 +580,14 @@ func newBrokeredRigLife(t *testing.T, life time.Duration) *brokeredRig {
 
 // start dials the broker. A test sets up its fakes between prepare and start.
 func (r *brokeredRig) start() {
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir})
+	r.d.startTreehouse(r.ctx, r.options())
+}
+
+// options points a daemon at the fakes and retries fast.
+func (r *brokeredRig) options() treehouseOptions {
+	return treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir,
+		Redial: retryPace{20 * time.Millisecond, 100 * time.Millisecond},
+		Claim:  retryPace{20 * time.Millisecond, 60 * time.Millisecond}}
 }
 
 func prepareBrokeredRig(t *testing.T, life time.Duration) *brokeredRig {
@@ -608,9 +615,6 @@ func prepareBrokeredRig(t *testing.T, life time.Duration) *brokeredRig {
 	d := newDaemon(func(format string, args ...any) { fmt.Fprintf(logs, format+"\n", args...) })
 	d.holdDir = testHoldDir(t)
 	wsSession(t, d, false)
-	prev := brokerBackoff
-	brokerBackoff = struct{ first, max time.Duration }{20 * time.Millisecond, 100 * time.Millisecond}
-	t.Cleanup(func() { brokerBackoff = prev })
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	return &brokeredRig{d: d, b: b, a: a, identity: identity, logs: logs, cancel: cancel, dir: dir, ctx: ctx, configDir: t.TempDir()}
@@ -635,13 +639,19 @@ func (r *brokeredRig) typed(t *testing.T, c *chanClient, marker string) bool {
 	return screenHolds(r.d, marker)
 }
 
-// refusedInput asserts a locked channel's typing frames get passkey_required.
+// unlock lifts a brokered channel's lock with a token minted for its nonce.
+func (r *brokeredRig) unlock(t *testing.T, c *chanClient, nonce string) {
+	t.Helper()
+	token := r.a.mint(t, unlockTokenType, r.a.unlockClaims(testDaemonID, testOwner, nonce))
+	if reply, err := c.request(frame{Type: "unlock", UnlockToken: token}); err != nil || reply.Typing == nil || !reply.Typing.Allowed {
+		t.Fatalf("a valid token unlocks the channel: %+v, %v", reply, err)
+	}
+}
+
+// refusedInput asserts a locked channel's frames all get passkey_required.
 func refusedInput(t *testing.T, c *chanClient) {
 	t.Helper()
-	if _, err := c.request(frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}); err != nil {
-		t.Fatalf("attach: %v", err)
-	}
-	for _, f := range []frame{{Type: "input", Session: "scientist-evie", Data: []byte("x")}, {Type: "launch", Role: "scientist"}} {
+	for _, f := range []frame{{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}, {Type: "input", Session: "scientist-evie", Data: []byte("x")}, {Type: "launch", Role: "scientist"}} {
 		reply, err := c.request(f)
 		if err == nil || reply.Reason != reasonPasskeyRequired {
 			t.Fatalf("%s should be refused as %s: %+v, %v", f.Type, reasonPasskeyRequired, reply, err)
@@ -1073,16 +1083,14 @@ func provisionRig(t *testing.T, secret string) (*brokeredRig, string) {
 		}
 	}
 	r.a.provisionSecret = secret
-	prev := provisionBackoff
-	provisionBackoff = struct{ first, max time.Duration }{20 * time.Millisecond, 60 * time.Millisecond}
-	t.Cleanup(func() { provisionBackoff = prev })
 	file := filepath.Join(t.TempDir(), "secret")
 	return r, file
 }
 
 func (r *brokeredRig) startProvisioned(file string) {
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir,
-		ProvisionSecretFile: file, Name: "kai-server", Substrate: "other"})
+	o := r.options()
+	o.ProvisionSecretFile, o.Name, o.Substrate = file, "kai-server", "other"
+	r.d.startTreehouse(r.ctx, o)
 }
 
 func (r *brokeredRig) haveCert() bool {

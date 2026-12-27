@@ -8,9 +8,14 @@ takes it.
 
 ## What the seat sees
 
-The hook adds who holds the profile under the error. `treehouse browser holders
-<role>` says since when and whether that seat is idle. Ask the holder to run
-`browser_close`, and do not retry before then.
+Who holds the profile, under the error. `treehouse browser holders` says since when
+and whether that seat is idle. Ask the holder to run `browser_close`, and do not
+retry before then.
+
+`playwright_seat_profile.py` writes this into the refused result, so every harness
+reads it. goose ignores what a `PostToolUseFailure` hook prints
+([goose hooks](https://goose-docs.ai/docs/guides/context-engineering/hooks)). Claude
+Code's hook adds it only for a server launched without the wrapper.
 
 ## What it records
 
@@ -27,10 +32,14 @@ where the hook is not registered, since an empty log there means nothing.
 `apply-base-claude-settings.py` registers it as a `PostToolUseFailure` hook on
 `mcp__playwright.*` in `~/.claude/settings.json`, so it arrives with the same
 converge as the other seat hooks. A seat already running picks it up at its next
-launch.
+launch. The same script writes the goose plugin `~/.agents/plugins/agentic-os-guards`.
+
+goose's hook carries no error text, so `playwright_seat_profile.py` leaves the
+refusal for it under `~/.local/state/agentic-os/browser-refusals`. A goose seat is
+counted only for a server launched through that wrapper.
 
 ## What it does not count
 
-* Codex and goose seats, which run no Claude hooks.
+* Codex seats, which run neither set of hooks.
 * The treehouse streamed browser. It takes a temporary profile instead of failing.
 * Windows, where Chromium writes no `SingletonLock` symlink.

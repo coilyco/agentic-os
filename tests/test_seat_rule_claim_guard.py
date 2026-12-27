@@ -129,3 +129,40 @@ def test_input_it_cannot_read_fails_open(payload: str) -> None:
     run = run_hook(payload)
     assert (run.returncode, run.stdout) == (0, "")
     assert "passed the stop" in run.stderr
+
+
+def goose(event: str = "Stop", message: str = "From now on I check first.", session: str = "s-1") -> dict:
+    return {"event": event, "session_id": session, "last_assistant_message": message}
+
+
+def verdict(payload: dict) -> str:
+    run = run_hook(payload)
+    assert (run.returncode, run.stderr) == (0, "")
+    return json.loads(run.stdout)["decision"] if run.stdout else ""
+
+
+@pytest.fixture
+def goose_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    return tmp_path
+
+
+def test_goose_sends_no_stop_hook_active_and_is_still_blocked_only_once(goose_home: Path) -> None:
+    assert verdict(goose()) == "block"
+    assert verdict(goose(session="s-2")) == "block", "another session has its own turn"
+    assert verdict(goose()) == "", "the stop that ends the continuation"
+    assert verdict(goose()) == "block", "a later turn is judged again"
+
+
+def test_a_new_goose_prompt_ends_a_continuation_that_never_stopped(goose_home: Path) -> None:
+    assert verdict(goose()) == "block"
+    assert verdict(goose("UserPromptSubmit")) == ""
+    assert verdict(goose()) == "block"
+
+
+def test_goose_passes_when_the_block_cannot_be_remembered(goose_home: Path) -> None:
+    (goose_home / ".local").write_text("a file where the state dir belongs")
+    run = run_hook(goose())
+    assert (run.returncode, run.stdout) == (0, "")
+    assert "passed the stop" in run.stderr

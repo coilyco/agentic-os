@@ -9,9 +9,9 @@ Major shipped capabilities, not files.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - read a reply aloud, on Android.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md).
-- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands over a file, `treehouse page` publishes a page, [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md), read by role, asks [a question page](../.agents/skills/tooling-aterm-client/references/page-ask.md) the daemon renders, keeps a home-screen [widget](../.agents/skills/tooling-aterm-client/references/widgets.md), or a sticky [note](../.agents/skills/tooling-aterm-client/references/notes.md).
+- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` sends a file, `page` publishes one, [hosts answers](../.agents/skills/tooling-aterm-client/references/page-store.md), asks [questions](../.agents/skills/tooling-aterm-client/references/page-ask.md), [typed ones](../.agents/skills/tooling-aterm-client/references/page-typed.md), keeps a [widget](../.agents/skills/tooling-aterm-client/references/widgets.md), or [note](../.agents/skills/tooling-aterm-client/references/notes.md). Drafts [stash](../.agents/skills/tooling-aterm-client/references/draft-stash.md).
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treehouse login` from a phone.
-- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.
+- [screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
 - [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition
@@ -37,6 +37,7 @@ Major shipped capabilities, not files.
   line to run outside a session shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
   `git`, filesystem, secret, SSM delete and role-gated `ssh`/`kubectl` guards on seats.
+  Each refusal is a [Honeycomb span](../.agents/skills/tooling-aosguard/references/refusal-telemetry.md).
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
@@ -48,15 +49,15 @@ Major shipped capabilities, not files.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
 - [AGENTS git-workflow block](build-file-headers.md) - generated per-lane standing authorization to commit, branch, push, and open a PR. One fleet lane, `pull-request-and-merge`.
-- **Brand case** - the brand name is lowercase in prose, or all caps
-  (`COILYCO`) as a standalone title. Code, URLs and link targets are exempt, and
-  a literal external identifier takes an `allow` entry.
+- **Brand case** - the brand name lowercase in prose, or all caps
+  (`COILYCO`) as a title. Code, URLs and `allow` entries are exempt.
+- [Kit token drift](../agentic_os/pre_commit/check_kit_tokens.py).
 - [Encoded leak guard](pre-commit-hygiene.md) - hex-encoded leak-term detector.
 - [Outbound link hygiene](pre-commit-hygiene.md) - offline validator for links
   leaving the repo, driven by a retired-name and retired-path table, plus a
   report-only liveness CLI.
 - [Managed line endings](pre-commit-hygiene.md) - generated `.gitattributes`
-  block pinning the working tree to LF, with vendored trees and vendor orgs
+  block pinning the working tree to LF, with vendored trees and other owners
   left alone.
 - [Context measurement](context-budget.md) - harness-neutral role
   capture, multi-provider attribution, and deterministic component diffs.

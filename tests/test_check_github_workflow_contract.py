@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -70,6 +71,67 @@ def test_label_expression_fails(tmp_path: Path) -> None:
     assert "expression" in found[0].reason
 
 
+MAC = CONTRACT.hosted_public_only[0]
+
+
+def test_macos_label_passes_in_a_public_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows/t.yml", workflow(f"runs-on: {MAC}"))
+    assert check.check_file(path, tmp_path, public=True) == []
+
+
+def test_macos_label_is_refused_in_a_private_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows/t.yml", workflow(f"runs-on: {MAC}"))
+    found = check.check_file(path, tmp_path, public=False)
+    assert len(found) == 1
+    assert "public repos only" in found[0].reason and "10x" in found[0].reason
+
+
+def test_macos_label_is_refused_when_visibility_is_unknown(tmp_path: Path) -> None:
+    # No git remote here, so visibility cannot be read, and unknown reads as private.
+    path = write(tmp_path / ".github/workflows/t.yml", workflow(f"runs-on: {MAC}"))
+    assert len(check.check_file(path, tmp_path)) == 1
+
+
+def test_visibility_is_only_looked_up_for_a_macos_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_root: Path) -> bool:
+        raise AssertionError("looked up visibility without a macOS label")
+
+    monkeypatch.setattr(check, "repo_is_public", boom)
+    assert violations(tmp_path, workflow()) == []
+
+
+SCOPED_LABEL, SCOPED = next(iter(CONTRACT.hosted_scoped.items()))
+SCOPED_FILE, SCOPED_JOB = SCOPED["jobs"][0].split(":")
+
+
+def scoped_workflow(job: str) -> str:
+    return f"name: t\non: push\njobs:\n  {job}:\n    runs-on: {SCOPED_LABEL}\n    steps:\n      - run: x\n"
+
+
+def test_a_scoped_label_passes_in_its_own_job_of_a_public_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows" / SCOPED_FILE, scoped_workflow(SCOPED_JOB))
+    assert check.check_file(path, tmp_path, public=True) == []
+
+
+def test_a_scoped_label_is_refused_in_any_other_job(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows" / SCOPED_FILE, scoped_workflow("other"))
+    found = check.check_file(path, tmp_path, public=True)
+    assert len(found) == 1 and SCOPED["jobs"][0] in found[0].reason
+
+
+def test_a_scoped_label_is_refused_in_any_other_workflow(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows/t.yml", scoped_workflow(SCOPED_JOB))
+    assert len(check.check_file(path, tmp_path, public=True)) == 1
+
+
+def test_a_scoped_label_is_refused_in_a_private_repo(tmp_path: Path) -> None:
+    path = write(tmp_path / ".github/workflows" / SCOPED_FILE, scoped_workflow(SCOPED_JOB))
+    found = check.check_file(path, tmp_path, public=False)
+    assert len(found) == 1 and "public repos only" in found[0].reason
+
+
 def test_forgejo_host_in_a_step_fails(tmp_path: Path) -> None:
     found = violations(tmp_path, workflow(step=f"run: curl https://{FORGEJO_HOST}/x"))
     assert len(found) == 1
@@ -110,3 +172,125 @@ def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
 
 def test_invalid_yaml_is_a_violation(tmp_path: Path) -> None:
     assert len(violations(tmp_path, "jobs: [unclosed\n")) == 1
+
+
+class _Response:
+    def __init__(self, body: str) -> None:
+        self.body = body
+
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self.body.encode()
+
+
+def _git_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(_cmd: list[str], **_kw: object) -> object:
+        return type("Done", (), {"stdout": "https://github.com/o/r.git\n"})()
+
+    monkeypatch.setattr(check.subprocess, "run", run)
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [('{"private": false}', True), ('{"private": true}', False), ("{}", False)],
+)
+def test_repo_is_public_reads_github_and_defaults_to_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool
+) -> None:
+    _git_origin(monkeypatch)
+    monkeypatch.setattr(
+        check.urllib.request, "urlopen", lambda *_a, **_k: _Response(answer)
+    )
+    assert check.repo_is_public(tmp_path) is expected
+
+
+def test_repo_is_public_is_false_when_github_does_not_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+
+    def refuse(*_a: object, **_k: object) -> object:
+        raise OSError("404 for a private repo, or no network")
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", refuse)
+    assert check.repo_is_public(tmp_path) is False
+
+
+def test_repo_is_public_sends_a_token_when_one_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    seen: list[str | None] = []
+
+    def urlopen(request: object, **_k: object) -> _Response:
+        seen.append(request.get_header("Authorization"))  # type: ignore[attr-defined]
+        return _Response('{"private": false}')
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", urlopen)
+    assert check.repo_is_public(tmp_path) is True
+    assert seen == ["Bearer t"]
+
+
+def _event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo: object) -> None:
+    path = tmp_path / "event.json"
+    path.write_text(json.dumps({"repository": repo}))
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
+
+
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*_a: object, **_k: object) -> object:
+        raise AssertionError("looked up visibility over the network")
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", boom)
+
+
+@pytest.mark.parametrize(("private", "expected"), [(False, True), (True, False)])
+def test_repo_is_public_reads_the_event_payload_before_the_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, private: bool, expected: bool
+) -> None:
+    _git_origin(monkeypatch)
+    _event(tmp_path, monkeypatch, {"full_name": "O/R", "private": private})
+    _no_network(monkeypatch)
+    assert check.repo_is_public(tmp_path) is expected
+
+
+def test_an_event_payload_for_another_repo_is_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+    _event(tmp_path, monkeypatch, {"full_name": "other/repo", "private": True})
+    monkeypatch.setattr(
+        check.urllib.request, "urlopen", lambda *_a, **_k: _Response('{"private": false}')
+    )
+    assert check.repo_is_public(tmp_path) is True
+
+
+def test_an_unreadable_event_payload_falls_back_to_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_origin(monkeypatch)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
+    monkeypatch.setattr(
+        check.urllib.request, "urlopen", lambda *_a, **_k: _Response('{"private": false}')
+    )
+    assert check.repo_is_public(tmp_path) is True
+
+
+def test_a_failed_lookup_says_why_on_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git_origin(monkeypatch)
+
+    def refuse(*_a: object, **_k: object) -> object:
+        raise OSError("HTTP Error 403: rate limit exceeded")
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", refuse)
+    assert check.repo_is_public(tmp_path) is False
+    assert "403" in capsys.readouterr().err

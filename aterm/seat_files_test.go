@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -146,6 +147,10 @@ func TestAClientListsAndReadsASeatsCheckout(t *testing.T) {
 // A shadow seat starts above its checkouts and owns every one, wherever the shadow
 // root was put.
 func TestAShadowSeatsCheckoutsAreNamedByOwnerAndRepo(t *testing.T) {
+	// Elsewhere the shadow is found from the cwd alone: see seat_work_test.go.
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux offers another process's environment")
+	}
 	testDaemon(t)
 	projects := filepath.Join(t.TempDir(), "elsewhere", "ab12", "projects")
 	for _, name := range []string{"acme/widgets", "acme/gears"} {

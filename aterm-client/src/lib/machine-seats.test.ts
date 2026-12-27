@@ -25,6 +25,11 @@ describe("otherSeats", () => {
     const rows = machineRows([mac, broker("asking", "a"), broker("failed", "f", { seatsFailed: true }), broker("empty", "e", { seats: [] })], "local", null);
     expect(otherSeats(rows, "local").map((group) => [group.label, group.listing])).toEqual([["asking", "asking"], ["failed", "failed"]]);
   });
+
+  it("says a machine is locked when its daemon refused the ask for that", () => {
+    const rows = machineRows([mac, broker("ser8", "ser8", { seatsLocked: true })], "local", null);
+    expect(otherSeats(rows, "local").map((group) => [group.label, group.listing])).toEqual([["ser8", "locked"]]);
+  });
 });
 
 describe("brokeredToAsk", () => {

@@ -1,7 +1,7 @@
 ---
 name: coding-core-supply-chain-audit
 description: Audit third-party packages, libraries, plugins, MCP servers, or upstream repos before pulling them in. Confirms maintainers real, code not malicious, project maintained.
-allowed-tools: Bash Read Grep WebFetch
+allowed-tools: Bash Read Grep mcp__web__fetch
 ---
 
 # Supply chain audit

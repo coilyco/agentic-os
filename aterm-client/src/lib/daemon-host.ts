@@ -1,7 +1,7 @@
 // aterm.daemon.v1 over the daemon's loopback websocket. The frame reference is
 // the Wire contract section of the aterm daemon page in coilyco/agentic-os.
 import { widgetsReadUrl } from "./home-widgets";
-import { COMPOSE_FEATURE, newSendId } from "./compose";
+import { COMPOSE_FEATURE, INPUT_ID_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
 import { toUsageLimit } from "./usage-limit";
@@ -20,7 +20,7 @@ import { CANCELLED, type Source } from "./attach";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, ReplyReceipt, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
@@ -32,13 +32,15 @@ import { CODE_SPENT, createCredential, getCredential, passkeySupport, PasskeyErr
 import { parseApprovals, pickSigner } from "./approvals";
 import { parseOperatorLogins } from "./operator-logins";
 import { RESUME_ENDED_REASON, RESUME_FEATURE, ResumeEndedError, resumeProof } from "./resume";
+import type { ProofStore } from "./resume-store";
 import { keepStanding, parseTyping, Refusal, refusalOf, typingNotice, type Typing } from "./typing";
 import { parseMachineKind, type MachineKind } from "./machine-kind";
 import { PageStoreRefused } from "./page-bridge";
 import { pinsFrom, type Pins } from "./pins";
 import { decodeNotes } from "./notes";
+import { decodeDrafts } from "./stash";
 import { decodeWidgets } from "./widgets";
-import type { PageStoreChannel, PageStoreEntry } from "./protocol";
+import type { PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
 
 export const FORMAT = "aterm.daemon.v1";
@@ -223,6 +225,10 @@ interface Frame {
   preview?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
+  /** The reply to `page_find` (COI-5509). */
+  held?: boolean;
+  /** Beside `held`: this daemon hosted the page and it was removed (COI-5636). */
+  gone?: boolean;
   /** On a welcome from an enrolled daemon: its Treehouse identity (COI-4802). */
   daemon_id?: string;
   /** The daemon's machine, on a welcome, and whether a container holds it (COI-5053). */
@@ -287,6 +293,7 @@ interface Frame {
   pins?: unknown;
   widgets?: unknown;
   ask_id?: string;
+  picks?: number[];
   state?: string;
   typing?: unknown;
   reason?: unknown;
@@ -330,6 +337,11 @@ interface Frame {
   retry_after?: number;
   /** A page_replied's: 1 when a live seat was typed to. */
   delivered?: number;
+  /** A page_viewed's count, time and whether it counted. A page_views's table. */
+  views?: number;
+  last_viewed?: string;
+  counted?: boolean;
+  page_views?: Record<string, { views: number; last_viewed?: string }>;
   waiting?: boolean;
   seat_ended?: boolean;
   ended_at?: string;
@@ -337,6 +349,8 @@ interface Frame {
   dismissals?: unknown;
   /** `notes`, the daemon's whole set of notes, newest first (COI-5213). */
   notes?: unknown;
+  /** `drafts`, the daemon's whole stash, newest first (COI-5489). */
+  drafts?: unknown;
   /** A `note_dismiss`'s target. */
   note_id?: string;
   tool_result?: ToolResult;
@@ -373,6 +387,8 @@ export const PUSH_FEATURE = "web-push";
 
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
+/** `welcome.features` names this when the daemon stashes unsent drafts (COI-5489). */
+export const DRAFT_STASH_FEATURE = "draft-stash";
 
 /** Replies that unlock a connection. Each names the next resume proof (COI-3305). */
 const UNLOCKED_REPLIES = new Set(["passkey_enrolled", "passkey_asserted", "device_asserted", "resumed"]);
@@ -406,6 +422,8 @@ export const PAGE_STORE_FEATURE = "page-store";
 const PAGE_REPLY_FEATURE = "page-reply";
 /** And this when it types a published page reply into its publisher (COI-5274). */
 const PUBLISHED_REPLY_FEATURE = "published-reply";
+/** And this when it counts a person opening a page (COI-5679). */
+const PAGE_VIEWS_FEATURE = "page-views";
 
 const STORE_WORDS: Record<string, string> = {
   locked: "This device is locked, so the answer was not saved. Unlock it, then answer again.",
@@ -506,7 +524,7 @@ const SELF_WINDOW_MS = 800;
 const REFRESH_MS = 20_000;
 
 const SCREEN_STATES = ["starting", "busy", "idle", "prompt"];
-const TUI_STATES: readonly string[] = ["starting", "idle", "busy", "choice", "permission", "mcp_menu", "resume_picker", "login", "unknown"];
+const TUI_STATES: readonly string[] = ["starting", "idle", "busy", "choice", "permission", "mcp_menu", "resume_picker", "login", "update_prompt", "unknown"];
 
 export function toSession(view: SessionView, busy = false, quiet?: number, receivedAt?: number): Session {
   const activity = toActivity(view.activity, view.activity_at);
@@ -676,13 +694,19 @@ export class DaemonHost implements HostConnection {
   // When the ask that would confirm it left. Timed from there, since a frozen page's
   // clock keeps running while its timers do not.
   private confirmAskedAt?: number;
-  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; notes?: HostEvent; widgets?: HostEvent } = {};
+  private last: { sessions?: Session[]; roles?: HostEvent; typing?: Typing; features?: HostEvent; passkey?: HostEvent; deviceKey?: HostEvent; machineKind?: HostEvent; node?: HostEvent; terminals?: HostEvent; deadSeats?: HostEvent; pins?: HostEvent; dismissals?: HostEvent; notes?: HostEvent; drafts?: HostEvent; widgets?: HostEvent } = {};
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private noteWrites = new Set<string>();
+  private draftReads = new Set<string>();
+  private draftWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
-  // The daemon's one-use unlock proof. Memory only, replaced on every use.
+  // The daemon's one-use unlock proof, replaced on every use. An app also rests it in its
+  // secure store, so a discarded page still holds it (COI-5411).
   private resumeToken: string | undefined;
+  // An unlock the daemon ended (idle, or the Lock button) waits for its person, so
+  // neither a proof nor a kept sign-in lifts it behind their back (COI-5407).
+  private relocked = false;
   private refs = new Map<string, number>();
   private lastOutput = new Map<string, number>();
   private lastPoke = new Map<string, number>();
@@ -709,8 +733,11 @@ export class DaemonHost implements HostConnection {
     private via?: Brokered,
     // Serve, when `url` is the daemon's own listener. Taken after a few lost redials.
     private fallback?: string,
+    // A direct connection's secure store, in an app. A brokered one has none.
+    private proofs?: ProofStore,
   ) {
     this.saved = fallback ?? url;
+    if (proofs && !via) this.restoreProof(proofs);
     this.stopShown = onShown(() => this.postConnLogSoon());
     this.connect();
     this.ticker = setInterval(() => this.settle(), 500);
@@ -737,6 +764,24 @@ export class DaemonHost implements HostConnection {
 
   linkedSeats(): Promise<LinkedSeat[]> {
     return this.via ? this.via.dial().then(listLinked) : listLinked(this.url);
+  }
+
+  // Read beside the first dial, never ahead of it: a cold Keystore or a keychain prompt
+  // must not hold the connection. A proof that lands after the welcome is presented then.
+  private restoreProof(proofs: ProofStore): void {
+    proofs.read(this.saved).then((proof) => {
+      if (!proof || this.resumeToken || this.halted) return;
+      this.resumeToken = proof;
+      if (this.open && this.last.typing) this.resumeUnlock(this.last.typing);
+    }, () => undefined);
+  }
+
+  // Memory first, then the store. A failed write costs only a later unlock.
+  private holdProof(proof: string | undefined): void {
+    this.resumeToken = proof;
+    if (this.via) return;
+    const stored = proof ? this.proofs?.write(this.saved, proof) : this.proofs?.clear(this.saved);
+    stored?.catch(() => undefined);
   }
 
   private connect(): void {
@@ -896,6 +941,7 @@ export class DaemonHost implements HostConnection {
     if (this.last.widgets) tell(this.last.widgets);
     if (this.last.dismissals) tell(this.last.dismissals);
     if (this.last.notes) tell(this.last.notes);
+    if (this.last.drafts) tell(this.last.drafts);
     return () => this.listeners.delete(listener);
   }
 
@@ -1295,6 +1341,21 @@ export class DaemonHost implements HostConnection {
     });
   }
 
+  /** Only a daemon whose welcome lists `page-views` counts a page opened (COI-5679). */
+  get pageViews(): PageViewChannel | undefined {
+    if (!this.features.has(PAGE_VIEWS_FEATURE)) return undefined;
+    return {
+      opened: async (page) => {
+        const frame = await this.exchange({ type: "page_view", page_id: page });
+        return { views: frame.views ?? 0, lastViewed: frame.last_viewed || undefined };
+      },
+      counts: async () => {
+        const frame = await this.exchange({ type: "page_views_get" });
+        return Object.fromEntries(Object.entries(frame.page_views ?? {}).map(([page, count]) => [page, { views: count.views, lastViewed: count.last_viewed || undefined }]));
+      },
+    };
+  }
+
   /** Only a durable host's welcome lists `page-store`. */
   get pageStore(): PageStoreChannel | undefined {
     return this.features.has(PAGE_STORE_FEATURE) ? this.pageStoreChannel : undefined;
@@ -1311,20 +1372,20 @@ export class DaemonHost implements HostConnection {
     };
   }
 
-  get pageReply(): ((artifactId: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
+  get pageReply(): ((artifactId: string, text: string) => Promise<ReplyReceipt>) | undefined {
     if (!this.features.has(PAGE_REPLY_FEATURE)) return undefined;
     return async (artifactId, text) => {
       const frame = await this.storeExchange({ type: "page_reply", artifact_id: artifactId, body: text });
-      return { delivered: (frame.delivered ?? 0) > 0 };
+      return { delivered: (frame.delivered ?? 0) > 0, seat: frame.session, queued: frame.state === "queued" };
     };
   }
 
-  get publishedReply(): ((page: string, text: string) => Promise<{ delivered: boolean }>) | undefined {
+  get publishedReply(): ((page: string, text: string) => Promise<ReplyReceipt>) | undefined {
     if (!this.features.has(PUBLISHED_REPLY_FEATURE)) return undefined;
     return async (page, text) => {
       try {
         const frame = await this.storeExchange({ type: "page_reply", artifact_id: page, body: text });
-        return { delivered: (frame.delivered ?? 0) > 0 };
+        return { delivered: (frame.delivered ?? 0) > 0, seat: frame.session, queued: frame.state === "queued" };
       } catch (error) {
         // A page this daemon did not publish reads as a hosted one that is not here.
         if (error instanceof PageStoreRefused && (error.reason === "no_artifact" || error.reason === "not_durable")) throw new PageStoreRefused("not_published_here", STORE_WORDS.not_published_here!);
@@ -1422,14 +1483,14 @@ export class DaemonHost implements HostConnection {
     this.request({ type: "detach", session: sessionId });
   }
 
-  input(sessionId: string, data: string): void {
+  input(sessionId: string, data: string, inputId?: string): void {
     this.lastPoke.set(sessionId, Date.now());
     // A closed socket drops what is sent. Say so rather than lose it unseen.
     if (!this.open && this.answered) {
       this.emit({ type: "input_refused", text: NOT_SENT_CLOSED });
       return;
     }
-    this.inputIds.set(this.request({ type: "input", session: sessionId, data: encode(data) }), sessionId);
+    this.inputIds.set(this.request({ type: "input", session: sessionId, data: encode(data), ...(inputId && this.canInputId ? { input_id: inputId } : {}) }), sessionId);
     if (this.inputIds.size > INPUT_IDS_KEPT) this.inputIds.delete(this.inputIds.keys().next().value as string);
     this.unconfirmed.set(this.nextId, { session: sessionId, at: Date.now() });
     clearTimeout(this.confirmTimer);
@@ -1437,6 +1498,10 @@ export class DaemonHost implements HostConnection {
       if (this.open) this.confirmAskedAt ??= Date.now();
       this.probe();
     }, CONFIRM_AFTER_MS);
+  }
+
+  get canInputId(): boolean {
+    return this.features.has(INPUT_ID_FEATURE);
   }
 
   get canCompose(): boolean {
@@ -1555,6 +1620,23 @@ export class DaemonHost implements HostConnection {
 
   dismissNote(noteId: string): void {
     this.noteWrites.add(this.request({ type: "note_dismiss", note_id: noteId }));
+  }
+
+  restoreDraft(draftId: string): void {
+    this.draftWrites.add(this.request({ type: "draft_restore", draft_id: draftId }));
+  }
+
+  discardDraft(draftId: string): void {
+    this.draftWrites.add(this.request({ type: "draft_discard", draft_id: draftId }));
+  }
+
+  seeDraft(draftId: string): void {
+    this.draftWrites.add(this.request({ type: "draft_seen", draft_id: draftId }));
+  }
+
+  /** A locked device is refused this, and asks again once it may type. */
+  private readDrafts(): void {
+    if (this.features.has(DRAFT_STASH_FEATURE)) this.draftReads.add(this.request({ type: "drafts" }));
   }
 
   mergeDismissals(decisions: PageDecision[]): void {
@@ -1750,10 +1832,11 @@ export class DaemonHost implements HostConnection {
         if (this.features.has(OPEN_URL_FEATURE) && (this.features.has(BROWSER_FEATURE) || inAndroidApp())) this.request({ type: "subscribe", channel: "open_url" });
         // The daemon replays each seat's shelf on subscribe, so a reconnect restores it.
         if (this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+        this.readDrafts();
         for (const line of this.outbox.splice(0)) this.socket?.send(this.ptySize ? withScales(line) : line);
         if (this.via && frame.unlock?.daemon_id && frame.unlock.nonce && this.features.has(UNLOCK_FEATURE)) {
           this.channel = { daemonId: frame.unlock.daemon_id, nonce: frame.unlock.nonce, refusals: 0 };
-          void this.unlockChannel();
+          if (!this.relocked) void this.unlockChannel();
         }
         return;
       }
@@ -1761,7 +1844,7 @@ export class DaemonHost implements HostConnection {
         if (frame.ask) this.emit({ type: "ask", ask: toAsk(frame.ask) });
         return;
       case "asked":
-        if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome });
+        if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome, ...(frame.picks ? { picks: frame.picks } : {}), ...(frame.text ? { text: frame.text } : {}) });
         return;
       case "sessions_delta": {
         const at = Date.now();
@@ -1817,6 +1900,17 @@ export class DaemonHost implements HostConnection {
         this.emit(this.last.notes);
         return;
       }
+      case "drafts": {
+        if (frame.id) {
+          this.draftReads.delete(frame.id);
+          this.draftWrites.delete(frame.id);
+        }
+        this.last.drafts = { type: "drafts", drafts: decodeDrafts(frame.drafts) };
+        this.emit(this.last.drafts);
+        return;
+      }
+      case "drafts_changed":
+        return this.readDrafts();
       case "spawned": {
         const label = frame.id ? this.pendingOpens.get(frame.id) : undefined;
         if (label === undefined || !frame.session) return;
@@ -1897,7 +1991,7 @@ export class DaemonHost implements HostConnection {
       case "conn_logged":
       case "host_kind": {
         // Only unlock replies carry a proof. Absent means no resume window.
-        if (UNLOCKED_REPLIES.has(frame.type)) this.resumeToken = resumeProof(frame);
+        if (UNLOCKED_REPLIES.has(frame.type)) this.holdProof(resumeProof(frame));
         // A push has no id, and a reply to a set names the kind held, so either redraws.
         if (frame.type === "host_kind" && this.features.has(HOST_KIND_FEATURE)) {
           const kind = parseMachineKind(frame.host_kind);
@@ -1951,6 +2045,12 @@ export class DaemonHost implements HostConnection {
         return;
       case "typing":
         this.setTyping(parseTyping(frame.typing));
+        return;
+      case "locked":
+        // The socket closes next and redials into a locked welcome.
+        this.relocked = true;
+        this.holdProof(undefined);
+        this.setTyping({ allowed: false, reason: "passkey_required" });
         return;
       case "size":
         if (frame.session && frame.rows && frame.cols) {
@@ -2046,6 +2146,11 @@ export class DaemonHost implements HostConnection {
         const refused = refusalOf(frame);
         if (frame.reason === "unlock_refused" && this.channel) this.channel.refusals += 1;
         this.setTyping(refused);
+        if (frame.id && this.draftReads.delete(frame.id)) return;
+        if (frame.id && this.draftWrites.delete(frame.id)) {
+          this.emit({ type: "draft_refused", text: refused ? typingNotice(refused) : (frame.error ?? "The daemon would not change the stashed draft.") });
+          return;
+        }
         // A refused dismissal goes over again at the next unlock, so nothing is said.
         if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
         if (frame.id && this.noteWrites.delete(frame.id)) {
@@ -2154,7 +2259,7 @@ export class DaemonHost implements HostConnection {
   private resumeUnlock(typing: Typing | null): void {
     if (!this.resumeToken) return;
     if (!this.features.has(RESUME_FEATURE)) {
-      this.resumeToken = undefined;
+      this.holdProof(undefined);
       return;
     }
     if (!typing || typing.allowed || typing.reason !== "passkey_required") return;
@@ -2166,7 +2271,7 @@ export class DaemonHost implements HostConnection {
       () => this.whenTyping(() => this.emit({ type: "resume", state: null })),
       (error: unknown) => {
         const ended = error instanceof ResumeEndedError;
-        if (ended) this.resumeToken = undefined;
+        if (ended) this.holdProof(undefined);
         this.emit({ type: "resume", state: ended ? "ended" : null });
       },
     );
@@ -2190,6 +2295,11 @@ export class DaemonHost implements HostConnection {
     // A token is for one channel, so it is never sent down the socket that replaced it.
     if (socket !== this.socket || !this.open || this.channel !== channel) return;
     this.request({ type: "unlock", unlock_token: token });
+  }
+
+  /** Ends this unlock now, which hides the host until its person unlocks again. */
+  lock(): void {
+    this.request({ type: "lock" });
   }
 
   /** Unlocks again with a fresh token. Near the nonce limit it redials for a new one. */
@@ -2244,10 +2354,14 @@ export class DaemonHost implements HostConnection {
     const could = this.last.typing?.allowed === true;
     this.last.typing = keepStanding(typing, this.last.typing);
     // Allowed before the event, so the lock and the resume clear in one paint.
-    if (this.last.typing.allowed) this.settleTyping();
+    if (this.last.typing.allowed) {
+      this.relocked = false;
+      this.settleTyping();
+    }
     this.emit({ type: "typing", typing: this.last.typing });
     // A client that may not type is refused the media channel, so ask again.
     if (!could && this.last.typing.allowed && this.features.has("media")) this.request({ type: "subscribe", channel: "media" });
+    if (!could && this.last.typing.allowed) this.readDrafts();
   }
 
   // A listener that throws must not keep the others, a terminal included, from the frame.
@@ -2284,6 +2398,15 @@ export function seatLimitOf(frame: Frame): number | undefined {
 /** One list on its own socket, closed once answered. It gets the dial's budget: at 1s
  * latency the round trip takes over 4s (COI-3989). */
 function askList(url: string, list: Record<string, unknown>, timeoutMs: number, onWelcome?: (frame: Frame) => void): Promise<Frame> {
+  return askOnce(url, { type: "list", id: "probe", ...list }, "sessions", timeoutMs, onWelcome);
+}
+
+/** Asks accounts for the one-use token a brokered welcome's nonce takes. */
+export type UnlockAsk = (daemonId: string, nonce: string) => Promise<string>;
+
+/** One request on its own short socket, answered by the first frame of `reply`.
+ * With `unlock`, a brokered welcome is answered first: a locked one reads nothing. */
+function askOnce(url: string, request: Record<string, unknown>, reply: string, timeoutMs: number, onWelcome?: (frame: Frame) => void, unlock?: UnlockAsk): Promise<Frame> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const openedAt = Date.now();
@@ -2291,6 +2414,7 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
     const timer = setTimeout(() => finish(new Error("no answer")), timeoutMs);
     let settled = false;
     let failed = false;
+    let unlocking = false;
     function finish(result: Frame | Error): void {
       // Closing a socket still connecting can raise `error`, which calls this again.
       if (settled) return;
@@ -2302,26 +2426,55 @@ function askList(url: string, list: Record<string, unknown>, timeoutMs: number, 
       if (result instanceof Error) reject(result);
       else resolve(result);
     }
+    // A brokered channel starts locked, so the account's token opens it first.
+    function openThenAsk(frame: Frame): void {
+      const offer = frame.unlock;
+      if (!unlock || !offer?.daemon_id || !offer.nonce || !frame.features?.includes(UNLOCK_FEATURE)) {
+        if (unlock) socket.send(JSON.stringify(request));
+        return;
+      }
+      unlocking = true;
+      unlock(offer.daemon_id, offer.nonce).then(
+        (token) => {
+          if (!settled) socket.send(JSON.stringify({ type: "unlock", unlock_token: token }));
+        },
+        (error: unknown) => finish(new Refusal(error instanceof Error ? error.message : "accounts did not unlock this machine", "unlock_failed")),
+      );
+    }
     // An answered probe is routine and the daemon logs it, so only a failure is kept.
     socket.addEventListener("close", (event) => {
       if (!settled || failed) recordClose(socket, "probe", url, openedAt, event);
     });
     // The list goes behind the hello: the daemon answers in order, and a slow link saves
-    // a round trip (COI-4033).
+    // a round trip (COI-4033). An unlocking probe waits for the welcome's offer.
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ type: "hello", format: FORMAT, socket: "probe" }));
-      socket.send(JSON.stringify({ type: "list", id: "probe", ...list }));
+      if (!unlock) socket.send(JSON.stringify(request));
     });
     socket.addEventListener("error", () => finish(new Error("no answer")));
     socket.addEventListener("message", (event) => {
       const frame = JSON.parse(String(event.data)) as Frame;
       if (frame.type === "welcome") {
         if (frame.error) finish(new Error(frame.error));
-        else onWelcome?.(frame);
-      } else if (frame.type === "sessions") finish(frame);
-      else if (frame.type === "error") finish(new Error(frame.error ?? "refused"));
+        else {
+          onWelcome?.(frame);
+          openThenAsk(frame);
+        }
+      } else if (frame.type === reply) finish(frame);
+      else if (frame.type === "typing" && unlocking) {
+        const standing = parseTyping(frame.typing);
+        unlocking = false;
+        if (standing?.allowed) socket.send(JSON.stringify(request));
+        else finish(new Refusal("This machine is locked.", standing?.allowed === false ? standing.reason : "passkey_required"));
+      } else if (frame.type === "error") finish(refusalOf(frame) ? new Refusal(frame.error ?? "refused", String(frame.reason)) : new Error(frame.error ?? "refused"));
     });
   });
+}
+
+/** Whether the daemon keeps this hosted page, which a locked device may ask (COI-5509).
+ * A daemon too old to say rejects. */
+export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<{ held: boolean; removed: boolean }> {
+  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */
@@ -2346,8 +2499,8 @@ function seatsIn(frame: Frame): Session[] {
 }
 
 /** A broker-reached host has no probe, so its seats are asked for on a ticket. */
-export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS, onNode?: (node: HostNode | undefined) => void): Promise<Session[]> {
-  return askList(url, {}, timeoutMs, (frame) => onNode?.(nodeOf(frame))).then(seatsIn);
+export function listSeats(url: string, timeoutMs = DIAL_TIMEOUT_MS, onNode?: (node: HostNode | undefined) => void, unlock?: UnlockAsk): Promise<Session[]> {
+  return askOnce(url, { type: "list", id: "probe" }, "sessions", timeoutMs, (frame) => onNode?.(nodeOf(frame)), unlock).then(seatsIn);
 }
 
 // Its own short socket: the daemon answers one socket's frames in order, and a list that

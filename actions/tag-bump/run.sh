@@ -84,6 +84,24 @@ if [ -z "${new_version:-}" ]; then
   new_version="${new_tag#"$TAG_PREFIX"}"
 fi
 
+# An existing tag needs no ref call, so a retry of it still gets its release.
+if [ "$create_tag" = "true" ] && [ "${SKIP_STALE:-false}" = "true" ] &&
+  ! git rev-parse -q --verify "refs/tags/$new_tag" >/dev/null; then
+  git fetch --quiet origin "${DEFAULT_BRANCH:-main}"
+  head_sha=$(git rev-parse FETCH_HEAD)
+  run_sha=$(git rev-parse "${RELEASE_SHA}^{commit}")
+  drift=$(git diff --name-only "$run_sha" "$head_sha" -- .github/workflows)
+  if release_tag_would_be_stale "$run_sha" "$head_sha" "$drift"; then
+    echo "::notice::not tagging $new_tag: $run_sha is behind ${DEFAULT_BRANCH:-main} and its workflows differ. A later release tag covers it."
+    {
+      echo "new_tag="
+      echo "new_version="
+      echo "previous_tag=$prev_tag"
+    } >> "$GITHUB_OUTPUT"
+    exit 0
+  fi
+fi
+
 if [ "$create_tag" = "true" ]; then
   release_init
   # A lightweight tag through the refs API. GitHub answers 422 when it exists.

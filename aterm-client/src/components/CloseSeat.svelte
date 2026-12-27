@@ -23,11 +23,11 @@
 {:else if offered && where === "row"}
   <button type="button" class="icon-button close" aria-label={`Close ${session.identity}`} use:tip={`Close ${session.identity}`} onclick={() => (app.closing = key)}><Icon name="close" /></button>
 {:else if offered}
-  <button type="button" class="seat-row close" onclick={() => (app.closing = key)}><Icon name="close" />Close {session.identity}</button>
+  <button type="button" class="button seat-row close" onclick={() => (app.closing = key)}><Icon name="close" />Close {session.identity}</button>
 {/if}
 
 <style>
-  .seat-row { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
+  .seat-row { min-width: 44px; }
   .seat-row:hover, .seat-row:focus-visible { border-color: var(--danger); color: var(--danger-text); }
   .ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
   .words { font-size: 13px; color: var(--muted); }

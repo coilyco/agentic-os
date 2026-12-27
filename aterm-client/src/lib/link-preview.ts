@@ -19,6 +19,24 @@ export interface PreviewChannel {
   read(url: string): Promise<LinkPreview>;
 }
 
+/** A phone: the width where the session header folds too (SessionPanel). */
+export const COMPACT_QUERY = "(max-width: 720px)";
+
+/** A compact card keeps the real host (a page names its own site) and drops the rest. */
+export function cardWords(card: LinkPreview, host: string, compact: boolean): { site: string; title: string; about?: string } {
+  const title = card.title ?? "";
+  if (compact) return { site: host, title };
+  return { site: card.site ? `${card.site} // ${host}` : host, title, about: card.description || undefined };
+}
+
+/** A site's stock card says nothing about the address linked (COI-5466). */
+const STOCK_CARDS: readonly { host: string; title: string }[] = [{ host: "claude.ai", title: "Claude Artifact" }];
+
+export function isStockCard(card: LinkPreview): boolean {
+  const { hostname } = new URL(card.url);
+  return STOCK_CARDS.some(({ host, title }) => hostname === host && card.title === title);
+}
+
 /** Public addresses per message. Each is one daemon fetch, so a flood stops here. */
 export const PREVIEW_MAX = 12;
 
@@ -61,19 +79,19 @@ function hasRow(href: string, patterns: readonly LinkPattern[]): boolean {
   });
 }
 
-/** A Treehouse page's address: `?page=<id>`, and `&host=` for another machine. */
+/** A Treehouse page's address: `p/<id>`, or the older `?page=<id>` and `&host=`. */
 export interface PageAddress {
   href: string;
   page: string;
   host: string | null;
 }
 
-/** The page an address names, else null. Only its query is read, never its origin. */
+/** The page an address names, else null. Its origin is never read. */
 export function pageAddress(href: string): PageAddress | null {
   try {
     const url = new URL(href);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const page = pageFromLocation(url.search);
+    const page = pageFromLocation(url.search, url.pathname);
     return page ? { href, page, host: hostFromLocation(url.search) } : null;
   } catch {
     return null;

@@ -63,6 +63,8 @@ export const CURRENT_HIGHLIGHT = "transcript-current";
 
 /** Marks every match, the current one more strongly. No Highlight API, no marks. */
 export function paintMatches(all: Range[], current: Range[]): void {
+  // A match in a converted time is on its hidden UTC words (COI-5514).
+  for (const range of all) range.startContainer.parentElement?.closest(".utc")?.setAttribute("data-raw", "");
   const found = registry();
   if (!found) return;
   found.registry.set(MATCH_HIGHLIGHT, found.make(all));

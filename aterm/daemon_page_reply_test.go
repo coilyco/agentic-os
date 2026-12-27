@@ -57,8 +57,8 @@ func TestAPageCannotForgeAReplyAndALockedOrSeatClientCannotSendOne(t *testing.T)
 	}
 	device := pipeClient(t, r.d, peerStanding{web: true, remote: true})
 	nextFrame(t, device, "welcome")
-	if reply, err := device.request(frame{Type: "page_reply", ArtifactID: page, Body: "hi"}); err == nil || reply.Reason != reasonLocked {
-		t.Fatalf("a locked device's reply = %+v, %v, want %s", reply, err, reasonLocked)
+	if reply, err := device.request(frame{Type: "page_reply", ArtifactID: page, Body: "hi"}); err == nil || reply.Reason != reasonPasskeyRequired {
+		t.Fatalf("a locked device's reply = %+v, %v, want %s", reply, err, reasonPasskeyRequired)
 	}
 	r.d.processes = func() ([]processEntry, error) {
 		return []processEntry{{PID: s.pid, PPID: 1}, {PID: 2, PPID: s.pid}}, nil
@@ -103,7 +103,7 @@ func TestABarePageProvesTheReplyBoxEndToEnd(t *testing.T) {
 	seat.until("READY")
 
 	t.Setenv(sessionTokenEnv, token)
-	hosted, err := hostPage("Bare", source, "", false, false)
+	hosted, err := hostPage("Bare", source, "", "", false, false)
 	if err != nil {
 		t.Fatalf("host: %v", err)
 	}

@@ -10,7 +10,10 @@
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
   import { focusComposer } from "../lib/page-ref.svelte";
+  import PageFormNotice from "./PageFormNotice.svelte";
+  import PageLinks from "./PageLinks.svelte";
   import QuoteButton from "./QuoteButton.svelte";
+  import { PAGE_REMOVED } from "../lib/treehouse-pages";
 
   // A page this host keeps opens live, answering through window.treehouse. A
   // claude.ai page shows the source it was published from, with a link out to the real one.
@@ -22,7 +25,10 @@
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
   // Kept while offline, so the box and its draft do not vanish with the socket.
-  const reply = $derived(row?.hosted ? app.connection?.pageReply : undefined);
+  const reply = $derived.by(() => {
+    void app.welcomes;
+    return row?.hosted ? app.connection?.pageReply : undefined;
+  });
 
   let replyBox = $state<{ quote(text: string): Promise<void> }>();
 
@@ -125,19 +131,21 @@
     <header>
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closePage}><Icon name="back" /></button>
       <div class="who">
-        <h2 id="reader-title">{row?.title ?? "This page is gone"}</h2>
+        <h2 id="reader-title" class="th-heading th-heading--sm">{row?.title ?? "This page is gone"}</h2>
         {#if row}<p class="from">{fromText(row)}</p>{/if}
       </div>
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
+    <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
+    <PageFormNotice {frame} replyBelow={!!reply} />
     {#if menuFailed.message}
       <p class="warn" role="alert">{menuFailed.message}</p>
       <p class="address"><code>{menuFailed.address}</code></p>
     {/if}
 
     {#if !page || !row}
-      <p class="note" role="status">The seat closed this page, so there is nothing left to show. Go Back to the list.</p>
+      <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else if row.hosted}
       {#if offline}
         <p class="warn" role="status">The machine that keeps this page is offline. The page shows, and its answers are back once the machine reconnects.</p>
@@ -184,7 +192,7 @@
         <p class="address">Copy this address instead: <code>{page.url}</code></p>
       {/if}
       {#if doc}
-        <iframe title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
+        <iframe bind:this={frame} title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
       {/if}
@@ -199,7 +207,7 @@
   }
   header { display: flex; align-items: center; gap: 10px; }
   .who { flex: 1; min-width: 0; }
-  h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+  h2 { overflow-wrap: anywhere; }
   .from { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .leave { min-width: 44px; font-size: 14px; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

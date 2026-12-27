@@ -1,6 +1,6 @@
 <script lang="ts">
   import Creature from "./Creature.svelte";
-  import { app } from "../lib/app.svelte";
+  import { app, unlockSeatList } from "../lib/app.svelte";
   import { atPrompt, remoteStateText, rolePinned, type SeatGroup } from "../lib/machine-seats";
   import { activityFlag } from "../lib/seat-activity";
   import { roleFor, sessionLabel, splitSessions } from "../lib/sessions";
@@ -81,11 +81,18 @@
     {#if lead}
       <h3 id={`seats-on-${block.machine}`}>{block.label}{#if block.groups.some((group) => group.listing === "listed")} <span class="count">{running(block.groups)}</span>{/if}</h3>
     {/if}
-    {#each parts as part (part.group.host.id)}
+    {#each parts as part, at (part.group.host.id)}
+      <!-- A machine's daemons share one notice, so two daemons on one machine say it once. -->
+      {@const again = parts.findIndex((each) => each.group.listing === part.group.listing) !== at}
       {#if part.group.listing === "asking"}
-        <p class="said" role="status">Asking for its seats.</p>
+        {#if !again}<p class="said" role="status">Asking for its seats.</p>{/if}
       {:else if part.group.listing === "failed"}
-        <p class="said" role="status">Its seats could not be listed. This list asks again on its own.</p>
+        {#if !again}<p class="said" role="status">Its seats could not be listed. This list asks again on its own.</p>{/if}
+      {:else if part.group.listing === "locked"}
+        {#if !again}
+          <p class="said" role="status">Locked, so its seats are hidden.</p>
+          <button type="button" class="button unlock" onclick={() => unlockSeatList()}>{app.accounts.restored ? "Sign in to unlock" : "Unlock"}</button>
+        {/if}
       {:else if part.shown.length}
         {@render rows(part.group, part.shown, lead ? { by: `seats-on-${block.machine}` } : { plain: `More seats on ${block.label}` })}
       {/if}
@@ -106,6 +113,7 @@
   h3 { margin: 10px 10px 2px; font-size: 12px; font-weight: 600; color: var(--text-soft); }
   .count { margin-left: 0.35em; color: var(--muted); font-weight: 400; }
   .said { margin: 0 10px; font-size: 13px; color: var(--muted); }
+  .unlock { margin: 4px 10px; min-height: 44px; align-self: flex-start; }
   [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
   .row { width: 100%; min-height: 44px; display: flex; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: var(--text); text-align: left; }
   .row:hover { background: var(--hover); }

@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+
+import pytest
 
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "apply-base-claude-settings.py"
@@ -33,6 +36,7 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "autoMemoryEnabled",
         "tui",
         "deniedMcpServers",
+        "enabledPlugins",
         "permissions.deny",
         "permissions.allow",
         "autoMode.allow",
@@ -43,6 +47,16 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "env.CLAUDE_CODE_SHELL_PREFIX",
     }
     assert MODULE.merge_base_settings(settings) == []
+
+
+def test_the_easel_builtin_goes_off_beside_a_plugin_the_operator_enabled() -> None:
+    settings = {"enabledPlugins": {"mine@local": True, "cc-plugin-easel@builtin": True}}
+
+    changed = MODULE.merge_base_settings(settings)
+
+    assert settings["enabledPlugins"] == {"mine@local": True, "cc-plugin-easel@builtin": False}
+    assert "enabledPlugins" in changed
+    assert "enabledPlugins" not in MODULE.merge_base_settings(settings)
 
 
 def test_the_retired_github_rules_come_back_off_a_converged_host() -> None:
@@ -358,3 +372,15 @@ def test_the_shell_prefix_is_set_once_and_leaves_another_tools_prefix() -> None:
     theirs = {"env": {"CLAUDE_CODE_SHELL_PREFIX": "/opt/audit.sh"}}
     assert not MODULE.merge_shell_prefix(theirs)
     assert theirs["env"]["CLAUDE_CODE_SHELL_PREFIX"] == "/opt/audit.sh"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="goose hooks are not written on Windows")
+def test_the_goose_plugin_is_written_once_and_repointed(tmp_path: Path) -> None:
+    hooks = tmp_path / MODULE.GOOSE_PLUGIN / "hooks" / "hooks.json"
+    assert MODULE.write_goose_plugin(tmp_path)
+    assert not MODULE.write_goose_plugin(tmp_path)
+
+    written = hooks.read_text()
+    hooks.write_text(written.replace("seat_rule_claim_guard", "moved"))
+    assert MODULE.write_goose_plugin(tmp_path)
+    assert hooks.read_text() == written

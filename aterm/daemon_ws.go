@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -156,9 +157,17 @@ func (d *daemon) webPeer(r *http.Request, policy accessPolicy) peerStanding {
 	return peerStanding{web: true, pids: pids}
 }
 
+// pageRoute is `/p/<page id>` with an optional slug, as page-link.ts reads it.
+var pageRoute = regexp.MustCompile(`^/p/pg_[a-z2-7]{20}(/[^/]*)?$`)
+
 // serveClient gives a browser a page whose websocket is same-origin: the
 // --client-dir build when set, else the client embedded in this binary.
 func (d *daemon) serveClient(w http.ResponseWriter, r *http.Request) {
+	// A page's own path is the client, which reads the id from the address (COI-5509).
+	if pageRoute.MatchString(r.URL.Path) {
+		r = r.Clone(r.Context())
+		r.URL.Path, r.URL.RawPath = "/", ""
+	}
 	if d.clientDir != "" {
 		if info, err := os.Stat(d.clientDir); err != nil || !info.IsDir() {
 			http.Error(w, "aterm daemon: no client is installed at "+d.clientDir, http.StatusNotFound)

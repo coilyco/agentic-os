@@ -9,7 +9,11 @@ labels until the repo flips. See docs/dev-container.md.
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 import sys
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
@@ -73,9 +77,66 @@ def runs_on_labels(node: Node) -> list[ScalarNode]:
     return []
 
 
-def label_reason(label: str, contract: Contract) -> str | None:
+def origin_slug(root: Path) -> str:
+    url = subprocess.run(
+        ["git", "-C", str(root), "remote", "get-url", "origin"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    return url.removesuffix(".git").split("github.com")[-1].lstrip(":/")
+
+
+def event_says_public(slug: str) -> bool | None:
+    """Visibility from the Actions event payload, which needs no network call."""
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    if not path:
+        return None
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    repo = payload.get("repository") if isinstance(payload, dict) else None
+    if not isinstance(repo, dict) or str(repo.get("full_name", "")).lower() != slug.lower():
+        return None
+    private = repo.get("private")
+    return None if not isinstance(private, bool) else not private
+
+
+def repo_is_public(root: Path) -> bool:
+    """True only when GitHub says the origin repo is public. Unknown reads as private."""
+    try:
+        slug = origin_slug(root)
+        from_event = event_says_public(slug)
+        if from_event is not None:
+            return from_event
+        request = urllib.request.Request(f"https://api.github.com/repos/{slug}")
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+            return json.loads(response.read()).get("private") is False
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, ValueError) as exc:
+        sys.stderr.write(f"{HOOK_ID}: GitHub did not say whether the repo is public: {exc}\n")
+        return False
+
+
+def label_reason(
+    label: str, contract: Contract, public: bool = False, scope: str = ""
+) -> str | None:
     if label in contract.hosted:
         return None
+    scoped = contract.hosted_scoped.get(label)
+    if scoped is not None and scope not in scoped["jobs"]:
+        return (
+            f"runs-on `{label}` is allowed only for {', '.join(scoped['jobs'])} "
+            f"({scoped['why']})."
+        )
+    if label in contract.hosted_public_only or scoped is not None:
+        if public:
+            return None
+        return (
+            f"runs-on `{label}` is for public repos only, because it bills a private "
+            "repo's Actions budget at 10x. This repo is private or GitHub did not say."
+        )
     if "${{" in label:
         return (
             f"runs-on `{label}` is an expression the checker cannot resolve. "
@@ -93,7 +154,10 @@ def label_reason(label: str, contract: Contract) -> str | None:
 
 
 def check_file(
-    path: Path, root: Path | None = None, contract: Contract | None = None
+    path: Path,
+    root: Path | None = None,
+    contract: Contract | None = None,
+    public: bool | None = None,
 ) -> list[Violation]:
     repo_root = root or REPO_ROOT
     rules = contract or load_contract()
@@ -109,6 +173,7 @@ def check_file(
         return [Violation(display, 1, 1, f"cannot read workflow YAML: {exc}.")]
 
     violations: list[Violation] = []
+    public_only = {*rules.hosted_public_only, *rules.hosted_scoped}
 
     def add(node: Node, reason: str) -> None:
         violations.append(
@@ -125,7 +190,7 @@ def check_file(
         jobs = mapping_value(document, "jobs")
         if not isinstance(jobs, MappingNode):
             continue
-        for _, job in jobs.value:
+        for job_key, job in jobs.value:
             if not isinstance(job, MappingNode):
                 continue
             runs_on = mapping_value(job, "runs-on")
@@ -133,8 +198,11 @@ def check_file(
                 continue
             if isinstance(runs_on, MappingNode) and mapping_value(runs_on, "group"):
                 add(runs_on, "runs-on names a runner group, which needs a self-hosted runner.")
+            scope = f"{path.name}:{getattr(job_key, 'value', '')}"
             for label in runs_on_labels(runs_on):
-                reason = label_reason(label.value, rules)
+                if label.value in public_only and public is None:
+                    public = repo_is_public(repo_root)
+                reason = label_reason(label.value, rules, bool(public), scope)
                 if reason is not None:
                     add(label, reason)
     return violations

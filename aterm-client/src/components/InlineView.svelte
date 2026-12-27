@@ -14,12 +14,11 @@
     <AppView {view} />
   {:catch}
     <!-- A browser keeps a failed dynamic import for the life of the page, so only a reload can retry it. -->
-    <p class="note" role="alert">The view's code didn't load. <button type="button" onclick={() => location.reload()}>Reload the page</button></p>
+    <p class="note" role="alert">The view's code didn't load. <button type="button" class="button" onclick={() => location.reload()}>Reload the page</button></p>
   {/await}
 </div>
 
 <style>
   .inline-view { margin-top: 8px; min-width: 0; }
   .note { margin: 0; color: var(--muted); font: 400 13px var(--font-body); }
-  .note button { min-height: 44px; padding: 0 12px; }
 </style>

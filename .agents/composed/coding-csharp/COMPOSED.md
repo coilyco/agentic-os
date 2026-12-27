@@ -37,7 +37,3 @@ Eco-specific modding mechanics live in the `gaming-eco-*` skill family. This ski
 ## When this skill is active
 
 Editing or writing C#. Inherit Kai's defaults before reaching for training-data conventions. For Eco gameplay specifics, pull in the `gaming-eco-*` skills.
-
-## See also
-
-- `coilyco-tech-prefs` - tooling and dependency preferences.

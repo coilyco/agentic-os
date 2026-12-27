@@ -1,7 +1,7 @@
 // on a phone the card can fold to a bar. The share of the screen it
 // leaves, the hint's fit and the card's width are layout, which jsdom does not draw.
 import { afterEach, expect, it } from "vitest";
-import { card, fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -24,7 +24,7 @@ async function shown(device: "desktop" | "phone") {
   bed = await startBed({ device });
   await bed.openSeat(SEATS.imp);
   bed.mock.push(ask);
-  return within(await until(card, "the card"));
+  return within(await openCard());
 }
 
 it("Minimize folds the card to its question, and Show question brings it back", async () => {

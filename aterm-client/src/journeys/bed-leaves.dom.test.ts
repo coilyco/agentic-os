@@ -1,5 +1,5 @@
 // a stopped bed leaves no app listener behind to write into the next test.
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { SEATS, startBed } from "./bed.ts";
 
 it("a popstate that arrives after stop writes nothing, because the app's listener is gone", async () => {
@@ -10,4 +10,16 @@ it("a popstate that arrives after stop writes nothing, because the app's listene
   localStorage.clear();
   window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
   expect(localStorage.getItem("aterm.last-open.v1")).toBeNull();
+});
+
+it("no interval the app started is still running after stop (COI-4826)", async () => {
+  const bed = await startBed();
+  const started = vi.spyOn(globalThis, "setInterval");
+  const cleared = vi.spyOn(globalThis, "clearInterval");
+  await bed.openSeat(SEATS.imp);
+  await bed.stop();
+  const running = started.mock.results.map((result) => result.value);
+  expect(running.length).toBeGreaterThan(0);
+  expect(cleared.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(running));
+  vi.restoreAllMocks();
 });

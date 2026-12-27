@@ -98,11 +98,8 @@ func redial(t *testing.T, d *daemon) (*conn, *typingStanding) {
 // stillLocked asserts locked and typing frames are refused as passkey_required.
 func stillLocked(t *testing.T, device *conn) {
 	t.Helper()
-	// input checks attachment before the typing gate, and attach is open to a locked device.
-	if _, err := device.request(frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}); err != nil {
-		t.Fatal(err)
-	}
 	for _, refused := range []frame{
+		{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80},
 		{Type: "input", Session: "scientist-evie", Data: []byte("x")},
 		{Type: "launch", Role: "scientist"},
 		{Type: "spawn", Kind: kindTerminal},
@@ -121,6 +118,28 @@ func screenHolds(d *daemon, want string) bool {
 		}
 	}
 	return false
+}
+
+// A client built before the gate subscribes as it connects and never asks again.
+func TestASubscribeAskedWhileLockedRunsOnceTheDeviceUnlocks(t *testing.T) {
+	d, _ := resumeDaemon(t, testResumeWindow)
+	key := newSoftKey(t)
+	first, _, done := unlock(t, d, key)
+	dropAndWait(t, d, first)
+
+	inside, _ := redial(t, d)
+	for _, ask := range []frame{{Type: "subscribe", Channel: "sessions", Delta: true}, {Type: "roster"}, {Type: "subscribe", Channel: "sessions"}, {Type: "subscribe", Channel: "nowhere"}} {
+		if reply, err := inside.request(ask); err == nil || reply.Reason != reasonPasskeyRequired {
+			t.Fatalf("%s is refused while locked: %+v, %v", ask.Type, reply, err)
+		}
+	}
+	if resumed, err := inside.request(frame{Type: "resume", Resume: done.Resume}); err != nil || resumed.Type != "resumed" {
+		t.Fatalf("a live proof resumes: %+v, %v", resumed, err)
+	}
+	nextFrame(t, inside, "typing")
+	if listed := nextFrame(t, inside, "sessions"); len(listed.Sessions) == 0 {
+		t.Fatalf("the refused subscribe runs once unlocked: %+v", listed)
+	}
 }
 
 func TestRedialInsideTheResumeWindowArrivesUnlockedAndAfterItLocked(t *testing.T) {
@@ -148,6 +167,9 @@ func TestRedialInsideTheResumeWindowArrivesUnlockedAndAfterItLocked(t *testing.T
 	}
 	if standing := nextFrame(t, inside, "typing").Typing; !standing.Allowed {
 		t.Fatalf("resuming should unlock typing: %+v", standing)
+	}
+	if _, err := inside.request(frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}); err != nil {
+		t.Fatalf("a resumed connection attaches: %v", err)
 	}
 	if err := inside.write(frame{Type: "input", Session: "scientist-evie", Data: []byte("typed-after-resume\r")}); err != nil {
 		t.Fatal(err)

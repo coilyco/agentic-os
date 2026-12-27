@@ -250,13 +250,13 @@
       {#if app.connection?.media}
         <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} sheet={narrow} onclose={onclosepreview} onseen={() => markMediaSeen(session.id)} {onpopout} />
       {:else}
-        <p class="empty">This host does not share files.</p>
+        <p class="th-empty">This host does not share files.</p>
       {/if}
     {:else if tab === "docs"}
       {#if app.connection?.seatFiles}
         {#key session.id}<SeatDocs channel={app.connection.seatFiles} sessionId={session.id} identity={session.identity} host={app.hosts.find((each) => each.id === app.attachedHostId)?.label ?? "this host"} unlocked={app.typing.allowed} />{/key}
       {:else}
-        <p class="empty">This host cannot show a seat's files yet.</p>
+        <p class="th-empty">This host cannot show a seat's files yet.</p>
       {/if}
     {:else if tab === "views"}
       <ViewsPanel {session} focus={focusPage} />
@@ -302,7 +302,6 @@
   .question { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .question :global(.card) { margin: 0 12px; }
   .content[data-tab="files"] { overflow: hidden; padding-top: 0; padding-bottom: 0; }
-  .empty { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   /* Below the split the sidebar is a sheet over the seat, out of sight until the one button at the top right raises it (COI-4088).
      Fixed to the window, since the shell's own sidebar and header can leave the page body too short to read a sheet in. */
   @media (max-width: 1000px) {

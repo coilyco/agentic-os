@@ -28,9 +28,8 @@ Setup, after `brew install --cask karabiner-elements`:
 
 - `check-aws-config.py` - reject the `[profile default]` trap in `~/.aws/config` that surfaces later as a cryptic `NoRegion` from SSM/S3.
 - `gpg-ssm` / `gpg-ssm.cmd` - GPG signing wrapper that pulls the passphrase from AWS SSM at `/coilysiren/gpg-passphrase` and bootstraps `/coilysiren/gpg-secret-key` when the configured signing key is missing locally. The `.cmd` is a bash.exe shim Git for Windows needs.
-- `install-session-name.py` - idempotently wire the provider composer as Claude
-  Code's status line and `docker/dev-base/session-name.sh` as its SessionStart
-  hook, repointing a host still wired to the retired `agent-name.sh`.
+- `install-session-name.py` - idempotently wire `docker/dev-base/session-name.sh` as
+  Claude Code's SessionStart hook and drop the retired status line, repointing a host still wired to the retired `agent-name.sh`.
 - `playwright_seat_profile.py` - wrapper around a role's Playwright MCP server,
   closing an idle browser and giving further seats their own profile.
 - `seat_browser_lockout.py` - Playwright failure hook counting the times a seat

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodePreview, pageAddress, pageAddresses, previewUrls, PREVIEW_MAX } from "./link-preview";
+import { cardWords, decodePreview, isStockCard, pageAddress, pageAddresses, previewUrls, PREVIEW_MAX } from "./link-preview";
 
 const PAGE = "pg_na46knbsq4tovobkcia2";
 const DAEMON = "dmn_abcdefghij0123";
@@ -27,11 +27,26 @@ describe("previewUrls", () => {
   });
 });
 
+describe("isStockCard", () => {
+  const card = (url: string, title: string) => isStockCard({ url, title, state: "ok" });
+  it("is claude.ai's one card for every artifact, and nothing else", () => {
+    expect(card("https://claude.ai/artifact/abc", "Claude Artifact")).toBe(true);
+    expect(card("https://claude.ai/artifact/abc", "Release plan")).toBe(false);
+    expect(card("https://pages.example/post", "Claude Artifact")).toBe(false);
+  });
+});
+
 describe("pageAddress", () => {
   it("reads the page and the machine from the address the client builds", () => {
     expect(pageAddress(`https://app.example/?page=${PAGE}&host=${DAEMON}`)).toEqual({ href: `https://app.example/?page=${PAGE}&host=${DAEMON}`, page: PAGE, host: DAEMON });
     expect(pageAddress(`http://127.0.0.1:7777/?page=${PAGE}`)?.host).toBeNull();
   });
+  it("is named by its own path", () => {
+    expect(pageAddress(`https://app.example/p/${PAGE}`)).toEqual({ href: `https://app.example/p/${PAGE}`, page: PAGE, host: null });
+    expect(pageAddress(`https://app.example/p/${PAGE}/a-title`)?.page).toBe(PAGE);
+    expect(previewUrls(`https://app.example/p/${PAGE} https://a.example`)).toEqual(["https://a.example"]);
+  });
+
   it.each(["https://app.example/?page=pg_short", "https://app.example/?page=x", "https://app.example/", "ftp://app.example/?page=" + PAGE, "not a url"])("is not a page: %s", (href) => {
     expect(pageAddress(href)).toBeNull();
   });
@@ -61,5 +76,18 @@ describe("decodePreview", () => {
   });
   it("reads an odd answer as no answer", () => {
     expect(decodePreview(url, undefined)).toEqual({ url, state: "unavailable" });
+  });
+});
+
+describe("cardWords", () => {
+  const card = { url: "https://a.example/x", state: "ok" as const, title: "A title", description: "About it.", site: "Site" };
+  it("spells out the site name and the description on a wide card", () => {
+    expect(cardWords(card, "a.example", false)).toEqual({ site: "Site // a.example", title: "A title", about: "About it." });
+  });
+  it("keeps only the title and the real host on a compact card", () => {
+    expect(cardWords(card, "a.example", true)).toEqual({ site: "a.example", title: "A title" });
+  });
+  it("shows the host alone when a wide card has no site name or description", () => {
+    expect(cardWords({ ...card, site: undefined, description: "" }, "a.example", false)).toEqual({ site: "a.example", title: "A title", about: undefined });
   });
 });

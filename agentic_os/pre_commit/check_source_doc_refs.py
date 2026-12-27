@@ -66,8 +66,8 @@ BLOCK_COMMENT_EXTS = {
 
 ROOT_DOCS = {"AGENTS.md", "CODE-REVIEW.md", "README.md", "SSM.md"}
 SKILL_DOC = (
-    r"\.agents/(?:skills/[A-Za-z0-9_.-]+/SKILL"
-    r"|composed/[A-Za-z0-9_.-]+/COMPOSED)\.md"
+    r"\.agents/(?:skills/[A-Za-z0-9_.-]+/(?:SKILL|references/[A-Za-z0-9_.-]+)"
+    r"|composed/[A-Za-z0-9_.-]+/(?:COMPOSED|references/[A-Za-z0-9_.-]+))\.md"
 )
 # Both narrative shelves, so a comment pointing at a moved or deleted guide
 # fails the way a docs/ pointer does instead of going unread.

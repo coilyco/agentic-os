@@ -5,10 +5,14 @@ import controlsCss from "../brand/controls.css?raw";
 import { brandedDocument, brandSheet } from "./brand-sheet";
 import { viewDocument } from "./view-document";
 import { isArtifactUrl } from "./open-external";
+import { withLinkScript } from "./page-links";
+import { withFormScript } from "./page-forms";
+import { withUtcScript } from "./utc-page";
 import type { SeatArtifact } from "./protocol";
 
-/** The frame's `sandbox`. Never allow-same-origin: that would give a page our storage. */
-export const PAGE_SANDBOX = "allow-scripts";
+/** The frame's `sandbox`. Never allow-same-origin: that would give a page our storage.
+ *  allow-forms lets `submit` fire. The policy's form-action still stops any sending. */
+export const PAGE_SANDBOX = "allow-scripts allow-forms";
 
 /** The hosts the Artifact tool lets a page load from, so it behaves as written. */
 export const PAGE_HOSTS = [
@@ -23,10 +27,10 @@ export const PAGE_HOSTS = [
 
 const BRAND = brandSheet(appCss, controlsCss);
 
-/** The page's source: its policy first, then the th- classes (COI-5276). */
+/** The source: policy, links, local times, forms (COI-5573) and classes. */
 export function pageDocument(html: string): string {
   const theme = typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  return brandedDocument(viewDocument(html, { resourceDomains: PAGE_HOSTS }), BRAND, theme);
+  return brandedDocument(withFormScript(withUtcScript(withLinkScript(viewDocument(html, { resourceDomains: PAGE_HOSTS })))), BRAND, theme);
 }
 
 /** A page that calls window.claude reads and saves state a sandbox here does not have. */

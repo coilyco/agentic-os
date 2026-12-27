@@ -1,0 +1,77 @@
+description "A seat's chmod stays inside the session shadow and the Claude scratchpad, and off .git/hooks."
+
+wrap seat chmod {
+    exec chmod
+    replace
+    can run "*" {
+        gate paths-within {
+            operands "chmod"
+            root-parent-env "AOS_NATIVE_SESSION_PROJECTS"
+            root-env "AOS_FS_GUARD_ROOTS"
+            root "/private/tmp/claude-{uid}"
+            root "/tmp/claude-{uid}"
+            protect ".git/hooks"
+            reason "outside the session shadow, or inside .git/hooks: work on a copy inside the shadow, or hand the operation to Kai"
+        }
+        must-refuse "outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "+x" "{tmp}/outside/x"
+        }
+        must-refuse "link out of the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside/real"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-x" "link/real"
+        }
+        must-refuse "a link itself leading out" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "700" "link"
+        }
+        must-refuse "a git hook switched off" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-x" "repo/.git/hooks/pre-commit"
+        }
+        must-refuse "the hooks directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "u-x" "repo/.git/hooks"
+        }
+        must-refuse "the git directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "u-x" "repo/.git"
+        }
+        must-refuse "a recursive call above a repository" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-R" "a-x" "."
+        }
+        must-admit "a mode and a file inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "+x" "{tmp}/shadow/projects/x"
+        }
+        must-admit "a dash mode inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-x" "x"
+        }
+    }
+}

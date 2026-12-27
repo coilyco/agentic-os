@@ -1,5 +1,7 @@
 # A seat's artifact in the client
 
+**Seats publish no claude.ai artifacts or Claude Docs (COI-5467).** A page for the human goes on a Treehouse page ([hosted](page-store.md) or `publish_page`), and a large reference doc goes to Notion. This page describes the client path for artifacts that already exist.
+
 A seat can put a claude.ai artifact in front of Kai without her leaving aterm. claude.ai refuses to be framed (`frame-ancestors 'self'`, measured in COI-3325), so the [host daemon](../../../../docs/aterm-daemon.md) pushes the seat's own source file and the client draws that, with a link out to the page. This page is the daemon half (COI-3329) and the client's reader (COI-3330).
 
 **`treehouse artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `treehouse artifact waiting <url|id> [--off]`, `treehouse artifact focus <url|id>` and `treehouse artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
@@ -52,6 +54,8 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 A seat can also publish a page that Treehouse hosts, so the owner opens it from any client while this machine sleeps (COI-3770). The host is the shared static host in treehouse-servers `docs/pages.md`.
 
 * **Verbs** - `treehouse page publish --title <name> --path <file|dir> [--page <id>]`, `treehouse page list` and `treehouse page remove <id>`. The MCP tools are `publish_page`, `list_pages` and `remove_page`.
+* **Views** - the daemon counts each time Kai's client opens a page, and `list_pages` shows `views` and `last_viewed` ([page-views.md](page-views.md), COI-5679).
+* **Removal** - a visible client reads the published list every 5 seconds, so a removed page leaves it without a reload, its held view URL goes, and an open reader says it was removed (COI-5636).
 * **Inline** - `publish_page` also takes the page as `html`, at most 2 MiB, so a seat with no way to write a file can publish (COI-4677). Give `html` or `path`, not both. The token check below covers it.
 * **What is sent** - one `.html` file as `index.html`, or a directory holding `index.html` and its assets, read by the daemon from the seat's roots, at most 8 MiB and 64 files. Dot files stay home, a symlink is refused, and a file holding a live session token is refused with `secret_in_page`.
 * **Who sends it** - the daemon, with a publish token accounts mints for its certificate and a fresh proof. The seat never holds a token. The daemon needs `--treehouse-pages <https address>` beside the three broker flags, and without it a request answers `no_pages`.

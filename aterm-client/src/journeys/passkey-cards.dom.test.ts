@@ -5,11 +5,9 @@ import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 let googleLinked = false;
-let staleSignIn = false;
 const scope = globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } };
 afterEach(() => {
   googleLinked = false;
-  staleSignIn = false;
   bed.stop();
 });
 
@@ -40,13 +38,6 @@ function services(passkeys: Passkey[]): string[] {
     if (path === "/v1/auth/handoff") return json(200, { access_token: "acc-1", expires_in: 900, refresh_token: "ref-1", account_id: "acct-1", name: "Tester" });
     seen.push(`${request.method} ${path}${request.headers.get("authorization") ? " bearer" : ""}`);
     if (path === "/v1/auth/credentials") return json(200, { credentials: passkeys, google_linked: googleLinked });
-    if (path === "/v1/auth/credentials/grant") {
-      if (staleSignIn) {
-        staleSignIn = false;
-        return json(403, { error: "forbidden", message: "stale" });
-      }
-      return json(200, { grant: "ABCDE-FGHJK", expires_in: 120 });
-    }
     const id = decodeURIComponent(path.split("/").at(-1)!);
     if (request.method === "PATCH") {
       const held = passkeys.find((each) => each.id === id);
@@ -177,31 +168,15 @@ it("shows no Passkeys section when accounts has no such routes yet", async () =>
   expect(screen.queryByRole("region", { name: "Passkeys" })).toBeNull();
 });
 
-it("shows a code for another browser: plain text, expiring, no link and no copy button", async () => {
+it("sends a code for another browser to accounts' page, and asks no code of its own", async () => {
   const { section, seen } = await passkeySettings(two());
   await until(() => within(section).queryByRole("listitem", { name: "Passkey" }), "the cards");
   fireEvent.click(within(section).getByRole("button", { name: "Add a passkey on another browser" }));
-  const panel = await until(() => within(section).queryByRole("group", { name: "Code for another browser" }), "the code");
-  expect(within(panel).getByLabelText("Code").textContent).toBe("ABCDE-FGHJK");
-  expect(panel.textContent).toMatch(/Expires in [12]:\d\d/);
-  expect(panel.textContent).toContain("Add this browser to my account");
-  expect(panel.querySelector("a, [href]"), "no link").toBeNull();
-  expect(within(panel).queryByRole("button", { name: /copy/i })).toBeNull();
-  expect(seen).toContain("POST /v1/auth/credentials/grant bearer");
-  fireEvent.click(within(panel).getByRole("button", { name: "Done" }));
-  await until(() => !within(section).queryByRole("group", { name: "Code for another browser" }), "the code to clear");
-});
-
-it("after a stale sign-in, confirms on accounts' page and shows the code on the way back", async () => {
-  const { section } = await passkeySettings(two());
-  await until(() => within(section).queryByRole("listitem", { name: "Passkey" }), "the cards");
-  staleSignIn = true;
-  fireEvent.click(within(section).getByRole("button", { name: "Add a passkey on another browser" }));
   const kept = await until(() => Object.values(sessionStorage).map((value) => JSON.parse(value) as { state?: string; intent?: string }).find((hop) => hop.intent), "the hop to keep its intent");
   expect(kept.intent).toBe("code");
+  expect(seen).not.toContain("POST /v1/auth/credentials/grant bearer");
   scope.jsdom.reconfigure({ url: `${location.origin}/?code=code-3&state=${kept.state}` });
   await bed.reload();
   const back = await until(() => screen.queryByRole("region", { name: "Passkeys" }), "Settings to open on the way back");
-  const panel = await until(() => within(back).queryByRole("group", { name: "Code for another browser" }), "the code");
-  expect(within(panel).getByLabelText("Code").textContent).toBe("ABCDE-FGHJK");
+  expect(within(back).queryByRole("status")?.textContent).toContain("Back from the accounts page");
 });

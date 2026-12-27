@@ -22,6 +22,10 @@ Bare `just` lists every verb with its comment. That is the discovery path.
 Reading the justfile is the fallback when a verb's behavior is unclear, not the
 first move.
 
+The listed comment is only the **last** comment line above a recipe, so a
+wrapped description shows its tail alone. Keep each recipe's description on one
+line.
+
 A verb must exist before it is invoked. Adding one to the justfile is part of
 the work instead of a follow-up, and inventing an invocation the file does not
 define is the failure this convention exists to prevent.

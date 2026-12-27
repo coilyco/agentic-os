@@ -1,6 +1,7 @@
 import { AccountsClient, AccountsError, type PasskeyInfo } from "./accounts";
 import { nextUnseen } from "./activity";
 import { BrokerClient, type BrokerDaemon } from "./broker";
+import { PageStoreRefused } from "./page-bridge";
 import { hostNameProblem } from "./host-name";
 import { BUILT_HOST, EXTERNAL, IN_APP, PLACE, type Place } from "./build";
 import { SEAT_MARK } from "./brand";
@@ -14,9 +15,11 @@ import { machineRows } from "./machine-rows";
 import { accountPath, machineFor, type AccountPath } from "./account-path";
 import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } from "./handoff";
 import { nativeTokenStore } from "./kept-session";
+import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
+import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
-import { DaemonHost, DEFAULT_DAEMON_URL, hostLabel, probe, listSeats } from "./daemon-host";
+import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
@@ -30,12 +33,12 @@ import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, terminalModeFrom } from "./mock-host";
 import { diagnose } from "./reach";
-import { type PageEntry, PagesClient, PagesError } from "./treehouse-pages";
+import { PAGE_REMOVED, type PageEntry, type PageFinding, PagesClient, PagesError, type PublicLink } from "./treehouse-pages";
 import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PeerMessage, ReloadState, SeatArtifact, Session } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, ReplyReceipt, SeatArtifact, Session, StashedDraft } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -65,14 +68,17 @@ import { cacheKey } from "./transcript-cache";
 // Treehouse accounts and the broker, when this build names both. Otherwise none of this.
 const treehouse = treehouseConfig();
 const appCore = IN_APP ? nativeCore() : null;
-const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined }) : null;
+const appProofs = appCore ? nativeProofStore(appCore) : undefined;
+// Only a hosted page on the hop keeps the cookie. An app keeps its own store.
+const webSession = treehouse?.sessionUrl && treehouse.hop && !IN_APP && !appCore ? browserSessionHost(treehouse.sessionUrl) : undefined;
+const accountsClient = treehouse ? new AccountsClient({ baseUrl: treehouse.accountsUrl, store: appCore ? nativeTokenStore(appCore) : undefined, web: webSession }) : null;
 const brokerClient = treehouse && accountsClient ? new BrokerClient({ baseUrl: treehouse.brokerUrl, accessToken: () => accountsClient.accessToken() }) : null;
 const BROKER_PREFIX = "broker:";
 // What a press of "Unlock with your account" still owes, kept across the sign-in hop.
 const THROUGH_KEY = "treehouse.unlock-through.v1";
-const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh) }) : null;
+const pagesClient = treehouse?.pagesUrl && accountsClient ? new PagesClient({ baseUrl: treehouse.pagesUrl, readToken: (fresh) => accountsClient.pagesToken(fresh), shareToken: (fresh) => accountsClient.shareToken(fresh) }) : null;
 // Where a browser opens this client. A browser build is already at it (COI-4965).
-const CLIENT_ADDRESS = treehouse?.clientUrl ?? (!IN_APP && treehouse?.pagesUrl && typeof location !== "undefined" ? location.origin + location.pathname : null);
+const CLIENT_ADDRESS = treehouse?.clientUrl ?? (!IN_APP && treehouse?.pagesUrl && typeof location !== "undefined" ? location.origin + import.meta.env.BASE_URL : null);
 
 /** The coilyco.dev build: no daemon serves the page, so hosts are added by hand. */
 
@@ -96,8 +102,8 @@ export const app = $state({
   selectedHostId: null as string | null,
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
-  /** The signed-in account. The session lives in the accounts client, in memory. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, codeDue: false },
+  /** The signed-in account. `checking` is a page asking its cookie. */
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, checking: false },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -151,6 +157,12 @@ export const app = $state({
   alerts: { ...loadAttention(), soundBlocked: false } as AttentionSettings & { soundBlocked: boolean },
   /** ask_choice calls waiting on a person, by ask id. */
   asks: {} as Record<string, Ask>,
+  /** Questions opened to the full card, by ask id. New ones start unopened (COI-5442). */
+  askOpen: {} as Record<string, true>,
+  /** When each waiting question reached this device, so the notice stack can order it. */
+  askAt: {} as Record<string, number>,
+  /** Questions that ended here, newest last, so the transcript shows what was picked. */
+  askDone: [] as AskDone[],
   /** The control asking "Close it?" (row:id or view:id), and the last result. */
   /** Seats pinned and unpinned by a person on this device. */
   pins: loadPins(),
@@ -181,16 +193,23 @@ export const app = $state({
     list: [] as PageEntry[],
     listed: false,
     listError: "",
-    open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string } | null,
+    open: null as { page: string; title: string; url: string; expires: number; load: number; updated?: string; removed?: boolean } | null,
     opening: "",
     openError: "",
+    /** The open page's public links (COI-5737). Off where the server says so. */
+    share: { available: false, page: "", links: [] as PublicLink[], busy: false, error: "", findings: [] as PageFinding[], needsAck: false, expires: "7d" },
   },
+  /** What the attached daemon counted of each page a person opened (COI-5679). */
+  pageViews: {} as Record<string, PageViewCount>,
   /** Which hosted pages this device opened or put away (COI-4646). */
   pagesSeen: loadSeen(),
   /** The notes each daemon holds, newest first, one set per host (COI-5213). */
   notes: {} as Record<string, Note[]>,
   /** Why the last note dismissal did not land, in words. Cleared by the next try. */
   noteNotice: "",
+  /** Each daemon's stashed drafts, and why the last change to them was refused. */
+  stash: {} as Record<string, StashedDraft[]>,
+  stashNotice: "",
   /** What each seat shared, oldest first, and the last one looked at (COI-3458). */
   media: {} as Record<string, MediaItem[]>,
   mediaSeen: {} as Record<string, string | undefined>,
@@ -220,6 +239,8 @@ export const app = $state({
   terminals: [] as TerminalEntry[],
   /** Whether the host's welcome lists `web-push`, so the Web Push switch shows. */
   webPush: false,
+  /** Counts welcomes, so a read of what the host can do reruns after each. */
+  welcomes: 0,
   /** What the welcome said of feedback: kept here, or else the build it named. */
   feedbackHost: { arrived: false, has: false, version: undefined as string | undefined },
   /** Whether the host's welcome lists the terminal feature. Unknown until it arrives. */
@@ -332,6 +353,27 @@ export function showSignIn(): void {
 /** Opens a seat's page in the reader, over whatever is on screen. */
 export function openPage(id: string): void {
   app.pageOpen = id;
+  if (app.artifacts[id]?.origin === "treehouse") notePageOpened(id);
+}
+
+/** Tells the attached daemon a person opened a page it counts, and keeps its answer. A
+ * daemon that counts none, or does not keep this page, says nothing the list needs. */
+function notePageOpened(page: string): void {
+  app.connection?.pageViews?.opened(page).then(
+    (count) => (app.pageViews = { ...app.pageViews, [page]: count }),
+    () => {},
+  );
+}
+
+/** Reads every count the attached daemon keeps, so the list marks pages never opened. */
+export async function refreshPageViews(): Promise<void> {
+  const channel = app.connection?.pageViews;
+  if (!channel) return;
+  try {
+    app.pageViews = await channel.counts();
+  } catch {
+    // The marks stay as they were.
+  }
 }
 
 export function closePage(): void {
@@ -419,11 +461,11 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
 }
 
 /** The Seats view's rows, shared with paging so the two orders never drift (COI-3946). */
-export function seatsOverview() {
+export function seatsOverview(now = Date.now()) {
   const needs = needsKaiIds();
   // A hidden role's quiet seats stay off screen. A pinned one stays, and pins lead.
   const split = splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id));
-  const context = { needs, unseen: app.unseen, pinned: pinnedNow };
+  const context = { needs, unseen: app.unseen, pinned: pinnedNow, now };
   return { needs, split, context, groups: groupSeats(split.shown, context) };
 }
 
@@ -732,8 +774,58 @@ export function selectHost(host: Host): void {
   keepCount();
   resetAttached();
   // DEV first, so a production build folds the branch away and ships no mock.
-  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined);
+  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined, appProofs);
   attach(host, connection);
+}
+
+/** A reply to a published page goes through any machine of the account, and the pages
+ * host names none. So a reader with none attached takes one, a durable one first. */
+export function attachForReply(): void {
+  if (app.connection || app.selectedHostId) return;
+  const coming = restoring && app.hosts.find((host) => host.id === restoring!.host);
+  if (coming && coming.status.kind !== "unreachable") return;
+  const online = app.hosts.filter((host) => host.kind === "daemon" && host.status.kind === "online");
+  const pick = online.find((host) => host.machineKind === "durable") ?? online[0];
+  if (pick) selectHost(pick);
+}
+
+/** Online machines to try for a reply, a durable one first, then the rest as listed. */
+function replyMachines(): Host[] {
+  const online = app.hosts.filter((host) => host.kind === "daemon" && host.status.kind === "online");
+  return [...online.filter((host) => host.machineKind === "durable"), ...online.filter((host) => host.machineKind !== "durable")];
+}
+
+/** The reply, from the attached machine. One that cannot find the publisher may not be
+ * linked to it, so each online machine is tried before the refusal shows. */
+export async function sendPublishedReply(page: string, text: string): Promise<ReplyReceipt> {
+  const tried = new Set<string | null>();
+  for (;;) {
+    tried.add(app.attachedHostId);
+    try {
+      const send = app.connection?.publishedReply;
+      if (!send) throw new PageStoreRefused("offline", "The machine is not connected, so the reply was not sent.");
+      return await send(page, text);
+    } catch (error) {
+      const lost = error instanceof PageStoreRefused && (error.reason === "no_publisher" || error.reason === "not_published_here");
+      const next = lost ? replyMachines().find((host) => !tried.has(host.id)) : undefined;
+      if (!next) throw error;
+      selectHost(next);
+      // Its welcome lists what it can do, so the reply waits for it.
+      for (let waited = 0; !(app.attachedHostId === next.id && app.connection?.publishedReply); waited += 50) {
+        if (waited >= REPLY_ATTACH_MS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+  }
+}
+
+const REPLY_ATTACH_MS = 8_000;
+
+/** Whether a machine is on its way, which the reply box's note says. */
+export function replyMachineNear(): boolean {
+  const picked = app.hosts.find((host) => host.id === app.selectedHostId);
+  if (app.selectedHostId) return picked !== undefined && picked.status.kind !== "unreachable";
+  return app.hosts.some((host) => host.kind === "daemon" && (host.status.kind === "online" || host.status.kind === "checking"));
 }
 
 /** The host being left keeps the count it last showed live (COI-4112). */
@@ -742,6 +834,41 @@ function keepCount(): void {
   if (left?.status.kind !== "online") return;
   left.status = { kind: "online", sessionCount: splitSessions(app.sessions).running.length };
   if (sessionsIn) left.seats = app.sessions.map((seat) => ({ ...seat, identity: seat.given ?? seat.identity, given: undefined }));
+}
+
+// Long enough for a resume proof to land, so a look-away redial does not blank the list.
+const HIDE_LOCKED_MS = 2500;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function hideLockedViewSoon(): void {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    if (!app.typing.allowed) hideLockedView();
+  }, HIDE_LOCKED_MS);
+}
+
+/** A locked device is shown nothing (COI-5387), so what a redial kept goes. */
+function hideLockedView(): void {
+  app.sessions = [];
+  sessionsIn = false;
+  app.messages = [];
+  app.asks = {};
+  app.askOpen = {};
+  app.askAt = {};
+  app.artifacts = {};
+  app.staged = {};
+  app.stageFocus = null;
+  app.pageOpen = null;
+  app.pageFocus = null;
+  app.media = {};
+  app.mediaSeen = {};
+  app.mediaFocus = {};
+  app.views = {};
+  app.browsers = {};
+  app.terminals = [];
+  app.widgets = [];
+  app.notes = {};
+  app.stash = {};
 }
 
 /** Drops the attached host's state, so the next screen starts clean. */
@@ -763,6 +890,8 @@ function resetAttached(): void {
   sessionsIn = false;
   app.messages = [];
   app.asks = {};
+  app.askOpen = {};
+  app.askAt = {};
   app.artifacts = {};
   app.staged = {};
   app.stageFocus = null;
@@ -891,7 +1020,15 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "message") app.messages = upsertMessage(app.messages, event.message);
     else if (event.type === "typing") {
       app.typing = event.typing;
-      if (event.typing.allowed) app.resume = null;
+      if (event.typing.allowed) {
+        app.resume = null;
+        clearTimeout(hideTimer);
+      }
+      else {
+        // A refused kept key is dropped, which offers the sign-in that types.
+        if (accountsClient) app.accounts.restored = accountsClient.readOnly;
+        if (event.typing.reason === "passkey_required") hideLockedViewSoon();
+      }
       handOverDismissals(connection);
     }
     else if (event.type === "resume") {
@@ -924,8 +1061,12 @@ function attach(host: Host, connection: HostConnection): void {
       else app.notice = event.text;
       if (daemonPins) app.pins = daemonPins;
     }
-    else if (event.type === "ask") app.asks[event.ask.id] = event.ask;
-    else if (event.type === "asked") delete app.asks[event.id];
+    else if (event.type === "ask") {
+      app.asks[event.ask.id] = event.ask;
+      app.askAt[event.ask.id] ??= Date.now();
+      // The next question of a call she is answering stays in the card she is in.
+      if ((event.ask.position ?? 1) > 1 && Date.now() - (continuing.get(event.ask.session) ?? 0) < CONTINUE_MS) app.askOpen[event.ask.id] = true;
+    } else if (event.type === "asked") finishAsk(event);
     else if (event.type === "artifact") {
       app.artifacts[event.artifact.id] = event.artifact;
       noteSeatEnded(event.artifact.id, event.artifact.seatEnded);
@@ -937,6 +1078,11 @@ function attach(host: Host, connection: HostConnection): void {
       app.noteNotice = "";
     }
     else if (event.type === "note_refused") app.noteNotice = event.text;
+    else if (event.type === "drafts") {
+      app.stash[host.id] = event.drafts;
+      app.stashNotice = "";
+    }
+    else if (event.type === "draft_refused") app.stashNotice = event.text;
     else if (event.type === "artifact_update") {
       const page = app.artifacts[event.id];
       if (page) Object.assign(page, { waiting: event.waiting ?? page.waiting, seatEnded: event.seatEnded ?? page.seatEnded, endedAt: event.endedAt ?? page.endedAt });
@@ -978,6 +1124,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "features") {
       app.terminalSupport = event.terminals ? "yes" : "no";
       app.webPush = event.webPush === true;
+      app.welcomes += 1;
       app.feedbackHost = { arrived: true, has: event.feedback === true, version: event.daemonVersion };
       holdsDismissals = dismissalsDue = event.pageDismissals === true;
       // A daemon rolled back below `notes` sends no set to replace the last one.
@@ -1053,6 +1200,10 @@ function attach(host: Host, connection: HostConnection): void {
       app.resume = null;
       // The new connection re-sends pending asks. The old ones belong to a dead daemon.
       app.asks = {};
+      app.askOpen = {};
+      app.askAt = {};
+  app.askOpen = {};
+  app.askAt = {};
       app.artifacts = {};
       app.pageOpen = null;
       // The daemon replays each shelf on the new connection.
@@ -1341,6 +1492,48 @@ export function asksOf(sessionId: string): Ask[] {
   return Object.values(app.asks).filter((ask) => ask.session === sessionId);
 }
 
+/** One ended question, with what this device knows of the pick. */
+export interface AskDone {
+  ask: Ask;
+  outcome: AskOutcome;
+  picks: number[];
+  text?: string;
+  at: number;
+}
+
+const KEEP_DONE = 20;
+const CONTINUE_MS = 15_000;
+// When a card she had open was answered, by seat, so the call's next question follows it.
+const continuing = new Map<string, number>();
+// What this device sent, for a host that settles without echoing the pick.
+const sentHere = new Map<string, { picks: number[]; text?: string }>();
+
+/** Answers a daemon ask. The card and the transcript's copy both come here. */
+export function answerAsk(ask: Ask, picks: number[], text?: string): void {
+  sentHere.set(ask.id, { picks, ...(text ? { text } : {}) });
+  app.connection?.answer(ask.id, picks, text);
+}
+
+/** A question settled, here or elsewhere: it leaves, a copy stays in the transcript. */
+function finishAsk(event: { id: string; outcome: AskOutcome; picks?: number[]; text?: string }): void {
+  const ask = app.asks[event.id];
+  const wasOpen = !!app.askOpen[event.id];
+  delete app.asks[event.id];
+  delete app.askOpen[event.id];
+  delete app.askAt[event.id];
+  const mine = sentHere.get(event.id);
+  sentHere.delete(event.id);
+  if (ask && event.outcome === "answered" && wasOpen) continuing.set(ask.session, Date.now());
+  // The host sends two frames to the device that answered, and the second finds nothing.
+  if (!ask) return;
+  const picks = event.picks ?? mine?.picks ?? [];
+  const text = event.text ?? mine?.text;
+  app.askDone = [...app.askDone, { ask, outcome: event.outcome, picks, ...(text ? { text } : {}), at: Date.now() }].slice(-KEEP_DONE);
+}
+
+/** Questions in no card yet: in the notice stack and transcript, not over the seat. */
+export const unopenedAsks = (): Ask[] => Object.values(app.asks).filter((ask) => !app.askOpen[ask.id]);
+
 /** Workers' asks this director's pane points to, each with the seat that asked. */
 export function pointersOn(sessionId: string): { ask: Ask; seat: Session }[] {
   const live = liveIds();
@@ -1354,6 +1547,7 @@ export function pointersOn(sessionId: string): { ask: Ask; seat: Session }[] {
 
 /** The director's "Go to" tap: the asking seat, its card unfolded and focused. */
 export function goToAsk(ask: Ask): void {
+  app.askOpen[ask.id] = true;
   app.askShown[ask.session] = ask.id;
   cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []).collapsed = false;
   openByPerson(ask.session);
@@ -1430,10 +1624,10 @@ export function showPage(id: number): void {
 }
 
 // A person opened this seat by click or tap, the only way one is selected.
-// A pending ask takes the keyboard, as it does for anyone who opens its seat.
 export function openByPerson(id: string): void {
   selectSession(id);
-  if (asksOf(id).length) {
+  // Only a card she opened takes the keyboard. A question in the transcript waits.
+  if (asksOf(id).some((ask) => app.askOpen[ask.id])) {
     app.focusAsk = id;
     app.focusCard++;
   }
@@ -1527,7 +1721,7 @@ export async function unlockThroughAccount(): Promise<void> {
     // Storage can be off. A hop then lands signed in and the press is made again.
   }
   if (app.accounts.status === "signed-out") return app.accounts.hop ? signInThroughBrowser() : signIn();
-  // A stored sign-in reads but cannot type, so the passkey is asked first.
+  // A stored sign-in with no key reads but cannot type, so the passkey is asked first.
   if (app.accounts.restored) return signInThroughBrowser(true);
   await refreshBrokered();
 }
@@ -1676,26 +1870,38 @@ async function refreshBrokered(): Promise<void> {
 
 let listingSeats = false;
 
-/** One ticket and one list per broker-only machine, on the machine list's own clock. */
-async function listBrokeredSeats(): Promise<void> {
+/** One ticket and one list per broker-only machine, on the machine list's own clock.
+ * Each ticket is unlocked by the session first. Only `byPerson` may run a passkey. */
+async function listBrokeredSeats(byPerson = false): Promise<void> {
   if (listingSeats || !brokerClient) return;
   listingSeats = true;
   const rows = machineRows(app.hosts, app.attachedHostId, app.selectedHostId);
   try {
     // One at a time: the broker caps how many tickets sit unused.
     for (const host of brokeredToAsk(rows, app.attachedHostId)) {
+      // A kept sign-in has no ceremony, so the clock's ask would be refused again.
+      if (host.seatsLocked && app.accounts.restored && !byPerson) continue;
+      const via = brokeredFor(accountsClient!, brokerClient!, host.brokered!.daemonId);
       try {
-        host.seats = await listSeats((await brokerClient!.connect(host.brokered!.daemonId)).url, undefined, (node) => (host.node = node));
+        host.seats = await listSeats(await via.dial(), undefined, (node) => (host.node = node), byPerson ? via.unlock : (id, nonce) => accountsClient!.unlockBySession(id, nonce).then((grant) => grant.token));
         host.seatsFailed = false;
-      } catch {
+        host.seatsLocked = false;
+      } catch (error) {
         // Old rows would read as live, so they go and the group says why.
         host.seats = undefined;
-        host.seatsFailed = true;
+        host.seatsLocked = error instanceof Refusal;
+        host.seatsFailed = !host.seatsLocked;
       }
     }
   } finally {
     listingSeats = false;
   }
+}
+
+/** The Unlock under a locked machine: sign in again if kept, else ask with a passkey. */
+export function unlockSeatList(): void {
+  if (app.accounts.restored) void signInThroughBrowser(true);
+  else void listBrokeredSeats(true);
 }
 
 /** Nothing of the account stays: not its machines, nor a brokered connection. */
@@ -1714,6 +1920,7 @@ function endSignIn(message: string): void {
   if (app.selectedHostId?.startsWith(BROKER_PREFIX)) app.selectedHostId = null;
   pagesClient?.forget();
   Object.assign(app.hostedPages, { list: [], listed: false, listError: "", open: null, opening: "", openError: "" });
+  resetPageShare();
   forgetPageRef();
   Object.assign(app.accounts, { status: "signed-out", name: "", error: message, listed: false, listError: "", restored: false });
 }
@@ -1812,8 +2019,7 @@ async function finishHandoff(returnUrl: string): Promise<void> {
     Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: false });
     // Back from making a passkey: the list is the truth, so only the place is restored.
     if (hop.intent === "add" || hop.intent === "code") {
-      app.accounts.backFromAdd = hop.intent === "add";
-      app.accounts.codeDue = hop.intent === "code";
+      app.accounts.backFromAdd = true;
       reopenSettings = true;
       openSettings();
     }
@@ -1835,7 +2041,7 @@ async function restoreSession(): Promise<void> {
   try {
     const session = await accountsClient.restore();
     if (!session || app.accounts.status !== "signed-out") return;
-    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: true });
+    Object.assign(app.accounts, { status: "signed-in", name: session.name, error: "", restored: accountsClient.readOnly });
   } catch (error) {
     if (app.accounts.status === "signed-out") app.accounts.error = isSessionOver(error) ? "Your sign-in ended. Sign in again." : accountsFailure(error);
     return;
@@ -1854,7 +2060,8 @@ export async function signInThroughBrowser(again = false, intent?: "add" | "code
   try {
     const browser = IN_APP ? systemBrowser() : null;
     if (IN_APP && !browser) throw new HandoffError(NO_BROWSER);
-    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + location.pathname, intent === "add" ? intent : undefined);
+    // The base path: accounts allows exact return addresses only.
+    const hop = await startHandoff(treehouse.accountsUrl, IN_APP ? APP_RETURN : location.origin + import.meta.env.BASE_URL, intent);
     pending = { verifier: hop.verifier, state: hop.state, ...(intent ? { intent } : {}) };
     keepPending(pending);
     if (browser) {
@@ -1883,7 +2090,16 @@ if (accountsClient && app.accounts.hop && !IN_APP && isHandoffReturn(location.se
   app.accounts.status = "signing-in";
   const returned = location.href;
   history.replaceState(null, "", location.pathname);
-  void finishHandoff(returned);
+  // A sign-in that fails leaves the one the browser already holds.
+  void finishHandoff(returned).then(() => (webSession ? restoreSession() : undefined));
+} else if (webSession) {
+  app.accounts.checking = true;
+  void trackRestore(restoreSession().finally(() => (app.accounts.checking = false)).then(() => undefined));
+}
+if (accountsClient && webSession) {
+  accountsClient.onElsewhere((news) => (news === "signed-out" ? endSignIn("") : void restoreSession()));
+  // For a launch with no network, and for a browser that carries no message between tabs.
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => void (document.visibilityState === "visible" && restoreSession()));
 }
 
 // An app starts with its stored sign-in. One killed while the browser was open also
@@ -1939,16 +2155,9 @@ export function createPasskeyOnAccounts(): Promise<void> {
   return signInThroughBrowser(true, "add");
 }
 
-/** A code for another browser. A stale sign-in hops to accounts first, then shows it. */
-export async function passkeyCodeForAnotherBrowser(mayLeave = true): Promise<{ kind: "code"; code: string; expiresIn: number; origin: string } | { kind: "left" }> {
-  try {
-    return { kind: "code", ...(await accountsClient!.passkeyCode()), origin: accountsClient!.origin };
-  } catch (error) {
-    if (isSessionOver(error)) endSignIn("Your sign-in ended. Sign in again.");
-    if (!mayLeave || (error as { code?: string } | null)?.code !== "forbidden") throw error;
-  }
-  await signInThroughBrowser(true, "code");
-  return { kind: "left" };
+/** A code for another browser: accounts' page confirms with a passkey, then shows it. */
+export function addPasskeyOnAnotherBrowser(): Promise<void> {
+  return signInThroughBrowser(true, "code");
 }
 
 /** Renames a passkey. */
@@ -2035,7 +2244,7 @@ async function runSignOutHooks(): Promise<void> {
 function pagesFailure(error: unknown, what: "list" | "open"): string {
   if (error instanceof PagesError) {
     if (error.code === "network") return "The pages server could not be reached. Check this device's connection, then try again.";
-    if (error.code === "not_found") return "That page is gone. A seat may have removed it.";
+    if (error.code === "not_found") return PAGE_REMOVED;
     if (error.status === 401) return "The pages server did not accept this sign-in. Try again.";
   }
   if (error instanceof AccountsError && error.code === "network") return "Accounts could not be reached, so no pages could be asked for.";
@@ -2043,11 +2252,33 @@ function pagesFailure(error: unknown, what: "list" | "open"): string {
   return what === "list" ? `The pages could not be listed. ${said}` : `The page could not be opened. ${said}`;
 }
 
+/** How soon a removed page leaves the list (COI-5636). The list is one small read. */
+const PAGES_REFRESH_MS = 5_000;
+// Request order, so a slow old list reply cannot bring a removed page back.
+let pagesAsked = 0;
+let pagesAnswered = 0;
+
+/** A page the last list held and this one does not was removed. */
+function dropRemovedPages(next: PageEntry[]): void {
+  const kept = new Set(next.map((each) => each.page));
+  for (const { page } of app.hostedPages.list) {
+    if (kept.has(page)) continue;
+    pagesClient?.drop(page);
+    if (app.hostedPages.open?.page === page) app.hostedPages.open.removed = true;
+  }
+}
+
 /** The account's pages again. A failure keeps the last list. */
 async function refreshHostedPageList(): Promise<void> {
   if (!pagesClient || app.accounts.status !== "signed-in") return;
+  const asked = ++pagesAsked;
   try {
-    app.hostedPages.list = await pagesClient.list();
+    const list = await pagesClient.list();
+    // The poll can be in flight across a sign-out, whose empty list stays.
+    if (asked < pagesAnswered || app.accounts.status !== "signed-in") return;
+    pagesAnswered = asked;
+    dropRemovedPages(list);
+    app.hostedPages.list = list;
     app.hostedPages.listed = true;
     // A page opened from a link had no list entry, so its first sighting is the baseline.
     const open = app.hostedPages.open;
@@ -2063,8 +2294,9 @@ export function refreshHostedPages(): Promise<void> {
   return refreshHostedPageList();
 }
 
-/** Opens a hosted page in the reader. `fresh` signs a new URL, as Reload does. */
-export async function openHostedPage(page: string, options: { fresh?: boolean } = {}): Promise<void> {
+/** Opens a hosted page in the reader. `fresh` signs a new URL, as Reload does. Answers
+ * true when the pages server says the page was removed. */
+export async function openHostedPage(page: string, options: { fresh?: boolean } = {}): Promise<boolean | void> {
   if (!pagesClient || app.hostedPages.opening === page) return;
   const entry = app.hostedPages.list.find((candidate) => candidate.page === page);
   app.hostedPages.opening = page;
@@ -2076,7 +2308,9 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
     app.hostedPages.open = { page, title: entry?.title ?? held ?? "Page", url: view.url, expires: view.expires, load: (app.hostedPages.open?.load ?? 0) + 1, updated: entry?.updated };
     // So a browser reload comes back to this page.
     keepPage(page);
+    if (!options.fresh) notePageOpened(page);
     if (entry) dismissPageNews([entry]);
+    void loadPageShare(page);
   } catch (error) {
     if (app.hostedPages.opening !== page) return;
     if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
@@ -2084,6 +2318,7 @@ export async function openHostedPage(page: string, options: { fresh?: boolean } 
     if (error instanceof PagesError && error.code === "not_found") {
       app.hostedPages.open = null;
       void refreshHostedPageList();
+      return error.status === 410;
     }
   } finally {
     if (app.hostedPages.opening === page) app.hostedPages.opening = "";
@@ -2104,6 +2339,29 @@ export function keptPageAddress(page: string): string | null {
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
 }
 
+/** The first machine that says it keeps a page, since its address names none (COI-5509).
+ * `silent` names the machines that could not say. */
+export async function findPageHost(page: string): Promise<{ found: string | null; silent: string[]; removed?: boolean }> {
+  const silent: string[] = [];
+  let removed = false;
+  // One at a time: the broker caps how many tickets sit unused.
+  for (const host of app.hosts.filter((each) => each.kind === "daemon")) {
+    if (host.status.kind !== "online") {
+      silent.push(host.label);
+      continue;
+    }
+    try {
+      const url = host.brokered ? (await brokerClient!.connect(host.brokered.daemonId)).url : (host.dial ?? host.address);
+      const answer = await askForPage(url, page);
+      if (answer.held) return { found: host.id, silent };
+      removed ||= answer.removed;
+    } catch {
+      silent.push(host.label);
+    }
+  }
+  return { found: null, silent, removed };
+}
+
 /** The attached daemon's notes, newest first. Only it can put its own away. */
 export function attachedNotes(): Note[] {
   return (app.attachedHostId && app.notes[app.attachedHostId]) || [];
@@ -2113,6 +2371,25 @@ export function attachedNotes(): Note[] {
 export function dismissNote(id: string): void {
   app.noteNotice = "";
   app.connection?.dismissNote?.(id);
+}
+
+/** The attached daemon's stashed drafts, newest first. Only it can act on them. */
+export function attachedDrafts(): StashedDraft[] {
+  return (app.attachedHostId && app.stash[app.attachedHostId]) || [];
+}
+
+export function restoreDraft(id: string): void {
+  app.stashNotice = "";
+  app.connection?.restoreDraft?.(id);
+}
+
+export function discardDraft(id: string): void {
+  app.stashNotice = "";
+  app.connection?.discardDraft?.(id);
+}
+
+export function seeDrafts(drafts: readonly StashedDraft[]): void {
+  for (const draft of drafts) app.connection?.seeDraft?.(draft.id);
 }
 
 export function dismissPageNews(entries: readonly PageEntry[]): void {
@@ -2125,15 +2402,93 @@ export function closeHostedPage(): void {
   const title = app.hostedPages.list.find((each) => each.page === open?.page)?.title ?? open?.title;
   if (open && title) notePageClosed({ page: open.page, title, session: app.selectedSession, hosted: true });
   dropPage();
+  resetPageShare();
   app.hostedPages.open = null;
   app.hostedPages.opening = "";
   app.hostedPages.openError = "";
+}
+
+// --- Public links (COI-5737): the open page as a link anyone can read ---
+
+function resetPageShare(): void {
+  Object.assign(app.hostedPages.share, { available: false, page: "", links: [], busy: false, error: "", findings: [], needsAck: false });
+}
+
+function shareFailure(error: unknown): string {
+  if (error instanceof PagesError) {
+    if (error.code === "network") return "The pages server could not be reached. Try again.";
+    if (error.code === "not_found") return "That page is gone, or the link was already ended.";
+    if (error.code === "scan_refused") return "This page holds what looks like a secret, so it cannot be made public. Remove it and publish the page again.";
+    if (error.code === "quota") return "This account holds its most public links or bytes. End one first.";
+  }
+  return `The link could not be changed. ${accountsFailure(error)}`;
+}
+
+/** Reads the open page's links, and learns whether public links are offered at all. */
+async function loadPageShare(page: string): Promise<void> {
+  if (!pagesClient) return;
+  const share = app.hostedPages.share;
+  Object.assign(share, { page, available: false, links: [], busy: true, error: "", findings: [], needsAck: false });
+  try {
+    const links = await pagesClient.publicLinks(page);
+    if (share.page === page) Object.assign(share, { available: true, links });
+  } catch (error) {
+    if (share.page !== page) return;
+    // Off for this deployment or account is a 403, and the menu entry stays away.
+    if (!(error instanceof PagesError) || error.status !== 403) share.error = shareFailure(error);
+  } finally {
+    if (share.page === page) share.busy = false;
+  }
+}
+
+/** Makes the open page public. Personal data asks first, and a secret is refused. */
+export async function makePagePublic(page: string, options: { acknowledge?: boolean } = {}): Promise<void> {
+  if (!pagesClient || app.hostedPages.share.busy) return;
+  const share = app.hostedPages.share;
+  Object.assign(share, { busy: true, error: "", findings: [], needsAck: false });
+  try {
+    const link = await pagesClient.makePublic(page, { expires: share.expires, acknowledge: options.acknowledge });
+    if (share.page === page) share.links = [link, ...share.links];
+  } catch (error) {
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    if (error instanceof PagesError && (error.code === "needs_ack" || error.code === "scan_refused")) share.findings = error.findings;
+    if (error instanceof PagesError && error.code === "needs_ack") share.needsAck = true;
+    else share.error = shareFailure(error);
+  } finally {
+    share.busy = false;
+  }
+}
+
+/** Ends a link. The copy answers 404 from the next request. */
+export async function revokePagePublic(page: string, token: string): Promise<void> {
+  if (!pagesClient || app.hostedPages.share.busy) return;
+  const share = app.hostedPages.share;
+  Object.assign(share, { busy: true, error: "" });
+  try {
+    await pagesClient.revokePublic(page, token);
+    share.links = share.links.filter((link) => link.token !== token);
+  } catch (error) {
+    if (isSessionOver(error)) return endSignIn("Your sign-in ended. Sign in again.");
+    if (error instanceof PagesError && error.code === "not_found") share.links = share.links.filter((link) => link.token !== token);
+    else share.error = shareFailure(error);
+  } finally {
+    share.busy = false;
+  }
+}
+
+/** The Lock button: ends this device's unlock and hides the host until the next one. */
+export function lockNow(): void {
+  app.connection?.lock?.();
 }
 
 /** Asks accounts for a new unlock token, for a brokered connection left locked. */
 export function unlockAgain(): void {
   app.connection?.unlockAgain?.();
 }
+
+setInterval(() => {
+  if (document.visibilityState === "visible") void refreshHostedPageList();
+}, PAGES_REFRESH_MS);
 
 setInterval(() => {
   if (document.visibilityState === "visible" && app.accounts.status === "signed-in") {

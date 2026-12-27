@@ -194,7 +194,7 @@ func TestTerminalSurvivesADaemonRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	first.letGoAll()
 
 	second := newDaemon(func(string, ...any) {})
@@ -295,7 +295,7 @@ func TestTerminalLabelSurvivesADaemonRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	first.letGoAll()
 
 	second := newDaemon(func(string, ...any) {})

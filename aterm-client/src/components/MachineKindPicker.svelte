@@ -50,7 +50,7 @@
 {#if settable && kind}
   <div class="kind">
     {#if !headingId}<label for="machine-kind">Host kind</label>{/if}
-    <select id="machine-kind" aria-labelledby={headingId} value={pending ?? kind} disabled={locked || silent || pending !== null} aria-describedby="machine-kind-hint" onchange={choose}>
+    <select id="machine-kind" class="th-select" aria-labelledby={headingId} value={pending ?? kind} disabled={locked || silent || pending !== null} aria-describedby="machine-kind-hint" onchange={choose}>
       {#each MACHINE_KINDS as each (each)}
         <option value={each}>{MACHINE_KIND_LABEL[each]}</option>
       {/each}
@@ -64,8 +64,7 @@
 <style>
   .kind { display: flex; flex-direction: column; gap: 8px; }
   label { font-weight: 600; }
-  select { align-self: flex-start; min-width: min(220px, 100%); max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: inherit; }
-  select:disabled { opacity: 0.7; cursor: not-allowed; }
+  select { align-self: flex-start; width: auto; min-width: min(220px, 100%); max-width: 100%; }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .hint.error { color: var(--danger-text); }
   .lede { margin: 0; color: var(--muted); font-size: 17px; }

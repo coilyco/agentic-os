@@ -48,6 +48,26 @@ use_java() {
   export PATH="$JAVA_HOME/bin:$build_tools_dir:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 }
 
+# Maven Central answers hosted runners with 429 (COI-5039), so CI asks Google's mirror
+# of it first. Central stays declared by the project as the fallback.
+central_mirror() {
+  [ -n "${CI:-}" ] || return 0
+  mkdir -p "$HOME/.gradle/init.d"
+  cat >"$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+}
+allprojects {
+    buildscript.repositories { maven { url = mirror } }
+    repositories { maven { url = mirror } }
+}
+GRADLE
+}
+
 toolchain() {
   # A hosted runner is not root. The JDK path below is Debian's openjdk-17 layout.
   local as_root=""
@@ -80,6 +100,7 @@ toolchain() {
     echo "${BUNDLETOOL_SHA256}  $bundletool_jar.part" | sha256sum -c -
     mv "$bundletool_jar.part" "$bundletool_jar"
   fi
+  central_mirror
   java -version
   echo "toolchain ready: platform $ANDROID_PLATFORM, build-tools $BUILD_TOOLS, ndk $NDK_VERSION, rust target $RUST_TARGET"
 }

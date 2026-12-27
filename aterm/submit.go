@@ -111,16 +111,16 @@ func (s *ptySession) boxCleared(text string) bool {
 }
 
 // readsBox is whether boxHolds knows the seat's input box.
-func readsBox(seat string) bool { return seat == "claude" || seat == "opencode" }
+func readsBox(seat string) bool {
+	_, ok := capability[boxReader](seat)
+	return ok
+}
 
 // boxHolds is whether the seat's input box can be found and still holds the end of
 // text or a folded paste. The same words above it are already sent.
 func boxHolds(seat string, lines []string, text string) (readable, holds bool) {
-	switch seat {
-	case "claude":
-		return claudeBoxHolds(lines, text)
-	case "opencode":
-		return opencodeBoxHolds(lines, text)
+	if reader, ok := capability[boxReader](seat); ok {
+		return reader.boxHolds(lines, text)
 	}
 	return false, false
 }

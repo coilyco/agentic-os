@@ -1,0 +1,131 @@
+description "A seat's rm stays inside the session shadow and the Claude scratchpad."
+
+wrap seat rm {
+    exec rm
+    replace
+    can run "*" {
+        gate paths-within {
+            operands "positional"
+            root-parent-env "AOS_NATIVE_SESSION_PROJECTS"
+            root-env "AOS_FS_GUARD_ROOTS"
+            root "/private/tmp/claude-{uid}"
+            root "/tmp/claude-{uid}"
+            protect ".git/hooks"
+            grants-file "~/.config/agentic-os/fs-guard.txt"
+            grants-role-env "AGENT_GIT_ATTRIBUTION_ROLE"
+            reason "outside the session shadow, or inside .git/hooks: work on a copy inside the shadow, or hand the operation to Kai"
+        }
+        must-refuse "outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/x"
+        }
+        must-refuse "link out of the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside/real"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "link/real"
+        }
+        must-refuse "a git hook" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "repo/.git/hooks/pre-commit"
+        }
+        must-refuse "the hooks directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "repo/.git/hooks"
+        }
+        must-refuse "the git directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            file "{tmp}/shadow/projects/repo/.git/hooks/pre-commit"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "repo/.git"
+        }
+        must-admit "a granted file outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-admit "a granted file with -f" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "-f" "{tmp}/outside/token"
+        }
+        must-refuse "a grant that has ended" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2000-01-01T00:00Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-refuse "a write grant is not a delete" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "write ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-refuse "a grant beside the file" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/other"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-refuse "a recursive call on a granted file" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "ops"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "-r" "{tmp}/outside/token"
+        }
+        must-refuse "a grant held by another role" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            env "AGENT_GIT_ATTRIBUTION_ROLE" "other"
+            env "HOME" "{tmp}/home"
+            file "{tmp}/home/.config/agentic-os/fs-guard.txt" "delete ops 2099-12-31T23:59Z {tmp}/outside/token"
+            file "{tmp}/outside/token"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside/token"
+        }
+        must-admit "inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/shadow/projects/x"
+        }
+    }
+}

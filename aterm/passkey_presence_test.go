@@ -91,7 +91,7 @@ func TestAnOrphanOfASessionCannotMintOnAPersonalHostWithoutTouchID(t *testing.T)
 	d.sessions[s.name] = s
 	d.mu.Unlock()
 	s.watch()
-	t.Cleanup(s.end)
+	endOnCleanup(t, s)
 	orphan := 0
 	for range 100 {
 		raw, _ := os.ReadFile(orphanFile)

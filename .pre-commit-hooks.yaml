@@ -48,7 +48,7 @@
 
 - id: pr-guard
   name: pre-push PR guard
-  description: "Refuse pushes whose destination is the remote default branch, and refuse to update an already-published branch that has no open PR, naming the merged PR when one exists so a stranded push is told to branch again rather than to open another PR on a dead branch. No lane exempts a repo from the first half: merge-remote-main was the one that did and it is retired, so every repo including an undeclared one stays guarded. The PR half needs an authenticated gh and degrades to a notice without it. Client-side only; git push --no-verify bypasses it."
+  description: "Refuse pushes whose destination is the remote default branch, and refuse to update an already-published branch that has no open PR (unless it has no commits beyond the default branch, which no PR can cover), naming the merged PR when one exists so a stranded push is told to branch again rather than to open another PR on a dead branch. No lane exempts a repo from the first half: merge-remote-main was the one that did and it is retired, so every repo including an undeclared one stays guarded. The PR half needs an authenticated gh and degrades to a notice without it. Client-side only; git push --no-verify bypasses it."
   entry: scripts/pr-guard-pre-push.sh
   language: script
   always_run: true
@@ -113,6 +113,15 @@
   name: code comment discipline
   description: "Cap inline comments at two contiguous 90-char lines. A top-of-file header block is exempt and YAML allows comments only in that block, both changeable per repo via header_cap and yaml_comments_below_content under [tool.agentic-os.code-comments]."
   entry: check-code-comments
+  language: python
+  always_run: true
+  pass_filenames: false
+  stages: [pre-commit, pre-push]
+
+- id: kit-tokens
+  name: vendored design-kit tokens match the manifest
+  description: "Compare the literal custom properties on :root in vendored CSS or HTML against a published token manifest, and the consumer's pinned hash against the manifest's. Opt in with manifest, pin and files under [tool.agentic-os.kit-tokens]. Unconfigured repos pass without any network call, and an unreachable manifest fails as UNVERIFIED rather than reading as in sync."
+  entry: check-kit-tokens
   language: python
   always_run: true
   pass_filenames: false

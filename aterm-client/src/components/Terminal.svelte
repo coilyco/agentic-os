@@ -20,6 +20,7 @@
   import { coastRows, swipeGoesTo, takeRows } from "../lib/touch-scroll";
   import { loadWrap, loadWrapDefault, loadWrapPick, storeWrap, wrapsByDefault } from "../lib/wrap";
   import { lineChars, urlAtChain } from "../lib/wrap-links";
+  import { terminalUtc } from "../lib/terminal-utc";
   import { DEFAULT_TEXT_SIZE, loadTextSize, stepTextSize, storeTextSize, TEXT_SIZES } from "../lib/text-size";
   import { isBlank, screenRows, tabBarReading, type TabBarCells } from "../lib/screen";
   import { afterQueued, safely, watchDelay } from "../lib/pane-watch";
@@ -375,6 +376,8 @@
     };
     terminal.onScroll(trackView);
     terminal.onRender(paintStripes);
+    const localTimes = terminalUtc(terminal, host);
+    terminal.onRender(() => safely("showing local times", () => localTimes.paint(wrapping)));
     const onTap = (event: MouseEvent) => {
       if (!wrapping || event.defaultPrevented) return;
       const href = linkTarget(urlUnder(event.clientX, event.clientY) ?? "");
@@ -802,6 +805,11 @@
   });
 
   $effect(() => onwrap?.(wrapping));
+  // Every row is drawn again, so times converted for one shape do not stay in the other.
+  $effect(() => {
+    void wrapping;
+    untrack(() => term?.refresh(0, term.rows - 1));
+  });
 
   /** A pick from the View button, kept as this seat's own choice like the toolbar switch. */
   export function wrap(next: boolean): void {
@@ -892,6 +900,13 @@
   .term-host.boxed :global(.xterm) { background: var(--terminal); box-shadow: -16px 0 0 var(--terminal), 1px 0 0 var(--chip-line), 0 1px 0 var(--chip-line); }
   .term-host.panning :global(.xterm) { width: max-content; }
   /* Rows fold at the box's width. Inline styles carry xterm's fixed sizes, so these override them. */
+  .term-host :global(.term-utc) { position: absolute; inset: 0; z-index: 8; pointer-events: none; white-space: pre; }
+  .term-host :global(.term-time) { position: absolute; pointer-events: auto; text-decoration: underline dotted; text-underline-offset: 3px; box-sizing: border-box; }
+  /* A time left as drawn is under an empty mark, so its line is a border. */
+  .term-host :global(.term-time[data-fits="false"]), .term-host :global(.term-time[data-open]) { border-bottom: 1px dotted currentColor; }
+  .term-host :global(.term-time[data-fits="true"]:not([data-open])) { overflow: hidden; }
+  .term-host :global(.term-time-said) { position: absolute; left: 0; bottom: 100%; padding: 0 6px; border-radius: 4px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); }
+  .term-host :global(.term-time-said[data-below]) { bottom: auto; top: 100%; }
   .term-host.wrapping { overflow-x: hidden; }
   .term-host.wrapping :global(.xterm) { width: 100%; }
   .term-host.wrapping :global(.xterm-screen) { width: 100% !important; height: auto !important; }

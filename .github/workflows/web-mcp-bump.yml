@@ -1,4 +1,4 @@
-# Daily Playwright bump. An app token, as a GITHUB_TOKEN merge starts no publish run.
+# Daily Playwright and SearXNG bump. An app token, as a GITHUB_TOKEN merge skips publish.
 name: web-mcp-bump
 
 on:

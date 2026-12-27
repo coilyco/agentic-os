@@ -1,6 +1,14 @@
 # The guarded `kubectl` and `helm`
 
-`kubectl` and `helm` on an agent session's PATH are stubs that run [`scripts/fs-shims/kube_guard.py`](../../../../scripts/fs-shims/kube_guard.py) before the real tool, placed the same way as the [fs guard](fs-shims.md). A seat that may not change running systems launches with a read-only `KUBECONFIG`. This guard refuses the ordinary ways of naming an admin one instead (COI-4923).
+`kubectl` and `helm` on an agent session's PATH are the Go guard [`aosguard-release/seatguard/`](../../../../aosguard-release/seatguard/main.go), run before the real tool and placed beside the [fs guard](fs-shims.md) stubs. A seat that may not change running systems launches with a read-only `KUBECONFIG`. This guard refuses the ordinary ways of naming an admin one instead (COI-4923).
+
+## The Go build
+
+The guard is one Go program (COI-5451, which retired the Python build). It serves the five names `kubectl`, `helm`, `ssh`, `scp` and `sftp`, and dispatches on the name it was called by.
+
+* **Shipped** - in `seat-guards-<os>-<arch>.tar.gz` on each aos release, five hard links to one binary.
+* **Installed** - the dev-base image and the agent devcontainer build it from source into the shim dir. A host installs the tarball names there after `install.sh`, which stubs only `git`, `rm`, `find`, `mv` and `aws`. A host with no guard binary has no `kubectl` or `ssh` shim at all.
+* **Placed** - the program finds the real tool from the dir it sits in, so copy it there and do not link it from elsewhere.
 
 It **narrows** that gap and does not close it. Seats run as the operator's user, so the admin file stays readable.
 

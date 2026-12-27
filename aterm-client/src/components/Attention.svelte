@@ -27,6 +27,7 @@
   // A page link waits for sign-in, or for the machine that keeps it.
   $effect(() => {
     void app.accounts.status;
+    void app.accounts.listed;
     void app.attachedHostId;
     for (const host of app.hosts) void host.status.kind;
     if (pageWait.page) void app.artifacts[pageWait.page];

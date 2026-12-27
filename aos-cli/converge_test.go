@@ -181,7 +181,7 @@ func TestConvergeEnvironmentUsesVerifiedCacheWhenRefreshFails(t *testing.T) {
 
 func TestParseCatalogueLocatorRejectsEmbeddedCredentials(t *testing.T) {
 	_, err := parseCatalogueLocator(
-		"https://user:secret@example.test/catalogue.git@main",
+		"https://user:secret@example.test/catalogue.git@main", // trufflehog:ignore
 	)
 	if err == nil || !strings.Contains(err.Error(), "must not embed credentials") {
 		t.Fatalf("embedded credential error = %v", err)
@@ -198,5 +198,63 @@ func TestConvergeEnvironmentDefaultMissingConfigIsNoOp(t *testing.T) {
 	}
 	if result.Configured || result.Changed {
 		t.Fatalf("missing default config result = %+v", result)
+	}
+}
+
+func TestConvergeFromASessionWritesTheAccountHome(t *testing.T) {
+	root := t.TempDir()
+	session := filepath.Join(root, "session")
+	shadow := filepath.Join(session, "home")
+	account := filepath.Join(root, "account")
+	configDir := filepath.Join(account, ".config", "aos")
+	for _, dir := range []string{shadow, configDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, body := range map[string]string{
+		"converge.yaml": "mcp:\n  inventory: mcporter.json\n",
+		"mcporter.json": `{"imports":[],"mcpServers":{"local":{"command":"${HOME}/projects/tool"}}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(configDir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("HOME", shadow)
+	t.Setenv("USERPROFILE", shadow)
+	t.Setenv(nativeSessionRootEnv, session)
+	t.Setenv(nativeCanonicalHomeEnv, account)
+	t.Setenv(nativeCanonicalProjectsEnv, filepath.Join(account, "projects"))
+
+	result, err := convergeEnvironment(context.Background(), environmentConvergeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	registry, err := os.ReadFile(filepath.Join(account, ".claude.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written struct {
+		MCPServers map[string]struct {
+			Command string `json:"command"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(registry, &written); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := written.MCPServers["local"].Command, account+"/projects/tool"; got != want {
+		t.Fatalf("command = %q, want %q", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(shadow, ".claude.json")); !os.IsNotExist(err) {
+		t.Fatalf("converge wrote the session home: %v", err)
+	}
+	if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "--home") {
+		t.Fatalf("warnings = %q, want one naming --home", result.Warnings)
+	}
+
+	named, note, err := resolveConvergeHome(shadow)
+	if err != nil || named != shadow || note != "" {
+		t.Fatalf("named home = %q, note %q, err %v, want the named one and no note", named, note, err)
 	}
 }

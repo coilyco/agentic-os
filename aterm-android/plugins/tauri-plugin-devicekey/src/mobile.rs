@@ -51,4 +51,16 @@ impl<R: Runtime> DeviceKey<R> {
   pub fn session_clear(&self) -> Result<()> {
     Ok(self.0.run_mobile_plugin("sessionClear", ())?)
   }
+
+  pub fn resume_read(&self) -> Result<Session> {
+    Ok(self.0.run_mobile_plugin("resumeRead", ())?)
+  }
+
+  pub fn resume_write(&self, value: String) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("resumeWrite", ValueArgs { value })?)
+  }
+
+  pub fn resume_clear(&self) -> Result<()> {
+    Ok(self.0.run_mobile_plugin("resumeClear", ())?)
+  }
 }

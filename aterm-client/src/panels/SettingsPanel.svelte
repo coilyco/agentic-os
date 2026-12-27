@@ -6,6 +6,8 @@
   import InstallCard from "../components/InstallCard.svelte";
   import RoleSwitches from "../components/RoleSwitches.svelte";
   import EnterKeySwitch from "../components/EnterKeySwitch.svelte";
+  import OpenAtLoginSwitch from "../components/OpenAtLoginSwitch.svelte";
+  import CrashReportsSwitch from "../components/CrashReportsSwitch.svelte";
   import TapTraceSwitch from "../components/TapTraceSwitch.svelte";
   import Wordmark from "../components/Wordmark.svelte";
   import MachineKindPicker from "../components/MachineKindPicker.svelte";
@@ -64,7 +66,7 @@
 <section class="settings" aria-labelledby="settings-title">
   <header>
     <button type="button" class="button square back" aria-label="Back" use:tip={"Back"} onclick={closeSettings}><Icon name="back" /></button>
-    <h1 id="settings-title">Settings</h1>
+    <h1 id="settings-title" class="th-heading">Settings</h1>
   </header>
   <p class="lede">These apply to this device only. Each takes effect as soon as you change it.</p>
 
@@ -95,10 +97,10 @@
   <section class="group" aria-labelledby="text-label">
     <h2 id="text-label">Terminal text</h2>
     <div class="row">
-      <button type="button" aria-label="Smaller text" disabled={size === TEXT_SIZES[0]} onclick={() => setSize(stepTextSize(size, -1))}>A−</button>
+      <button type="button" class="button" aria-label="Smaller text" disabled={size === TEXT_SIZES[0]} onclick={() => setSize(stepTextSize(size, -1))}>A−</button>
       <output aria-live="polite">{size}px</output>
-      <button type="button" aria-label="Larger text" disabled={size === TEXT_SIZES[TEXT_SIZES.length - 1]} onclick={() => setSize(stepTextSize(size, 1))}>A+</button>
-      <button type="button" disabled={size === DEFAULT_TEXT_SIZE} onclick={() => setSize(DEFAULT_TEXT_SIZE)}>Reset to {DEFAULT_TEXT_SIZE}px</button>
+      <button type="button" class="button" aria-label="Larger text" disabled={size === TEXT_SIZES[TEXT_SIZES.length - 1]} onclick={() => setSize(stepTextSize(size, 1))}>A+</button>
+      <button type="button" class="button" disabled={size === DEFAULT_TEXT_SIZE} onclick={() => setSize(DEFAULT_TEXT_SIZE)}>Reset to {DEFAULT_TEXT_SIZE}px</button>
     </div>
     <p class="hint">The size of the text in every seat's terminal. A smaller size fits more characters on a narrow screen.</p>
   </section>
@@ -140,7 +142,7 @@
         {#each saved as host (host.id)}
           <li>
             <span class="who"><strong>{host.label}</strong><span class="address">{host.address}</span></span>
-            <button type="button" aria-label={`Remove ${host.label} from this device`} onclick={() => removeHost(host.id)}>Remove</button>
+            <button type="button" class="button" aria-label={`Remove ${host.label} from this device`} onclick={() => removeHost(host.id)}>Remove</button>
           </li>
         {/each}
       </ul>
@@ -152,6 +154,10 @@
 
   <InstallCard />
 
+  <OpenAtLoginSwitch />
+
+  <CrashReportsSwitch />
+
   <EnterKeySwitch />
 
   <TapTraceSwitch />
@@ -162,12 +168,9 @@
 <style>
   .settings { max-width: 640px; padding: 24px clamp(16px, 4vw, 48px) 40px; display: flex; flex-direction: column; gap: 22px; }
   header { display: flex; align-items: center; gap: 14px; }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(26px, 6vw, 36px); line-height: 1.1; }
   h2 { margin: 0 0 6px; font: 600 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .lede { margin: 0; color: var(--muted); font-size: 15px; }
-  .row button, li button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .row button:focus-visible, li button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  button:disabled { opacity: 0.5; cursor: default; }
+  .stops button:disabled { opacity: 0.5; cursor: default; }
   .group { display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   output { min-width: 56px; text-align: center; font: 600 15px var(--font-mono); }
@@ -178,7 +181,7 @@
   .stops button[aria-checked="true"] { background: color-mix(in srgb, var(--brand) 22%, var(--surface)); color: var(--text); }
   .stops button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   .who { display: flex; flex-direction: column; min-width: 0; }
   .address { color: var(--muted); font: 12px var(--font-mono); overflow-wrap: anywhere; }
   .settings { animation: side-in 200ms var(--ease-arrive); }

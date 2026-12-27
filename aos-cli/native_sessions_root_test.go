@@ -137,3 +137,33 @@ func TestReserveNativeSessionChecksSocketBudgetForCodexOnly(t *testing.T) {
 		t.Fatalf("claude has no socket and must launch: %v", err)
 	}
 }
+
+// A seat's TMPDIR is long and the default root follows it, which would refuse
+// every Codex launch that did not inherit the pinned root.
+func TestLinuxDefaultSessionsRootLeavesALongTempRoot(t *testing.T) {
+	long := filepath.Join(t.TempDir(), strings.Repeat("t", 60), "aos", "native")
+	short, err := os.MkdirTemp(nativeLinuxSharedTempRoot, "aost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(short) })
+	if nativeRootFitsCodexSocket(long) {
+		t.Skip("the temp root is too short to overflow")
+	}
+	root := linuxDefaultSessionsRoot(long, short)
+	if root == long || !nativeRootFitsCodexSocket(root) {
+		t.Fatalf("root = %s, want a short real root under %s", root, short)
+	}
+}
+
+func TestLinuxDefaultSessionsRootKeepsAShortTempRoot(t *testing.T) {
+	base, err := os.MkdirTemp(nativeLinuxSharedTempRoot, "aost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+	short := filepath.Join(base, "aos", "native")
+	if root := linuxDefaultSessionsRoot(short, t.TempDir()); root != short {
+		t.Fatalf("root = %s, want %s", root, short)
+	}
+}

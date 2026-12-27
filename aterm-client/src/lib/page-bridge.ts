@@ -128,9 +128,9 @@ export class PageBridge {
     void this.#answer(message as Request).then((reply) => this.#post(reply));
   };
 
-  /** A push from the host: what changed, for the page's onChange. */
+  /** A push from the host: what changed, for the page's onChange. It is not kept: only a
+   *  read moves `#rev`, or the next one would skip whatever this bridge never saw. */
   changed(rev: number, entries: readonly PageStoreEntry[]): void {
-    this.#apply(rev, entries);
     this.#post({ jsonrpc: "2.0", method: "store.changed", params: { rev, entries: entries.map(shown) } });
   }
 
@@ -146,7 +146,7 @@ export class PageBridge {
         }
         case "store.list":
           await this.#read();
-          return { jsonrpc: "2.0", id, result: [...this.#live().values()].map(shown) };
+          return { jsonrpc: "2.0", id, result: Object.fromEntries([...this.#live()].map(([key, entry]) => [key, entry.value])) };
         case "store.set": {
           if (typeof params.key !== "string" || !KEY.test(params.key)) return invalid(id, "store.set takes a key of 1 to 128 letters, digits and . _ : -.");
           if (!("value" in params)) return invalid(id, "store.set takes a value. null deletes the key.");
@@ -166,12 +166,8 @@ export class PageBridge {
   async #read(): Promise<void> {
     const read = await this.store().read(this.#rev ?? undefined);
     if (read.full) this.#entries.clear();
-    this.#apply(read.rev, read.entries);
-  }
-
-  #apply(rev: number, entries: readonly PageStoreEntry[]): void {
-    for (const entry of entries) this.#entries.set(entry.key, entry);
-    this.#rev = Math.max(this.#rev ?? 0, rev);
+    for (const entry of read.entries) this.#entries.set(entry.key, entry);
+    this.#rev = Math.max(this.#rev ?? 0, read.rev);
   }
 
   #live(): Map<string, PageStoreEntry> {

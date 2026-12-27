@@ -405,7 +405,7 @@ func TestTranscriptNamesWhyItCannotRead(t *testing.T) {
 		entry  ledgerEntry
 		reason string
 	}{
-		"a harness with no transcript":   {ledgerEntry{Name: "s", Seat: "goose"}, reasonUnsupportedSeat},
+		"a harness with no transcript":   {ledgerEntry{Name: "s", Seat: "shell"}, reasonUnsupportedSeat},
 		"claude with no conversation id": {ledgerEntry{Name: "s", Seat: "claude"}, reasonNoTranscript},
 		"codex with no rollout":          {ledgerEntry{Name: "s", Seat: "codex", Cwd: "/x", Home: t.TempDir(), Started: time.Now()}, reasonNoTranscript},
 	}
@@ -477,7 +477,8 @@ func TestEveryStampTheDaemonTypesReadsBackAsAPeer(t *testing.T) {
 }
 
 func TestTheTranscriptFeatureIsAdvertisedAndGatedLikeTyping(t *testing.T) {
-	if !remoteLocked["transcript"] || !remoteLocked["send"] {
+	d, _ := wsDaemon(t)
+	if !d.lockedOut("transcript") || !d.lockedOut("send") {
 		t.Fatal("tool output can hold secrets, so a remote device needs its passkey, as for send")
 	}
 	if transcriptFeature != "transcript" {

@@ -5,6 +5,9 @@ import type { MessageState } from "./protocol";
 /** `welcome.features` names this when the daemon takes a `compose` frame. */
 export const COMPOSE_FEATURE = "compose";
 
+/** `welcome.features` names this when the daemon drops a repeated `input_id`. */
+export const INPUT_ID_FEATURE = "input_id";
+
 /** What the daemon said of a send: its state at the receipt, or when it settled. */
 export interface ComposeReceipt {
   state: MessageState;

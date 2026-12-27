@@ -315,7 +315,7 @@ func (d *daemon) answer(cl *client, message frame) error {
 		}
 		return withExit(exitOffRoster, fmt.Errorf("ask %q was already settled", message.AskID))
 	}
-	return cl.c.write(frame{Type: "asked", ID: message.ID, AskID: message.AskID, State: "answered"})
+	return cl.c.write(frame{Type: "asked", ID: message.ID, AskID: message.AskID, State: "answered", Picks: answer.Picks, Text: answer.Text})
 }
 
 // settle ends the question showing, once. It shows the call's next one, or reports
@@ -344,7 +344,7 @@ func (d *daemon) settle(id string, answer choiceAnswer) bool {
 		}
 	}
 	d.mu.Unlock()
-	d.broadcast(frame{Type: "asked", AskID: id, State: answer.State})
+	d.broadcast(frame{Type: "asked", AskID: id, State: answer.State, Picks: answer.Picks, Text: answer.Text})
 	d.tellDirector(shown, answer)
 	if more {
 		d.saveAsks()

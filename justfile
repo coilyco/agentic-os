@@ -203,7 +203,7 @@ aterm-client-build *ARGS:
 web-mcp-test *ARGS:
     @cd web-mcp && uv run pytest "$@"
 
-# Move web-mcp to the newest Playwright release. --dry-run only reports. See docs/web-mcp.md.
+# Move web-mcp to the newest Playwright release and SearXNG tag. --dry-run only reports. See docs/web-mcp.md.
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
 
@@ -311,6 +311,10 @@ treehouse-mac-update:
 # Build and stage the Treehouse app when its source or release tag moved on TREEHOUSE_REPO's origin/main.
 treehouse-mac-refresh:
     @bash scripts/treehouse-mac.sh refresh
+
+# Print the installed treehouse bundle's signature, its running daemon, and a bounded ls and read of Desktop, Documents and Downloads, for the folder grant proof. Mac only. See docs/treehouse-desktop-grant.md.
+treehouse-desktop-proof:
+    @sh scripts/treehouse-desktop-proof.sh
 
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { onMount, tick, type Snippet } from "svelte";
   import { backCloses } from "../lib/back.svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
@@ -186,10 +187,10 @@
   <div class="body">
     <p class="asker">
       <span>{identity} {choice.waiting ? "is waiting on Enter" : "is asking"}{#if choice.header}<span class="chip">{choice.header}</span>{/if}{#if choice.step}<span class="chip">{choice.step}</span>{/if}{#if locked}<span class="chip">{lockedLabel}</span>{/if}</span>
-      {#if foldable}<button type="button" class="fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
+      {#if foldable}<button type="button" class="button fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
   {@render also?.()}
-  <h2 id="choice-question" class:peek={folded}>{choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")}</h2>
+  <h2 id="choice-question" class="th-heading th-heading--sm" class:peek={folded}><UtcText text={choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")} /></h2>
   {#if !folded}
   {#if hidden}<p class="notice" role="note">{notice}{stuck ? " The highlight is up there too." : ""}</p>{/if}
   {#if tabs}
@@ -214,19 +215,19 @@
           <form class="write" onsubmit={submitText}>
             <label for="choice-text" class="visually-hidden">Your own answer</label>
             <!-- svelte-ignore a11y_autofocus -->
-            <input id="choice-text" bind:value={memo.text} placeholder={placeholder} autocomplete="off" onfocus={() => (memo.focused = true)} onblur={leave} autofocus />
+            <input id="choice-text" class="th-input" bind:value={memo.text} placeholder={placeholder} autocomplete="off" onfocus={() => (memo.focused = true)} onblur={leave} autofocus />
             <button class="button primary" type="submit" disabled={!memo.text.trim()}>Answer</button>
           </form>
         {:else}
-          <button class="option" disabled={locked || (lost && option.freeText)} aria-pressed={choice.multi ? memo.picked.includes(index) : undefined} onclick={() => pick(index)} onkeydown={keys}>
+          <button class="option th-option" disabled={locked || (lost && option.freeText)} aria-pressed={choice.multi ? memo.picked.includes(index) : undefined} onclick={() => pick(index)} onkeydown={keys}>
             <span class="number" aria-hidden="true">{choice.multi && memo.picked.includes(index) ? "✓" : shown(index)}</span>
             <span class="text">
-              <span class="label">{option.freeText ? "Something else…" : option.label}{#if option.recommended}<span class="chip">Recommended</span>{/if}</span>
-              {#if option.description}<span class="description">{option.description}</span>{:else if lost && option.freeText}<span class="description">Move the highlight onto this row to type.</span>{/if}
+              <span class="label"><UtcText text={option.freeText ? "Something else…" : option.label} />{#if option.recommended}<span class="chip">Recommended</span>{/if}</span>
+              {#if option.description}<span class="description"><UtcText text={option.description} /></span>{:else if lost && option.freeText}<span class="description">Move the highlight onto this row to type.</span>{/if}
             </span>
           </button>
           {#if previewable(index)}
-            <button type="button" class="peek-option" aria-label={`Preview ${option.label}`} aria-pressed={boxText(index) !== undefined} disabled={option.held === undefined && (locked || lost)} onclick={() => peek(index)}>Preview</button>
+            <button type="button" class="button peek-option" aria-label={`Preview ${option.label}`} aria-pressed={boxText(index) !== undefined} disabled={option.held === undefined && (locked || lost)} onclick={() => peek(index)}>Preview</button>
             {#if boxText(index) !== undefined}
               <div class="preview">
                 <p class="caption" aria-hidden="true">Preview</p>
@@ -238,7 +239,7 @@
           {#if choice.multi && memo.writing === index}
             <label for="choice-text" class="visually-hidden">Your own answer</label>
             <!-- svelte-ignore a11y_autofocus -->
-            <input id="choice-text" class="multi-text" bind:value={memo.text} placeholder={placeholder} autocomplete="off" onfocus={() => (memo.focused = true)} onblur={leave} autofocus />
+            <input id="choice-text" class="th-input multi-text" bind:value={memo.text} placeholder={placeholder} autocomplete="off" onfocus={() => (memo.focused = true)} onblur={leave} autofocus />
           {/if}
         {/if}
       </li>
@@ -249,7 +250,7 @@
     <div class="note">
       {#if memo.noting}
         <label for="choice-note">Note with your answer</label>
-        <input id="choice-note" bind:value={memo.note} placeholder="Goes with the option you pick" autocomplete="off" disabled={locked} />
+        <input id="choice-note" class="th-input" bind:value={memo.note} placeholder="Goes with the option you pick" autocomplete="off" disabled={locked} />
         <p class="hint">Sent with the option you pick, except Chat about this.</p>
       {:else}
         <button type="button" class="button note-open" disabled={locked} onclick={openNote}>{memo.note ? "Edit note" : "Add a note"}</button>
@@ -287,7 +288,7 @@
   /* The question and options scroll inside the card, the buttons never do: the overlay bounds the height. */
   .card { margin: 0 12px; border-radius: 12px; border: 1px solid var(--brand); background: var(--raised); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .body {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px;
     /* Shadows that show only on the side with more to scroll to. */
     background:
       linear-gradient(var(--raised) 30%, transparent) top / 100% 24px local no-repeat,
@@ -296,7 +297,7 @@
       radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.55), transparent) bottom / 100% 10px scroll no-repeat;
   }
   .asker { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); }
-  .fold { flex: none; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); letter-spacing: 0; text-transform: none; }
+  .fold { flex: none; letter-spacing: 0; text-transform: none; }
   .fold:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .tabs { display: flex; flex-direction: column; gap: 6px; }
   .progress { margin: 0; font-size: 12px; color: var(--muted); }
@@ -307,17 +308,15 @@
   .done { color: var(--brand); }
   @media (pointer: coarse) { .tab { min-height: 44px; } }
   .card.folded .body { padding: 6px 12px 10px; gap: 2px; overflow: hidden; background: none; }
-  .peek { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  .peek { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; }
   .chip { margin-left: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--chip-line); color: var(--text-soft); text-transform: none; letter-spacing: 0; }
-  h2 { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+  h2 { white-space: pre-line; overflow-wrap: anywhere; }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .notice { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--chip-line); font-size: 13px; color: var(--text-soft); }
   ol[hidden], .keys[hidden] { display: none; }
-  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .option { width: 100%; min-height: 44px; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); }
-  .option[aria-pressed="true"] { border-color: var(--brand); background: var(--selected); }
-  /* A touch screen keeps :hover on the last thing tapped, so only a pointer that can hover paints it (COI-3334). */
-  @media (hover: hover) { .option:hover { border-color: var(--brand); background: var(--selected); } }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* The row is a th-option, so its box, check and checked fill come from controls.css. */
+  .option { width: 100%; font: inherit; text-align: left; }
   /* Plain :focus too, since focus set by script may not count as visible. */
   .option:focus { outline: 2px solid var(--brand); outline-offset: 2px; border-color: var(--brand); background: var(--selected); }
   .number { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 12px var(--font-mono); color: var(--brand); border: 1px solid var(--chip-line); }
@@ -326,9 +325,9 @@
   .label { font-weight: 600; }
   .label .chip { margin-left: 8px; font-size: 11px; white-space: nowrap; vertical-align: 1px; }
   .description { font-size: 13px; color: var(--muted); }
-  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
   .row .option { flex: 1 1 0; min-width: 0; width: auto; }
-  .peek-option { flex: none; min-width: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font: 600 12px var(--font-body); }
+  .peek-option { flex: none; min-width: 44px; padding: 0 12px; }
   .peek-option[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
   .peek-option:focus-visible, .box:focus-visible, .note input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   /* The box's text is wrapped as the harness drew it, so it scrolls sideways at a phone's width and never rewraps. */
@@ -338,15 +337,15 @@
   .box pre { margin: 0; font: inherit; white-space: pre; }
   .note { display: flex; flex-direction: column; gap: 6px; }
   .note label { font-size: 13px; color: var(--text-soft); }
-  .note input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px var(--font-body); width: 100%; box-sizing: border-box; }
+  .note input { width: 100%; }
   .note-open { align-self: flex-start; }
   @media (pointer: coarse) { .peek-option { min-height: 44px; } }
   .write { display: flex; gap: 8px; }
-  .write input, .multi-text { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--brand); background: var(--terminal); color: var(--text); font: 15px var(--font-body); }
-  .multi-text { margin-top: 6px; width: 100%; box-sizing: border-box; }
-  .actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+  .write input, .multi-text { flex: 1; border-color: var(--brand); }
+  .multi-text { margin-top: 6px; width: 100%; }
+  .actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
   .actions:empty { display: none; }
-  .body:has(+ .actions:not(:empty)) { padding-bottom: 10px; }
+  .body:has(+ .actions:not(:empty)) { padding-bottom: 12px; }
   .keys { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
   button:disabled { opacity: 0.5; cursor: default; }
   /* Short screens, a keyboard up: two lines for the question, one per description. The full text stays for a screen reader. */
@@ -355,15 +354,9 @@
     h2:not(.peek) { -webkit-line-clamp: 2; line-clamp: 2; }
     .description { -webkit-line-clamp: 1; line-clamp: 1; }
   }
-  /* A phone's terminal is a few hundred pixels, so every row gives back what it can and stays a 44px target. */
+  /* A phone keeps the same boxes as the desktop, and only drops the keyboard hint. */
   @media (max-width: 480px) {
-    .card { margin: 0 8px; }
-    .body { padding: 10px 12px; gap: 8px; }
     .keys { display: none; }
-    ol { gap: 4px; }
-    .option { padding: 6px 10px; gap: 10px; }
-    .actions { padding: 0 12px 10px; }
-    .body:has(+ .actions:not(:empty)) { padding-bottom: 8px; }
   }
   /* A phone's sheet (COI-4955): the whole screen, nothing cut short, Answer and Cancel pinned. */
   :global([data-sheet="true"]) .card { flex: 1 1 auto; margin: 0; border: 0; border-radius: 0; }

@@ -57,6 +57,8 @@ type daemon struct {
 	keeper *seatKeeper
 	// seatEnv is set once at start. See daemon_seatenv.go.
 	seatEnv []string
+	// guardShims leads every seat's PATH, never a terminal's (COI-5450).
+	guardShims string
 	// sessionWarn is the session root size past which a seat is warned, 0 for never.
 	sessionWarn int64
 	seatMu      sync.Mutex
@@ -67,6 +69,23 @@ type daemon struct {
 	timers     timerStore
 	dismissals dismissalStore
 	notes      noteStore
+	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
+	replica *replicas
+	// widgetSet copies this host's widgets to its peers and theirs to it.
+	widgetSet replicaSet
+	// feedbackSet copies feedback reports to peers, so a seat there can file them.
+	feedbackSet replicaSet
+	// timerSet copies this host's pending timers to its peers, and claimSet says which
+	// a peer took over (daemon_timers_mesh.go).
+	timerSet, claimSet replicaSet
+	timerSync          chan struct{}
+	// settleUntil is a unix nano before which a long-late timer is held back. meshOn is
+	// set once configureMesh has written the mesh's trust and name, which timers read.
+	settleUntil atomic.Int64
+	meshOn      atomic.Bool
+	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
+	drafts     draftStore
+	draftAfter time.Duration
 	github     *githubBroker
 	sessions   map[string]*ptySession
 	// searching runs transcript searches and keeps their parsed items (COI-3797).
@@ -92,6 +111,10 @@ type daemon struct {
 	composeMu     sync.Mutex
 	composed      map[string]*composedSend
 	composedOrder []string
+	// inputSeen remembers each raw input frame by its client id. See daemon_inputid.go.
+	inputMu    sync.Mutex
+	inputSeen  map[string]seenInput
+	inputOrder []string
 	// seen is what each seat last listed, name to ref, and retired when each ended name
 	// left the pool. See daemon_names.go.
 	seen    map[string]map[string]string
@@ -129,6 +152,9 @@ type daemon struct {
 	// published is the seat that published each page, by page id, guarded by publishedMu.
 	publishedMu sync.Mutex
 	published   map[string]publishedPage
+	// views counts each page opened by a person here, by page id, guarded by viewsMu.
+	viewsMu    sync.Mutex
+	viewCounts map[string]pageViews
 	// feedbackDir keeps each feedback report. It sits in the state directory and not
 	// beside the socket, since /tmp is cleared daily. Empty means none is taken.
 	feedbackDir string
@@ -174,6 +200,9 @@ type daemon struct {
 	// so two launches at once never settle on one name.
 	claims      map[string]time.Time
 	subscribers map[*conn]*client
+	// idleClients are the unlocked remote devices the idle sweep watches, guarded by mu.
+	idleClients map[*client]struct{}
+	idleLimit   time.Duration
 	// pushMu orders roster pushes, so a delta never overtakes the one before it.
 	pushMu     sync.Mutex
 	conns      int
@@ -227,6 +256,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		claims:      map[string]time.Time{},
 		askWait:     defaultAskWait,
 		subscribers: map[*conn]*client{},
+		idleClients: map[*client]struct{}{},
 		lastActive:  time.Now(),
 		clientFS:    embeddedClient(),
 		processes:   func() ([]processEntry, error) { return processLister() },
@@ -237,9 +267,26 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
 		discovery:   newHostDiscovery(),
 		mesh:        newMeshNet(),
+		timerSync:   make(chan struct{}, 1),
+		replica:     newReplicas(),
 		logf:        logf,
 	}
+	d.timers.changed = d.nudgeTimerSync
 	d.users = newLocalUsers(d.userHost())
+	d.notes.init()
+	d.notes.set.remote = func([]replicaEntry) { d.notesReplicated() }
+	d.registerReplica(&d.notes.set)
+	d.widgetSet.name, d.widgetSet.tombstones = "widgets", maxWidgetTombstones
+	d.widgetSet.remote = d.widgetsReplicated
+	d.registerReplica(&d.widgetSet)
+	d.feedbackSet.name = "feedback"
+	d.feedbackSet.remote = d.feedbackReplicated
+	d.registerReplica(&d.feedbackSet)
+	d.timerSet.name, d.timerSet.tombstones = "timers", maxTimerTombstones
+	d.registerReplica(&d.timerSet)
+	d.claimSet.name, d.claimSet.tombstones = "timer-claims", maxTimerTombstones
+	d.claimSet.remote = func([]replicaEntry) { d.nudgeTimerSync() }
+	d.registerReplica(&d.claimSet)
 	return d
 }
 
@@ -276,6 +323,8 @@ type daemonOptions struct {
 	Socket      string
 	Websocket   string
 	TailnetPort string
+	// TailnetCertDir holds a root-fetched cert pair, empty to run `tailscale cert`.
+	TailnetCertDir string
 	// PeerPorts maps a peer name to the port its daemon listens on, for host discovery.
 	PeerPorts map[string]string
 	AllowTags []string
@@ -303,6 +352,10 @@ type daemonOptions struct {
 	// connection, and ResumeUntilClose lifts the limit. Neither keeps it on one connection.
 	ResumeWindow     time.Duration
 	ResumeUntilClose bool
+	// IdleLock is how long a remote device stays unlocked with no action, 0 for no limit.
+	IdleLock time.Duration
+	// DraftStashAfter stashes a draft left untouched this long, 0 for never (COI-5489).
+	DraftStashAfter time.Duration
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
@@ -311,6 +364,8 @@ type daemonOptions struct {
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
+	// GuardShims leads every seat's PATH with its directory, empty for none.
+	GuardShims string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
 	// never (COI-4808).
 	SessionWarnGB int
@@ -399,6 +454,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.timers.load(filepath.Join(filepath.Dir(d.ledgerDir), timersFile)); err != nil {
 			logf("seat timers: %v", err)
 		}
+		d.loadTimerReplicas()
 	}
 	logf("serving %s as pid %d, build %s", socket, os.Getpid(), version)
 	stop := make(chan os.Signal, 1)
@@ -416,6 +472,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	defer close(contextDone)
 	go d.watchContext(contextDone, contextEvery)
 	go d.watchDeltas(contextDone)
+	if d.idleLimit > 0 {
+		go d.watchIdleLimit(contextDone)
+	}
 	if d.users.PushEnabled() {
 		go d.users.WatchWaiting(contextDone, pushWatchEvery)
 	}
@@ -449,17 +508,24 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.widgets.load(filepath.Join(filepath.Dir(d.ledgerDir), widgetsFile)); err != nil {
 			logf("widgets start empty: %v", err)
 		}
+		d.loadWidgetsReplica()
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
 		}
 		d.loadNotes(logf)
+		if err := d.drafts.load(filepath.Join(filepath.Dir(d.ledgerDir), draftsFile)); err != nil {
+			logf("stashed drafts: %v", err)
+		}
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
+		d.loadFeedbackReplica()
 		d.handWaitingFeedback()
+		go d.watchFeedback(contextDone)
 	}
 	d.restoreArtifacts()
 	d.restorePublished()
+	d.restoreViews()
 	if os.Getenv(keepAwakeEnv) != "off" {
 		// After the host kind loads and holders are adopted. Under mu, since an adopted
 		// seat ending nudges from its own goroutine.
@@ -501,7 +567,10 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
+	d.idleLimit = options.IdleLock
+	d.draftAfter = options.DraftStashAfter
 	d.seatEnv = options.SeatEnv
+	d.guardShims = options.GuardShims
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
 	if options.ImageBudget > 0 {
 		d.imageBudget = options.ImageBudget
@@ -540,12 +609,13 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		listen := options.tailnetListen
 		if listen == nil {
 			listen = func() (*tailnetServing, error) {
-				return d.listenTailnet(options.TailnetPort, filepath.Join(dir, "tailnet"))
+				return d.listenTailnet(options.TailnetPort, filepath.Join(dir, "tailnet"), options.TailnetCertDir)
 			}
 		}
 		go d.serveTailnetWhenUp(done, listen)
 		if !d.mesh.off {
 			go d.keepMesh(done)
+			go d.keepTimerSync(done)
 		}
 	}
 	go d.watchIdle(listener, idle)
@@ -665,6 +735,7 @@ func (d *daemon) endAll() {
 			case <-s.forgotten:
 			case <-time.After(forgetGrace):
 			}
+			s.loopsStopped(forgetGrace)
 		})
 	}
 	group.Wait()
@@ -692,6 +763,12 @@ type client struct {
 	asks     []*askCall
 	// asserted is a passkey assertion on this connection, which a remote device needs.
 	asserted bool
+	// held are the reads a locked device asked for, run once it unlocks. See hold.
+	held []frame
+	// lastUser is when a person last acted through this connection, and idleWatched is
+	// whether the idle sweep has it. See daemon_idle.go.
+	lastUser    atomic.Int64
+	idleWatched bool
 	// unlockNonce is the one a brokered channel's unlock token must carry, and
 	// unlockFails counts the tokens refused on it.
 	unlockNonce    string
@@ -747,11 +824,11 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
-		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature)
+		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
-	if d.pages != nil {
+	if d.pages != nil || !d.mesh.off {
 		welcome.Features = append(welcome.Features, publishedReplyFeature)
 	}
 	if d.browserServed() {
@@ -761,7 +838,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		welcome.Features = append(welcome.Features, pushFeature)
 	}
 	if !d.mesh.off {
-		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature)
+		welcome.Features = append(welcome.Features, meshFeature, remoteEndFeature, meshRedirectFeature)
 	}
 	if d.imageRoot != "" {
 		welcome.Features = append(welcome.Features, imageUploadFeature, imageThumbFeature, fileUploadFeature)
@@ -820,12 +897,18 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		d.conns--
 		d.lastActive = time.Now()
 		delete(d.subscribers, c)
+		delete(d.idleClients, cl)
 		delete(d.openers, c)
 		delete(d.mediaWatchers, c)
 		d.mu.Unlock()
 		d.unwatchViews(c)
 		d.pushSessions()
 	}()
+	run := func(message frame) {
+		if err := d.handle(cl, message); err != nil {
+			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
+		}
+	}
 	for {
 		message, err := c.read()
 		if err != nil {
@@ -835,8 +918,18 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		if cl.link.replaced.Load() {
 			return
 		}
-		if err := d.handle(cl, message); err != nil {
-			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
+		if userFrame(message.Type) {
+			cl.lastUser.Store(time.Now().UnixNano())
+		}
+		run(message)
+		d.watchUnlock(cl)
+		// Only this loop unlocks cl, so the frame just handled is the one that did.
+		if len(cl.held) > 0 && d.users.Unlocked(cl) {
+			held := cl.held
+			cl.held = nil
+			for _, message := range held {
+				run(message)
+			}
 		}
 	}
 }
@@ -846,7 +939,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 	if message.Type == "input" {
 		d.noteCancelKey(cl, message.Session, message.Data)
 	}
-	if cl.remote && !d.users.Unlocked(cl) && remoteLocked[message.Type] {
+	if cl.remote && !d.users.Unlocked(cl) && d.lockedOut(message.Type) {
+		cl.hold(message)
 		return d.typingRefusal(cl, "")
 	}
 	if d.users.Handles(message.Type) {
@@ -855,6 +949,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 	switch message.Type {
 	case "conn_log":
 		return d.connLogFrame(cl, message)
+	case "lock":
+		return d.lockFrame(cl, message)
 	case "spawn":
 		var s *ptySession
 		var err error
@@ -887,7 +983,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if err := cl.c.write(frame{Type: "spawned", ID: message.ID, Session: s.name, PID: s.pid, Kind: s.kind, Label: s.label}); err != nil {
 			return err
 		}
-		s.attach(cl.c, true, 0)
+		d.attachLogged(cl, s, true, 0)
 		d.pushSessions()
 		return nil
 	case "attach":
@@ -910,7 +1006,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
-		s.attach(cl.c, message.Replay, message.Offset)
+		d.attachLogged(cl, s, message.Replay, message.Offset)
 		d.pushSessions()
 		return nil
 	case "detach":
@@ -929,6 +1025,18 @@ func (d *daemon) handle(cl *client, message frame) error {
 			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
 				return err
 			}
+		}
+		if message.InputID != "" {
+			repeat, err := d.claimInput(s.name, message.InputID, message.Data)
+			if repeat || err != nil {
+				return err
+			}
+			s.touch(cl.c)
+			if err := s.typeInput(message.Data); err != nil {
+				d.releaseInput(message.InputID)
+				return err
+			}
+			return nil
 		}
 		s.touch(cl.c)
 		return s.typeInput(message.Data)
@@ -960,10 +1068,16 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pagePublish(cl, message)
 	case "page_list", "page_remove":
 		return d.pageCall(cl, message)
+	case "page_view":
+		return d.pageViewed(cl, message)
+	case "page_views_get":
+		return d.pageViewsGet(cl, message)
 	case "page_host":
 		return d.pageHost(cl, message)
 	case "page_ask":
 		return d.pageAsk(cl, message)
+	case "page_typed":
+		return d.pageTyped(cl, message)
 	case "page_store_read", "page_store_write":
 		return d.pageStoreSeat(cl, message)
 	case "page_store_get":
@@ -972,6 +1086,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pageStorePut(cl, message)
 	case "page_reply":
 		return d.pageReply(cl, message)
+	case "page_find":
+		return d.pageFind(cl, message)
 	case "resize":
 		if s := cl.attached[message.Session]; s != nil && d.mayResize(cl) {
 			s.report(cl.c, message.Rows, message.Cols, nil)
@@ -981,12 +1097,17 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.send(cl.c, message)
 	case "compose":
 		return d.compose(cl, message)
+	case "draft_stash":
+		return d.draftStashFrame(cl, message)
+	case "drafts", "draft_restore", "draft_discard", "draft_seen":
+		return d.draftsFrame(cl, message)
 	case "close":
 		return d.closeSession(cl, message)
 	case "stage":
 		return d.stage(cl, message)
 	case "status":
-		if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
+		name, host, addressed := strings.Cut(message.Target, "@")
+		if addressed {
 			if name == "" || host == "" {
 				return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
 			}
@@ -996,7 +1117,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 			}
 			message.Target = name
 		}
-		s, err := d.oneTarget(message.Target)
+		s, err := d.oneNamed(message.Target, addressed)
 		if err != nil {
 			if linked := d.mesh.hostNames(); exitCodeFor(err) == exitOffRoster && linked != "none" {
 				return withExit(exitOffRoster, fmt.Errorf("%w. `name@host` reads a seat on a linked host (%s)", err, linked))
@@ -1031,6 +1152,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.clearSession(cl, message)
 	case "drop":
 		return d.dropSession(cl, message)
+	case "queue":
+		return d.queueSession(cl, message)
+	case "redirect":
+		return d.redirectSession(cl, message)
 	case "widget_save", "widget_data", "widget_list", "widget_remove":
 		return d.widgetFrame(cl, message)
 	case "timer_add":
@@ -1476,6 +1601,9 @@ func (d *daemon) send(c *conn, message frame) error {
 	if len(message.Body) > maxSendBody {
 		return errSendTooLong()
 	}
+	if message.Interrupt && (message.New || message.Launch || strings.Contains(message.Target, "@")) {
+		return withExit(exitUsage, errors.New("--interrupt stops a live seat on this host, so it takes no --new, --launch or name@host"))
+	}
 	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
 		if name == "" || host == "" {
 			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
@@ -1488,6 +1616,8 @@ func (d *daemon) send(c *conn, message frame) error {
 		if placed, err := d.sendPlaced(c, message, sender); placed || err != nil {
 			return err
 		}
+	} else if err := d.refuseSharedName(message); err != nil {
+		return err
 	}
 	return d.sendLocal(c, message, sender)
 }
@@ -1529,6 +1659,9 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 	if slices.Contains(targets, sender) {
 		return withExit(exitUsage, fmt.Errorf("%s is this session", message.Target))
 	}
+	if message.Interrupt && len(targets) == 0 {
+		return withExit(exitOffRoster, fmt.Errorf("no live session answers to %q. Live: %s", message.Target, d.liveNames()))
+	}
 	switch {
 	case len(targets) > 1:
 		names := make([]string, 0, len(targets))
@@ -1537,6 +1670,11 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 		}
 		return withExit(exitUsage, fmt.Errorf("%q matches %s, name one", message.Target, strings.Join(names, ", ")))
 	case len(targets) == 1:
+		if message.Interrupt {
+			if err := d.interruptSeat(sender, targets[0]); err != nil {
+				return err
+			}
+		}
 		d.noteSeenOne(sender, targets[0])
 		targets[0].enqueue(pending)
 	case message.Launch && safeRoleSlug(message.Target):
@@ -1598,6 +1736,7 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if message.Self {
 		return d.closeSelf(cl, message)
 	}
+	_, onHost := splitHost(message.Target)
 	if relayed, err := d.relayEnd(cl, &message, meshClose); relayed || err != nil {
 		return err
 	}
@@ -1605,7 +1744,7 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 		return d.closeTerminal(cl, message, shell)
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, onHost != "" || ref != "")
 	if err != nil {
 		return err
 	}
@@ -1623,11 +1762,12 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if caller != nil {
 		by = caller.name
 	}
+	left := d.timersLeft(s)
 	code, err := d.endSession(s, message.Force, by)
 	if err != nil {
 		return err
 	}
-	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code})
+	return cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Code: code, Text: left})
 }
 
 // endSession closes s for by under every close hold, and reports its exit code.
@@ -1657,10 +1797,6 @@ func (d *daemon) endSession(s *ptySession, force bool, by string) (int, error) {
 	return s.exitCode, nil
 }
 
-// clearCommands is the line each harness reads as "start over", typed unstamped.
-// A seat not listed cannot be cleared, since the line would arrive as text.
-var clearCommands = map[string]string{"claude": "/clear"}
-
 // clearRoles may clear another seat. Kai's own client always may, and clearing
 // discards a seat's context, so no other role does.
 var clearRoles = map[string]bool{"prod-director": true}
@@ -1674,7 +1810,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 		}
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, ref != "")
 	if err != nil {
 		return err
 	}
@@ -1690,7 +1826,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 	if err := d.staleTarget(caller, ref, s); err != nil {
 		return err
 	}
-	command, known := clearCommands[s.seat]
+	command, known := clearCommandOf(s.seat)
 	if !known {
 		return withExit(exitUsage, fmt.Errorf("%s runs the %s harness, which has no clear command treehouse knows", s.name, s.seat))
 	}
@@ -1990,6 +2126,8 @@ type pendingSend struct {
 	sender      *ptySession
 	armed       bool
 	receiptSent bool
+	// lost runs when a queued message fails. See whenLost.
+	lost func()
 	// notifyIdle asks for one line in the sender when the target goes idle.
 	notifyIdle bool
 	// remote is a sender on another host, told over the mesh in sender's place.
@@ -2011,11 +2149,18 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
+	var lost func()
+	if state == "failed" {
+		lost, p.lost = p.lost, nil
+	}
 	snapshot := p.msg
 	snapshot.SentAt = snapshot.sentAt()
 	p.mu.Unlock()
 	if finalState(state) {
 		p.once.Do(func() { close(p.done) })
+	}
+	if lost != nil {
+		go lost()
 	}
 	if changed && p.d != nil && !p.human {
 		p.d.broadcastMessage(snapshot, p.shown, p.cut)
@@ -2028,6 +2173,15 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	if changed && state == "delivered" && p.notifyIdle {
 		p.watchIdle()
+	}
+}
+
+// whenLost runs then if the message fails later. One failed now is the caller's to see.
+func (p *pendingSend) whenLost(then func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !finalState(p.msg.State) {
+		p.lost = then
 	}
 }
 

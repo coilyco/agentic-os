@@ -15,6 +15,11 @@ transcript (COI-4854, COI-4855). Two pieces guard the shell tool:
   `echo` or `printf` of an upper-case secret variable to the output, and reading
   `/proc/<pid>/environ`. It reads through `sh -c`, `eval`, `ssh`, `$(...)`,
   `kubectl exec ... --` and heredocs fed to a shell.
+* **Judged where it runs** - a shell array used only as `"${name[@]}"`, so
+  `base=(env -i A=1); "${base[@]}" make` runs.
+* **Not a read** - the environ path in `treehouse send` text or a `git` or `gh`
+  message flag, only when the whole command expands nothing: no `$` or backtick
+  outside single quotes, no heredoc, no comment.
 * **Redacted after running** - the value of any variable the seat holds whose name
   has `TOKEN`, `SECRET`, `PASSWORD`, `KEY`, `AUTHORIZATION` or `CREDENTIAL`, plus
   GitHub, Linear, AWS, Anthropic and JWT token shapes.
@@ -54,6 +59,8 @@ Accepted by prod-director on 2026-12-14 (COI-4860). The backstop is doctrine:
   calls above: a file read, another secret store, `boto3`, or a fetch inside a script.
 * **Tools other than the shell**, such as a file read of a token file.
 * **Changed values** - encoded, split or reversed output matches nothing.
+* **A command built at run time** - an array walked as a `for` list, or named
+  through `${!ref}`.
 * **Telemetry** of a successful call, which Claude's docs say captures output
   before the hook runs.
 

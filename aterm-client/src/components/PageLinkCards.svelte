@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import { app } from "../lib/app.svelte";
   import { openPageFromNotification } from "../lib/push.svelte";
   import { pageAddresses } from "../lib/link-preview";
@@ -20,7 +21,7 @@
       <li>
         <a class="card" data-page={address.page} data-state={card.state} href={address.href} onclick={(event) => { event.preventDefault(); openPageFromNotification(address.page, address.host); }}>
           <span class="where">{[card.from, card.where].filter(Boolean).join(" // ") || "Treehouse page"}</span>
-          <span class="title">{card.title}</span>
+          <span class="title"><UtcText text={card.title} /></span>
           <span class="state">{card.stateText}</span>
         </a>
       </li>
@@ -30,7 +31,7 @@
 
 <style>
   .pages { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-  .card { display: grid; gap: 2px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--brand); border-radius: 8px; background: var(--surface); color: var(--text); font: 13px/1.35 var(--font-body); text-decoration: none; overflow-wrap: anywhere; }
+  .card { display: grid; gap: 12px; min-height: 44px; padding: 16px; border: 1px solid var(--brand); border-radius: 12px; background: var(--surface); color: var(--text); font: 13px/1.35 var(--font-body); text-decoration: none; overflow-wrap: anywhere; }
   .card:hover { background: var(--hover); }
   .card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .where { font-size: 12px; color: var(--muted); }

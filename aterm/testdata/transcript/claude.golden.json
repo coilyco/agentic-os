@@ -41,6 +41,9 @@
           "files": 1,
           "added": 2,
           "removed": 1
+        },
+        "args": {
+          "file_path": "/work/demo/Terminal.svelte"
         }
       }
     },
@@ -100,7 +103,10 @@
         "class": "read",
         "summary": "Read Terminal.svelte",
         "ok": true,
-        "output": "line one\nline two"
+        "output": "line one\nline two",
+        "args": {
+          "file_path": "/work/demo/Terminal.svelte"
+        }
       }
     },
     {

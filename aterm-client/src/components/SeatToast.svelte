@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount } from "svelte";
@@ -139,8 +140,8 @@
       onfocusin={() => hold(true)}
       onfocusout={() => hold(false)}
     >
-      <button type="button" class="open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
-      <span class="text">{toast.text}</span>
+      <button type="button" class="button open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
+      <span class="text"><UtcText text={toast.text} /></span>
       <button type="button" class="dismiss" aria-label="Dismiss" use:tip={"Dismiss"} onclick={hide}><Icon name="close" /></button>
     </div>
   {/if}
@@ -154,7 +155,7 @@
   /* A question's sheet has the whole screen and names the other askers itself (COI-4955). Clipped, so it is still announced. */
   :global(body:has([data-sheet="true"])) .region { clip-path: inset(50%); }
   .toast.dragging { transition: none; }
-  .open { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); flex: none; }
+  .open { flex: none; }
   .text { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
   .dismiss { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 8px; background: none; color: var(--muted); }
   .open:focus-visible, .dismiss:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

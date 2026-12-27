@@ -81,6 +81,10 @@ type frame struct {
 	// and on each terminals entry. The daemon attaches no meaning to it.
 	Label string `json:"label,omitempty"`
 
+	// Stashed drafts (draft_stash.go): DraftID names one, Drafts answers a `drafts`.
+	DraftID string          `json:"draft_id,omitempty"`
+	Drafts  *[]stashedDraft `json:"drafts,omitempty"`
+
 	// attach. Scales says this client renders a PTY larger than its box by panning.
 	Replay bool `json:"replay,omitempty"`
 	Scales bool `json:"scales,omitempty"`
@@ -129,18 +133,39 @@ type frame struct {
 	ArtifactID string        `json:"artifact_id,omitempty"`
 	// Treehouse pages (treehouse_pages.go): PageID names a page, Page is one published,
 	// Pages answers a page_list.
-	PageID  string     `json:"page_id,omitempty"`
-	Page    *pageItem  `json:"page,omitempty"`
-	Pages   []pageItem `json:"pages,omitempty"`
-	Waiting *bool      `json:"waiting,omitempty"`
-	// Form is a page_ask's questions and sections, rendered by question_page.go.
-	Form json.RawMessage `json:"form,omitempty"`
+	PageID string `json:"page_id,omitempty"`
+	// Held answers a page_find: this daemon keeps the page.
+	Held bool `json:"held,omitempty"`
+	// Gone answers a page_find: this daemon hosted the page and it was removed.
+	Gone bool `json:"gone,omitempty"`
+	// PublishedAt answers a mesh_page_owner beside held.
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	Page        *pageItem  `json:"page,omitempty"`
+	Pages       []pageItem `json:"pages,omitempty"`
+	// Views answers a page_view with the new count, LastViewed its time, and Counted whether
+	// this open was one. PageViews answers a page_views_get. See daemon_page_views.go.
+	Views      *int                    `json:"views,omitempty"`
+	LastViewed string                  `json:"last_viewed,omitempty"`
+	Counted    *bool                   `json:"counted,omitempty"`
+	PageViews  map[string]pageViewInfo `json:"page_views,omitempty"`
+	Waiting    *bool                   `json:"waiting,omitempty"`
+	// Form is a page_ask's questions (question_page.go) or a page_typed's spec
+	// (typed_page.go). PageKind names the latter, and a typed page's store read.
+	Form     json.RawMessage `json:"form,omitempty"`
+	PageKind string          `json:"page_kind,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
 	Pinned *bool   `json:"pinned,omitempty"`
 	Pins   *pinSet `json:"pins,omitempty"`
 	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
 	Dismissed  *bool            `json:"dismissed,omitempty"`
 	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
+	// Replica sets (replica_mesh.go): the set a mesh frame names, the stamps its sender
+	// holds, the entries it carries, the keys it wants back, and whether more follow.
+	ReplicaSet     string            `json:"replica_set,omitempty"`
+	ReplicaHave    map[string]string `json:"replica_have,omitempty"`
+	ReplicaEntries []replicaEntry    `json:"replica_entries,omitempty"`
+	ReplicaWant    []string          `json:"replica_want,omitempty"`
+	ReplicaMore    bool              `json:"replica_more,omitempty"`
 	// EndedAt is when a page's seat ended, on an artifact_update that says it has.
 	EndedAt   string `json:"ended_at,omitempty"`
 	SeatEnded *bool  `json:"seat_ended,omitempty"`
@@ -163,7 +188,9 @@ type frame struct {
 	New bool `json:"new,omitempty"`
 	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
 	// uploaded images, Duplicate says the send was already held. See references/compose.md.
-	SendID    string   `json:"send_id,omitempty"`
+	SendID string `json:"send_id,omitempty"`
+	// InputID is the client's id for one raw input frame, repeated by a resend. COI-5474
+	InputID   string   `json:"input_id,omitempty"`
 	Paths     []string `json:"paths,omitempty"`
 	Duplicate bool     `json:"duplicate,omitempty"`
 	// Wait is seconds a send holds its reply for the final state, 3 when absent.
@@ -172,9 +199,17 @@ type frame struct {
 	NotifyIdle bool `json:"notify_idle,omitempty"`
 	// Operator is a mesh close or drop asked by the operator's client, not by a seat.
 	Operator bool `json:"operator,omitempty"`
+	// Moved is a queued message a mesh_redirect carries to a seat on a linked host.
+	Moved *movedMessage `json:"moved,omitempty"`
+	// To is the seat a redirect moves Target's undelivered messages to, and Queued
+	// what a queue read answers (COI-5354).
+	To     string        `json:"to,omitempty"`
+	Queued []heldMessage `json:"queued,omitempty"`
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// Interrupt stops the target's turn with Esc before the message is queued.
+	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
 	// her recent typing and undelivered messages still hold a close (COI-3856).
 	Force bool `json:"force,omitempty"`
@@ -408,11 +443,13 @@ type sessionView struct {
 	Ready   bool `json:"ready"`
 	Drafted bool `json:"kai_drafting"`
 	Pending int  `json:"pending"`
+	// PendingFrom names who sent the queued messages, once each, oldest first.
+	PendingFrom []string `json:"pending_from,omitempty"`
 	// State is what the screen shows: starting, busy, idle, or prompt. Both fields
 	// are absent from a daemon that predates them. See docs/aterm-daemon.md.
 	State string `json:"state,omitempty"`
 	// TUI is the screen detector's finer reading: idle, busy, starting, choice, permission,
-	// mcp_menu, resume_picker, login, or unknown. Absent from a daemon that predates it.
+	// mcp_menu, resume_picker, login, update_prompt, or unknown. Absent from an old daemon.
 	TUI          string `json:"tui,omitempty"`
 	QuietSeconds int    `json:"quiet_seconds"`
 	// StateSeconds is how long State has lasted since the daemon first saw it, so a restart
@@ -763,8 +800,8 @@ var daemonStartArgs []string
 // startDaemon runs this binary's daemon verb detached, logging beside the
 // socket. A second start loses the lock race and exits on its own.
 func startDaemon(socket string) error {
-	if startViaLaunchd(socket) {
-		return nil
+	if handled, err := startViaLaunchd(socket); handled {
+		return err
 	}
 	dir := filepath.Dir(socket)
 	if err := ensureSocketDir(dir); err != nil {

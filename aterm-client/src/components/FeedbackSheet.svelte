@@ -111,18 +111,19 @@
 >
   <form method="dialog" class="body" onsubmit={(event) => { event.preventDefault(); void send(); }}>
     {#if phase === "sent"}
-      <h2 id="feedback-title">Sent</h2>
+      <h2 id="feedback-title" class="th-heading th-heading--sm">Sent</h2>
       <p class="plain" role="status">A frontend seat on the host will pick it up and file it. The record is <code class="mono">{record}</code>.</p>
       <div class="actions">
         <button class="button" type="button" onclick={again}>Send another</button>
         <button class="button primary" type="button" onclick={() => (sheet.open = false)}>Done</button>
       </div>
     {:else}
-      <h2 id="feedback-title">Send feedback</h2>
+      <h2 id="feedback-title" class="th-heading th-heading--sm">Send feedback</h2>
       {#if context}<p class="sent-with mono"><span class="visually-hidden">Sent along with it: </span>{contextLine(context)}</p>{/if}
       <label for="feedback-note">What should change on this screen?</label>
       <textarea
         id="feedback-note"
+        class="th-textarea"
         bind:this={field}
         bind:value={text}
         maxlength={FEEDBACK_TEXT_MAX}
@@ -165,12 +166,11 @@
   .sheet { margin: 0; padding: var(--top-clear) 0 var(--bottom-clear); border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
   .sheet::backdrop { background: var(--ground); }
   .body { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-width: 560px; margin: 0 auto; }
-  h2 { margin: 0; font: 600 20px/1.2 var(--font-display); }
   label { font-size: 15px; color: var(--text); }
   .sent-with { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
   .plain { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-soft); }
   .help { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
-  textarea { width: 100%; min-height: 96px; max-height: 40dvh; resize: vertical; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px/1.4 var(--font-body); }
+  textarea { max-height: 40dvh; }
   .chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 6px 0 0; list-style: none; }
   .chip { position: relative; }
   .chip img { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--terminal); }

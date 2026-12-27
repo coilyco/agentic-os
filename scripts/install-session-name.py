@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Wire the composed status line and session name into Claude Code.
+"""Wire the session name into Claude Code, and drop the retired status line.
 
-Installs statusLine and a SessionStart hook. Merge rules are conservative:
-statusLine is set only if absent or already managed here, so one the operator set
-is left alone, and a host still wired to the retired agent-name.sh is REPOINTED
-rather than skipped, since leaving it keeps a deleted script registered on every
-converged host.
+Installs a SessionStart hook. Merge rules are conservative: a host still wired to
+the retired agent-name.sh is REPOINTED rather than skipped, since leaving it keeps
+a deleted script registered on every converged host. A statusLine this installer
+once wrote is removed, and one the operator set is left alone (COI-3746).
 """
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ from pathlib import Path
 HOME = Path.home()
 SCRIPT_DIR = Path(__file__).resolve().parent
 NAME_SCRIPT = SCRIPT_DIR.parent / "docker" / "dev-base" / "session-name.sh"
-STATUSLINE_SCRIPT = SCRIPT_DIR.parent / "docker" / "dev-base" / "statusline.sh"
 SETTINGS_PATH = HOME / ".claude" / "settings.json"
 
 def _cmd(script: Path, mode: str = "") -> str:
@@ -34,7 +32,6 @@ def _cmd(script: Path, mode: str = "") -> str:
     return f"{script}{suffix}"
 
 
-STATUSLINE_CMD = _cmd(STATUSLINE_SCRIPT)
 SESSIONSTART_CMD = _cmd(NAME_SCRIPT)
 SESSIONSTART_MATCHER = "startup|resume|clear"
 
@@ -50,19 +47,16 @@ def load_settings(path: Path) -> dict:
     return json.loads(path.read_text())
 
 
-def merge_statusline(settings: dict) -> bool:
-    """Set the statusLine block. Returns True if it changed anything."""
+def remove_statusline(settings: dict) -> bool:
+    """Drop a statusLine this installer wrote. Returns True if it changed anything."""
     current = settings.get("statusLine")
-    if isinstance(current, dict):
-        cmd = current.get("command", "")
-        managed = cmd in {"", STATUSLINE_CMD} or any(m in cmd for m in MANAGED_MARKERS)
-        if not managed:
-            print(f"kept existing statusLine ({cmd!r}); not overwriting")
-            return False
-    desired = {"type": "command", "command": STATUSLINE_CMD, "padding": 2}
-    if current == desired:
+    if not isinstance(current, dict):
         return False
-    settings["statusLine"] = desired
+    cmd = current.get("command", "")
+    if cmd and not cmd.endswith("statusline.sh") and not any(m in cmd for m in MANAGED_MARKERS):
+        print(f"kept existing statusLine ({cmd!r}); not removing")
+        return False
+    del settings["statusLine"]
     return True
 
 
@@ -107,13 +101,12 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    for script in (NAME_SCRIPT, STATUSLINE_SCRIPT):
-        if not script.exists():
-            print(f"error: {script} not found", file=sys.stderr)
-            return 1
+    if not NAME_SCRIPT.exists():
+        print(f"error: {NAME_SCRIPT} not found", file=sys.stderr)
+        return 1
 
     settings = load_settings(SETTINGS_PATH)
-    changed = merge_statusline(settings)
+    changed = remove_statusline(settings)
     changed = merge_sessionstart_hook(settings) or changed
 
     if args.dry_run:
@@ -121,11 +114,11 @@ def main() -> int:
         return 0
 
     if not changed:
-        print(f"status line and session name already wired in {os.path.realpath(SETTINGS_PATH)}")
+        print(f"session name already wired in {os.path.realpath(SETTINGS_PATH)}")
         return 0
 
     target = write_settings(SETTINGS_PATH, settings)
-    print(f"wrote   {target} (provider status line + SessionStart name)")
+    print(f"wrote   {target} (SessionStart name)")
     return 0
 
 

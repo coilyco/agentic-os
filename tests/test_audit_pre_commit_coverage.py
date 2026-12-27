@@ -146,7 +146,7 @@ def test_the_audit_expects_different_hooks_of_same_named_repos(
     )
 
     ours = _checkout(tmp_path / "a" / "lore", "coilyco")
-    theirs = _checkout(tmp_path / "b" / "lore", "someone-else")
+    theirs = _checkout(tmp_path / "b" / "lore", "coilysiren")
     skipped = hook_catalog.hook_ids_for("coilyco/lore")
     for repo in (ours, theirs):
         (repo / ".pre-commit-config.yaml").write_text(

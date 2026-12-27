@@ -27,6 +27,9 @@ func TestMain(m *testing.M) {
 	if gap, err := time.ParseDuration(os.Getenv(testRepaintGapEnv)); err == nil {
 		repaintGap = gap
 	}
+	if hold, err := time.ParseDuration(os.Getenv(testCloseHoldEnv)); err == nil {
+		closeTypingHold = hold
+	}
 	// Anything but a test flag is a re-run a test started.
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		endWithOwner()
@@ -43,12 +46,23 @@ func TestMain(m *testing.M) {
 		runFakeOpencode()
 		os.Exit(0)
 	}
+	if len(os.Args) > 2 && os.Args[1] == fakeStashBoxCommand {
+		runFakeStashBox(os.Args[2] == "phantom")
+		os.Exit(0)
+	}
+	if len(os.Args) > 1 && os.Args[1] == fakeDraftsAskCommand {
+		runFakeDraftsAsk()
+		os.Exit(0)
+	}
 	if len(os.Args) > 1 && os.Args[1] == fakeMCPCommand {
 		runFakeMCP()
 		os.Exit(0)
 	}
 	os.Exit(runIsolated(m))
 }
+
+// sharedStateDir is where a test that names no state directory of its own keeps state.
+var sharedStateDir string
 
 // realLedgerViolations are the writes the guard refused, which fail the whole run.
 var (
@@ -74,13 +88,15 @@ var hostLedgerDir string
 // none can reach the real ledger or a live daemon, and fails the run if one tries.
 func runIsolated(m *testing.M) int {
 	hostLedgerDir = defaultLedgerDir()
-	root, err := os.MkdirTemp("/tmp", "aterm-tests-")
+	sweepStaleTestRoots("/tmp", pidAlive, time.Now())
+	root, err := os.MkdirTemp("/tmp", testRootOwned(os.Getpid())+"*")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "aterm tests: no temp directory:", err)
 		return 1
 	}
 	defer os.RemoveAll(root)
-	_ = os.Setenv(stateDirEnv, filepath.Join(root, "state"))
+	sharedStateDir = filepath.Join(root, "state")
+	_ = os.Setenv(stateDirEnv, sharedStateDir)
 	_ = os.Setenv(daemonSocketEnv, filepath.Join(root, "no-daemon.sock"))
 	_ = os.Setenv(keepAwakeEnv, "off")
 	_ = os.Setenv(testOwnerEnv, strconv.Itoa(os.Getpid()))

@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -21,6 +23,8 @@ const (
 	// A window opened from a seat restarts agent-compose's one-hop bound. The launch marker
 	// stays, so the launch still skips host convergence. See docs/aterm.md.
 	agentComposeLaunchDepthEnv = "AGENT_COMPOSE_LAUNCH_DEPTH"
+	// The roster override agent-compose reads, which a test daemon points at a fixture.
+	composeRosterEnv = "AGENT_COMPOSE_ROSTER"
 )
 
 // canonicalLaunch is what a session inside a shadow needs in order to open one
@@ -60,6 +64,70 @@ func refuseNestedLaunch() error {
 			"die before the harness starts. Upgrade aos, or launch from the role's Dock bundle",
 		launch.Session, nativeSessionRootEnv, canonicalHomeEnv, canonicalProjectsEnv,
 	))
+}
+
+// testDaemonOverrides are the variables that point a launch at a daemon, state
+// directory or roster other than the host's.
+var testDaemonOverrides = []string{daemonSocketEnv, daemonHostSocketEnv, stateDirEnv, composeRosterEnv}
+
+// droppedDaemonOverrides names each override canonicalEnviron would drop for
+// pointing under this session's shadow.
+func droppedDaemonOverrides(environ []string, launch canonicalLaunch) []string {
+	if !launch.inShadow() || !launch.complete() {
+		return nil
+	}
+	var dropped []string
+	for _, entry := range environ {
+		name, value, split := strings.Cut(entry, "=")
+		if split && underRoot(value, launch.Root) && slices.Contains(testDaemonOverrides, name) {
+			dropped = append(dropped, name)
+		}
+	}
+	return dropped
+}
+
+// refuseDroppedOverrides stops a nested launch whose test-daemon override the
+// canonical environment would drop. COI-3673
+func refuseDroppedOverrides(environ []string) error {
+	dropped := droppedDaemonOverrides(environ, readCanonicalLaunch())
+	if len(dropped) == 0 {
+		return nil
+	}
+	return withExit(exitNested, fmt.Errorf(
+		"refusing to launch from inside native session %s: %s point%s under this session's shadow, "+
+			"and a nested launch drops every such value, so the child would open on the host's real "+
+			"daemon instead of yours. Start the test daemon outside the shadow and launch from there, "+
+			"or drive it with a spawn frame (docs/aterm.md)",
+		readCanonicalLaunch().Session, strings.Join(dropped, ", "), pluralVerb(len(dropped)),
+	))
+}
+
+// droppedStandIns names each harness binary on a PATH entry a nested launch drops,
+// so a stand-in is not swapped for the real harness without a word. COI-5488
+func droppedStandIns(path string, launch canonicalLaunch) []string {
+	if !launch.inShadow() || !launch.complete() {
+		return nil
+	}
+	var found []string
+	for _, entry := range filepath.SplitList(path) {
+		if !underRoot(entry, launch.Root) {
+			continue
+		}
+		for _, harness := range nativeHarnesses {
+			candidate := filepath.Join(entry, harness)
+			if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+				found = append(found, candidate)
+			}
+		}
+	}
+	return found
+}
+
+func pluralVerb(count int) string {
+	if count == 1 {
+		return "s"
+	}
+	return ""
 }
 
 // checkDefaultWorkingDirectory fails a launch whose fallback root does not exist,

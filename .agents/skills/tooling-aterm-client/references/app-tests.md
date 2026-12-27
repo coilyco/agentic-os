@@ -22,7 +22,7 @@ jsdom has no layout, so `bed.ts` stubs a textarea width, `dialog.showModal`, `El
 
 ## A bed leaves nothing behind
 
-`vi.resetModules()` drops the module cache and nothing else, so an app that leaves keeps every `window` and `document` listener it registered, and its state with them. A `history.back()` from one test lands a task late in the next, and the old app's `popstate` handler wrote `last-open` after `startBed` had cleared storage. The new app then restored that host, attached, and folded the host row away before `bed.host()` could find it (COI-5147, the `start-fold` flake). `bed.ts` records the listeners an app adds and removes them when it leaves. `bed-leaves` holds the rule: it dispatches the late `popstate` itself, with no timing. Where a test fails only in a long file or under load, look for a stale instance first.
+`vi.resetModules()` drops the module cache and nothing else, so an app that leaves keeps every `window` and `document` listener it registered, and its state with them. A `history.back()` from one test lands a task late in the next, and the old app's `popstate` handler wrote `last-open` after `startBed` had cleared storage. The new app then restored that host, attached, and folded the host row away before `bed.host()` could find it (COI-5147, the `start-fold` flake). `bed.ts` records the listeners an app adds and removes them when it leaves, and clears its intervals, which otherwise fire after jsdom is gone (COI-4826). `bed-leaves` holds the rule: it dispatches the late `popstate` itself, with no timing. Where a test fails only in a long file or under load, look for a stale instance first.
 
 ## What it cannot check
 

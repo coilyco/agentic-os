@@ -12,6 +12,7 @@ import (
 const (
 	meshClose = "mesh_close"
 	meshDrop  = "mesh_drop"
+	meshStash = "mesh_stash"
 	// remoteEndFeature is how a client knows the daemon relays drop and close.
 	remoteEndFeature = "remote-end"
 )
@@ -72,8 +73,11 @@ func (d *daemon) relayEnd(cl *client, message *frame, relay string) (bool, error
 		request.Target += "@" + ref
 	}
 	id, kind := message.ID, "closed"
-	if relay == meshDrop {
+	switch relay {
+	case meshDrop:
 		kind = "dropped"
+	case meshStash:
+		kind = "draft_stashed"
 	}
 	go func() {
 		defer d.guard("mesh end")
@@ -127,7 +131,7 @@ func (d *daemon) meshEnd(link *meshLink, message frame) frame {
 	}
 	name, ref := splitRef(strings.TrimSpace(message.Target))
 	if name == "" || strings.Contains(name, "@") || (!message.Operator && ref == "") {
-		return refuse(withExit(exitUsage, errors.New("a close or drop over the mesh names a session on this host and its ref, and is not relayed on")))
+		return refuse(withExit(exitUsage, errors.New("a close, drop or stash over the mesh names a session on this host and its ref, and is not relayed on")))
 	}
 	s, err := d.oneTarget(name)
 	if err != nil {
@@ -138,6 +142,14 @@ func (d *daemon) meshEnd(link *meshLink, message frame) frame {
 	}
 	if message.Type == meshDrop {
 		return frame{Session: s.name, Text: d.dropPending(s, by, message.Operator)}
+	}
+	if message.Type == meshStash {
+		// The role passed the director check above, and only the summary goes back.
+		_, text, err := d.stashFor(s, nil, "", by)
+		if err != nil {
+			return refuse(err)
+		}
+		return frame{Session: s.name, Text: text}
 	}
 	code, err := d.endSession(s, message.Force, by)
 	if err != nil {

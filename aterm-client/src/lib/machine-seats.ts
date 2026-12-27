@@ -12,7 +12,7 @@ export interface SeatGroup {
   host: Host;
   label: string;
   sessions: Session[];
-  listing: "listed" | "asking" | "failed";
+  listing: "listed" | "asking" | "failed" | "locked";
   /** The machine's row, shared by the groups of its daemons. */
   machine: string;
 }
@@ -34,7 +34,7 @@ export function otherSeats(rows: readonly MachineRow[], attached: string | null)
         const listed = routes.find((host) => host.seats);
         if (listed) return listed.seats!.length ? [{ ...about, host: listed, sessions: nameSeats(listed.seats!), listing: "listed" }] : [];
         const [first] = routes;
-        return first ? [{ ...about, host: first, sessions: [], listing: routes.some((host) => host.seatsFailed) ? "failed" : "asking" }] : [];
+        return first ? [{ ...about, host: first, sessions: [], listing: routes.some((host) => host.seatsLocked) ? "locked" : routes.some((host) => host.seatsFailed) ? "failed" : "asking" }] : [];
       }),
     )
     .sort((a, b) => Number(b.machine === (here && machineKey(here))) - Number(a.machine === (here && machineKey(here))) || a.label.localeCompare(b.label) || a.machine.localeCompare(b.machine));

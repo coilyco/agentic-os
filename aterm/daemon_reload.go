@@ -26,7 +26,7 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 		}
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, ref != "")
 	if err != nil {
 		return err
 	}

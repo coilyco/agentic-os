@@ -308,12 +308,13 @@ func TestDaemonRefusesPushFramesItCannotServe(t *testing.T) {
 }
 
 func TestRemoteDeviceNeedsItsPasskeyToSubscribe(t *testing.T) {
+	d, _ := wsDaemon(t)
 	for _, frameType := range []string{"push_subscribe", "push_unsubscribe"} {
-		if !remoteLocked[frameType] {
+		if !d.lockedOut(frameType) {
 			t.Errorf("%s aims alerts at a device, so a remote one asserts its passkey first", frameType)
 		}
 	}
-	if remoteLocked["push_key"] {
+	if d.lockedOut("push_key") {
 		t.Error("the VAPID public key is public, so asking for it is not locked")
 	}
 }

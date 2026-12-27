@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -68,20 +69,21 @@ func TestAReplyToAPageThisDaemonDidNotPublishIsRefusedAndAnEmptyOneToo(t *testin
 	}
 }
 
-func TestAReplyIsNotDeliveredOnceThePublishingSeatHasEnded(t *testing.T) {
+func TestAReplyNoSeatCanTakeOnceThePublisherEndedIsAnError(t *testing.T) {
 	r, _ := pagesRig(t)
 	s, cwd := r.seat("eng-platform-test")
 	page := publishedBy(t, r, s, cwd, "Income plan")
-	// A seat of the same name started later is a different seat.
+	// A later seat of the name is another one, and no seat of the role or director is up.
 	d := r.d
 	d.publishedMu.Lock()
 	entry := d.published[page]
-	entry.Started = entry.Started.Add(-time.Hour)
+	entry.Started, entry.Role = entry.Started.Add(-time.Hour), "reporter"
 	d.published[page] = entry
 	d.publishedMu.Unlock()
 
+	// The rig opens no seats, so the last resort fails and says so.
 	reply, err := owner(t, r).request(frame{Type: "page_reply", ArtifactID: page, Body: "still there?"})
-	if err != nil || reply.Type != "page_replied" || reply.Delivered != 0 {
+	if err == nil || reply.Reason != reasonNoPublisher || !strings.Contains(err.Error(), "no launcher in this test") {
 		t.Fatalf("a reply to an ended seat = %+v, %v", reply, err)
 	}
 }

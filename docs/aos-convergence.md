@@ -9,7 +9,9 @@ this boundary.
 
 The default source is `~/.config/aos/converge.yaml`. An explicit `--config`
 path selects another source. Relative paths resolve from its directory.
-`${HOME}` and `~/` resolve against `--home` or the current user's home.
+`${HOME}` and `~/` resolve against `--home` or the current user's home. Inside a
+native session an unnamed home is the account home, not the purged session
+shadow, and converge warns that it did that (COI-4975).
 
 ```yaml
 catalogues:

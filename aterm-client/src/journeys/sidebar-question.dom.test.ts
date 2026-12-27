@@ -4,7 +4,7 @@
 // Where the file sits under the question and what fits at 320px are layout, so not here.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+import { fireEvent, openCard, screen, SEATS, startBed, type Bed, type Device, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -29,6 +29,7 @@ it("pins a question atop the side panel beside the seat, opening it, and leaves 
   await open("desktop");
   expect(document.querySelector("aside.panel")).toBeNull();
   bed.mock.push(ask("pinned"));
+  await openCard();
   await until(() => pinned()?.textContent?.includes(QUESTION), "the panel opened on the question");
   expect(overTerminal(), "a card over the terminal").toBeNull();
   fireEvent.click(within(pinned()!).getByRole("button", { name: /This one/ }));
@@ -39,6 +40,7 @@ it("pins a question atop the side panel beside the seat, opening it, and leaves 
 it("never hides a waiting question when the panel closes: it goes back over the terminal", async () => {
   await open("desktop");
   bed.mock.push(ask("closed"));
+  await openCard();
   await until(pinned, "the pinned question");
   fireEvent.click(screen.getByRole("button", { name: "Close the side panel" }));
   await until(() => overTerminal()?.textContent?.includes(QUESTION), "the card over the terminal");
@@ -48,6 +50,7 @@ it("keeps the file a seat focused in view under its question", async () => {
   await open("desktop");
   bed.mock.shareMedia(imp, picture, { focus: true });
   bed.mock.push(ask("with-file"));
+  await openCard();
   await until(() => pinned()?.textContent?.includes(QUESTION), "the question");
   const files = await until(() => screen.queryByRole("region", { name: "Files Imp-Dragonfly shared" }), "the files");
   await until(() => within(files).queryByRole("img", { name: "frame2.jpg" }), "the focused file");
@@ -59,6 +62,7 @@ it("keeps the file a seat focused in view under its question", async () => {
 it("keeps a question's card over the terminal on a phone, with nothing pinned in the sheet", async () => {
   await open("phone");
   bed.mock.push(ask("phone"));
+  await openCard();
   await until(() => overTerminal()?.textContent?.includes(QUESTION), "the card");
   expect(pinned(), "a pinned question").toBeNull();
 });

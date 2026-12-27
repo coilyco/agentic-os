@@ -26,7 +26,7 @@ export async function challengeOf(verifier: string): Promise<string> {
 }
 
 /** A fresh verifier, state and challenge, and the accounts page carrying the last two. */
-export async function startHandoff(accountsUrl: string, redirectUri: string, intent?: "add"): Promise<Handoff> {
+export async function startHandoff(accountsUrl: string, redirectUri: string, intent?: "add" | "code"): Promise<Handoff> {
   // 32 random bytes are 43 characters, the contract's shortest verifier.
   const verifier = random(32);
   const state = random(16);

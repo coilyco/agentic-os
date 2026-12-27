@@ -4,7 +4,7 @@ Use this scope whenever Kai asks for issue triage, triage distribution, a backlo
 
 ## Inventory
 
-* Source - the live tracker - enumerate every repository across organization and personal namespaces at the start of the run. This scope named Forgejo, which retired on 2026-11-01 (COI-2931), so the enumeration call is open until it is restated against Linear.
+* Source - the live tracker - Linear team `COI`. At the start of the run, list every repository under each owner with `gh repo list <owner>`, then filter records by the `repo` label, so a repository with no record still appears.
 * Included - active repositories - do not substitute a gaming-only, single-organization, on-disk, or cached catalog subset.
 * Exemptions - visible and explicit - retain archived repositories, repositories with issues disabled, and inaccessible repositories in the report instead of omitting them.
 * Narrowing - Kai-owned decision - use a smaller owner or repository scope only when Kai asks for it.

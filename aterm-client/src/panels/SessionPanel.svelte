@@ -1,16 +1,19 @@
 <script lang="ts">
+  import { stalledAtStart } from "../lib/age";
   import Icon from "../components/Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount, tick, untrack } from "svelte";
   import Vine, { vineWaits } from "../components/Vine.svelte";
   import { spotSeed } from "../lib/vine";
   import AlsoWaiting from "../components/AlsoWaiting.svelte";
+  import AskedRow from "../components/AskedRow.svelte";
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import NoticeStack from "../components/NoticeStack.svelte";
+  import SeatDrafts from "../components/SeatDrafts.svelte";
   import LinkBanner from "../components/LinkBanner.svelte";
   import { terminalFor } from "../lib/terminals";
   import SideRail from "../components/SideRail.svelte";
@@ -27,7 +30,7 @@
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, noticePlace, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
+  import { answerAsk, app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, noticePlace, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
@@ -223,7 +226,12 @@
     backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
-  const ask = $derived(asksOf(session.id).find((each) => each.id === app.askShown[session.id]) ?? asksOf(session.id)[0]);
+  // It is in the card only once Kai opens it. Until then it waits in the notice stack
+  // and at the foot of the transcript, and the seat's view stays hers (COI-5442).
+  const opened = $derived(asksOf(session.id).filter((each) => app.askOpen[each.id]));
+  const ask = $derived(opened.find((each) => each.id === app.askShown[session.id]) ?? opened[0]);
+  const waiting = $derived(asksOf(session.id).filter((each) => !app.askOpen[each.id]));
+  const askedBefore = $derived(app.askDone.filter((done) => done.ask.session === session.id));
   // Workers' questions routed through this seat. A pointer is no dialog, so the composer stays free.
   const pointers = $derived(pointersOn(session.id));
   // Opens on what the role looks at beside its seat, unless Kai picked another tab for it before.
@@ -446,6 +454,15 @@
   // A seat that is still starting has printed nothing, so the pane says so instead of sitting empty.
   let blank = $state(true);
   const startingUp = $derived(!!session.starting && blank);
+  // A start held past its grace is parked at a screen, not working, so the composer stops ringing (COI-5394).
+  let clock = $state(Date.now());
+  $effect(() => {
+    if (!session.starting) return;
+    clock = Date.now();
+    const timer = setInterval(() => (clock = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  const stalled = $derived(stalledAtStart(session, clock));
   // The pane has stopped asking for the screen, so its "has not arrived" takes over from "Starting".
   let overdue = $state(false);
   // Hidden once answered, until the screen shows a different menu.
@@ -649,7 +666,7 @@
       mark("answer", "daemon-card");
       const reply = askAnswer(ask, picks, text);
       forgetCardMemos(askScope(ask.id));
-      app.connection?.answer(ask.id, reply.picks, reply.text);
+      answerAsk(ask, reply.picks, reply.text);
     }}
     oncancel={() => {
       forgetCardMemos(askScope(ask.id));
@@ -657,6 +674,41 @@
     }}
   />
   {/key}
+{/snippet}
+
+<!-- The same card in the transcript, for a question not yet opened (COI-5442). -->
+{#snippet inlineAsk(each: Ask)}
+  {@const asked = choiceFromAsk(each)}
+  <div class="asking" data-card="inline">
+    <ChoiceCard
+      choice={asked}
+      memo={cardMemo(memoKey(askScope(each.id), asked.options), [])}
+      identity={session.identity}
+      locked={!app.typing.allowed || reconnecting()}
+      lockedLabel={reconnecting() ? "Reconnecting" : "Read only"}
+      cancelLocked={needsPasskey(app.typing) || reconnecting()}
+      onanswer={(picks, text) => {
+        mark("answer", "daemon-inline");
+        const reply = askAnswer(each, picks, text);
+        forgetCardMemos(askScope(each.id));
+        answerAsk(each, reply.picks, reply.text);
+      }}
+      oncancel={() => {
+        forgetCardMemos(askScope(each.id));
+        app.connection?.cancelAsk(each.id);
+      }}
+    />
+  </div>
+{/snippet}
+
+<!-- Questions that ended, then those still waiting, each from the time it happened. -->
+{#snippet transcriptExtra(from: number, to: number)}
+  {#each askedBefore.filter((done) => done.at >= from && done.at < to) as done (done.ask.id)}
+    <AskedRow {done} identity={session.identity} />
+  {/each}
+  {#if to === Infinity}
+    {#each waiting as each (each.id)}{@render inlineAsk(each)}{/each}
+  {/if}
 {/snippet}
 
 {#snippet menuRows(done: () => void)}
@@ -705,7 +757,7 @@
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
                 <div class="transcript-slot" class:away={emptyFocus} class:under={sheet} inert={emptyFocus || sheet}>
-                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} />
+                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} extra={transcriptExtra} extraCount={askedBefore.length + waiting.length} />
                 </div>
               {/if}
             </div>
@@ -784,7 +836,7 @@
           {#if app.inputNotice}
             <p class="input-notice" role="alert">
               <span>{app.inputNotice}</span>
-              <button type="button" aria-label="Dismiss" use:tip={"Dismiss"} onclick={() => (app.inputNotice = "")}><Icon name="close" /></button>
+              <button type="button" class="icon-button outlined" aria-label="Dismiss" use:tip={"Dismiss"} onclick={() => (app.inputNotice = "")}><Icon name="close" /></button>
             </p>
           {/if}
           {#if shared.length > 0 && !chipPutAway(session.id, shared)}
@@ -793,6 +845,7 @@
             </div>
           {/if}
           <p class="visually-hidden" role="status">{chipSaid}</p>
+          <SeatDrafts {session} />
           <Composer
             connection={app.connection}
             {session}
@@ -822,10 +875,10 @@
             onsent={() => (app.inputNotice = "")}
             onfocuschange={(focused) => (app.composing = focused)}
             place={noticePlace()}
-            working={session.state === "working" && !blank}
-            busy={session.state === "working"}
+            working={session.state === "working" && !blank && !stalled}
+            busy={session.state === "working" && !stalled}
             hostId={app.selectedHostId ?? ""}
-            pending={{ note: (id, text, images, paths, sendId) => notePending(cacheKey(app.selectedHostId ?? "", id), text, Date.now(), images, paths, sendId), cancel: cancelPending }}
+            pending={{ note: (id, text, images, paths, sendId, inputBase) => notePending(cacheKey(app.selectedHostId ?? "", id), text, Date.now(), images, paths, sendId, inputBase), cancel: cancelPending }}
           />
           <!-- Gives way to the keyboard, so the pin never takes the terminal's last lines. -->
           {#if narrow && !layout.reading && showRaw}<LastReply {session} connection={app.connection} hidden={app.composing} />{/if}
@@ -862,11 +915,12 @@
   .fallback { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--warn-line); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .screen[data-link="reconnecting"] :global(.xterm) { filter: grayscale(1); opacity: 0.7; }
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
-  .input-notice button { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
+  .input-notice button { border-color: var(--danger); color: var(--danger-text); }
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
   .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
   .chip-row { flex: none; display: flex; justify-content: flex-end; padding: 6px calc(var(--safe-right) + 12px) 4px 12px; background: var(--terminal); }
+  .asking { margin: 8px 0; }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }

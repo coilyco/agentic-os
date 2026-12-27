@@ -18,7 +18,7 @@
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
   import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { ageText } from "../lib/age";
+  import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
@@ -31,10 +31,16 @@
   // Where the app rests: every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
   const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
-  // Shared with keyboard paging, so the two orders never drift.
   // A phone has no sidebar list beside this, so other machines' seats are listed here.
   const others = $derived(withoutHidden(otherSeats(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId), app.hiddenRoles).groups);
-  const view = $derived(seatsOverview());
+  // Times count up on their own, so the rows are redrawn every ten seconds.
+  let now = $state(Date.now());
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  // Shared with keyboard paging, so the two orders never drift.
+  const view = $derived(seatsOverview(now));
   const needs = $derived(view.needs);
   const split = $derived(view.split);
   // A pinned row still says what its seat wants of Kai.
@@ -60,6 +66,7 @@
     if (section.attached) return countText(running + runningOn(section.key));
     if (!answering(section.row)) return section.row.host.status.kind === "checking" ? "checking" : "not answering";
     const groups = seatsOf(section.key);
+    if (groups.some((group) => group.listing === "locked")) return "locked";
     if (groups.some((group) => group.listing === "failed")) return "seats not listed";
     if (groups.some((group) => group.listing === "asking")) return "asking for its seats";
     return countText(runningOn(section.key));
@@ -76,13 +83,6 @@
   // Counted where they are listed, which is under the overview on a narrow screen.
   const total = $derived(running + (narrow || multi ? beside.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0) : 0));
 
-  // Times count up on their own, so the rows are redrawn every ten seconds.
-  let now = $state(Date.now());
-  $effect(() => {
-    const timer = setInterval(() => (now = Date.now()), 10_000);
-    return () => clearInterval(timer);
-  });
-
   function since(session: Session): string {
     const from = session.stateSince ?? session.quietSince;
     return from === undefined ? "" : ageText(Math.max(0, (now - from) / 1000));
@@ -91,7 +91,9 @@
   /** What Kai can do, else how long the seat has been so. Read aloud and in the tooltip. */
   function status(session: Session, key: StateKey): string {
     if (session.state === "failed") return "launch failed";
-    if (key === "needs") return askLineFor(session.id) ? "Answer" : "Open";
+    if (key === "needs" && askLineFor(session.id)) return "Answer";
+    if (stalledAtStart(session, now)) return `${stalledText(session)} ${since(session)}`.trim();
+    if (key === "needs") return "Open";
     if (session.limit) return limitText(session.limit, now);
     if (key === "working") return since(session);
     const age = since(session);
@@ -159,7 +161,7 @@
   <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
   <header>
     <div class="who">
-      <h1 id="overview-title">Seats</h1>
+      <h1 id="overview-title" class="th-heading">Seats</h1>
       <p class="host">{machine?.label ?? host?.label ?? ""} // {total} {total === 1 ? "seat" : "seats"}</p>
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
@@ -218,7 +220,6 @@
   :global(:root[data-theme="light"]) .backdrop img { opacity: 0.11; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .who { flex: 1 1 120px; min-width: 0; }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .also { flex-basis: 100%; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }

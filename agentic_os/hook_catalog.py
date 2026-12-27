@@ -11,6 +11,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from agentic_os.pre_commit.check_outbound_links import load_rules
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HOOKS_FILE = REPO_ROOT / ".pre-commit-hooks.yaml"
 
@@ -50,6 +52,8 @@ DEFAULT_HOOK_IDS = [
     # wired here since #937 and rolled out only now. Consumers see new failures.
     "brand-case",
     "leak-guard",
+    # Inert until a repo declares [tool.agentic-os.kit-tokens] (COI-1247).
+    "kit-tokens",
     "unresolved-placeholder-guard",
     # Added last: aos wired this one locally and consumers never got it, so the
     # block drifted everywhere while the authoring repo stayed current (#937).
@@ -58,7 +62,12 @@ DEFAULT_HOOK_IDS = [
 
 # Per-repo opt-outs, keyed `<owner>/<repo>` since a basename is not unique
 # (agentic-os#7635). eco-* skips are prefix-keyed below.
-PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {}
+PER_REPO_HOOK_SKIPS: dict[str, set[str]] = {
+    # Both monorepos keep the docs shape of the repos they absorbed, so the two docs
+    # hooks wait on a layout migration (COI-5480).
+    "coilyco/eco-app": {"documentation-placement", "documentation-size"},
+    "coilyco/eco-ops": {"documentation-placement", "documentation-size"},
+}
 # typos is absent by design: managed_block() emits it unconditionally, so an
 # entry here never fires (#1155). Vendored trees go in the repo's _typos.toml.
 ECO_HOOK_SKIPS = {"code-comments"}
@@ -67,6 +76,16 @@ ECO_HOOK_SKIPS = {"code-comments"}
 ECO_REPO_PREFIX = "coilyco/eco-"
 
 _REMOTE_OWNER_REPO = re.compile(r"[:/]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$")
+# Only a remote on a host names an owner. A local path or file:// origin does not.
+HOSTED_REPO = re.compile(r"^(?:[\w+.-]+://(?!/)[^/]+/|(?:[\w.-]+@)?[\w.-]{2,}:(?!/))([^/]+)/([^/]+)")
+
+
+def _origin_url(repo_dir: Path) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(repo_dir), "remote", "get-url", "origin"],
+        capture_output=True, text=True, check=False, timeout=10,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def repo_key(repo_dir: Path) -> str:
@@ -77,11 +96,7 @@ def repo_key(repo_dir: Path) -> str:
     the same repo differently per host. A checkout with no readable origin
     falls back to its directory pair, which is only as unique as the layout.
     """
-    result = subprocess.run(
-        ["git", "-C", str(repo_dir), "remote", "get-url", "origin"],
-        capture_output=True, text=True, check=False, timeout=10,
-    )
-    match = _REMOTE_OWNER_REPO.search(result.stdout.strip()) if result.returncode == 0 else None
+    match = _REMOTE_OWNER_REPO.search(_origin_url(repo_dir))
     if match:
         return f"{match.group(1)}/{match.group(2)}"
     return f"{repo_dir.parent.name}/{repo_dir.name}"
@@ -104,6 +119,9 @@ def hook_ids_for(key: str) -> list[str]:
 def opted_out(repo_dir: Path) -> tuple[bool, str]:
     """Whether this checkout is outside the suite entirely, and why.
 
+    Where a checkout sits grants nothing: an origin whose owner is not one of
+    the estate's `estate_orgs` is somebody else's tree (COI-28).
+
     Vendor clones and marker files owe no coverage, so the audit reports them
     as exempt rather than as gaps (agentic-os#7628, #7635, #7638).
 
@@ -116,6 +134,10 @@ def opted_out(repo_dir: Path) -> tuple[bool, str]:
         return True, f"vendor org ({repo_dir.parent.name})"
     if (repo_dir / IGNORE_MARKER).exists():
         return True, f"opted out ({IGNORE_MARKER})"
+    hosted = HOSTED_REPO.match(_origin_url(repo_dir))
+    owned = {org.lower() for org in load_rules()["estate_orgs"]}
+    if hosted and hosted.group(1).lower() not in owned:
+        return True, f"not an estate owner ({hosted.group(1)})"
     return False, ""
 
 

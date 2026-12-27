@@ -267,3 +267,32 @@ def test_two_checkouts_of_one_basename_key_apart_by_origin(tmp_path: Path) -> No
 
 def test_repo_key_falls_back_to_the_directory_pair_without_an_origin(tmp_path: Path) -> None:
     assert hook_catalog.repo_key(_checkout(tmp_path / "org" / "bare", None)) == "org/bare"
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://github.com/someone-else/lore.git",
+        "git@github.com:someone-else/lore.git",
+        "ssh://git@localhost:2222/someone-else/lore.git",
+        "github-alias:someone-else/lore",
+    ],
+)
+def test_another_owners_checkout_is_opted_out(tmp_path: Path, origin: str) -> None:
+    out, why = hook_catalog.opted_out(_checkout(tmp_path / "coilyco" / "lore", origin))
+    assert (out, why) == (True, "not an estate owner (someone-else)")
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        None,
+        "https://github.com/CoilyCo/lore.git",
+        "git@github.com:coilysiren/lore.git",
+        "/srv/mirrors/someone-else/lore.git",
+        "file:///srv/mirrors/someone-else/lore.git",
+        "../someone-else/lore.git",
+    ],
+)
+def test_an_estate_or_local_checkout_stays_in(tmp_path: Path, origin: str | None) -> None:
+    assert hook_catalog.opted_out(_checkout(tmp_path / "lore", origin)) == (False, "")

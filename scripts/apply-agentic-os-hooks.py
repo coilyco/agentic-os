@@ -4,7 +4,7 @@
 Inserts or refreshes one managed block in each consumer's
 `.pre-commit-config.yaml`, delimited by marker comments so re-runs are
 idempotent, plus the managed `.gitattributes` block pinning the tree to LF. It
-drives off the on-disk checkout set, so it is owner-agnostic; override the root
+writes only into checkouts whose origin an estate owner holds; override the root
 with $PROJECTS_ROOT. A repo carrying `.agentic-os-ignore` is skipped fail-closed.
 See docs/pre-commit-hygiene.md.
 """

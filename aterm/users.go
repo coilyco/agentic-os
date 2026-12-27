@@ -34,6 +34,8 @@ type userManagement interface {
 	Frame(cl *client, message frame) error
 	// Disconnected is told when cl's connection ends.
 	Disconnected(cl *client)
+	// EndUnlock revokes what would restore cl's unlock on a redial.
+	EndUnlock(cl *client)
 	// PendingApprovals is what waits for an enrolled key, replayed to a new subscriber.
 	PendingApprovals() []approvalView
 	// HandOff leaves what a graceful stop should pass to the next daemon.
@@ -253,6 +255,8 @@ func (u *localUsers) Frame(cl *client, message frame) error {
 }
 
 func (u *localUsers) Disconnected(cl *client) { u.resume.drop(cl) }
+
+func (u *localUsers) EndUnlock(cl *client) { u.resume.revoke(cl) }
 
 func (u *localUsers) ResumeEnabled() bool { return u.resume.enabled() }
 

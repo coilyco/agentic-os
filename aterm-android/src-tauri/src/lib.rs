@@ -1,5 +1,9 @@
 #[cfg(desktop)]
 mod desktop;
+#[cfg(any(windows, test))]
+mod exit_log;
+#[cfg(any(windows, test))]
+mod installers;
 #[cfg(target_os = "macos")]
 mod mac_menu;
 #[cfg(target_os = "macos")]
@@ -9,12 +13,17 @@ mod win;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  #[cfg(windows)]
+  win::log_panics();
   let builder = tauri::Builder::default();
   // First, so a second launch hands its arguments over before anything else starts.
   #[cfg(windows)]
   let builder = builder
     .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| win::second_launch(app, &args)))
-    .plugin(tauri_plugin_updater::Builder::new().build());
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .plugin(tauri_plugin_autostart::Builder::new().build());
+  #[cfg(windows)]
+  let builder = builder.invoke_handler(tauri::generate_handler![win::take_crash_report]);
   let builder = builder
     .plugin(tauri_plugin_devicekey::init())
     .plugin(tauri_plugin_speak::init())
@@ -37,5 +46,9 @@ pub fn run() {
   // The desktop config declares no window, so the window opens here with its seed.
   #[cfg(desktop)]
   let builder = builder.setup(desktop::open);
-  builder.run(tauri::generate_context!()).expect("error while running the aterm app");
+  let app = builder.build(tauri::generate_context!()).expect("error while running the aterm app");
+  app.run(|_app, _event| {
+    #[cfg(windows)]
+    win::run_event(_app, &_event);
+  });
 }

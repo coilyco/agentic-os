@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +32,10 @@ const (
 	// A whois answer is reused this long, so a page load's requests make one call.
 	whoisTTL = time.Minute
 )
+
+// daemonTailnetCertDirEnv names a root-fetched tls.crt and tls.key directory, so the
+// listener skips `tailscale cert` and needs no operator grant (COI-5382).
+const daemonTailnetCertDirEnv = "ATERM_DAEMON_TAILNET_CERT_DIR"
 
 // whoisRefusedTTL keeps a refusal just long enough for one page load to cost one
 // whois, so a device tagged a moment ago is admitted on its next load.
@@ -614,27 +619,75 @@ func (d *daemon) stopForReplacement() {
 	}
 }
 
-// listenTailnet serves HTTPS on this node's tailnet address, certified by
-// tailscaled. A failure costs remote clients, never the daemon.
-func (d *daemon) listenTailnet(port, certDir string) (*tailnetServing, error) {
+// fileCertificate serves a root job's pair, read again when an mtime moves.
+// A half-swapped pair keeps the last good one until the next handshake.
+type fileCertificate struct {
+	certFile, keyFile string
+	mu                sync.Mutex
+	certMod, keyMod   time.Time
+	current           *tls.Certificate
+}
+
+func (f *fileCertificate) get(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	certInfo, certErr := os.Stat(f.certFile)
+	keyInfo, keyErr := os.Stat(f.keyFile)
+	if certErr == nil && keyErr == nil && f.current != nil && certInfo.ModTime().Equal(f.certMod) && keyInfo.ModTime().Equal(f.keyMod) {
+		return f.current, nil
+	}
+	cert, err := tls.LoadX509KeyPair(f.certFile, f.keyFile)
+	if err != nil {
+		if f.current != nil {
+			return f.current, nil
+		}
+		return nil, err
+	}
+	if certErr == nil && keyErr == nil {
+		f.certMod, f.keyMod = certInfo.ModTime(), keyInfo.ModTime()
+	}
+	f.current = &cert
+	return f.current, nil
+}
+
+// rootFetchedCertificate loads the pair in dir and checks it names this node,
+// so a job fetching for another name fails here, not in every browser.
+func rootFetchedCertificate(dir, fqdn string) (*fileCertificate, error) {
+	source := &fileCertificate{certFile: filepath.Join(dir, "tls.crt"), keyFile: filepath.Join(dir, "tls.key")}
+	cert, err := source.get(nil)
+	if err != nil {
+		return nil, fmt.Errorf("no certificate from %s: %w", dir, err)
+	}
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		return nil, err
+	}
+	if err := leaf.VerifyHostname(fqdn); err != nil {
+		return nil, fmt.Errorf("the certificate in %s does not name this node: %w", dir, err)
+	}
+	return source, nil
+}
+
+// listenTailnet serves HTTPS on this node's tailnet address, certified by tailscaled
+// or by fetchedDir's files. A failure costs remote clients, never the daemon.
+func (d *daemon) listenTailnet(port, certDir, fetchedDir string) (*tailnetServing, error) {
 	node, err := readTailnetNode()
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(certDir, 0o700); err != nil {
-		return nil, err
-	}
-	certFile, keyFile := filepath.Join(certDir, "tls.crt"), filepath.Join(certDir, "tls.key")
-	command, err := tailscaleCommand("cert", "--cert-file", certFile, "--key-file", keyFile, node.FQDN)
-	if err != nil {
-		return nil, err
-	}
-	if output, err := command.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("tailscale cert: %v: %s", err, strings.TrimSpace(string(output)))
-	}
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-	if err != nil {
-		return nil, err
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
+	if fetchedDir != "" {
+		source, err := rootFetchedCertificate(fetchedDir, node.FQDN)
+		if err != nil {
+			return nil, err
+		}
+		tlsConfig.GetCertificate = source.get
+	} else {
+		cert, err := fetchTailscaleCertificate(certDir, node)
+		if err != nil {
+			return nil, err
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort(node.IPv4, port))
 	if err != nil {
@@ -642,7 +695,7 @@ func (d *daemon) listenTailnet(port, certDir string) (*tailnetServing, error) {
 	}
 	server := &http.Server{
 		Handler:   d.handler(d.users.TailnetPolicy(node)),
-		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+		TLSConfig: tlsConfig,
 	}
 	ended := make(chan error, 1)
 	go func() { ended <- server.ServeTLS(listener, "", "") }()
@@ -653,6 +706,23 @@ func (d *daemon) listenTailnet(port, certDir string) (*tailnetServing, error) {
 		ended:  ended,
 		probe:  func(ctx context.Context) error { return probeTailnetTLS(ctx, address, config) },
 	}, nil
+}
+
+// fetchTailscaleCertificate runs `tailscale cert` as this user, which needs the
+// tailscaled operator grant. The root-fetched files avoid it (COI-5382).
+func fetchTailscaleCertificate(certDir string, node tailnetNode) (tls.Certificate, error) {
+	if err := os.MkdirAll(certDir, 0o700); err != nil {
+		return tls.Certificate{}, err
+	}
+	certFile, keyFile := filepath.Join(certDir, "tls.crt"), filepath.Join(certDir, "tls.key")
+	command, err := tailscaleCommand("cert", "--cert-file", certFile, "--key-file", keyFile, node.FQDN)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	if output, err := command.CombinedOutput(); err != nil {
+		return tls.Certificate{}, fmt.Errorf("tailscale cert: %v: %s", err, strings.TrimSpace(string(output)))
+	}
+	return tls.LoadX509KeyPair(certFile, keyFile)
 }
 
 // defaultClientDir is ATERM_CLIENT_DIR, empty for the embedded client. No

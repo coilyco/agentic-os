@@ -156,3 +156,50 @@ def test_an_idle_browser_is_closed_and_the_harness_sees_only_its_own_answers(tmp
     out, _ = seat.communicate(json.dumps(call(2, "browser_snapshot")) + "\n", timeout=30)
 
     assert [json.loads(line)["id"] for line in out.splitlines()] == [2]
+
+
+def test_a_mac_profile_path_moves_to_the_data_home_on_linux(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    named = "/Users/someone/Library/Application Support/app/role"
+
+    assert WRAPPER.host_profile(named, "linux") == str(tmp_path / "app" / "role")
+    assert WRAPPER.host_profile(named, "darwin") == named
+    assert WRAPPER.host_profile("/srv/profiles/role", "linux") == "/srv/profiles/role"
+
+
+def test_a_refused_call_is_kept_before_the_harness_reads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list = []
+    out = io.BytesIO()
+    monkeypatch.setattr(WRAPPER, "note_refusal", lambda text: seen.append((text, out.getvalue())))
+    link = WRAPPER.Relay(None, WRAPPER.Traffic(0, Clock()), out)
+    failed = {"id": 1, "result": {"isError": True, "content": [{"type": "text", "text": "held"}]}}
+    link.server_line(json.dumps(failed).encode() + b"\n")
+
+    assert seen == [("held", b"")]
+    assert WRAPPER.error_text({"id": 2, "result": {"content": [{"type": "text", "text": "held"}]}}) == ""
+
+
+def test_a_refusal_reaches_the_harness_naming_the_holder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    profile = tmp_path / "role"
+    profile.mkdir()
+    (profile / "SingletonLock").symlink_to(f"host-{os.getpid()}")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setitem(WRAPPER.held_by.__globals__, "seat_above", lambda pid: "role-first")
+    out = io.BytesIO()
+    link = WRAPPER.Relay(None, WRAPPER.Traffic(0, Clock()), out)
+    refused = f"Error: Browser is already in use for {profile}, use --isolated"
+    parts = [{"type": "text", "text": "### Error"}, {"type": "text", "text": refused}]
+    link.server_line(json.dumps({"id": 1, "result": {"isError": True, "content": parts}}).encode() + b"\n")
+
+    [first, second] = json.loads(out.getvalue())["result"]["content"]
+    assert first["text"] == "### Error"
+    assert second["text"].startswith(f"{refused}\nThe Playwright profile is held by role-first.")
+
+
+def test_any_other_failure_passes_through_untouched() -> None:
+    out = io.BytesIO()
+    link = WRAPPER.Relay(None, WRAPPER.Traffic(0, Clock()), out)
+    line = b'{"id":1,"result":{"isError":true,"content":[{"type":"text","text":"no such element"}]}}\n'
+    link.server_line(line)
+
+    assert out.getvalue() == line

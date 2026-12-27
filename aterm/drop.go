@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -68,20 +67,18 @@ func dropTarget(target string) (string, string, error) {
 // dropSession fails a session's undelivered messages, for the callers who may
 // clear it (COI-4426).
 func (d *daemon) dropSession(cl *client, message frame) error {
+	_, onHost := splitHost(message.Target)
 	if relayed, err := d.relayEnd(cl, &message, meshDrop); relayed || err != nil {
 		return err
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, onHost != "" || ref != "")
 	if err != nil {
 		return err
 	}
-	caller := d.byToken(message.Token)
-	switch {
-	case caller != nil && !clearRoles[caller.role]:
-		return withExit(exitUsage, fmt.Errorf("the %s role may not drop messages, only the operator and the director do", caller.role))
-	case caller == nil && d.clientDescendsFrom(cl, d.sessionRoots()):
-		return withExit(exitUsage, errors.New("a process inside a session must present its session token to drop messages"))
+	caller, err := d.queueCaller(cl, message.Token, "drop messages")
+	if err != nil {
+		return err
 	}
 	if err := d.staleTarget(caller, ref, s); err != nil {
 		return err
@@ -119,11 +116,17 @@ func (d *daemon) dropPending(s *ptySession, by string, operator bool) string {
 // takePending removes the queued messages no write has started on. Without
 // operator, what the operator composed stays.
 func (s *ptySession) takePending(operator bool) []*pendingSend {
+	return s.takeUnless(func(p *pendingSend) bool { return p.human && !operator })
+}
+
+// takeUnless removes the queued messages no write has started on, except those keep
+// names.
+func (s *ptySession) takeUnless(keep func(*pendingSend) bool) []*pendingSend {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var taken, kept []*pendingSend
 	for _, p := range s.pending {
-		if p == s.sending || (p.human && !operator) {
+		if p == s.sending || keep(p) {
 			kept = append(kept, p)
 		} else {
 			taken = append(taken, p)

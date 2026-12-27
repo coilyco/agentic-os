@@ -113,8 +113,10 @@ func inspectNativeShadow(
 	if _, err := os.Stat(lease.SessionRoot); err == nil {
 		session.RootExists = true
 	}
+	// A running session is held whatever its commits say, so they are not judged.
+	judge := !session.Live || session.Released
 	for _, artifact := range lease.Artifacts {
-		session.Artifacts = append(session.Artifacts, inspectNativeArtifact(artifact))
+		session.Artifacts = append(session.Artifacts, inspectNativeArtifact(artifact, judge))
 	}
 	if session.Live && !session.Released {
 		session.Held = "the session process is still running"
@@ -144,11 +146,14 @@ func inspectNativeShadow(
 		session.Held = strings.Join(blocked, "; ")
 		return session
 	}
+	if session.Held = nativeSessionRootHold(lease.SessionRoot, lease.Artifacts); session.Held != "" {
+		return session
+	}
 	session.Releasable = true
 	return session
 }
 
-func inspectNativeArtifact(artifact nativeArtifact) nativeShadowArtifact {
+func inspectNativeArtifact(artifact nativeArtifact, judge bool) nativeShadowArtifact {
 	reading := nativeShadowArtifact{
 		Repository: artifact.Repository,
 		Worktree:   artifact.Worktree,
@@ -174,13 +179,10 @@ func inspectNativeArtifact(artifact nativeArtifact) nativeShadowArtifact {
 		}
 	}
 	reading.Unpushed = nativeUnpushedCommits(artifact)
-	if reading.Unpushed > 0 && !nativeBranchLanded(artifact.Repository, artifact.Branch) {
-		reading.Held = fmt.Sprintf("%d commit(s) exist on no remote", reading.Unpushed)
-		// Landed-only is the release rule, so a branch whose hunks main
-		// rewrote waits for a person, who is told that much. #8277
-		if nativeBranchSubsumed(artifact.Repository, artifact.Branch) {
-			reading.Held += "; main has them except hunks it rewrote, so a person decides whether to delete the branch"
-		}
+	if !judge {
+		return reading
+	}
+	if reading.Held = nativeCommitHold(artifact); reading.Held != "" {
 		return reading
 	}
 	reading.Releasable = true

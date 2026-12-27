@@ -39,6 +39,8 @@ tauri-plugin-notification = "=2.7.0"
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-updater = "=2.14.1"
+# Open at sign-in, off until the person turns it on (COI-5626).
+tauri-plugin-autostart = "=2.7.0"
 # How long since the last key or click, before an open app installs an update.
 windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
 

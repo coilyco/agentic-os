@@ -53,6 +53,8 @@ export interface Host {
   /** What it last listed while not attached, and whether that ask failed (COI-4933). */
   seats?: Session[];
   seatsFailed?: boolean;
+  /** The daemon refused the ask because it is locked, which a person's unlock ends. */
+  seatsLocked?: boolean;
   /** The daemon's weight for a seat started with no host, from its welcome. */
   placement?: number;
   /** The daemon's seat limit, from its welcome, absent for none (COI-4110). */
@@ -78,7 +80,7 @@ export type SessionState = "idle" | "working" | "failed";
 export type ReloadState = "reloading" | "reloaded" | "refused";
 
 /** The daemon detector's reading. Unknown is a screen with no signature. */
-export type TuiState = "starting" | "idle" | "busy" | "choice" | "permission" | "mcp_menu" | "resume_picker" | "login" | "unknown";
+export type TuiState = "starting" | "idle" | "busy" | "choice" | "permission" | "mcp_menu" | "resume_picker" | "login" | "update_prompt" | "unknown";
 
 /** How full a seat's context is, from whichever source its harness has. */
 export interface ContextReading {
@@ -226,6 +228,23 @@ export interface Note {
   at: number;
 }
 
+/** An unsent draft the daemon stashed out of a seat's box (COI-5489). */
+export interface StashedDraft {
+  id: string;
+  session: string;
+  /** Tells the seat from a later one under the same name. */
+  ref: string;
+  role: string;
+  identity: string;
+  /** The seat that stashed it, "auto", or "operator". */
+  by: string;
+  text: string;
+  typedAt: number;
+  stashedAt: number;
+  /** The person put the line about it away. */
+  seen: boolean;
+}
+
 /** One key of a hosted page's store. A null value is a deletion. */
 export interface PageStoreEntry {
   key: string;
@@ -243,6 +262,19 @@ export interface PageStoreRead {
 }
 
 /** A durable host's page stores, behind its `page-store` feature. */
+/** What a daemon counted of one page: opens by a person, and the time of the last. */
+export interface PageViewCount {
+  views: number;
+  lastViewed?: string;
+}
+
+export interface PageViewChannel {
+  /** Reports a page the person opened. The daemon counts it once a minute at most. */
+  opened(page: string): Promise<PageViewCount>;
+  /** Every page the daemon counts, to mark the unopened ones. */
+  counts(): Promise<Record<string, PageViewCount>>;
+}
+
 export interface PageStoreChannel {
   read(artifactId: string, sinceRev?: number): Promise<PageStoreRead>;
   /** A null value deletes. Rejects with PageStoreRefused. */
@@ -291,7 +323,7 @@ export type HostEvent =
   // The link died before the host's receipt for this send, so it may not hold it.
   | { type: "compose_lost"; session: string; sendId: string }
   | { type: "ask"; ask: Ask }
-  | { type: "asked"; id: string; outcome: AskOutcome }
+  | { type: "asked"; id: string; outcome: AskOutcome; picks?: number[]; text?: string }
   | { type: "artifact"; artifact: SeatArtifact }
   | { type: "artifact_update"; id: string; waiting?: boolean; seatEnded?: boolean; endedAt?: number }
   // The daemon's whole set of dismissals. `own` is the page this client just decided.
@@ -300,6 +332,9 @@ export type HostEvent =
   // The daemon's whole set of notes, newest first.
   | { type: "notes"; notes: Note[] }
   | { type: "note_refused"; text: string }
+  // The daemon's whole stash, newest first.
+  | { type: "drafts"; drafts: StashedDraft[] }
+  | { type: "draft_refused"; text: string }
   | { type: "artifact_closed"; id: string }
   // A seat asked to bring one of its pages up (COI-3905). `session` is the page's owner.
   | { type: "artifact_focus"; session: string; id: string }
@@ -519,6 +554,15 @@ export interface LinkedSeat {
   state: string;
 }
 
+/** What a reply box hears back. A daemon that names the seat says which one has it. */
+export interface ReplyReceipt {
+  readonly delivered: boolean;
+  /** The seat that has it, `name@host` from a linked host. */
+  readonly seat?: string;
+  /** Held for the seat, which has not read it yet. */
+  readonly queued?: boolean;
+}
+
 /** A Discord channel the daemon lists. `name` has no `#`. */
 export interface DiscordChannel {
   id: string;
@@ -543,6 +587,8 @@ export interface HostConnection {
   readonly brokered?: boolean;
   /** Asks accounts for a new unlock token. Only a brokered connection has it. */
   unlockAgain?(): void;
+  /** Ends the unlock now. The daemon answers only a remote device (COI-5407). */
+  lock?(): void;
   readonly passkey?: PasskeyChannel;
   readonly approvals?: ApprovalChannel;
   readonly operatorLogins?: OperatorLoginChannel;
@@ -569,14 +615,16 @@ export interface HostConnection {
   readonly feedback?: FeedbackChannel;
   /** Only a durable host's welcome lists `page-store`. */
   readonly pageStore?: PageStoreChannel;
+  /** Counts a person opening a page, behind `page-views` (COI-5679). */
+  readonly pageViews?: PageViewChannel;
   /** The host reads each seat's mode, model and effort (COI-4108). */
   readonly readsHarness?: boolean;
   /** Present when the host keeps seat timers. Rejects in the host's words. */
   readonly cancelTimer?: (timerId: string) => Promise<void>;
   /** Sends the reply box's text, behind `page-reply`. Rejects with PageStoreRefused. */
-  readonly pageReply?: (artifactId: string, text: string) => Promise<{ delivered: boolean }>;
+  readonly pageReply?: (artifactId: string, text: string) => Promise<ReplyReceipt>;
   /** Types a published page reply into its publishing seat, behind `published-reply`. */
-  readonly publishedReply?: (page: string, text: string) => Promise<{ delivered: boolean }>;
+  readonly publishedReply?: (page: string, text: string) => Promise<ReplyReceipt>;
   subscribe(listener: (event: HostEvent) => void): () => void;
   /** Dial now, skipping the backoff. Only a connection that redials has it. */
   retry?(): void;
@@ -598,6 +646,11 @@ export interface HostConnection {
   mergeDismissals?(decisions: PageDecision[]): void;
   /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
+  /** Types a stashed draft back into its seat's box, unsent (`draft-stash`). */
+  restoreDraft?(draftId: string): void;
+  discardDraft?(draftId: string): void;
+  /** Puts the line about a stash away, keeping the draft. */
+  seeDraft?(draftId: string): void;
   /** Resumes a closed seat under a fresh name. Needs the daemon's `reopen` feature. */
   reopenSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss`, COI-4018. */
@@ -612,7 +665,9 @@ export interface HostConnection {
   /** Asks again for a seat's screen when its replay never drew. No new reference. */
   replay(sessionId: string): void;
   detach(sessionId: string): void;
-  input(sessionId: string, data: string): void;
+  /** `inputId` lets a host that lists `input_id` drop a resend it already typed. */
+  input(sessionId: string, data: string, inputId?: string): void;
+  readonly canInputId?: boolean;
   /** The host takes a composer send as one frame (`compose`). It answers `composed`. */
   readonly canCompose?: boolean;
   compose?(sessionId: string, body: string, paths: readonly string[], sendId: string): void;

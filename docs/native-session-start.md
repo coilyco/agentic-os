@@ -47,8 +47,8 @@ that could not run says so, in one line. Stopping was the wrong half of this gat
 deleting it outright would trade a wedge for a plan that silently goes stale. It takes `HOME` from the plan it read, since a shadow
 composing into its own `HOME` leaves the canonical plan stale. The fetch is best-effort, so a host off the network still launches.
 
-`repository-plan.json` seals nothing to verify: it warns until 2026-10-01 and then goes. An unverified plan is never authoritative,
-so cleanup stays off for it as for an absent plan.
+`repository-plan.json` seals nothing to verify and only warns. It, and a `v2` plan with a field this `aos` does not know (COI-48),
+is never authoritative, so cleanup stays off.
 
 ## Branch reaping
 

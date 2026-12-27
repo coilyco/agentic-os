@@ -25,6 +25,7 @@ roles {
 
     role frontend-eng {
         composed-skill tooling-tpm-product-brainstorming
+        composed-skill coding-just
         composed-skill coding-python
         composed-skill "coding-core-*"
         composed-skill "personal-preference-*"
@@ -33,6 +34,7 @@ roles {
 
     role game-dev {
         composed-skill coding-rust
+        composed-skill coding-just
         composed-skill coding-python
         composed-skill "coding-core-*"
         composed-skill "personal-preference-*"
@@ -41,6 +43,7 @@ roles {
 
     role prod-director {
         composed-skill tooling-skill-authoring
+        composed-skill coding-just
         composed-skill coding-python
         composed-skill "tooling-tpm-*"
         composed-skill "tooling-issue-*"
@@ -50,6 +53,7 @@ roles {
 
     role dev-advocate {
         composed-skill tooling-discord-community-host
+        composed-skill coding-just
         composed-skill coding-python
         composed-skill "coding-core-*"
         composed-skill "personal-preference-*"

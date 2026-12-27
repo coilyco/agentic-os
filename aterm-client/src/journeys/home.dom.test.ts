@@ -73,7 +73,8 @@ const seat = (n: string, identity: string, extra: Record<string, unknown> = {}) 
 const MIXED = [
   seat("asks0001", "Asks-Ox", { activity: "Waiting on a merge call", activity_age_seconds: 30 }),
   // Not ready is how the client reads a seat as working: ready and silent is idle.
-  seat("busy0001", "Busy-Ox", { ready: false, activity: "Rebuilding the gate", activity_age_seconds: 30, state_seconds: 360 }),
+  // Inside the 180s start grace, since a longer start reads as parked (COI-5394).
+  seat("busy0001", "Busy-Ox", { ready: false, activity: "Rebuilding the gate", activity_age_seconds: 30, state_seconds: 90 }),
   seat("calm0001", "Calm-Ox", { activity: "Pushed the branch", activity_age_seconds: 30, state_seconds: 600 }),
 ] as never;
 

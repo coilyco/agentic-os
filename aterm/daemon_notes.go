@@ -48,18 +48,36 @@ type notesDocument struct {
 	Notes  []noteRecord `json:"notes"`
 }
 
-// noteStore holds the live notes, oldest first, and the file they persist in. An empty
-// path keeps them in memory.
+// noteStore holds the notes as a replica set, so a peer keeps a copy while this host is
+// down (COI-5810). A dismissal is a tombstone. The zero value is an in-memory store.
 type noteStore struct {
-	mu    sync.Mutex
-	path  string
-	notes []noteRecord
+	once sync.Once
+	set  replicaSet
 }
 
+// maxNoteTombstones is how many dismissals the set remembers. A peer away past the last
+// 1024 could bring an old note back, and the cap of 64 live notes keeps that small.
+const maxNoteTombstones = 1024
+
+// notesReplicaFile holds the set, beside the notes.json it replaced.
+const notesReplicaFile = "replica-notes.json"
+
+func (s *noteStore) init() {
+	s.once.Do(func() { s.set.name, s.set.tombstones = "notes", maxNoteTombstones })
+}
+
+// load opens the set beside path. A host that only has the older notes.json takes its
+// notes into the set once, oldest first, and leaves that file as it was.
 func (s *noteStore) load(path string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.path, s.notes = path, nil
+	s.init()
+	replica := filepath.Join(filepath.Dir(path), notesReplicaFile)
+	_, statErr := os.Stat(replica)
+	if err := s.set.load(replica); err != nil {
+		return err
+	}
+	if statErr == nil {
+		return nil
+	}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -73,82 +91,66 @@ func (s *noteStore) load(path string) error {
 	}
 	for _, each := range document.Notes {
 		if noteID.MatchString(each.ID) && each.Text != "" {
-			s.notes = append(s.notes, each)
+			if _, err := s.add(each); err != nil {
+				return err
+			}
 		}
-	}
-	if over := len(s.notes) - maxNotes; over > 0 {
-		s.notes = s.notes[over:]
 	}
 	return nil
 }
 
-// newestFirst is the order clients draw the stack in. Caller holds mu.
-func (s *noteStore) newestFirst() []noteRecord {
-	out := make([]noteRecord, len(s.notes))
-	for index, each := range s.notes {
-		out[len(s.notes)-1-index] = each
+// snapshot is the live notes, newest first by the stamp each was set under.
+func (s *noteStore) snapshot() []noteRecord {
+	s.init()
+	live := s.set.live()
+	out := make([]noteRecord, 0, len(live))
+	for index := len(live) - 1; index >= 0; index-- {
+		var note noteRecord
+		if json.Unmarshal(live[index].Value, &note) == nil && note.ID == live[index].Key {
+			out = append(out, note)
+		}
 	}
 	return out
 }
 
-func (s *noteStore) snapshot() []noteRecord {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.newestFirst()
-}
-
-// save writes the set. Caller holds mu.
-func (s *noteStore) save(notes []noteRecord) error {
-	if s.path == "" {
-		return nil
-	}
-	encoded, err := json.Marshal(notesDocument{Format: notesFormat, Notes: notes})
+// add keeps a note and dismisses the oldest past maxNotes. The set is untouched on a
+// write failure, so a note the seat was told failed is not shown either.
+func (s *noteStore) add(note noteRecord) ([]noteRecord, error) {
+	s.init()
+	encoded, err := json.Marshal(note)
 	if err == nil {
-		err = os.MkdirAll(filepath.Dir(s.path), 0o700)
-	}
-	if err == nil {
-		err = writeFileAtomic(s.path, encoded, 0o600)
+		_, err = s.set.put(note.ID, encoded)
 	}
 	if err != nil {
-		return fmt.Errorf("could not keep the notes: %w", err)
+		return nil, err
+	}
+	if err := s.trim(); err != nil {
+		return nil, err
+	}
+	return s.snapshot(), nil
+}
+
+// trim dismisses the oldest notes past maxNotes. Replicas holding different notes each
+// trim to the newest 64 of the union, so they agree.
+func (s *noteStore) trim() error {
+	s.init()
+	live := s.set.live()
+	for index := 0; index < len(live)-maxNotes; index++ {
+		if _, _, err := s.set.remove(live[index].Key); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-// add keeps a note, dropping the oldest past maxNotes. The set is untouched on a write
-// failure, so a note the seat was told failed is not shown either.
-func (s *noteStore) add(note noteRecord) ([]noteRecord, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := append(append([]noteRecord(nil), s.notes...), note)
-	if over := len(next) - maxNotes; over > 0 {
-		next = next[over:]
-	}
-	if err := s.save(next); err != nil {
-		return nil, err
-	}
-	s.notes = next
-	return s.newestFirst(), nil
-}
-
 // remove drops one note and reports whether it was held.
 func (s *noteStore) remove(id string) ([]noteRecord, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := make([]noteRecord, 0, len(s.notes))
-	for _, each := range s.notes {
-		if each.ID != id {
-			next = append(next, each)
-		}
-	}
-	if len(next) == len(s.notes) {
-		return s.newestFirst(), false, nil
-	}
-	if err := s.save(next); err != nil {
+	s.init()
+	_, removed, err := s.set.remove(id)
+	if err != nil {
 		return nil, false, err
 	}
-	s.notes = next
-	return s.newestFirst(), true, nil
+	return s.snapshot(), removed, nil
 }
 
 // noteUnits is the length Android counts: UTF-16 code units.
@@ -285,4 +287,14 @@ func (d *daemon) loadNotes(logf func(string, ...any)) {
 	if err := d.notes.load(filepath.Join(filepath.Dir(d.ledgerDir), notesFile)); err != nil {
 		logf("no note is kept: %v", err)
 	}
+}
+
+// notesReplicated tells every client what a peer's notes changed. A push the peer's
+// daemon made already reached its own clients, so this one is silent.
+func (d *daemon) notesReplicated() {
+	if err := d.notes.trim(); err != nil {
+		d.logf("%v", err)
+	}
+	notes := d.notes.snapshot()
+	d.broadcast(frame{Type: "notes", Notes: &notes})
 }

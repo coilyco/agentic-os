@@ -137,8 +137,10 @@ jobs:
           create_tag: true
           tag_name: ${{ needs.plan-release.outputs.tag }}
           release_sha: ${{ inputs.sha || github.sha }}
+          skip_when_stale: true
 
       - id: create
+        if: ${{ steps.tag.outputs.new_tag != '' }}
         uses: ./actions/create-release
         with:
           tag: ${{ needs.plan-release.outputs.tag }}

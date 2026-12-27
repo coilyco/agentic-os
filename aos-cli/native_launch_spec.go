@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -31,7 +32,8 @@ type nativeLaunchSpec struct {
 	EnvUnset     []string          `json:"env_unset"`
 	// ClaudeAIConnectors is absent from an older agent-compose, which reads as no grant.
 	ClaudeAIConnectors []nativeSpecConnector `json:"claude_ai_connectors"`
-	// DeniedTools: tool names the role removes, Claude only.
+	// DeniedTools: tool names the role removes, in Claude's spelling. Claude takes
+	// them as settings and flags, goose as never_allow, and the rest ignore them.
 	DeniedTools []string `json:"denied_tools"`
 }
 
@@ -203,8 +205,14 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 	}
 	scope, err := nativeSpecMCPScope(ctx, spec, role, inventoryHome, nativeSpecStateDir(spec), args)
 	flags := scope.Flags
-	if err != nil || spec.Harness != "claude" {
+	if err != nil {
 		return flags, err
+	}
+	if spec.Harness == "goose" {
+		return gooseIdentityArgs(spec, flags, args, os.Stderr)
+	}
+	if spec.Harness != "claude" {
+		return flags, nil
 	}
 	if spec.SeatName != "" && !nativeSpecArgsCarry(args, "--name") {
 		flags = append(flags, "--name", spec.SeatName)
@@ -214,8 +222,8 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 		if err != nil {
 			return nil, err
 		}
-		if len(scope.Allow) > 0 {
-			settings, err = writeConnectorSettings(filepath.Join(nativeSpecStateDir(spec), "mcp"), role, settings, scope.Allow, scope.Deny)
+		if deny := append(slices.Clone(spec.DeniedTools), scope.Deny...); len(scope.Allow) > 0 || len(deny) > 0 {
+			settings, err = writeConnectorSettings(filepath.Join(nativeSpecStateDir(spec), "mcp"), role, settings, scope.Allow, deny)
 			if err != nil {
 				return nil, err
 			}

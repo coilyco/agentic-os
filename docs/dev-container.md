@@ -41,7 +41,8 @@ and arm64) and layers features on it.
 - **`agentic-os-media`** - ffmpeg and ImageMagick.
 - **`agentic-os-agent`** - `aos`, `aosguard`, agent-compose, the claude, codex,
   goose, opencode and mcporter harnesses, the Claude managed settings, and the
-  guarded `git`, `rm`, `find` and `mv` shims. The shims build in place from
+  guarded `git`, `rm`, `find` and `mv` shims and the Go `kubectl`, `helm`, `ssh`, `scp`
+  and `sftp` guard. The shims build in place from
   sources the `aos` release bundle carries ([`stage-shim-src.sh`](../scripts/stage-shim-src.sh)).
   The feature's build fails if a shim is not first on PATH or a guarded
   `git commit --no-verify` is not refused.
@@ -93,7 +94,12 @@ architectures without installing: `VERIFY_ONLY=1 ARCH=amd64 bash install.sh`, th
 
 [`workflow_contract.json`](../agentic_os/workflow_contract.json) owns the runner
 labels. No job uses a self-hosted runner (COI-2967, COI-3042), so the hook rejects
-`kai-server` and every other label outside the hosted list.
+`kai-server` and every other label outside the hosted list. `macos-15` is the one
+hosted label for public repos only, since it bills a private repo at 10x.
+`hosted_scoped` names a label one job may use, `ubuntu-24.04-arm` for the seat guard build (COI-5693). The hook
+reads visibility from the Actions event payload when it names this repo, else from
+the GitHub REST API (a token header when `GITHUB_TOKEN` or `GH_TOKEN` is set), and
+unknown reads as private, with the reason on stderr.
 
 - **By hand** - put `actions/setup-ci` first, then `actions/setup-go` with
   `go-version-file` where the repo builds Go, a `~/.cache/pre-commit` cache, and

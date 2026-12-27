@@ -114,6 +114,8 @@ type timerStore struct {
 	// sending is each due timer's message on its way, and failed when the last one failed.
 	sending map[string]*pendingSend
 	failed  map[string]time.Time
+	// changed runs after the held set changes, so peers hear of it (COI-5809).
+	changed func()
 }
 
 // load reads path. A file it cannot read is set aside, never written over.
@@ -169,7 +171,14 @@ func (ts *timerStore) add(t seatTimer) error {
 		return err
 	}
 	ts.timers = next
+	ts.nudge()
 	return nil
+}
+
+func (ts *timerStore) nudge() {
+	if ts.changed != nil {
+		ts.changed()
+	}
 }
 
 // remove forgets a timer, saying whether it was held.
@@ -183,6 +192,7 @@ func (ts *timerStore) remove(id string) (bool, error) {
 	ts.timers = next
 	delete(ts.sending, id)
 	delete(ts.failed, id)
+	ts.nudge()
 	return true, ts.keep(next)
 }
 
@@ -326,6 +336,11 @@ func (d *daemon) fireTimers(now time.Time) {
 			continue
 		}
 		late := now.Sub(t.Due)
+		// A peer may have taken it over while this host was away, and it says so once
+		// the link is back, so a long-late timer waits for that first (COI-5809).
+		if late > timerLate && d.timersUnsettled(now) {
+			continue
+		}
 		s := timerSeat(t, seats)
 		if late > timerDrop && s == nil {
 			if _, err := d.timers.remove(t.ID); err != nil {
@@ -395,18 +410,31 @@ func (d *daemon) watchTimers(done <-chan struct{}, every time.Duration) {
 	defer d.guard("timers")
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	last := time.Now()
+	d.holdLateTimers(last.Add(timerSettle))
 	for {
 		select {
 		case <-done:
 			return
 		case <-ticker.C:
+			// A gap this long is a sleep, and the links are down until the next sweep.
+			if now := time.Now(); now.Sub(last) > 30*time.Second {
+				d.holdLateTimers(now.Add(timerSettle))
+			}
+			last = time.Now()
 			d.fireTimers(time.Now())
+			d.takeOverTimers(time.Now())
+			d.fireDeadlines(time.Now())
 		}
 	}
 }
 
 // timerDone forgets a timer whose message is settled for good.
 func (d *daemon) timerDone(id string) {
+	if claimed, ok := strings.CutPrefix(id, takeoverPrefix); ok {
+		d.finishTakeover(claimed)
+		return
+	}
 	if !strings.HasPrefix(id, timerIDPrefix) {
 		return
 	}
@@ -517,4 +545,20 @@ func (d *daemon) withdrawQueued(id string) {
 			s.nudge()
 		}
 	}
+}
+
+// timersLeft is a sentence naming the armed timers a close of s leaves for its
+// conversation, or "" for none (COI-5370).
+func (d *daemon) timersLeft(s *ptySession) string {
+	var left []string
+	for _, t := range d.timers.snapshot() {
+		if t.Answer == "" && t.follows(s) {
+			left = append(left, fmt.Sprintf("%s due %s %q", t.ID, t.Due.UTC().Format("01-02 15:04Z"), cleanLine(t.Prompt, 48)))
+		}
+	}
+	if len(left) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(". It left %d armed timer(s) for its conversation, which `treehouse timer cancel <id>` cancels: %s",
+		len(left), strings.Join(left, "; "))
 }

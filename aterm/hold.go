@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -456,7 +457,8 @@ func startHolder(socket string, spec frame) (int, error) {
 		return 0, err
 	}
 	defer log.Close()
-	command := exec.Command(self, holdCommand, "--socket", socket)
+	program, args := holderCommand(self, socket, runtime.GOOS, os.Getenv(seatSliceEnv), os.Getenv(seatCPUWeightEnv), seatScopeUsable)
+	command := exec.Command(program, args...)
 	command.Stderr = log
 	command.Dir = "/"
 	command.SysProcAttr = detachAttr()

@@ -217,7 +217,7 @@ describe("a page's push", () => {
     await worker.push({ kind: "notify", session: "s1", title: "Grading", body: "b", tag: `treehouse-page-${page}`, page });
     expect(worker.shown[0]!.options.data).toEqual({ session: "s1", page });
     await worker.tap(worker.shown[0]!.options.data);
-    expect(worker.opened).toEqual([`${SCOPE}?page=${page}`]);
+    expect(worker.opened).toEqual([`${SCOPE}p/${page}`]);
   });
 
   it("tells an open window to show it", async () => {

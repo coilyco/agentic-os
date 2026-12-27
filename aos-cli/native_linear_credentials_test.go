@@ -103,6 +103,36 @@ func appMint(token string, err error) linearAppMint {
 	return func(context.Context, linearAppCredentials) (string, error) { return token, err }
 }
 
+func TestApplyLinearLaunchPrefersTheRoleAppOverAnAmbientKey(t *testing.T) {
+	t.Parallel()
+	app := appFetch(linearAppCredentials{ClientID: "id", ClientSecret: "secret"}, true, nil)
+	none := appFetch(linearAppCredentials{}, false, nil)
+	for name, tc := range map[string]struct {
+		role, ambient, want string
+		app                 linearAppFetch
+	}{
+		"app over ambient":        {"eng-platform", "Bearer shared", "Bearer app-token", app},
+		"app over fetched key":    {"eng-platform", "", "Bearer app-token", app},
+		"no app keeps ambient":    {"eng-platform", "Bearer shared", "Bearer shared", none},
+		"no role keeps ambient":   {"", "Bearer shared", "Bearer shared", app},
+		"no app uses fetched key": {"eng-platform", "", "Bearer fetched", none},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fake := &linearEnvFake{env: map[string]string{}}
+			if tc.ambient != "" {
+				fake.env["LINEAR_MCP_AUTHORIZATION"] = tc.ambient
+			}
+			applyLinearLaunch(context.Background(), &bytes.Buffer{}, tc.role, fake.lookup, fake.set,
+				func(context.Context) (string, error) { return "fetched", nil },
+				tc.app, appMint("app-token", nil))
+			if got := fake.env["LINEAR_MCP_AUTHORIZATION"]; got != tc.want {
+				t.Fatalf("LINEAR_MCP_AUTHORIZATION = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestApplyLinearRoleAppSwapsOnlyTheMCPAuthorization(t *testing.T) {
 	t.Parallel()
 	fake := &linearEnvFake{env: map[string]string{

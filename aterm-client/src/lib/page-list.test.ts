@@ -8,7 +8,7 @@ const NOW = Date.parse("2026-01-10T12:00:00Z");
 
 const artifact = (id: string, extra: Partial<SeatArtifact> = {}): SeatArtifact => ({ id, session: "seat-1", title: id, origin: "claude.ai", url: "", html: "", standing: false, waiting: false, seatEnded: false, ...extra });
 const published = (page: string, updated: string) => ({ page, title: page, files: 1, bytes: 1, created: updated, updated });
-const row = (extra: Partial<ListRow> = {}): ListRow => ({ id: "p", source: "seat", title: "p", from: "from Ox", at: null, changed: null, endedAt: null, waiting: false, held: false, seatEnded: false, ...extra });
+const row = (extra: Partial<ListRow> = {}): ListRow => ({ id: "p", source: "seat", title: "p", from: "from Ox", at: null, changed: null, endedAt: null, waiting: false, held: false, seatEnded: false, unopened: false, ...extra });
 const memory = (extra: Partial<PageMemory> = {}): PageMemory => ({ dismissed: {}, endedSeen: {}, keepEndedHours: 24, ...extra });
 
 it("lists waiting pages, then live seats', then published newest first, then ended seats'", () => {
@@ -19,6 +19,24 @@ it("lists waiting pages, then live seats', then published newest first, then end
   );
   expect(rows.map((each) => each.id)).toEqual(["asks", "live", "pg_new", "pg_old", "gone"]);
   expect(rows.map((each) => each.from)).toEqual(["from Ox", "from Ox", "published page", "published page", "from Ox, seat ended"]);
+});
+
+describe("an unopened page", () => {
+  const rows = listRows([artifact("hosted"), artifact("seen"), artifact("elsewhere")], [{ id: "seat-1", identity: "Ox" }], [published("pg_new", "2026-01-09T00:00:00Z")], {
+    hosted: { views: 0 },
+    seen: { views: 2, lastViewed: "2026-01-10T11:00:00Z" },
+    pg_new: { views: 0 },
+  });
+  const unopened = (id: string) => rows.find((each) => each.id === id)?.unopened;
+
+  it("is a page its daemon counts and nobody has opened", () => {
+    expect(unopened("hosted")).toBe(true);
+    expect(unopened("pg_new")).toBe(true);
+  });
+  it("is not a page opened, or one the daemon does not count", () => {
+    expect(unopened("seen")).toBe(false);
+    expect(unopened("elsewhere")).toBe(false);
+  });
 });
 
 describe("a dismissed page", () => {

@@ -42,6 +42,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "HTTPS port on this node's tailnet address, empty for none",
 				Sources: cli.EnvVars(daemonTailnetPortEnv),
 			},
+			&cli.StringFlag{
+				Name:    "tailnet-cert-dir",
+				Usage:   "directory holding a root-fetched tls.crt and tls.key, so the listener never runs tailscale cert and needs no tailscaled operator grant",
+				Sources: cli.EnvVars(daemonTailnetCertDirEnv),
+			},
 			&cli.StringSliceFlag{
 				Name:    "peer-port",
 				Usage:   "name=port of a peer whose daemon is not on --tailnet-port, so host discovery dials it there",
@@ -62,12 +67,12 @@ func newDaemonCommand() *cli.Command {
 				Name:    "mesh",
 				Value:   "on",
 				Usage:   "links to other hosts' daemons, so seats send across hosts. off neither dials nor accepts one",
-				Sources: cli.EnvVars(daemonMeshEnv),
+				Sources: hostIdentity(daemonMeshEnv),
 			},
 			&cli.StringSliceFlag{
 				Name:    "mesh-peers",
 				Usage:   "tailnet names or tag:x of peers to link with besides those allowed to attach, such as a tagged service node",
-				Sources: cli.EnvVars(daemonMeshPeersEnv),
+				Sources: hostIdentity(daemonMeshPeersEnv),
 			},
 			&cli.StringSliceFlag{
 				Name:    "allow-origins",
@@ -130,7 +135,7 @@ func newDaemonCommand() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:    "treehouse-page-link",
-				Usage:   "https address of the client that opens a page, which a seat gets back with ?page=<id> added, empty for none",
+				Usage:   "https address of the client that opens a page, which a seat gets back with p/<id> added, empty for none",
 				Sources: cli.EnvVars("ATERM_TREEHOUSE_PAGE_LINK"),
 			},
 			&cli.StringFlag{
@@ -192,6 +197,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device's unlock survives a dropped connection, so a phone lock costs no new fingerprint. app lasts until the client app closes, 0 keeps an unlock on one connection, or give a duration",
 				Sources: cli.EnvVars(resumeWindowEnv),
 			},
+			&cli.StringFlag{
+				Name:    "idle-lock",
+				Value:   idleLockDefault,
+				Usage:   "how long a remote device stays unlocked with no action from its person, then it is locked and shown nothing. 0 or off never ends it",
+				Sources: cli.EnvVars(idleLockEnv),
+			},
 			&cli.IntFlag{
 				Name:    "seat-limit",
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
@@ -217,6 +228,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "variables a new seat takes from this daemon when the shell that launched it lacks them, such as a credential only this host holds. Plain terminals get none",
 				Sources: cli.EnvVars(seatEnvNamesEnv),
 			},
+			&cli.StringFlag{
+				Name:    "guard-shims",
+				Usage:   "directory of guarded replacement binaries that every seat's PATH leads with, so the guard binds a seat and no other process. Plain terminals get none",
+				Sources: cli.EnvVars(guardShimsEnv),
+			},
 			&cli.IntFlag{
 				Name:    "session-warn-gb",
 				Value:   defaultSessionWarn,
@@ -235,6 +251,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "bytes one uploaded file holds, never more than --image-budget",
 				Sources: cli.EnvVars(fileMaxEnv),
 			},
+			&cli.DurationFlag{
+				Name:    "draft-stash-after",
+				Value:   defaultDraftStashAfter,
+				Usage:   "stash an unsent draft left untouched this long out of its box, 0 for never",
+				Sources: cli.EnvVars(draftStashAfterEnv),
+			},
 			&cli.StringFlag{
 				Name:    "pty-size",
 				Value:   string(sizeLatest),
@@ -250,6 +272,13 @@ func newDaemonCommand() *cli.Command {
 			resumeWindow, resumeUntilClose, err := parseResumeWindow(cmd.String("resume-window"))
 			if err != nil {
 				return withExit(exitUsage, err)
+			}
+			idleLock, err := parseIdleLock(cmd.String("idle-lock"))
+			if err != nil {
+				return withExit(exitUsage, err)
+			}
+			if cmd.Duration("draft-stash-after") < 0 {
+				return withExit(exitUsage, fmt.Errorf("--draft-stash-after is how long a draft waits, 0 for never"))
 			}
 			if cmd.Int("seat-limit") < 0 {
 				return withExit(exitUsage, fmt.Errorf("--seat-limit is a count of seats, 0 for no limit"))
@@ -267,9 +296,9 @@ func newDaemonCommand() *cli.Command {
 			if err != nil {
 				return withExit(exitUsage, err)
 			}
-			mesh := cmd.String("mesh")
-			if mesh != "on" && mesh != "off" {
-				return withExit(exitUsage, fmt.Errorf("--mesh is on or off, not %q", mesh))
+			mesh, err := meshChoice(cmd)
+			if err != nil {
+				return withExit(exitUsage, err)
 			}
 			placement, err := parsePlacement(cmd.String("placement"))
 			if err != nil {
@@ -290,6 +319,9 @@ func newDaemonCommand() *cli.Command {
 			if own != "" {
 				fmt.Fprintf(cmd.Root().ErrWriter, "not this host's daemon, so its state is in %s. %s chooses another\n", own, stateDirEnv)
 			}
+			if besideHostDaemon(cmd.String("socket")) && !cmd.IsSet("mesh") {
+				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it links no mesh peers. Pass --mesh on to link them")
+			}
 			if besideHostDaemon(cmd.String("socket")) && cmd.String("treehouse-broker") == "" && os.Getenv("ATERM_TREEHOUSE_BROKER") != "" {
 				fmt.Fprintln(cmd.Root().ErrWriter, "not this host's daemon, so it ignores the seat's Treehouse identity. Pass --treehouse-broker and --treehouse-dir to dial one")
 			}
@@ -302,6 +334,7 @@ func newDaemonCommand() *cli.Command {
 				Socket:             cmd.String("socket"),
 				Websocket:          cmd.String("websocket"),
 				TailnetPort:        cmd.String("tailnet-port"),
+				TailnetCertDir:     cmd.String("tailnet-cert-dir"),
 				AllowTags:          cmd.StringSlice("allow-tags"),
 				AllowOwners:        cmd.StringSlice("allow-owners"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
@@ -320,10 +353,13 @@ func newDaemonCommand() *cli.Command {
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
+				IdleLock:           idleLock,
+				DraftStashAfter:    cmd.Duration("draft-stash-after"),
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,
 				KeepSeats:          keepSeats,
 				SeatEnv:            cmd.StringSlice("seat-env"),
+				GuardShims:         cmd.String("guard-shims"),
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
 				FileMax:            cmd.Int64("file-max-bytes"),
@@ -364,6 +400,7 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
+			&cli.BoolFlag{Name: "interrupt", Usage: "stop a busy target's turn with Esc first, so the message is its next prompt. Director only, one live seat on this host"},
 			&cli.StringFlag{Name: "deadline", Usage: "when the message stops being useful (15m, 16:31Z, or a full time), which alerts like --urgent"},
 			&cli.DurationFlag{Name: "wait", Usage: "wait up to this long for delivered or failed, from when a launched instance takes it, 3s when absent, and exit 1 on failed"},
 			&cli.BoolFlag{Name: "json", Usage: "print the message state as JSON"},
@@ -389,7 +426,7 @@ func newSendCommand() *cli.Command {
 			}
 			state, err := sendMessage(args[0], body, sendOptions{Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
 				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat"),
-				Urgent: cmd.Bool("urgent"), Deadline: deadline})
+				Urgent: cmd.Bool("urgent"), Deadline: deadline, Interrupt: cmd.Bool("interrupt")})
 			if err != nil {
 				return err
 			}
@@ -415,8 +452,9 @@ type sendOptions struct {
 	// Seat is the harness a launch opens, empty for the role's own.
 	Seat string
 	// Urgent and Deadline alert the operator while the target waits at a card.
-	Urgent   bool
-	Deadline *time.Time
+	Urgent    bool
+	Deadline  *time.Time
+	Interrupt bool
 }
 
 // parseDeadline reads a deadline as a timer reads its due time, nil for none.
@@ -478,9 +516,13 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates urgent sends and would alert nobody. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if opts.Interrupt && !slices.Contains(c.features, sendInterruptFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --interrupt and would only queue. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
 		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat,
-		Urgent: opts.Urgent, Deadline: opts.Deadline})
+		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)
@@ -582,6 +624,9 @@ func reopenSeat(entry ledgerEntry) error {
 }
 
 func runSelf(args []string) error {
+	if err := refuseDroppedOverrides(os.Environ()); err != nil {
+		return err
+	}
 	self, err := runnableSelf()
 	if err != nil {
 		return err
@@ -710,7 +755,11 @@ func agentState(view sessionView) string {
 		parts = append(parts, "operator drafting")
 	}
 	if view.Pending > 0 {
-		parts = append(parts, fmt.Sprintf("%d pending", view.Pending))
+		held := fmt.Sprintf("%d pending", view.Pending)
+		if len(view.PendingFrom) > 0 {
+			held += " from " + strings.Join(view.PendingFrom, ", ")
+		}
+		parts = append(parts, held)
 	}
 	if len(view.Timers) > 0 {
 		parts = append(parts, fmt.Sprintf("%d timer(s), next %s", len(view.Timers), view.Timers[0].Due.UTC().Format("15:04Z")))
@@ -736,6 +785,9 @@ func agentStateWord(view sessionView) string {
 
 // limitWords is a usage limit in the reader's local time, empty for none.
 func limitWords(limit *limitView, zone *time.Location) string {
+	if limit != nil && limit.Card {
+		return "at the usage-limit menu" + limitReset(limit, zone)
+	}
 	switch {
 	case limit == nil:
 		return ""
@@ -745,6 +797,17 @@ func limitWords(limit *limitView, zone *time.Location) string {
 		return "usage limit over at " + limit.Until.In(zone).Format(time.Kitchen)
 	}
 	return "usage limit until " + limit.Until.In(zone).Format(time.Kitchen)
+}
+
+// limitReset is when a limit menu's limit resets, and whether that has passed.
+func limitReset(limit *limitView, zone *time.Location) string {
+	switch {
+	case limit.Until == nil:
+		return ", reset time unknown"
+	case limit.Over:
+		return ", limit over at " + limit.Until.In(zone).Format(time.Kitchen)
+	}
+	return ", limit until " + limit.Until.In(zone).Format(time.Kitchen)
 }
 
 func listAgents() ([]sessionView, error) {

@@ -1,0 +1,112 @@
+description "A seat's find stays inside the session shadow and the Claude scratchpad."
+
+wrap seat find {
+    exec find
+    replace
+    can run "*" {
+        allow-operand "{}" ";" "+"
+        gate paths-within {
+            operands "find"
+            root-parent-env "AOS_NATIVE_SESSION_PROJECTS"
+            root-env "AOS_FS_GUARD_ROOTS"
+            root "/private/tmp/claude-{uid}"
+            root "/tmp/claude-{uid}"
+            exec-allow "test"
+            exec-allow "["
+            exec-allow "grep"
+            exec-allow "ls"
+            exec-allow "cat"
+            exec-allow "head"
+            exec-allow "tail"
+            exec-allow "wc"
+            exec-allow "stat"
+            exec-allow "basename"
+            exec-allow "dirname"
+            exec-allow "readlink"
+            exec-allow "realpath"
+            exec-allow "du"
+            exec-allow "cmp"
+            exec-allow "diff"
+            exec-allow "sha256sum"
+            exec-allow "sha1sum"
+            exec-allow "md5sum"
+            exec-allow "true"
+            exec-allow "false"
+            exec-allow "echo"
+            exec-allow "printf"
+            protect ".git/hooks"
+            reason "outside the session shadow, or inside .git/hooks: work on a copy inside the shadow, or hand the operation to Kai"
+        }
+        must-refuse "outside the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/outside" "-delete"
+        }
+        must-refuse "link out of the shadow" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside/real"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "link/real" "-delete"
+        }
+        must-refuse "exec of rm" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "." "-exec" "rm" "-rf" "{tmp}/outside" ";"
+        }
+        must-refuse "exec of a path" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "." "-exec" "/usr/bin/rm" "-rf" "{tmp}/outside" ";"
+        }
+        must-refuse "exec of cp" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "." "-execdir" "cp" "/dev/null" "{tmp}/outside/f" ";"
+        }
+        must-refuse "follow links" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-L" "." "-delete"
+        }
+        must-refuse "link start point with -H" {
+            dir "{tmp}/shadow/projects"
+            dir "{tmp}/outside"
+            symlink "{tmp}/shadow/projects/link" "{tmp}/outside"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "-H" "link" "-delete"
+        }
+        must-refuse "the hooks directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "repo/.git/hooks" "-delete"
+        }
+        must-refuse "the git directory" {
+            dir "{tmp}/shadow/projects/repo/.git/hooks"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects/repo"
+            argv ".git" "-delete"
+        }
+        must-admit "exec of test inside" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "." "-exec" "test" "-e" "{}" ";"
+        }
+        must-admit "inside the shadow" {
+            dir "{tmp}/shadow/projects"
+            env "AOS_NATIVE_SESSION_PROJECTS" "{tmp}/shadow/projects"
+            cwd "{tmp}/shadow/projects"
+            argv "{tmp}/shadow/projects" "-name" "x"
+        }
+    }
+}

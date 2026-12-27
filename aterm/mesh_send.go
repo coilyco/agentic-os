@@ -46,7 +46,9 @@ type meshSeat struct {
 type remoteSender struct{ host string }
 
 type owedReceipt struct {
-	sender     *ptySession
+	sender *ptySession
+	// remote is a sender on another host, for a message this daemon moved on to a third.
+	remote     *remoteSender
 	notifyIdle bool
 	expires    time.Time
 	// from, target and accepted name the message to clients watching for its outcome.
@@ -301,6 +303,15 @@ func (d *daemon) meshNotice(link *meshLink, message frame) {
 	}
 	state := peerState(*message.Message, link.host)
 	state.ID = message.SendID
+	if owed.remote != nil {
+		if (message.Kind == eventReceipt && (!owed.notifyIdle || state.State == "failed")) || (message.Kind != eventReceipt && message.Kind != eventPrompt) {
+			d.mesh.settle(key)
+		}
+		if message.Kind == eventReceipt || owed.notifyIdle {
+			go d.tellRemote(owed.remote, message.Kind, state)
+		}
+		return
+	}
 	where := state.Session
 	if where == "" {
 		where = "the session on " + link.host
@@ -420,8 +431,8 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 	return frame{Message: &snapshot}
 }
 
-// launchFor holds a remote send for a seat this daemon opens itself, since the sender's
-// own launcher is on another host.
+// launchFor holds a send for a seat this daemon opens itself, for a sender with no
+// launcher here: one on another host, or the owner.
 func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) {
 	pending.target, pending.fresh = role, fresh
 	pending.setState("launching", "no live session, one was asked to open")
@@ -429,21 +440,16 @@ func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) 
 	d.orphans = append(d.orphans, pending)
 	d.mu.Unlock()
 	d.saveOrphans()
-	d.logf("opening a %s seat for a send from %s", role, pending.remote.host)
+	asker := "the owner"
+	if pending.remote != nil {
+		asker = pending.remote.host
+	}
+	d.logf("opening a %s seat for a send from %s", role, asker)
 	go func() {
 		defer d.guard("mesh launch")
 		err := d.launch(role, seat)
-		if err == nil {
-			return
-		}
-		d.mu.Lock()
-		before := len(d.orphans)
-		d.orphans = slices.DeleteFunc(d.orphans, func(p *pendingSend) bool { return p == pending })
-		waiting := len(d.orphans) < before
-		d.mu.Unlock()
-		if waiting {
-			d.saveOrphans()
-			d.logf("could not open a %s seat for %s: %v", role, pending.remote.host, err)
+		if err != nil && d.dropOrphan(pending) {
+			d.logf("could not open a %s seat for %s: %v", role, asker, err)
 			pending.setState("failed", clipTo(fmt.Sprintf("opening it failed: %v", err), maxReason))
 		}
 	}()
@@ -513,6 +519,62 @@ func statusFromPeer(status sessionStatus, name string) sessionStatus {
 		status.Awake.Detail = caretControls(clip(status.Awake.Detail))
 	}
 	return status
+}
+
+// namesSeat is whether target is a seat's own name or its identity, the two ways a bare
+// word picks out one seat and not a role or a harness.
+func namesSeat(name, identity, target string) bool {
+	return name == target || (slugify(identity) == slugify(target) && slugify(target) != "")
+}
+
+// refuseSharedName stops a bare name a local seat and a linked host's seat both answer
+// to, which reached the local one, delivered (COI-5443). Roles stay local-first.
+func (d *daemon) refuseSharedName(message frame) error {
+	if message.New || message.Launch {
+		return nil
+	}
+	return d.sharedNameRefusal(message.Target)
+}
+
+// oneNamed is oneTarget for a bare name a person typed, refusing one a linked host shares
+// (COI-5521). A host or ref in the target already says which seat, so it skips the ask.
+func (d *daemon) oneNamed(target string, qualified bool) (*ptySession, error) {
+	s, err := d.oneTarget(target)
+	if err != nil || qualified {
+		return s, err
+	}
+	if err := d.sharedNameRefusal(target); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// sharedNameRefusal is the refusal for a target a local seat and a linked host both name.
+func (d *daemon) sharedNameRefusal(target string) error {
+	target = strings.TrimSpace(target)
+	if d.mesh.hostNames() == "none" {
+		return nil
+	}
+	local := d.resolve(target)
+	if len(local) != 1 || !namesSeat(local[0].name, local[0].identity, target) {
+		return nil
+	}
+	var others []string
+	for _, seat := range d.remoteSeats() {
+		if namesSeat(seat.Name, seat.Identity, target) {
+			others = append(others, seat.To)
+		}
+	}
+	if len(others) == 0 {
+		return nil
+	}
+	here := local[0].name
+	if d.mesh.self != nil {
+		if self, err := d.mesh.self(); err == nil {
+			here += "@" + shortName(self)
+		}
+	}
+	return withExit(exitUsage, fmt.Errorf("%q matches %s and %s, name one", target, here, strings.Join(others, ", ")))
 }
 
 var errMeshTargetNotFound = errors.New("no linked host has that session")

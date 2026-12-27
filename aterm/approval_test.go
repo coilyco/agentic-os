@@ -90,6 +90,13 @@ func (r *approvalRig) phone() *conn {
 	return phone
 }
 
+// watcher is a client that only subscribes, so it needs no unlock of its own.
+func (r *approvalRig) watcher() *conn {
+	watcher := pipeClient(r.t, r.d, peerStanding{web: true})
+	nextFrame(r.t, watcher, "welcome")
+	return watcher
+}
+
 func (r *approvalRig) deviceSignature(prefix string, challenge string) string {
 	raw, err := rawURL.DecodeString(challenge)
 	if err != nil {
@@ -215,7 +222,7 @@ func TestWithoutTheOptionAPersonalHostStillAsksTouchID(t *testing.T) {
 // subscribes while it waits is told at once, so the prompt needs no polling.
 func TestSubscribedClientsHearAnApprovalOpenAndSettle(t *testing.T) {
 	r := newApprovalRig(t)
-	watcher := r.phone()
+	watcher := r.watcher()
 	if _, err := watcher.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +231,7 @@ func TestSubscribedClientsHearAnApprovalOpenAndSettle(t *testing.T) {
 	if len(opened.Approvals) != 1 {
 		t.Fatalf("an opened approval should be announced: %+v", opened.Approvals)
 	}
-	late := r.phone()
+	late := r.watcher()
 	if _, err := late.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::forget,
       commands::session_read,
       commands::session_write,
-      commands::session_clear
+      commands::session_clear,
+      commands::resume_read,
+      commands::resume_write,
+      commands::resume_clear
     ])
     .setup(|app, api| {
       #[cfg(mobile)]

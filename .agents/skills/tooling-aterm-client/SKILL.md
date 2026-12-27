@@ -84,14 +84,15 @@ than editing it by hand.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, and what a tap does.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android with the `speak` plugin.
-* [save-file.md](references/save-file.md) - the app's `savefile` plugin: what Download does inside the app, the five commands, and where a file lands.
+* [save-file.md](references/save-file.md) - the `savefile` plugin: what Download does in the app, and where a file lands.
 * [android-sharetarget.md](references/android-sharetarget.md) - Android's Share sheet.
 * [attachments.md](references/attachments.md) - any file on a message.
-* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab or an authentication session, and the return to the page.
-* [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key, as a person sees it.
-* [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: the frames, the attestation checks, and the app origin.
+* [system-browser.md](references/system-browser.md) - the `systembrowser` plugin: sign-in in a Custom Tab, and the return.
+* [device-key.md](references/device-key.md) - the Android app's unlock with the phone's own key.
+* [device-key-daemon.md](references/device-key-daemon.md) - the daemon half: frames, attestation checks, app origin.
 * [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
-* [resume.md](references/resume.md) - the unlock that survives a phone lock, its window setting, and the Pixel procedure.
+* [resume.md](references/resume.md) - the unlock that survives a phone lock, and its window.
+* [replica.md](references/replica.md) - state every linked daemon copies, so notes outlive their host.
 * [passkey-replica.md](references/passkey-replica.md) - one enrollment for every daemon: a primary publishes it, replicas follow.
 * [operator-logins.md](references/operator-logins.md) - AWS and gcloud renewal from a phone.
 * [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: its three settings and how a channel unlocks with an accounts token.
@@ -101,6 +102,7 @@ than editing it by hand.
 * [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): files, caps, guards.
 * [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
 * [page-ask.md](references/page-ask.md) - `ask_page`, a daemon-rendered question page.
+* [Typed pages](references/page-typed.md)
 * [page-open.md](references/page-open.md) - open, share or cite a page by URL.
 * [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
 * [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits.

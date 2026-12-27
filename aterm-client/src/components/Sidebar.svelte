@@ -22,7 +22,7 @@
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
   import { MACHINE_KIND_LABEL } from "../lib/machine-kind";
-  import { stateWithAge } from "../lib/age";
+  import { stalledAtStart, stalledText, stateWithAge } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { seatSummary, type Summary } from "../lib/seat-summary";
@@ -275,6 +275,7 @@
     if (session.limit) return limitText(session.limit, now);
     if (app.unseen[session.id]) return stateWithAge("done, your turn", session.quietSince, now);
     if (session.drafting) return "you're typing";
+    if (stalledAtStart(session, now)) return stalledText(session);
     if (session.pending) return `${session.pending} ${session.pending === 1 ? "message" : "messages"} waiting`;
     // A seat still starting has written nothing yet, so there is no quiet time to count.
     return stateWithAge(session.state, session.starting ? undefined : session.quietSince, now);
@@ -306,6 +307,7 @@
   function activity(session: Session, asking: string | null): string {
     if (session.state === "failed") return "failed";
     if (waiting(session, asking)) return "asking";
+    if (stalledAtStart(session, now)) return "stalled";
     if (app.unseen[session.id]) return "unseen";
     return session.state;
   }
@@ -393,7 +395,7 @@
     <!-- Beside its row on screen, and outside the tablist, which holds tabs only. -->
     {#each machines as row, index (row.host.id)}
       {#if row.stale[0]}
-        <button type="button" class="repair" style:grid-row={index + 1} aria-label={`Fix the direct route to ${row.label}`} onclick={() => fixRoute(row.stale[0]!)}>Fix</button>
+        <button type="button" class="button repair" style:grid-row={index + 1} aria-label={`Fix the direct route to ${row.label}`} onclick={() => fixRoute(row.stale[0]!)}>Fix</button>
       {/if}
     {/each}
   </div>
@@ -404,7 +406,7 @@
   <CloseNote />
   {#if hiddenCount}
     <p class="waiting" role="status">{hiddenCount} {hiddenCount === 1 ? "seat is" : "seats are"} hidden.</p>
-    <div class="note-actions"><button type="button" onclick={() => { fadeInNew(nav, '[role="tab"]'); showAllRoles(); }}>Show them</button></div>
+    <div class="note-actions"><button type="button" class="button" onclick={() => { fadeInNew(nav, '[role="tab"]'); showAllRoles(); }}>Show them</button></div>
   {/if}
   {#if all && others.groups.length && live.running.length}
     <h3>{hereLabel} <span class="count">{live.running.length + besideCount}</span></h3>
@@ -591,7 +593,7 @@
   .hosts { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center; }
   .hosts [role="tablist"] { display: contents; }
   .hosts .tab { grid-column: 1; }
-  .repair { grid-column: 2; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--warn); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
+  .repair { grid-column: 2; min-width: 44px; border-color: var(--warn); }
   .detail.stale { color: var(--warn-text); }
   /* One footer row, so what is not a seat takes one line. */
   .links { display: flex; gap: 6px; padding-top: 6px; }
@@ -603,7 +605,6 @@
   .fold-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
   @media (prefers-reduced-motion: reduce) { .fold-toggle .chevron { transition: none; } }
   .note-actions { display: flex; gap: 8px; margin: 4px 10px 8px; }
-  .note-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 13px var(--font-body); }
   .tab:has(.row-vine) { position: relative; }
   .row-vine { position: absolute; left: 10px; right: 10px; bottom: 0; }
   .bar-edge { position: absolute; left: 0; right: 0; bottom: -1px; }
@@ -634,7 +635,8 @@
     content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px;
     border-radius: 6px; background: var(--text); box-shadow: 0 0 0 2px var(--ground);
   }
-  [data-activity="asking"] :global(.name), [data-activity="asking"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
+  [data-activity="asking"] :global(.name), [data-activity="asking"] :global(.summary[data-tone="quiet"] .words),
+  [data-activity="stalled"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
   @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
   @keyframes spin { to { --spin: 360deg; } }
   @media (prefers-reduced-motion: reduce) {

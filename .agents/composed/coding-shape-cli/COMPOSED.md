@@ -49,4 +49,3 @@ Designing or building a new CLI, refactoring an existing one, or wrapping a sub-
 ## See also
 
 - `coding-shape-tui` - if the CLI grows an interactive surface.
-- `coilyco-tech-prefs` - urfave/cli + Charm + no-shortened-names rules.

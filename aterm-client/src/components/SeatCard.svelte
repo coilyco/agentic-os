@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
   import type { Snippet } from "svelte";
   import type { Summary } from "../lib/seat-summary";
 
@@ -13,7 +14,7 @@
   <span class="mark">{@render creature()}{#if waiting}<span class="ask-badge" aria-hidden="true">?</span>{/if}</span>
   <span class="title"><span class="name">{name}</span>{#if code}<span class="code mono">{code}</span>{/if}</span>
   <span class="summary" data-tone={summary.tone} data-stale={summary.old !== ""}>
-    <span class="words">{summary.text}</span>{#if summary.old}<span class="age">{summary.old}</span>{/if}
+    <span class="words"><UtcText text={summary.text} /></span>{#if summary.old}<span class="age">{summary.old}</span>{/if}
   </span>
 </span>
 
