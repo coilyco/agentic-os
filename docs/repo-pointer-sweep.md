@@ -11,6 +11,10 @@ The `repo-pointer-skills` hook is offline. It re-renders each `repo-<name>` poin
 * exit 2 - a fetch failed (no `gh`, a timeout, a non-zero exit, no JSON). A failed fetch is never read as a match.
 * `--write` regenerates each differing pointer. It writes nothing when any fetch failed, so a partial sweep cannot commit stale content.
 
+`--source github --owner <org>` runs the same comparison with no checkout, reading each registry repo's own pointer from GitHub, and refuses `--write`. A registry that cannot be listed exits 2.
+
+The `repo-pointer-sweep` workflow runs it daily on a hosted runner. A run that exits 2 sends one Sentry alert. Exit 1 turns the run red and sends none, since drift needs a regenerate and not a page. A manual dispatch with `rehearse` points `gh` at an unreachable host, which forces exit 2 and shows the alert path.
+
 A copy of another repo's pointer is skipped, since that repo's own checkout is where its description gets compared.
 
 ## The banner note (COI-107)
