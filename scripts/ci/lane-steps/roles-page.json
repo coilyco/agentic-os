@@ -1,0 +1,47 @@
+{
+  "name": "the Roles page shows each role's model and effort at phone width (COI-4109)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "eval",
+      "js": "document.body.innerText.slice(0,300)",
+      "save": "home"
+    },
+    {
+      "op": "shot",
+      "name": "overview"
+    },
+    {
+      "op": "tap-text",
+      "text": "Roles",
+      "within": "button"
+    },
+    {
+      "op": "wait",
+      "pattern": "Runs on",
+      "timeout": 20
+    },
+    {
+      "op": "shot",
+      "name": "roles"
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify([...document.querySelectorAll('main li, .role, article')].slice(0,12).map(e=>e.innerText.replace(/\\s+/g,' ').slice(0,140)))",
+      "save": "cards"
+    }
+  ]
+}

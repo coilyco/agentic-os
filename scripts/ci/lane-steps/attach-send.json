@@ -1,0 +1,52 @@
+{
+  "name": "an image attached with words sends as one message carrying the file's path (COI-3496)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "attach-image"
+    },
+    {
+      "op": "wait-value",
+      "selector": "#composer-input",
+      "pattern": "^$",
+      "timeout": 5
+    },
+    {
+      "op": "eval",
+      "js": "document.querySelectorAll('form.composer ul.chips li').length",
+      "save": "chips",
+      "expect": "^1$"
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "what is in this picture?"
+    },
+    {
+      "op": "shot",
+      "name": "image-and-words"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "eval",
+      "js": "document.body.innerText.replace(/\\s+/g,' ').slice(-900)",
+      "save": "page"
+    },
+    {
+      "op": "assert",
+      "js": "/what is in this picture\\?/.test(document.body.innerText)&&/Attached image: \\/[^\\]\\s]+/.test(document.body.innerText)",
+      "message": "the seat's screen holds the words and the [Attached image: /abs/path] prefix in one message"
+    },
+    {
+      "op": "shot",
+      "name": "after-send"
+    }
+  ]
+}
