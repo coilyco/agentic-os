@@ -259,7 +259,8 @@ export async function dropAndRecover(ctx: Ctx, kind: string, seconds: number, ca
   // The client's notice can come after the link is back, so read the end state too.
   during += document.body.textContent ?? "";
   const false_states = ctx.states.slice(states0);
-  record(ctx, `recover-${kind}`, back !== null, back, before, {
+  const lost = taken.length === 0 && !draft.includes(words) && !during.includes("Not sent") && !during.includes("Not confirmed");
+  record(ctx, `recover-${kind}`, back !== null && !lost, back, before, {
     outage_seconds: seconds,
     broken_shown_after: noticedAfter,
     needs_hand_reload: back === null,
@@ -272,7 +273,7 @@ export async function dropAndRecover(ctx: Ctx, kind: string, seconds: number, ca
       arrived_after_back: arrived === null ? null : Math.round((looked + arrived) * 10) / 10,
       not_sent_notice: during.includes("Not sent") || during.includes("Not confirmed"),
       draft_kept: draft.includes(words),
-      silently_lost: taken.length === 0 && !draft.includes(words) && !during.includes("Not sent") && !during.includes("Not confirmed"),
+      silently_lost: lost,
     },
     connected_now: connected(),
     transcript_stale_now: back === null ? !fresh() : false,

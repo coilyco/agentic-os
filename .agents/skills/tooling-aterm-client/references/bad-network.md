@@ -29,6 +29,6 @@ Treehouse is built for agentic dev on spotty outdoor links (COI-3962). `just ate
 * **No touch, no layout** - a returning person fires focus events that skip the client's backoff, and jsdom measures nothing. See [app-tests.md](app-tests.md).
 * **Fixture seats** - not a captured claude screen, and no image sends.
 
-## Run it against an older client
+## Show the lane sees a regression
 
-The lane mounts whatever `aterm-client/src` holds. To see a fixed bug come back, make a worktree at the commit before the fix, copy in `src/badnet/`, `scripts/aterm-client-badnet.sh` and the `badnet` project in `vite.config.ts`, apply the `startBedAt` seam in `src/journeys/bed.ts`, and run it there.
+An older checkout cannot mount under the bed, which postdates the COI-3987 fix and imports files since removed. Mutate the current client instead. In a throwaway worktree make `markDropped` and `markLost` in `src/lib/pending-sends.svelte.ts` return at once, then run `just aterm-client-badnet --conditions outage-10,switch`. The send made during the drop shows `silently_lost: true`, no notice, and a false `unsent` state (COI-5890). With the code as shipped it shows the notice and `silently_lost: false`.
