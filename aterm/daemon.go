@@ -163,6 +163,8 @@ type daemon struct {
 	// published is the seat that published each page, by page id, guarded by publishedMu.
 	publishedMu sync.Mutex
 	published   map[string]publishedPage
+	// shareWatch tells a seat how its public link requests ended (COI-5733).
+	shareWatch shareWatcher
 	// views counts each page opened by a person here, by page id, guarded by viewsMu.
 	viewsMu    sync.Mutex
 	viewCounts map[string]pageViews
@@ -1130,6 +1132,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pagePublish(cl, message)
 	case "page_list", "page_remove":
 		return d.pageCall(cl, message)
+	case "page_unshare":
+		return d.pageUnshare(cl, message)
 	case "page_pin", "page_unpin":
 		return d.pagePin(cl, message)
 	case "page_view":
