@@ -92,9 +92,15 @@ func TestOnAServerASeatIsAFindingAndKaisTerminalPasses(t *testing.T) {
 	terminal := pipeClient(t, other, peerStanding{pids: []int{os.Getpid()}})
 	nextFrame(t, terminal, "welcome")
 	for name, line := range checkLines(t, terminal) {
+		if name == "mint_off" {
+			continue
+		}
 		if line.State != checkPass {
 			t.Errorf("a terminal outside every session should pass %s: %+v", name, line)
 		}
+	}
+	if line := checkLines(t, terminal)["mint_off"]; line.State != checkFail {
+		t.Errorf("a server reports its mint as off, a failure and not a finding: %+v", line)
 	}
 }
 

@@ -1,0 +1,132 @@
+{
+  "name": "a seat's /login (claude.ai authorize) and an accounts.google.com page are offered the device browser, never Show here, and Chrome takes focus (COI-3812)",
+  "start": "seat",
+  "opens": [
+    "https://accounts.google.com/o/oauth2/v2/auth?client_id=fixture",
+    "https://claude.ai/oauth/authorize?client_id=fixture&response_type=code&state=fixture"
+  ],
+  "steps": [
+    {
+      "op": "tap-text",
+      "text": "Home",
+      "within": "button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "tap-text",
+      "text": "Opens",
+      "within": ".overview button.open, nav button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "shot",
+      "name": "cards"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
+      "save": "lead_claude"
+    },
+    {
+      "op": "assert",
+      "js": "'$lead_claude'.includes('Open in browser')&&!'$lead_claude'.includes('Show here')",
+      "message": "a seat's /login (claude.ai oauth authorize) is offered the device browser and never Show here"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "echo '_ --no-first-run --disable-fre --no-default-browser-check' > /data/local/tmp/chrome-command-line"
+      ]
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "chmod 755 /data/local/tmp/chrome-command-line"
+      ]
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "am",
+        "set-debug-app",
+        "--persistent",
+        "com.android.chrome"
+      ]
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "am",
+        "force-stop",
+        "com.android.chrome"
+      ]
+    },
+    {
+      "op": "tap",
+      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
+    },
+    {
+      "op": "sleep",
+      "seconds": 6
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-login-open"
+    },
+    {
+      "op": "shot",
+      "name": "login-opened-in-chrome"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
+      "save": "lead_google"
+    },
+    {
+      "op": "assert",
+      "js": "'$lead_google'.includes('Open in browser')&&!'$lead_google'.includes('Show here')",
+      "message": "an accounts.google.com sign-in page is offered the device browser and never Show here"
+    }
+  ]
+}
