@@ -90,6 +90,30 @@ func TestListJSONThroughTheCommandAndTheFlagGuard(t *testing.T) {
 	}
 }
 
+// COI-3631: roles.json names the tab a role opens on, and the roster carries it, or
+// leaves it out for a role that names none.
+func TestListRosterCarriesOpensOnAndLeavesItOutWhenAbsent(t *testing.T) {
+	raw := `{"format":"` + roles.Format + `","roles":[
+		{"slug":"ops","display_name":"O","color":"#000001","identity":{"name":"Cy"},"opens_on":"terminal","seats":[{"key":"k","harness":"claude","name":"Cy"}]},
+		{"slug":"other","display_name":"X","color":"#000002","identity":{"name":"Oscar"},"seats":[{"key":"k","harness":"claude","name":"Oscar"}]}]}`
+	encoded, err := json.Marshal(listRoster(rosterFrom(t, []byte(raw))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back struct {
+		Roles []map[string]any `json:"roles"`
+	}
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatal(err)
+	}
+	if got := back.Roles[0]["opens_on"]; got != "terminal" {
+		t.Errorf("the named role carries opens_on = %v, want terminal", got)
+	}
+	if _, present := back.Roles[1]["opens_on"]; present {
+		t.Errorf("a role naming no tab must leave opens_on out: %v", back.Roles[1])
+	}
+}
+
 // roles.json owns the attribute, and the relay carries it as it is. A role without
 // it reads false, which the machine form leaves out.
 func TestListRosterRelaysPinnedByDefaultAndLeavesItOutWhenAbsent(t *testing.T) {
