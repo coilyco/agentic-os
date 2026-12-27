@@ -176,7 +176,7 @@ it("names the seat that got a hosted page's reply, and says why a slow send is w
   document.body.innerHTML = "";
 });
 
-it("offers no quote and no box on a published page when the machine cannot reply to it", async () => {
+it("offers no quote, and a box that cannot send, on a published page when the machine cannot reply to it", async () => {
   openPublished(async () => ({ delivered: true }));
   app.connection = { subscribe: () => () => {} } as never;
   const view = mount(HostedPageReader, { target: document.body });
@@ -184,7 +184,8 @@ it("offers no quote and no box on a published page when the machine cannot reply
   select(document.querySelector("iframe")!, "Nowhere to send this");
   await tick();
   expect(quoteButton()).toBeUndefined();
-  expect(document.querySelector("textarea")).toBeNull();
+  expect(document.querySelector("textarea"), "the box stays").not.toBeNull();
+  expect(document.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled, "with nothing to send through").toBe(true);
   void unmount(view);
   document.body.innerHTML = "";
   app.hostedPages.open = null;

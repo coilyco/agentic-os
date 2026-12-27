@@ -214,6 +214,7 @@ export interface Mock {
   forgetDismissals(): void;
   /** Every `attach` the client sent, with the offset it named, in order. */
   attachCalls: { session: string; replay: boolean; offset?: number }[];
+  publishedReplies: { page: string; body: string }[];
   /** The checkouts `seat_files` lists for a seat, each file with its text. */
   setSeatFiles(session: string, repos: MockRepo[]): void;
   /** The daemon refuses a seat's file frames with this reason, until set to null. */
@@ -269,7 +270,7 @@ export interface MockRepo {
   files: Record<string, string>;
 }
 
-export type MockOptions = { dismissals?: boolean; notes?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
+export type MockOptions = { dismissals?: boolean; notes?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[] };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -319,8 +320,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     broadcast({ type: "page_store_changed", artifact_id: page, rev: store.rev, entries: [entry] });
     return entry;
   };
-  const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"] };
+  const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : []), ...(options.publishedReply ? ["published-reply"] : [])];
+  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"], publishedReplies: [] as { page: string; body: string }[] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -467,6 +468,11 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
         }
         case "page_reply": {
           const page = String(frame.artifact_id);
+          if (options.publishedReply && !artifactFrames.has(page)) {
+            // A page another daemon published: the daemon relays it to that seat.
+            mock.publishedReplies.push({ page, body: String(frame.body) });
+            return void send(socket, { type: "page_replied", id: frame.id, artifact_id: page, delivered: 1, session: "keen-beetle@ser8" });
+          }
           if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "unlock this device before it replies to a page", reason: "locked" });
           if (!artifactFrames.has(page)) return void send(socket, { type: "error", id: frame.id, artifact_id: page, error: "no such page", reason: "no_artifact" });
           const entry = storePut(page, `treehouse.reply.${storeFor(page).rev + 1}`, String(frame.body), "person");
@@ -1126,6 +1132,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     fileAborts: mock.fileAborts,
     thumbReads: mock.thumbReads,
     attachCalls: mock.attachCalls,
+    publishedReplies: mock.publishedReplies,
     setSeatFiles: (session, repos) => void seatRepos.set(session, repos),
     refuseSeatFiles: (reason) => void (seatFileRefusal = reason),
     seatFileReads,

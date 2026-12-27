@@ -27,7 +27,11 @@
   let sharing = $state(false);
   // The seat that published a page is on a machine, which may not be this one. The reply box
   // shows where this machine can type to a seat, and says so when it cannot.
-  const reply = $derived(app.connection?.publishedReply);
+  const reply = $derived.by(() => {
+    // The connection lists what it can do only once its welcome arrives.
+    void app.welcomes;
+    return app.connection?.publishedReply;
+  });
   const offline = $derived(app.link.state !== "live");
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
@@ -112,18 +116,18 @@
         <iframe bind:this={frame} title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
       {/key}
       <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
-      {#if reply}
-        {#if offline}
-          <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
-        {:else if locked}
-          <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
-        {:else}
-          <p class="note">This page cannot send answers itself. Reply here.</p>
-        {/if}
-        {#key open.page}
-          <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={offline || locked} send={(text) => reply(open.page, text)} onlocked={() => (refusedLocked = true)} />
-        {/key}
+      {#if !reply}
+        <p class="note" role="status">{app.connection ? "This machine cannot pass a reply to the seat that published this page. Update it, or answer in that seat's chat. Your draft stays here." : "No machine is connected, so a reply cannot be sent. Your draft stays here until one is."}</p>
+      {:else if offline}
+        <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
+      {:else if locked}
+        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
+      {:else}
+        <p class="note">This page cannot send answers itself. Reply here.</p>
       {/if}
+      {#key open.page}
+        <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={!reply || offline || locked} send={(text) => reply!(open.page, text)} onlocked={() => (refusedLocked = true)} />
+      {/key}
     {/if}
   </div>
 {/if}
