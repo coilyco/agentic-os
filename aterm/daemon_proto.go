@@ -436,6 +436,8 @@ type frame struct {
 	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
+	// HostRoute answers a host_resolve with where the target goes.
+	HostRoute *hostRoute `json:"host_route,omitempty"`
 	// Tailnet is this device's tailnet, up, down or unknown, on a loopback welcome.
 	Tailnet string `json:"tailnet,omitempty"`
 
