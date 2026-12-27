@@ -1,0 +1,51 @@
+{
+  "name": "a seat's picture and question show together on a phone (COI-3865)",
+  "start": "seat",
+  "cards": true,
+  "steps": [
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "shot",
+      "name": "overview"
+    },
+    {
+      "op": "eval",
+      "js": "[...document.querySelectorAll('[aria-label],button,[role=tab]')].slice(0,60).map(e=>(e.getAttribute('aria-label')||e.textContent).trim().replace(/\\s+/g,' ').slice(0,50)).join(' | ')",
+      "save": "labels"
+    },
+    {
+      "op": "tap-text",
+      "text": "Cards"
+    },
+    {
+      "op": "wait",
+      "pattern": "Pick one",
+      "timeout": 40
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "shot",
+      "name": "question-and-media"
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify({question:/Pick one/.test(document.body.innerText),images:[...document.querySelectorAll('img')].filter(i=>i.naturalWidth>0).map(i=>[i.naturalWidth,Math.round(i.getBoundingClientRect().y)]),cardTop:(()=>{const e=[...document.querySelectorAll('*')].find(n=>n.children.length===0&&/Pick one/.test(n.textContent));return e?Math.round(e.getBoundingClientRect().y):null})(),width:innerWidth})",
+      "save": "layout"
+    }
+  ]
+}

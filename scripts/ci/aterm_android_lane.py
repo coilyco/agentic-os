@@ -50,6 +50,8 @@ class Lane(J.Journey):
                 self.reply_seat(self.plan["reply"])
             if "menu" in self.plan:
                 self.menu_seat(self.plan["menu"])
+            if self.plan.get("cards"):
+                self.cards_seat()
             if start in ("seat", "launch"):
                 self.install_and_launch()
                 self.attach_page()
@@ -73,6 +75,13 @@ class Lane(J.Journey):
         source = self.out / "reply.md"
         source.write_text(text)
         seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "reply", self.args.socket, "emulator-reply", str(source)]
+        subprocess.run(seat, check=True, timeout=30)
+
+    def cards_seat(self) -> None:
+        """A second seat, `emulator-ask`, that shows one picture and keeps a question open."""
+        picture = self.out / "shown.png"
+        J.seed_png(picture, 180)
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "cards", self.args.socket, "emulator-ask", str(picture)]
         subprocess.run(seat, check=True, timeout=30)
 
     def menu_seat(self, capture: str) -> None:
