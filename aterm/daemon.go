@@ -788,6 +788,8 @@ type client struct {
 	resumeHeld bool
 	// connLogged counts the conn_log entries this connection wrote to the log.
 	connLogged int
+	// refused is the type and reason pairs this connection has logged. See logRefusal.
+	refused map[string]bool
 	// cancelsLogged counts the Escape and Ctrl-C lines this connection caused.
 	cancelsLogged int
 	// searchCancel stops this connection's transcript search still running (COI-3797).
@@ -914,6 +916,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	}()
 	run := func(message frame) {
 		if err := d.handle(cl, message); err != nil {
+			d.logRefusal(cl, message, reasonFor(err))
 			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
 		}
 	}
