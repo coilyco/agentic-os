@@ -91,6 +91,11 @@
   /* In the flow at the head of the column, so it never covers the list or the text entry below. */
   .stack.filled { border-bottom: 1px solid var(--line); }
   .stack.band.filled { position: absolute; inset: 4px 12px; max-height: none; padding: 0; gap: 4px; border-bottom: none; z-index: 2; }
+  /* Who asks and the question share one row, so the card sits above the canopy vine at the band's foot instead of under it (COI-5862). */
+  .stack.band :global(.ask-notice) { padding: 8px 12px 8px 16px; }
+  .stack.band :global(.ask-notice .said) { flex-direction: row; align-items: baseline; gap: 12px; }
+  .stack.band :global(.ask-notice .who) { flex: none; }
+  .stack.band :global(.ask-notice .line) { flex: 1; min-width: 0; }
   /* One row for the pages card: its title, the buttons, then Dismiss. */
   .stack.band :global(section[aria-label="New pages for you"]) { flex-direction: row; align-items: center; flex-wrap: nowrap; overflow: hidden; }
   .stack.band :global(section[aria-label="New pages for you"] .head) { display: contents; }
