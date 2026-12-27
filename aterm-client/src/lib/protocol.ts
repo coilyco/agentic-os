@@ -18,6 +18,7 @@ import type { InputKind, SharedBrowser } from "./screencast";
 import type { ListedTerminal } from "./terminals";
 import type { Pins } from "./pins";
 import type { Widget } from "./widgets";
+import type { SeatHints } from "./slash";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 import type { LinkChannel } from "./link-refs";
@@ -572,6 +573,9 @@ export interface DiscordChannel {
 }
 
 export interface HostConnection {
+  /** A seat's slash commands and MCP servers for `/` completion (COI-3457).
+   * Null from a daemon that serves none. */
+  seatHints?(session: string): Promise<SeatHints | null>;
   /** Every connected server's channels. None from a daemon with no Discord source. */
   discordChannels?(): Promise<DiscordChannel[]>;
   /** Seats on linked hosts, asked on demand. A daemon with no mesh answers none. */

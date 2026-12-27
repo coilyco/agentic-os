@@ -14,6 +14,7 @@ import { safely } from "./pane-watch";
 import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
 import { parseFrom } from "./messages";
 import type { ToolResult, View, ViewCsp } from "./mcp-apps";
+import type { SeatHints } from "./slash";
 import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { fileRefusal, IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { CANCELLED, type Source } from "./attach";
@@ -225,6 +226,8 @@ interface Frame {
   preview?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
+  /** The reply to `seat_hints` (COI-3457). */
+  hints?: SeatHints | null;
   /** The reply to `page_find` (COI-5509). */
   held?: boolean;
   /** Beside `held`: this daemon hosted the page and it was removed (COI-5636). */
@@ -1087,6 +1090,11 @@ export class DaemonHost implements HostConnection {
   }
 
   private linkChannel: LinkChannel | undefined;
+
+  async seatHints(session: string): Promise<SeatHints | null> {
+    if (!this.features.has("seat-hints")) return null;
+    return (await this.exchange({ type: "seat_hints", session })).hints ?? null;
+  }
 
   async discordChannels(): Promise<DiscordChannel[]> {
     if (!this.features.has("discord-channels")) return [];
@@ -1972,6 +1980,7 @@ export class DaemonHost implements HostConnection {
       case "approvals":
       case "link_resolve":
       case "discord_channels":
+      case "seat_hints":
       case "link_preview":
       case "approval_options":
       case "approval_settled":

@@ -20,6 +20,7 @@ import { mockLogins } from "./mock-logins";
 import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
+import type { SeatHints } from "./slash";
 
 const DIM = "\x1b[2m";
 const RESET = "\x1b[0m";
@@ -384,6 +385,14 @@ export class MockHost implements HostConnection {
   readonly previews: PreviewChannel = {
     read: async (url) => ({ url, state: "ok", site: "Demo Pages", title: "How a pothos climbs, and why it keeps going", description: "Aerial roots find the wall first. The leaves follow, larger each time they hold on.", image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAbUlEQVR42u3XMQ0AIAxFQRxhBA9IQhJ6cIGBMnWBcAljB256+WWuHr46Wvhuuy8AAAAAACnAKx893QMAAAAA5ABKDAAAAGAPKDEAAACAPaDEAAAAAPaAEgMAAADYA0oMAAAAYA8oMQAAAMA3gA33m4lphuJSYQAAAABJRU5ErkJggg==" }),
   };
+
+  /** A Claude seat's commands and servers, so `/` has something to list. */
+  seatHints(): Promise<SeatHints> {
+    return Promise.resolve({
+      commands: [{ name: "clear" }, { name: "mcp", arg: "mcp-server", summary: "Manage MCP servers" }, { name: "model" }],
+      servers: ["tailnet_coilyco_jev", "tailnet_coilyco_jev_chat", "linear"],
+    });
+  }
 
   /** Channels, so `#` has something to list. */
   discordChannels(): Promise<DiscordChannel[]> {
