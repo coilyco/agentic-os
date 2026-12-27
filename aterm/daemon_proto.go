@@ -208,6 +208,8 @@ type frame struct {
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// Ack is seconds the sender gives the target to answer before the sender is told.
+	Ack int `json:"ack,omitempty"`
 	// Interrupt stops the target's turn with Esc before the message is queued.
 	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,

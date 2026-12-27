@@ -1,0 +1,184 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/urfave/cli/v3"
+)
+
+// sweepRecord is an open tracker record as `treehouse sweep` reads it. Texts are the
+// record's description and comments, oldest first, which is where seats name themselves.
+type sweepRecord struct {
+	ID    string   `json:"id"`
+	Title string   `json:"title"`
+	State string   `json:"state"`
+	URL   string   `json:"url,omitempty"`
+	Texts []string `json:"texts"`
+}
+
+// orphanedRecord is an open record whose owner seat is not live.
+type orphanedRecord struct {
+	sweepRecord
+	Owner string     `json:"owner"`
+	Ended *time.Time `json:"ended,omitempty"`
+}
+
+var (
+	// seatToken is a hyphenated word, kept only when it names a seat the host has held.
+	seatToken = regexp.MustCompile(`[a-z][a-z0-9]*(?:-[a-z0-9]+)+`)
+	// seatSpoken is how a seat signs a comment, a role slug then its identity.
+	seatSpoken = regexp.MustCompile(`\b([a-z][a-z0-9]*(?:-[a-z0-9]+)*) ([A-Z][a-z]+(?: [A-Z][a-z]+)?)\b`)
+)
+
+// openStates are the tracker states that mean someone is working on a record.
+var openStates = map[string]bool{"in progress": true, "in review": true}
+
+// seatMentions are the seats a text names in order, among the known names.
+func seatMentions(text string, known map[string]*time.Time) []string {
+	type hit struct {
+		at   int
+		name string
+	}
+	var hits []hit
+	for _, span := range seatToken.FindAllStringIndex(text, -1) {
+		if name := text[span[0]:span[1]]; has(known, name) {
+			hits = append(hits, hit{span[0], name})
+		}
+	}
+	for _, match := range seatSpoken.FindAllStringSubmatchIndex(text, -1) {
+		name := sessionName(text[match[4]:match[5]], text[match[2]:match[3]], "")
+		if has(known, name) {
+			hits = append(hits, hit{match[0], name})
+		}
+	}
+	for i := 1; i < len(hits); i++ {
+		for j := i; j > 0 && hits[j].at < hits[j-1].at; j-- {
+			hits[j], hits[j-1] = hits[j-1], hits[j]
+		}
+	}
+	names := make([]string, len(hits))
+	for index, h := range hits {
+		names[index] = h.name
+	}
+	return names
+}
+
+func has(known map[string]*time.Time, name string) bool {
+	_, ok := known[name]
+	return ok
+}
+
+// orphanedRecords lists open records whose owner (first seat in the newest text naming
+// one) is known but not live. known maps seat names to their end, nil while running.
+func orphanedRecords(records []sweepRecord, known map[string]*time.Time, live map[string]bool) []orphanedRecord {
+	var orphans []orphanedRecord
+	for _, record := range records {
+		if !openStates[strings.ToLower(strings.TrimSpace(record.State))] {
+			continue
+		}
+		for index := len(record.Texts) - 1; index >= 0; index-- {
+			names := seatMentions(record.Texts[index], known)
+			if len(names) == 0 {
+				continue
+			}
+			if owner := names[0]; !live[owner] {
+				orphans = append(orphans, orphanedRecord{sweepRecord: record, Owner: owner, Ended: known[owner]})
+			}
+			break
+		}
+	}
+	return orphans
+}
+
+// sweepSeats is every seat name this host has held, from its ledger and its live seats.
+func sweepSeats(ledger []ledgerEntry, live map[string]bool) map[string]*time.Time {
+	known := map[string]*time.Time{}
+	for _, entry := range ledger {
+		known[entry.Name] = entry.Ended
+	}
+	for name := range live {
+		if _, ok := known[name]; !ok {
+			known[name] = nil
+		}
+	}
+	return known
+}
+
+// describeOrphans is the sweep's report, one record per line.
+func describeOrphans(orphans []orphanedRecord) string {
+	if len(orphans) == 0 {
+		return "no open record has an owner seat that is gone"
+	}
+	lines := []string{fmt.Sprintf("%d open records whose owner seat is gone:", len(orphans))}
+	for _, o := range orphans {
+		ended := "not in the ledger"
+		if o.Ended != nil {
+			ended = "ended " + o.Ended.UTC().Format("2006-01-02")
+		}
+		lines = append(lines, fmt.Sprintf("* %s %s - %s - %s (%s) %s", o.ID, o.State, o.Title, o.Owner, ended, o.URL))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func newSweepCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "sweep",
+		Usage: "list open tracker records whose owner seat no longer exists",
+		Description: "Reads records as JSON, `[{\"id\",\"title\",\"state\",\"url\",\"texts\":[...]}]` with texts oldest first,\n" +
+			"from --records (a file, or - for stdin). A record is open when it is In Progress or In Review.\n" +
+			"Its owner is the first seat named in its newest text that names one. A seat counts as gone\n" +
+			"when this host's ledger holds it and no live session answers to it. --post sends the list.",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "records", Usage: "file of open records as JSON, or - for stdin", Required: true},
+			&cli.StringFlag{Name: "post", Usage: "send the list to this target, such as a prod-director seat"},
+			&cli.BoolFlag{Name: "json", Usage: "print the orphaned records as JSON"},
+		},
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			var raw []byte
+			var err error
+			if path := cmd.String("records"); path == "-" {
+				raw, err = io.ReadAll(io.LimitReader(os.Stdin, 8<<20))
+			} else {
+				raw, err = os.ReadFile(path)
+			}
+			if err != nil {
+				return err
+			}
+			var records []sweepRecord
+			if err := json.Unmarshal(raw, &records); err != nil {
+				return withExit(exitUsage, fmt.Errorf("--records should hold a JSON list of records: %w", err))
+			}
+			views, features, err := listLive()
+			if err != nil {
+				return err
+			}
+			live := map[string]bool{}
+			for _, view := range views {
+				live[view.Name] = true
+			}
+			for _, seat := range remoteOf(features) {
+				live[seat.Name] = true
+			}
+			orphans := orphanedRecords(records, sweepSeats(readLedger(ledgerDir()), live), live)
+			writer := cmd.Root().Writer
+			if cmd.Bool("json") {
+				encoded, _ := json.MarshalIndent(orphans, "", "  ")
+				_, err = fmt.Fprintf(writer, "%s\n", encoded)
+			} else {
+				_, err = fmt.Fprintln(writer, describeOrphans(orphans))
+			}
+			if err != nil || cmd.String("post") == "" || len(orphans) == 0 {
+				return err
+			}
+			_, err = sendMessage(cmd.String("post"), describeOrphans(orphans), sendOptions{})
+			return err
+		},
+	}
+}

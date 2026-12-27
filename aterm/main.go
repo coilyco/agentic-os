@@ -277,6 +277,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newGrantCommand(),
 			newGrantFoldersCommand(),
 			newAgentsCommand(),
+			newSweepCommand(),
 			newBrowserCommand(),
 			newGithubTokenCommand(),
 			newMCPCommand(),
