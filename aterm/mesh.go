@@ -617,6 +617,8 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshRedirected(link, message), true
 	case meshBlocked:
 		return d.meshBlockedNotice(link, message), true
+	case meshFeedbackFile:
+		return d.meshFeedbackServed(message), true
 	case meshReplicaSync:
 		return d.meshReplicaSynced(message), true
 	case meshReplicaPush:
