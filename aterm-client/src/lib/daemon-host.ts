@@ -58,6 +58,9 @@ export interface Brokered {
 const UNLOCK_FEATURE = "unlock-token";
 /** The daemon spends a nonce on the fifth refusal, so move to a new channel first. */
 const UNLOCK_RETRIES = 3;
+// A link must hold this long before the redial waits start over, so one that welcomes
+// and drops again keeps growing them. Each welcome costs accounts an unlock.
+const STABLE_LINK_MS = 30_000;
 const SESSION_OVER = "Your sign-in ended. Sign in again to reconnect.";
 const MACHINE_GONE = "This machine is no longer on your account.";
 const MACHINE_OFFLINE = "This machine is offline. It is not connected to the broker.";
@@ -675,6 +678,7 @@ export class DaemonHost implements HostConnection {
   // What a brokered welcome gave this channel, and how often a token was refused on it.
   private channel?: { daemonId: string; nonce: string; refusals: number };
   private attempt = 0;
+  private welcomedAt = 0;
   private redial?: ReturnType<typeof setTimeout>;
   private dialTimer?: ReturnType<typeof setTimeout>;
   // The build that answered first, which is the one that served this page.
@@ -862,6 +866,8 @@ export class DaemonHost implements HostConnection {
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
+    if (this.welcomedAt && Date.now() - this.welcomedAt >= STABLE_LINK_MS) this.attempt = 0;
+    this.welcomedAt = 0;
     const delay = backoffDelay(this.attempt);
     if (delay === null) {
       this.resting = true;
@@ -1803,7 +1809,7 @@ export class DaemonHost implements HostConnection {
           return;
         }
         this.open = true;
-        this.attempt = 0;
+        this.welcomedAt = Date.now();
         const redialed = this.answered;
         this.answered = true;
         this.servedBy ??= frame.version;
