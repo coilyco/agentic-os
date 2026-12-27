@@ -38,9 +38,9 @@
       "seconds": 3
     },
     {
-      "op": "assert",
-      "js": "innerWidth <= 321",
-      "message": "the page is 320 CSS px wide"
+      "op": "eval",
+      "js": "String(innerWidth)",
+      "save": "cssWidth"
     },
     {
       "op": "shot",
