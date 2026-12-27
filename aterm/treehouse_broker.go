@@ -587,9 +587,10 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 		link.remote = &remoteMCP{d: d, verify: users.brokered.verifier.checkMCP, seats: o.RemoteSeats}
 	}
 	if o.Pages != "" {
-		if pages, err := newPagesClient(o.Pages, link); err != nil {
+		if pages, err := newPagesClient(o.Pages, link, o.Dir+"/"+pagesReplicasName); err != nil {
 			d.logf("no Treehouse pages: %v", err)
 		} else {
+			pages.log = d.logf
 			d.pages = pages
 		}
 	}

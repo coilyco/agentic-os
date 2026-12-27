@@ -58,7 +58,7 @@ than editing it by hand.
 * [brand-controls.md](references/brand-controls.md) - the `th-` buttons, fields and cards, and how a page frame gets them.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
-* [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, its lock, and the debug APK.
+* [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real app, its lock, and the debug APK.
 * [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the whole emulator rig, and the one-tap check for a choice card in the real app.
 * [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, no seat content.
 * [context-meter.md](references/context-meter.md) - the per-seat context-token count, where each harness's reading comes from, and Kai's freeze exception.
@@ -76,12 +76,12 @@ than editing it by hand.
 * [linux-seat.md](references/linux-seat.md) - what the listeners allow a seat user on Linux, and the probe that checks it (COI-3498).
 * [reach.md](references/reach.md) - why a device cannot reach the daemon, the layers the client names, and the six-hop connection check.
 * [seat-views.md](references/seat-views.md) - a seat's five views on the View button, and the client half of the transcript read: peers, paging, refusals.
-* [media.md](references/media.md) - the viewer for images, video and files a seat shares, the sequence, the file fallback, and trying it with no daemon that shares files.
+* [media.md](references/media.md) - the viewer for images, video and files a seat shares, the file fallback, and trying it with no sharing daemon.
 * [sizing.md](references/sizing.md) - sizing a PTY for clients of different sizes, the `size` frame, and `pty-size`.
 * [seat-limit.md](references/seat-limit.md) - a host's seat limit, role list and size mark.
-* [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: its identity, what it does at launch, and the verbs that build and install it.
+* [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: its identity, its launch, and its build and install verbs.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
-* [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
+* [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, and what a tap does.
 * [android-speak.md](references/android-speak.md) - read a reply aloud on Android with the `speak` plugin.
 * [save-file.md](references/save-file.md) - the `savefile` plugin: what Download does in the app, and where a file lands.
@@ -93,6 +93,7 @@ than editing it by hand.
 * [mac-devicekey.md](references/mac-devicekey.md) - the Mac's software key behind Touch ID.
 * [resume.md](references/resume.md) - the unlock that survives a phone lock, and its window.
 * [replica.md](references/replica.md) - state every linked daemon copies, so notes outlive their host.
+* [pages-failover.md](references/pages-failover.md) - publish tries the next pages replica when the first is down.
 * [passkey-replica.md](references/passkey-replica.md) - one enrollment for every daemon: a primary publishes it, replicas follow.
 * [operator-logins.md](references/operator-logins.md) - AWS and gcloud renewal from a phone.
 * [treehouse-broker.md](references/treehouse-broker.md) - the brokered path: its three settings and how a channel unlocks with an accounts token.
@@ -110,7 +111,7 @@ than editing it by hand.
 * [screen-model.md](references/screen-model.md) - the daemon's own copy of a seat's screen, what it got wrong about the input box, and what a sender is told.
 * [compose.md](references/compose.md) - the `compose` frame: one composer send with a receipt, typed by the daemon, never twice.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
-* [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
+* [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
 * [widgets.md](references/widgets.md) - a seat's widget format and tile words.
 * [slack-adapter.md](references/slack-adapter.md) - the Slack client design, frozen 2026-10-02.

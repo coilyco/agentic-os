@@ -71,18 +71,27 @@ type pagesClient struct {
 	base string
 	link *brokerLink
 	http *http.Client
+	// replicas are the other servers the list answer named, tried when base is down
+	// (pages_failover.go).
+	replicas pagesReplicas
+	log      func(string, ...any)
 
 	mu      sync.Mutex
 	token   string
 	expires time.Time
 }
 
-func newPagesClient(base string, link *brokerLink) (*pagesClient, error) {
+// newPagesClient speaks to base. state keeps the replica list across a restart, or is
+// empty for memory only.
+func newPagesClient(base string, link *brokerLink, state string) (*pagesClient, error) {
 	base = strings.TrimRight(base, "/")
 	if !strings.HasPrefix(base, "https://") && !isLoopbackURL(base) {
 		return nil, errors.New("the pages host must be https")
 	}
-	return &pagesClient{base: base, link: link, http: &http.Client{Timeout: 2 * time.Minute}}, nil
+	client := &pagesClient{base: base, link: link, http: &http.Client{Timeout: 2 * time.Minute}}
+	client.replicas.path = state
+	client.replicas.load(base)
+	return client, nil
 }
 
 // publishToken returns a cached token, or trades the certificate for a new one a minute
@@ -112,14 +121,40 @@ func (p *pagesClient) publishToken(ctx context.Context) (string, error) {
 	return p.token, nil
 }
 
-func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body io.Reader, out any) error {
+// do sends one request to the first pages server, and to each replica in turn while the
+// one before is down. The body is bytes so every attempt sends it whole.
+func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body []byte, out any) error {
 	token, err := p.publishToken(ctx)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, method, p.base+path, body)
+	var last error
+	for _, address := range p.replicas.candidates(p.base) {
+		down, err := p.attempt(ctx, address, method, path, ctype, token, body, out)
+		if !down {
+			p.replicas.answered(p.base, address)
+			return err
+		}
+		p.replicas.unreachable(p.base, address)
+		p.logf("the pages server %s is down: %v", address, err)
+		last = err
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return last
+}
+
+// attempt is one request to one address. down says the server did not run it, which is
+// a transport error or a gateway's 502, 503 or 504, and so the next address may.
+func (p *pagesClient) attempt(ctx context.Context, address, method, path, ctype, token string, body []byte, out any) (down bool, err error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, address+path, reader)
 	if err != nil {
-		return err
+		return false, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	if ctype != "" {
@@ -127,7 +162,7 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return withReason(reasonPagesRefused, err)
+		return ctx.Err() == nil, withReason(reasonPagesRefused, err)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -142,12 +177,18 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 		if method == http.MethodDelete && resp.StatusCode == http.StatusNotFound {
 			answered = fmt.Errorf("%w. %w", answered, errPageMissing)
 		}
-		return withReason(reason, answered)
+		return pagesGatewayDown(resp.StatusCode), withReason(reason, answered)
 	}
 	if out == nil {
-		return nil
+		return false, nil
 	}
-	return json.Unmarshal(data, out)
+	return false, json.Unmarshal(data, out)
+}
+
+func (p *pagesClient) logf(format string, args ...any) {
+	if p.log != nil {
+		p.log(format, args...)
+	}
 }
 
 // publish creates a page, or replaces every file of page when it is set.
@@ -177,15 +218,22 @@ func (p *pagesClient) publish(ctx context.Context, title, page string, files []p
 		method, path = http.MethodPut, "/v1/pages/"+page
 	}
 	var item pageItem
-	err := p.do(ctx, method, path, mw.FormDataContentType(), &buf, &item)
+	err := p.do(ctx, method, path, mw.FormDataContentType(), buf.Bytes(), &item)
 	return item, err
 }
 
 func (p *pagesClient) list(ctx context.Context) ([]pageItem, error) {
 	var reply struct {
-		Pages []pageItem `json:"pages"`
+		Pages    []pageItem `json:"pages"`
+		Replicas []string   `json:"replicas"`
 	}
 	err := p.do(ctx, http.MethodGet, "/v1/pages", "", nil, &reply)
+	if err == nil {
+		// treehouse.pages.list.v1 names the servers to fail over to.
+		if kept := p.replicas.learn(p.base, reply.Replicas); kept != nil {
+			p.logf("could not keep the pages replica list: %v", kept)
+		}
+	}
 	return reply.Pages, err
 }
 
