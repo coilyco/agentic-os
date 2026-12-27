@@ -35,6 +35,9 @@ const (
 	meshList    = "mesh_list"
 	meshEvent   = "mesh_event"
 	meshStatus  = "mesh_status"
+	// meshTimers and meshTimerClaim carry seat timers between hosts (COI-5809).
+	meshTimers     = "mesh_timers"
+	meshTimerClaim = "mesh_timer_claim"
 )
 
 // meshPace is how often peers are swept and links pinged. Tests shorten it.
@@ -49,6 +52,10 @@ type meshLink struct {
 	version    string
 	// node is the machine the peer says it runs on, empty from a daemon that says none.
 	node string
+	// kind and features are the peer's own word from its hello or welcome, empty from a
+	// daemon that predates them.
+	kind     string
+	features []string
 	// dialed says this daemon opened the link, so TLS authenticated the peer. An
 	// accepted one was authenticated by tailscale whois.
 	dialed bool
@@ -118,6 +125,8 @@ func (l *meshLink) shut() {
 	l.mu.Unlock()
 	_ = l.c.Close()
 }
+
+func (l *meshLink) has(feature string) bool { return slices.Contains(l.features, feature) }
 
 func (l *meshLink) alive() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), meshPace.pong)
@@ -403,7 +412,8 @@ func (d *daemon) dialMesh(fqdn, port string) error {
 	// Bounds the handshake, since the link's own reads must outlive any deadline.
 	guard := time.AfterFunc(hostProbe.timeout, func() { _ = ws.CloseNow() })
 	defer guard.Stop()
-	if err := link.c.write(frame{Type: meshHello, Format: meshFormat, Version: version, Node: d.node}); err != nil {
+	if err := link.c.write(frame{Type: meshHello, Format: meshFormat, Version: version, Node: d.node,
+		Features: meshFeatures, HostKind: string(d.hostKind())}); err != nil {
 		return err
 	}
 	welcome, err := link.c.read()
@@ -419,6 +429,7 @@ func (d *daemon) dialMesh(fqdn, port string) error {
 	}
 	guard.Stop()
 	link.version, link.node = welcome.Version, peerNode(welcome.Node)
+	link.kind, link.features = welcome.HostKind, welcome.Features
 	if err := d.mesh.hold(link); err != nil {
 		link.shut()
 		return nil
@@ -481,9 +492,11 @@ func (d *daemon) acceptMesh(w http.ResponseWriter, r *http.Request, policy acces
 	}
 	guard.Stop()
 	link.version, link.node = hello.Version, peerNode(hello.Node)
+	link.kind, link.features = hello.HostKind, hello.Features
 	// The write lock holds back any request on the new link until the welcome is out.
 	link.c.mu.Lock()
-	welcome := frame{Type: meshWelcome, Format: meshFormat, Version: version, Node: d.node}
+	welcome := frame{Type: meshWelcome, Format: meshFormat, Version: version, Node: d.node,
+		Features: meshFeatures, HostKind: string(d.hostKind())}
 	held := d.mesh.hold(link)
 	if held != nil {
 		welcome.Error = held.Error()
@@ -505,6 +518,8 @@ func (d *daemon) acceptMesh(w http.ResponseWriter, r *http.Request, policy acces
 
 // serveLink reads and pings a held link until it drops.
 func (d *daemon) serveLink(link *meshLink) {
+	// A new link is owed this host's timers and any claim it has not been told of.
+	d.nudgeTimerSync()
 	served := make(chan struct{})
 	go func() {
 		defer d.guard("mesh link")
@@ -616,6 +631,10 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshRedirected(link, message), true
 	case meshBlocked:
 		return d.meshBlockedNotice(link, message), true
+	case meshTimers:
+		return d.meshTimersIn(link, message), true
+	case meshTimerClaim:
+		return d.meshTimerClaimIn(link, message), true
 	case meshEvent:
 		d.meshNotice(link, message)
 		return frame{}, false

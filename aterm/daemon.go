@@ -67,8 +67,14 @@ type daemon struct {
 	pins       pinStore
 	widgets    widgetStore
 	timers     timerStore
-	dismissals dismissalStore
-	notes      noteStore
+	// replicas are the timers peers hold for this host, and this host for them. See
+	// daemon_timers_mesh.go.
+	replicas  replicaStore
+	timerSync chan struct{}
+	// settleUntil is a unix nano before which a long-late timer is held back.
+	settleUntil atomic.Int64
+	dismissals  dismissalStore
+	notes       noteStore
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
@@ -253,8 +259,10 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
 		discovery:   newHostDiscovery(),
 		mesh:        newMeshNet(),
+		timerSync:   make(chan struct{}, 1),
 		logf:        logf,
 	}
+	d.timers.changed = d.nudgeTimerSync
 	d.users = newLocalUsers(d.userHost())
 	return d
 }
@@ -423,6 +431,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.timers.load(filepath.Join(filepath.Dir(d.ledgerDir), timersFile)); err != nil {
 			logf("seat timers: %v", err)
 		}
+		if err := d.replicas.load(filepath.Join(filepath.Dir(d.ledgerDir), timerReplicasFile)); err != nil {
+			logf("timer replicas: %v", err)
+		}
 	}
 	logf("serving %s as pid %d, build %s", socket, os.Getpid(), version)
 	stop := make(chan os.Signal, 1)
@@ -580,6 +591,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		go d.serveTailnetWhenUp(done, listen)
 		if !d.mesh.off {
 			go d.keepMesh(done)
+			go d.keepTimerSync(done)
 		}
 	}
 	go d.watchIdle(listener, idle)

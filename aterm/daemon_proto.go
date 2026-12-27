@@ -45,6 +45,10 @@ type frame struct {
 	// Due is when a timer_add fires, and Timers what the timer frames answer.
 	Due    *time.Time  `json:"due,omitempty"`
 	Timers []timerView `json:"timers,omitempty"`
+	// MeshTimers is a host's pending timers in a mesh_timers, and TimerClaim a
+	// mesh_timer_claim. See daemon_timers_mesh.go.
+	MeshTimers []seatTimer `json:"mesh_timers,omitempty"`
+	TimerClaim *timerClaim `json:"timer_claim,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
