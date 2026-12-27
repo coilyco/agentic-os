@@ -43,13 +43,25 @@
       "expect": "^started$"
     },
     {
+      "op": "sleep",
+      "seconds": 6
+    },
+    {
+      "op": "ui-dump",
+      "name": "picker-before-tap"
+    },
+    {
+      "op": "shot",
+      "name": "picker-before-tap"
+    },
+    {
       "op": "pick-image",
       "mode": "thumb",
       "open": false
     },
     {
       "op": "sleep",
-      "seconds": 4
+      "seconds": 8
     },
     {
       "op": "eval",
