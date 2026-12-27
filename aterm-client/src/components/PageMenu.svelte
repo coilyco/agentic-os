@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { backCloses } from "../lib/back.svelte";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { openExternal } from "../lib/open-external";
   import { canShare, isLocalAddress, sharePage } from "../lib/page-open";
 
@@ -21,6 +21,9 @@
   let open = $state(false);
   let more = $state<HTMLButtonElement>();
   let wrap = $state<HTMLDivElement>();
+  let copied = $state(false);
+  let confirming: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(confirming));
 
   function close(back: boolean): void {
     open = false;
@@ -32,6 +35,21 @@
     close(true);
     const result = await openExternal(url);
     onfail(result.ok ? "" : "The browser did not open. The address is below to copy.", url);
+  }
+
+  async function copyLink(): Promise<void> {
+    const url = address!;
+    close(true);
+    try {
+      await navigator.clipboard.writeText(url);
+      onfail("", url);
+      copied = true;
+      clearTimeout(confirming);
+      confirming = setTimeout(() => (copied = false), 2000);
+    } catch {
+      // Only a secure page may write the clipboard, so the address is shown to copy by hand.
+      onfail("The address was not copied. It is below to copy by hand.", url);
+    }
   }
 
   async function shareOut(): Promise<void> {
@@ -77,16 +95,20 @@
     {#if open}
       <div class="menu" role="menu" aria-label="Page" use:backCloses={() => (open = false)}>
         {#if address !== null}<button type="button" role="menuitem" onclick={openOutside}>Open in browser</button>{/if}
+        {#if address !== null}<button type="button" role="menuitem" onclick={copyLink}>Copy link</button>{/if}
         {#if share}<button type="button" role="menuitem" onclick={shareOut}>Share</button>{/if}
         {#if onshare}<button type="button" role="menuitem" onclick={() => { close(true); onshare(); }}>Public link</button>{/if}
         {#if reload}<button type="button" role="menuitem" onclick={() => { close(true); reload(); }}>Reload</button>{/if}
       </div>
     {/if}
+    <span class="copied" role="status">{#if copied}Link copied{/if}</span>
   </div>
 {/if}
 
 <style>
   .more { position: relative; flex: none; }
+  .copied { position: absolute; right: 0; top: calc(100% + 4px); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 14px var(--font-body); white-space: nowrap; pointer-events: none; }
+  .copied:empty { display: none; }
   .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 1; min-width: 180px; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
   .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 14px var(--font-body); text-align: left; white-space: nowrap; }
   .menu button:hover { background: var(--terminal); }

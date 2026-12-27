@@ -44,6 +44,36 @@ it("opens a kept page at the hosting daemon's own address", async () => {
   await until(() => !within(reader).queryByRole("menu"), "the menu to close");
 });
 
+// The reader holds other status lines, so this one is found beside the More button.
+const said = (reader: HTMLElement) => within(within(reader).getByRole("button", { name: "More" }).parentElement!).getByRole("status").textContent;
+const keptAddress = () => `${bed.mock.url.replace(/^ws/, "http").replace(/\/$/, "")}/p/${PAGE}`;
+
+it("copies the page's own address from the menu, under Open in browser, and says so", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await onAHost(kept);
+  const reader = await reading(PAGE, "Balance calls");
+  const items = await menu(reader);
+  const names = within(items).getAllByRole("menuitem").map((item) => item.textContent);
+  expect(names.indexOf("Copy link"), "directly under Open in browser").toBe(names.indexOf("Open in browser") + 1);
+  fireEvent.click(within(items).getByRole("menuitem", { name: "Copy link" }));
+  await until(() => said(reader) === "Link copied", "the confirmation");
+  expect(writeText).toHaveBeenCalledWith(keptAddress());
+  expect(within(reader).queryByRole("menu"), "the menu closes").toBeNull();
+  expect(within(reader).queryByRole("alert"), "no failure shown").toBeNull();
+});
+
+it("where the clipboard is refused, the address is shown to copy by hand", async () => {
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => Promise.reject(new Error("denied")) }, configurable: true });
+  await onAHost(kept);
+  const reader = await reading(PAGE, "Balance calls");
+  fireEvent.click(within(await menu(reader)).getByRole("menuitem", { name: "Copy link" }));
+  const alert = await until(() => within(reader).queryByRole("alert"), "the failure note");
+  expect(alert.textContent).toContain("The address was not copied");
+  expect(reader.textContent).toContain(keptAddress());
+  expect(said(reader), "no confirmation").toBe("");
+});
+
 it("shares a page from the Android app, through its own plugin", async () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 15)");
   const invoke = vi.fn(async (_command: string, _args?: unknown) => null);
