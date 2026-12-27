@@ -690,6 +690,28 @@ func TestBrokeredChannelStartsLockedAndTypesOnlyAfterAnAccountsToken(t *testing.
 	}
 }
 
+func TestAnUnlockLogsWhatKindOfClientUnlockedAndNothingItClaimsBeyondThat(t *testing.T) {
+	r := newBrokeredRig(t)
+	for i, tc := range []struct{ sent, want string }{
+		{"android-app", "(client android-app)"},
+		{"web", "(client web)"},
+		{"", "(client unknown)"},
+		{"evil\nforged line", "(client unknown)"},
+	} {
+		c, welcome := r.openLocked(t, fmt.Sprintf("k%d", i))
+		token := r.a.mint(t, unlockTokenType, r.a.unlockClaims(testDaemonID, testOwner, welcome.Unlock.Nonce))
+		if reply, err := c.request(frame{Type: "unlock", UnlockToken: token, ClientKind: tc.sent}); err != nil || reply.Typing == nil || !reply.Typing.Allowed {
+			t.Fatalf("unlock %q: %+v, %v", tc.sent, reply, err)
+		}
+		if !strings.Contains(r.logs.String(), "unlocked with an accounts token "+tc.want) {
+			t.Errorf("a %q client should log %s:\n%s", tc.sent, tc.want, r.logs.String())
+		}
+	}
+	if strings.Contains(r.logs.String(), "forged line") {
+		t.Errorf("a client wrote its own log line:\n%s", r.logs.String())
+	}
+}
+
 func TestBrokeredUnlockRefusesEveryTokenThatIsNotForThisDaemonOwnerChannelAndMoment(t *testing.T) {
 	r := newBrokeredRig(t)
 	other, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
