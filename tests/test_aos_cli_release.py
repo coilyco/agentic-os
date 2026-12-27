@@ -164,7 +164,7 @@ def test_release_check_family_list_matches_the_released_binaries() -> None:
     families = set(match.group(1).split())
     # aterm is counted from its own target list rather than multiplied with the
     # rest, so it sits beside release_families instead of inside it.
-    assert families == (set(RELEASE_BINARIES) - {"treehouse"}) | {"aos-bundle"}
+    assert families == set(RELEASE_BINARIES) - {"treehouse"}
     assert "aterm_target_count" in release_check
 
     # The builder globs every family into SHA256SUMS, aterm included. A family
@@ -195,9 +195,7 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert '"$dist"/*' in workflow_script
     assert "release-targets.txt" in builder
     assert "build_aosguard" in builder
-    assert "build_aosguard_skill" in builder
-    assert "build_bundle" in builder
-    assert "aos-bundle-${goos}-${goarch}.tar.gz" in builder
+    assert "aos-bundle" not in builder
     assert "build_aterm" in builder
     assert "compiledHarnessLaunchProfilesBase64" in builder
     assert "specverb.lock" in builder
@@ -214,7 +212,7 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     release_check = (ROOT / "scripts" / "check-aos-release.sh").read_text(encoding="utf-8")
     assert 'grep -Fx "aosguard version $version"' in release_check
     assert 'grep -Fx "treehouse version $version"' in release_check
-    assert "share/aos/aosguard-skill/aosguard/SKILL.md" in release_check
+    assert "aos-bundle assets are retired" in release_check
     assert "--dry-run" in release_check
     assert "agent-compose" in release_check
     assert "--aos-bin" in release_check
