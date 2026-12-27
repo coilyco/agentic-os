@@ -25,6 +25,7 @@
 #       - id: seed-skills
 #       - id: trufflehog
 #       - id: pr-guard
+#       - id: check-skills-changed          # opt-in, replaces check-skills
 #       - id: unresolved-placeholder-guard  # manual opt-in
 #       - id: issue-reference-guard         # manual opt-in
 #
@@ -175,6 +176,16 @@
   additional_dependencies: [pyyaml]
   pass_filenames: false
   always_run: true
+  stages: [pre-commit, pre-push]
+
+- id: check-skills-changed
+  name: skill conventions (changed skills only)
+  description: Opt-in narrowing of check-skills for a repo that adopts it with old violations, so a commit validates only the skills it touches. Use it instead of check-skills, never beside it, because it skips the cross-skill rename check on untouched skills. A categories.yaml edit still runs the whole tree.
+  entry: check-skills --only-changed
+  language: python
+  additional_dependencies: [pyyaml]
+  pass_filenames: true
+  files: ^(\.agents/skills|\.claude/skills|skills)/
   stages: [pre-commit, pre-push]
 
 - id: check-composed-skills
