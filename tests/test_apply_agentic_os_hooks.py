@@ -17,6 +17,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agentic_os import hook_registry
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "apply-agentic-os-hooks.py"
 REPO_ROOT = SCRIPT.parent.parent
 _HOOK_ID_RE = re.compile(r"^\s*- id:\s*(\S+)\s*$", re.MULTILINE)
@@ -41,6 +43,12 @@ def _load_script():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(autouse=True)
+def _offline_registry(monkeypatch):
+    """The registry is GitHub, so tests that are not about it read an empty one."""
+    monkeypatch.setattr(hook_registry, "registry_repos", lambda *a, **k: [])
 
 
 def _make_repo(path: Path) -> None:
@@ -576,3 +584,113 @@ def test_a_third_party_clone_beside_owned_repos_is_never_written_to(tmp_path: Pa
     assert (status, detail) == ("skipped", "not an estate owner (StrangeLoopGames)")
     assert not (repo / ".gitattributes").exists()
     assert (repo / ".pre-commit-config.yaml").read_text() == "repos: []\n"
+
+
+def _git(*args: str, cwd: Path | None = None) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=True
+    ).stdout
+
+
+def _pretend_registry(monkeypatch, *keys: str) -> None:
+    repos = [hook_registry.RegistryRepo(*k.split("/")) for k in keys]
+    monkeypatch.setattr(hook_registry, "registry_repos", lambda *a, **k: repos)
+
+
+def test_a_registry_repo_with_no_checkout_is_a_gap_not_a_silent_skip(
+    monkeypatch, tmp_path: Path, capsys
+) -> None:
+    (tmp_path / "coilyco").mkdir()
+    monkeypatch.setenv("PROJECTS_ROOT", str(tmp_path))
+    _pretend_registry(monkeypatch, "coilyco/never-cloned")
+    script = _load_script()
+    assert script.main(["--dry-run"]) == 1
+    out = capsys.readouterr().out
+    assert "coilyco/never-cloned" in out and "--clone-missing" in out
+
+
+def test_clone_missing_dry_run_names_the_pull_request_it_would_open(
+    monkeypatch, tmp_path: Path, capsys
+) -> None:
+    (tmp_path / "coilyco").mkdir()
+    monkeypatch.setenv("PROJECTS_ROOT", str(tmp_path))
+    _pretend_registry(monkeypatch, "coilyco/never-cloned")
+    script = _load_script()
+    assert script.main(["--dry-run", "--clone-missing", "--rev", "aos-precommit-v1.2.3"]) == 0
+    assert "would clone coilyco/never-cloned and open a pull request" in capsys.readouterr().out
+
+
+def test_no_registry_walks_only_the_checkouts(monkeypatch, tmp_path: Path, capsys) -> None:
+    _make_repo(tmp_path / "coilyco" / "atmosphere")
+    monkeypatch.setenv("PROJECTS_ROOT", str(tmp_path))
+    _pretend_registry(monkeypatch, "coilyco/never-cloned")
+    script = _load_script()
+    assert script.main(["--dry-run", "--no-registry"]) == 0
+    assert "never-cloned" not in capsys.readouterr().out
+
+
+def test_an_unreadable_registry_fails_the_run_instead_of_reporting_clean(
+    monkeypatch, tmp_path: Path, capsys
+) -> None:
+    _make_repo(tmp_path / "coilyco" / "atmosphere")
+    monkeypatch.setenv("PROJECTS_ROOT", str(tmp_path))
+
+    def boom(*a, **k):
+        raise hook_registry.RegistryError("gh down")
+
+    monkeypatch.setattr(hook_registry, "registry_repos", boom)
+    script = _load_script()
+    assert script.main(["--dry-run"]) == 1
+    assert "gh down" in capsys.readouterr().out
+
+
+def test_a_non_resident_repo_gets_a_branch_and_a_pull_request(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Clone, apply, push a rollout branch, open the PR, and leave no clone behind."""
+    origin = tmp_path / "origin.git"
+    seed = tmp_path / "seed"
+    _git("init", "-q", "--bare", "-b", "main", str(origin))
+    _git("init", "-q", "-b", "main", str(seed))
+    _git("-C", str(seed), "remote", "add", "origin", "https://github.com/coilyco/lonely.git")
+    (seed / "README.md").write_text("x\n")
+    _git("-C", str(seed), "add", "-A")
+    _git("-C", str(seed), "-c", "user.name=t", "-c", "user.email=t@example.com",
+         "commit", "-q", "-m", "seed")
+    _git("-C", str(seed), "push", "-q", str(origin), "main")
+
+    script = _load_script()
+    clones: list[Path] = []
+    prs: list[list[str]] = []
+    real_run = subprocess.run
+
+    def fake_run(argv, *a, **k):
+        if argv[:3] == ["gh", "repo", "clone"]:
+            clones.append(Path(argv[4]))
+            out = real_run(["git", "clone", "-q", str(origin), argv[4]], capture_output=True, text=True)
+            real_run(["git", "-C", argv[4], "remote", "set-url", "origin", str(origin)])
+            # A template-installed hook would run the consumer suite.
+            for hook in (Path(argv[4]) / ".git" / "hooks").iterdir():
+                if hook.suffix != ".sample":
+                    hook.unlink()
+            real_run(["git", "-C", argv[4], "config", "user.name", "t"])
+            real_run(["git", "-C", argv[4], "config", "user.email", "t@example.com"])
+            return out
+        if argv[:3] == ["gh", "pr", "create"]:
+            prs.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "https://example.test/pr/1\n", "")
+        return real_run(argv, *a, **k)
+
+    monkeypatch.setattr(script.subprocess, "run", fake_run)
+    repo = hook_registry.RegistryRepo("coilyco", "lonely")
+    action, detail = script.apply_via_pull_request(repo, "aos-precommit-v1.2.3", dry_run=False)
+
+    assert (action, detail) == ("pull-request", "https://example.test/pr/1")
+    branch = "aos/hook-rollout-aos-precommit-v1.2.3"
+    pushed = _git("-C", str(origin), "show", f"{branch}:.pre-commit-config.yaml")
+    assert script.BEGIN_MARKER in pushed
+    assert "--head" in prs[0] and branch in prs[0]
+    assert not clones[0].parent.exists(), "the temporary clone is removed"
+
+    again = script.apply_via_pull_request(repo, "aos-precommit-v1.2.3", dry_run=False)
+    assert again[0] == "skipped" and "already pushed" in again[1]
