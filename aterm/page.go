@@ -109,7 +109,7 @@ func newPageCommand() *cli.Command {
 				Usage: "publish a checklist, decision list or form the daemon renders from data, or replace one with --page",
 				Description: "The file is the spec as JSON, or - for stdin: {\"sections\", \"groups\"} for a checklist, {\"sections\", \"items\", \"deadline\"} for decisions,\n" +
 					"{\"sections\", \"fields\"} for a form.\n" +
-					"`treehouse page answers` reads what the owner gave.",
+					"`treectl page answers` reads what the owner gave.",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
 					&cli.StringFlag{Name: "kind", Required: true, Usage: "checklist, decisions or form"},
@@ -136,7 +136,7 @@ func newPageCommand() *cli.Command {
 				ArgsUsage: "<page id>[@host]",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse page answers needs one page id"))
+						return withExit(exitUsage, errors.New("treectl page answers needs one page id"))
 					}
 					page := cmd.Args().First()
 					reply, err := pageStoreCall(frame{Type: "page_store_read", PageID: page})
@@ -159,7 +159,7 @@ func newPageCommand() *cli.Command {
 				Flags:     []cli.Flag{&cli.Int64Flag{Name: "since", Usage: "only entries changed after this rev"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse page store needs one page id"))
+						return withExit(exitUsage, errors.New("treectl page store needs one page id"))
 					}
 					request := frame{Type: "page_store_read", PageID: cmd.Args().First()}
 					if cmd.IsSet("since") {
@@ -186,7 +186,7 @@ func newPageCommand() *cli.Command {
 				Flags:     []cli.Flag{&cli.Int64Flag{Name: "if-rev", Usage: "write only if the key is still at this rev"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 3 {
-						return withExit(exitUsage, errors.New("treehouse page set needs a page id, a key and a JSON value"))
+						return withExit(exitUsage, errors.New("treectl page set needs a page id, a key and a JSON value"))
 					}
 					value := json.RawMessage(cmd.Args().Get(2))
 					if !json.Valid(value) {
@@ -213,7 +213,7 @@ func newPageCommand() *cli.Command {
 				ArgsUsage: "<page id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("treehouse page unshare needs one page id"))
+						return withExit(exitUsage, fmt.Errorf("treectl page unshare needs one page id"))
 					}
 					reply, err := pageCall(frame{Type: "page_unshare", PageID: cmd.Args().First()})
 					if err != nil {
@@ -229,7 +229,7 @@ func newPageCommand() *cli.Command {
 				ArgsUsage: "<page id>[@host]",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, fmt.Errorf("treehouse page remove needs one page id"))
+						return withExit(exitUsage, fmt.Errorf("treectl page remove needs one page id"))
 					}
 					if _, err := pageCall(frame{Type: "page_remove", PageID: cmd.Args().First()}); err != nil {
 						return err
@@ -250,7 +250,7 @@ func pageKeepVerb(name, usage, request string) *cli.Command {
 		ArgsUsage: "<page id>",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse page %s needs one page id", name))
+				return withExit(exitUsage, fmt.Errorf("treectl page %s needs one page id", name))
 			}
 			reply, err := pageCall(frame{Type: request, PageID: cmd.Args().First()})
 			if err != nil {
@@ -349,7 +349,7 @@ func pageStoreCall(request frame) (frame, error) {
 		features = append(features, pageReadFeature)
 	}
 	return seatCall(request, withReason(reasonNotDurable, errors.New("the running treehouse daemon hosts no pages: "+
-		"only a durable host does (treehouse host kind durable), and publish_page sends a page to the shared pages host instead")), features...)
+		"only a durable host does (treectl host kind durable), and publish_page sends a page to the shared pages host instead")), features...)
 }
 
 // pageCall sends one page request as the seat the token names.
@@ -387,7 +387,7 @@ func pageCall(request frame) (frame, error) {
 func seatCall(request frame, missing error, features ...string) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse page speaks for a session treehouse launched, "+
+		return frame{}, withExit(exitUsage, fmt.Errorf("treectl page speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)

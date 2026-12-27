@@ -39,7 +39,7 @@ func widgetInventory(flag string) string {
 func widgetRequest(message frame) (frame, error) {
 	message.Token = strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if message.Token == "" {
-		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse widget speaks for a session treehouse launched, and %s is not set here", sessionTokenEnv))
+		return frame{}, withExit(exitUsage, fmt.Errorf("treectl widget speaks for a session treehouse launched, and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(true)
 	if err != nil {
@@ -123,7 +123,7 @@ func newWidgetCommand() *cli.Command {
 				Flags:     []cli.Flag{&cli.StringFlag{Name: "id", Usage: "replace this widget"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse widget save needs one definition file, or - for stdin"))
+						return withExit(exitUsage, errors.New("treectl widget save needs one definition file, or - for stdin"))
 					}
 					definition, err := readWidgetInput(cmd.Args().First(), os.Stdin, widgetDefinitionMax)
 					if err != nil {
@@ -143,7 +143,7 @@ func newWidgetCommand() *cli.Command {
 				ArgsUsage: "<id> <data.json | ->",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 2 {
-						return withExit(exitUsage, errors.New("treehouse widget data needs a widget id and a data file, or - for stdin"))
+						return withExit(exitUsage, errors.New("treectl widget data needs a widget id and a data file, or - for stdin"))
 					}
 					data, err := readWidgetInput(cmd.Args().Get(1), os.Stdin, widgetDataMax)
 					if err != nil {
@@ -182,7 +182,7 @@ func newWidgetCommand() *cli.Command {
 				ArgsUsage: "<id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse widget remove needs a widget id"))
+						return withExit(exitUsage, errors.New("treectl widget remove needs a widget id"))
 					}
 					_, err := widgetRequest(frame{Type: "widget_remove", WidgetID: cmd.Args().First()})
 					return err

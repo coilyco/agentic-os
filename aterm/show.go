@@ -33,11 +33,11 @@ func newShowCommand() *cli.Command {
 			)
 			switch id := cmd.String("focus-id"); {
 			case id != "" && (cmd.Args().Len() != 0 || cmd.String("title") != ""):
-				return withExit(exitUsage, fmt.Errorf("treehouse show --focus-id takes no path and no title"))
+				return withExit(exitUsage, fmt.Errorf("treectl show --focus-id takes no path and no title"))
 			case id != "":
 				reply, err = focusMedia(id)
 			case cmd.Args().Len() != 1:
-				return withExit(exitUsage, fmt.Errorf("treehouse show needs one path"))
+				return withExit(exitUsage, fmt.Errorf("treectl show needs one path"))
 			default:
 				reply, err = showMedia(cmd.Args().First(), cmd.String("title"), cmd.Bool("focus"))
 			}
@@ -50,7 +50,7 @@ func newShowCommand() *cli.Command {
 	}
 }
 
-// showMedia is the one path the CLI, the MCP tool and `treehouse open` share. The daemon
+// showMedia is the one path the CLI, the MCP tool and `treectl open` share. The daemon
 // reads the file, so the request carries an absolute path and never the bytes.
 func showMedia(path, title string, focus bool) (frame, error) {
 	absolute, err := filepath.Abs(path)
@@ -70,7 +70,7 @@ func focusMedia(id string) (frame, error) {
 func mediaRequest(request frame, focus bool) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
-		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse show speaks for a session treehouse launched, "+
+		return frame{}, withExit(exitUsage, fmt.Errorf("treectl show speaks for a session treehouse launched, "+
 			"and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)

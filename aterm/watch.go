@@ -78,7 +78,7 @@ func newWatchCommand() *cli.Command {
 				ArgsUsage: "<id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse watch cancel needs one id. `treehouse watch list` shows them"))
+						return withExit(exitUsage, errors.New("treehouse watch cancel needs one id. `treectl watch list` shows them"))
 					}
 					reply, err := watchRequest(frame{Type: "watch_cancel", Target: cmd.Args().First()})
 					if err != nil {

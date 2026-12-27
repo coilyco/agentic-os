@@ -242,7 +242,7 @@ func shareOutcome(item shareItem) string {
 // a request still waiting on the owner.
 func (d *daemon) pageUnshare(cl *client, message frame) error {
 	if d.byToken(message.Token) == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if d.pages == nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))

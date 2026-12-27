@@ -166,7 +166,7 @@ func (d *daemon) ask(cl *client, message frame) error {
 func (d *daemon) register(cl *client, message frame, asks []choiceAsk, spec *grantSpec) error {
 	asker := d.byToken(message.Token)
 	if asker == nil {
-		return withExit(exitUsage, errors.New("treehouse ask speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl ask speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if spec != nil {
 		asks = []choiceAsk{spec.ask(asker.role + " " + asker.identity)}
