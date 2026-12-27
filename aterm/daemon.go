@@ -1068,6 +1068,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pagePublish(cl, message)
 	case "page_list", "page_remove":
 		return d.pageCall(cl, message)
+	case "page_pin", "page_unpin":
+		return d.pagePin(cl, message)
 	case "page_view":
 		return d.pageViewed(cl, message)
 	case "page_views_get":

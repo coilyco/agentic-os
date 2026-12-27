@@ -605,6 +605,20 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		return textResult(strings.TrimRight(b.String(), "\n"), false)
 	})
 
+	for _, keep := range []struct{ name, request, text string }{
+		{"pin_page", "page_pin", "Keep a published page past the pages host's retention, which expires a page 30 days after its last publish unless it is pinned. Replacing a pinned page keeps it pinned."},
+		{"unpin_page", "page_unpin", "Let a pinned page expire again, a fresh retention window counted from now."},
+	} {
+		mcp.AddTool(server, &mcp.Tool{Name: keep.name, Description: keep.text},
+			func(_ context.Context, _ *mcp.CallToolRequest, input pageRefInput) (*mcp.CallToolResult, any, error) {
+				reply, err := backend.page(frame{Type: keep.request, PageID: input.Page})
+				if err != nil {
+					return nil, nil, err
+				}
+				return textResult(pageListLine(*reply.Page), false)
+			})
+	}
+
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "remove_page",
 		Description: "Remove a page. A published one leaves the pages host, and any seat of this host's account may " +
