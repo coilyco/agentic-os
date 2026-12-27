@@ -81,7 +81,9 @@ def by_text(text: str, selector: str = "button,[role=tab],[role=button],a,li,[ar
     return f"()=>[...document.querySelectorAll({json.dumps(selector)})].find(e=>(e.textContent+' '+(e.getAttribute('aria-label')||'')).includes({json.dumps(text)}))"
 
 
-SEAT_ROW = by_text("frontend-eng", ".overview button.open, nav button")
+# The row's label opens with the seat's identity. Its role reads as a display name once
+# the catalog knows it, so the role slug is not a stable thing to find the row by.
+SEAT_ROW = by_text("emulator-seat", ".overview button.open, nav button")
 
 
 class Journey:
@@ -450,7 +452,7 @@ class Journey:
         page = self.page
         assert page
         # The page may already be on a seat view with the nav collapsed, so try briefly.
-        for finder in ("()=>document.querySelector('[id^=tab-host-]')", by_text("frontend-eng", ".overview button.open, nav button")):
+        for finder in ("()=>document.querySelector('[id^=tab-host-]')", SEAT_ROW):
             try:
                 page.tap(finder, wait=5)
             except Fail:
