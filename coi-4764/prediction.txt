@@ -3,3 +3,10 @@ Window: starts at 11:20:00Z on 2026-12-27 (systemd-run --user transient timer), 
 Instrument: watch.py, restored from the 05:28:34Z transcript copy of the first run (that run's data was lost to a shadow reclaim at a relaunch). Subscribes to the ser8 treehouse daemon sessions channel, logs held-prompt enter and exit for local seats, ask cards, ask lifecycle and notify frames, and polls mesh list every 30s for linked hosts.
 Reported: totals per frame type, per seat role, per hour, plus start, stop and branch. No rate judgment or comparison.
 EXPECTED, written now so the count has a timestamped expectation before it: 5 to 40 ask frames and 5 to 40 notify frames over 5h. This is a guess, not a probability, because the first run's counts were lost.
+
+Note 2026-12-27T13:26:35Z: events.jsonl on disk stopped at 2026-12-27T12:25:23Z (1571 lines). The watcher (pid 3712701)
+kept writing to the old inode, which was unlinked. My guess at the cause, unconfirmed: the 12:25Z pre-commit
+stash and restore rewrote the file. cmp shows the on-disk file is an exact prefix of the live inode, so no data
+was lost. events-snapshot-1325Z.jsonl duplicates 1225Z and is superseded by the *-live.jsonl snapshot. From
+13:26Z, unit coi4764-fd-mirror copies /proc/3712701/fd/3 to events-live.jsonl every 5 s, so up to 5 s at the
+end of the run can be missed.
