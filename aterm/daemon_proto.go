@@ -166,8 +166,10 @@ type frame struct {
 	Form     json.RawMessage `json:"form,omitempty"`
 	PageKind string          `json:"page_kind,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
-	Pinned *bool   `json:"pinned,omitempty"`
-	Pins   *pinSet `json:"pins,omitempty"`
+	Pinned *bool `json:"pinned,omitempty"`
+	// AutoResume is an auto_resume frame's choice, see auto_resume.go.
+	AutoResume *bool   `json:"auto_resume,omitempty"`
+	Pins       *pinSet `json:"pins,omitempty"`
 	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
 	Dismissed  *bool            `json:"dismissed,omitempty"`
 	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
@@ -495,6 +497,8 @@ type sessionView struct {
 	Context *contextView `json:"context,omitempty"`
 	// Limit is set while a codex seat's last turn stopped on its plan's usage limit.
 	Limit *limitView `json:"limit,omitempty"`
+	// AutoResume is the seat's opt-in to resuming itself once its limit is over (COI-4042).
+	AutoResume bool `json:"auto_resume,omitempty"`
 	// LastReply is the first line of the seat's last finished reply. Absent until a
 	// transcript has shown one, and from a daemon that predates the field.
 	LastReply string `json:"last_reply,omitempty"`
