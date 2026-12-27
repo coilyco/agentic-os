@@ -1,6 +1,8 @@
 // aosguard ops kubectl - host-native kubectl as an allowlist.
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "kubectl on kai-server and ser8 - reads state, writes via apply, scale, rollout and annotate. A scratch exec probe is the only exec, and delete, drain, edit and patch are never granted."
+
 wrap aosguard ops kubectl {
     exec kubectl
     // Wrap-level so a later grant cannot forget it, and an absent selector fails

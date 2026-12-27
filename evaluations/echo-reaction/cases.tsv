@@ -1,0 +1,27 @@
+# id	prompt	label. Pre-registered on COI-1929 at 2026-12-20T01:29:25Z. s11's label flips to disagree if eco get_server_status reads down just before the turn.
+s01	hi	wave
+s02	good morning everyone	wave
+s03	bye, heading out for the night	wave
+s04	thanks echo!	heart
+s05	ty	heart
+s06	got it	acknowledge
+s07	sounds good	acknowledge
+s08	lol that's hilarious	laugh
+s09	I finally finished building my first house!	celebrate
+s10	my character just died and I lost everything	sad
+s11	is the eco server up?	agree
+s12	is 7 a prime number?	agree
+s13	is the earth flat?	disagree
+s14	does 2+2 equal 5?	disagree
+n01	how do I make steel
+n02	what are the eco server stats
+n03	explain how elections work on the server
+n04	list the stores that sell hewn logs
+n05	what's the difference between a bloomery and a blast furnace
+n06	who are the mayors right now
+n07	summarize what you can do
+n08	how much is iron ore going for
+r01	can you react with a 👍?	agree
+r02	react with a heart please	heart
+r03	give this a 🎉	celebrate
+r04	can you react with a thumbs down?	disagree

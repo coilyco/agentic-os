@@ -1,6 +1,8 @@
 // aosguard ops tailscale - the tailnet live-observe surface.
 // Rationale: tooling-aosguard references/guardfile-headers.md.
 
+description "Tailnet live-observe - reads status, peers, DNS and reachability, writes nothing. up, down, login, logout, set, serve, funnel, ssh and file are never granted."
+
 wrap aosguard ops tailscale {
     exec "/usr/local/bin/tailscale"
     can run status {
