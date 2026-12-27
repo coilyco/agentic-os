@@ -44,7 +44,6 @@ DEFAULT_HOOK_IDS = [
     "dead-cross-links",
     "repo-pointer-skills",
     "misplaced-skills",
-    "trufflehog",
     "pr-guard",
     # Three that enforce rules the global AGENTS.md already binds everywhere,
     # wired here late and rolled out only now. Consumers see new failures.

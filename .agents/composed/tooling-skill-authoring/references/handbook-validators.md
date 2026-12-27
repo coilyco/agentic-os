@@ -56,6 +56,6 @@ What it skips intentionally:
 
 ### Pre-commit wiring
 
-`.pre-commit-config.yaml` subscribes to `coilyco/agentic-os` at a pinned tag for `skill-conventions` and `dead-cross-links`. The three local hooks (`trufflehog`, `leak-check`, `setup-symlinks`) stay as `repo: local` entries.
+`.pre-commit-config.yaml` subscribes to `coilyco/agentic-os` at a pinned tag for `skill-conventions` and `dead-cross-links`. The two local hooks (`leak-check`, `setup-symlinks`) stay as `repo: local` entries.
 
 Bump the `rev:` to pull upstream changes. Add new local checks as new `repo: local` hook entries.

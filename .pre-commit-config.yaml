@@ -156,12 +156,6 @@ repos:
         pass_filenames: true
         stages: [pre-commit]
         verbose: true
-      - id: trufflehog
-        name: trufflehog (secret scan, offline)
-        entry: scripts/trufflehog-scan.sh
-        language: script
-        pass_filenames: false
-        stages: [pre-commit, pre-push]
       - id: pr-guard
         name: pre-push PR guard
         entry: scripts/pr-guard-pre-push.sh

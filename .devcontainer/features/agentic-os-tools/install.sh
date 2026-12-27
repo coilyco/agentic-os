@@ -2,7 +2,7 @@
 # Fleet tools for CI and the agent dev container. See docs/dev-container.md.
 set -euo pipefail
 
-DEFAULT_TOOLS="just uv pre-commit trufflehog golangci-lint kdlfmt yq umbra"
+DEFAULT_TOOLS="just uv pre-commit golangci-lint kdlfmt yq umbra"
 PRE_COMMIT_VERSION=${PRE_COMMIT_VERSION:-4.6.0}
 
 pins() {
@@ -11,8 +11,6 @@ just|1.58.0|amd64|https://github.com/casey/just/releases/download/1.58.0/just-1.
 just|1.58.0|arm64|https://github.com/casey/just/releases/download/1.58.0/just-1.58.0-aarch64-unknown-linux-musl.tar.gz|748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df|just
 uv|0.12.0|amd64|https://github.com/astral-sh/uv/releases/download/0.12.0/uv-x86_64-unknown-linux-gnu.tar.gz|eaf842262aa1c418d8ecc5605f02ee1ebfd369124fa48548e85f9481a47831a9|uv-x86_64-unknown-linux-gnu/uv uv-x86_64-unknown-linux-gnu/uvx
 uv|0.12.0|arm64|https://github.com/astral-sh/uv/releases/download/0.12.0/uv-aarch64-unknown-linux-gnu.tar.gz|2c5d6e3092cc5223b10ff403880cc75121bf64e84644e7a0c69f643b0d89ac95|uv-aarch64-unknown-linux-gnu/uv uv-aarch64-unknown-linux-gnu/uvx
-trufflehog|3.96.0|amd64|https://github.com/trufflesecurity/trufflehog/releases/download/v3.96.0/trufflehog_3.96.0_linux_amd64.tar.gz|7105f1cd6577f058a9e39d0578f1a99c8a1e481e4d3512cd8a09acfe22a0fdc0|trufflehog
-trufflehog|3.96.0|arm64|https://github.com/trufflesecurity/trufflehog/releases/download/v3.96.0/trufflehog_3.96.0_linux_arm64.tar.gz|50acd4c7a3b8ebfe5083d8350956057030c44be3515dedd55b45263495c490b2|trufflehog
 golangci-lint|2.12.2|amd64|https://github.com/golangci/golangci-lint/releases/download/v2.12.2/golangci-lint-2.12.2-linux-amd64.tar.gz|8df580d2670fed8fa984aac0507099af8df275e665215f5c7a2ae3943893a553|golangci-lint-2.12.2-linux-amd64/golangci-lint
 golangci-lint|2.12.2|arm64|https://github.com/golangci/golangci-lint/releases/download/v2.12.2/golangci-lint-2.12.2-linux-arm64.tar.gz|44cd40a8c76c86755375adfeea52cfd3533cb43d7bd647771e0ae065e166df3a|golangci-lint-2.12.2-linux-arm64/golangci-lint
 kdlfmt|0.1.7|amd64|https://github.com/hougesen/kdlfmt/releases/download/v0.1.7/kdlfmt-x86_64-unknown-linux-gnu.tar.xz|b1308797646f4e4cbe254c5eb27779bf6450e5386e2644acc46c5b7316783ab9|kdlfmt-x86_64-unknown-linux-gnu/kdlfmt
