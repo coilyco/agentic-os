@@ -349,7 +349,7 @@ func TestDefaultSeatTakesTheAgentAosReports(t *testing.T) {
 			return []byte("codex\n"), nil
 		},
 	}
-	if got := defaultSeat(context.Background(), deps, "aos", role); got != "codex" {
+	if got, err := defaultSeat(context.Background(), deps, "aos", role); err != nil || got != "codex" {
 		t.Fatalf("default seat = %q, want the reported codex", got)
 	}
 	if len(asked) != 1 || !strings.Contains(asked[0], "_launch-agent eng-platform") {
@@ -386,7 +386,7 @@ func TestDefaultSeatFallsBackWhenAosCannotAnswer(t *testing.T) {
 	}
 	for name, deps := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := defaultSeat(context.Background(), deps, "aos", role); got != want {
+			if got, err := defaultSeat(context.Background(), deps, "aos", role); err != nil || got != want {
 				t.Fatalf("default seat = %q, want the catalogue's %q", got, want)
 			}
 		})
@@ -693,5 +693,41 @@ func TestShadowIDNamesTheShadowAndABadCodeIsRefused(t *testing.T) {
 	}
 	if _, err := runAterm(t, deps, "--dry-run", "--shadow-id", "../x", "eng-platform", "claude"); exitCodeFor(err) != exitUsage {
 		t.Fatalf("a path-shaped shadow code must refuse with usage: %v", err)
+	}
+}
+
+// A refusal from aos is the one answer the default does not paper over (COI-1123).
+func TestDefaultSeatPassesOnAnUnattendedCrossRoleRefusal(t *testing.T) {
+	document := loadRosterFixture(t)
+	role, _ := document.role("eng-platform")
+	deps := commandDeps{
+		lookPath: func(name string) (string, error) { return "/stub/" + name, nil },
+		output: func(context.Context, string, ...string) ([]byte, error) {
+			return nil, withExit(exitCrossRole, fmt.Errorf("a game-dev seat running unattended cannot launch a eng-platform seat"))
+		},
+	}
+	got, err := defaultSeat(context.Background(), deps, "aos", role)
+	if err == nil || exitCodeFor(err) != exitCrossRole || got != "" {
+		t.Fatalf("default seat = %q, %v, want the refusal with exit %d and no seat", got, err, exitCrossRole)
+	}
+}
+
+// The real aos call keeps the refusal's exit code, which prose would lose.
+func TestSystemOutputKeepsTheCrossRoleExitCode(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "aos")
+	body := fmt.Sprintf("#!/bin/sh\necho 'refused' >&2\nexit %d\n", exitCrossRole)
+	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := systemDeps().output(context.Background(), script, "_launch-agent", "game-dev")
+	if err == nil || exitCodeFor(err) != exitCrossRole || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("output error = %v (exit %d), want the refusal with exit %d", err, exitCodeFor(err), exitCrossRole)
+	}
+	other := filepath.Join(t.TempDir(), "aos")
+	if err := os.WriteFile(other, []byte("#!/bin/sh\necho 'nope' >&2\nexit 3\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := systemDeps().output(context.Background(), other); err == nil || exitCodeFor(err) == exitCrossRole {
+		t.Fatalf("an ordinary failure was classified as a cross-role refusal: %v", err)
 	}
 }

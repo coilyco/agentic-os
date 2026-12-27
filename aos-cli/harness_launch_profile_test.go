@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -144,6 +145,8 @@ func TestLaunchAgentVerbPrintsTheConfiguredAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("AOS_HARNESS_LAUNCH_PROFILES", profiles)
+	// A seat running these tests carries a role and the headless marker.
+	t.Setenv("AGENT_GIT_ATTRIBUTION_ROLE", "")
 
 	for role, want := range map[string]string{"platform": "codex", "gamedev": "goose"} {
 		out := &bytes.Buffer{}
@@ -224,5 +227,49 @@ func TestLaunchProfilesListsTheConfiguredSourceOnly(t *testing.T) {
 	t.Setenv("AOS_HARNESS_LAUNCH_PROFILES", "")
 	if got := list(); len(got.Roles) != 0 {
 		t.Fatalf("listing = %+v, want the caller's directory ignored", got)
+	}
+}
+
+// An unattended seat launches its own role and never another's (COI-1123).
+func TestLaunchAgentVerbRefusesAnUnattendedCrossRoleLaunch(t *testing.T) {
+	profiles := filepath.Join(t.TempDir(), "harness-launch-profiles.yaml")
+	body := "roles:\n  platform:\n    agent: claude\n  gamedev:\n    agent: goose\n"
+	if err := os.WriteFile(profiles, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AOS_HARNESS_LAUNCH_PROFILES", profiles)
+
+	cases := []struct {
+		name, caller, origin, role string
+		want                       string // the agent printed, or empty for a refusal
+	}{
+		{"unattended, same role", "platform", "headless", "platform", "claude"},
+		{"unattended, other role", "platform", "headless", "gamedev", ""},
+		{"attended window, other role", "platform", "window", "gamedev", "goose"},
+		{"no seat, a person's shell", "", "", "gamedev", "goose"},
+		{"headless with no role", "", "headless", "gamedev", "goose"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("AGENT_GIT_ATTRIBUTION_ROLE", tc.caller)
+			t.Setenv(atermSessionOriginEnv, tc.origin)
+			out := &bytes.Buffer{}
+			// cli.Exit would otherwise end the test binary itself.
+			command := &cli.Command{Name: "aos", Writer: out, Action: runLaunchAgent, ExitErrHandler: func(context.Context, *cli.Command, error) {}}
+			err := command.Run(context.Background(), []string{"aos", tc.role})
+			if tc.want == "" {
+				var coded cli.ExitCoder
+				if !errors.As(err, &coded) || coded.ExitCode() != exitCrossRoleLaunch {
+					t.Fatalf("want a refusal with exit %d, got %v", exitCrossRoleLaunch, err)
+				}
+				if out.String() != "" {
+					t.Fatalf("a refusal must print no agent: %q", out.String())
+				}
+				return
+			}
+			if err != nil || strings.TrimSpace(out.String()) != tc.want {
+				t.Fatalf("got %q, %v, want %q", out.String(), err, tc.want)
+			}
+		})
 	}
 }
