@@ -13,7 +13,9 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,6 +54,8 @@ class Lane(J.Journey):
                 self.menu_seat(self.plan["menu"])
             if self.plan.get("cards"):
                 self.cards_seat()
+            if self.plan.get("opens"):
+                self.opens_seat(self.plan["opens"])
             if start in ("seat", "launch"):
                 self.install_and_launch()
                 self.attach_page()
@@ -82,6 +86,30 @@ class Lane(J.Journey):
         picture = self.out / "shown.png"
         J.seed_png(picture, 180)
         seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "cards", self.args.socket, "emulator-ask", str(picture), str(self.out.parent / "aterm")]
+        subprocess.run(seat, check=True, timeout=30)
+
+    def opens_seat(self, addresses: list[str]) -> None:
+        """A second seat, `emulator-opens`, that asks the app to open each address, as a seat's `/login` does.
+
+        `{fixture}` in an address is a page this run serves on the runner's loopback, where the
+        daemon's browser can reach it: `turnstile.html` holds a Cloudflare Turnstile iframe."""
+        page = b'<!doctype html><title>fixture</title><h1>fixture</h1><iframe src="https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/if/ov2/av0/rcv/0/normal"></iframe>'
+
+        class Fixture(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(page)
+
+            def log_message(self, *_: object) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        urls = [each.replace("{fixture}", base) for each in addresses]
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "opens", self.args.socket, "emulator-opens", json.dumps(urls), str(self.out.parent / "aterm")]
         subprocess.run(seat, check=True, timeout=30)
 
     def menu_seat(self, capture: str) -> None:
