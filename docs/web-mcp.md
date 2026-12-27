@@ -7,7 +7,7 @@ paid search API. Source in [`web-mcp/`](../web-mcp/smoke.sh).
 
 - **`search`** - a self-hosted [SearXNG](https://docs.searxng.org/) beside the server. Returns titles, URLs, snippets, and the engines that refused.
 - **`fetch`** - [curl_cffi](https://github.com/lexiforest/curl_cffi) with Chrome's TLS and HTTP/2 fingerprint. Runs no JavaScript. Markdown from HTML, text from PDFs, long pages in windows.
-- **`browse`** - headless Chromium, for JavaScript pages. Optional click, fill, press, and wait steps, and an optional screenshot.
+- **`browse`** - headless Chromium, for JavaScript pages. Optional click, fill, press, and wait steps (selector `@12` is control 12 of the table `format: elements` returns, under 5,500 characters for an 8 KiB caller), and an optional screenshot.
 
 ## What `browse` keeps
 
