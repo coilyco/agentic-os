@@ -140,6 +140,8 @@ type holder struct {
 	code    int
 	// gateways are the servers the daemon registered, by name.
 	gateways map[string]gatewaySpec
+	// views are the captured MCP App views, oldest first. See heldView.
+	views []heldView
 
 	released    chan struct{}
 	releaseOnce sync.Once
@@ -380,6 +382,12 @@ func (h *holder) serve(c *conn) {
 				h.gateways[message.Server] = *message.Gateway
 				h.mu.Unlock()
 			}
+		case "view_set":
+			h.setView(message)
+		case "view_update_set":
+			h.setViewUpdate(message)
+		case "view_drop":
+			h.dropView(message.ViewID)
 		case "release":
 			h.release()
 		}
@@ -436,6 +444,11 @@ func (h *holder) attach(c *conn, message frame) error {
 	}
 	if len(history) > 0 {
 		if err := c.write(frame{Type: "output", Session: info.Name, Data: history, Offset: info.ReplayStart}); err != nil {
+			return err
+		}
+	}
+	if message.HeldViews {
+		if err := h.replayViews(c, info.Name); err != nil {
 			return err
 		}
 	}

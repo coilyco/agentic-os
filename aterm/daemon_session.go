@@ -323,7 +323,7 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 	if welcome.Type != "welcome" || welcome.Format != holdFormat {
 		return fail(fmt.Errorf("holder speaks %q, this daemon speaks %s: %s", welcome.Format, holdFormat, welcome.Error))
 	}
-	if err := c.write(frame{Type: "attach", Replay: true}); err != nil {
+	if err := c.write(frame{Type: "attach", Replay: true, HeldViews: adopted}); err != nil {
 		return fail(err)
 	}
 	attached, err := c.read()
@@ -419,6 +419,10 @@ func (s *ptySession) readHold() {
 		switch message.Type {
 		case "output":
 			s.output(message.Data)
+		case "view_set":
+			s.d.restoreView(s, message)
+		case "view_update_set":
+			s.d.restoreViewUpdate(s, message)
 		case "exit":
 			s.finish(message.Code)
 			return
