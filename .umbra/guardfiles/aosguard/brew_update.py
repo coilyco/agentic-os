@@ -6,13 +6,46 @@ it can report success while installing nothing: agentic-os#6831.
 
 from __future__ import annotations
 
+import fcntl
+import os
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
 
 TAP = "coilyco-flight-deck/tap"
 
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
+
+# EX_TEMPFAIL: nothing ran, and the same command works once the other run ends.
+EXIT_ALREADY_RUNNING = 75
+
+
+class AlreadyRunning(Exception):
+    """Another `aosguard update brew` holds the lock."""
+
+
+def lock_path() -> Path:
+    """One lock per user, because brew's own state is per user and not per checkout."""
+    return Path(tempfile.gettempdir()) / f"aosguard-update-brew-{os.getuid()}.lock"
+
+
+@contextmanager
+def single_instance(path: Path) -> Iterator[None]:
+    """Hold an exclusive lock for the whole run, or raise AlreadyRunning.
+
+    Two interleaved `brew upgrade` runs leave half-upgraded links (COI-1962). flock goes
+    when the process does, so a killed run never strands the lock, and the kernel refuses
+    a second holder even from the same process through a separate open file.
+    """
+    with path.open("a") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise AlreadyRunning(str(path)) from None
+        yield
 
 
 def _capture(argv: Sequence[str], runner: RunCommand) -> str:
@@ -86,9 +119,16 @@ def run(runner: RunCommand, out: Callable[[str], None]) -> int:
     return 0
 
 
-def main() -> int:
+def main(runner: RunCommand = subprocess.run, lock: Path | None = None) -> int:
     try:
-        return run(subprocess.run, lambda line: print(line, flush=True))
+        with single_instance(lock or lock_path()):
+            return run(runner, lambda line: print(line, flush=True))
+    except AlreadyRunning as exc:
+        print(
+            f"another `aosguard update brew` is already running (lock {exc}), not starting a second",
+            file=sys.stderr,
+        )
+        return EXIT_ALREADY_RUNNING
     except FileNotFoundError:
         print("brew is not on PATH", file=sys.stderr)
         return 2

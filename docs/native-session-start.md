@@ -109,7 +109,7 @@ level. The fleet pass, reclaim, and worktree creation run repositories on at mos
 
 Startup cleanup is serialized by a lock directory under the native state root, recording the PID and process-start identity of its
 holder, so an interrupted launch is reclaimed at once, printing `wait  reclaiming startup lock abandoned by pid N`. A live
-holder is never stolen from: the waiting launch reports its PID every five seconds and gives up after two minutes naming that
+holder is never stolen from: the waiting launch reports its PID every five seconds and gives up after ten minutes naming that
 PID and the lock path. The update check's own `update-gate.lock` means launches ask once, never a headless seat, and stays free while asking.
 
 ## Terminal titles

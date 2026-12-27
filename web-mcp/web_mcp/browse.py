@@ -15,7 +15,8 @@ from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel, Field, model_validator
 
 from web_mcp.egress import EgressProxy, Refused
-from web_mcp.extract import Format, from_html, page_of
+from web_mcp.elements import ENUMERATE_JS, MAX_CHARS, reading, selector_for
+from web_mcp.extract import from_html, page_of
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +26,11 @@ _GOTO_MS = 25_000
 _STEP_MS = 10_000
 _SETTLE_MS = 5_000
 MAX_STEPS = 20
+
+
+# `elements` is a numbered table of controls plus the page text, small enough for a
+# caller whose tool results are cut at 8 KiB.
+BrowseFormat = Literal["markdown", "text", "html", "elements"]
 
 
 class BrowseError(Exception):
@@ -37,7 +43,10 @@ class Step(BaseModel):
     action: Literal["click", "fill", "press", "wait_for", "wait_ms"]
     selector: str | None = Field(
         default=None,
-        description="Playwright selector, for example `#email` or `text=Sign in`.",
+        description=(
+            "Playwright selector, for example `#email` or `text=Sign in`, or `@12`"
+            " for control 12 of the `elements` table."
+        ),
     )
     value: str | None = Field(
         default=None,
@@ -56,17 +65,21 @@ class Step(BaseModel):
 
 
 async def _run(page: Page, step: Step) -> None:
+    selector = selector_for(step.selector) if step.selector else None
+    if selector != step.selector:
+        # The page may have changed since the table, so number its controls again.
+        await page.evaluate(ENUMERATE_JS)
     if step.action == "click":
-        await page.click(step.selector)
+        await page.click(selector)
     elif step.action == "fill":
-        await page.fill(step.selector, step.value)
+        await page.fill(selector, step.value)
     elif step.action == "press":
-        if step.selector:
-            await page.press(step.selector, step.value)
+        if selector:
+            await page.press(selector, step.value)
         else:
             await page.keyboard.press(step.value)
     elif step.action == "wait_for":
-        await page.wait_for_selector(step.selector)
+        await page.wait_for_selector(selector)
     else:
         await page.wait_for_timeout(min(int(step.value or 0), _STEP_MS))
 
@@ -144,7 +157,7 @@ class Renderer:
         url: str,
         steps: list[Step] | None = None,
         wait_for: str | None = None,
-        output: Format = "markdown",
+        output: BrowseFormat = "markdown",
         screenshot: bool = False,
         offset: int = 0,
         max_chars: int = 20_000,
@@ -168,7 +181,7 @@ class Renderer:
         url: str,
         steps: list[Step],
         wait_for: str | None,
-        output: Format,
+        output: BrowseFormat,
         screenshot: bool,
         offset: int,
         max_chars: int,
@@ -231,16 +244,23 @@ class Renderer:
         self,
         page: Page,
         response: Response | None,
-        output: Format,
+        output: BrowseFormat,
         screenshot: bool,
         offset: int,
         max_chars: int,
     ) -> tuple[dict[str, object], bytes | None]:
         if not page.url.startswith(("http://", "https://")):
             raise BrowseError("the page left http, so it is not returned")
-        markup = await page.content()
-        document = await asyncio.to_thread(from_html, markup, page.url, output)
-        text = document.text
+        if output == "elements":
+            max_chars = min(max_chars, MAX_CHARS)
+            items = await page.evaluate(ENUMERATE_JS)
+            text = reading(items, await page.inner_text("body"))
+            title = await page.title()
+        else:
+            markup = await page.content()
+            document = await asyncio.to_thread(from_html, markup, page.url, output)
+            text = document.text
+            title = await page.title() or document.title
         if output == "markdown":
             # App-like pages have no article to extract, so fall back to what shows.
             visible = await page.inner_text("body")
@@ -249,7 +269,7 @@ class Renderer:
         result = {
             "url": page.url,
             "status": response.status if response else None,
-            "title": await page.title() or document.title,
+            "title": title,
         } | page_of(text, offset, max_chars)
         image = await page.screenshot(type="jpeg", quality=70) if screenshot else None
         return result, image

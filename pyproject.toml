@@ -198,10 +198,13 @@ agentic_os = [
     "workflow_contract.json",
 ]
 
-# The Treehouse controls take the core kit scale (COI-5575). The hook reads the
-# live /kit.json (COI-6062). kit-manifest.json is the scale test's offline copy:
-# refresh it with curl on a pin move.
+# The Treehouse controls take the core kit scale (COI-5575). The pinned copy was
+# generated from website main at 94955e36c9c4. Regenerate with
+# buildKitManifest on a newer commit, then move the pin and `source-sha`. The
+# kit-drift workflow compares the pin with `source`, which pre-commit never reads.
 [tool.agentic-os.kit-tokens]
-manifest = "https://www.coilysiren.me/kit.json"
+manifest = "aterm-client/src/brand/kit-manifest.json"
+source = "https://www.coilysiren.me/kit.json"
+source-sha = "94955e36c9c4"
 pin = "60b182a3b2f1fca3"
 files = ["aterm-client/src/brand/controls.css"]

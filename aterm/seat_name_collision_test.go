@@ -18,15 +18,15 @@ func TestADrawPassesByADeadSeatsNameThatCanStillBeResumed(t *testing.T) {
 	inOrder(t)
 	ended := time.Now().UTC()
 	ledger := []ledgerEntry{
-		{Name: "eng-platform-fast-angie", Role: "eng-platform", Identity: "Fast Angie", Seat: "claude", Conversation: newConversationID(), Started: ended, Ended: &ended, Lost: true},
+		{Name: "eng-platform-fast-angie", Role: "eng-platform", Identity: "Fast-Angie", Seat: "claude", Conversation: newConversationID(), Started: ended, Ended: &ended, Lost: true},
 		// A claude record with no conversation cannot be resumed, so it holds nothing.
-		{Name: "eng-platform-calm-angie", Role: "eng-platform", Identity: "Calm Angie", Seat: "claude", Started: ended, Ended: &ended},
+		{Name: "eng-platform-calm-angie", Role: "eng-platform", Identity: "Calm-Angie", Seat: "claude", Started: ended, Ended: &ended},
 	}
-	if plan := dryRunPlanWithLedger(t, nil, ledger, "eng-platform", "claude"); plan.Identity.Name != "Calm Angie" {
-		t.Errorf("a new seat drew %q, want Calm Angie past the resumable Fast Angie", plan.Identity.Name)
+	if plan := dryRunPlanWithLedger(t, nil, ledger, "eng-platform", "claude"); plan.Identity.Name != "Calm-Angie" {
+		t.Errorf("a new seat drew %q, want Calm-Angie past the resumable Fast-Angie", plan.Identity.Name)
 	}
-	if plan := dryRunPlanWithLedger(t, nil, ledger, "--prefer-identity", "Fast Angie", "eng-platform", "claude"); plan.Identity.Name != "Fast Angie" {
-		t.Errorf("resuming Fast Angie itself came back as %q", plan.Identity.Name)
+	if plan := dryRunPlanWithLedger(t, nil, ledger, "--prefer-identity", "Fast-Angie", "eng-platform", "claude"); plan.Identity.Name != "Fast-Angie" {
+		t.Errorf("resuming Fast-Angie itself came back as %q", plan.Identity.Name)
 	}
 }
 
@@ -36,7 +36,7 @@ func TestANewSeatUnderADeadSeatsNameKeepsBothResumable(t *testing.T) {
 	const name = "eng-platform-quiet-angie"
 	dead, died := newConversationID(), time.Now().Add(-time.Hour).UTC()
 	started := died.Add(-time.Hour)
-	if err := writeLedger(state, ledgerEntry{Name: name, Role: "eng-platform", Identity: "Quiet Angie", Seat: "claude", Cwd: "/",
+	if err := writeLedger(state, ledgerEntry{Name: name, Role: "eng-platform", Identity: "Quiet-Angie", Seat: "claude", Cwd: "/",
 		Conversation: dead, Started: started, Ended: &died, Lost: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestANewSeatUnderADeadSeatsNameKeepsBothResumable(t *testing.T) {
 	fresh := newConversationID()
 	tc := dialTest(t)
 	if _, err := tc.c.request(frame{
-		Type: "spawn", Session: name, Role: "eng-platform", Identity: "Quiet Angie", Seat: "claude",
+		Type: "spawn", Session: name, Role: "eng-platform", Identity: "Quiet-Angie", Seat: "claude",
 		Argv: []string{"/bin/sh", "-c", "exit 0", "x", "--session-id", fresh}, Env: os.Environ(), Cwd: "/", Rows: 24, Cols: 80,
 	}); err != nil {
 		t.Fatal(err)

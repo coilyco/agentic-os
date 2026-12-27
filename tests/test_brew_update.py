@@ -107,12 +107,11 @@ def test_everything_current_after_upgrade_is_a_zero_exit():
     assert brew_update.run(runner, lambda _line: None) == 0
 
 
-def test_missing_brew_reports_rather_than_traces(monkeypatch, capsys):
+def test_missing_brew_reports_rather_than_traces(monkeypatch, capsys, tmp_path):
     def _absent(*_args, **_kwargs):
         raise FileNotFoundError("brew")
 
-    monkeypatch.setattr(brew_update.subprocess, "run", _absent)
-    assert brew_update.main() == 2
+    assert brew_update.main(_absent, tmp_path / "brew.lock") == 2
     assert "brew is not on PATH" in capsys.readouterr().err
 
 
@@ -135,3 +134,37 @@ def test_a_failed_upgrade_is_nonzero_even_when_nothing_reads_outdated():
         fail_on=["brew", "upgrade", "coilyco-flight-deck/tap/agent-compose"],
     )
     assert brew_update.run(runner, lambda _line: None) == 1
+
+
+def test_a_second_update_during_a_running_one_refuses_and_runs_no_brew(capsys, tmp_path):
+    """COI-1962: two interleaved upgrades leave half-upgraded links."""
+    lock = tmp_path / "brew.lock"
+    second = _Runner(listed="coilyco-flight-deck/tap/aos\n")
+
+    with brew_update.single_instance(lock):
+        assert brew_update.main(second, lock) == brew_update.EXIT_ALREADY_RUNNING
+
+    assert second.calls == []
+    assert "already running" in capsys.readouterr().err
+
+
+def test_the_lock_is_held_while_brew_runs_and_free_afterwards(tmp_path):
+    lock = tmp_path / "brew.lock"
+    seen: list[int] = []
+
+    def _probe(argv, **kwargs):
+        if argv[:2] == ["brew", "update"]:
+            seen.append(brew_update.main(_Runner(), lock))
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    assert brew_update.main(_probe, lock) == 0
+    assert seen == [brew_update.EXIT_ALREADY_RUNNING]
+    assert brew_update.main(_Runner(), lock) == 0
+
+
+def test_a_failed_run_releases_the_lock(tmp_path):
+    lock = tmp_path / "brew.lock"
+    failing = _Runner(fail_on=["brew", "update"])
+
+    assert brew_update.main(failing, lock) == 1
+    assert brew_update.main(_Runner(), lock) == 0

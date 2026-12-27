@@ -72,6 +72,14 @@ def test_a_saved_value_reaches_an_adb_argument(tmp_path: Path, monkeypatch: pyte
     assert calls == [("shell", "am start -d 'x:/y?state=abc_1-2'")]
 
 
+def test_an_adb_step_can_expect_its_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane_mod, lane = _lane(tmp_path, FakePage())
+    monkeypatch.setattr(lane_mod, "adb", lambda *args, check=False: "isForeground=true")
+    assert lane.op_adb({"args": ["shell", "x"], "expect": "isForeground=true"}) == "isForeground=true"
+    with pytest.raises(lane_mod.Fail, match="expected"):
+        lane.op_adb({"args": ["shell", "x"], "expect": "Stop listening"})
+
+
 def test_an_assert_that_is_false_fails_with_its_reason(tmp_path: Path) -> None:
     lane_mod, lane = _lane(tmp_path, FakePage(["False"]))
     with pytest.raises(lane_mod.Fail, match="the page did not shrink"):
@@ -152,6 +160,13 @@ def test_a_round_number_reaches_fill_and_the_value_wait(tmp_path: Path) -> None:
     lane.op_fill({"selector": "#composer-input", "text": "draft number $i"})
     assert json.dumps("draft number 3") in lane.page.scripts[0]
     assert lane.op_wait_value({"selector": "#composer-input", "pattern": "draft number $i$", "timeout": 1}) == "draft number 3"
+
+
+def test_the_vosk_recognizer_names_its_missing_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane_mod, lane = _lane(tmp_path, FakePage())
+    monkeypatch.delenv("ATERM_VOSK_MODEL", raising=False)
+    with pytest.raises(lane_mod.J.Fail, match="no Vosk model"):
+        lane.op_recognizer({"service": "vosk"})
 
 
 def test_menu_input_passes_a_menu_that_got_only_its_cards_keys(tmp_path: Path) -> None:

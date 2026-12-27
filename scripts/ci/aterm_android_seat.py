@@ -14,6 +14,7 @@ import argparse
 import base64
 import hashlib
 import json
+import shlex
 import socket
 import sys
 import time
@@ -182,6 +183,23 @@ def cards_seat(args: argparse.Namespace) -> int:
     return 0
 
 
+def opens_seat(args: argparse.Namespace) -> int:
+    """Spawn a seat that asks the app to open each address in args.text (a JSON list), as `/login` does."""
+    # The daemon counts the app once it subscribes, and `open` has no native browser here,
+    # so each address is retried until the app takes it.
+    opens = "; ".join(
+        f'n=0; until "{args.bin}" open {shlex.quote(url)}; do n=$((n+1)); [ $n -ge 30 ] && break; sleep 4; done'
+        for url in json.loads(args.text)
+    )
+    send, _ = talk(args.socket)
+    env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
+    reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "identity": "Opens", "argv": ["/bin/sh", "-c", f"{opens}; while :; do sleep 60; done"], "env": env, "cwd": "/", "rows": 24, "cols": 80})
+    if reply.get("type") != "spawned":
+        raise SystemExit(f"spawn refused: {reply}")
+    print(f"opens seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
 def features(args: argparse.Namespace) -> int:
     """Print the features this daemon's welcome lists, one JSON array, as a client would see them."""
     _, welcome = talk(args.socket)
@@ -219,7 +237,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text", "bin"]), ("widget", widget, ["log", "count"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text", "bin"]), ("opens", opens_seat, ["text", "bin"]), ("widget", widget, ["log", "count"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")
