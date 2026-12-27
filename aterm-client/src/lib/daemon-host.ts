@@ -301,6 +301,7 @@ interface Frame {
   pins?: unknown;
   widgets?: unknown;
   ask_id?: string;
+  secret_ask?: { id: string; session: string; from?: string; path: string; note?: string; asked?: string };
   picks?: number[];
   state?: string;
   typing?: unknown;
@@ -707,6 +708,8 @@ export class DaemonHost implements HostConnection {
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private noteWrites = new Set<string>();
+  // Secret form answers in flight, by request id, so a refusal finds its card.
+  private secretWrites = new Map<string, string>();
   private draftReads = new Set<string>();
   private draftWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
@@ -863,6 +866,7 @@ export class DaemonHost implements HostConnection {
     // Replies will not come, and keystrokes sent into a dead link must not land later.
     this.pendingOpens.clear();
     this.closes.clear();
+    this.secretWrites.clear();
     this.reopens.clear();
     this.dismisses.clear();
     this.reloads.clear();
@@ -1634,6 +1638,14 @@ export class DaemonHost implements HostConnection {
     this.dismissWrites.set(this.request({ type: "page_dismiss", page_id: pageId, dismissed }), pageId);
   }
 
+  answerSecret(askId: string, value: string): void {
+    this.secretWrites.set(this.request({ type: "secret_answer", ask_id: askId, secret: value }), askId);
+  }
+
+  cancelSecret(askId: string): void {
+    this.secretWrites.set(this.request({ type: "secret_cancel", ask_id: askId }), askId);
+  }
+
   dismissNote(noteId: string): void {
     this.noteWrites.add(this.request({ type: "note_dismiss", note_id: noteId }));
   }
@@ -1858,6 +1870,19 @@ export class DaemonHost implements HostConnection {
       }
       case "ask":
         if (frame.ask) this.emit({ type: "ask", ask: toAsk(frame.ask) });
+        return;
+      case "secret_ask":
+        if (frame.secret_ask) {
+          const { id, session, from = "", path, note = "", asked } = frame.secret_ask;
+          this.emit({ type: "secret_ask", ask: { id, session, from, path, note, at: Date.parse(asked ?? "") || Date.now() } });
+        }
+        return;
+      case "secret_settled":
+        if (frame.ask_id) this.emit({ type: "secret_settled", id: frame.ask_id });
+        return;
+      case "secret_stored":
+      case "secret_cancelled":
+        if (frame.id) this.secretWrites.delete(frame.id);
         return;
       case "asked":
         if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome, ...(frame.picks ? { picks: frame.picks } : {}), ...(frame.text ? { text: frame.text } : {}) });
@@ -2170,6 +2195,12 @@ export class DaemonHost implements HostConnection {
         }
         // A refused dismissal goes over again at the next unlock, so nothing is said.
         if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
+        const secretAsk = frame.id ? this.secretWrites.get(frame.id) : undefined;
+        if (frame.id && secretAsk) {
+          this.secretWrites.delete(frame.id);
+          this.emit({ type: "secret_refused", id: secretAsk, text: refused ? typingNotice(refused) : (frame.error ?? "The daemon would not store the secret.") });
+          return;
+        }
         if (frame.id && this.noteWrites.delete(frame.id)) {
           this.emit({ type: "note_refused", text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not put the note away."}` });
           return;
