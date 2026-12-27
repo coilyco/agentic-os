@@ -12,6 +12,10 @@ var pushCredentialEnv = []string{"GH_TOKEN", "GITHUB_TOKEN"}
 // pushCredentialPaths are container paths where a mounted file is a push credential.
 var pushCredentialPaths = []string{"/.git-credentials", "/.ssh/", "/.config/gh/"}
 
+// noPushAuthEnv rides as container env, because an image pinning an older aos
+// rejects an unknown entry flag and ignores an unknown variable.
+const noPushAuthEnv = "AOS_NO_PUSH_AUTH"
+
 const pushAuthNotice = "aos: no Git push credential reaches this seat, so a push from it will fail. " +
 	"Commit here and land the work from a host session."
 
