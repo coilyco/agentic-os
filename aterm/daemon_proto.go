@@ -322,9 +322,11 @@ type frame struct {
 	Credential  json.RawMessage `json:"credential,omitempty"`
 	// Device key ceremonies. The binary fields are base64url, no padding, and
 	// Attestation is an array of DER certificates, leaf first.
-	Challenge   string          `json:"challenge,omitempty"`
-	PublicKey   string          `json:"public_key,omitempty"`
-	KeyID       string          `json:"key_id,omitempty"`
+	Challenge string `json:"challenge,omitempty"`
+	PublicKey string `json:"public_key,omitempty"`
+	KeyID     string `json:"key_id,omitempty"`
+	// Passkeys is the reply to passkey_list.
+	Passkeys    []passkeyEntry  `json:"passkeys,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
 	Attestation json.RawMessage `json:"attestation,omitempty"`
 	// AttestationKind names a key the Mac holds in software. Absent is the Android chain.

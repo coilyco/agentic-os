@@ -54,6 +54,8 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 		return u.passkeyAdmin(cl, message)
 	case "passkey_check":
 		return u.passkeyCheckFrame(cl, message)
+	case "passkey_list":
+		return u.passkeyList(cl, message)
 	}
 	if !cl.web {
 		return withExit(exitUsage, errors.New("a passkey is enrolled and asserted from a browser"))
@@ -119,11 +121,32 @@ func (u *localUsers) openCeremony(cl *client, message frame, kind, reply string,
 	return cl.c.write(frame{Type: reply, ID: message.ID, Options: encoded})
 }
 
+// passkeyList shows each credential to a terminal. It changes nothing, so it asks no
+// Touch ID, and a browser is refused as it is for mint and revoke.
+func (u *localUsers) passkeyList(cl *client, message frame) error {
+	if cl.web {
+		return withExit(exitUsage, errors.New("passkeys are listed from a terminal, not a browser"))
+	}
+	return cl.c.write(frame{Type: "passkey_listed", ID: message.ID, Passkeys: u.passkeys.list()})
+}
+
 func (u *localUsers) passkeyAdmin(cl *client, message frame) error {
-	for _, gate := range u.adminGates(cl, message.Type) {
+	gateKind := message.Type
+	if message.Type == "passkey_revoke" && message.KeyID != "" {
+		gateKind = "passkey_revoke_one"
+	}
+	for _, gate := range u.adminGates(cl, gateKind) {
 		if err := gate.enforce(); err != nil {
 			return err
 		}
+	}
+	if gateKind == "passkey_revoke_one" {
+		if err := u.passkeys.revokeOne(message.KeyID); err != nil {
+			return withExit(exitUsage, err)
+		}
+		u.resume.clear()
+		u.host.logf("one credential was revoked")
+		return cl.c.write(frame{Type: "passkey_revoked", ID: message.ID, KeyID: message.KeyID})
 	}
 	if message.Type == "passkey_revoke" {
 		if err := u.passkeys.revoke(); err != nil {
