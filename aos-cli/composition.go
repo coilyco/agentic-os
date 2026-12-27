@@ -267,6 +267,7 @@ func prepareStandaloneWorkspace(harness string) (standaloneWorkspace, error) {
 	if err != nil {
 		return standaloneWorkspace{}, err
 	}
+	startNativeFleetPass(workspace)
 	result := standaloneWorkspace{CWD: workspace.CWD}
 	if workspace.SessionProjects != "" {
 		if _, inside := relativeWithin(workspace.SessionProjects, workspace.CWD); inside {

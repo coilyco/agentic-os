@@ -15,6 +15,7 @@ vi.mock("./app.svelte", () => ({
   publishedPageAddress: () => null,
   attachForReply: () => {},
   replyMachineNear: () => false,
+  sendPublishedReply: async () => ({ delivered: true }),
 }));
 
 function fake(answers: Array<{ status: number; body?: unknown; text?: string } | Error>) {

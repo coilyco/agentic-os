@@ -241,7 +241,7 @@ func claudeCredentialOutlives(candidate []byte, target string, now time.Time) (b
 }
 
 // claudeCredentialWorth ranks a payload by what makes it usable rather than by
-// one stamp (teable:coilyco-flight-deck/agentic-os#7258).
+// one stamp.
 type claudeCredentialWorth struct {
 	tokens      bool
 	refreshable bool

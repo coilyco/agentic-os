@@ -245,7 +245,7 @@ def check_drift(doc_path: Path = DOC_PATH) -> int:
     That covers every number and every word, so the doc cannot drift from
     this generator. It cannot cover this generator's own prose drifting
     from what the validator measures, which is how the band rows came to
-    say "non-blank" (#1331, #1337). A behavior test guards that instead:
+    say "non-blank". A behavior test guards that instead:
     tests/test_check_documentation_layout.py asserts blank lines count.
     """
     expected = render_doc()

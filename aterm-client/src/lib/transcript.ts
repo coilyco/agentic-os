@@ -235,7 +235,7 @@ export type Row =
   | ({ key: string; kind: "prompt" | "reply" | "note"; text: string; at?: number; model?: string; cut: boolean } & Sent)
   | ({ key: string; kind: "peer"; text: string; from?: { role: string; identity: string }; at?: number; cut: boolean } & Sent)
   | ({ key: string; kind: "shell"; command?: string; lines: string[]; errors: string[]; hidden: number; at?: number; cut: boolean } & Sent)
-  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; shown?: Shown; page?: PageShown; send?: { to?: string } };
+  | { key: string; kind: "tool"; name: string; summary: string; lines: string[]; hidden: number; ok: boolean | undefined; cut: boolean; at?: number; command?: string; shown?: Shown; page?: PageShown; send?: { to?: string } };
 
 /** Lines of a result Default shows before saying how many more there are. */
 export const DEFAULT_OUTPUT_LINES = 3;
@@ -252,6 +252,9 @@ function shellLines(text: string | undefined, level: Level): { shown: string[]; 
   const shown = level === "verbose" ? all : all.slice(0, DEFAULT_OUTPUT_LINES);
   return { shown, hidden: all.length - shown.length };
 }
+
+// The daemon's shell summary is "Ran <command>". The command alone is the detail.
+const shellCommand = (tool: NonNullable<TranscriptItem["tool"]>): string => (tool.fullSummary || tool.summary).replace(/^Ran /, "");
 
 // Focus and Default leave out a reply's `<think>` text. Verbose keeps it.
 const replyText = (item: TranscriptItem, level: Level): string => (level === "verbose" ? (item.text ?? "") : withoutThinking(item.text ?? ""));
@@ -320,7 +323,10 @@ export function rowsFor(items: readonly TranscriptItem[], level: Level, whole?: 
         key: item.id,
         kind: "tool",
         name: item.tool.name,
-        summary: (level === "verbose" && item.tool.fullSummary) || item.tool.summary,
+        // A shell step reads "Shell", and Verbose keeps its command (COI-4093).
+        ...(item.tool.class === "shell"
+          ? { summary: "Shell", ...(level === "verbose" ? { command: shellCommand(item.tool) } : {}) }
+          : { summary: (level === "verbose" && item.tool.fullSummary) || item.tool.summary }),
         lines: shown,
         hidden: all.length - shown.length,
         ok: item.tool.ok,

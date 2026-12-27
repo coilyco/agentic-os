@@ -91,7 +91,7 @@ func TestDoctorPassesTheNativeSessionCheckAtTheTopLevel(t *testing.T) {
 
 func TestRefusalUnwrapsToItsExitCode(t *testing.T) {
 	// A modern shadow publishes the canonical trio, and inheriting it makes the
-	// launch complete, so the refusal under test never fires. #1460
+	// launch complete, so the refusal under test never fires.
 	clearShadowEnv(t)
 	clearShadowEnv(t)
 	t.Setenv(nativeSessionEnv, "ds74")

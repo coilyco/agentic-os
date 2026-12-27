@@ -17,6 +17,7 @@ SPEC.loader.exec_module(MODULE)
 
 GOLDEN = Path(__file__).parent / "golden" / "claude-base-settings.json"
 GAPS = Path(__file__).parent / "golden" / "fleet-policy-gaps.txt"
+ROW_GOLDENS = ("codex", "opencode")
 # Fixed areas so the aosguard rules render the same on a host without aosguard.
 AREAS = ["aws", "tailscale"]
 
@@ -44,3 +45,14 @@ def test_harnesses_with_no_policy_row_hold_their_golden() -> None:
     if os.environ.get("UPDATE_GOLDEN") == "1":
         GAPS.write_text(got)
     assert got == GAPS.read_text()
+
+
+def test_filled_rows_hold_their_golden() -> None:
+    import fleet_policy
+
+    for name in ROW_GOLDENS:
+        golden = Path(__file__).parent / "golden" / f"fleet-policy-{name}.json"
+        got = json.dumps(fleet_policy.FLEET_POLICY[name], indent=2, sort_keys=True) + "\n"
+        if os.environ.get("UPDATE_GOLDEN") == "1":
+            golden.write_text(got)
+        assert got == golden.read_text(), name

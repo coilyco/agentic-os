@@ -430,6 +430,8 @@ func nativeShadowLifecycleVerb(cmd *cli.Command) (func(nativeRuntime) error, boo
 		return func(runtime nativeRuntime) error {
 			return writeNativeRecovery(runtime, old, successor, harness, os.Stdout)
 		}, true
+	case cmd.Bool("fleet-pass"):
+		return runNativeFleetPassDetached, true
 	case cmd.Bool("reap"):
 		dryRun, releaseDead := cmd.Bool("dry-run"), cmd.Bool("release-dead")
 		return func(runtime nativeRuntime) error {

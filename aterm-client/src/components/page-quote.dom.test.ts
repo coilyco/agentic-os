@@ -121,13 +121,12 @@ it("quotes into a published page's draft, and a reply nobody got keeps the draft
   await tick();
   expect(app.hostedPages.open?.page).toBe(PUBLISHED);
   expect(document.querySelector("textarea")!.value).not.toBe("");
-  expect(document.querySelector('[role="alert"]')!.textContent).toContain("Not sent");
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain("Not sent"));
 
   delivered = true;
   document.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
   await vi.waitFor(() => expect(sent).toHaveLength(2));
-  await tick();
-  expect(document.querySelector("textarea")!.value).toBe("");
+  await vi.waitFor(() => expect(document.querySelector("textarea")!.value).toBe(""));
   expect(app.hostedPages.open?.page).toBe(PUBLISHED);
   void unmount(view);
   document.body.innerHTML = "";

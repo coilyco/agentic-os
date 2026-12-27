@@ -16,7 +16,7 @@ from pathlib import Path
 import fnmatch
 import re
 
-from agentic_os.config import is_enabled, load_str_list
+from agentic_os.config import is_enabled, load_str_list, skip_notice
 from agentic_os.pre_commit import check_skill
 from agentic_os.pre_commit.tree import carries_content
 
@@ -75,7 +75,7 @@ def catalogue_problems(repo_root: Path, composed: Path) -> list[str]:
     the Executive Strategist shipped empty for eleven days that way. A source no
     role selects is dead weight nobody notices. See agentic-os#1073.
 
-    The mirror of both is a selector matching nothing (#1205): the role has a
+    The mirror of both is a selector matching nothing: the role has a
     selector and every source is claimed, so neither check above fires, and the
     role still composes less than its author believes.
     """
@@ -194,8 +194,7 @@ def layout_problems(repo_root: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     if argv is None:
         argv = sys.argv
     repo_root = Path.cwd()

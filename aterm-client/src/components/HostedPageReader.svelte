@@ -9,7 +9,7 @@
   import HostedPageShare from "./HostedPageShare.svelte";
   import PageReply from "./PageReply.svelte";
   import QuoteButton from "./QuoteButton.svelte";
-  import { app, attachForReply, closeHostedPage, publishedPageAddress, replyMachineNear } from "../lib/app.svelte";
+  import { app, attachForReply, closeHostedPage, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { focusComposer } from "../lib/page-ref.svelte";
@@ -134,7 +134,7 @@
         <p class="note">This page cannot send answers itself. Reply here.</p>
       {/if}
       {#key open.page}
-        <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={!reply || offline || locked} send={(text) => reply!(open.page, text)} onlocked={() => (refusedLocked = true)} />
+        <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={!reply || offline || locked} send={(text) => sendPublishedReply(open.page, text)} onlocked={() => (refusedLocked = true)} />
       {/key}
     {/if}
   </div>

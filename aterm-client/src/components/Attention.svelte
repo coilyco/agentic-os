@@ -5,7 +5,7 @@
   import { mayAskNow } from "../lib/native-notify";
   import { pageId } from "../lib/page-link";
   import { closeSeatNotifications } from "../lib/push";
-  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
+  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
 
   // A seat that starts waiting makes no sound here, only the glow and list cues.
   // The coordinator's own ping arrives as a notify frame.
@@ -50,6 +50,10 @@
   $effect(() => {
     void app.hosts;
     settlePushTap();
+  });
+  // A registration that gave up tries again when the app comes back on screen.
+  $effect(() => {
+    if (app.pageVisible && app.accounts.status === "signed-in") untrack(retryRegistration);
   });
 
   // The seat is open, so its notification has done its work.

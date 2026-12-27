@@ -16,11 +16,13 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from agentic_os.config import get_str_option, is_enabled
+from agentic_os.config import get_str_option, is_enabled, skip_notice
 from agentic_os.generators.generate_repo_pointer_skill import (
+    ANY_BANNER,
     DEFAULT_ORG,
     SKILL_PREFIX,
     check_drift,
+    detect_banner,
     pointer_target,
 )
 from agentic_os.hook_catalog import HOSTED_REPO
@@ -75,6 +77,18 @@ def check_self_owner(skill_dir_name: str, text: str, owners: dict[str, set[str]]
     ]
 
 
+def banner_expectation(text: str, owners: dict[str, set[str]], root: Path):
+    """What this checkout's tree says the note must be, for a pointer naming this repo.
+
+    A copy of another repo's pointer sits here too, and this tree knows nothing
+    of that repo's art, so it is taken as committed (COI-107).
+    """
+    target = pointer_target(text)
+    if target is None or target[1].lower() not in owners:
+        return ANY_BANNER
+    return detect_banner(root)
+
+
 def find_skills_dir(root: Path) -> Path | None:
     for candidate in SKILLS_DIR_CANDIDATES:
         d = root / candidate
@@ -85,8 +99,7 @@ def find_skills_dir(root: Path) -> Path | None:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
 
     root = Path.cwd()
     skills_dir = find_skills_dir(root)
@@ -106,7 +119,9 @@ def main() -> int:
             failures.append(f"{d.name} has no SKILL.md")
             continue
         text = skill_md.read_text()
-        failures.extend(check_drift(d.name, text, org))
+        failures.extend(
+            check_drift(d.name, text, org, banner_expectation(text, owners, root))
+        )
         failures.extend(check_self_owner(d.name, text, owners))
 
     if failures:

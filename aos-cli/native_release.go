@@ -54,7 +54,7 @@ func nativeBranchesHold(repository string, branches []string) string {
 		}
 		reason := fmt.Sprintf("branch %s: %d commit(s) exist on no remote", branch, count)
 		// Landed-only is the release rule, so a branch whose hunks main
-		// rewrote waits for a person, who is told that much. #8277
+		// rewrote waits for a person, who is told that much.
 		if nativeBranchSubsumed(repository, branch) {
 			reason += "; main has them except hunks it rewrote, so a person decides whether to delete the branch"
 		}

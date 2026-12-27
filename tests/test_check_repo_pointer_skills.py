@@ -58,3 +58,30 @@ def test_self_pointer_passes_when_no_hosted_remote_contradicts_it(repo, remotes)
         _add_remote(repo, name, url)
 
     assert hook.main() == 0
+
+
+def test_self_pointer_must_carry_the_banner_note_its_tree_ships(repo, capsys):
+    _add_remote(repo, "origin", "https://github.com/old-org/tool.git")
+    (repo / "assets").mkdir()
+    (repo / "assets" / "banner.jpg").write_bytes(b"")
+
+    with pytest.raises(SystemExit):
+        hook.main()
+    assert "banner note" in capsys.readouterr().err
+
+    from agentic_os.generators.generate_repo_pointer_skill import detect_banner
+
+    text = render_skill("tool", "A tool. Triggers - tool", "old-org", detect_banner(repo))
+    (repo / ".agents" / "skills" / "repo-tool" / "SKILL.md").write_text(text)
+    assert hook.main() == 0
+
+
+def test_projected_pointer_keeps_its_banner_note_without_the_art(repo):
+    from agentic_os.generators.generate_repo_pointer_skill import Banner
+
+    other = repo / ".agents" / "skills" / "repo-other"
+    other.mkdir()
+    (other / "SKILL.md").write_text(
+        render_skill("other", "Other. Triggers - other", "old-org", Banner())
+    )
+    assert hook.main() == 0

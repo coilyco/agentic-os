@@ -1,6 +1,7 @@
 import { AccountsClient, AccountsError, type PasskeyInfo } from "./accounts";
 import { nextUnseen } from "./activity";
 import { BrokerClient, type BrokerDaemon } from "./broker";
+import { PageStoreRefused } from "./page-bridge";
 import { hostNameProblem } from "./host-name";
 import { BUILT_HOST, EXTERNAL, IN_APP, PLACE, type Place } from "./build";
 import { SEAT_MARK } from "./brand";
@@ -37,7 +38,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, SeatArtifact, Session, StashedDraft } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, ReplyReceipt, SeatArtifact, Session, StashedDraft } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -102,7 +103,7 @@ export const app = $state({
   attachedHostId: null as string | null,
   connection: null as HostConnection | null,
   /** The signed-in account. `checking` is a page asking its cookie. */
-  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, checking: false },
+  accounts: { configured: treehouse !== null, hop: treehouse?.hop ?? false, status: "signed-out" as "signed-out" | "signing-in" | "signed-in", name: "", error: "", listed: false, listError: "", restored: false, backFromAdd: false, checking: false, openedIn: null as { app: string; at: number } | null },
   /** The attached host is reached through the broker, so accounts unlocks it. */
   brokered: false,
   /** Whether the attached host answers. If not, the screen is its last known state. */
@@ -787,6 +788,38 @@ export function attachForReply(): void {
   const pick = online.find((host) => host.machineKind === "durable") ?? online[0];
   if (pick) selectHost(pick);
 }
+
+/** Online machines to try for a reply, a durable one first, then the rest as listed. */
+function replyMachines(): Host[] {
+  const online = app.hosts.filter((host) => host.kind === "daemon" && host.status.kind === "online");
+  return [...online.filter((host) => host.machineKind === "durable"), ...online.filter((host) => host.machineKind !== "durable")];
+}
+
+/** The reply, from the attached machine. One that cannot find the publisher may not be
+ * linked to it, so each online machine is tried before the refusal shows. */
+export async function sendPublishedReply(page: string, text: string): Promise<ReplyReceipt> {
+  const tried = new Set<string | null>();
+  for (;;) {
+    tried.add(app.attachedHostId);
+    try {
+      const send = app.connection?.publishedReply;
+      if (!send) throw new PageStoreRefused("offline", "The machine is not connected, so the reply was not sent.");
+      return await send(page, text);
+    } catch (error) {
+      const lost = error instanceof PageStoreRefused && (error.reason === "no_publisher" || error.reason === "not_published_here");
+      const next = lost ? replyMachines().find((host) => !tried.has(host.id)) : undefined;
+      if (!next) throw error;
+      selectHost(next);
+      // Its welcome lists what it can do, so the reply waits for it.
+      for (let waited = 0; !(app.attachedHostId === next.id && app.connection?.publishedReply); waited += 50) {
+        if (waited >= REPLY_ATTACH_MS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+  }
+}
+
+const REPLY_ATTACH_MS = 8_000;
 
 /** Whether a machine is on its way, which the reply box's note says. */
 export function replyMachineNear(): boolean {
@@ -1950,6 +1983,7 @@ function takePending(): Hop | null {
   pending = null;
   stopListening?.();
   stopListening = null;
+  app.accounts.openedIn = null;
   if (hopTimer) clearTimeout(hopTimer);
   hopTimer = null;
   const stored = peekPending();
@@ -1965,7 +1999,12 @@ function takePending(): Hop | null {
 function listen(browser: SystemBrowser): void {
   const stopReturn = browser.onReturn((url) => void finishHandoff(url));
   const stopClosed = browser.onClosed(() => cancelSignIn());
+  // A window on another desktop is said, so the sign-in never looks broken (COI-5731).
+  const stopShown = browser.onShown(({ app: name, onscreen }) => {
+    if (!onscreen) app.accounts.openedIn = { app: name, at: Date.now() };
+  });
   stopListening = () => {
+    stopShown();
     stopReturn();
     stopClosed();
   };
@@ -2041,6 +2080,15 @@ export async function signInThroughBrowser(again = false, intent?: "add" | "code
     takePending();
     dropThrough();
     Object.assign(app.accounts, { status: again ? "signed-in" : "signed-out", error: accountsFailure(error) });
+  }
+}
+
+/** Brings forward the browser the sign-in opened in, which switches to its desktop. */
+export async function revealSignIn(): Promise<void> {
+  try {
+    await systemBrowser()?.reveal();
+  } catch (error) {
+    app.accounts.error = accountsFailure(error);
   }
 }
 

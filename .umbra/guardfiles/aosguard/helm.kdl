@@ -4,7 +4,7 @@
 wrap aosguard ops helm {
     exec helm
     // Wrap-level so a later grant cannot forget it. Helm spells the selector
-    // --kube-context, where kubectl spells it --context. #1502.
+    // --kube-context, where kubectl spells it --context.
     only pass when kube-context is kai-server ser8 {
         describe "the cluster this call runs against; required, and one of kai-server or ser8"
     }
