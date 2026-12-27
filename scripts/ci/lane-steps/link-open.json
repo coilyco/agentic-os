@@ -4,23 +4,21 @@
   "reply": "Read the [docs page](https://example.com/docs) first, and also https://example.org/bare-url for the rest.\n\nThen run `just aterm-client-gate` before you push.",
   "steps": [
     {
-      "op": "eval",
-      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Reply.'))h.click();return h?h.getAttribute('aria-label'):'none'})()",
-      "save": "header"
+      "op": "tap-text",
+      "text": "1 more"
     },
     {
       "op": "sleep",
       "seconds": 1
     },
     {
-      "op": "eval",
-      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()",
-      "save": "switch"
+      "op": "tap-text",
+      "text": "emulator-reply"
     },
     {
       "op": "wait",
       "pattern": "Then run",
-      "timeout": 30
+      "timeout": 40
     },
     {
       "op": "keyboard",

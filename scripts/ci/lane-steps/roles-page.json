@@ -3,15 +3,6 @@
   "start": "seat",
   "steps": [
     {
-      "op": "adb",
-      "args": [
-        "shell",
-        "input",
-        "keyevent",
-        "4"
-      ]
-    },
-    {
       "op": "sleep",
       "seconds": 2
     },

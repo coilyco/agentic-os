@@ -4,15 +4,6 @@
   "cards": true,
   "steps": [
     {
-      "op": "adb",
-      "args": [
-        "shell",
-        "input",
-        "keyevent",
-        "4"
-      ]
-    },
-    {
       "op": "sleep",
       "seconds": 2
     },
@@ -27,7 +18,15 @@
     },
     {
       "op": "tap-text",
-      "text": "Cards"
+      "text": "1 more"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap-text",
+      "text": "emulator-ask"
     },
     {
       "op": "wait",
