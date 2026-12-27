@@ -16,34 +16,45 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// fakeIssues is a connector with get_issue: ABC-1 is real, ABC-9 has moved to ABC-2,
-// ABC-403 is refused, ABC-500 fails, and anything else is missing.
+// fakeIssues is the gateway, serving RetrieveEntities only. ABC-9 moved
+// to ABC-2, ABC-404 is left out of the list, ABC-405 is refused as missing.
 func fakeIssues(t *testing.T, calls *atomic.Int32, authorized string) *httptest.Server {
 	t.Helper()
 	server := mcp.NewServer(&mcp.Implementation{Name: "fake", Version: "1"}, nil)
-	mcp.AddTool(server, &mcp.Tool{Name: "get_issue"}, func(_ context.Context, _ *mcp.CallToolRequest, in struct {
-		ID string `json:"id"`
+	mcp.AddTool(server, &mcp.Tool{Name: "RetrieveEntities"}, func(_ context.Context, _ *mcp.CallToolRequest, in struct {
+		Entities []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		} `json:"entities"`
+		SelectByType map[string]map[string]any `json:"selectByType"`
 	}) (*mcp.CallToolResult, any, error) {
 		calls.Add(1)
 		say := func(bad bool, text string) (*mcp.CallToolResult, any, error) {
 			return &mcp.CallToolResult{IsError: bad, Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
 		}
-		switch in.ID {
+		if len(in.Entities) != 1 || in.Entities[0].Type != "Issue" || in.SelectByType["Issue"]["title"] != true {
+			return say(true, `{"error":"invalid_request","message":"want one Issue and a title selection","status":400}`)
+		}
+		switch ref := in.Entities[0].ID; ref {
 		case "ABC-1", "ABC-9":
-			id := map[string]string{"ABC-1": "ABC-1", "ABC-9": "ABC-2"}[in.ID]
-			issue, _ := json.Marshal(map[string]any{
-				"id": id, "title": "A real\x1b one", "url": "https://linear.app/example/issue/" + id + "/a-real-one",
-				"status": "In Review", "statusType": "started", "assignee": "Sam",
-			})
+			id := map[string]string{"ABC-1": "ABC-1", "ABC-9": "ABC-2"}[ref]
+			issue, _ := json.Marshal(map[string]any{"entities": []any{map[string]any{
+				"entityName": "Issue", "id": "5c0e8c1e-0000-4000-8000-000000000001", "identifier": id,
+				"title": "A real\x1b one", "url": "https://linear.app/example/issue/" + id + "/a-real-one",
+				"status": "In Review", "statusType": "started",
+				"assignee": map[string]any{"id": "u-1", "name": "Sam"},
+			}}})
 			return say(false, string(issue))
 		case "ABC-403":
 			return say(true, `{"error":"forbidden","message":"You do not have access","status":403}`)
+		case "ABC-405":
+			return say(true, `{"error":"invalid_request","message":"Could not find referenced Issue.","status":400}`)
 		case "ABC-429":
 			return say(true, `{"error":"rate_limited","message":"Rate limited. Retry after 600 seconds","retryAfter":600}`)
 		case "ABC-500":
 			return say(true, `{"error":"internal","status":500}`)
 		}
-		return say(true, `{"error":"invalid_request","message":"Could not find referenced Issue.","status":400}`)
+		return say(false, `{"entities":[]}`)
 	})
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -132,6 +143,20 @@ func TestLinkResolveAnswersEveryState(t *testing.T) {
 	links.resolve([]string{"ABC-1", "ABC-404", "ABC-403", "ABC-500"})
 	if calls.Load() != 5 {
 		t.Errorf("answers are cached and a failure backs off, so 5 calls, not %d", calls.Load())
+	}
+}
+
+// The gateway holds the key, so no header still resolves a title. A missing issue is
+// not_found whether the gateway leaves it out or refuses the call.
+func TestLinkResolveAsksAKeylessGatewayForTheTitle(t *testing.T) {
+	var calls atomic.Int32
+	config := linksConfig(t, fakeIssues(t, &calls, "").URL, map[string]any{"headers": map[string]string{}})
+	got := testLinks(t, config).resolve([]string{"ABC-1", "ABC-404", "ABC-405"})
+	if got[0].State != linkOK || got[0].Title != "A real one" || got[0].Assignee != "Sam" {
+		t.Errorf("a keyless gateway answers with the title: %+v", got[0])
+	}
+	if got[1].State != linkNotFound || got[2].State != linkNotFound {
+		t.Errorf("a left-out and a refused-as-missing issue are both not_found: %+v %+v", got[1], got[2])
 	}
 }
 
