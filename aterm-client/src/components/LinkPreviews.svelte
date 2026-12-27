@@ -59,11 +59,10 @@
 
 <style>
   .previews { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-  .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: 13px/1.35 var(--font-body); text-decoration: none; }
+  .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 44px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: 13px/1.35 var(--font-body); text-decoration: none; }
   .card[data-picture="true"] { grid-template-columns: 64px minmax(0, 1fr); }
   .card:hover { background: var(--hover); }
   .card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .card[data-compact="true"] { gap: 8px; padding: 6px 8px; }
   .card[data-compact="true"][data-picture="true"] { grid-template-columns: 40px minmax(0, 1fr); }
   .card[data-compact="true"] img { width: 40px; height: 40px; }
   img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; }

@@ -10,11 +10,26 @@ A page runs in a srcdoc frame with no address to link, and its policy blocks a l
 
 Every new class has the `th-` prefix, so a seat page's own `.card` or `.button` never collides. The older `.button` and `.icon-button` names share the same rules.
 
-* **Button** - `th-button` plus one of `th-button--primary`, `--secondary`, `--quiet`, `--danger`. Size is `--sm` (36px, 44px on a coarse pointer) or `--lg`. `--block` fills the width, `--square` is 44 by 44. `th-button-row` lays a group out. Legacy: `.button`, `.button.primary`, `.quiet`, `.danger`, `.square`.
+* **Button** - `th-button` plus one of `th-button--primary`, `--secondary`, `--quiet`, `--danger`. There is one size, 44px, so no `--sm` or `--lg` (COI-5418). `--block` fills the width, `--square` is 44 by 44. `th-button-row` lays a group out. Legacy: `.button`, `.button.primary`, `.quiet`, `.danger`, `.square`.
 * **Icon button** - `th-icon-button`, legacy `.icon-button` with `.outlined`.
 * **Fields** - `th-field` wraps `th-label`, one of `th-input`, `th-textarea`, `th-select`, and `th-hint`. `aria-invalid="true"` draws the error edge.
 * **Choices** - `fieldset.th-options` holds `label.th-option` rows, each an `input.th-check` (radio or checkbox) and a `th-option__body` of `th-option__label` and `th-option__desc`. `th-badge--recommended` marks one.
 * **Layout and type** - `th-page`, `th-stack`, `th-card` with `th-card__title` and `th-card__body`, `th-heading` (`--lg`, `--sm`), `th-lede`, `th-muted`.
+* **Empty and footer** - `th-empty` with `th-empty__title` and `th-empty__body` is the one empty and loading state. `th-footer` is the page footer, with the metrics of the sites' shared k-footer.
+
+## One version of each control (COI-5418)
+
+The sheet is the baseline for the client, the pages, and the other COILYCO surfaces. A component takes its metrics from a class here and keeps only layout in its own style block. Colors stay as each surface has them.
+
+* **Button** - 44px high, padding 0 18px, radius 10px, 600 15px/1.2. Primary adds an inset highlight, secondary has none.
+* **Field** (input, select, textarea) - 44px high, padding 10px 12px, radius 10px, 1px field edge, 400 16px/1.4 in the body font. Textarea is 96px high.
+* **Card and tile** - radius 12px, padding 16px, gap 12px, 1px border, no shadow, title 600 18px/1.25 in the display font.
+* **Heading** - 700 28px/1.15 with 0.01em tracking. `--lg` is 36px and `--sm` is 600 18px.
+* **Option row** - radius 10px, padding 12px 14px, 44px high, 22px check, brand edge and a 12% brand fill when picked.
+* **Empty and loading** - centered, padding 24px 16px, 1px dashed edge, radius 12px, title 600 18px, body 400 14px.
+* **Footer** - padding 32px 24px, 2px brand top edge, 18px text.
+
+`src/lib/brand-kit-sources.test.ts` fails when a component sets its own radius, type, padding or height on a plain button, field or textarea. A new second variant goes in the sheet or nowhere.
 
 ## Rules
 

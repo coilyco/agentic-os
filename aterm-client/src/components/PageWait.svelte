@@ -63,7 +63,7 @@
 <style>
   .wait {
     position: fixed; z-index: 60; left: 50%; bottom: calc(var(--bottom-clear) + 16px); transform: translateX(-50%); box-sizing: border-box; width: min(420px, calc(100vw - 24px));
-    display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--control-line); color: var(--text);
+    display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--control-line); color: var(--text);
   }
   p { margin: 0; font-size: 15px; }
   .failure { color: var(--danger-text); font-size: 13px; }

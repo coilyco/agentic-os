@@ -69,6 +69,5 @@
   .text { max-height: 22dvh; overflow-y: auto; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font: 400 14px/1.5 var(--font-body); white-space: pre-wrap; overflow-wrap: anywhere; }
   .text:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .row .button { min-height: 44px; }
   .refusal { margin-top: 8px; color: var(--danger-text); font-size: 14px; }
 </style>

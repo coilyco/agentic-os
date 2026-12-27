@@ -44,8 +44,8 @@
 {/if}
 
 <style>
-  .widgets { display: flex; flex-direction: column; gap: 6px; }
+  .widgets { display: flex; flex-direction: column; gap: 12px; }
   h2 { margin: 0 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   .n { margin-left: 4px; font-weight: 400; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 </style>

@@ -31,7 +31,7 @@
 
 <style>
   .pages { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-  .card { display: grid; gap: 2px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--brand); border-radius: 8px; background: var(--surface); color: var(--text); font: 13px/1.35 var(--font-body); text-decoration: none; overflow-wrap: anywhere; }
+  .card { display: grid; gap: 12px; min-height: 44px; padding: 16px; border: 1px solid var(--brand); border-radius: 12px; background: var(--surface); color: var(--text); font: 13px/1.35 var(--font-body); text-decoration: none; overflow-wrap: anywhere; }
   .card:hover { background: var(--hover); }
   .card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .where { font-size: 12px; color: var(--muted); }

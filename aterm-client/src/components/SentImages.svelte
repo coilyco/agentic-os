@@ -78,9 +78,9 @@
           <img src={one.url} alt={`Image you sent${nth(at)}`} />
         </button>
       {:else if one?.error}
-        <p class="missing" role="note">Image{nth(at)} not shown. {one.error}</p>
+        <p class="th-empty missing" role="note">Image{nth(at)} not shown. {one.error}</p>
       {:else}
-        <div class="loading" role="status" aria-busy="true"><span>Loading image{nth(at)}.</span><Vine seed={4116 + at} shape="sprig" growing /></div>
+        <div class="th-empty loading" role="status" aria-busy="true"><span class="th-empty__body">Loading image{nth(at)}.</span><Vine seed={4116 + at} shape="sprig" growing /></div>
       {/if}
     </li>
   {/each}
@@ -100,6 +100,6 @@
   .thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; cursor: zoom-in; min-width: 44px; min-height: 44px; line-height: 0; }
   .thumb:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   img { display: block; max-width: 240px; max-height: 240px; width: auto; height: auto; }
-  .loading { margin: 0; width: 160px; max-width: 100%; height: 120px; display: grid; place-items: center; place-content: center; gap: 6px; border: 1px dashed var(--line); border-radius: 8px; font: 400 12px var(--font-body); color: var(--muted); }
-  .missing { margin: 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; font: 400 12px var(--font-body); color: var(--muted); }
+  .loading { width: 160px; max-width: 100%; justify-content: center; }
+  .missing { margin: 0; }
 </style>

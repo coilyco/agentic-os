@@ -52,13 +52,13 @@
   <aside class="logins" aria-label="Sign-ins the host is asking for">
     {#if locked.length}
       <section class="card" aria-labelledby="login-locked">
-        <h2 id="login-locked">{locked.map((each) => each.title).join(" and ")} sign-in</h2>
+        <h2 id="login-locked" class="th-heading th-heading--sm">{locked.map((each) => each.title).join(" and ")} sign-in</h2>
         <p class="foot"><span role="status">Unlock this device for the link.</span><button type="button" class="quiet" onclick={() => locked.forEach((each) => putOffLogin(each.id))}>Not now</button></p>
       </section>
     {/if}
     {#each shown.filter((each) => !locked.includes(each)) as login (login.id)}
       <section class="card" aria-labelledby="login-{login.id}">
-        <h2 id="login-{login.id}">{login.state === "done" ? `${login.title} is signed in` : login.state === "failed" ? `${login.title} sign-in stopped` : `${login.title} sign-in`}</h2>
+        <h2 id="login-{login.id}" class="th-heading th-heading--sm">{login.state === "done" ? `${login.title} is signed in` : login.state === "failed" ? `${login.title} sign-in stopped` : `${login.title} sign-in`}</h2>
         {#if login.state === "failed"}
           <p role="alert">{login.error}</p>
         {:else if login.state === "starting"}
@@ -72,7 +72,7 @@
             {#if login.needsCode}
               <form onsubmit={(event) => submit(event, login.id)}>
                 <label for="code-{login.id}">Code from the sign-in page</label>
-                <input id="code-{login.id}" bind:value={codes[login.id]} placeholder="Paste the code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+                <input id="code-{login.id}" class="th-input" bind:value={codes[login.id]} placeholder="Paste the code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
                 <button type="submit" class="button primary" disabled={!(codes[login.id] ?? "").trim()}>Finish</button>
               </form>
             {/if}
@@ -91,12 +91,10 @@
 
 <style>
   .logins { position: fixed; top: calc(var(--top-clear) + 8px); left: max(8px, var(--safe-left)); right: max(8px, var(--safe-right)); z-index: 70; display: grid; justify-items: center; gap: 8px; max-height: 80dvh; overflow-y: auto; pointer-events: none; }
-  .card { pointer-events: auto; width: min(100%, 440px); display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--ground); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
-  h2 { margin: 0; font-size: 1rem; }
+  .card { pointer-events: auto; width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--ground); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
   p { margin: 0; overflow-wrap: anywhere; }
   code { white-space: nowrap; }
   form { display: flex; flex-direction: column; gap: 6px; }
-  input { font: inherit; min-height: 44px; padding: 8px 10px; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 8px; }
   .foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
   .foot span { flex: 1; }
   .quiet { font: inherit; min-height: 44px; background: none; border: 0; padding: 0 4px; color: inherit; text-decoration: underline; cursor: pointer; }

@@ -34,9 +34,9 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); box-shadow: 0 6px 24px var(--shade); font-family: var(--font-display); animation: edge-in 220ms var(--ease-arrive); }
-  .who { margin: 0; font-weight: 600; font-size: 15px; }
+  .card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--brand); background: var(--surface); color: var(--text); font-family: var(--font-display); animation: edge-in 220ms var(--ease-arrive); }
+  .who { margin: 0; font: 600 18px/1.25 var(--font-display); }
   .url { margin: 0; font: 13px/1.4 var(--font-mono); color: var(--text-soft); overflow-wrap: anywhere; }
-  .actions { display: flex; gap: 8px; margin-top: 4px; }
+  .actions { display: flex; gap: 8px; }
   .actions :global(.button) { flex: 1; }
 </style>

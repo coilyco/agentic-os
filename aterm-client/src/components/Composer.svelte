@@ -867,6 +867,7 @@ import { flushHeld, later } from "../lib/send-outbox";
     <!-- No combobox role: a dictation tool wants a plain text area (COI-3254). The list is aria-controls and activedescendant. -->
     <textarea
       id="composer-input"
+      class="th-input"
       bind:this={field}
       bind:value={text}
       onkeydown={keydown}
@@ -953,9 +954,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   .chip-remove { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); cursor: pointer; }
   .chip-remove:hover:not(:disabled) { color: var(--text); }
   textarea {
-    flex: 1; min-width: 0; min-height: 44px; max-height: 40vh; field-sizing: content; resize: none;
-    padding: 11px 14px; border-radius: 10px; border: 1px solid var(--control-line);
-    background: var(--terminal); color: var(--text); font: 15px/1.4 var(--font-body);
+    flex: 1; width: auto; min-width: 0; max-height: 40vh; field-sizing: content; resize: none;
   }
   textarea:focus-visible { border-color: var(--brand); }
   /* A narrow field clips its hint to one line, since the field sizes to its content and a wrapped hint made it three lines tall. */
@@ -993,7 +992,7 @@ import { flushHeld, later } from "../lib/send-outbox";
   /* The one input on a desktop window is also the one Kai types in, so it opens at three lines. */
   @media (min-width: 721px) {
     .composer { padding: 12px 16px; }
-    textarea { min-height: 96px; max-height: 50vh; font-size: 16px; }
+    textarea { min-height: 96px; max-height: 50vh; }
   }
   /* A phone gives the seat's text the screen. Four lines is the most this field takes. */
   @media (max-width: 720px) {
@@ -1008,14 +1007,14 @@ import { flushHeld, later } from "../lib/send-outbox";
     /* Out at the corner, so its 44px hit area stops short of the thumbnail's middle, which opens the preview (COI-4009). */
     .chip-remove { position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--surface); color: var(--text); }
     .chip-remove::after { content: ""; position: absolute; inset: -8px; }
-    textarea { padding: 9px 12px; max-height: 112px; }
+    textarea { max-height: 112px; }
     /* "Waits for answer" beside the field left it a sliver, so a held Send takes its own row (COI-4857). */
     form.composer[data-held] > :global(.button.primary) { flex-basis: 100%; }
   }
   /* A phone on its side is wider than 720px, so the rules above miss it. Add, field and Send share one 44px row, and the field grows only while it holds text. */
   .composer[data-reading="true"] { gap: 8px; padding: 4px max(8px, var(--safe-right)) 4px max(8px, var(--safe-left)); }
   /* Three line heights in all, padding included: 2 to 3 rows on Kai's Pixel, since a scrolled field shows its padding as text (COI-3371). */
-  .composer[data-reading="true"] textarea { min-height: 44px; max-height: min(calc(3lh + 2px), 40vh); padding: 9px 12px; font-size: 15px; }
+  .composer[data-reading="true"] textarea { min-height: 44px; max-height: min(calc(3lh + 2px), 40vh); }
   /* Moss (COI-4120): the top padding holds its ragged edge, which sits on the seat's own ground. */
   form.composer { z-index: 1; border-top: 0; padding-top: 30px; background: var(--terminal); }
   /* z 1 traps the lists under the transcript's z 4, so an open one lifts the strip (COI-4787). */

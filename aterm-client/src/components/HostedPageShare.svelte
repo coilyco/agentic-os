@@ -26,7 +26,7 @@
   <section class="share" aria-label="Public link">
     {#each share.links as link (link.token)}
       <div class="row">
-        <input readonly value={link.url} aria-label="Public link" onfocus={(event) => event.currentTarget.select()} />
+        <input class="th-input" readonly value={link.url} aria-label="Public link" onfocus={(event) => event.currentTarget.select()} />
         <button class="button" type="button" onclick={() => copy(link)}>{copied === link.token ? "Copied" : "Copy"}</button>
         <button class="button" type="button" onclick={() => revokePagePublic(page, link.token)} disabled={share.busy}>Revoke</button>
       </div>
@@ -34,7 +34,7 @@
     {:else}
       <div class="row">
         <label>Link lasts
-          <select bind:value={app.hostedPages.share.expires} disabled={share.busy}>
+          <select class="th-select" bind:value={app.hostedPages.share.expires} disabled={share.busy}>
             <option value="7d">7 days</option>
             <option value="30d">30 days</option>
             <option value="never">Until I revoke it</option>
@@ -57,9 +57,9 @@
 {/if}
 
 <style>
-  .share { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .share { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  input { flex: 1; min-width: 12em; font: inherit; }
+  input { flex: 1; width: auto; min-width: 12em; }
   .note, .ask p { margin: 0; font-size: 13px; }
   .ask { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   ul { margin: 0; padding-left: 1.2em; font-size: 13px; }
