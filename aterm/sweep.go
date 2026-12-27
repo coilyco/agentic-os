@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,9 @@ type orphanedRecord struct {
 	sweepRecord
 	Owner string     `json:"owner"`
 	Ended *time.Time `json:"ended,omitempty"`
+	// Unverified is an owner this host's ledger never held, so only the hosts checked
+	// say it is not live. A host that was down could still be running it.
+	Unverified bool `json:"unverified,omitempty"`
 }
 
 var (
@@ -40,21 +44,40 @@ var (
 // openStates are the tracker states that mean someone is working on a record.
 var openStates = map[string]bool{"in progress": true, "in review": true}
 
-// seatMentions are the seats a text names in order, among the known names.
-func seatMentions(text string, known map[string]*time.Time) []string {
+// seatNamer says whether a name is a seat: one this host held, or a role slug then
+// adjective and animal, which a seat that ended on another host still reads as.
+type seatNamer func(name string) bool
+
+func newSeatNamer(known map[string]*time.Time, roles []registryRole) seatNamer {
+	shaped := regexp.MustCompile(`^[a-z]+-[a-z]+(?:-[0-9]+)?$`)
+	return func(name string) bool {
+		if _, ok := known[name]; ok {
+			return true
+		}
+		for _, role := range roles {
+			if rest, found := strings.CutPrefix(name, role.Slug+"-"); found && shaped.MatchString(rest) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// seatMentions are the seats a text names, in order of appearance.
+func seatMentions(text string, isSeat seatNamer) []string {
 	type hit struct {
 		at   int
 		name string
 	}
 	var hits []hit
 	for _, span := range seatToken.FindAllStringIndex(text, -1) {
-		if name := text[span[0]:span[1]]; has(known, name) {
+		if name := text[span[0]:span[1]]; isSeat(name) {
 			hits = append(hits, hit{span[0], name})
 		}
 	}
 	for _, match := range seatSpoken.FindAllStringSubmatchIndex(text, -1) {
 		name := sessionName(text[match[4]:match[5]], text[match[2]:match[3]], "")
-		if has(known, name) {
+		if isSeat(name) {
 			hits = append(hits, hit{match[0], name})
 		}
 	}
@@ -70,31 +93,36 @@ func seatMentions(text string, known map[string]*time.Time) []string {
 	return names
 }
 
-func has(known map[string]*time.Time, name string) bool {
-	_, ok := known[name]
-	return ok
-}
-
 // orphanedRecords lists open records whose owner (first seat in the newest text naming
-// one) is known but not live. known maps seat names to their end, nil while running.
-func orphanedRecords(records []sweepRecord, known map[string]*time.Time, live map[string]bool) []orphanedRecord {
+// one) is not live. known maps seat names to their end, nil while running.
+func orphanedRecords(records []sweepRecord, known map[string]*time.Time, roles []registryRole, live map[string]bool) []orphanedRecord {
+	isSeat := newSeatNamer(known, roles)
 	var orphans []orphanedRecord
 	for _, record := range records {
 		if !openStates[strings.ToLower(strings.TrimSpace(record.State))] {
 			continue
 		}
 		for index := len(record.Texts) - 1; index >= 0; index-- {
-			names := seatMentions(record.Texts[index], known)
+			names := seatMentions(record.Texts[index], isSeat)
 			if len(names) == 0 {
 				continue
 			}
 			if owner := names[0]; !live[owner] {
-				orphans = append(orphans, orphanedRecord{sweepRecord: record, Owner: owner, Ended: known[owner]})
+				_, held := known[owner]
+				orphans = append(orphans, orphanedRecord{sweepRecord: record, Owner: owner, Ended: known[owner], Unverified: !held})
 			}
 			break
 		}
 	}
 	return orphans
+}
+
+func thisHostName() string {
+	name, err := os.Hostname()
+	if err != nil || name == "" {
+		return "this host"
+	}
+	return strings.SplitN(name, ".", 2)[0]
 }
 
 // sweepSeats is every seat name this host has held, from its ledger and its live seats.
@@ -111,18 +139,29 @@ func sweepSeats(ledger []ledgerEntry, live map[string]bool) map[string]*time.Tim
 	return known
 }
 
-// describeOrphans is the sweep's report, one record per line.
-func describeOrphans(orphans []orphanedRecord) string {
+// describeOrphans is the sweep's report, one record per line. checked names the hosts
+// whose live seats it was compared with.
+func describeOrphans(orphans []orphanedRecord, checked []string) string {
 	if len(orphans) == 0 {
-		return "no open record has an owner seat that is gone"
+		return "no open record has an owner seat that is gone or unverified"
 	}
-	lines := []string{fmt.Sprintf("%d open records whose owner seat is gone:", len(orphans))}
+	unverified := 0
 	for _, o := range orphans {
-		ended := "not in the ledger"
-		if o.Ended != nil {
-			ended = "ended " + o.Ended.UTC().Format("2006-01-02")
+		if o.Unverified {
+			unverified++
 		}
-		lines = append(lines, fmt.Sprintf("* %s %s - %s - %s (%s) %s", o.ID, o.State, o.Title, o.Owner, ended, o.URL))
+	}
+	lines := []string{fmt.Sprintf("%d open records with an owner seat not live (%d gone, %d unverified), hosts checked: %s:",
+		len(orphans), len(orphans)-unverified, unverified, strings.Join(checked, ", "))}
+	for _, o := range orphans {
+		status := "gone"
+		if o.Ended != nil {
+			status += ", ended " + o.Ended.UTC().Format("2006-01-02")
+		}
+		if o.Unverified {
+			status = "unverified, not in this host's ledger and live on none of those hosts"
+		}
+		lines = append(lines, fmt.Sprintf("* %s %s - %s - %s (%s) %s", o.ID, o.State, o.Title, o.Owner, status, o.URL))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -134,7 +173,8 @@ func newSweepCommand() *cli.Command {
 		Description: "Reads records as JSON, `[{\"id\",\"title\",\"state\",\"url\",\"texts\":[...]}]` with texts oldest first,\n" +
 			"from --records (a file, or - for stdin). A record is open when it is In Progress or In Review.\n" +
 			"Its owner is the first seat named in its newest text that names one. A seat counts as gone\n" +
-			"when this host's ledger holds it and no live session answers to it. --post sends the list.",
+			"when no live session on any linked host answers to it. A seat this host's ledger never held is\n" +
+			"listed as unverified, with the hosts checked, since a host that is down could still run it. --post sends the list.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "records", Usage: "file of open records as JSON, or - for stdin", Required: true},
 			&cli.StringFlag{Name: "post", Usage: "send the list to this target, such as a prod-director seat"},
@@ -163,21 +203,29 @@ func newSweepCommand() *cli.Command {
 			for _, view := range views {
 				live[view.Name] = true
 			}
+			checked := []string{thisHostName()}
 			for _, seat := range remoteOf(features) {
 				live[seat.Name] = true
+				if seat.Host != "" && !slices.Contains(checked, seat.Host) {
+					checked = append(checked, seat.Host)
+				}
 			}
-			orphans := orphanedRecords(records, sweepSeats(readLedger(ledgerDir()), live), live)
+			roles, err := loadRoleRegistry()
+			if err != nil {
+				return err
+			}
+			orphans := orphanedRecords(records, sweepSeats(readLedger(ledgerDir()), live), roles, live)
 			writer := cmd.Root().Writer
 			if cmd.Bool("json") {
 				encoded, _ := json.MarshalIndent(orphans, "", "  ")
 				_, err = fmt.Fprintf(writer, "%s\n", encoded)
 			} else {
-				_, err = fmt.Fprintln(writer, describeOrphans(orphans))
+				_, err = fmt.Fprintln(writer, describeOrphans(orphans, checked))
 			}
 			if err != nil || cmd.String("post") == "" || len(orphans) == 0 {
 				return err
 			}
-			_, err = sendMessage(cmd.String("post"), describeOrphans(orphans), sendOptions{})
+			_, err = sendMessage(cmd.String("post"), describeOrphans(orphans, checked), sendOptions{})
 			return err
 		},
 	}
