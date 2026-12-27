@@ -159,6 +159,13 @@ type frame struct {
 	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
 	Dismissed  *bool            `json:"dismissed,omitempty"`
 	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
+	// Replica sets (replica_mesh.go): the set a mesh frame names, the stamps its sender
+	// holds, the entries it carries, the keys it wants back, and whether more follow.
+	ReplicaSet     string            `json:"replica_set,omitempty"`
+	ReplicaHave    map[string]string `json:"replica_have,omitempty"`
+	ReplicaEntries []replicaEntry    `json:"replica_entries,omitempty"`
+	ReplicaWant    []string          `json:"replica_want,omitempty"`
+	ReplicaMore    bool              `json:"replica_more,omitempty"`
 	// EndedAt is when a page's seat ended, on an artifact_update that says it has.
 	EndedAt   string `json:"ended_at,omitempty"`
 	SeatEnded *bool  `json:"seat_ended,omitempty"`
