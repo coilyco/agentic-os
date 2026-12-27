@@ -16,6 +16,9 @@ import (
 // `launch --spec-out` and serves the claude-ui snapshot fixture.
 func fakeSpecComposer(t *testing.T, spec nativeLaunchSpec) {
 	t.Helper()
+	// The shipped connector grant would turn every Claude launch into an allowlisted
+	// one. A test that wants a grant sets its own after this call.
+	useConnectors(t, nil)
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake composer is a shell script")
 	}

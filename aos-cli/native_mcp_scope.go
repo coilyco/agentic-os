@@ -29,7 +29,9 @@ type mcpScopeServer struct {
 	URL     string            `json:"url"`
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
-	AOS     struct {
+	// AllowedTools narrows what a bridged goose seat is offered. Only the bridge can.
+	AllowedTools []string `json:"allowedTools"`
+	AOS          struct {
 		SeatProfile string   `json:"seat_profile"`
 		Harnesses   []string `json:"harnesses"`
 	} `json:"x-aos"`
@@ -398,7 +400,11 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 		if err != nil {
 			return mcpScopeLaunch{}, err
 		}
-		flags, err := selection.gooseArgs(keep, inventoryHome)
+		bridge := mcpBridgeFor(filepath.Join(inventoryHome, ".mcporter", "mcporter.json"))
+		flags, err := selection.gooseArgs(keep, inventoryHome, bridge)
+		if omitted := selection.gooseOmitted(bridge); err == nil && len(omitted) > 0 {
+			fmt.Fprintf(os.Stderr, "aos: goose cannot pass headers and no bridge is available, so not mounted: %s\n", strings.Join(omitted, ", "))
+		}
 		return mcpScopeLaunch{Flags: flags}, err
 	case "opencode":
 		// An env var rather than a flag, set on this process the way the spec's
@@ -413,11 +419,12 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	if !connectorsApply(os.Stderr, spec, args) {
+	connectors := claudeAIConnectorTable
+	if !connectorsApply(os.Stderr, spec, connectors, args) {
 		return mcpScopeLaunch{Flags: []string{"--strict-mcp-config", "--mcp-config", path}}, nil
 	}
-	fmt.Fprintf(os.Stderr, "aos: claude.ai connectors for %s: %d, behind an allowlist\n", role, len(spec.ClaudeAIConnectors))
-	return mcpScopeLaunch{Flags: []string{"--mcp-config", path}, Allow: selection.allowlist(spec.ClaudeAIConnectors, inventoryHome), Deny: connectorDenied(spec.ClaudeAIConnectors)}, nil
+	fmt.Fprintf(os.Stderr, "aos: claude.ai connectors for %s: %d, behind an allowlist\n", role, len(connectors))
+	return mcpScopeLaunch{Flags: []string{"--mcp-config", path}, Allow: selection.allowlist(connectors, inventoryHome), Deny: connectorDenied(connectors)}, nil
 }
 
 // openCodeConfigEnv is OpenCode's inline config, merged over every other layer.
@@ -482,9 +489,29 @@ func gooseKeptExtensions(home string) ([]string, error) {
 	return keep, nil
 }
 
-// gooseArgs replaces goose's configured extensions for one session with the
-// role's servers, keeping the builtin and platform extensions named in keep.
-func (selection mcpScopeSelection) gooseArgs(keep []string, home string) ([]string, error) {
+// gooseOmitted names selected servers goose cannot reach: header servers with no bridge,
+// since its flag carries a URL and no header. COI-2639
+func (selection mcpScopeSelection) gooseOmitted(bridge mcpBridge) []string {
+	var names []string
+	for _, name := range selection.Selected {
+		server := selection.servers[name]
+		if scopeEndpoint(server) != "" && len(server.Headers) > 0 && bridge.Exe == "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func scopeEndpoint(server mcpScopeServer) string {
+	if strings.TrimSpace(server.URL) != "" {
+		return server.URL
+	}
+	return server.BaseURL
+}
+
+// gooseArgs swaps goose's extensions for the role's servers, keeping builtins in keep.
+// A headered or allowedTools server mounts via the bridge, or is left out with none.
+func (selection mcpScopeSelection) gooseArgs(keep []string, home string, bridge mcpBridge) ([]string, error) {
 	args := []string{"--no-profile"}
 	if len(keep) > 0 {
 		args = append(args, "--with-builtin", strings.Join(keep, ","))
@@ -493,9 +520,19 @@ func (selection mcpScopeSelection) gooseArgs(keep []string, home string) ([]stri
 		server := selection.servers[name]
 		rendered := mcpScopeClaudeServer(server, home, selection.headerLookup())
 		if url, ok := rendered["url"].(string); ok {
-			// The flag takes a URL alone, so a header would be dropped silently.
-			if len(server.Headers) > 0 {
-				return nil, fmt.Errorf("goose cannot pass headers for MCP server %q", name)
+			if len(server.Headers) > 0 || (len(server.AllowedTools) > 0 && bridge.Exe != "") {
+				if bridge.Exe == "" {
+					continue
+				}
+				// The bridge reads the URL and header from the inventory itself, so
+				// neither reaches goose's argv.
+				bridged := mcpScopeServer{Command: bridge.Exe, Args: []string{"mcp-bridge", "--server", name, "--inventory", bridge.Inventory}}
+				spec, err := gooseStdio(name, bridged, mcpScopeClaudeServer(bridged, home, selection.headerLookup()))
+				if err != nil {
+					return nil, err
+				}
+				args = append(args, "--with-extension", spec)
+				continue
 			}
 			args = append(args, "--with-streamable-http-extension", url)
 			continue
