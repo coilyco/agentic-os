@@ -67,16 +67,22 @@ type daemon struct {
 	pins       pinStore
 	widgets    widgetStore
 	timers     timerStore
-	// replicas are the timers peers hold for this host, and this host for them. See
-	// daemon_timers_mesh.go.
-	replicas  replicaStore
-	timerSync chan struct{}
+	dismissals dismissalStore
+	notes      noteStore
+	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
+	replica *replicas
+	// widgetSet copies this host's widgets to its peers and theirs to it.
+	widgetSet replicaSet
+	// feedbackSet copies feedback reports to peers, so a seat there can file them.
+	feedbackSet replicaSet
+	// timerSet copies this host's pending timers to its peers, and claimSet says which
+	// a peer took over (daemon_timers_mesh.go).
+	timerSet, claimSet replicaSet
+	timerSync          chan struct{}
 	// settleUntil is a unix nano before which a long-late timer is held back. meshOn is
 	// set once configureMesh has written the mesh's trust and name, which timers read.
 	settleUntil atomic.Int64
 	meshOn      atomic.Bool
-	dismissals  dismissalStore
-	notes       noteStore
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
@@ -262,10 +268,25 @@ func newDaemon(logf func(string, ...any)) *daemon {
 		discovery:   newHostDiscovery(),
 		mesh:        newMeshNet(),
 		timerSync:   make(chan struct{}, 1),
+		replica:     newReplicas(),
 		logf:        logf,
 	}
 	d.timers.changed = d.nudgeTimerSync
 	d.users = newLocalUsers(d.userHost())
+	d.notes.init()
+	d.notes.set.remote = func([]replicaEntry) { d.notesReplicated() }
+	d.registerReplica(&d.notes.set)
+	d.widgetSet.name, d.widgetSet.tombstones = "widgets", maxWidgetTombstones
+	d.widgetSet.remote = d.widgetsReplicated
+	d.registerReplica(&d.widgetSet)
+	d.feedbackSet.name = "feedback"
+	d.feedbackSet.remote = d.feedbackReplicated
+	d.registerReplica(&d.feedbackSet)
+	d.timerSet.name, d.timerSet.tombstones = "timers", maxTimerTombstones
+	d.registerReplica(&d.timerSet)
+	d.claimSet.name, d.claimSet.tombstones = "timer-claims", maxTimerTombstones
+	d.claimSet.remote = func([]replicaEntry) { d.nudgeTimerSync() }
+	d.registerReplica(&d.claimSet)
 	return d
 }
 
@@ -433,9 +454,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.timers.load(filepath.Join(filepath.Dir(d.ledgerDir), timersFile)); err != nil {
 			logf("seat timers: %v", err)
 		}
-		if err := d.replicas.load(filepath.Join(filepath.Dir(d.ledgerDir), timerReplicasFile)); err != nil {
-			logf("timer replicas: %v", err)
-		}
+		d.loadTimerReplicas()
 	}
 	logf("serving %s as pid %d, build %s", socket, os.Getpid(), version)
 	stop := make(chan os.Signal, 1)
@@ -489,6 +508,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.widgets.load(filepath.Join(filepath.Dir(d.ledgerDir), widgetsFile)); err != nil {
 			logf("widgets start empty: %v", err)
 		}
+		d.loadWidgetsReplica()
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
 		}
@@ -499,7 +519,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
+		d.loadFeedbackReplica()
 		d.handWaitingFeedback()
+		go d.watchFeedback(contextDone)
 	}
 	d.restoreArtifacts()
 	d.restorePublished()

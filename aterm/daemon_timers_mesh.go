@@ -1,271 +1,52 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 )
 
-// A timer survives its daemon's loss (COI-5809): peers mirror it, and one elected durable
-// peer sends it. Design: references/seat-timers.md, "When the host is gone".
-
+// A timer survives its daemon's loss (COI-5809): peers hold a replica-set copy, and one
+// elected durable peer sends it. See references/seat-timers.md.
 const (
-	// meshTimersFeature is how a peer says it takes mesh_timers and mesh_timer_claim.
-	meshTimersFeature   = "mesh-timers"
-	timerReplicasFile   = "timer-replicas.json"
-	timerReplicasFormat = "aterm.timer-replicas.v1"
+	// meshTimersFeature is how a peer says it holds the timers and timer-claims sets.
+	meshTimersFeature  = "timer-takeover"
+	timersReplicaFile  = "replica-timers.json"
+	claimsReplicaFile  = "replica-timer-claims.json"
+	maxTimerTombstones = 1024
 	// takeoverPrefix names the message a takeover types, apart from the owner's own.
 	takeoverPrefix = "takeover-"
-	// maxReplicaTimers bounds what one peer may make this host keep.
-	maxReplicaTimers = 500
 )
 
-var (
-	// timerSyncEvery is how often timers and claims are pushed with nothing changed, so
-	// a frame that never arrived is repaired.
-	timerSyncEvery = 30 * time.Second
-	// timerSettle is how long after a start or a wake a long-late timer waits for the
-	// links to return, so a peer that took it over can say so first.
-	timerSettle = 45 * time.Second
-)
+// timerSettle is how long after a start or a wake a long-late timer waits for the links
+// to return, so a peer that took it over can say so first.
+var timerSettle = 45 * time.Second
 
 var meshFeatures = []string{meshTimersFeature}
 
-// timerClaim says a host took a timer over. Host is the owner and By the host that took
-// it. Timer stays on the taker's own claim until its message is typed.
+// timerMirror is one pending timer as peers hold it, and the host that owns it.
+type timerMirror struct {
+	Origin string    `json:"origin"`
+	Timer  seatTimer `json:"timer"`
+}
+
+// timerClaim says a host took a timer over. Timer stays on the taker's own claim until
+// its message is typed, since the owner drops the original once it hears.
 type timerClaim struct {
-	Host  string     `json:"host"`
-	ID    string     `json:"id"`
-	Due   time.Time  `json:"due"`
-	By    string     `json:"by,omitempty"`
-	At    time.Time  `json:"at,omitempty"`
-	Told  []string   `json:"told,omitempty"`
-	Timer *seatTimer `json:"timer,omitempty"`
+	Origin string     `json:"origin"`
+	ID     string     `json:"id"`
+	Due    time.Time  `json:"due"`
+	By     string     `json:"by"`
+	At     time.Time  `json:"at"`
+	Timer  *seatTimer `json:"timer,omitempty"`
 }
 
-type replicaRecord struct {
-	Format string                 `json:"format"`
-	Hosts  map[string][]seatTimer `json:"hosts"`
-	Claims []timerClaim           `json:"claims"`
-}
-
-// replicaStore holds the timers each peer owns and the claims this host has heard of.
-type replicaStore struct {
-	mu     sync.Mutex
-	path   string
-	hosts  map[string][]seatTimer
-	claims []timerClaim
-}
-
-// replicaEntry is one held timer and the host that owns it.
-type replicaEntry struct {
-	Host  string
-	Timer seatTimer
-}
-
-func (rs *replicaStore) load(path string) error {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	rs.path, rs.hosts, rs.claims = path, map[string][]seatTimer{}, nil
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		rs.path = ""
-		return err
-	}
-	var record replicaRecord
-	if err := json.Unmarshal(raw, &record); err != nil || record.Format != timerReplicasFormat {
-		aside := path + ".unreadable"
-		if err := os.Rename(path, aside); err != nil {
-			rs.path = ""
-			return err
-		}
-		return fmt.Errorf("%s was not an %s record, so it is kept at %s", path, timerReplicasFormat, aside)
-	}
-	if record.Hosts != nil {
-		rs.hosts = record.Hosts
-	}
-	rs.claims = record.Claims
-	return nil
-}
-
-// keep replaces the file whole. Caller holds mu. An empty path keeps it in memory.
-func (rs *replicaStore) keep() error {
-	if rs.path == "" {
-		return nil
-	}
-	raw, err := json.MarshalIndent(replicaRecord{Format: timerReplicasFormat, Hosts: rs.hosts, Claims: rs.claims}, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(rs.path), 0o700); err != nil {
-		return err
-	}
-	if err := os.WriteFile(rs.path+".tmp", raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(rs.path+".tmp", rs.path)
-}
-
-func (rs *replicaStore) claimIndex(host, id string) int {
-	return slices.IndexFunc(rs.claims, func(c timerClaim) bool { return c.ID == id && strings.EqualFold(c.Host, host) })
-}
-
-// replace sets what host owns, minus anything already taken over. It says whether the
-// held set changed.
-func (rs *replicaStore) replace(host string, timers []seatTimer) (bool, error) {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	host = strings.ToLower(host)
-	if rs.hosts == nil {
-		rs.hosts = map[string][]seatTimer{}
-	}
-	kept := make([]seatTimer, 0, len(timers))
-	for _, t := range timers {
-		if rs.claimIndex(host, t.ID) < 0 {
-			kept = append(kept, t)
-		}
-	}
-	if slices.EqualFunc(rs.hosts[host], kept, func(a, b seatTimer) bool { return a.ID == b.ID && a.Due.Equal(b.Due) && a.Prompt == b.Prompt }) {
-		return false, nil
-	}
-	if len(kept) == 0 {
-		delete(rs.hosts, host)
-	} else {
-		rs.hosts[host] = kept
-	}
-	return true, rs.keep()
-}
-
-// pending is every held timer no host has taken, soonest first.
-func (rs *replicaStore) pending() []replicaEntry {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	var out []replicaEntry
-	for host, timers := range rs.hosts {
-		for _, t := range timers {
-			if rs.claimIndex(host, t.ID) < 0 {
-				out = append(out, replicaEntry{Host: host, Timer: t})
-			}
-		}
-	}
-	slices.SortFunc(out, func(a, b replicaEntry) int {
-		return cmp.Or(a.Timer.Due.Compare(b.Timer.Due), strings.Compare(a.Timer.ID, b.Timer.ID))
-	})
-	return out
-}
-
-// claim records that by took host's timer, and forgets the copy. The first claim
-// stands, so a second never moves it. It says whether this one was new.
-func (rs *replicaStore) claim(c timerClaim) (bool, error) {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	c.Host = strings.ToLower(c.Host)
-	if rs.claimIndex(c.Host, c.ID) >= 0 {
-		return false, nil
-	}
-	rs.claims = append(rs.claims, c)
-	rs.dropReplica(c.Host, c.ID)
-	return true, rs.keep()
-}
-
-// dropReplica forgets one held timer. Caller holds mu.
-func (rs *replicaStore) dropReplica(host, id string) {
-	timers := slices.DeleteFunc(slices.Clone(rs.hosts[host]), func(t seatTimer) bool { return t.ID == id })
-	if len(timers) == 0 {
-		delete(rs.hosts, host)
-		return
-	}
-	rs.hosts[host] = timers
-}
-
-// untold is the claims host has not been told of yet. The taker is never told its own.
-func (rs *replicaStore) untold(host string) []timerClaim {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	var out []timerClaim
-	for _, c := range rs.claims {
-		if !slices.ContainsFunc(c.Told, func(h string) bool { return strings.EqualFold(h, host) }) && !strings.EqualFold(c.By, host) {
-			c.Timer = nil
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func (rs *replicaStore) told(c timerClaim, host string) error {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	if i := rs.claimIndex(c.Host, c.ID); i >= 0 && !slices.Contains(rs.claims[i].Told, host) {
-		rs.claims[i].Told = append(rs.claims[i].Told, host)
-		return rs.keep()
-	}
-	return nil
-}
-
-// owned is this host's own claims whose message is not yet typed.
-func (rs *replicaStore) owned() []timerClaim {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	var out []timerClaim
-	for _, c := range rs.claims {
-		if c.Timer != nil {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-// finish forgets what a typed message needed, keeping the claim to refuse a late copy.
-func (rs *replicaStore) finish(id string) error {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	changed := false
-	for i := range rs.claims {
-		if rs.claims[i].ID == id && rs.claims[i].Timer != nil {
-			rs.claims[i].Timer, changed = nil, true
-		}
-	}
-	if !changed {
-		return nil
-	}
-	return rs.keep()
-}
-
-// sweep drops what no seat would take any more, on the owner's own schedule.
-func (rs *replicaStore) sweep(now time.Time) {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	changed := false
-	rs.claims = slices.DeleteFunc(rs.claims, func(c timerClaim) bool {
-		gone := c.Timer == nil && now.Sub(c.Due) > timerDrop
-		changed = changed || gone
-		return gone
-	})
-	for host, timers := range rs.hosts {
-		kept := slices.DeleteFunc(slices.Clone(timers), func(t seatTimer) bool { return now.Sub(t.Due) > timerDrop })
-		if len(kept) != len(timers) {
-			changed = true
-			if len(kept) == 0 {
-				delete(rs.hosts, host)
-			} else {
-				rs.hosts[host] = kept
-			}
-		}
-	}
-	if changed {
-		_ = rs.keep()
-	}
-}
+func timerKey(origin, id string) string { return origin + ":" + id }
 
 // cleanReplica is a peer's timer held to what this host would arm itself. Where it runs
 // is the peer's own, so the seat it follows is dropped.
@@ -279,6 +60,15 @@ func cleanReplica(t seatTimer) (seatTimer, bool) {
 		Identity: t.Identity, Seat: t.Seat}, true
 }
 
+func (d *daemon) loadTimerReplicas() {
+	dir := filepath.Dir(d.ledgerDir)
+	for set, file := range map[*replicaSet]string{&d.timerSet: timersReplicaFile, &d.claimSet: claimsReplicaFile} {
+		if err := set.load(filepath.Join(dir, file)); err != nil {
+			d.logf("peers' %s start empty: %v", set.name, err)
+		}
+	}
+}
+
 func (d *daemon) nudgeTimerSync() {
 	select {
 	case d.timerSync <- struct{}{}:
@@ -286,107 +76,168 @@ func (d *daemon) nudgeTimerSync() {
 	}
 }
 
-// keepTimerSync pushes this host's timers and claims to every linked peer, when they
-// change, when a link comes up, and on a slow beat.
+// keepTimerSync levels the timers set with this host's own and drops any a peer took.
+// One goroutine, so two passes never interleave and leave a stale entry.
 func (d *daemon) keepTimerSync(done <-chan struct{}) {
 	defer d.guard("timer sync")
-	ticker := time.NewTicker(timerSyncEvery)
-	defer ticker.Stop()
 	for {
+		d.syncTimers()
 		select {
 		case <-done:
 			return
 		case <-d.timerSync:
-		case <-ticker.C:
 		}
-		d.syncTimers()
 	}
 }
 
-// syncTimers is one push to every peer that takes timers.
 func (d *daemon) syncTimers() {
-	var own []seatTimer
-	for _, t := range d.timers.snapshot() {
-		if t.Answer == "" {
-			own = append(own, t)
-		}
-	}
-	var group sync.WaitGroup
-	for _, link := range d.mesh.links() {
-		if !link.has(meshTimersFeature) {
-			continue
-		}
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			defer d.guard("timer sync")
-			d.syncTimersTo(link, own)
-		}()
-	}
-	group.Wait()
-}
-
-func (d *daemon) syncTimersTo(link *meshLink, own []seatTimer) {
-	if _, err := link.call(frame{Type: meshTimers, MeshTimers: own}, meshPace.call); err != nil {
+	if !d.meshOn.Load() {
 		return
 	}
-	for _, c := range d.replicas.untold(link.host) {
-		if _, err := link.call(frame{Type: meshTimerClaim, TimerClaim: &c}, meshPace.call); err != nil {
-			return
-		}
-		if err := d.replicas.told(c, link.host); err != nil {
-			d.logf("could not record that %s was told of %s: %v", link.host, c.ID, err)
-		}
-	}
+	d.dropClaimedTimers()
+	d.mirrorTimers()
 }
 
-// meshTimersIn keeps the timers a peer says it holds. They are keyed by the host this
-// daemon established the link with, never by a name in the frame.
-func (d *daemon) meshTimersIn(link *meshLink, message frame) frame {
-	var kept []seatTimer
-	for _, t := range message.MeshTimers {
-		if clean, ok := cleanReplica(t); ok && len(kept) < maxReplicaTimers {
-			kept = append(kept, clean)
+// mirrorTimers brings this host's entries in the timers set level with its own timers.
+// Timers the daemon arms for a late answer are not shared.
+func (d *daemon) mirrorTimers() {
+	origin := d.replicaName()
+	kept := map[string]bool{}
+	for _, t := range d.timers.snapshot() {
+		clean, ok := cleanReplica(t)
+		if !ok {
+			continue
 		}
-	}
-	changed, err := d.replicas.replace(link.host, kept)
-	if err != nil {
-		d.logf("could not keep %s's timers: %v", link.host, err)
-	}
-	if changed {
-		d.logf("holding %d timer(s) for %s", len(kept), link.host)
-	}
-	return frame{}
-}
-
-// meshTimerClaimIn records that a peer took a timer over. When the timer is this host's
-// own, it is dropped unsent: the peer has sent it.
-func (d *daemon) meshTimerClaimIn(link *meshLink, message frame) frame {
-	c := message.TimerClaim
-	if c == nil || !safeWord(c.Host) || !safeWord(c.ID) || !strings.HasPrefix(c.ID, timerIDPrefix) {
-		return frame{Error: "that claim names no usable host and timer", Code: exitUsage}
-	}
-	if d.isSelfHost(c.Host) {
-		held, err := d.timers.remove(c.ID)
+		value, err := json.Marshal(timerMirror{Origin: origin, Timer: clean})
 		if err != nil {
-			d.logf("could not forget %s after %s took it: %v", c.ID, link.host, err)
+			continue
+		}
+		key := timerKey(origin, t.ID)
+		kept[key] = true
+		if held, ok := d.timerSet.get(key); ok && bytes.Equal(held, value) {
+			continue
+		}
+		if _, err := d.timerSet.put(key, value); err != nil {
+			d.logf("could not copy %s to peers: %v", t.ID, err)
+		}
+	}
+	for _, entry := range d.timerSet.live() {
+		if strings.HasPrefix(entry.Key, origin+":") && !kept[entry.Key] {
+			if _, _, err := d.timerSet.remove(entry.Key); err != nil {
+				d.logf("could not take %s back from peers: %v", entry.Key, err)
+			}
+		}
+	}
+}
+
+// dropClaimedTimers forgets, unsent, each of this host's timers a peer has sent.
+func (d *daemon) dropClaimedTimers() {
+	origin := d.replicaName()
+	for _, claim := range d.timerClaims() {
+		if !strings.EqualFold(claim.Origin, origin) {
+			continue
+		}
+		held, err := d.timers.remove(claim.ID)
+		if err != nil {
+			d.logf("could not forget %s after %s took it: %v", claim.ID, claim.By, err)
 		}
 		if held {
-			d.withdrawQueued(c.ID)
+			d.withdrawQueued(claim.ID)
 			d.pushSessions()
-			d.logf("%s was taken over by %s, so it is not sent from here", c.ID, link.host)
+			d.logf("%s was taken over by %s, so it is not sent from here", claim.ID, claim.By)
 		}
-		return frame{}
 	}
-	fresh, err := d.replicas.claim(timerClaim{Host: c.Host, ID: c.ID, Due: c.Due.UTC(), By: strings.ToLower(link.host), At: c.At.UTC()})
+}
+
+// timerClaims is every live claim, held to the key it sits under.
+func (d *daemon) timerClaims() []timerClaim {
+	var out []timerClaim
+	for _, entry := range d.claimSet.live() {
+		var claim timerClaim
+		if json.Unmarshal(entry.Value, &claim) == nil && safeWord(claim.Origin) && safeWord(claim.ID) &&
+			timerKey(claim.Origin, claim.ID) == entry.Key {
+			out = append(out, claim)
+		}
+	}
+	return out
+}
+
+// heldTimer is a peer's pending timer that no host has taken.
+type heldTimer struct {
+	Origin string
+	Timer  seatTimer
+}
+
+// heldTimers is the peers' timers this host holds, soonest first.
+func (d *daemon) heldTimers() []heldTimer {
+	origin := d.replicaName()
+	var out []heldTimer
+	for _, entry := range d.timerSet.live() {
+		var mirror timerMirror
+		if json.Unmarshal(entry.Value, &mirror) != nil || !safeWord(mirror.Origin) || strings.EqualFold(mirror.Origin, origin) ||
+			timerKey(mirror.Origin, mirror.Timer.ID) != entry.Key {
+			continue
+		}
+		clean, ok := cleanReplica(mirror.Timer)
+		if _, taken := d.claimSet.get(entry.Key); !ok || taken {
+			continue
+		}
+		out = append(out, heldTimer{Origin: mirror.Origin, Timer: clean})
+	}
+	slices.SortFunc(out, func(a, b heldTimer) int {
+		return cmp.Or(a.Timer.Due.Compare(b.Timer.Due), strings.Compare(a.Timer.ID, b.Timer.ID))
+	})
+	return out
+}
+
+// owedClaims is this host's own claims whose message is not yet typed.
+func (d *daemon) owedClaims() []timerClaim {
+	origin := d.replicaName()
+	var out []timerClaim
+	for _, claim := range d.timerClaims() {
+		if claim.Timer != nil && strings.EqualFold(claim.By, origin) {
+			out = append(out, claim)
+		}
+	}
+	return out
+}
+
+func (d *daemon) putClaim(claim timerClaim) error {
+	value, err := json.Marshal(claim)
 	if err != nil {
-		d.logf("could not record the claim on %s: %v", c.ID, err)
+		return err
 	}
-	if fresh {
-		d.logf("%s took %s's %s over", link.host, c.Host, c.ID)
-		d.nudgeTimerSync()
+	_, err = d.claimSet.put(timerKey(claim.Origin, claim.ID), value)
+	return err
+}
+
+// finishTakeover forgets what a typed message needed, keeping the claim to refuse a
+// second taker.
+func (d *daemon) finishTakeover(id string) {
+	for _, claim := range d.owedClaims() {
+		if claim.ID != id {
+			continue
+		}
+		claim.Timer = nil
+		if err := d.putClaim(claim); err != nil {
+			d.logf("could not record %s as finished: %v", id, err)
+		}
 	}
-	return frame{}
+}
+
+// sweepTimerSets drops what no seat would take any more, on the owner's own schedule.
+func (d *daemon) sweepTimerSets(now time.Time) {
+	for _, entry := range d.timerSet.live() {
+		var mirror timerMirror
+		if json.Unmarshal(entry.Value, &mirror) == nil && now.Sub(mirror.Timer.Due) > timerDrop {
+			_, _, _ = d.timerSet.remove(entry.Key)
+		}
+	}
+	for _, claim := range d.timerClaims() {
+		if claim.Timer == nil && now.Sub(claim.Due) > timerDrop {
+			_, _, _ = d.claimSet.remove(timerKey(claim.Origin, claim.ID))
+		}
+	}
 }
 
 // timersUnsettled is whether a long-late timer should wait, because this daemon has just
@@ -400,14 +251,10 @@ func (d *daemon) holdLateTimers(until time.Time) { d.settleUntil.Store(until.Uni
 // takeoverElected is whether this host has the lowest name among the linked durable hosts
 // that take timers. Two durable hosts that cannot see each other both elect themselves.
 func (d *daemon) takeoverElected(owner string) bool {
-	if d.hostKind() != hostDurable || d.mesh.self == nil {
+	if d.hostKind() != hostDurable {
 		return false
 	}
-	self, err := d.mesh.self()
-	if err != nil {
-		return false
-	}
-	me := strings.ToLower(shortName(self))
+	me := d.replicaName()
 	for _, link := range d.mesh.links() {
 		if link.kind == string(hostDurable) && link.has(meshTimersFeature) && !strings.EqualFold(link.host, owner) &&
 			strings.ToLower(link.host) < me {
@@ -423,25 +270,21 @@ func (d *daemon) takeOverTimers(now time.Time) {
 	if !d.meshOn.Load() {
 		return
 	}
-	d.replicas.sweep(now)
-	for _, entry := range d.replicas.pending() {
-		t := entry.Timer
-		if now.Sub(t.Due) <= timerLate || d.mesh.link(entry.Host) != nil || !d.takeoverElected(entry.Host) {
+	d.sweepTimerSets(now)
+	for _, held := range d.heldTimers() {
+		t := held.Timer
+		if now.Sub(t.Due) <= timerLate || d.mesh.link(held.Origin) != nil || !d.takeoverElected(held.Origin) {
 			continue
 		}
-		self, _ := d.mesh.self()
-		claim := timerClaim{Host: entry.Host, ID: t.ID, Due: t.Due, By: strings.ToLower(shortName(self)), At: now.UTC(), Timer: &t}
-		fresh, err := d.replicas.claim(claim)
-		if err != nil {
-			d.logf("could not keep the claim on %s: %v", t.ID, err)
+		claim := timerClaim{Origin: held.Origin, ID: t.ID, Due: t.Due, By: d.replicaName(), At: now.UTC(), Timer: &t}
+		if err := d.putClaim(claim); err != nil {
+			d.logf("could not keep the claim on %s, so it is not sent: %v", t.ID, err)
+			continue
 		}
-		if fresh {
-			d.logf("%s is %s past due and %s is unreachable, so this host takes it over",
-				t.ID, now.Sub(t.Due).Round(time.Second), entry.Host)
-			d.nudgeTimerSync()
-		}
+		d.logf("%s is %s past due and %s is unreachable, so this host takes it over",
+			t.ID, now.Sub(t.Due).Round(time.Second), held.Origin)
 	}
-	for _, claim := range d.replicas.owned() {
+	for _, claim := range d.owedClaims() {
 		d.sendTakeover(claim, now)
 	}
 }
@@ -478,26 +321,23 @@ func (d *daemon) sendTakeover(claim timerClaim, now time.Time) {
 	if d.timers.busy(id, now) {
 		return
 	}
-	self, _ := d.mesh.self()
 	s := d.takeoverSeat(t)
 	if s == nil {
 		body := fmt.Sprintf("%s's timer due %s on %s has no %s seat to take it, so it was not sent.",
-			cmp.Or(t.Identity, t.Role), t.Due.UTC().Format("15:04Z"), claim.Host, t.Role)
-		d.ping(&ptySession{name: claim.Host, role: t.Role, identity: t.Identity}, "Seat timer not delivered", cleanLine(body, maxNotifyBody), "")
+			cmp.Or(t.Identity, t.Role), t.Due.UTC().Format("15:04Z"), claim.Origin, t.Role)
+		d.ping(&ptySession{name: claim.Origin, role: t.Role, identity: t.Identity}, "Seat timer not delivered", cleanLine(body, maxNotifyBody), "")
 		d.logf("%s has no %s seat here, so Kai was told and it is dropped", claim.ID, t.Role)
-		if err := d.replicas.finish(claim.ID); err != nil {
-			d.logf("could not record %s as finished: %v", claim.ID, err)
-		}
+		d.finishTakeover(claim.ID)
 		return
 	}
 	p := &pendingSend{
 		msg:   peerMessage{ID: id, From: "treehouse timer", Target: s.name, Accepted: now.UTC(), SentAt: t.Due.UTC()},
-		text:  takeoverMessage(claim.Host, shortName(self), t),
+		text:  takeoverMessage(claim.Origin, claim.By, t),
 		shown: cleanLine(t.Prompt, maxNotifyBody),
 		done:  make(chan struct{}),
 		d:     d,
 	}
 	d.timers.track(id, p)
-	d.logf("%s is taken over from %s, sending it to %s", claim.ID, claim.Host, s.name)
+	d.logf("%s is taken over from %s, sending it to %s", claim.ID, claim.Origin, s.name)
 	s.enqueue(p)
 }

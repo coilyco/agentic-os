@@ -432,9 +432,7 @@ func (d *daemon) watchTimers(done <-chan struct{}, every time.Duration) {
 // timerDone forgets a timer whose message is settled for good.
 func (d *daemon) timerDone(id string) {
 	if claimed, ok := strings.CutPrefix(id, takeoverPrefix); ok {
-		if err := d.replicas.finish(claimed); err != nil {
-			d.logf("could not record %s as finished: %v", claimed, err)
-		}
+		d.finishTakeover(claimed)
 		return
 	}
 	if !strings.HasPrefix(id, timerIDPrefix) {

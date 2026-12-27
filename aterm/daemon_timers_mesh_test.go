@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,14 +44,14 @@ func TestAPeerSendsATimerOnceWhenItsOwnerIsGone(t *testing.T) {
 	}
 	id := added.Timers[0].ID
 	mac.d.syncTimers()
-	eventually(t, "the pod holds the Mac's timer", func() bool { return len(pod.d.replicas.pending()) == 1 })
+	eventually(t, "the pod holds the Mac's timer", func() bool { return len(pod.d.heldTimers()) == 1 })
 
 	// The Mac's daemon stops. Its timer is on disk there, and the pod holds a copy.
 	mac.d.mesh.closeAll()
 	eventually(t, "the pod drops the Mac's link", func() bool { return pod.d.mesh.link("mac") == nil })
 
 	pod.d.takeOverTimers(due.Add(timerLate - time.Second))
-	if len(pod.d.replicas.owned()) != 0 {
+	if len(pod.d.owedClaims()) != 0 {
 		t.Fatal("a timer was taken over before the owner's grace was over")
 	}
 	late := due.Add(timerLate + time.Second)
@@ -62,7 +61,7 @@ func TestAPeerSendsATimerOnceWhenItsOwnerIsGone(t *testing.T) {
 	// A second and third tick must not type it again.
 	pod.d.takeOverTimers(late.Add(time.Second))
 	pod.d.takeOverTimers(late.Add(2 * time.Second))
-	eventually(t, "the claim to be finished once delivered", func() bool { return len(pod.d.replicas.owned()) == 0 })
+	eventually(t, "the claim to be finished once delivered", func() bool { return len(pod.d.owedClaims()) == 0 })
 	if n := inboxHolding(pod.d, "eng-platform-moth", takeoverPrefix+id); n != 1 {
 		t.Fatalf("the seat holds %d copies of the takeover, want 1", n)
 	}
@@ -70,12 +69,12 @@ func TestAPeerSendsATimerOnceWhenItsOwnerIsGone(t *testing.T) {
 	// The Mac returns holding the timer it never sent. The pod's claim removes it unsent.
 	mac.sweep(t)
 	eventually(t, "the pod holds the Mac's link again", func() bool { return pod.d.mesh.link("mac") != nil })
+	eventually(t, "the Mac hears the claim", func() bool { return len(mac.d.timerClaims()) == 1 })
 	mac.d.syncTimers()
-	pod.d.syncTimers()
-	eventually(t, "the Mac to drop the timer the pod sent", func() bool { return mac.d.timers.count() == 0 })
-	if got := pod.d.replicas.pending(); len(got) != 0 {
-		t.Fatalf("the pod holds %+v for a timer it already sent", got)
+	if mac.d.timers.count() != 0 {
+		t.Fatal("the Mac kept a timer the pod had sent")
 	}
+	eventually(t, "the pod to see the Mac's timer withdrawn", func() bool { return len(pod.d.timerSet.live()) == 0 })
 	pod.d.takeOverTimers(late.Add(time.Minute))
 	if n := inboxHolding(pod.d, "eng-platform-moth", takeoverPrefix+id); n != 1 {
 		t.Fatalf("after the Mac returned the seat holds %d copies, want 1", n)
@@ -93,9 +92,9 @@ func TestNoPeerTakesATimerWhileItsOwnerIsLinked(t *testing.T) {
 		t.Fatal(err)
 	}
 	mac.d.syncTimers()
-	eventually(t, "the pod holds the timer", func() bool { return len(pod.d.replicas.pending()) == 1 })
+	eventually(t, "the pod holds the timer", func() bool { return len(pod.d.heldTimers()) == 1 })
 	pod.d.takeOverTimers(due.Add(time.Hour))
-	if len(pod.d.replicas.owned()) != 0 {
+	if len(pod.d.owedClaims()) != 0 || len(pod.d.timerClaims()) != 0 {
 		t.Fatal("a peer took a timer whose owner was still linked")
 	}
 }
@@ -162,72 +161,80 @@ func TestAReplicaIsHeldToWhatThisHostWouldArm(t *testing.T) {
 	}
 }
 
-func TestReplicasAndClaimsSurviveARestartAndTheFirstClaimStands(t *testing.T) {
-	path := filepath.Join(t.TempDir(), timerReplicasFile)
-	var first replicaStore
-	if err := first.load(path); err != nil {
+func meshOnlyDaemon(t *testing.T, fqdn string) *daemon {
+	t.Helper()
+	d := newDaemon(t.Logf)
+	d.mesh.self = func() (string, error) { return fqdn, nil }
+	d.meshOn.Store(true)
+	return d
+}
+
+func TestAHostMirrorsItsOwnTimersAndWithdrawsThemWhenTheyEnd(t *testing.T) {
+	d := meshOnlyDaemon(t, "mac.example.ts.net")
+	due := time.Now().Add(time.Hour)
+	for _, armed := range []seatTimer{
+		{ID: "timer-aa", Prompt: "merge", Due: due, Role: "eng-platform", Identity: "Owl"},
+		{ID: "timer-bb", Prompt: "late answer", Due: due, Role: "eng-platform", Answer: "ask-1"},
+	} {
+		if err := d.timers.add(armed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.syncTimers()
+	if _, ok := d.timerSet.get("mac:timer-aa"); !ok {
+		t.Fatal("a pending timer was not shared")
+	}
+	if _, ok := d.timerSet.get("mac:timer-bb"); ok {
+		t.Fatal("a late answer's timer was shared")
+	}
+	if _, err := d.timers.remove("timer-aa"); err != nil {
 		t.Fatal(err)
 	}
-	due := time.Date(2026, 12, 27, 5, 0, 0, 0, time.UTC)
-	timers := []seatTimer{{ID: "timer-aa", Prompt: "a", Due: due, Role: "eng-platform"}, {ID: "timer-bb", Prompt: "b", Due: due, Role: "eng-platform"}}
-	if changed, err := first.replace("Mac", timers); !changed || err != nil {
-		t.Fatalf("replace = %v, %v", changed, err)
+	d.syncTimers()
+	if _, ok := d.timerSet.get("mac:timer-aa"); ok {
+		t.Fatal("a delivered timer stayed on the peers")
 	}
-	if changed, _ := first.replace("mac", timers); changed {
-		t.Fatal("the same timers counted as a change")
+}
+
+func TestTimersAndClaimsSurviveARestart(t *testing.T) {
+	ledger := filepath.Join(t.TempDir(), "ledger")
+	due := time.Now().Add(-time.Hour)
+	first := meshOnlyDaemon(t, "pod.example.ts.net")
+	first.ledgerDir = ledger
+	first.loadTimerReplicas()
+	for _, id := range []string{"timer-aa", "timer-bb"} {
+		mirror := `{"origin":"mac","timer":{"id":"` + id + `","prompt":"p","due":"` + due.UTC().Format(time.RFC3339) + `","role":"eng-platform"}}`
+		if _, err := first.timerSet.put("mac:"+id, []byte(mirror)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if fresh, err := first.claim(timerClaim{Host: "mac", ID: "timer-aa", Due: due, By: "ser8"}); !fresh || err != nil {
-		t.Fatalf("claim = %v, %v", fresh, err)
-	}
-	if fresh, _ := first.claim(timerClaim{Host: "MAC", ID: "timer-aa", Due: due, By: "tower"}); fresh {
-		t.Fatal("a second claim replaced the first")
-	}
-	// The owner's next snapshot still lists it. A claim keeps it from coming back.
-	if _, err := first.replace("mac", timers); err != nil {
+	if err := first.putClaim(timerClaim{Origin: "mac", ID: "timer-aa", Due: due, By: "ser8"}); err != nil {
 		t.Fatal(err)
 	}
-	var second replicaStore
-	if err := second.load(path); err != nil {
-		t.Fatal(err)
-	}
-	if got := second.pending(); len(got) != 1 || got[0].Timer.ID != "timer-bb" {
+	second := meshOnlyDaemon(t, "pod.example.ts.net")
+	second.ledgerDir = ledger
+	second.loadTimerReplicas()
+	if got := second.heldTimers(); len(got) != 1 || got[0].Timer.ID != "timer-bb" {
 		t.Fatalf("after a restart the pod would take %+v", got)
-	}
-	if told := second.untold("tower"); len(told) != 1 || told[0].By != "ser8" {
-		t.Fatalf("untold for tower = %+v", told)
-	}
-	if told := second.untold("ser8"); len(told) != 0 {
-		t.Fatalf("the taker was told its own claim: %+v", told)
-	}
-	if err := os.WriteFile(path, []byte("{half"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var third replicaStore
-	if err := third.load(path); err == nil || len(third.pending()) != 0 {
-		t.Fatalf("an unreadable file loaded: %v", err)
-	}
-	if _, err := os.Stat(path + ".unreadable"); err != nil {
-		t.Fatalf("the unreadable file was not kept: %v", err)
 	}
 }
 
 func TestAHostWithNoSeatOfTheRoleTellsKaiAndDropsTheTimer(t *testing.T) {
-	d := newDaemon(t.Logf)
-	d.mesh.self = func() (string, error) { return "pod.example.ts.net", nil }
-	d.meshOn.Store(true)
+	d := meshOnlyDaemon(t, "pod.example.ts.net")
 	if _, _, err := d.host.set(hostDurable); err != nil {
 		t.Fatal(err)
 	}
 	due := time.Now().Add(-time.Hour)
-	if _, err := d.replicas.replace("mac", []seatTimer{{ID: "timer-aa", Prompt: "merge", Due: due, Role: "eng-platform", Identity: "Owl"}}); err != nil {
+	mirror := `{"origin":"mac","timer":{"id":"timer-aa","prompt":"merge","due":"` + due.UTC().Format(time.RFC3339) + `","role":"eng-platform","identity":"Owl"}}`
+	if _, err := d.timerSet.put("mac:timer-aa", []byte(mirror)); err != nil {
 		t.Fatal(err)
 	}
 	d.takeOverTimers(time.Now())
-	if len(d.replicas.owned()) != 0 || len(d.replicas.pending()) != 0 {
-		t.Fatalf("the timer was left owed: %+v", d.replicas.owned())
+	if len(d.owedClaims()) != 0 || len(d.heldTimers()) != 0 {
+		t.Fatalf("the timer was left owed: %+v", d.owedClaims())
 	}
-	if fresh, _ := d.replicas.claim(timerClaim{Host: "mac", ID: "timer-aa"}); fresh {
-		t.Fatal("the claim was not kept, so the timer could be taken again")
+	if claims := d.timerClaims(); len(claims) != 1 || claims[0].Timer != nil {
+		t.Fatalf("the claim was not kept as finished, so the timer could be taken again: %+v", claims)
 	}
 }
 

@@ -35,9 +35,6 @@ const (
 	meshList    = "mesh_list"
 	meshEvent   = "mesh_event"
 	meshStatus  = "mesh_status"
-	// meshTimers and meshTimerClaim carry seat timers between hosts (COI-5809).
-	meshTimers     = "mesh_timers"
-	meshTimerClaim = "mesh_timer_claim"
 )
 
 // meshPace is how often peers are swept and links pinged. Tests shorten it.
@@ -328,6 +325,7 @@ func (d *daemon) configureMesh(options daemonOptions) {
 	}
 	d.mesh.trust = d.users.MeshTrust(node.get, options.MeshPeers)
 	d.meshOn.Store(true)
+	d.nudgeTimerSync()
 }
 
 // keepMesh dials every trusted peer daemon that holds no link from here, until done.
@@ -519,14 +517,13 @@ func (d *daemon) acceptMesh(w http.ResponseWriter, r *http.Request, policy acces
 
 // serveLink reads and pings a held link until it drops.
 func (d *daemon) serveLink(link *meshLink) {
-	// A new link is owed this host's timers and any claim it has not been told of.
-	d.nudgeTimerSync()
 	served := make(chan struct{})
 	go func() {
 		defer d.guard("mesh link")
 		defer close(served)
 		d.readLink(link)
 	}()
+	go d.watchReplicas(link, served)
 	ticker := time.NewTicker(meshPace.ping)
 	defer ticker.Stop()
 	defer func() {
@@ -632,10 +629,12 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshRedirected(link, message), true
 	case meshBlocked:
 		return d.meshBlockedNotice(link, message), true
-	case meshTimers:
-		return d.meshTimersIn(link, message), true
-	case meshTimerClaim:
-		return d.meshTimerClaimIn(link, message), true
+	case meshFeedbackFile:
+		return d.meshFeedbackServed(message), true
+	case meshReplicaSync:
+		return d.meshReplicaSynced(message), true
+	case meshReplicaPush:
+		return d.meshReplicaPushed(message), true
 	case meshEvent:
 		d.meshNotice(link, message)
 		return frame{}, false

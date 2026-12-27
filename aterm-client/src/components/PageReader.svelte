@@ -25,7 +25,10 @@
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
   // Kept while offline, so the box and its draft do not vanish with the socket.
-  const reply = $derived(row?.hosted ? app.connection?.pageReply : undefined);
+  const reply = $derived.by(() => {
+    void app.welcomes;
+    return row?.hosted ? app.connection?.pageReply : undefined;
+  });
 
   let replyBox = $state<{ quote(text: string): Promise<void> }>();
 

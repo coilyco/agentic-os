@@ -45,10 +45,6 @@ type frame struct {
 	// Due is when a timer_add fires, and Timers what the timer frames answer.
 	Due    *time.Time  `json:"due,omitempty"`
 	Timers []timerView `json:"timers,omitempty"`
-	// MeshTimers is a host's pending timers in a mesh_timers, and TimerClaim a
-	// mesh_timer_claim. See daemon_timers_mesh.go.
-	MeshTimers []seatTimer `json:"mesh_timers,omitempty"`
-	TimerClaim *timerClaim `json:"timer_claim,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
@@ -163,6 +159,13 @@ type frame struct {
 	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
 	Dismissed  *bool            `json:"dismissed,omitempty"`
 	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
+	// Replica sets (replica_mesh.go): the set a mesh frame names, the stamps its sender
+	// holds, the entries it carries, the keys it wants back, and whether more follow.
+	ReplicaSet     string            `json:"replica_set,omitempty"`
+	ReplicaHave    map[string]string `json:"replica_have,omitempty"`
+	ReplicaEntries []replicaEntry    `json:"replica_entries,omitempty"`
+	ReplicaWant    []string          `json:"replica_want,omitempty"`
+	ReplicaMore    bool              `json:"replica_more,omitempty"`
 	// EndedAt is when a page's seat ended, on an artifact_update that says it has.
 	EndedAt   string `json:"ended_at,omitempty"`
 	SeatEnded *bool  `json:"seat_ended,omitempty"`
