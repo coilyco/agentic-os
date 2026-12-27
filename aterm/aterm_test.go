@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 // The fixtures are real `agent-compose catalog` and `overlay` captures, so
@@ -41,7 +43,7 @@ type recordedSpawn struct {
 // alphabet. It names the shadow, never the session.
 const stubInstance = "ab84"
 
-// stubDeps answers the two Agent Compose reads from fixtures and records the
+// stubDeps answers the Agent Compose reads from fixtures and records the
 // window it would have opened, so no test needs a terminal or a real harness.
 func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps {
 	t.Helper()
@@ -49,8 +51,8 @@ func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps 
 	// keeps these answers about the code rather than about this machine.
 	t.Setenv("HOME", t.TempDir())
 	return commandDeps{
-		// The role list is the fixture catalogue's live roles, so no test restates roles.json.
-		roles: func() ([]registryRole, error) { return registryFromCatalogue(t, fixture(t, "roster.json")), nil },
+		// The role list is the fixture's, so no test restates roles.json.
+		roles: func() (roles.Document, error) { return fixtureRoles(t, fixture(t, "roster.json")), nil },
 		lookPath: func(name string) (string, error) {
 			if strings.HasPrefix(name, "/missing") {
 				return "", fmt.Errorf("not found")
@@ -59,8 +61,6 @@ func stubDeps(t *testing.T, spawns *[]recordedSpawn, shadowed bool) commandDeps 
 		},
 		output: func(_ context.Context, _ string, args ...string) ([]byte, error) {
 			switch {
-			case len(args) > 0 && args[0] == "catalog":
-				return fixture(t, "roster.json"), nil
 			case len(args) > 0 && args[0] == "_session-id":
 				// An aos with no shadow verb has no minting verb either.
 				if !shadowed {
@@ -295,11 +295,6 @@ func TestListPrintsEveryLiveRole(t *testing.T) {
 	if strings.Contains(out, "penpot") {
 		t.Fatal("the listing should only offer launchable seats")
 	}
-	// The fixture archives analyst, so the listing is the launchable view
-	// rather than a relay of the catalogue.
-	if strings.Contains(out, "analyst") {
-		t.Fatalf("the listing should drop the archived role: %s", out)
-	}
 }
 
 func TestStaleRoleAndSeatAreRejectedBeforeAnyWindowOpens(t *testing.T) {
@@ -389,7 +384,7 @@ func TestDefaultSeatFallsBackWhenAosCannotAnswer(t *testing.T) {
 	for name, deps := range cases {
 		t.Run(name, func(t *testing.T) {
 			if got := defaultSeat(context.Background(), deps, "aos", role); got != want {
-				t.Fatalf("default seat = %q, want the catalogue's %q", got, want)
+				t.Fatalf("default seat = %q, want the first native seat %q", got, want)
 			}
 		})
 	}

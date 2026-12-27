@@ -2,38 +2,26 @@ package main
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
-// notifyRoster points the roster at a stand-in agent-compose printing the fixture roster
-// with the flagged role pinned_by_default. Empty flags none, as an older release does.
+// notifyRoster points the daemon's role list at the fixture with the flagged role
+// pinned_by_default. Empty flags none.
 func notifyRoster(t *testing.T, flagged string) {
 	t.Helper()
-	var document map[string]any
-	if err := json.Unmarshal(fixture(t, "roster.json"), &document); err != nil {
-		t.Fatal(err)
+	table := fixtureRoles(t, fixture(t, "roster.json"))
+	for index := range table.Roles {
+		table.Roles[index].PinnedByDefault = table.Roles[index].Slug == flagged
 	}
-	for _, item := range document["items"].([]any) {
-		if role := item.(map[string]any); role["slug"] == flagged {
-			role["pinned_by_default"] = true
-		}
-	}
-	raw, _ := json.Marshal(document)
-	dir := t.TempDir()
-	data := filepath.Join(dir, "roster.json")
-	script := filepath.Join(dir, "agent-compose")
-	if err := os.WriteFile(data, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(script, []byte("#!/bin/sh\ncat '"+data+"'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("AGENT_COMPOSE_BIN", script)
+	previous := daemonRoleTable
+	daemonRoleTable = func() (roles.Document, error) { return table, nil }
+	t.Cleanup(func() { daemonRoleTable = previous })
 }
 
 // notifyRig is a daemon with a coordinator seat and a worker seat, and their tokens.
@@ -136,7 +124,7 @@ func TestNotifyCleansAndBoundsItsText(t *testing.T) {
 	}
 }
 
-// An agent-compose that predates the attribute marks no role, so nobody may notify.
+// A role list that marks no role as a coordinator lets nobody notify.
 func TestNotifyRefusesEverySeatWhileTheRosterMarksNoCoordinator(t *testing.T) {
 	notifyRoster(t, "")
 	testDaemon(t)
@@ -149,7 +137,9 @@ func TestNotifyRefusesEverySeatWhileTheRosterMarksNoCoordinator(t *testing.T) {
 }
 
 func TestNotifyFailsClosedWhenTheRosterCannotBeRead(t *testing.T) {
-	t.Setenv("AGENT_COMPOSE_BIN", filepath.Join(t.TempDir(), "absent"))
+	previous := daemonRoleTable
+	daemonRoleTable = func() (roles.Document, error) { return roles.Document{}, fmt.Errorf("unreadable") }
+	t.Cleanup(func() { daemonRoleTable = previous })
 	testDaemon(t)
 	seat := dialTest(t)
 	seat.spawn("eng-platform-beetle-ox", "eng-platform", "Beetle-Ox", `echo TOKEN=$ATERM_SESSION_TOKEN; sleep 30`)

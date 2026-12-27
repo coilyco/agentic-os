@@ -275,7 +275,7 @@ func buildBundlePlan(ctx context.Context, deps commandDeps, cmd *cli.Command) (b
 	if err != nil {
 		return bundlePlan{}, fmt.Errorf("agent-compose binary: %w", err)
 	}
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		return bundlePlan{}, err
 	}

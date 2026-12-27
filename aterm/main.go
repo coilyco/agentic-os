@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 	"github.com/urfave/cli/v3"
 )
 
@@ -50,7 +51,7 @@ type commandDeps struct {
 	// ledger is the resume records a new seat's name must not collide with, nil for none.
 	ledger func() []ledgerEntry
 	// roles is the role list. Nil reads the embedded roles.json.
-	roles func() ([]registryRole, error)
+	roles func() (roles.Document, error)
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -295,7 +296,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("agent-compose binary: %w", err)
 	}
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		return err
 	}
@@ -526,7 +527,7 @@ func defaultSeat(ctx context.Context, deps commandDeps, aosBin string, role rost
 			}
 		}
 	}
-	// An aos too old for the verb still launches, on the catalogue's own order
+	// An aos too old for the verb still launches, on roles.json's own order
 	// whose first native entry is the frontier seat.
 	return role.nativeSeats()[0].Harness
 }

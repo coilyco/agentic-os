@@ -21,6 +21,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 const (
@@ -290,16 +292,17 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	return d
 }
 
+// daemonRoleTable is the role list the daemon's roster reads. Nil reads the embedded
+// roles.json, and a test sets it because the daemon builds its own deps.
+var daemonRoleTable func() (roles.Document, error)
+
 // launchableRoster is `treehouse --list --json` for a client that cannot shell
 // out. It is read per request, since the read is fast and roles turn over.
 func launchableRoster(ctx context.Context) (listedRoster, error) {
 	deps := systemDeps()
 	deps.notice = nil
-	agentCompose, err := requireBinary(deps.lookPath, envOr("AGENT_COMPOSE_BIN", defaultOverlayBin))
-	if err != nil {
-		return listedRoster{}, err
-	}
-	document, err := loadRoster(ctx, deps, agentCompose)
+	deps.roles = daemonRoleTable
+	document, err := loadRoster(deps)
 	if err != nil {
 		return listedRoster{}, err
 	}
