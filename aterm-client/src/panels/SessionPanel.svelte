@@ -59,6 +59,7 @@
   import { wantsTranscriptFind } from "../lib/transcript-search";
   import { searchJump } from "../lib/search-jump.svelte";
   import ReadAloud from "../components/ReadAloud.svelte";
+  import VoiceMode from "../components/VoiceMode.svelte";
   import SeatNotices from "../components/SeatNotices.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
@@ -468,6 +469,8 @@
   const dialogOpen = $derived(!!ask || native);
   // A menu is on the screen, card or not. The composer never types into it (COI-3689).
   let menuUp = $state(false);
+  // Voice mode speaks each reply itself, so the read-aloud toggle holds still meanwhile (COI-6045).
+  let voiceOn = $state(false);
   let menuTimer: ReturnType<typeof setTimeout> | undefined;
   let shownKey = $state("");
   // A seat that is still starting has printed nothing, so the pane says so instead of sitting empty.
@@ -764,7 +767,10 @@
       </header>
       <!-- Outside the band, which ask cards fill and cover, so Dismiss is never under one (COI-4116). -->
       <SeatNotices {session} />
-      {#if app.connection}<ReadAloud {session} connection={app.connection} />{/if}
+      {#if app.connection}
+        <ReadAloud {session} connection={app.connection} paused={voiceOn} />
+        {#key session.id}<VoiceMode {session} connection={app.connection} blocked={native || menuUp} bind:on={voiceOn} />{/key}
+      {/if}
       <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
       {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}
