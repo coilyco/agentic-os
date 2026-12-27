@@ -1,11 +1,18 @@
 // a phone's link drops seconds after Send, over and over (the daemon log shows
 // a redial after most sends). A send is delivered or visibly failed with a Retry, and is
 // never put quietly back in the box. Backgrounding right after Send cannot strand it.
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { redialTuning } from "../lib/daemon-host.ts";
 import { composer, fireEvent, pause, pressSend, screen, SEATS, sentTo, startBed, typeInto, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
+// These journeys drop the link after nearly every send, so each redial must be the short
+// first wait. The backoff itself is covered in daemon-host.test.ts.
+beforeEach(() => {
+  redialTuning.stableLinkMs = 0;
+});
 afterEach(async () => {
+  redialTuning.stableLinkMs = 30_000;
   await bed.stop();
   vi.useRealTimers();
   delete (window as unknown as { __TAURI__?: object }).__TAURI__;

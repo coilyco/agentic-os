@@ -61,6 +61,8 @@ const UNLOCK_RETRIES = 3;
 // A link must hold this long before the redial waits start over, so one that welcomes
 // and drops again keeps growing them. Each welcome costs accounts an unlock.
 const STABLE_LINK_MS = 30_000;
+/** Tests that drop a link on purpose set stableLinkMs to 0, so each redial is a first. */
+export const redialTuning = { stableLinkMs: STABLE_LINK_MS };
 const SESSION_OVER = "Your sign-in ended. Sign in again to reconnect.";
 const MACHINE_GONE = "This machine is no longer on your account.";
 const MACHINE_OFFLINE = "This machine is offline. It is not connected to the broker.";
@@ -866,7 +868,7 @@ export class DaemonHost implements HostConnection {
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
-    if (this.welcomedAt && Date.now() - this.welcomedAt >= STABLE_LINK_MS) this.attempt = 0;
+    if (this.welcomedAt && Date.now() - this.welcomedAt >= redialTuning.stableLinkMs) this.attempt = 0;
     this.welcomedAt = 0;
     const delay = backoffDelay(this.attempt);
     if (delay === null) {
