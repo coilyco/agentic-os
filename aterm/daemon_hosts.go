@@ -33,6 +33,8 @@ type tailnetPeerNode struct {
 	OS   string
 	// Tags is what the mesh's operator-named trust can match.
 	Tags []string
+	// HostName is the machine's own hostname, which the tailnet name can differ from.
+	HostName string
 }
 
 // hostView is one daemon that answered. It names the host and port rather than
@@ -52,10 +54,11 @@ func parseTailnetPeers(raw []byte) ([]tailnetPeerNode, error) {
 	var status struct {
 		BackendState string `json:"BackendState"`
 		Peer         map[string]struct {
-			DNSName string   `json:"DNSName"`
-			OS      string   `json:"OS"`
-			Online  bool     `json:"Online"`
-			Tags    []string `json:"Tags"`
+			DNSName  string   `json:"DNSName"`
+			HostName string   `json:"HostName"`
+			OS       string   `json:"OS"`
+			Online   bool     `json:"Online"`
+			Tags     []string `json:"Tags"`
 		} `json:"Peer"`
 	}
 	if err := json.Unmarshal(raw, &status); err != nil {
@@ -70,7 +73,7 @@ func parseTailnetPeers(raw []byte) ([]tailnetPeerNode, error) {
 		if !peer.Online || fqdn == "" || !slices.Contains([]string{"macos", "linux"}, strings.ToLower(peer.OS)) {
 			continue
 		}
-		peers = append(peers, tailnetPeerNode{FQDN: fqdn, OS: peer.OS, Tags: peer.Tags})
+		peers = append(peers, tailnetPeerNode{FQDN: fqdn, OS: peer.OS, Tags: peer.Tags, HostName: peer.HostName})
 	}
 	slices.SortFunc(peers, func(a, b tailnetPeerNode) int { return strings.Compare(a.FQDN, b.FQDN) })
 	return peers, nil

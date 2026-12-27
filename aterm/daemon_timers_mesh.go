@@ -51,7 +51,7 @@ func timerKey(origin, id string) string { return origin + ":" + id }
 // cleanReplica is a peer's timer held to what this host would arm itself. Where it runs
 // is the peer's own, so the seat it follows is dropped.
 func cleanReplica(t seatTimer) (seatTimer, bool) {
-	if !strings.HasPrefix(t.ID, timerIDPrefix) || !safeWord(t.ID) || t.Answer != "" || t.Due.IsZero() ||
+	if !strings.HasPrefix(t.ID, timerIDPrefix) || !safeWord(t.ID) || t.internal() || t.Due.IsZero() ||
 		strings.TrimSpace(t.Prompt) == "" || len(t.Prompt) > maxTimerBody || !safeRoleSlug(t.Role) ||
 		(t.Identity != "" && !safeIdentity(t.Identity)) {
 		return seatTimer{}, false

@@ -39,10 +39,11 @@ type fakePages struct {
 	mu     sync.Mutex
 	pages  map[string]map[string]string
 	titles map[string]string
+	pinned map[string]bool
 }
 
 func newFakePages(t *testing.T) *fakePages {
-	p := &fakePages{pages: map[string]map[string]string{}, titles: map[string]string{}}
+	p := &fakePages{pages: map[string]map[string]string{}, titles: map[string]string{}, pinned: map[string]bool{}}
 	p.server = httptest.NewServer(http.HandlerFunc(p.handle))
 	t.Cleanup(p.server.Close)
 	return p
@@ -56,6 +57,15 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	id, _ := strings.CutPrefix(r.URL.Path, "/v1/pages/")
+	if page, ok := strings.CutSuffix(id, "/pin"); ok {
+		if p.pages[page] == nil {
+			http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
+			return
+		}
+		p.pinned[page] = r.Method == http.MethodPut
+		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Pinned: p.pinned[page]})
+		return
+	}
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/pages":
 		var items []pageItem
@@ -326,5 +336,40 @@ func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the coordinator's new page pinged nobody")
+	}
+}
+
+// COI-5881: a seat pins a published page through the daemon, which holds the host token.
+func TestAPinAndUnpinReachThePagesHostAsTheDaemon(t *testing.T) {
+	r, pages := pagesRig(t)
+	s, cwd := r.seat("eng-platform-test")
+	path := filepath.Join(cwd, "p.html")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	published, err := r.call(s, frame{Type: "page_publish", Title: "Keep", Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := published.Page.Page
+	reply, err := r.call(s, frame{Type: "page_pin", PageID: id})
+	if err != nil || reply.Type != "page_pinned" || reply.Page == nil || !reply.Page.Pinned || !pages.pinned[id] {
+		t.Fatalf("pin: %+v %v", reply, err)
+	}
+	if line := pageListLine(*reply.Page); !strings.HasSuffix(line, "  pinned") {
+		t.Fatalf("a pinned page lists as pinned: %q", line)
+	}
+	reply, err = r.call(s, frame{Type: "page_unpin", PageID: id})
+	if err != nil || reply.Page.Pinned || pages.pinned[id] {
+		t.Fatalf("unpin: %+v %v", reply, err)
+	}
+	if line := pageListLine(pageItem{Page: id, Updated: "u", Title: "T", Expires: "e"}); !strings.HasSuffix(line, "  expires=e") {
+		t.Fatalf("an unpinned page lists its expiry: %q", line)
+	}
+	if _, err := r.call(s, frame{Type: "page_pin", PageID: "not-a-page"}); err == nil {
+		t.Fatal("a malformed page id was sent to the host")
+	}
+	if _, err := r.call(s, frame{Type: "page_pin", PageID: "pg_aaaaaaaaaaaaaaaaaaaa"}); err == nil {
+		t.Fatal("pinning a page the host does not hold should fail")
 	}
 }

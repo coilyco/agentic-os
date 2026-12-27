@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -231,6 +232,11 @@ func (b *githubBroker) token(ctx context.Context, spec string, workflows bool) (
 		perms["workflows"] = "write"
 		cacheKey += "+workflows"
 	}
+	return b.mint(ctx, repo, perms, cacheKey)
+}
+
+// mint returns the cached token for cacheKey, or mints one for repo with perms.
+func (b *githubBroker) mint(ctx context.Context, repo string, perms map[string]string, cacheKey string) (string, time.Time, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if hit, ok := b.cache[cacheKey]; ok && b.now().Add(tokenReuse).Before(hit.expires) {
@@ -254,9 +260,9 @@ func (b *githubBroker) token(ctx context.Context, spec string, workflows bool) (
 		Token     string    `json:"token"`
 		ExpiresAt time.Time `json:"expires_at"`
 	}
-	body := map[string]any{"repositories": []string{name}, "permissions": perms}
-	path := fmt.Sprintf("/app/installations/%d/access_tokens", installation.ID)
-	if err := b.call(ctx, http.MethodPost, path, jwt, body, &minted); err != nil {
+	body := map[string]any{"repositories": []string{path.Base(repo)}, "permissions": perms}
+	endpoint := fmt.Sprintf("/app/installations/%d/access_tokens", installation.ID)
+	if err := b.call(ctx, http.MethodPost, endpoint, jwt, body, &minted); err != nil {
 		return "", time.Time{}, fmt.Errorf("mint a token for %s: %w", repo, err)
 	}
 	if minted.Token == "" {
@@ -264,6 +270,20 @@ func (b *githubBroker) token(ctx context.Context, spec string, workflows bool) (
 	}
 	b.cache[cacheKey] = cachedGithubToken{token: minted.Token, expires: minted.ExpiresAt}
 	return minted.Token, minted.ExpiresAt, nil
+}
+
+// readPermissions is what a watch polls with: read on pull requests and runs only.
+var readPermissions = map[string]string{"pull_requests": "read", "actions": "read", "metadata": "read"}
+
+// readToken is a one-repo token that can only read, for the daemon's own polling.
+func (b *githubBroker) readToken(ctx context.Context, spec string) (string, error) {
+	owner, name, err := parseGithubRepo(spec)
+	if err != nil {
+		return "", err
+	}
+	repo := owner + "/" + name
+	token, _, err := b.mint(ctx, repo, readPermissions, repo+"+read")
+	return token, err
 }
 
 func (b *githubBroker) call(ctx context.Context, method, path, bearer string, body, out any) error {

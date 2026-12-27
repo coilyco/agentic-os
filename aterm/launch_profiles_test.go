@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-const profiledRoster = `{"format":"agent-compose.catalog.v1","items":[
-	{"slug":"eng-platform","seats":[{"harness":"claude"},{"harness":"codex","model":"from-the-catalogue"}]},
-	{"slug":"unprofiled","seats":[{"harness":"claude"}]}]}`
+const profiledRoster = `{"format":"aos.roles.v2","roles":[
+	{"slug":"eng-platform","display_name":"P","color":"#000001","identity":{"name":"Pe"},"seats":[{"key":"claude","harness":"claude","name":"Pe"},{"key":"codex","harness":"codex","name":"Pe"}]},
+	{"slug":"unprofiled","display_name":"U","color":"#000002","identity":{"name":"Un"},"seats":[{"key":"claude","harness":"claude","name":"Un"}]}]}`
 
 // seatsOf decodes into maps, because a struct cannot tell "" from a missing key.
 func seatsOf(t *testing.T, listed listedRoster) []map[string]any {
@@ -37,10 +37,7 @@ func seatsOf(t *testing.T, listed listedRoster) []map[string]any {
 
 func profiledListing(t *testing.T, reply string, refusal error) ([]map[string]any, string) {
 	t.Helper()
-	document, err := parseRoster([]byte(profiledRoster))
-	if err != nil {
-		t.Fatal(err)
-	}
+	document := rosterFrom(t, []byte(profiledRoster))
 	var spawns []recordedSpawn
 	deps := stubDeps(t, &spawns, true)
 	deps.output = func(_ context.Context, _ string, args ...string) ([]byte, error) {

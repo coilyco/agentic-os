@@ -38,8 +38,7 @@ Full breakdown: [docs/repo-layout.md](docs/repo-layout.md).
 `agentic_os/` ships `aos-precommit`, released independently as `aos-precommit-v*`
 and consumed by every repo in the fleet through
 [`.pre-commit-config.yaml`](.pre-commit-config.yaml) rather than forked. It
-validates repository layout and documentation shape (`documentation-layout`,
-`catalog-doc-size`), the README, AGENTS, and FEATURES trifecta plus its
+validates repository layout and documentation shape (`documentation-layout`), the README, AGENTS, and FEATURES trifecta plus its
 cross-links (`catalog-trifecta`, `dead-cross-links`, `source-doc-refs`), skill
 and composed-skill conventions (`check-skills`, `check-composed-skills`),
 comment density (`code-comments`), and an offline secret scan.

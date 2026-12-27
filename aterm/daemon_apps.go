@@ -58,6 +58,19 @@ type liveView struct {
 	server  *gatewayServer
 	frame   viewFrame
 	update  *viewUpdate
+	// holder is the session's holder, which keeps the view across a daemon restart.
+	holder *conn
+}
+
+// keep tells the holder what changed, so the next daemon can rebuild the view. A
+// session that ended has no holder left to tell.
+func (v *liveView) keep(message frame) {
+	if v.holder == nil {
+		return
+	}
+	if err := v.holder.write(message); err != nil && message.Type != "view_drop" {
+		v.server.d.logf("view %s/%s: the holder could not keep it, so a daemon restart would drop it: %v", v.session, v.frame.ID, err)
+	}
 }
 
 // appsState is the gateway servers and captured views. One lock covers it and
@@ -124,14 +137,24 @@ func (d *daemon) gatewayServer(session, name string) *gatewayServer {
 func (d *daemon) addView(g *gatewayServer, view viewFrame) *liveView {
 	view.ID = randomID(6)
 	live := &liveView{session: g.session, server: g, frame: view}
+	// Looked up before the apps lock, which the session table never waits on.
+	if s := d.session(g.session); s != nil {
+		live.holder = s.holder
+	}
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
 	d.apps.views = append(d.apps.views, live)
 	d.apps.emit(frame{Type: "view", Session: g.session, View: &live.frame})
-	// A session keeps its newest views.
+	live.keep(frame{Type: "view_set", View: &live.frame})
+	d.trimViewsLocked(g.session)
+	return live
+}
+
+// trimViewsLocked keeps a session's newest views.
+func (d *daemon) trimViewsLocked(session string) {
 	owned := 0
 	for _, v := range d.apps.views {
-		if v.session == g.session {
+		if v.session == session {
 			owned++
 		}
 	}
@@ -139,18 +162,49 @@ func (d *daemon) addView(g *gatewayServer, view viewFrame) *liveView {
 		if owned <= maxViewsPerSession {
 			break
 		}
-		if v.session == g.session {
+		if v.session == session {
 			d.dropViewLocked(v)
 			owned--
 		}
 	}
-	return live
+}
+
+// restoreView rebuilds a held view under its old id. One whose gateway server did
+// not come back is dropped, since a call from it has nowhere to go.
+func (d *daemon) restoreView(s *ptySession, message frame) {
+	if message.View == nil {
+		return
+	}
+	g := d.gatewayServer(s.name, message.View.Server)
+	if g == nil {
+		d.logf("view %s/%s names the gateway server %s, which did not come back, so it is dropped", s.name, message.View.ID, message.View.Server)
+		_ = s.holder.write(frame{Type: "view_drop", ViewID: message.View.ID})
+		return
+	}
+	live := &liveView{session: s.name, server: g, frame: *message.View, holder: s.holder}
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	d.apps.views = append(d.apps.views, live)
+	d.apps.emit(frame{Type: "view", Session: s.name, View: &live.frame})
+	d.trimViewsLocked(s.name)
+}
+
+// restoreViewUpdate gives a restored view the result or cancellation it had.
+func (d *daemon) restoreViewUpdate(s *ptySession, message frame) {
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	for _, v := range d.apps.views {
+		if v.session == s.name && v.frame.ID == message.ViewID {
+			d.storeUpdateLocked(v, viewUpdate{ToolResult: message.ToolResult, Cancelled: message.Cancelled})
+		}
+	}
 }
 
 // dropViewLocked removes a view and tells every watcher.
 func (d *daemon) dropViewLocked(view *liveView) {
 	d.apps.views = slices.DeleteFunc(d.apps.views, func(v *liveView) bool { return v == view })
 	d.apps.emit(frame{Type: "view_closed", Session: view.session, ViewID: view.frame.ID})
+	view.keep(frame{Type: "view_drop", ViewID: view.frame.ID})
 }
 
 func (d *daemon) updateView(view *liveView, result json.RawMessage) {
@@ -171,6 +225,11 @@ func (d *daemon) setUpdate(view *liveView, update viewUpdate) {
 	if !slices.Contains(d.apps.views, view) {
 		return
 	}
+	d.storeUpdateLocked(view, update)
+	view.keep(frame{Type: "view_update_set", ViewID: view.frame.ID, ToolResult: update.ToolResult, Cancelled: update.Cancelled})
+}
+
+func (d *daemon) storeUpdateLocked(view *liveView, update viewUpdate) {
 	view.update = &update
 	d.apps.emit(frame{Type: "view_update", Session: view.session, ViewID: view.frame.ID,
 		ToolResult: update.ToolResult, Cancelled: update.Cancelled})

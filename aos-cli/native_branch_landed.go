@@ -10,7 +10,7 @@ import (
 // a branch pushed, squash-merged, and then pruned upstream. See docs/native-shadow.md.
 func nativeBranchLanded(repository, branch string) bool {
 	// Merging it changes nothing, so main holds every line and a reap loses
-	// nothing, pushed or not. A squash never pushed stayed held forever. #8277
+	// nothing, pushed or not. A squash never pushed stayed held forever.
 	if nativeMergeLeavesBase(repository, branch, false) {
 		return true
 	}

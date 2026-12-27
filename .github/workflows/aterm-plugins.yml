@@ -1,0 +1,31 @@
+# Every Tauri plugin crate's tests. Steps: scripts/ci/aterm-plugin-tests.sh.
+name: aterm-plugins
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aterm-android/plugins/**"
+      - "scripts/ci/aterm-plugin-tests.sh"
+      - ".github/workflows/aterm-plugins.yml"
+  pull_request:
+    paths:
+      - "aterm-android/plugins/**"
+      - "scripts/ci/aterm-plugin-tests.sh"
+      - ".github/workflows/aterm-plugins.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: aterm-plugins-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash "$GITHUB_WORKSPACE/scripts/ci/aterm-plugin-tests.sh"

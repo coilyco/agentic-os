@@ -1,0 +1,37 @@
+# Reports the repos the hook suite has not reached, read from the registry
+# rather than any checkout. See docs/pre-commit-hygiene.md.
+name: hook-coverage
+
+on:
+  schedule:
+    - cron: "41 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hook-coverage
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./actions/setup-ci
+        with:
+          tools: just uv
+      - id: app
+        uses: ./actions/app-token
+        with:
+          app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+          repositories: ""
+          contents: read
+      - name: Audit every registry repo
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: bash scripts/ci/hook-coverage.sh

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import sys
 
-from agentic_os.config import has_hook_config, is_enabled, is_excluded, load_excludes, load_str_list
+from agentic_os.config import has_hook_config, is_enabled, is_excluded, load_excludes, load_str_list, skip_notice
 from agentic_os.pre_commit.text_scan import read_text, scan_text, target_files
 
 HOOK_ID = "unresolved-placeholder-guard"
@@ -53,11 +53,9 @@ RULES = [
 
 def main(argv: list[str] | None = None) -> int:
     if not has_hook_config(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID, "not configured for this repo")
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
 
     args = list(sys.argv[1:] if argv is None else argv)
     excludes = load_excludes(HOOK_ID)

@@ -17,9 +17,11 @@ import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
 import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
+import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
+import type { SeatHints } from "./slash";
 
 const DIM = "\x1b[2m";
 const RESET = "\x1b[0m";
@@ -101,7 +103,9 @@ function mockTranscriptOn(): boolean {
 const STARTED_BY_PEER = "eng-platform-beetle-ox-gd85";
 const PEER_TURN: TranscriptItem[] = [
   { id: "p1", kind: "peer", text: "[from frontend-eng Imp-Dragonfly] Can you rebuild the dev-base image?", from: { role: "frontend-eng", identity: "Imp-Dragonfly" } },
-  { id: "p2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", ok: true }, for: "p1" },
+  { id: "p2", kind: "tool", tool: { name: "Skill", class: "other", summary: "Skill", ok: true }, for: "p1" },
+  { id: "p4", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran grep -rnE 'dev-base|ARG BASE' docker/ .github/workflows/ --include=*.yml", ok: true }, for: "p1" },
+  { id: "p5", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just dev-base-build", fullSummary: "Ran cd /tmp/aterm-mock/agentic-os && just dev-base-build", ok: true }, for: "p1" },
   { id: "p3", kind: "reply", text: "Rebuilt and pushed. The new tag is on the registry.", complete: true, for: "p1" },
   // An address you sent, which gets a preview card (COI-4809).
   { id: "u1", kind: "prompt", text: "Match the vines in https://example.com/vines" },
@@ -376,12 +380,26 @@ export class MockHost implements HostConnection {
     this.drafts.see(draftId);
   }
 
+  private readonly noteBook = mockNotes(typeof location === "undefined" ? "" : location.search);
+
+  dismissNote(noteId: string): void {
+    this.emit({ type: "notes", notes: this.noteBook.dismiss(noteId) });
+  }
+
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
 
   /** One page with a picture, so a card has something to draw. */
   readonly previews: PreviewChannel = {
     read: async (url) => ({ url, state: "ok", site: "Demo Pages", title: "How a pothos climbs, and why it keeps going", description: "Aerial roots find the wall first. The leaves follow, larger each time they hold on.", image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAbUlEQVR42u3XMQ0AIAxFQRxhBA9IQhJ6cIGBMnWBcAljB256+WWuHr46Wvhuuy8AAAAAACnAKx893QMAAAAA5ABKDAAAAGAPKDEAAACAPaDEAAAAAPaAEgMAAADYA0oMAAAAYA8oMQAAAMA3gA33m4lphuJSYQAAAABJRU5ErkJggg==" }),
   };
+
+  /** A Claude seat's commands and servers, so `/` has something to list. */
+  seatHints(): Promise<SeatHints> {
+    return Promise.resolve({
+      commands: [{ name: "clear" }, { name: "mcp", arg: "mcp-server", summary: "Manage MCP servers" }, { name: "model" }],
+      servers: ["tailnet_coilyco_jev", "tailnet_coilyco_jev_chat", "linear"],
+    });
+  }
 
   /** Channels, so `#` has something to list. */
   discordChannels(): Promise<DiscordChannel[]> {
@@ -405,7 +423,8 @@ export class MockHost implements HostConnection {
     for (const message of this.messages) listener({ type: "message", message });
     for (const ask of this.asks) listener({ type: "ask", ask });
     if (this.terminalMode === "locked") listener({ type: "typing", typing: { allowed: false, reason: "peer_unread" } });
-    listener({ type: "features", terminals: this.terminals !== undefined, feedback: true });
+    listener({ type: "features", terminals: this.terminals !== undefined, feedback: true, ...(this.noteBook.on ? { notes: true as const } : {}) });
+    if (this.noteBook.on) listener({ type: "notes", notes: this.noteBook.list() });
     listener({ type: "machine_kind", kind: this.kind });
     const stash = this.drafts.current();
     if (stash) listener(stash);

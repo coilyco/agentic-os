@@ -99,7 +99,13 @@ describe("the touch targets", () => {
 });
 
 describe("one version of each control (COI-5418)", () => {
-  const rule = (selector: string) => rules.find((each) => each.selector === selector)!.body;
+  // A kit token reads as the px its :root declares.
+  const kit = Object.fromEntries([...controls.matchAll(/(--k-[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name!, value!.trim()]));
+  const inPx = (body: string) =>
+    body
+      .replace(/var\((--k-[\w-]+)\)/g, (_, name: string) => kit[name] ?? "")
+      .replace(/(\d+(?:\.\d+)?)rem/g, (_, rem: string) => `${Number(rem) * 16}px`);
+  const rule = (selector: string) => inPx(rules.find((each) => each.selector === selector)!.body);
   const radius = (selector: string) => /border-radius:\s*(\d+)px/.exec(rule(selector))?.[1];
   it("has no second button size", () => {
     expect(controls).not.toMatch(/th-button--(sm|lg)/);

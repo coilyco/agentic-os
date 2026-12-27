@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
 """Roll out the agentic-os pre-commit hook suite to every catalog repo.
 
-Inserts or refreshes one managed block in each consumer's
-`.pre-commit-config.yaml`, delimited by marker comments so re-runs are
-idempotent, plus the managed `.gitattributes` block pinning the tree to LF. It
-writes only into checkouts whose origin an estate owner holds; override the root
-with $PROJECTS_ROOT. A repo carrying `.agentic-os-ignore` is skipped fail-closed.
+Inserts or refreshes one managed block in each consumer's `.pre-commit-config.yaml`
+between marker comments, plus the managed `.gitattributes` block pinning LF. It
+writes only into checkouts an estate owner holds ($PROJECTS_ROOT sets the root).
+Targets come from the GitHub registry, and `--clone-missing` opens a pull request
+in a repo with no checkout. `.agentic-os-ignore` opts a repo out.
 See docs/pre-commit-hygiene.md.
 """
 from __future__ import annotations
 
 import argparse
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from agentic_os import config as cfg  # noqa: E402
 from agentic_os import hook_catalog  # noqa: E402
+from agentic_os import hook_registry  # noqa: E402
 
 # Consumer pin is tag-derived at read time (see default_rev), not committed.
 # FALLBACK_REV is the floor for tag-less checkouts. See docs/release.md.
@@ -499,7 +502,9 @@ def install_pre_commit_hooks(repo_dir: Path) -> str:
     return "installed"
 
 
-def apply_to_repo(repo_dir: Path, rev: str, dry_run: bool) -> tuple[str, str]:
+def apply_to_repo(
+    repo_dir: Path, rev: str, dry_run: bool, install_hooks: bool = True
+) -> tuple[str, str]:
     repo = repo_dir.name
     out, why = hook_catalog.opted_out(repo_dir)
     if out:
@@ -509,7 +514,7 @@ def apply_to_repo(repo_dir: Path, rev: str, dry_run: bool) -> tuple[str, str]:
     if not (repo_dir / ".git").exists():
         return ("skipped", "not a git working tree")
     # The source repo dogfoods through `repo: local`, so writing the managed
-    # block would duplicate every hook id. Its git hooks still install (#1192).
+    # block would duplicate every hook id. Its git hooks still install.
     if repo == hook_catalog.SOURCE_REPO:
         if dry_run:
             return ("dryrun", "install hooks only, config is hand-maintained")
@@ -550,7 +555,9 @@ def apply_to_repo(repo_dir: Path, rev: str, dry_run: bool) -> tuple[str, str]:
     dropped = drop_legacy_stamped_scripts(repo_dir)
     excluded = ensure_code_comments_exclude(repo_dir)
     attributes = ensure_gitattributes(repo_dir)
-    install_status = install_pre_commit_hooks(repo_dir)
+    install_status = (
+        install_pre_commit_hooks(repo_dir) if install_hooks else "hooks not installed"
+    )
     parts = [yaml_status]
     if legacy_removed:
         parts.append(f"legacy-blocks={legacy_removed}")
@@ -564,6 +571,69 @@ def apply_to_repo(repo_dir: Path, rev: str, dry_run: bool) -> tuple[str, str]:
     return ("applied", ", ".join(parts))
 
 
+ROLLOUT_BRANCH_PREFIX = "aos/hook-rollout-"
+
+
+def _git(repo_dir: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(repo_dir), *args],
+        capture_output=True, text=True, check=False,
+    )
+
+
+def apply_via_pull_request(
+    repo: hook_registry.RegistryRepo, rev: str, dry_run: bool
+) -> tuple[str, str]:
+    """Land the suite in a repo with no checkout here, through a pull request.
+
+    The clone is temporary and removed on every path. The commit runs whatever
+    hooks the clone inherits, with no bypass, so a failing hook is reported as
+    a failure. The pull request is left open for the consumer's own lane.
+    """
+    branch = f"{ROLLOUT_BRANCH_PREFIX}{rev}"
+    if dry_run:
+        return ("dryrun", f"would clone {repo.key} and open a pull request ({branch})")
+    work = Path(tempfile.mkdtemp(prefix=f"aos-hooks-{repo.name}-"))
+    try:
+        clone = subprocess.run(
+            ["gh", "repo", "clone", repo.key, str(work / repo.name), "--",
+             "--depth", "1"],
+            capture_output=True, text=True, check=False,
+        )
+        if clone.returncode != 0:
+            return ("failed", f"clone failed: {clone.stderr.strip()}")
+        checkout = work / repo.name
+        action, detail = apply_to_repo(checkout, rev, False, install_hooks=False)
+        if action == "skipped":
+            return (action, detail)
+        if not _git(checkout, "status", "--porcelain").stdout.strip():
+            return ("current", "suite already matches")
+        if _git(checkout, "ls-remote", "--exit-code", "--heads", "origin", branch).returncode == 0:
+            return ("skipped", f"{branch} already pushed, merge or close it first")
+        steps = [
+            ("checkout", ["checkout", "-b", branch]),
+            ("add", ["add", "-A"]),
+            ("commit", ["commit", "-q", "-m",
+                        f"chore: roll out the agentic-os hook suite {rev} (COI-114)"]),
+            ("push", ["push", "-q", "origin", branch]),
+        ]
+        for label, args in steps:
+            done = _git(checkout, *args)
+            if done.returncode != 0:
+                return ("failed", f"{label} failed: {done.stderr.strip()}")
+        pr = subprocess.run(
+            ["gh", "pr", "create", "--repo", repo.key, "--head", branch,
+             "--title", f"Roll out the agentic-os hook suite {rev}",
+             "--body", f"COI-114. Applies the managed hook block from {rev}."],
+            capture_output=True, text=True, check=False,
+        )
+        if pr.returncode != 0:
+            return ("failed", f"branch {branch} pushed, pull request failed: {pr.stderr.strip()}")
+        return ("pull-request", pr.stdout.strip())
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--dry-run", action="store_true")
@@ -575,40 +645,83 @@ def main(argv=None) -> int:
         help="aos-precommit release tag to pin (default: latest package tag, "
         f"else {FALLBACK_REV})",
     )
+    ap.add_argument(
+        "--clone-missing",
+        action="store_true",
+        help="open a pull request in each registry repo with no checkout here",
+    )
+    ap.add_argument(
+        "--no-registry",
+        action="store_true",
+        help="walk only the checkouts on disk, skipping the GitHub registry",
+    )
     args = ap.parse_args(argv)
     if args.rev is None:
         args.rev = default_rev()
 
     all_dirs = list_local_repo_dirs()
+    skip = set(args.skip)
     if args.repo:
         repos = [d for d in all_dirs if d.name == args.repo]
-        if not repos:
-            print(
-                f"No checked-out repo named {args.repo!r} under "
-                f"{cfg.projects_root()}"
-            )
-            return 1
     else:
-        skip = set(args.skip)
         repos = [d for d in all_dirs if d.name not in skip]
+
+    missing: list[hook_registry.RegistryRepo] = []
+    registry_error = ""
+    if not args.no_registry:
+        try:
+            registry = hook_registry.registry_repos()
+        except hook_registry.RegistryError as exc:
+            registry, registry_error = [], str(exc)
+        missing = hook_registry.missing_checkouts(
+            registry, {hook_catalog.repo_key(d) for d in all_dirs}
+        )
+        missing = [
+            r for r in missing
+            if r.name not in skip and (not args.repo or r.name == args.repo)
+        ]
+
+    if args.repo and not repos and not missing:
+        print(
+            f"No repo named {args.repo!r} checked out under "
+            f"{cfg.projects_root()} or listed in the registry"
+        )
+        return 1
 
     print(
         f"Rolling out aos-precommit suite "
-        f"(rev={args.rev}) to {len(repos)} repo(s)"
+        f"(rev={args.rev}) to {len(repos)} checkout(s) and "
+        f"{len(missing)} non-resident repo(s)"
     )
     if args.dry_run:
         print("(dry run)")
     print()
 
     counts: dict[str, int] = {}
+    failed = False
     for repo_dir in repos:
         action, detail = apply_to_repo(repo_dir, args.rev, args.dry_run)
         counts[action] = counts.get(action, 0) + 1
         print(f"  {repo_dir.name:24} {action:8} {detail}")
 
+    for repo in missing:
+        if args.clone_missing:
+            action, detail = apply_via_pull_request(repo, args.rev, args.dry_run)
+        else:
+            action, detail = (
+                "missing", "no checkout here, rerun with --clone-missing for a pull request"
+            )
+        failed = failed or action in ("failed", "missing")
+        counts[action] = counts.get(action, 0) + 1
+        print(f"  {repo.key:24} {action:8} {detail}")
+
+    if registry_error:
+        failed = True
+        print(f"  registry unavailable, non-resident repos unchecked: {registry_error}")
+
     print()
     print("Summary:", ", ".join(f"{k}={v}" for k, v in counts.items()))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

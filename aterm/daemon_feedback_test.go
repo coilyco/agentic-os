@@ -39,9 +39,7 @@ func newFeedbackRig(t *testing.T) *feedbackRig {
 		defer mu.Unlock()
 		fmt.Fprintf(logged, format+"\n", args...)
 	}
-	grace := boxGrace
-	t.Cleanup(func() { boxGrace = grace })
-	boxGrace = 300 * time.Millisecond
+	fastBoxGrace(t)
 	c := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
 	nextFrame(t, c, "welcome")
 	return &feedbackRig{d: d, c: c, root: d.feedbackDir, launches: launches, log: func() string {

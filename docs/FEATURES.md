@@ -5,7 +5,7 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). [Host daemons](aterm-daemon.md) outlive restarts, [hold timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md), [take](../.agents/skills/tooling-aterm-client/references/file-upload.md) and [show files](../.agents/skills/tooling-aterm-client/references/seat-files.md), [preview links](../.agents/skills/tooling-aterm-client/references/link-preview.md), [flag stuck mail](../.agents/skills/tooling-aterm-client/references/seat-state.md#mail-queued-behind-a-card-coi-4917) and [send/read/close across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). It [keeps chosen roles up](../.agents/skills/tooling-aterm-client/references/seat-limit.md#kept-seats). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md), a [creature](aterm-creature.md). [Host daemons](aterm-daemon.md) outlive restarts and [hold timers and watches](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md), [take](../.agents/skills/tooling-aterm-client/references/file-upload.md) and [show files](../.agents/skills/tooling-aterm-client/references/seat-files.md), [preview links](../.agents/skills/tooling-aterm-client/references/link-preview.md), [flag stuck mail](../.agents/skills/tooling-aterm-client/references/seat-state.md#mail-queued-behind-a-card-coi-4917) and [send/read/close across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). It [keeps roles up](../.agents/skills/tooling-aterm-client/references/seat-limit.md#kept-seats). The [web and Android client](../aterm-android/README.md) starts seats on [any host](../.agents/skills/tooling-aterm-client/references/placement.md), attaching with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - read a reply aloud, on Android.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md).
@@ -31,10 +31,10 @@ Major shipped capabilities, not files.
 - Role-composed skills - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
-  kubeconfig](aos-connectivity.md), and check-ins.
-- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its resident repository,
-  reports how far that checkout trails upstream, and `--handoff` prints the
-  line to run outside a session shadow.
+  kubeconfig](aos-connectivity.md), check-ins, [MCP bridge](mcp-bridge.md).
+- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its repository,
+  reports how far it trails upstream, and `--handoff` prints the line to
+  run outside a shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
   `git`, filesystem, secret, SSM delete and role-gated `ssh`/`kubectl` guards on seats.
   Each refusal is a [Honeycomb span](../.agents/skills/tooling-aosguard/references/refusal-telemetry.md).

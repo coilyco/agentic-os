@@ -125,7 +125,7 @@ func rootFlagTakesValue(name string) bool {
 
 func isRootSubcommand(value string) bool {
 	switch value {
-	case "repositories", "version", "converge", "models", "claude-ui", "acompose", "acompose-checkin",
+	case "repositories", "version", "converge", "models", "claude-ui", "mcp-bridge", "acompose", "acompose-checkin",
 		"_native-shadow", "_session-id", "_launch-agent", "_launch-profiles",
 		"_container-acompose",
 		"_container-socks-forward":
@@ -260,6 +260,16 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 				Action: runClaudeUI,
 			},
 			{
+				Name:        "mcp-bridge",
+				Usage:       "serve one inventory MCP server over stdio, sending its headers (a goose launch runs this)",
+				Description: "Goose's URL flag carries no header, so a server that needs one mounts through this. Header variables expand here, in memory.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "server", Required: true, Usage: "inventory server name"},
+					&cli.StringFlag{Name: "inventory", Usage: "mcporter inventory (defaults to ~/.mcporter/mcporter.json)"},
+				},
+				Action: runMCPBridge,
+			},
+			{
 				Name:  "version",
 				Usage: "print the build version",
 				Action: func(_ context.Context, _ *cli.Command) error {
@@ -337,6 +347,7 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					&cli.StringFlag{Name: "trust-paths"},
 					&cli.BoolFlag{Name: "trust-external"},
 					&cli.StringFlag{Name: "build-guard"},
+					&cli.BoolFlag{Name: "fleet-pass"},
 				},
 				Action: runNativeShadow,
 			},
@@ -572,6 +583,7 @@ func runContainerAcompose(ctx context.Context, cmd *cli.Command) error {
 		NoSubstrate:     cmd.Bool("no-substrate"),
 		MCPInventory:    cmd.String("mcp-inventory"),
 		TailnetForwards: forwards,
+		NoPushAuth:      os.Getenv(noPushAuthEnv) == "1",
 	}, osCommandRunner{})
 	if err != nil {
 		return err

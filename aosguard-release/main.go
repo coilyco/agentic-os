@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"aosguard-release/kubectlread"
+	"github.com/coilyco/agentic-os/aosguard-release/kubectlread"
 )
 
 //go:embed payload/aosguard payload/agentic_os/*

@@ -10,8 +10,8 @@ FROM ${LANG_DOTNET_IMAGE} AS dev-base-lang-dotnet-graft
 FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 
 FROM ubuntu:24.04 AS dev-base-tool-builder
-ARG UMBRA_VERSION=0.309.0
-ARG AOS_VERSION=0.491.0
+ARG UMBRA_VERSION=0.324.0
+ARG AOS_VERSION=0.1103.0
 # A release carries a guard tarball only when its inputs changed, so each arch has its own pin.
 ARG SEAT_GUARDS_RELEASE_AMD64=aos-v0.1011.0
 ARG SEAT_GUARDS_RELEASE_ARM64=aos-v0.1055.0
@@ -50,7 +50,7 @@ COPY --from=aosguard-spec . /tmp/aosguard-spec
 COPY --from=aosguard-python . /tmp/aosguard-python/agentic_os
 COPY --from=fs-shims . /tmp/fs-shims
 # The git/rm/find/mv script guards and the released Go kube and ssh guard, into one dir
-# the final stage puts first on PATH. There is no gh guard: seats run the real gh (COI-3072).
+# a seat leads its PATH with. There is no gh guard: seats run the real gh (COI-3072).
 RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
@@ -159,7 +159,6 @@ RUN --mount=type=bind,source=fleet-precommit-hooks.yaml,target=/tmp/fleet-precom
     test -d "${PRE_COMMIT_HOME}"
 
 ARG GOLANGCI_LINT_VERSION=2.12.2
-ARG TRUFFLEHOG_VERSION=3.96.0
 ARG KDLFMT_VERSION=0.1.7
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
@@ -169,13 +168,6 @@ RUN set -eux; . /opt/agentic-os/arch.env; \
       "golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${GOLANGCI_ARCH}/golangci-lint"; \
     chmod 0755 /usr/local/bin/golangci-lint; \
     rm /tmp/golangci-lint.tar.gz; golangci-lint --version
-RUN set -eux; . /opt/agentic-os/arch.env; \
-    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
-      "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_${TRUFFLEHOG_ARCH}.tar.gz" \
-      -o /tmp/trufflehog.tar.gz; \
-    tar -xzf /tmp/trufflehog.tar.gz -C /usr/local/bin trufflehog; \
-    chmod 0755 /usr/local/bin/trufflehog; \
-    rm /tmp/trufflehog.tar.gz; trufflehog --version
 RUN set -eux; . /opt/agentic-os/arch.env; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "https://github.com/hougesen/kdlfmt/releases/download/v${KDLFMT_VERSION}/kdlfmt-${KDL_ARCH}-unknown-linux-gnu.tar.xz" \
@@ -200,12 +192,13 @@ RUN node --version && go version && dotnet --list-sdks && cargo --version && \
       cargo "+${pin}" fmt --version && \
       rustup target list --installed --toolchain "${pin}" | grep -qx wasm32-unknown-unknown; \
     done
-# Last on purpose: every RUN above needs the real git, rm and mv. ENV reaches
-# every process started from the image, not only interactive shells.
-ENV PATH=/opt/agentic-os/shims:${PATH}
-ENV CLAUDE_ENV_FILE=/opt/agentic-os/shims/claude-env.sh
+# The image PATH stays plain, so a docker run and a CI job get the real git, rm, find,
+# mv and aws. A seat leads its PATH with the shim directory (COI-5450).
 RUN set -eux; \
-    for t in git rm find mv kubectl helm ssh scp sftp; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
+    for t in git rm find mv aws; do case "$(command -v "$t")" in /opt/agentic-os/shims/*) exit 1;; esac; done; \
+    test -z "${CLAUDE_ENV_FILE:-}"; \
+    export PATH="/opt/agentic-os/shims:${PATH}"; \
+    for t in git rm find mv aws kubectl helm ssh scp sftp; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
     scratch="$(mktemp -d)"; cd "${scratch}"; \
     git init -q .; git config user.email a@b.invalid; git config user.name t; \
     echo x > f; git add f; \

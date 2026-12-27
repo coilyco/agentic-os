@@ -46,9 +46,6 @@ type environmentConvergeOptions struct {
 	Now        func() time.Time
 	// Environment judges the ${VAR} headers of the Claude registry, nil keeps them all.
 	Environment environmentLookup
-	// ExportCredentials fills Environment before an apply. Check never calls it,
-	// since check makes no network access.
-	ExportCredentials func(context.Context)
 }
 
 type environmentConvergeResult struct {
@@ -76,9 +73,6 @@ func runEnvironmentConverge(ctx context.Context, cmd *cli.Command) error {
 		Home:        cmd.String("home"),
 		Check:       cmd.Bool("check"),
 		Environment: os.LookupEnv,
-		ExportCredentials: func(ctx context.Context) {
-			applyNativeLaunchCredentials(ctx, os.Stderr, "")
-		},
 	})
 	if err != nil {
 		return err
@@ -173,10 +167,6 @@ func convergeEnvironment(
 		projectNative := true
 		if config.MCP.ProjectNative != nil {
 			projectNative = *config.MCP.ProjectNative
-		}
-		if projectNative && !opts.Check && opts.ExportCredentials != nil {
-			// Before the projection, which leaves off a header whose variable is unset.
-			opts.ExportCredentials(ctx)
 		}
 		mcpResult, err := projectNativeMCP(nativeMCPOptions{
 			Inventory:     inventory,

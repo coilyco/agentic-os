@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -201,6 +203,13 @@ func writeAndCommit(t *testing.T, dir, name, body string) {
 func squashedThenMoved(t *testing.T, later ...string) string {
 	t.Helper()
 	root := t.TempDir()
+	squashedAt(t, root, later...)
+	return root
+}
+
+// squashedAt is squashedThenMoved in the checkout root, which it creates.
+func squashedAt(t *testing.T, root string, later ...string) {
+	t.Helper()
 	pushedRepo(t, root)
 	writeAndCommit(t, root, "one", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")
 	runGit(t, root, "push", "-q", "origin", "main")
@@ -215,7 +224,6 @@ func squashedThenMoved(t *testing.T, later ...string) string {
 	}
 	runGit(t, root, "push", "-q", "origin", "main")
 	runGit(t, root, "switch", "-q", "task")
-	return root
 }
 
 // COI-4824: main moving on after a squash merge does not make the branch unpushed.
@@ -249,5 +257,171 @@ func TestUnpushedWorkRefusesNothingFromARootOrAnEmptyDirectory(t *testing.T) {
 	}
 	if work := unpushedWork(t.TempDir()); work != "" {
 		t.Fatalf("a directory with no checkout read as holding %q", work)
+	}
+}
+
+// customShadow is a session shadow whose root has no aos/native marker in its path, as on
+// a host that sets its own sessions root (COI-5904).
+func customShadow(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "cache", "aos-native", "ab12", "projects")
+}
+
+// seatProcess is a process standing in for the seat's launcher: it works in cwd and was
+// launched into the shadow projects names, with nothing of a seat running.
+func seatProcess(t *testing.T, cwd, projects string) *ptySession {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("the launcher's variable is read from /proc")
+	}
+	child := exec.Command("sleep", "60")
+	child.Dir = cwd
+	child.Env = append(os.Environ(), nativeSessionProjectsEnv+"="+projects)
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = child.Process.Kill(); _ = child.Wait() })
+	return &ptySession{name: "seat", pid: child.Process.Pid}
+}
+
+// COI-5904: the launcher works in the home directory, and a shadow root of its own has no
+// marker, so neither the cwd nor the path named the seat's clones.
+func TestCloseRefusesASeatWhoseShadowHoldsAnUnpushedCommit(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	pushedRepo(t, repo)
+	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
+	for name, cwd := range map[string]string{"outside the shadow": t.TempDir(), "in the shadow": projects} {
+		err := closeUnpushed(seatProcess(t, cwd, projects), false)
+		if err == nil || !strings.Contains(err.Error(), repo) || !strings.Contains(err.Error(), "1 commit(s) on no remote") {
+			t.Errorf("launcher %s: close = %v, want a refusal naming %s", name, err, repo)
+		}
+	}
+}
+
+// COI-3639: a seat whose only branches were squash-merged closes without --force, even
+// with another seat's local-only branch in the same repository.
+func TestCloseLetsASeatGoWhoseOnlyBranchesWereSquashMerged(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	squashedAt(t, repo, "main\n2\n3\n4\n5\n6\n7\n8\n9\n")
+	runGit(t, repo, "switch", "-q", "-c", "stray", "main")
+	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "another seat's local work")
+	runGit(t, repo, "switch", "-q", "task")
+	if err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false); err != nil {
+		t.Fatalf("a shadow of squash-merged branches refused the close: %v", err)
+	}
+}
+
+// COI-3639: the refusal for real local-only work says which branch holds it.
+func TestCloseRefusalNamesTheBranchHoldingTheWork(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	pushedRepo(t, repo)
+	runGit(t, repo, "switch", "-q", "-c", "eng-platform/real-work")
+	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "branch eng-platform/real-work") {
+		t.Fatalf("close = %v, want a refusal naming branch eng-platform/real-work", err)
+	}
+	runGit(t, repo, "switch", "-q", "--detach", "HEAD")
+	err = closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "a detached HEAD") {
+		t.Fatalf("close = %v, want a refusal naming a detached HEAD", err)
+	}
+}
+
+func TestCloseRefusesASeatWhoseShadowHasADirtyTree(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	pushedRepo(t, repo)
+	if err := os.WriteFile(filepath.Join(repo, "b"), []byte("b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "1 changed file(s)") {
+		t.Fatalf("close = %v, want a refusal for the dirty tree", err)
+	}
+}
+
+func TestCloseLetsASeatGoWhoseShadowIsPushedAndCleanOrWhenForced(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	pushedRepo(t, repo)
+	seat := seatProcess(t, t.TempDir(), projects)
+	if err := closeUnpushed(seat, false); err != nil {
+		t.Fatalf("a clean, pushed shadow refused the close: %v", err)
+	}
+	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
+	if err := closeUnpushed(seat, true); err != nil {
+		t.Fatalf("force still refused: %v", err)
+	}
+}
+
+// A variable naming a shadow that is gone, or a directory that is no projects root,
+// names no clone of the seat's.
+func TestCloseIgnoresALauncherVariableThatNamesNoShadow(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "ab12", "projects")
+	if err := closeUnpushed(seatProcess(t, t.TempDir(), gone), false); err != nil {
+		t.Fatalf("a shadow that is gone refused: %v", err)
+	}
+	elsewhere := t.TempDir()
+	pushedRepo(t, filepath.Join(elsewhere, "coilyco", "x"))
+	runGit(t, filepath.Join(elsewhere, "coilyco", "x"), "commit", "-q", "--allow-empty", "-m", "local only")
+	if err := closeUnpushed(seatProcess(t, t.TempDir(), elsewhere), false); err != nil {
+		t.Fatalf("a directory that is not a projects root refused: %v", err)
+	}
+}
+
+// COI-5904: git failing, or the budget running out, once read as "no work" and let a
+// close through. Neither may.
+func TestACheckThatCannotReadACheckoutRefusesTheClose(t *testing.T) {
+	projects := customShadow(t)
+	if err := os.MkdirAll(filepath.Join(projects, "coilyco", "broken", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "not verified") {
+		t.Fatalf("close = %v, want a refusal because the checkout could not be read", err)
+	}
+}
+
+func TestACheckThatRunsOutOfTimeRefusesTheClose(t *testing.T) {
+	repo := t.TempDir()
+	pushedRepo(t, repo)
+	expired, cancel := context.WithCancel(context.Background())
+	cancel()
+	if work := firstWork(expired, []string{repo}, 0); !strings.Contains(work, "not verified") {
+		t.Fatalf("a checkout checked after the budget read as %q, want it not verified", work)
+	}
+	if work := firstWork(expired, nil, 0); !strings.Contains(work, "not verified") {
+		t.Fatalf("no checkouts found after the budget read as %q, want it not verified", work)
+	}
+}
+
+func TestACheckoutWithNoCommitYetHoldsOnlyItsChangedFiles(t *testing.T) {
+	root := t.TempDir()
+	runGit(t, root, "init", "-q", "-b", "main")
+	if work := unpushedWork(root); work != "" {
+		t.Fatalf("an empty new checkout read as %q", work)
+	}
+	if err := os.WriteFile(filepath.Join(root, "a"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if work := unpushedWork(root); !strings.Contains(work, "1 changed file(s)") {
+		t.Fatalf("a new checkout with a file read as %q", work)
+	}
+}
+
+// A shadow with more checkouts than the cap cannot be read whole, so the close refuses
+// rather than pass the ones past it (COI-5904).
+func TestAShadowBeyondTheCheckoutCapRefusesTheClose(t *testing.T) {
+	projects := customShadow(t)
+	for index := 0; index < unpushedRepos+3; index++ {
+		pushedRepo(t, filepath.Join(projects, "coilyco", "repo"+strings.Repeat("x", index)))
+	}
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "3 checkouts beyond the cap") {
+		t.Fatalf("close = %v, want a refusal naming the 3 checkouts past the cap", err)
 	}
 }

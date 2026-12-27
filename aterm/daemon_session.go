@@ -75,6 +75,9 @@ type ptySession struct {
 	origin  string
 	pid     int
 	started time.Time
+	// launcher names the seat whose new-instance send opened this one, and is empty for
+	// a seat a person opened. Guarded by mu.
+	launcher string
 	// mcpApps is whether the launch opted in to the MCP Apps gateway.
 	mcpApps bool
 	// heldGateways are the servers the holder kept from the daemon before this
@@ -217,6 +220,15 @@ type ptySession struct {
 	// See harness_state.go.
 	notices  noticeState
 	settings settingsState
+	// reading and observed keep the regex work on the screen text while it holds still.
+	reading  screenReading
+	observed observedMemo
+	// menuNow is the select menu the screen shows, menuID its id for this seat, and
+	// menuTyping an answer's keys still going out. See daemon_menu.go.
+	menuNow    *menu
+	menuID     string
+	menuSeq    int
+	menuTyping bool
 	// activity is the line a seat set with `treehouse activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
@@ -281,11 +293,16 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token))), token[:6]
 	}
 	env = withSessionOrigin(env, message.Origin)
+	var asSeat string
+	if d.seatUser != nil && message.Kind != kindTerminal {
+		asSeat = d.seatUser.String()
+	}
 	spec := frame{
 		Type: "spawn", Session: name, Role: message.Role, Identity: message.Identity, Seat: message.Seat,
 		Kind: message.Kind, Argv: message.Argv, Env: env, Cwd: message.Cwd,
 		Rows: message.Rows, Cols: message.Cols, Token: token, Label: message.Label, Origin: knownOrigin(message.Origin),
-		MCPApps: token != "" && slices.Contains(message.Env, mcpAppsEnv+"=1"),
+		MCPApps:  token != "" && slices.Contains(message.Env, mcpAppsEnv+"=1"),
+		SeatUser: asSeat,
 	}
 	// A pool name recurs, and a lingering holder removes its socket as it goes.
 	socket := holdSocketPath(d.holdDir, name+"~"+suffix)
@@ -323,7 +340,7 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 	if welcome.Type != "welcome" || welcome.Format != holdFormat {
 		return fail(fmt.Errorf("holder speaks %q, this daemon speaks %s: %s", welcome.Format, holdFormat, welcome.Error))
 	}
-	if err := c.write(frame{Type: "attach", Replay: true}); err != nil {
+	if err := c.write(frame{Type: "attach", Replay: true, HeldViews: adopted}); err != nil {
 		return fail(err)
 	}
 	attached, err := c.read()
@@ -419,6 +436,10 @@ func (s *ptySession) readHold() {
 		switch message.Type {
 		case "output":
 			s.output(message.Data)
+		case "view_set":
+			s.d.restoreView(s, message)
+		case "view_update_set":
+			s.d.restoreViewUpdate(s, message)
 		case "exit":
 			s.finish(message.Code)
 			return
@@ -621,8 +642,12 @@ func (s *ptySession) finish(code int) {
 		}
 		s.activity, s.activityAt = "", time.Time{}
 		words := s.lastWords()
+		gone := s.dropMenuLocked()
 		s.mu.Unlock()
 		close(s.done)
+		if s.d != nil {
+			s.d.pushMenus(gone)
+		}
 		s.dropMail()
 		_ = s.holder.write(frame{Type: "release"})
 		_ = s.holder.Close()
@@ -1199,7 +1224,7 @@ func (s *ptySession) deliverLoop() {
 // keeps the seat at prompt through a repaint. Caller holds mu.
 func (s *ptySession) currentState(now time.Time, lines []string, ready bool, quiet time.Duration) string {
 	held := s.screenNow
-	s.screenNow = detectScreen(s.seat, s.cardLines(lines), ready, quiet)
+	s.screenNow = s.reading.detect(s.seat, strings.Join(s.cardLines(lines), "\n"), ready, quiet)
 	state := stateOf(s.screenNow, ready)
 	if ready && state != statePrompt && s.cardReason() != "" {
 		state = statePrompt
@@ -1230,6 +1255,7 @@ func (s *ptySession) sampleState(now time.Time) {
 	s.currentState(now, lines, s.ready(now), now.Sub(s.lastOutput))
 	flipped := before != "" && (s.stateNow != before || s.screenNow != screenBefore)
 	flipped = s.observeScreen(lines, now) || flipped
+	menuFrames := s.readMenuLocked(lines)
 	if drafted := s.unsentDraft() != draftNone; drafted != s.draftShown {
 		s.draftShown, flipped = drafted, true
 	}
@@ -1238,6 +1264,9 @@ func (s *ptySession) sampleState(now time.Time) {
 	s.mu.Unlock()
 	if unsaved {
 		s.saveMail()
+	}
+	if s.d != nil {
+		s.d.pushMenus(menuFrames)
 	}
 	if flipped && s.d != nil {
 		s.d.pushSessions()
@@ -1478,6 +1507,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	s.noteLeftover(next.text, err)
 	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) || errors.Is(err, errTypedOver) {
+		next.markTyped()
 		next.setState("failed", s.name+": "+err.Error())
 		return
 	}

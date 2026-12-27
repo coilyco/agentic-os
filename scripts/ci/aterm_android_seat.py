@@ -58,7 +58,14 @@ def start(args: argparse.Namespace) -> int:
     send, _ = talk(args.socket)
     # A trigger file makes the seat run its own opener, which carries its token.
     trigger = f"{args.log}.open"
-    watcher = f'while sleep 1; do [ -f "{trigger}" ] && {{ "$BROWSER" "$(cat "{trigger}")"; rm -f "{trigger}"; }}; done'
+    # A busy file holds a count of seconds the seat prints a line a second, so the screen
+    # is not blank and the daemon reads the seat as working (Stop needs both, COI-5954).
+    busy = f"{args.log}.busy"
+    work = 'i=0; while [ "$i" -lt "$n" ]; do printf "Working on it (%ss)\\r\\n" "$i"; i=$((i+1)); sleep 1; done'
+    watcher = (
+        f'while sleep 1; do [ -f "{trigger}" ] && {{ "$BROWSER" "$(cat "{trigger}")"; rm -f "{trigger}"; }}; '
+        f'[ -f "{busy}" ] && {{ n=$(cat "{busy}"); rm -f "{busy}"; ({work}) & }}; done'
+    )
     keep = f'printf %s "$ATERM_SESSION_TOKEN" > "{args.log}.token"'
     script = f'{keep}; ({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
     # `aterm open` finds a daemon on its own socket only through this variable.
@@ -163,6 +170,18 @@ def menu_seat(args: argparse.Namespace) -> int:
     return 0
 
 
+def cards_seat(args: argparse.Namespace) -> int:
+    """Spawn a seat that shows one picture and then keeps a three-option question open (COI-3865)."""
+    script = f'"{args.bin}" show "{args.text}" --title "A picture to see" || true; while :; do "{args.bin}" ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'
+    send, _ = talk(args.socket)
+    env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
+    reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "identity": "Cards", "argv": ["/bin/sh", "-c", script], "env": env, "cwd": str(Path(args.text).parent), "rows": 24, "cols": 80})
+    if reply.get("type") != "spawned":
+        raise SystemExit(f"spawn refused: {reply}")
+    print(f"cards seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
 def features(args: argparse.Namespace) -> int:
     """Print the features this daemon's welcome lists, one JSON array, as a client would see them."""
     _, welcome = talk(args.socket)
@@ -200,7 +219,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("widget", widget, ["log", "count"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text", "bin"]), ("widget", widget, ["log", "count"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")

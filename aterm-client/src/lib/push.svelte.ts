@@ -1,7 +1,7 @@
 import { app, appRegistrar, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
-import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
+import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
 import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
@@ -286,6 +286,7 @@ export async function setAppPush(want: boolean): Promise<void> {
   appPush.busy = true;
   appPush.message = "";
   appPush.failed = false;
+  registerFailed = false;
   try {
     if (want) await enableAppPush(core, appRegistrar);
     // Signed out, sign-out already dropped the token, so off is only kept here.
@@ -300,11 +301,39 @@ export async function setAppPush(want: boolean): Promise<void> {
   }
 }
 
-/** On each sign-in with the switch on, the broker gets this launch's token. */
-export async function registerOnSignIn(): Promise<void> {
+let registering: Promise<void> | null = null;
+let registerFailed = false;
+
+/** On each sign-in with the switch on, the broker gets this launch's token. A failure
+ * past the retries shows beside the switch, which alone reads on (COI-5280). */
+export function registerOnSignIn(): Promise<void> {
   const core = nativeCore();
-  if (!core || !appRegistrar || !appPush.on || app.accounts.status !== "signed-in") return;
-  await reRegister(core, appRegistrar);
+  if (!core || !appRegistrar || !appPush.on || app.accounts.status !== "signed-in") return Promise.resolve();
+  registering ??= (async () => {
+    try {
+      const result = await reRegister(core, appRegistrar!, { proceed: () => appPush.on && app.accounts.status === "signed-in" });
+      if (result.ok) {
+        // Only this path's own message goes, never the refusal of a flip of the switch.
+        if (registerFailed) {
+          appPush.failed = false;
+          appPush.message = "";
+        }
+        registerFailed = false;
+      } else if (appPush.on && app.accounts.status === "signed-in") {
+        registerFailed = true;
+        appPush.failed = true;
+        appPush.message = reRegisterRefusal(result.error, android());
+      }
+    } finally {
+      registering = null;
+    }
+  })();
+  return registering;
+}
+
+/** The app is on screen again: a registration that gave up tries once more. */
+export function retryRegistration(): void {
+  if (registerFailed) void registerOnSignIn();
 }
 
 let pendingTap: PushTap | null = null;

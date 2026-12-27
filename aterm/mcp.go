@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_secret, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -37,6 +37,7 @@ type mcpBackend struct {
 	close        func(target string, force bool) (string, int, string, error)
 	closeSelf    func(force bool) (string, string, error)
 	stage        func(command, note string) (stageResult, error)
+	askSecret    func(ctx context.Context, path, note string) (secretOutcome, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
 	artifact    func(frame) (frame, error)
@@ -77,6 +78,7 @@ var liveBackend = mcpBackend{
 	close:       closeSession,
 	closeSelf:   closeSelf,
 	stage:       stageCommand,
+	askSecret:   askSecret,
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
 	showMedia:   showMedia,
@@ -112,6 +114,8 @@ type sendMessageInput struct {
 	Urgent  bool   `json:"urgent,omitempty" jsonschema:"alert the operator if the recipient is waiting at a permission or question card, instead of only queueing"`
 	// A string, since a seat writes 16:31Z or 15m, not only a full time.
 	Deadline string `json:"deadline,omitempty" jsonschema:"when the message stops being useful: 15m, 16:31Z, or a full time. It alerts as urgent does"`
+	Ack      string `json:"ack,omitempty" jsonschema:"tell you when the recipient has not written back within this long, such as 5m. Any message from it to you answers"`
+	Dispatch bool   `json:"dispatch,omitempty" jsonschema:"a dispatch of work, which is ack 5m when ack is absent"`
 }
 
 type readMessagesInput struct {
@@ -225,6 +229,11 @@ type artifactRefInput struct {
 type artifactWaitingInput struct {
 	artifactRefInput
 	Waiting bool `json:"waiting" jsonschema:"true while the page waits on the owner, false once it does not"`
+}
+
+type askSecretInput struct {
+	SSMPath string `json:"ssm_path" jsonschema:"where the secret is stored, under the prefix the daemon allows"`
+	Note    string `json:"note,omitempty" jsonschema:"one line shown on the form saying what the secret is for"`
 }
 
 type stageCommandInput struct {
@@ -374,7 +383,11 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline,
+		ack, err := parseAck(input.Ack, input.Dispatch)
+		if err != nil {
+			return nil, nil, err
+		}
+		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline, Ack: ack,
 			Launch: input.Launch, Fresh: input.New,
 			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
 		if err != nil {
@@ -449,7 +462,9 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "close_session",
 		Description: "End a live agent session and drop it from the daemon, which closing its window does not. " +
 			"`to` resolves as in send_message, and a target matching several sessions refuses. Set self, with no " +
-			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
+			"`to`, to end your own session: the reply comes first and the session ends half a second later. Do that " +
+			"only when your work is finished and nothing is due to reach you. A seat waiting on a message or " +
+			"timer ends its turn idle instead, since a closed seat takes neither. A " +
 			"named `to` never reaches your own session. The operator's unsent draft, their typing and undelivered messages " +
 			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
 			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact. " +
@@ -483,13 +498,27 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"return or any other control character is refused, and the terminal is always your own, " +
 			"found from your session. `note` is one line the client shows beside it. Returns staged, " +
 			"refused with the reason, or no client attached. Use it to hand Kai a command to run " +
-			"instead of pasting it into chat.",
+			"instead of pasting it into chat. A seat another seat launched is refused: it reports to its launcher.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input stageCommandInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.stage(input.Command, input.Note)
 		if err != nil {
 			return nil, nil, err
 		}
 		return textResult(describeStage(result), result.State != stageStaged)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "ask_secret",
+		Description: "Ask Kai for a secret on a form, which the daemon writes to SSM at `ssm_path` without it " +
+			"ever entering your session, the terminal or a transcript. The path must sit under the prefix the daemon " +
+			"allows and not exist yet. Blocks until it is stored, cancelled or timed out, and returns that state and the " +
+			"path, never the value. Read it back from SSM by that path where you need it.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input askSecretInput) (*mcp.CallToolResult, any, error) {
+		result, err := backend.askSecret(ctx, input.SSMPath, input.Note)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(describeSecret(result), result.State != "stored")
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -504,7 +533,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("added %s, shown to %d clients", reply.ArtifactID, reply.Delivered), false)
+		return textResult(fmt.Sprintf("added %s, shown to %d clients%s", reply.ArtifactID, reply.Delivered, displacedNote(reply.Text)), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -604,6 +633,20 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		}
 		return textResult(strings.TrimRight(b.String(), "\n"), false)
 	})
+
+	for _, keep := range []struct{ name, request, text string }{
+		{"pin_page", "page_pin", "Keep a published page past the pages host's retention, which expires a page 30 days after its last publish unless it is pinned. Replacing a pinned page keeps it pinned."},
+		{"unpin_page", "page_unpin", "Let a pinned page expire again, a fresh retention window counted from now."},
+	} {
+		mcp.AddTool(server, &mcp.Tool{Name: keep.name, Description: keep.text},
+			func(_ context.Context, _ *mcp.CallToolRequest, input pageRefInput) (*mcp.CallToolResult, any, error) {
+				reply, err := backend.page(frame{Type: keep.request, PageID: input.Page})
+				if err != nil {
+					return nil, nil, err
+				}
+				return textResult(pageListLine(*reply.Page), false)
+			})
+	}
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "remove_page",

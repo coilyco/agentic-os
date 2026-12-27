@@ -8,11 +8,13 @@ on:
     paths:
       - "comfyui-mcp/**"
       - "scripts/ci/comfyui-mcp-*.sh"
+      - "scripts/ci/mcp-image-publish*.sh"
       - ".github/workflows/comfyui-mcp.yml"
   pull_request:
     paths:
       - "comfyui-mcp/**"
       - "scripts/ci/comfyui-mcp-*.sh"
+      - "scripts/ci/mcp-image-publish*.sh"
       - ".github/workflows/comfyui-mcp.yml"
 
 permissions:
@@ -35,6 +37,7 @@ jobs:
         with:
           tools: just uv
       - run: just comfyui-mcp-test
+      - run: just mcp-image-publish-test
       - run: just comfyui-mcp-boot
 
   publish:
@@ -52,6 +55,7 @@ jobs:
         with:
           tools: just uv
       - run: just comfyui-mcp-test
+      - run: just mcp-image-publish-test
       - run: just comfyui-mcp-boot
       - run: bash scripts/ci/comfyui-mcp-publish.sh
         env:

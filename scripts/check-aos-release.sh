@@ -32,12 +32,12 @@ role_default_agent() {
     fi
 )
 
-# One family per released binary, plus the bundle, counted from the owning
+# One family per released binary, counted from the owning
 # target lists. aterm has its own, so it is counted apart. See docs/aos-cli.md.
 count_targets() {
     awk '!/^[[:space:]]*(#|$)/ { count++ } END { print count+0 }' "$1"
 }
-release_families="aos aos-bundle aoscompose aosguard"
+release_families="aos aoscompose aosguard"
 family_count=$(printf '%s\n' $release_families | wc -l | tr -d ' ')
 target_count=$(count_targets "$repo_root/aos-cli/release-targets.txt")
 aterm_target_count=$(count_targets "$repo_root/aterm/release-targets.txt")
@@ -126,25 +126,11 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
     rm -rf "$app_dir"
 done
 
-for target in $(awk '!/^[[:space:]]*(#|$)/ { print }' \
-    "$repo_root/aos-cli/release-targets.txt"); do
-    goos=${target%%/*}
-    goarch=${target#*/}
-    bundle="$dist/aos-bundle-${goos}-${goarch}.tar.gz"
-    tar -tzf "$bundle" | grep -Fx './share/aos/aosguard-skill/aosguard/SKILL.md' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/aosguard-skill/aosguard/references/commands.yaml' >/dev/null
-    sh "$repo_root/scripts/guardfile-python-modules.sh" "$repo_root" |
-        while IFS= read -r module; do
-            tar -tzf "$bundle" |
-                grep -Fx "./share/aos/python/agentic_os/$(basename "$module")" >/dev/null
-        done
-    tar -tzf "$bundle" | grep -Fx './share/aos/repositories/substrate-repos.txt' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/git_guard.py' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/seatguard/go.mod' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/seatguard/seatguard/main.go' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/aws_guard.py' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/refusal_span.py' >/dev/null
-done
+# The bundle tarballs are retired (COI-1977): one binary per asset is the whole surface.
+if ls "$dist"/aos-bundle-* >/dev/null 2>&1; then
+    echo "aos-bundle assets are retired but the build produced some" >&2
+    exit 1
+fi
 
 python3 -m json.tool "$dist/aos.json" >/dev/null
 if command -v ruby >/dev/null 2>&1; then

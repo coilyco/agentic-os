@@ -47,14 +47,14 @@ def test_render_skill_default_org_is_the_fleet_home_org():
     """The default is the guess for a repo that sets no org. Every repo with the
     hook enabled overrides it, so this locks the fallback rather than a live path."""
     text = render_skill("newrepo", "A new repo. Triggers - newrepo")
-    assert "Repository `coilyco/newrepo`." in text
+    assert "Repository `coilyco/newrepo`, " in text
     assert "`~/projects/coilyco/newrepo/` when resident." in text
     assert check_drift("repo-newrepo", text) == []
 
 
 def test_render_skill_org_overrides_pointer_path():
-    text = render_skill("deploy", "A monorepo. Triggers - deploy", "coilyco-bridge")
-    assert "Repository `coilyco-bridge/deploy`. Checkout at `~/projects/coilyco-bridge/deploy/` when resident." in text
+    text = render_skill("deploy", "A monorepo. Triggers - deploy", "example-org")
+    assert "Repository `example-org/deploy`, checkout `~/projects/example-org/deploy/` when resident." in text
     assert "coilysiren" not in text
 
 
@@ -77,13 +77,13 @@ def test_dot_repository_render_and_drift_check_preserve_real_path():
     text = render_skill(
         ".github",
         "Organization profile. Triggers - .github",
-        "coilyco-bridge",
+        "example-org",
     )
-    skill_name = repo_skill_name(".github", "coilyco-bridge")
+    skill_name = repo_skill_name(".github", "example-org")
 
     assert f"name: {skill_name}" in text
-    assert "Repository `coilyco-bridge/.github`. Checkout at `~/projects/coilyco-bridge/.github/` when resident." in text
-    assert check_drift(skill_name, text, "coilyco-bridge") == []
+    assert "Repository `example-org/.github`, checkout `~/projects/example-org/.github/` when resident." in text
+    assert check_drift(skill_name, text, "example-org") == []
 
 
 def test_check_drift_uses_org_for_byte_match():
@@ -99,7 +99,7 @@ def test_check_drift_uses_org_for_byte_match():
 
 def test_check_drift_flags_hand_edited_body():
     text = render_skill("website", "A site. Triggers - website")
-    tampered = text.replace("what ships today", "WHAT SHIPS TODAY")
+    tampered = text.replace("Read ", "READ ")
     problems = check_drift("repo-website", tampered)
     assert any("drifted" in p for p in problems)
 
@@ -132,3 +132,66 @@ def test_check_drift_rejects_non_prefixed_dir():
     text = render_skill("website", "A site. Triggers - website")
     problems = check_drift("website", text)
     assert problems and "prefix" in problems[0]
+
+
+def test_detect_banner_reads_both_asset_shapes(tmp_path):
+    from agentic_os.generators.generate_repo_pointer_skill import Banner, detect_banner
+
+    assert detect_banner(tmp_path) is None
+    (tmp_path / "assets").mkdir()
+    assert detect_banner(tmp_path) is None
+    (tmp_path / "assets" / "logo.png").write_bytes(b"")
+    assert detect_banner(tmp_path) is None
+
+    folder = tmp_path / "assets" / "banner"
+    folder.mkdir()
+    (folder / "x-banner.jpg").write_bytes(b"")
+    assert detect_banner(tmp_path) == Banner(doc=None)
+
+    (folder / "x-banner.jpg").unlink()
+    (tmp_path / "assets" / "banner-2x.jpg").write_bytes(b"")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "x-banner.md").write_text("")
+    assert detect_banner(tmp_path) == Banner(doc="docs/x-banner.md")
+
+
+def test_banner_note_states_no_ceiling_and_round_trips():
+    from agentic_os.generators.generate_repo_pointer_skill import Banner, parse_banner
+
+    for banner in (Banner(), Banner(doc="docs/x-banner.md")):
+        text = render_skill("x", "A tool. Triggers - x", DEFAULT_ORG, banner)
+        note = text.split("## Banner", 1)[1]
+        assert "reminting the art" in note
+        assert not re.search(r"\d", note.replace("`docs/x-banner.md`", "").replace("../../../docs/x-banner.md", ""))
+        assert parse_banner(text) == banner
+    assert parse_banner(render_skill("x", "A tool. Triggers - x")) is None
+
+
+def test_check_drift_banner_expectation():
+    from agentic_os.generators.generate_repo_pointer_skill import Banner
+
+    banner = Banner(doc="docs/x-banner.md")
+    with_note = render_skill("x", "A. Triggers - x", DEFAULT_ORG, banner)
+    plain = render_skill("x", "A. Triggers - x")
+    # A copy of another repo's pointer is taken as committed, either way.
+    assert check_drift("repo-x", with_note) == []
+    assert check_drift("repo-x", plain) == []
+    # The repo that owns the art must carry the note, and the doc it names.
+    assert check_drift("repo-x", with_note, DEFAULT_ORG, banner) == []
+    assert any("banner note" in p for p in check_drift("repo-x", plain, DEFAULT_ORG, banner))
+    assert any("banner note" in p for p in check_drift("repo-x", with_note, DEFAULT_ORG, None))
+    assert any("banner note" in p for p in check_drift("repo-x", with_note, DEFAULT_ORG, Banner()))
+
+
+def test_the_pointer_stays_under_the_byte_budget():
+    """COI-1831: the pointer body is one sentence plus the three links, so a
+    fleet-wide catalog of them stays cheap to load. The 575-byte baseline was the
+    old repo-agentic-os-kai file, and 25 percent under it is 431."""
+    desc = (
+        "Kai's agent operating context, skill catalog, fleet inventory, and "
+        "cross-repository automation. Triggers - agentic-os-kai, ai-agents, "
+        "automation, devops, mcp"
+    )
+    text = render_skill("agentic-os-kai", desc)
+    assert len(text.encode()) <= 431
+    assert "# repo-" not in text

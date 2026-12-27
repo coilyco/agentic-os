@@ -249,6 +249,9 @@ func buildLaunchPlan(opts launchOptions) (launchPlan, error) {
 		// may change its workspace mount and the scratch tmpfs and nothing else.
 		"--env", "AOS_FS_GUARD_ROOTS="+mountTarget+":/tmp",
 	)
+	if !launchCarriesPushAuth(opts) {
+		args = append(args, "--env", noPushAuthEnv+"=1")
+	}
 	for _, key := range opts.ForwardedEnvs {
 		if _, pinned := opts.PinnedEnvs[key]; !pinned {
 			args = append(args, "--env", key)

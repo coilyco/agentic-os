@@ -1,19 +1,16 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
-const (
-	catalogFormat = "agent-compose.catalog.v1"
-	// The machine twin of `--list`. aterm's own contract rather than a relay of
-	// the catalogue, because the launchable view is what aterm knows.
-	rosterFormat = "aterm.roster.v1"
-)
+// The machine twin of `--list`. aterm's own contract rather than a relay of
+// roles.json, because the launchable view is what aterm knows.
+const rosterFormat = "aterm.roster.v1"
 
 type listedRole struct {
 	Slug          string         `json:"slug"`
@@ -30,12 +27,11 @@ type listedRole struct {
 type listedRoster struct {
 	Format string       `json:"format"`
 	Roles  []listedRole `json:"roles"`
-	// IdentityAdjectives are the words a seat takes before its role's name. Absent when
-	// the installed agent-compose ships none.
+	// IdentityAdjectives are the words a seat takes before its role's name.
 	IdentityAdjectives []string `json:"identity_adjectives,omitempty"`
 }
 
-// nativeHarnesses is the set `agent-compose launch` accepts. A catalogue seat
+// nativeHarnesses is the set `agent-compose launch` accepts. A roles.json seat
 // outside it has nothing to start, so aterm refuses before opening a window.
 var nativeHarnesses = []string{"claude", "codex", "goose", "opencode"}
 
@@ -50,8 +46,8 @@ type rosterSeat struct {
 	*LaunchSetting
 }
 
-// LaunchSetting is what the launch profile pins. It comes from aos, never the
-// catalogue. Exported because JSON cannot fill an unexported embedded pointer.
+// LaunchSetting is what the launch profile pins. It comes from the launch profiles,
+// never roles.json. Exported because JSON cannot fill an unexported embedded pointer.
 type LaunchSetting struct {
 	Model  string `json:"model"`
 	Effort string `json:"effort"`
@@ -62,25 +58,22 @@ type rosterIdentity struct {
 	Pronouns string `json:"pronouns"`
 }
 
+// rosterRole is a roles.json entry as the readers see it. docs/aterm.md.
 type rosterRole struct {
 	Slug          string         `json:"slug"`
 	DisplayName   string         `json:"display_name"`
 	Purpose       string         `json:"purpose"`
 	Identity      rosterIdentity `json:"identity"`
 	Seats         []rosterSeat   `json:"seats"`
-	Personalities []string       `json:"personalities"`
 	FavoriteColor string         `json:"favorite_color"`
-	// An archived role arrives fully populated, native seats included, so this
-	// flag is all that separates it from a live one.
-	Archived bool `json:"archived,omitempty"`
-	// PinnedByDefault is agent-compose's role attribute, relayed as it is.
+	// PinnedByDefault says a client starts the role's seats pinned.
 	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
 }
 
 type rosterDocument struct {
 	Format string       `json:"format"`
 	Items  []rosterRole `json:"items"`
-	// IdentityAdjectives is agent-compose's list, read as it is. See identity_pool.go.
+	// IdentityAdjectives is roles.json's list, read as it is. See identity_pool.go.
 	IdentityAdjectives []string `json:"identity_adjectives,omitempty"`
 }
 
@@ -93,7 +86,7 @@ func isNativeHarness(value string) bool {
 	return false
 }
 
-// nativeSeats keeps catalogue order so the first entry is the frontier seat.
+// nativeSeats keeps roles.json order so the first entry is the frontier seat.
 func (r rosterRole) nativeSeats() []rosterSeat {
 	seats := make([]rosterSeat, 0, len(r.Seats))
 	for _, seat := range r.Seats {
@@ -149,49 +142,34 @@ func listRoster(document rosterDocument) listedRoster {
 	return listedRoster{Format: rosterFormat, Roles: roles, IdentityAdjectives: document.IdentityAdjectives}
 }
 
-func loadRoster(ctx context.Context, deps commandDeps, agentCompose string) (rosterDocument, error) {
-	command := []string{agentCompose, "catalog", "roles", "--json"}
-	raw, err := whileWaiting2(deps.notice, command, func() ([]byte, error) {
-		return deps.output(ctx, command[0], command[1:]...)
-	})
+// loadRoster is the live role list, so a retired role is in no surface: the picker,
+// completion, a named launch and `treehouse bundles` all read it. It runs no process.
+func loadRoster(deps commandDeps) (rosterDocument, error) {
+	table, err := deps.roleTable()
 	if err != nil {
-		return rosterDocument{}, fmt.Errorf("load the Agent Compose roster: %w", err)
+		return rosterDocument{}, fmt.Errorf("load the role list: %w", err)
 	}
-	return parseRoster(raw)
+	return rosterFromRoles(table), nil
 }
 
-func parseRoster(raw []byte) (rosterDocument, error) {
-	var document rosterDocument
-	if err := json.Unmarshal(raw, &document); err != nil {
-		return rosterDocument{}, fmt.Errorf("decode the Agent Compose roster: %w", err)
-	}
-	if document.Format != catalogFormat {
-		return rosterDocument{}, fmt.Errorf(
-			"the Agent Compose roster has unsupported contract %q",
-			document.Format,
-		)
-	}
-	if len(document.Items) == 0 {
-		return rosterDocument{}, fmt.Errorf("the Agent Compose roster is empty")
-	}
-	for _, item := range document.Items {
-		if !safeRoleSlug(item.Slug) {
-			return rosterDocument{}, fmt.Errorf("the Agent Compose roster has unsafe role %q", item.Slug)
+func rosterFromRoles(table roles.Document) rosterDocument {
+	items := make([]rosterRole, 0, len(table.Roles))
+	for _, role := range table.Roles {
+		seats := make([]rosterSeat, 0, len(role.Seats))
+		for _, seat := range role.Seats {
+			seats = append(seats, rosterSeat{Key: seat.Key, Harness: seat.Harness, Name: seat.Name, Pronouns: seat.Pronouns, Tier: seat.Tier})
 		}
+		items = append(items, rosterRole{
+			Slug:            role.Slug,
+			DisplayName:     role.DisplayName,
+			Purpose:         role.Purpose,
+			Identity:        rosterIdentity{Name: role.Identity.Name, Pronouns: role.Identity.Pronouns},
+			Seats:           seats,
+			FavoriteColor:   role.Color,
+			PinnedByDefault: role.PinnedByDefault,
+		})
 	}
-	// Dropping archived roles at this seam is what takes a retired seat out of
-	// the picker, completion, a named launch, and bundles at once. docs/aterm.md.
-	live := make([]rosterRole, 0, len(document.Items))
-	for _, item := range document.Items {
-		if !item.Archived {
-			live = append(live, item)
-		}
-	}
-	if len(live) == 0 {
-		return rosterDocument{}, fmt.Errorf("every role in the Agent Compose roster is archived")
-	}
-	document.Items = live
-	return document, nil
+	return rosterDocument{Format: roles.Format, Items: items, IdentityAdjectives: table.IdentityAdjectives}
 }
 
 // unknownRoleError names the live roster rather than only refusing, because the

@@ -103,3 +103,16 @@ def test_an_unconfigured_or_disabled_repo_is_left_alone(
     _serve(monkeypatch, AssertionError("fetched"))
     assert kit.check(tmp_path) == []
     assert kit.check(_repo(tmp_path, IN_SYNC, extra="enabled = false\n")) == []
+
+
+def test_a_committed_manifest_is_read_from_the_repo(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, IN_SYNC)
+    (repo / "kit.json").write_text(json.dumps({"hash": "abc", "tokens": TOKENS}))
+    config = (repo / "pyproject.toml").read_text()
+    (repo / "pyproject.toml").write_text(
+        config.replace("https://example.invalid/kit.json", "kit.json")
+    )
+    assert kit.check(repo) == []
+    (repo / "kit.json").unlink()
+    with pytest.raises(kit.Unverified):
+        kit.check(repo)

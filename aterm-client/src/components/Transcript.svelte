@@ -528,6 +528,7 @@
         <div class="step" data-row={row.key} data-failed={row.ok === false}>
           {#if row.send}<div class="head"><Direction from={self} to={sentTo(row.send.to)} {colorOf} size={20} />{@render when(row)}</div>{/if}
           <div class="head top"><p class="line"><UtcText text={row.summary} at={row.at} />{#if row.ok === false}<span class="bad">failed</span>{/if}</p>{#if !row.send}{@render when(row)}{/if}</div>
+          {#if row.command}<p class="command">{row.command}</p>{/if}
           {#if row.shown}<TranscriptMedia shown={row.shown} at={row.at} {sessionId} onopen={onmedia} />{/if}
           {#if row.page}<TranscriptPage page={row.page} />{/if}
           {#if row.lines.length}<pre>{row.lines.join("\n")}</pre>{/if}
@@ -627,6 +628,7 @@
   .step { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: 400 13px/1.45 var(--font-mono); color: var(--muted); }
   .step[data-failed="true"] { border-color: var(--danger-line); }
   .line { margin: 0; overflow-wrap: anywhere; color: var(--text-soft); }
+  .command { margin: 4px 0 0; overflow-wrap: anywhere; color: var(--text-soft); }
   .bad { margin-left: 0.6em; color: var(--danger-text); font-weight: 600; }
   pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--muted); }
   .since { margin: 4px 0; padding-top: 8px; border-top: 2px solid var(--brand); font: 600 12px var(--font-body); letter-spacing: 0.04em; color: var(--brand); }

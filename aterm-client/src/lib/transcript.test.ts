@@ -43,7 +43,7 @@ describe("what each level shows", () => {
     expect(rowsFor([], "focus")).toEqual([]);
   });
 
-  it("starts a shell row at the command after its cd, and Verbose shows the cd too (COI-3738)", () => {
+  it("reads a shell step as Shell at every level, and Verbose keeps the whole command with its cd (COI-4093, COI-3738)", () => {
     const wire = [
       { id: "a", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran python3 -c x", full_summary: "Ran cd /tmp/s; python3 -c x" } },
       { id: "b", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just test", full_summary: "Ran cd /tmp/s && just test" } },
@@ -53,10 +53,17 @@ describe("what each level shows", () => {
     ];
     const items = wire.map(decodeItem).filter((item): item is TranscriptItem => item !== null);
     const summaries = (level: "focus" | "default" | "verbose") => rowsFor(items, level).map((row) => row.kind === "tool" && row.summary);
-    const short = ["Ran python3 -c x", "Ran just test", "Ran go test", "Ran cd /tmp/s", "Ran just gate"];
-    expect(summaries("focus")).toEqual(short);
-    expect(summaries("default")).toEqual(short);
-    expect(summaries("verbose")).toEqual(["Ran cd /tmp/s; python3 -c x", "Ran cd /tmp/s && just test", 'Ran cd "/a b" && cd c && go test', "Ran cd /tmp/s", "Ran just gate"]);
+    for (const level of ["focus", "default", "verbose"] as const) expect(summaries(level), level).toEqual(Array(5).fill("Shell"));
+    const commands = (level: "focus" | "default" | "verbose") => rowsFor(items, level).map((row) => row.kind === "tool" && row.command);
+    expect(commands("focus"), "no command on a Focus line").toEqual(Array(5).fill(undefined));
+    expect(commands("default")).toEqual(Array(5).fill(undefined));
+    expect(commands("verbose")).toEqual(["cd /tmp/s; python3 -c x", "cd /tmp/s && just test", 'cd "/a b" && cd c && go test', "cd /tmp/s", "just gate"]);
+  });
+
+  it("leaves every other tool step's label as the daemon wrote it", () => {
+    const read = decodeItem({ id: "r", kind: "tool", tool: { name: "Read", class: "read", summary: "Read Terminal.svelte" } })!;
+    const skill = decodeItem({ id: "s", kind: "tool", tool: { name: "Skill", class: "other", summary: "Skill" } })!;
+    expect(rowsFor([read, skill], "focus").map((row) => row.kind === "tool" && row.summary)).toEqual(["Read Terminal.svelte", "Skill"]);
   });
 });
 

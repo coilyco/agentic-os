@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryTransport, type JSONRPCMessage } from "@modelcontextprotocol/client";
-import { cspFor, resultText, ViewBridge, viewDocument, type HostContext, type ViewHandlers } from "./mcp-apps";
+import { cspFor, resultText, AppBridgeHandshakeBuffer, viewDocument, type HostContext, type ViewHandlers } from "./mcp-apps";
 
 const context: HostContext = {
   theme: "dark",
@@ -26,7 +26,7 @@ async function bridge(overrides: Partial<ViewHandlers> = {}) {
     started: vi.fn(),
     ...overrides,
   };
-  const view = new ViewBridge(handlers, context);
+  const view = new AppBridgeHandshakeBuffer(handlers, context);
   const [host, peer] = InMemoryTransport.createLinkedPair();
   peer.onmessage = (message) => posted.push(message as unknown as Record<string, unknown>);
   await view.connect(host);
@@ -70,7 +70,7 @@ describe("resultText", () => {
   });
 });
 
-describe("ViewBridge", () => {
+describe("AppBridgeHandshakeBuffer", () => {
   it("answers initialize with the host context", async () => {
     const { view, posted, send } = await bridge();
     await send({ id: 1, method: "ui/initialize", params: INITIALIZE });

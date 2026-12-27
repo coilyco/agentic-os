@@ -1,0 +1,6 @@
+rate-limit rejections (no turn ran, retried): s03 x1, s04 x2
+s11 label check: eco get_server_status 10:00:16Z paused=false online=1, label stays agree
+Run window: 09:56:1xZ to 10:08:4xZ, 26 turns, author scientist-probe, sirens_echo turn tool. Spacing about 20s after the per-author limiter rejected back-to-back calls.
+Timestamps: s01 to s03 are logged to the minute with an x for the unread seconds digit, because they were logged after the fact. s04 onward were logged within seconds of each turn.
+Stop rule, deviation from the pre-registration: it was checked at run start (query 2QN6ih6J57g, 0 community.turn spans) and after the last turn (query FJ32dLCwRpa), not before every turn. FJ32dLCwRpa: 33 community.turn spans since 09:56:10Z, every one sirens_echo.transport=mcp, 0 discord. 33 exceeds this run's 26 turns plus 3 limiter rejections, so other MCP callers account for the rest.
+Member and player names in Echo's replies are omitted from raw.tsv (n03, n04, n06, n08). Reaction keys and replies of every s and r case are verbatim.

@@ -22,6 +22,7 @@ const (
 	defaultAgentHome         = "/home/aos"
 	aosProviderRef           = "coilyco/agentic-os"
 	defaultAOSGuardBinary    = "/usr/local/bin/aosguard"
+	containerGuardShims      = "/opt/agentic-os/shims"
 	defaultAOSGuardSkill     = "/opt/agentic-os/aosguard-skill/aosguard"
 )
 
@@ -63,6 +64,7 @@ type bootstrapOptions struct {
 	AOSGuardSkill     string
 	MCPInventory      string
 	TailnetForwards   []tailnetForward
+	NoPushAuth        bool
 }
 
 type execSpec struct {
@@ -120,6 +122,11 @@ func prepareContainer(
 			return execSpec{}, err
 		}
 	}
+	if opts.NoPushAuth {
+		if err := stageLaunchNotice(opts.Layout, opts.AgentHome, pushAuthNotice); err != nil {
+			return execSpec{}, err
+		}
+	}
 	if err := stageHarnessDefaults(opts.Role, opts.Layout, opts.AgentHome, opts.Workspace); err != nil {
 		return execSpec{}, err
 	}
@@ -140,14 +147,28 @@ func prepareContainer(
 	return execSpec{
 		Command:         opts.Command,
 		TailnetForwards: append([]tailnetForward(nil), opts.TailnetForwards...),
-		Environment: environmentWith(map[string]string{
+		Environment: environmentWith(withContainerGuardShims(containerGuardShims, map[string]string{
 			"HOME":            opts.AgentHome,
 			"USER":            "aos",
 			"LOGNAME":         "aos",
 			"CODEX_HOME":      filepath.Join(opts.AgentHome, ".codex"),
 			"XDG_CONFIG_HOME": filepath.Join(opts.AgentHome, ".config"),
-		}),
+		})),
 	}, nil
+}
+
+// withContainerGuardShims leads the seat's PATH with the image's guard dir, which the
+// plain image PATH no longer holds (COI-5450). An image with no such dir changes nothing.
+func withContainerGuardShims(dir string, overrides map[string]string) map[string]string {
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return overrides
+	}
+	overrides["PATH"] = dir + string(os.PathListSeparator) + os.Getenv("PATH")
+	envFile := filepath.Join(dir, "claude-env.sh")
+	if _, err := os.Stat(envFile); err == nil && os.Getenv("CLAUDE_ENV_FILE") == "" {
+		overrides["CLAUDE_ENV_FILE"] = envFile
+	}
+	return overrides
 }
 
 func bootstrapDefaults(opts bootstrapOptions) bootstrapOptions {
@@ -233,6 +254,32 @@ func stageAOSGuardContext(layout, role, home, source string) error {
 	}
 	if err := os.CopyFS(target, os.DirFS(source)); err != nil {
 		return fmt.Errorf("stage generated aosguard skill: %w", err)
+	}
+	return nil
+}
+
+// stageLaunchNotice appends the notice to the instruction file the harness
+// loads, so the agent reads it where it reads the rest of its launch context.
+func stageLaunchNotice(layout, home, notice string) error {
+	instruction, _, err := selectedContextLayout(layout)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(home, filepath.FromSlash(instruction))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create launch notice directory: %w", err)
+	}
+	existing, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read selected instruction file: %w", err)
+	}
+	body := string(existing)
+	if body != "" && !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	body += "\n## AOS launch notice\n\n" + notice + "\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		return fmt.Errorf("write launch notice: %w", err)
 	}
 	return nil
 }

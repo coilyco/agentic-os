@@ -1,7 +1,7 @@
 # Build file headers
 
 Why each workflow and build-input file is shaped the way it is. This lived in
-each file's own header until the two-line comment cap reached YAML (#1119).
+each file's own header until the two-line comment cap reached YAML.
 
 ## `.github/workflows/ci.yml`
 

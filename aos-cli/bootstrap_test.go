@@ -491,3 +491,23 @@ func TestStageHarnessDefaultsSeedsClaudeFirstRunState(t *testing.T) {
 		t.Fatal("empty workspace accepted")
 	}
 }
+
+func TestWithContainerGuardShimsLeadsPATHOnlyWhenTheDirectoryExists(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "claude-env.sh"), []byte("x\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("CLAUDE_ENV_FILE", "")
+	got := withContainerGuardShims(dir, map[string]string{"HOME": "/h"})
+	if got["PATH"] != dir+":/usr/bin:/bin" {
+		t.Fatalf("PATH = %q", got["PATH"])
+	}
+	if got["CLAUDE_ENV_FILE"] != filepath.Join(dir, "claude-env.sh") {
+		t.Fatalf("CLAUDE_ENV_FILE = %q", got["CLAUDE_ENV_FILE"])
+	}
+	none := withContainerGuardShims(filepath.Join(dir, "absent"), map[string]string{"HOME": "/h"})
+	if _, ok := none["PATH"]; ok || len(none) != 1 {
+		t.Fatalf("an image with no shim directory changed the environment: %v", none)
+	}
+}

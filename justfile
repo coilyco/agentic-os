@@ -82,6 +82,10 @@ aos-release-package *ARGS:
 aos-role-question *ARGS:
     @sh scripts/aos-role-question.sh "$@"
 
+# Replay fixed prompts against the composed prod-director doctrine through LiteLLM and write raw output plus deterministic check matches, never a grade (COI-434, COI-437, COI-438). Usage: `just director-replay --doctrine-repo PATH --out DIR`.
+director-replay *ARGS:
+    @uv run python -m agentic_os.director_replay "$@"
+
 # Launch the selected agent in one standalone AOS container with composed context and the aosguard skill, then print the agent version.
 aos-standalone-composition-smoke *ARGS:
     @./aos-cli/aos --agent codex --role eng-platform --image agentic-os:aos-local --auth=false -- --version "$@"
@@ -207,6 +211,10 @@ web-mcp-test *ARGS:
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
 
+# Prove the MCP image publisher skips a tag that already exists, against a stub docker.
+mcp-image-publish-test:
+    @bash scripts/ci/mcp-image-publish-test.sh
+
 # Build both web-mcp images and check they boot under the pod's restrictions.
 web-mcp-boot:
     @bash scripts/ci/web-mcp-boot.sh
@@ -259,6 +267,10 @@ aterm-android-lock:
 # Run one Treehouse app plugin's Rust tests on this machine, for example `just aterm-android-plugin-test push`.
 aterm-android-plugin-test NAME:
     @cd "aterm-android/plugins/tauri-plugin-{{NAME}}" && cargo test
+
+# Run every Treehouse app plugin crate's Rust tests, as CI does. Needs the Tauri system libraries.
+aterm-android-plugins-test:
+    @bash scripts/ci/aterm-plugin-tests.sh
 
 # Install the JDK, Android SDK, NDK and Rust target the aterm APK build needs. Run as root, as the CI container does.
 aterm-android-toolchain:
@@ -451,6 +463,10 @@ repo-test-gate *ARGS:
 # Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is an on-demand verb rather than a commit-path hook. See docs/aos-cli.md.
 ssm-path *ARGS:
     @uv run python -m agentic_os.pre_commit.check_ssm_path "$@"
+
+# Compare each workspace repo's committed pointer description with GitHub's. Exit 1 on a diff, 2 on a fetch error. `--write` regenerates, and writes nothing if a fetch failed.
+sweep-repo-pointers *ARGS:
+    @uv run python -m agentic_os.repo_pointer_sweep "$@"
 
 # Read-only sweep: run the documentation-layout check across every workspace git repo and report passing/failing/disabled plus per-repo violation detail.
 sweep-documentation-layout *ARGS:

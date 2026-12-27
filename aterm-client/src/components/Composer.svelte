@@ -12,6 +12,7 @@
   import { findMention, insertMention, mentionMatches } from "../lib/mentions";
   import { channelMatches, findChannel, withChannelRefs } from "../lib/channels";
   import { emojiMatches, findEmoji, type EmojiMatch } from "../lib/emoji";
+  import { findSlash, insertSlash, slashMatches, type SeatHints, type SlashOffer } from "../lib/slash";
   import type { DiscordChannel, HostConnection, LinkedSeat, MediaChannel, Session } from "../lib/protocol";
   import type { MediaItem } from "../lib/media";
   import { toBody } from "../lib/to-body";
@@ -246,8 +247,19 @@ import { flushHeld, later } from "../lib/send-outbox";
   // `:sparkles`, `#channel` and `@seat` share one list over the field and one set of keys.
   const shortcode = $derived(mention || tag ? null : findEmoji(text, caret));
   const emojis = $derived(shortcode ? emojiMatches(shortcode.query) : []);
-  const token = $derived(mention ?? tag ?? shortcode);
-  const count = $derived(mention ? matches.length : tag ? tagged.length : emojis.length);
+  // `/mcp tailnet`, a harness command and then its argument. The names are the seat's own, asked for once the message opens with a slash.
+  const slash = $derived(mention || tag || shortcode ? null : findSlash(text, caret));
+  let hinted = $state.raw<{ from: unknown; seat: string; hints: SeatHints | null } | null>(null);
+  const slashing = $derived(text.startsWith("/"));
+  $effect(() => {
+    const from = connection;
+    const seat = session.id;
+    if (!slashing) return;
+    from?.seatHints?.(seat).then((hints) => (hinted = { from, seat, hints }), () => {});
+  });
+  const slashed = $derived<SlashOffer[]>(slash && hinted?.from === connection && hinted.seat === session.id ? slashMatches(hinted.hints, slash) : []);
+  const token = $derived(mention ?? tag ?? shortcode ?? slash);
+  const count = $derived(mention ? matches.length : tag ? tagged.length : slash ? slashed.length : emojis.length);
   const open = $derived(token !== null && count > 0 && dismissedAt !== token.start);
   // Where a "!" draft runs, while it starts with one and no list is over the field.
   const bang = $derived(startsWithBang(text) && !open ? seatHint(session.seat, session.identity) : "");
@@ -263,7 +275,9 @@ import { flushHeld, later } from "../lib/send-outbox";
         ? `${count} live ${count === 1 ? "session matches" : "sessions match"}. Up and down choose, Tab or Enter inserts, Escape closes.`
         : tag
           ? `${count} ${count === 1 ? "channel matches" : "channels match"}. Up and down choose, Tab or Enter inserts, Escape closes.`
-          : `${count} ${count === 1 ? "emoji matches" : "emoji match"}. Up and down choose, Tab or Enter inserts, Escape closes.`,
+          : slash
+            ? `${count} ${slash.kind === "command" ? (count === 1 ? "command matches" : "commands match") : count === 1 ? "server matches" : "servers match"}. Up and down choose, Tab or Enter inserts, Escape closes.`
+            : `${count} ${count === 1 ? "emoji matches" : "emoji match"}. Up and down choose, Tab or Enter inserts, Escape closes.`,
   );
 
   function take(files: File[]): void {
@@ -603,6 +617,18 @@ import { flushHeld, later } from "../lib/send-outbox";
     field?.setSelectionRange(next.caret, next.caret);
   }
 
+  async function pickSlash(chosen: SlashOffer): Promise<void> {
+    if (!slash) return;
+    const next = insertSlash(text, slash, chosen.value);
+    text = next.text;
+    caret = next.caret;
+    active = 0;
+    status = `Inserted ${slash.kind === "command" ? `/${chosen.value}` : chosen.value}.`;
+    await tick();
+    field?.focus();
+    field?.setSelectionRange(next.caret, next.caret);
+  }
+
   async function pickEmoji(chosen: EmojiMatch): Promise<void> {
     if (!shortcode) return;
     const next = insertMention(text, shortcode, chosen.emoji);
@@ -624,6 +650,11 @@ import { flushHeld, later } from "../lib/send-outbox";
     if (tag) {
       const chosen = tagged[index];
       if (chosen) void pickChannel(chosen);
+      return;
+    }
+    if (slash) {
+      const offered = slashed[index];
+      if (offered) void pickSlash(offered);
       return;
     }
     const chosen = emojis[index];
@@ -807,7 +838,24 @@ import { flushHeld, later } from "../lib/send-outbox";
   {/if}
   <div class="field" data-working={ringing}>
     <BangHint id="composer-bang" text={bang} />
-    {#if open && !mention && !tag}
+    {#if open && slash}
+      <ul class="mentions" id="composer-mentions" role="listbox" aria-label={slash.kind === "command" ? "Slash commands" : "MCP servers"} use:backCloses={closeList}>
+        {#each slashed as offered, index (offered.value)}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <li
+            id={`mention-${index}`}
+            class="mention"
+            class:active={index === current}
+            role="option"
+            aria-selected={index === current}
+            onmousedown={(event) => { event.preventDefault(); void pickSlash(offered); }}
+          >
+            <code class="name">{slash.kind === "command" ? "/" : ""}{offered.value}</code>
+            {#if offered.summary}<span class="host">{offered.summary}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+    {:else if open && !mention && !tag}
       <ul class="mentions" id="composer-mentions" role="listbox" aria-label="Emoji" use:backCloses={closeList}>
         {#each emojis as match, index (match.emoji)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->

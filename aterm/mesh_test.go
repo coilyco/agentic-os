@@ -38,9 +38,7 @@ type meshHost struct {
 func meshDaemon(t *testing.T, fqdn string) *meshHost {
 	t.Helper()
 	// The fake seats draw no prompt box, so a delivery is not held for one.
-	grace := boxGrace
-	t.Cleanup(func() { boxGrace = grace })
-	boxGrace = 300 * time.Millisecond
+	fastBoxGrace(t)
 	d := newDaemon(func(format string, args ...any) { t.Logf(shortName(fqdn)+": "+format, args...) })
 	d.holdDir = testHoldDir(t)
 	d.launch = noLauncher

@@ -14,6 +14,7 @@ import { safely } from "./pane-watch";
 import { decodeLinks, decodePatterns, type LinkChannel } from "./link-refs";
 import { parseFrom } from "./messages";
 import type { ToolResult, View, ViewCsp } from "./mcp-apps";
+import type { SeatHints } from "./slash";
 import { FeedbackRefused, feedbackRefusal } from "./feedback";
 import { fileRefusal, IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { CANCELLED, type Source } from "./attach";
@@ -57,6 +58,11 @@ export interface Brokered {
 const UNLOCK_FEATURE = "unlock-token";
 /** The daemon spends a nonce on the fifth refusal, so move to a new channel first. */
 const UNLOCK_RETRIES = 3;
+// A link must hold this long before the redial waits start over, so one that welcomes
+// and drops again keeps growing them. Each welcome costs accounts an unlock.
+const STABLE_LINK_MS = 30_000;
+/** Tests that drop a link on purpose set stableLinkMs to 0, so each redial is a first. */
+export const redialTuning = { stableLinkMs: STABLE_LINK_MS };
 const SESSION_OVER = "Your sign-in ended. Sign in again to reconnect.";
 const MACHINE_GONE = "This machine is no longer on your account.";
 const MACHINE_OFFLINE = "This machine is offline. It is not connected to the broker.";
@@ -188,7 +194,7 @@ interface MessageView {
   text_cut?: boolean;
 }
 
-// ask_choice as the daemon sends it (coilyco/agentic-os#1724).
+// ask_choice as the daemon sends it.
 interface AskView {
   id: string;
   session: string;
@@ -225,6 +231,8 @@ interface Frame {
   preview?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
+  /** The reply to `seat_hints` (COI-3457). */
+  hints?: SeatHints | null;
   /** The reply to `page_find` (COI-5509). */
   held?: boolean;
   /** Beside `held`: this daemon hosted the page and it was removed (COI-5636). */
@@ -293,6 +301,7 @@ interface Frame {
   pins?: unknown;
   widgets?: unknown;
   ask_id?: string;
+  secret_ask?: { id: string; session: string; from?: string; path: string; note?: string; asked?: string };
   picks?: number[];
   state?: string;
   typing?: unknown;
@@ -672,6 +681,7 @@ export class DaemonHost implements HostConnection {
   // What a brokered welcome gave this channel, and how often a token was refused on it.
   private channel?: { daemonId: string; nonce: string; refusals: number };
   private attempt = 0;
+  private welcomedAt = 0;
   private redial?: ReturnType<typeof setTimeout>;
   private dialTimer?: ReturnType<typeof setTimeout>;
   // The build that answered first, which is the one that served this page.
@@ -698,6 +708,8 @@ export class DaemonHost implements HostConnection {
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private noteWrites = new Set<string>();
+  // Secret form answers in flight, by request id, so a refusal finds its card.
+  private secretWrites = new Map<string, string>();
   private draftReads = new Set<string>();
   private draftWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
@@ -854,11 +866,14 @@ export class DaemonHost implements HostConnection {
     // Replies will not come, and keystrokes sent into a dead link must not land later.
     this.pendingOpens.clear();
     this.closes.clear();
+    this.secretWrites.clear();
     this.reopens.clear();
     this.dismisses.clear();
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
+    if (this.welcomedAt && Date.now() - this.welcomedAt >= redialTuning.stableLinkMs) this.attempt = 0;
+    this.welcomedAt = 0;
     const delay = backoffDelay(this.attempt);
     if (delay === null) {
       this.resting = true;
@@ -1087,6 +1102,11 @@ export class DaemonHost implements HostConnection {
   }
 
   private linkChannel: LinkChannel | undefined;
+
+  async seatHints(session: string): Promise<SeatHints | null> {
+    if (!this.features.has("seat-hints")) return null;
+    return (await this.exchange({ type: "seat_hints", session })).hints ?? null;
+  }
 
   async discordChannels(): Promise<DiscordChannel[]> {
     if (!this.features.has("discord-channels")) return [];
@@ -1618,6 +1638,14 @@ export class DaemonHost implements HostConnection {
     this.dismissWrites.set(this.request({ type: "page_dismiss", page_id: pageId, dismissed }), pageId);
   }
 
+  answerSecret(askId: string, value: string): void {
+    this.secretWrites.set(this.request({ type: "secret_answer", ask_id: askId, secret: value }), askId);
+  }
+
+  cancelSecret(askId: string): void {
+    this.secretWrites.set(this.request({ type: "secret_cancel", ask_id: askId }), askId);
+  }
+
   dismissNote(noteId: string): void {
     this.noteWrites.add(this.request({ type: "note_dismiss", note_id: noteId }));
   }
@@ -1795,7 +1823,7 @@ export class DaemonHost implements HostConnection {
           return;
         }
         this.open = true;
-        this.attempt = 0;
+        this.welcomedAt = Date.now();
         const redialed = this.answered;
         this.answered = true;
         this.servedBy ??= frame.version;
@@ -1842,6 +1870,19 @@ export class DaemonHost implements HostConnection {
       }
       case "ask":
         if (frame.ask) this.emit({ type: "ask", ask: toAsk(frame.ask) });
+        return;
+      case "secret_ask":
+        if (frame.secret_ask) {
+          const { id, session, from = "", path, note = "", asked } = frame.secret_ask;
+          this.emit({ type: "secret_ask", ask: { id, session, from, path, note, at: Date.parse(asked ?? "") || Date.now() } });
+        }
+        return;
+      case "secret_settled":
+        if (frame.ask_id) this.emit({ type: "secret_settled", id: frame.ask_id });
+        return;
+      case "secret_stored":
+      case "secret_cancelled":
+        if (frame.id) this.secretWrites.delete(frame.id);
         return;
       case "asked":
         if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome, ...(frame.picks ? { picks: frame.picks } : {}), ...(frame.text ? { text: frame.text } : {}) });
@@ -1972,6 +2013,7 @@ export class DaemonHost implements HostConnection {
       case "approvals":
       case "link_resolve":
       case "discord_channels":
+      case "seat_hints":
       case "link_preview":
       case "approval_options":
       case "approval_settled":
@@ -2153,6 +2195,12 @@ export class DaemonHost implements HostConnection {
         }
         // A refused dismissal goes over again at the next unlock, so nothing is said.
         if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
+        const secretAsk = frame.id ? this.secretWrites.get(frame.id) : undefined;
+        if (frame.id && secretAsk) {
+          this.secretWrites.delete(frame.id);
+          this.emit({ type: "secret_refused", id: secretAsk, text: refused ? typingNotice(refused) : (frame.error ?? "The daemon would not store the secret.") });
+          return;
+        }
         if (frame.id && this.noteWrites.delete(frame.id)) {
           this.emit({ type: "note_refused", text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not put the note away."}` });
           return;

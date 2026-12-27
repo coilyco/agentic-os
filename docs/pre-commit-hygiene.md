@@ -9,7 +9,7 @@ text hygiene that are too disruptive to flip on everywhere at once.
 - the pre-push stage: a commit-only hook never runs on a rebase, so main can go red unseen (COI-1052). The cheap whole-repo validators, each about 2s or less (`documentation-size` near 2.5s), also declare `pre-push`, listed as `PRE_PUSH_HOOK_IDS` in [`hook_catalog.py`](../agentic_os/hook_catalog.py) and held by a test. Heavy hooks stay commit-only
 - `actionlint` on `.github/workflows/*.yml` and `.yaml`
 - `actions-run-one-line` rejects block, folded, escaped-newline, and physically split `run:` commands in GitHub workflows plus composite actions, and rejects a program body inlined into one line. A tracked script, composite action, or `just` verb owns the implementation while YAML invokes it from one line. See [one line, and no inlined body](#one-line-and-no-inlined-body)
-- `github-workflow-contract` rejects a `.github/workflows` file that runs on a label outside the GitHub-hosted contract or names the Forgejo host. See [the porting kit](dev-container.md#porting-a-workflow)
+- `github-workflow-contract` rejects a `.github/workflows` file that runs on a label outside the GitHub-hosted contract or names the Forgejo host. Local-only in agentic-os (COI-4990). See [the porting kit](dev-container.md#porting-a-workflow)
 - `shellcheck` on shell scripts
 - `typos` with repo-specific words in [`.typos.toml`](../.typos.toml)
 
@@ -35,7 +35,7 @@ tracked script or a composite action under `actions/`, pass inputs through
 ## Outbound link hygiene
 
 `dead-cross-links` returns early on anything carrying a scheme, so every link
-leaving the repo was unchecked. `outbound-link-hygiene` takes that half, offline
+leaving the repo was unchecked. `outbound-link-hygiene` (local-only, COI-4990) takes that half, offline
 because pre-commit must not depend on the network. Two renames earned it:
 `ward-mcp` became `mcp-beaver` and `cli-guard` became `umbra` while the profile
 README kept naming and linking both. Three `coilysiren.me/orgs/<org>/` links in
@@ -52,7 +52,7 @@ spelling, such as SSM parameters, pass with no allowlist. Liveness is
 job is not built yet. `check-composed-consumers` is a second network CLI, run by
 CI on pull requests: it fails a deleted composed source another repo's `roles.kdl` still selects. Page-shape validation is deferred until the format has
 more than one instance: its only draft is
-`coilysiren/inbox#417`.
+a record in the inbox repo.
 
 ## Manual opt-ins
 
@@ -60,10 +60,9 @@ more than one instance: its only draft is
   lower drama for the current shell style.
 - `unresolved-placeholder-guard` - manual stage only. Use it once the repo has
   enough allowlists for examples and quoted snippets.
-- `issue-reference-guard` - manual stage in the shipped definition, and agentic-os
-  runs it at pre-commit (COI-934). It skips fenced code, inline code, quoted
-  command examples, and test fixtures, and it leaves external upstream issue
-  links alone. Use it once the repo has local allowlists for historical references.
+- `issue-reference-guard` - not shipped, local to agentic-os (COI-4990), which runs
+  it at pre-commit (COI-934). It skips fenced code, inline code, quoted command
+  examples, and test fixtures, and it leaves external upstream issue links alone.
 
 Opting one in means adding it at `stages: [manual]` and supplying repo-local
 config under `[tool.agentic-os.<hook>]` in `pyproject.toml`: `enabled = true`
@@ -80,14 +79,11 @@ config path, a partner's name in a comment, a private repo named in a public
 README. None trip a secret scanner, but any turns `rg <term>` into a harvesting
 tool.
 
-Three leak and coupling classes reduce to one rule shape - *a string S must not
-appear in scope T, and the rule is stored encoded so grepping the rule reveals
-neither S nor the coupling*. **Sensitive data** is an employer or personal name
-whose threat model is `rg <name> | mail-merge` rather than decryption, so a
-reversible encoding is the right grade. **Private to public leak** is a bridge
-(private) identifier referenced from a flight-deck (public) repo, the wrong
-direction for data lockdown. **Dependency cycle** bans one direction of a
-repo-to-repo reference so the edge stays one-way.
+Three classes reduce to one rule shape: a string S must not appear in scope T,
+stored encoded so grepping the rule reveals neither. **Sensitive data** is a name
+whose threat model is `rg <name> | mail-merge`. **Private to public leak** is a
+bridge identifier referenced from a flight-deck repo. **Dependency cycle** bans
+one direction of a repo-to-repo reference.
 
 The ruleset (`agentic_os/pre_commit/leak_guard_rules.py`) stores every term as
 lowercase **hex**, never plaintext. The hook decodes each term **only in memory**
@@ -113,7 +109,12 @@ allowlisted, never flipped on fleet-wide. The hook scans the files pre-commit
 passes it, staged paths at commit and every tracked path under `--all-files`
 whatever is staged (COI-1743).
 
-## Managed line endings
+## Rollout: line endings and coverage
 
 The rollout also writes a `.gitattributes` block pinning `* text=auto eol=lf`.
 `text=auto` alone leaves it to `core.autocrlf`, splitting Windows from Linux.
+
+The applier and the audit read the GitHub registry of estate repos, never the
+checkouts alone (COI-114). A repo with no checkout is a gap. `--clone-missing`
+opens a pull request in it from a temporary clone, and the `hook-coverage`
+workflow audits the registry daily with `--source github`.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -25,6 +26,25 @@ type screen struct {
 	colored     bool // the pen has a foreground colour
 	// escaped and inString say where the last write left off, for maskStrings.
 	escaped, inString bool
+	// gen counts changes to the cells, and memo holds lines per gen: text, then typedText.
+	gen   uint64
+	memo  [2]linesMemo
+	input inputMemo
+}
+
+// inputMemo is claudeInput's answer for one change of the cells and one value of keys.
+type inputMemo struct {
+	gen       uint64
+	keys      bool
+	text      string
+	shell, ok bool
+	set       bool
+}
+
+type linesMemo struct {
+	gen   uint64
+	lines []string
+	set   bool
 }
 
 // blank marks a cell nothing was written to, and tail the right half of a wide rune.
@@ -69,7 +89,10 @@ func fitCells(old [][]rune, rows, cols int) [][]rune {
 }
 
 // write feeds terminal output into the screen.
-func (s *screen) write(data []byte) { s.parser.Parse(s.maskStrings(data)) }
+func (s *screen) write(data []byte) {
+	s.gen++
+	s.parser.Parse(s.maskStrings(data))
+}
 
 // maskStrings hides non-ASCII bytes in control strings, on a copy, since the parser
 // ends one at 0x9C, which "✳" holds. See references/screen-model.md.
@@ -106,6 +129,7 @@ func (s *screen) resize(rows, cols int) {
 	if rows == s.rows && cols == s.cols {
 		return
 	}
+	s.gen++
 	s.cells, s.rows, s.cols = fitCells(s.cells, rows, cols), rows, cols
 	s.top, s.bottom = 0, rows-1
 	s.row, s.col = min(s.row, rows-1), min(s.col, cols-1)
@@ -401,7 +425,20 @@ func (s *screen) text() []string { return s.lines(true) }
 // typedText is text with faint cells blank, so a placeholder does not read as typed.
 func (s *screen) typedText() []string { return s.lines(false) }
 
+// lines is rebuilt only after the cells change, since a seat reads it several times a
+// tick (COI-5888). Each caller gets its own slice of the cached strings.
 func (s *screen) lines(withFaint bool) []string {
+	memo := &s.memo[0]
+	if !withFaint {
+		memo = &s.memo[1]
+	}
+	if !memo.set || memo.gen != s.gen {
+		memo.gen, memo.lines, memo.set = s.gen, s.build(withFaint), true
+	}
+	return slices.Clone(memo.lines)
+}
+
+func (s *screen) build(withFaint bool) []string {
 	lines := make([]string, 0, s.rows)
 	for _, row := range s.cells {
 		var line strings.Builder
