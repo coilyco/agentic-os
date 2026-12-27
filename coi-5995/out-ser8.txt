@@ -1,0 +1,56 @@
+{
+ "table": {
+  "GATE": {
+   "n": 220,
+   "n_wait": 220,
+   "median_min": 61.483533333333334,
+   "p90_min": 1203.9668833333335
+  },
+  "KAI": {
+   "n": 7,
+   "n_wait": 7,
+   "median_min": 47.68268333333333,
+   "p90_min": 1135.17095
+  },
+  "KAI-unstamped": {
+   "n": 2,
+   "n_wait": 2,
+   "median_min": 51.3359,
+   "p90_min": 53.631883333333334
+  },
+  "OTHER": {
+   "n": 43,
+   "n_wait": 0,
+   "median_min": null,
+   "p90_min": null
+  },
+  "SEAT": {
+   "n": 1304,
+   "n_wait": 1304,
+   "median_min": 0.5467,
+   "p90_min": 0.9533333333333334
+  },
+  "SEAT-same-role": {
+   "n": 266,
+   "n_wait": 0,
+   "median_min": null,
+   "p90_min": null
+  }
+ },
+ "coverage": {
+  "stores": 57,
+  "stores_with_window_time": 57,
+  "seat_hours": 4440.9,
+  "stores_per_role": {
+   "eng-platform": 36,
+   "frontend-eng": 8,
+   "game-dev": 9,
+   "sysadmin-senior": 3,
+   "prod-director": 1
+  },
+  "excluded_sessions": {
+   "goose:no path": 2
+  }
+ }
+}
+coi_refs 393
