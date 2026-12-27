@@ -214,6 +214,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "how long a remote device stays unlocked with no action from its person, then it is locked and shown nothing. 0 or off never ends it",
 				Sources: cli.EnvVars(idleLockEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "loopback-unlock",
+				Usage:   "a browser on this host unlocks with a passkey or device key before it types, as a remote device does",
+				Sources: cli.EnvVars(loopbackUnlockEnv),
+			},
 			&cli.IntFlag{
 				Name:    "seat-limit",
 				Usage:   "the most live seats this host runs, 0 for no limit. Plain terminals do not count",
@@ -376,6 +381,7 @@ func newDaemonCommand() *cli.Command {
 				ResumeWindow:       resumeWindow,
 				ResumeUntilClose:   resumeUntilClose,
 				IdleLock:           idleLock,
+				LoopbackUnlock:     cmd.Bool("loopback-unlock"),
 				DraftStashAfter:    cmd.Duration("draft-stash-after"),
 				SeatLimit:          int(cmd.Int("seat-limit")),
 				SeatRoles:          seatRoles,

@@ -4,7 +4,7 @@
    .button and .icon-button names share these rules. A --btn-bg with its --btn-fg is a
    pair that lib/brand-controls.test.ts reads. */
 
-/* The core kit scale, vendored from the pinned manifest in kit-manifest.json (COI-5575).
+/* The core kit scale, vendored from the live /kit.json (COI-5575, COI-6062).
    check-kit-tokens fails when a value drifts from it. */
 :root {
   --k-lh-tight: 1.2;

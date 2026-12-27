@@ -6,7 +6,7 @@ Proof for one capped seat user on kserv, kept host-neutral for the cloud target 
 
 **Any process that can reach a listener could `spawn` any argv.** The loopback websocket treats a peer with no session above it as a browser on this host. The tailnet listener did too when the peer dialed the node's own tailnet name, because a source address that is one of the host's own addresses counted as local, so `remoteLocked` never applied. The tailnet policy now marks every peer remote, so an unauthenticated `spawn` gets `passkey_required` (`TestTailnetPeerOnThisHostCannotSpawnWithoutUnlocking`).
 
-**The loopback websocket is still open to a local process.** Keep it off for a seat user, or put a firewall rule in front.
+**The loopback websocket is still open to a local process.** Keep it off for a seat user, or put a firewall rule in front. `--loopback-unlock` asks a browser there for an unlock before it types ([loopback-typing.md](loopback-typing.md)).
 
 **What the tailnet change does not cover.** A locked remote peer can still attach and read seat screens. It reaches the host with a tailnet identity and no passkey.
 

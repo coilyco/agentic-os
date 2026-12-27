@@ -218,6 +218,8 @@ type daemon struct {
 	// idleClients are the unlocked remote devices the idle sweep watches, guarded by mu.
 	idleClients map[*client]struct{}
 	idleLimit   time.Duration
+	// loopbackUnlock makes a browser on this host unlock before it types. COI-3569.
+	loopbackUnlock bool
 	// pushMu orders roster pushes, so a delta never overtakes the one before it.
 	pushMu     sync.Mutex
 	conns      int
@@ -370,6 +372,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// IdleLock is how long a remote device stays unlocked with no action, 0 for no limit.
 	IdleLock time.Duration
+	// LoopbackUnlock asks a browser on this host for an unlock before it types.
+	LoopbackUnlock bool
 	// DraftStashAfter stashes a draft left untouched this long, 0 for never (COI-5489).
 	DraftStashAfter time.Duration
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
@@ -617,6 +621,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.hostAliases = options.HostAliases
 	d.idleLimit = options.IdleLock
+	d.loopbackUnlock = options.LoopbackUnlock
 	d.draftAfter = options.DraftStashAfter
 	d.seatEnv = options.SeatEnv
 	d.guardShims = options.GuardShims
@@ -2162,12 +2167,21 @@ func (d *daemon) typingRefusalVia(cl *client, message string, under func(pid int
 		return withReason(reasonPasskeyRequired, errors.New("unlock this device with its passkey or device key before it types"))
 	}
 	if !clientUnder(cl, under) {
+		if d.loopbackLocked(cl) {
+			return withReason(reasonPasskeyRequired, errors.New("unlock this browser with its passkey or device key before it types"))
+		}
 		return nil
 	}
 	if len(cl.pids) == 0 {
 		return withReason(reasonPeerUnread, errors.New("the daemon could not tell which process this connection is, so it cannot type"))
 	}
 	return withReason(reasonSessionDescendant, errors.New(message))
+}
+
+// loopbackLocked says a browser on this host has not yet proved a person is there. A
+// process outside every session otherwise types as the operator. COI-3569.
+func (d *daemon) loopbackLocked(cl *client) bool {
+	return d.loopbackUnlock && cl.web && !cl.remote && !d.users.Unlocked(cl)
 }
 
 // typingStanding is the answer a welcome carries, so a client can show its
@@ -2177,7 +2191,7 @@ func (d *daemon) typingStanding(cl *client) *typingStanding {
 	if err := d.typingRefusal(cl, ""); err != nil {
 		standing = &typingStanding{Reason: reasonFor(err)}
 	}
-	if cl.remote {
+	if cl.remote || (d.loopbackUnlock && cl.web) {
 		standing.Passkey, standing.DeviceKey = d.users.Standing(cl)
 	}
 	return standing
