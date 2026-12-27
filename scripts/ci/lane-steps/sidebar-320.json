@@ -1,0 +1,19 @@
+{
+  "name": "the phone sidebar at 320dp: no Messages panel, no dead seats list, a header of the view name only (COI-4473 readback)",
+  "start": "seat",
+  "steps": [
+    {"op": "adb", "args": ["shell", "wm", "size", "640x1280"]},
+    {"op": "adb", "args": ["shell", "wm", "density", "320"]},
+    {"op": "sleep", "seconds": 6},
+    {"op": "reopen"},
+    {"op": "keyboard", "action": "close"},
+    {"op": "eval", "js": "window.innerWidth", "expect": "^320$", "save": "width"},
+    {"op": "tap", "selector": "button.toggle[aria-controls=side-panel]"},
+    {"op": "sleep", "seconds": 2},
+    {"op": "assert", "js": "document.querySelector('aside.panel').dataset.open==='true'", "message": "the sidebar opened"},
+    {"op": "eval", "js": "JSON.stringify({buttons:[...document.querySelectorAll('aside.panel [role=tab], aside.panel button')].map(b=>(b.getAttribute('aria-label')||b.textContent).trim()).filter(Boolean).slice(0,40),headings:[...document.querySelectorAll('aside.panel h1,aside.panel h2,aside.panel h3')].map(h=>h.textContent.trim())})", "save": "panel"},
+    {"op": "assert", "js": "!/Messages/i.test(document.querySelector('aside.panel').innerText)", "message": "no Messages panel"},
+    {"op": "assert", "js": "!/Dead seats|Dead\\b/i.test(document.querySelector('aside.panel').innerText)", "message": "no dead seats list"},
+    {"op": "shot", "name": "sidebar-320"}
+  ]
+}
