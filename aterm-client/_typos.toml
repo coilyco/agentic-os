@@ -1,3 +1,7 @@
+# Vendored emoji shortcodes (mrs_claus, 2nd_place_medal) are names, not prose.
+[files]
+extend-exclude = ["gemoji.json"]
+
 [default.extend-words]
 # ser8 is a host name.
 ser = "ser"

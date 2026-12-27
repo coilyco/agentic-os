@@ -1,0 +1,10 @@
+claude
+--strict-mcp-config
+--mcp-config
+<HOME>/.aos/mcp/eng-platform-d8e397af03b5.json
+--name
+Beetle-Ox-ab12
+--settings
+<HOME>/.claude/settings.eng-platform.json
+--model
+opus

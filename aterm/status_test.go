@@ -93,7 +93,7 @@ func TestWriteStatusNamesWhatHoldsTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"s  prompt  quiet 1m30s, no input yet, Kai drafting, 2 pending", "-- prompt --", "Do you want to proceed?", "last 1 of 24x80"} {
+	for _, want := range []string{"s  prompt  quiet 1m30s, no input yet, operator drafting, 2 pending", "-- prompt --", "Do you want to proceed?", "last 1 of 24x80"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("output lacks %q:\n%s", want, out.String())
 		}

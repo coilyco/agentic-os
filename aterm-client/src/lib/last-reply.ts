@@ -1,4 +1,4 @@
-// A seat's last reply, pinned under the message box on a phone (COI-3253).
+// A seat's last reply, pinned under the message box on a phone.
 import { ageText } from "./age";
 
 /** "3m ago", "just now" under ten seconds, and empty when the daemon gave no time. */

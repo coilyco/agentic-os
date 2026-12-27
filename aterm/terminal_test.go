@@ -147,3 +147,30 @@ func TestWindowEnvironDropsTheLaunchingBundlesTerminal(t *testing.T) {
 		t.Fatalf("windowEnviron = %v, want only the bundle's terminal gone", got)
 	}
 }
+
+func TestRequireTerminalFallsBackFromAStaleInheritedVariable(t *testing.T) {
+	stale := "/Apps/Pruned.app/Contents/MacOS/kitty"
+	lookPath := func(name string) (string, error) {
+		if name == defaultTerminalBin {
+			return "/usr/local/bin/kitty", nil
+		}
+		return "", os.ErrNotExist
+	}
+
+	t.Setenv(terminalBinEnv, stale)
+	got, err := requireTerminal(lookPath, stale)
+	if err != nil || got != "/usr/local/bin/kitty" {
+		t.Fatalf("stale inherited variable: got %q, %v", got, err)
+	}
+
+	// A path the caller typed is not the inherited one, so it still fails loudly.
+	if _, err := requireTerminal(lookPath, "/typed/by/hand"); err == nil {
+		t.Fatal("an explicit missing terminal must still fail")
+	}
+
+	// No default to fall back to keeps the original error.
+	t.Setenv(terminalBinEnv, stale)
+	if _, err := requireTerminal(func(string) (string, error) { return "", os.ErrNotExist }, stale); err == nil {
+		t.Fatal("no usable terminal must still fail")
+	}
+}

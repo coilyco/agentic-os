@@ -6,7 +6,7 @@ The client ships two ways, from the same source. The deployment, not this direct
 
 The treehouse binary embeds the client it was released with (`just aterm-client-embed` stages `dist/` into `aterm/clientdist/` before the Go build, and the release build runs it first), so `brew upgrade aos` plus a daemon restart serves that release's page, over loopback and over tailnet HTTPS. The page dials the daemon that served it. A client-only change re-releases, since `aterm-client/**` is a trigger path of `aos-cli-release`. `just aterm-client-install-dir` syncs a build into `ATERM_CLIENT_DIR` instead, which wins over the embedded client for a dev loop and is read by nothing otherwise.
 
-**A browser that accepts gzip gets the build's `.gz` twin** of a file (COI-4034): the daemon serves `<path>.gz` with `Content-Encoding: gzip` and the original's type, and a file with a twin always varies on `Accept-Encoding`. Any other request gets the plain file. The embedded client and a `--client-dir` behave the same. On the bad-network harness's clean desktop run this took the cold load from 2.97 MB to 1.19 MB.
+**A browser that accepts gzip gets the build's `.gz` twin** of a file (COI-4034): the daemon serves `<path>.gz` with `Content-Encoding: gzip` and the original's type, and a file with a twin always varies on `Accept-Encoding`. Any other request gets the plain file. The embedded client and a `--client-dir` behave the same. On the retired bad-network harness's clean desktop run this took the cold load from 2.97 MB to 1.19 MB.
 
 ## Hosted
 
@@ -16,9 +16,15 @@ The treehouse binary embeds the client it was released with (`just aterm-client-
 
 `VITE_ATERM_APP=1` builds the page the app bundles, with base `/`. The webview serves it from `https://tauri.localhost`, which needs Tauri 2.1.0 or later with `useHttpsScheme`. The daemon refuses an origin that is not https, and admits this one in code, with no `--allow-origins` entry (COI-3645). Like the hosted build it has no "this Mac" host and adds hosts by name. It registers no service worker, since a cached shell would outlive an APK update, and shows no install card. It offers no passkey, because the relying party is coilyco.dev and the daemon spends the code before the page can notice. It unlocks with the phone's own key instead: when the daemon lists `device-key` and the page has the app's `window.__TAURI__` bridge, a locked device shows one button for the fingerprint prompt, or the enrollment steps and a code field. Otherwise it says the app cannot unlock yet (COI-2623). The plugin's calls and the frames are in [device-key.md](device-key.md).
 
+## Moving the hosted client
+
+Passkeys survive a move to another host under the relying party's domain. The daemon admits assertions from the built-in page and from each `--allow-origins` page on that domain or a subdomain, so add the new origin there first, and to every service that lists client origins. Browser storage does not move, so each device adds its hosts again, reinstalls, and turns notifications back on.
+
+Answer the old address with a 308 that keeps path and query, except its `sw.js`. A worker update refuses a redirect, so serve [`sw-retire.js`](../../../../aterm-client/pwa/sw-retire.js) there as `sw.js` with a 200.
+
 ## Hosts are added per device
 
-Tailnet names are opaque identifiers, so the hosted build ships none. The first time on a device, add each host by its tailnet name, and the device remembers it in local storage. A gate failure would expose no hostnames. Kai chose this on teable:coilyco/website#8256. A bare name is dialled on 443, where Tailscale Serve answers. A name with a port keeps it, and only `localhost` defaults to 7419, since the daemon's own tailnet listener on 7419 can refuse connections (COI-3437).
+Tailnet names are opaque identifiers, so the hosted build ships none. The first time on a device, add each host by its tailnet name, and the device remembers it in local storage. A gate failure would expose no hostnames. Kai chose this. A bare name is dialled on 443, where Tailscale Serve answers. A name with a port keeps it, and only `localhost` defaults to 7419, since the daemon's own tailnet listener on 7419 can refuse connections (COI-3437).
 
 ## Installed as an app
 

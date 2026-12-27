@@ -1,12 +1,15 @@
 <script lang="ts">
+  import UtcText from "./UtcText.svelte";
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
   import { onMount } from "svelte";
-  import { app, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
+  import { app, layout, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
   import { detectCue, SETTLE_MS } from "../lib/attention";
   import { SWIPE_PX, TOAST_MS, toastFor, type Toast } from "../lib/toast";
 
   // A phone or any touch screen has no hover, so a seat that starts waiting says so here.
   let touch = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px), (pointer: coarse)").matches);
-  // Taken when the cue fires, so a roster update cannot blank it before it is read (COI-3906).
+  // Taken when the cue fires, so a roster update cannot blank it before it is read.
   let toast = $state<Toast | null>(null);
   let held = false;
   let known: Set<string> | null = null;
@@ -21,7 +24,7 @@
     const read = () => (touch = query.matches);
     read();
     query.addEventListener("change", read);
-    // A backgrounded app does not spend the toast, so it is still there when Kai looks (COI-3906).
+    // A backgrounded app does not spend the toast, so it is still there when Kai looks.
     const seen = () => (document.hidden ? clearTimeout(timer) : toast && arm());
     document.addEventListener("visibilitychange", seen);
     return () => {
@@ -117,7 +120,7 @@
 </script>
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
-<div class="region" role="status" aria-live="polite">
+<div class="region" role="status" aria-live="polite" data-reading={layout.reading}>
   {#if toast && touch}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- The swipe is a pointer gesture only, and Dismiss is its keyboard and screen reader route. -->
@@ -137,11 +140,9 @@
       onfocusin={() => hold(true)}
       onfocusout={() => hold(false)}
     >
-      <button type="button" class="open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
-      <span class="text">{toast.text}</span>
-      <button type="button" class="dismiss" aria-label="Dismiss" onclick={hide}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-      </button>
+      <button type="button" class="button open" aria-label={`Open: ${toast.text}`} onclick={openFirst}>Open</button>
+      <span class="text"><UtcText text={toast.text} /></span>
+      <button type="button" class="dismiss" aria-label="Dismiss" use:tip={"Dismiss"} onclick={hide}><Icon name="close" /></button>
     </div>
   {/if}
 </div>
@@ -150,12 +151,24 @@
   /* Anchored to the top edge, inside the safe area, the width of the screen (COI-3906). It covers the
      seat bar only while it is up, and a swipe, Open or Dismiss clears it. */
   .region { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-  .toast { pointer-events: auto; touch-action: none; user-select: none; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 6px) 6px calc(var(--safe-left) + 8px); border-bottom: 2px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); transition: transform 180ms ease, opacity 180ms ease; }
+  .toast { pointer-events: auto; touch-action: none; user-select: none; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 6px)) calc(var(--safe-right) + 6px) 6px calc(var(--safe-left) + 8px); border-bottom: 2px solid var(--brand); background: var(--surface); color: var(--text); text-align: left; font-family: var(--font-display); box-shadow: 0 6px 24px var(--shade); transition: transform 180ms ease, opacity 180ms ease; }
+  /* A question's sheet has the whole screen and names the other askers itself (COI-4955). Clipped, so it is still announced. */
+  :global(body:has([data-sheet="true"])) .region { clip-path: inset(50%); }
   .toast.dragging { transition: none; }
-  .open { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--surface-2, var(--surface)); color: var(--text); font: 600 14px var(--font-body); flex: none; }
+  .open { flex: none; }
   .text { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
   .dismiss { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 8px; background: none; color: var(--muted); }
-  .dismiss svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
   .open:focus-visible, .dismiss:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* On its side the height is the scarce thing: a pill in the corner beside the rail, one line, not a full-width row. */
+  .region[data-reading="true"] { left: auto; right: max(8px, var(--safe-right)); top: 6px; width: min(480px, calc(100vw - 52px - var(--safe-left) - 16px)); }
+  .region[data-reading="true"] .toast { min-height: 0; padding: 0 0 0 4px; gap: 6px; border: 1px solid var(--brand); border-radius: 12px; }
+  .region[data-reading="true"] .text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Wider than a phone, the popup floats in the canopy band at the top of the main column, so it never covers a sidebar. */
+  @media (min-width: 721px) {
+    .region { position: sticky; top: 0; left: auto; right: auto; width: 100%; height: 0; flex: none; }
+    .toast { align-self: flex-start; width: auto; min-height: 0; margin: calc(var(--top-clear) + 8px) 16px 0; padding: 0 0 0 4px; border: 1px solid var(--brand); border-radius: 12px; }
+    .region[data-reading="true"] { position: fixed; height: auto; }
+  }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+  .toast { animation: bar-down 220ms var(--ease-arrive); }
 </style>

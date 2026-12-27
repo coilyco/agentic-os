@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -20,12 +21,19 @@ type screen struct {
 	parser      *ansi.Parser
 	wrapPending bool
 	top, bottom int
+	faint       bool
+	colored     bool // the pen has a foreground colour
+	// escaped and inString say where the last write left off, for maskStrings.
+	escaped, inString bool
 }
 
 // blank marks a cell nothing was written to, and tail the right half of a wide rune.
+// faintCell flags a dim cell (claude's placeholder), colorCell a foreground colour.
 const (
-	blank = rune(0)
-	tail  = rune(-1)
+	blank     = rune(0)
+	tail      = rune(-1)
+	faintCell = rune(1 << 24)
+	colorCell = rune(1 << 25)
 )
 
 func newScreen(rows, cols int) *screen {
@@ -61,7 +69,36 @@ func fitCells(old [][]rune, rows, cols int) [][]rune {
 }
 
 // write feeds terminal output into the screen.
-func (s *screen) write(data []byte) { s.parser.Parse(data) }
+func (s *screen) write(data []byte) { s.parser.Parse(s.maskStrings(data)) }
+
+// maskStrings hides non-ASCII bytes in control strings, on a copy, since the parser
+// ends one at 0x9C, which "✳" holds. See references/screen-model.md.
+func (s *screen) maskStrings(data []byte) []byte {
+	out, copied := data, false
+	for index, b := range data {
+		switch {
+		case s.inString:
+			switch {
+			case b == 0x07 || b == 0x18 || b == 0x1a:
+				s.inString = false
+			case b == 0x1b:
+				s.inString, s.escaped = false, true
+			case b >= 0x80:
+				if !copied {
+					out, copied = bytes.Clone(data), true
+				}
+				out[index] = '?'
+			}
+		case s.escaped:
+			s.escaped = b == 0x1b
+			// OSC, DCS, SOS, PM and APC.
+			s.inString = b == ']' || b == 'P' || b == 'X' || b == '^' || b == '_'
+		default:
+			s.escaped = b == 0x1b
+		}
+	}
+	return out
+}
 
 // resize keeps what fits of the old contents from the top left corner.
 func (s *screen) resize(rows, cols int) {
@@ -81,6 +118,12 @@ func (s *screen) print(r rune) {
 		s.lineFeed()
 	}
 	s.wrapPending = false
+	if s.faint {
+		r |= faintCell
+	}
+	if s.colored {
+		r |= colorCell
+	}
 	s.cells[s.row][s.col] = r
 	if width == 2 && s.col+1 < s.cols {
 		s.cells[s.row][s.col+1] = tail
@@ -144,12 +187,12 @@ func (s *screen) esc(cmd ansi.Cmd) {
 		}
 	case 'c':
 		s.clear(0, s.rows)
-		s.row, s.col = 0, 0
+		s.row, s.col, s.faint, s.colored = 0, 0, false, false
 	}
 }
 
 // csi handles the sequences a TUI repaints with: moves, erases, line and cell
-// inserts and deletes, scrolls, and the alternate screen.
+// inserts and deletes, scrolls, faint text, and the alternate screen.
 func (s *screen) csi(cmd ansi.Cmd, params ansi.Params) {
 	s.wrapPending = false
 	arg := func(index, fallback int) int {
@@ -204,8 +247,48 @@ func (s *screen) csi(cmd ansi.Cmd, params ansi.Params) {
 		s.savedR, s.savedC = s.row, s.col
 	case 'u':
 		s.row, s.col = min(s.savedR, s.rows-1), min(s.savedC, s.cols-1)
+	case 'm':
+		s.attributes(params)
 	case '?'<<8 | 'h', '?'<<8 | 'l':
 		s.privateMode(cmd, params)
+	}
+}
+
+// attributes follows faint, the one text attribute that changes what a box holds.
+func (s *screen) attributes(params ansi.Params) {
+	if len(params) == 0 {
+		s.faint, s.colored = false, false
+	}
+	for index := 0; index < len(params); index++ {
+		code, more, _ := params.Param(index, 0)
+		switch code {
+		case 0:
+			s.faint, s.colored = false, false
+		case 22:
+			s.faint = false
+		case 2:
+			s.faint = true
+		case 39:
+			s.colored = false
+		case 30, 31, 32, 33, 34, 35, 36, 37, 90, 91, 92, 93, 94, 95, 96, 97:
+			s.colored = true
+		case 38, 48, 58:
+			// 48 and 58 colour the background and underline, not the text.
+			s.colored = s.colored || code == 38
+			// A colour's own arguments, 5;n or 2;r;g;b or colon-joined, are not attributes.
+			if more {
+				for ; more && index+1 < len(params); _, more, _ = params.Param(index, 0) {
+					index++
+				}
+				continue
+			}
+			switch kind, _, _ := params.Param(index+1, 0); kind {
+			case 5:
+				index += 2
+			case 2:
+				index += 4
+			}
+		}
 	}
 }
 
@@ -291,20 +374,49 @@ func (s *screen) insertCells(n int) {
 	clear(line[s.col : s.col+n])
 }
 
+// cell is the rune drawn at a position, a space where nothing is, or off the screen.
+func (s *screen) cell(row, col int) rune {
+	if row < 0 || row >= s.rows || col < 0 || col >= s.cols {
+		return ' '
+	}
+	if r := s.cells[row][col]; r != blank && r != tail {
+		return r &^ (faintCell | colorCell)
+	}
+	return ' '
+}
+
+// span is the trimmed text of a row from one column to another, both included.
+func (s *screen) span(row, from, to int) string {
+	var text strings.Builder
+	for col := from; col <= to; col++ {
+		text.WriteRune(s.cell(row, col))
+	}
+	return strings.TrimSpace(text.String())
+}
+
 // text is the screen as lines, trailing blanks trimmed and trailing empty
 // lines dropped.
-func (s *screen) text() []string {
+func (s *screen) text() []string { return s.lines(true) }
+
+// typedText is text with faint cells blank, so a placeholder does not read as typed.
+func (s *screen) typedText() []string { return s.lines(false) }
+
+func (s *screen) lines(withFaint bool) []string {
 	lines := make([]string, 0, s.rows)
 	for _, row := range s.cells {
 		var line strings.Builder
 		for _, r := range row {
-			switch r {
-			case tail:
-			case blank:
-				line.WriteByte(' ')
-			default:
-				line.WriteRune(r)
+			if r == tail {
+				continue
 			}
+			if r&faintCell != 0 && !withFaint {
+				r = blank
+			}
+			r &^= faintCell | colorCell
+			if r == blank {
+				r = ' '
+			}
+			line.WriteRune(r)
 		}
 		lines = append(lines, strings.TrimRight(line.String(), " "))
 	}

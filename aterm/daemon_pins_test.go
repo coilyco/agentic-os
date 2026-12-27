@@ -38,17 +38,17 @@ func TestAPinOnOneClientReachesEveryOther(t *testing.T) {
 	if got := nextFrame(t, desktop, "pins").Pins; !slices.Equal(got.Pinned, []string{"scientist-evie"}) {
 		t.Fatalf("the other client hears the pin: %+v", got)
 	}
-	if _, err := desktop.request(frame{Type: "pin", Session: "scientist-evie", Pinned: no()}); err != nil {
-		t.Fatal(err)
+	unpinned, err := desktop.request(frame{Type: "pin", Session: "scientist-evie", Pinned: no()})
+	if err != nil || unpinned.Pins == nil {
+		t.Fatalf("unpin = %+v, %v", unpinned, err)
 	}
-	// The phone also heard its own pin broadcast, so each client reads to the latest set.
-	for _, c := range []*conn{phone, desktop} {
-		var got *pinSet
-		for range 3 {
-			if got = nextFrame(t, c, "pins").Pins; len(got.Unpinned) > 0 {
-				break
-			}
-		}
+	// request drops the desktop's own broadcast when it beats the reply, so the desktop is
+	// read from the reply. The phone may still hold its pin broadcast, so it reads on.
+	heard := nextFrame(t, phone, "pins").Pins
+	if len(heard.Unpinned) == 0 {
+		heard = nextFrame(t, phone, "pins").Pins
+	}
+	for _, got := range []*pinSet{unpinned.Pins, heard} {
 		if len(got.Pinned) != 0 || !slices.Equal(got.Unpinned, []string{"scientist-evie"}) {
 			t.Fatalf("an unpin clears the pin on every client and is remembered against a role default: %+v", got)
 		}

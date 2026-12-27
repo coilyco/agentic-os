@@ -3,39 +3,39 @@
 </script>
 
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import BrowserPane from "./BrowserPane.svelte";
   import MediaViewer from "./MediaViewer.svelte";
-  import MessagesPanel from "./MessagesPanel.svelte";
   import TerminalPane from "./TerminalPane.svelte";
+  import SeatDocs from "./SeatDocs.svelte";
   import ViewsPanel from "./ViewsPanel.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
-  import { app, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
-  import type { PeerMessage, Session } from "../lib/protocol";
-  import { escapeAnswered, escapeHides, openAfterPick } from "../lib/sheet";
-  import type { SideTab } from "../lib/side-tab";
+  import { app, closeTerminal, layout, markMediaSeen, mediaOf, unseenMedia, viewsFor } from "../lib/app.svelte";
+  import type { Session } from "../lib/protocol";
+  import { escapeAnswered, escapeHides } from "../lib/sheet";
+  import { focusSidebarButton } from "../lib/seat-sidebar.svelte";
+  import { panelTabs, type SideTab } from "../lib/side-tab";
   import { terminalFor } from "../lib/terminals";
-  import { tablistKeys } from "../lib/tabs";
 
   let {
     session,
-    messages,
-    selfRole,
-    colorOf,
     accent,
-    tab = $bindable("messages"),
+    tab = $bindable("views"),
     open = $bindable(false),
     onpick,
     onclose,
-    focusMessage = null,
     focusFile = null,
     focusPage = null,
     onpopout,
+    onclosepreview,
     question,
+    actions,
+    onfind,
+    seatRows,
+    rail = false,
+    slide = false,
   }: {
     session: Session;
-    messages: PeerMessage[];
-    selfRole: string;
-    colorOf: (role: string) => string;
     accent: string;
     tab?: SideTab;
     /** Below the split breakpoint the panel is a bottom sheet, and this is whether it is raised. */
@@ -44,20 +44,30 @@
     onpick?: (tab: SideTab) => void;
     /** Beside the seat, closes the panel. A sheet is put away with `open` instead (COI-3820). */
     onclose?: () => void;
-    /** A message the transcript pointed at. The Messages tab opens it. */
-    focusMessage?: { id: string; n: number } | null;
     /** A file the seat asked to put in front of Kai. The Files tab shows it (COI-3895). */
     focusFile?: { id: string; n: number } | null;
     /** A page the seat asked to bring up. The Views tab docks it (COI-3905). */
     focusPage?: { id: string; n: number } | null;
     /** Opens a file in the viewer over the seat. */
     onpopout?: (id: string) => void;
+    /** Put the file preview away, leaving the panel as it was before the file came up (COI-4718). */
+    onclosepreview: () => void;
     /** A seat's question, pinned above the tab content so a file stays in view under it (COI-3865). */
     question?: Snippet;
+    /** The seat's own Find and More, in the picker's row (COI-4088, COI-4717). */
+    actions?: Snippet;
+    /** Find and every seat action, flat in a phone's view menu, which is all its header holds. */
+    onfind?: () => void;
+    seatRows?: Snippet<[() => void]>;
+    /** An icon rail beside the panel picks the view and holds Find and More, so the head only names it. */
+    rail?: boolean;
+    /** The person just opened it, so it slides in. A panel that was already open does not. */
+    slide?: boolean;
   } = $props();
 
   // Tracks the stylesheet's own breakpoint, so the sheet's controls exist exactly when the sheet does.
-  let narrow = $state(false);
+  // Read at once: a hidden phone sheet must not start the shell its tab would show.
+  let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 1000px)").matches);
   onMount(() => {
     const query = matchMedia("(max-width: 1000px)");
     const read = () => (narrow = query.matches);
@@ -67,29 +77,25 @@
   });
 
   function pick(id: SideTab): void {
-    open = openAfterPick(narrow, open, tab, id);
     tab = id;
     onpick?.(id);
   }
 
-  // A phone on its side has no strip: the panel is out of sight until one small button raises it.
+  // A phone on its side lays the panel beside the rail rather than under the bar.
   const reading = $derived(layout.reading && narrow);
 
-  // The strip folds into one menu button when its tabs would overflow, and opens again when they fit (COI-3865).
-  let folded = $state(false);
+  // A shell starts when its pane mounts, so it waits for the sheet to be raised once.
+  let shown = $state(false);
+  $effect(() => {
+    if (!narrow || open) shown = true;
+  });
+
+  // One button picks what the sidebar shows, never a row of tabs.
   let menuOpen = $state(false);
-  let headEl = $state<HTMLDivElement>();
-  let measureEl = $state<HTMLDivElement>();
-  const switchId = () => (folded ? "side-switch" : `side-tab-${tab}`);
 
   function hide(): void {
     open = false;
-    void tick().then(() => document.getElementById(reading ? "side-reveal" : switchId())?.focus());
-  }
-
-  function reveal(): void {
-    open = true;
-    void tick().then(() => document.getElementById(switchId())?.focus());
+    void tick().then(focusSidebarButton);
   }
 
   function escape(event: KeyboardEvent): void {
@@ -112,36 +118,30 @@
   const shellLive = $derived(terminalFor(app.terminals, session.id)?.exit === null);
   const files = $derived(app.connection?.media ? mediaOf(session.id) : []);
 
-  // The strip stays laid out while folded, out of sight at its own width, so what it needs is
-  // always measurable and a layout mid-change can never leave it folded.
-  function fit(): void {
-    if (!headEl || !measureEl) return;
-    const close = headEl.querySelector<HTMLElement>(".hide")?.offsetWidth ?? 0;
-    const next = measureEl.scrollWidth > headEl.clientWidth - close + 0.5;
-    if (next !== folded) {
-      folded = next;
-      if (!next) menuOpen = false;
-    }
-  }
-  $effect(() => {
-    const observed = [headEl, measureEl].filter((each): each is HTMLDivElement => !!each);
-    if (observed.length < 2 || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
-    for (const each of observed) observer.observe(each);
-    void document.fonts?.ready.then(fit);
-    return () => observer.disconnect();
-  });
-  $effect(() => {
-    void tabs.length;
-    void open;
-    void tick().then(fit);
-  });
-
   function choose(id: SideTab): void {
     menuOpen = false;
     pick(id);
     void tick().then(() => document.getElementById("side-switch")?.focus());
   }
+
+  /** A phone menu item that acts on something other than which view shows. */
+  function act(run: () => void): void {
+    menuOpen = false;
+    run();
+  }
+
+  // Ending the shell replaces the pane, so focus returns to the menu's button.
+  function endShell(): void {
+    closeTerminal(session.id);
+    void tick().then(() => document.getElementById("side-switch")?.focus());
+  }
+
+  // Another seat starts with the menu put away.
+  const seatId = $derived(session.id);
+  $effect(() => {
+    void seatId;
+    menuOpen = false;
+  });
 
   function toggleMenu(): void {
     menuOpen = !menuOpen;
@@ -149,7 +149,9 @@
   }
 
   function menuKeys(event: KeyboardEvent): void {
-    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role='menuitemradio']")];
+    // A row that answered the key itself, as the view picker does, keeps it.
+    if (event.defaultPrevented) return;
+    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled)")];
     const at = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "Escape") {
       event.preventDefault();
@@ -162,7 +164,13 @@
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       items[event.key === "Home" ? 0 : items.length - 1]?.focus();
-    } else if (event.key === "Tab") menuOpen = false;
+    }
+  }
+
+  // Tab walks the rows, so the menu goes only once focus has left it.
+  function menuLeft(event: FocusEvent): void {
+    const to = event.relatedTarget as HTMLElement | null;
+    if (to && !to.closest(".switch")) menuOpen = false;
   }
 
   // A tap anywhere else puts the menu away, as a native select does.
@@ -175,130 +183,116 @@
     return () => document.removeEventListener("pointerdown", away);
   });
   const unseenFiles = $derived(unseenMedia(session.id));
-  const tabs = $derived([
-    { id: "messages" as const, label: "Messages", badge: messages.length ? String(messages.length) : "" },
-    // Only a seat that shared something has the tab, so a phone's strip keeps its four (COI-3865 makes the strip a dropdown).
-    ...(files.length > 0 || tab === "files" ? [{ id: "files" as const, label: "Files", badge: unseenFiles ? String(unseenFiles) : "" }] : []),
-    { id: "views" as const, label: "Views", badge: viewCount ? String(viewCount) : "" },
-    { id: "browser" as const, label: "Browser", badge: browserLive ? "live" : "" },
-    { id: "terminal" as const, label: "Terminal", badge: shellLive ? "live" : "" },
-  ]);
+  const tabs = $derived(panelTabs({ files: files.length, docs: app.connection?.seatFiles !== undefined, unseen: unseenFiles, views: viewCount, browserLive, shellLive, current: tab }));
+  const current = $derived(tabs.find((each) => each.id === tab) ?? tabs[0]!);
 </script>
 
 <!-- Escape is heard here only because the keys it answers come from controls inside this panel. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
-  class="panel"
+  class="panel bark"
+  use:backCloses={narrow && open && hide}
   data-open={open}
   data-reading={reading}
-  aria-label={`${session.identity}'s ${files.length ? "messages, files" : "messages"}, views, browser, and terminal`}
+  data-rail={rail}
+  data-slide={slide}
+  aria-label={`${session.identity}'s ${files.length ? "files, " : ""}views, browser, and terminal`}
   onkeydown={escape}
 >
   {#if question}
     <div class="question">{@render question()}</div>
   {/if}
-  {#if reading && !open}
-    <button type="button" id="side-reveal" class="reveal" aria-label={`Open the side panel, ${messages.length} messages`} aria-controls="side-panel" aria-expanded="false" onclick={reveal}>
-      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M10 3v10" stroke="currentColor" stroke-width="1.5" /></svg>
-    </button>
-  {/if}
-  <div class="head" bind:this={headEl}>
-    <div class="tabs measure" bind:this={measureEl} aria-hidden="true">
-      {#each tabs as each (each.id)}
-        <span class="tab-copy">{each.label}{#if each.badge}<span class="badge" data-live={each.badge === "live"}><span class="word">{each.badge}</span></span>{/if}</span>
-      {/each}
-    </div>
-    {#if folded}
-      {@const current = tabs.find((each) => each.id === tab) ?? tabs[0]!}
-      <div class="switch">
-        <button type="button" id="side-switch" class="switch-button" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="side-menu" aria-label={`${current.label}${current.badge ? `, ${current.badge}` : ""}. Switch the side panel's view`} onclick={toggleMenu}>
-          {current.label}
-          {#if current.badge}<span class="badge" data-live={current.badge === "live"}><span class="word">{current.badge}</span></span>{/if}
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        {#if menuOpen}
-          <!-- svelte-ignore a11y_interactive_supports_focus -->
-          <div id="side-menu" class="menu" role="menu" aria-label="Side panel views" data-up={narrow && !open} onkeydown={menuKeys}>
+  <div class="head">
+    {#if rail}
+      <h2 id="side-title" class="title" tabindex="-1">{current.label}{#if current.badge}<span class="badge" data-live={current.badge === "live"}>{current.badge}</span>{/if}</h2>
+    {:else}
+    <div class="switch">
+      <button type="button" id="side-switch" class="switch-button" aria-expanded={menuOpen} aria-controls="side-menu" aria-label={`${current.label}${current.badge ? `, ${current.badge}` : ""}. Switch the side panel's view, and seat options`} onclick={toggleMenu}>
+        {current.label}
+        {#if current.badge}<span class="badge" data-live={current.badge === "live"}><span class="word">{current.badge}</span></span>{/if}
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+      {#if menuOpen}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div id="side-menu" class="menu" use:backCloses={() => (menuOpen = false)} role="group" aria-label="Sidebar menu" onkeydown={menuKeys} onfocusout={menuLeft}>
+          <div class="views" role="menu" aria-label="Side panel views">
             {#each tabs as each (each.id)}
-              <button type="button" role="menuitemradio" id={`side-item-${each.id}`} aria-checked={tab === each.id} tabindex="-1" onclick={() => choose(each.id)}>
+              <button type="button" role="menuitemradio" id={`side-item-${each.id}`} aria-checked={tab === each.id} onclick={() => choose(each.id)}>
                 <span>{each.label}</span>
                 {#if each.badge}<span class="badge" data-live={each.badge === "live"}>{each.badge}</span>{/if}
               </button>
             {/each}
           </div>
-        {/if}
-      </div>
-    {:else}
-    <div class="tabs" role="tablist" aria-orientation="horizontal" tabindex="-1" onkeydown={tablistKeys}>
-      {#each tabs as each (each.id)}
-        <button
-          role="tab"
-          type="button"
-          id={`side-tab-${each.id}`}
-          aria-selected={tab === each.id}
-          aria-controls="side-panel"
-          tabindex={tab === each.id ? 0 : -1}
-          onclick={() => pick(each.id)}
-        >
-          {each.label}
-          {#if each.badge}<span class="badge" data-live={each.badge === "live"}><span class="word">{each.badge}</span></span>{/if}
-        </button>
-      {/each}
+          {#if narrow}
+            <div class="rule" role="separator"></div>
+            <button type="button" onclick={() => act(() => onfind?.())}>Find in output</button>
+            {@render seatRows?.(() => (menuOpen = false))}
+            <div class="rule" role="separator"></div>
+            {#if tab === "terminal" && shellLive}
+              <button type="button" onclick={() => act(endShell)}>End the shell</button>
+            {/if}
+            <!-- The seat bar's button closes it too, but an alert can cover the bar. -->
+            <button type="button" onclick={() => act(hide)}>Close the sidebar</button>
+          {/if}
+        </div>
+      {/if}
     </div>
     {/if}
-    {#if narrow && open}
-      <button type="button" class="hide" aria-label="Close the side panel" title="Close the side panel" aria-controls="side-panel" onclick={hide}>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-      </button>
-    {:else if !narrow && onclose}
-      <button type="button" class="hide" aria-label="Close the side panel" title="Close the side panel (Esc)" aria-controls="side-panel" aria-keyshortcuts="Escape" onclick={onclose}>
+    {#if actions}{@render actions()}{/if}
+    {#if rail || (!narrow && onclose)}
+      <button type="button" class="hide" aria-label="Close the side panel" title="Close the side panel (Esc)" aria-controls="side-panel" aria-keyshortcuts="Escape" onclick={() => (narrow ? hide() : onclose?.())}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
       </button>
     {/if}
   </div>
-  <div id="side-panel" class="content" data-tab={tab} role="tabpanel" aria-labelledby={switchId()} tabindex="-1">
-    {#if tab === "messages"}
-      <MessagesPanel {messages} {selfRole} {colorOf} focus={focusMessage} />
-    {:else if tab === "files"}
+  <div id="side-panel" class="content" data-tab={tab} role="region" aria-label={current.label} tabindex="-1">
+    {#if tab === "files"}
       {#if app.connection?.media}
-        <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} {onpopout} />
+        <MediaViewer docked channel={app.connection.media} items={files} seat={session.identity} label={`Files ${session.identity} shared`} focus={focusFile} sheet={narrow} onclose={onclosepreview} onseen={() => markMediaSeen(session.id)} {onpopout} />
       {:else}
-        <p class="empty">This host does not share files.</p>
+        <p class="th-empty">This host does not share files.</p>
+      {/if}
+    {:else if tab === "docs"}
+      {#if app.connection?.seatFiles}
+        {#key session.id}<SeatDocs channel={app.connection.seatFiles} sessionId={session.id} identity={session.identity} host={app.hosts.find((each) => each.id === app.attachedHostId)?.label ?? "this host"} unlocked={app.typing.allowed} />{/key}
+      {:else}
+        <p class="th-empty">This host cannot show a seat's files yet.</p>
       {/if}
     {:else if tab === "views"}
       <ViewsPanel {session} focus={focusPage} />
     {:else if tab === "browser"}
       <BrowserPane {session} />
-    {:else}
+    {:else if shown}
       <TerminalPane {session} {accent} />
     {/if}
   </div>
 </aside>
 
 <style>
-  .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
-  .head { display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
-  .tabs { display: flex; flex: 1; min-width: 0; gap: 0; padding: 8px 8px 0; overflow-x: auto; }
-  [role="tab"], .tab-copy { min-height: 40px; padding: 0 6px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand); }
-  .head { position: relative; }
-  .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; width: max-content; overflow: visible; }
+  .panel { --ground: var(--frame); background-color: var(--ground); display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--line); }
+  /* The shell in here is wall too. Dark only: seven light inks drop under AA on --frame (COI-4782). */
+  :global(:root:not([data-theme="light"])) .panel { --terminal: var(--frame); --terminal-veil: color-mix(in srgb, var(--frame) 87%, transparent); --ansi-black: var(--frame); }
+  /* The rule is the row's, edge to edge under the picker and the close button, for every section the picker opens (COI-4152). */
+  .head { position: relative; display: flex; align-items: flex-end; box-shadow: inset 0 -2px 0 var(--brand); }
   .switch { position: relative; flex: 1; min-width: 0; display: flex; padding: 8px 8px 0; }
-  .switch-button { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid var(--brand); background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .title { flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 0 16px; display: flex; align-items: center; gap: 8px; font: 600 15px var(--font-display); }
+  .title:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .switch-button { min-height: 40px; padding: 0 9px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .switch-button:focus-visible, .menu button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-  .menu { position: absolute; z-index: 8; top: calc(100% + 4px); left: 8px; min-width: 200px; max-width: calc(100% - 16px); padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
-  .menu[data-up="true"] { top: auto; bottom: calc(100% + 4px); }
+  /* Under the sidebar's button at the top right, and it scrolls when a short phone cannot hold it. */
+  .menu { position: absolute; z-index: 8; top: calc(100% + 4px); right: 8px; box-sizing: border-box; width: min(260px, calc(100% - 16px)); max-height: calc(100dvh - var(--sheet-top, 72px) - 56px - var(--bottom-clear)); overflow-y: auto; overscroll-behavior: contain; padding: 4px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); display: flex; flex-direction: column; }
+  .menu > :global(*), .views { flex: none; }
+  .views { display: flex; flex-direction: column; }
   .menu button { min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--text-soft); font: 600 15px var(--font-display); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
   .menu button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .menu .rule { flex: none; height: 1px; margin: 4px 8px; background: var(--line); }
   .menu button[aria-checked="true"] { color: var(--text); box-shadow: inset 3px 0 0 var(--brand); }
   .panel:has(.question) .content { min-height: 160px; }
   .badge { font-family: var(--font-body); font-weight: 600; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--text-soft); }
   .badge[data-live="true"] { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
-  /* A badge sits on its tab's corner instead of widening the strip, so four tabs always fit and only a fifth folds it (COI-3865). "live" is a dot, still in the accessible name. */
-  [role="tab"], .tab-copy { position: relative; }
-  [role="tab"] .badge, .tab-copy .badge { position: absolute; top: 1px; right: -2px; padding: 0 5px; font-size: 10px; line-height: 14px; }
-  [role="tab"] .badge[data-live="true"], .tab-copy .badge[data-live="true"] { top: 5px; right: 1px; width: 8px; height: 8px; padding: 0; background: var(--ok); }
-  [role="tab"] .badge[data-live="true"] .word, .tab-copy .badge[data-live="true"] .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* "live" is a dot, still in the accessible name. */
+  .switch-button .badge[data-live="true"] { width: 8px; height: 8px; padding: 0; background: var(--ok); position: relative; }
+  .switch-button .badge[data-live="true"] .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .hide { flex: none; align-self: center; width: 44px; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--text-soft); }
   .hide:hover { color: var(--text); }
   .hide:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
@@ -308,31 +302,33 @@
   .question { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .question :global(.card) { margin: 0 12px; }
   .content[data-tab="files"] { overflow: hidden; padding-top: 0; padding-bottom: 0; }
-  .empty { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
-  @media (max-width: 480px) {
-    .tabs { gap: 0; padding: 4px 4px 0; }
-    [role="tab"], .tab-copy { padding: 0 6px; font-size: 14px; }
-  }
-  @media (max-width: 360px) {
-    [role="tab"], .tab-copy { padding: 0 5px; font-size: 13px; }
-  }
-  /* A bottom sheet over the seat's terminal. Its tab strip always shows, and SessionPanel keeps that strip's height clear of the composer.
-     Fixed to the window, since the shell's own sidebar and header can leave the page body too short to read a sheet in.
-     The strip stays even with nothing to show: it is the only way to reach Messages, Views, Browser and Terminal. Its tabs are the full 44px strip, so the touch target is the strip. */
+  /* Below the split the sidebar is a sheet over the seat, out of sight until the one button at the top right raises it (COI-4088).
+     Fixed to the window, since the shell's own sidebar and header can leave the page body too short to read a sheet in. */
   @media (max-width: 1000px) {
-    .tabs, .switch { padding: 0; }
-    [role="tab"], .switch-button { min-height: 44px; }
-    .panel { position: fixed; left: var(--safe-left); right: var(--safe-right); bottom: 0; z-index: 5; height: var(--strip); border-left: none; border-top: 1px solid var(--line); background: var(--ground); }
-    .head { height: calc(var(--strip) - var(--bottom-clear)); flex: none; }
-    .panel[data-open="false"] .content { display: none; }
-    .panel[data-open="true"] { top: var(--sheet-top, 72px); height: auto; padding-bottom: var(--bottom-clear); }
-    /* Reading mode, a phone on its side: no strip. One 44px button, inside the safe-area insets, raises the panel over the whole terminal beside the 52px rail, only while open (COI-3741). */
-    .panel[data-reading="true"] { left: auto; right: 0; top: 0; bottom: 0; height: auto; width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; background: transparent; }
-    .panel[data-reading="true"][data-open="false"] { width: 0; padding: 0; }
-    .panel[data-reading="true"][data-open="false"] .head { display: none; }
-    .panel[data-reading="true"][data-open="true"] { height: auto; border-left: 1px solid var(--line); background: var(--ground); }
-    .panel[data-reading="true"][data-open="true"] .head { height: 44px; }
-    .panel[data-reading="true"] .reveal { position: fixed; display: grid; place-items: center; top: max(4px, var(--safe-top)); right: max(4px, var(--safe-right)); width: 44px; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--control-line); background: color-mix(in srgb, var(--ground) 82%, transparent); color: var(--text); }
-    .reveal:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .switch { padding: 0; }
+    .switch-button { min-height: 44px; }
+    .panel { position: fixed; left: var(--safe-left); right: var(--safe-right); top: var(--sheet-top, 72px); bottom: 0; z-index: 5; padding-bottom: var(--bottom-clear); border-left: none; border-top: 1px solid var(--line); background: var(--ground); }
+    .panel[data-open="false"] { display: none; }
+    .head { height: 44px; flex: none; }
+    .title { min-height: 44px; }
+    /* The shell's own row only says whose it is and ends it, both in the view menu. A ! line keeps its label. */
+    .panel[data-rail="false"] .content :global(.pane > .bar:not(:has(.bang))) { display: none; }
+    /* Beside a rail the sheet is a drawer from the rail's edge, the whole height, over the seat. */
+    .panel[data-rail="true"] { position: absolute; left: auto; right: 0; top: 0; bottom: 0; width: min(440px, 100%); border-top: none; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / 0.4); }
+    /* A phone on its side: the panel covers the seat beside the 52px rail (COI-3741). */
+    .panel[data-reading="true"] { left: auto; right: 0; top: var(--top-clear); width: calc(100vw - 52px - var(--safe-left)); padding-right: var(--safe-right); border-top: none; border-left: 1px solid var(--line); }
   }
+  /* Below the split: a sheet rises and sinks, a drawer comes in from its edge. */
+  @media (max-width: 1000px) {
+    .panel[data-rail="false"] { animation: sheet-up 240ms var(--ease-arrive); }
+    .panel[data-rail="true"], .panel[data-reading="true"] { animation: edge-in 200ms var(--ease-arrive); }
+    /* Older engines drop the whole line and shut at once. */
+    .panel[data-rail="false"][data-reading="false"][data-open="false"] { translate: 0 100%; transition: translate 180ms cubic-bezier(0.4, 0, 1, 1), display 180ms allow-discrete; }
+  }
+  .menu { transform-origin: top right; animation: pop-in 150ms var(--ease-arrive); }
+  /* Out from under the rail, which never moves. */
+  @media (prefers-reduced-motion: no-preference) {
+    .panel[data-slide="true"] { animation: slide-out 180ms ease-out; }
+  }
+  @keyframes slide-out { from { transform: translateX(24px); opacity: 0; } }
 </style>

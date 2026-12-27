@@ -16,7 +16,24 @@ export interface TabReading {
 const MARK = "[☐☒✔✓■□]";
 const TAB = new RegExp(`(${MARK})\\s+(.+?)(?=\\s{2,}${MARK}|\\s*→\\s*$|\\s*$)`, "gu");
 
+// 2.1.341 titles the bar "Ask", ends it in Submit and checks an answered tab after it.
+const ASK_BAR = /^\s*Ask\s{2,}(?=\S.*\sSubmit\s*$)/u;
+const ASK_TAB = /\S+(?: \S+)*/gu;
+const ASKED = / [✔✓]$/u;
+
+function parseAskBar(line: string, from: number): DialogTab[] {
+  return [...line.slice(from).matchAll(ASK_TAB)].map((match) => {
+    const label = match[0].replace(ASKED, "");
+    return { label, answered: label !== match[0], submit: /^submit$/i.test(label), col: from + match.index };
+  });
+}
+
 export function parseTabBar(line: string): DialogTab[] | null {
+  const ask = ASK_BAR.exec(line);
+  if (ask) {
+    const found = parseAskBar(line, ask[0].length);
+    return found.length >= 2 ? found : null;
+  }
   if (!new RegExp(`^\\s*←\\s+${MARK}`, "u").test(line)) return null;
   const tabs = [...line.matchAll(TAB)].map((match) => ({
     label: match[2]!.trim(),

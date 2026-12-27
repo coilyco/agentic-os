@@ -1,0 +1,11 @@
+❯ /rate-limit-options
+  ⎿  You've hit your weekly limit · resets Dec 18, 10pm (UTC)
+
+────────────────────────────────────────────────────────────────────────────────
+  What do you want to do?
+
+  ❯ 1. Stop and wait for limit to reset
+    2. Wait here, then continue automatically shortly
+    3. Switch to usage credits
+
+  enter to confirm · esc to cancel

@@ -505,7 +505,7 @@ def main() -> int:
     if not is_enabled(HOOK_ID):
         print(f"{HOOK_ID}: disabled by repo config")
         return 0
-    # On by default since #1119. The docstring above carries the reason.
+    # On by default. The docstring above carries the reason.
     header_cap = get_bool_option(HOOK_ID, "header_cap", True)
     comments_below_content = get_bool_option(
         HOOK_ID, "yaml_comments_below_content", False

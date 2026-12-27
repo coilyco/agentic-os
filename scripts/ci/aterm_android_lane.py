@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import os
 import re
 import subprocess
 import sys
@@ -19,8 +18,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 APP = "dev.coilyco.treehouse"
-FAKE_RECOGNIZER = f"{APP}/{APP}.dictation.FakeRecognitionService"
-VOSK_RECOGNIZER = f"{APP}/{APP}.dictation.VoskRecognitionService"
 
 
 def _journey_module():
@@ -43,8 +40,6 @@ class Lane(J.Journey):
         self.plan = plan
         self.results: list[dict] = []
         self.saved: dict[str, str] = {}
-        self.recognizer_before = ""
-        self.model_pushed = False
 
     # A failed step stops the run, after a screenshot and the evidence files.
     def run(self) -> None:
@@ -53,12 +48,13 @@ class Lane(J.Journey):
         try:
             if "reply" in self.plan:
                 self.reply_seat(self.plan["reply"])
+            if "menu" in self.plan:
+                self.menu_seat(self.plan["menu"])
             if start in ("seat", "launch"):
                 self.install_and_launch()
                 self.attach_page()
             if start == "seat":
                 self.add_host_and_open_seat()
-            self.recognizer_before = adb("shell", "settings", "get", "secure", "voice_recognition_service", check=False).strip()
             # A chatty system rolls the default log buffer in seconds.
             adb("logcat", "-G", "16M", check=False)
             for index, spec in enumerate(steps, start=1):
@@ -66,7 +62,6 @@ class Lane(J.Journey):
         except (Fail, OSError, subprocess.TimeoutExpired, KeyError) as err:
             self.shot("FAILED")
             self.evidence()
-            self.op_logcat({"name": "speech", "pattern": "speech|recogni|soda|dictation|language pack|MDD|vosk"})
             self.finish(f"{err!r}")
             print(f"FAILED: {err}", file=sys.stderr)
             raise SystemExit(1) from err
@@ -79,6 +74,23 @@ class Lane(J.Journey):
         source.write_text(text)
         seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "reply", self.args.socket, "emulator-reply", str(source)]
         subprocess.run(seat, check=True, timeout=30)
+
+    def menu_seat(self, capture: str) -> None:
+        """A second seat, `emulator-menu`, showing one captured menu from aterm-client's fixtures."""
+        source = HERE.parents[1] / "aterm-client/src/testing/fixtures/captures" / f"{capture}.txt"
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "menu", self.args.socket, "emulator-menu", str(source), str(self.out / "menu-input.bin")]
+        subprocess.run(seat, check=True, timeout=30)
+
+    def op_menu_input(self, spec: dict) -> str:
+        """What the menu seat has been typed. `empty` or `contains` / `lacks` assert on it."""
+        typed = (self.out / "menu-input.bin").read_bytes().decode(errors="replace")
+        if spec.get("empty") and typed:
+            raise Fail(f"the menu seat was typed {typed!r}")
+        if "contains" in spec and spec["contains"] not in typed:
+            raise Fail(f"the menu seat was not typed {spec['contains']!r}, only {typed!r}")
+        if "lacks" in spec and spec["lacks"] in typed:
+            raise Fail(f"the menu seat was typed {spec['lacks']!r}: {typed!r}")
+        return repr(typed)
 
     def finish(self, failure: str | None) -> None:
         body = {"name": self.plan.get("name", ""), "failure": failure, "steps": self.results, "saved": self.saved}
@@ -232,47 +244,6 @@ class Lane(J.Journey):
         except Fail:
             print("reopen: no host tab, carrying on with the page as it is")
         self.open_seat()
-
-    def op_recognizer(self, spec: dict) -> None:
-        """`fake` or `vosk` (`input` file or mic) name a debug service the default, `system` undoes it."""
-        which = spec["service"]
-        if which == "vosk":
-            if not self.model_pushed:
-                self.push_vosk_model()
-                self.model_pushed = True
-            self.push_vosk_input(spec.get("input", "mic"), int(spec.get("variant", 1)))
-        if which in ("fake", "vosk"):
-            adb("shell", "settings", "put", "secure", "voice_recognition_service", VOSK_RECOGNIZER if which == "vosk" else FAKE_RECOGNIZER)
-        elif self.recognizer_before:
-            adb("shell", "settings", "put", "secure", "voice_recognition_service", self.recognizer_before)
-
-    def push_vosk_input(self, source: str, variant: int = 1) -> None:
-        """`file` plays the job's spoken phrase to the recogniser, `mic` removes it so the mic is read."""
-        wav = os.environ.get("ATERM_SPEECH_WAV", "")
-        if variant > 1:
-            wav = wav.replace("speech.wav", f"speech-{variant}.wav")
-        if source == "file":
-            if not wav or not Path(wav).is_file():
-                raise Fail("no phrase WAV: the job did not run its `audio` step (ATERM_SPEECH_WAV)")
-            adb("push", wav, "/data/local/tmp/vosk-input.wav", timeout=60)
-            adb("shell", f"run-as {APP} sh -c 'cp /data/local/tmp/vosk-input.wav files/vosk-input.wav'")
-        else:
-            adb("shell", f"run-as {APP} rm -f files/vosk-input.wav", check=False)
-
-    def push_vosk_model(self) -> None:
-        """The model dir the job fetched (`audio` verb) goes into the app's files, where the service reads it."""
-        model = os.environ.get("ATERM_VOSK_MODEL", "")
-        if not model or not Path(model, "am").is_dir():
-            raise Fail("no Vosk model: the job did not run its `audio` step (ATERM_VOSK_MODEL)")
-        adb("shell", "rm", "-rf", "/data/local/tmp/vosk-model")
-        adb("push", f"{model}/.", "/data/local/tmp/vosk-model", timeout=300)
-        adb("shell", f"run-as {APP} sh -c 'rm -rf files/vosk-model && mkdir -p files && cp -r /data/local/tmp/vosk-model files/vosk-model'")
-        have = adb("shell", f"run-as {APP} ls files/vosk-model").split()
-        if "am" not in have:
-            raise Fail(f"the model did not reach the app's files: {have}")
-
-    def op_speak(self, spec: dict) -> None:
-        self.speak()
 
     def op_ui_dump(self, spec: dict) -> None:
         """The system UI as uiautomator sees it, for steps that drive Android's own screens."""

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { app, setAlert } from "../lib/app.svelte";
   import { appPush, appPushBlocked, appPushShown, push, pushBlocked, setAppPush, setPush } from "../lib/push.svelte";
 
@@ -18,6 +20,7 @@
 </script>
 
 <section class="alerts" aria-labelledby="alerts-label">
+  <SeamVine seed={spotSeed(17)} edge="top" sides="end" reach={8} />
   <h2 id="alerts-label">Alerts</h2>
   <div class="switches">
     <label class="switch">

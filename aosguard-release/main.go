@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	"aosguard-release/kubectlread"
 )
 
 //go:embed payload/aosguard payload/agentic_os/*
@@ -42,6 +44,12 @@ func writePayload(root string) error {
 }
 
 func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+// run returns the exit code rather than exiting, because os.Exit skips the deferred
+// removal and a failed command would leave its payload in temp.
+func run(args []string) int {
 	temporary, err := os.MkdirTemp("", "aosguard-")
 	if err != nil {
 		panic(err)
@@ -63,15 +71,20 @@ func main() {
 	if err := os.Rename(filepath.Join(temporary, "agentic_os"), filepath.Join(bridgeRoot, "agentic_os")); err != nil {
 		panic(err)
 	}
-	command := exec.Command(binary, os.Args[1:]...)
+	command := exec.Command(binary, args...)
 	command.Stdin = os.Stdin
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	command.Env = append(os.Environ(), "PYTHONPATH="+bridgeRoot)
+	// The last value of a repeated name wins, so an empty KUBECONFIG is replaced.
+	if config := kubectlread.Kubeconfig(args, os.Getenv); config != "" {
+		command.Env = append(command.Env, "KUBECONFIG="+config)
+	}
 	if err := command.Run(); err != nil {
 		if exit, ok := err.(*exec.ExitError); ok {
-			os.Exit(exit.ExitCode())
+			return exit.ExitCode()
 		}
 		panic(err)
 	}
+	return 0
 }

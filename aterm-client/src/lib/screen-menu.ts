@@ -1,4 +1,4 @@
-// The native control for a harness menu the daemon's detector names (COI-3788): the
+// The native control for a harness menu the daemon's detector names: the
 // resume picker and the /mcp server list. The daemon says which screen is up, this reads
 // only the highlighted row, and the card drives the menu with its own keys.
 import type { TuiState } from "./protocol";
@@ -19,7 +19,7 @@ const CURSOR = /^\s*❯\s+(.*\S)\s*$/;
 // The transcript above uses the same glyph. One server's page under /mcp is a plain
 // choice, so the choice card reads it.
 const HEADING: Record<MenuKind, RegExp> = { resume_picker: /^\s{0,4}Resume session\b/, mcp_menu: /^\s{0,4}MCP servers$/ };
-const FOOTER: Record<MenuKind, RegExp> = { resume_picker: /Enter to resume\b/, mcp_menu: /Enter to view\b/ };
+const FOOTER: Record<MenuKind, RegExp> = { resume_picker: /Enter to resume\b/i, mcp_menu: /Enter to view\b/i };
 
 /** The menu the daemon reads, with its highlighted row, or null for any other screen. */
 export function readScreenMenu(tui: TuiState | undefined, rows: readonly string[]): ScreenMenu | null {

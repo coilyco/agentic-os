@@ -67,8 +67,8 @@ func TestASeatsForcedCloseLeavesKaisDraftOpen(t *testing.T) {
 		t.Fatalf("the director lists the roster: %v", err)
 	}
 	reply, err := closeFrame(t, director, frame{Token: token, Target: "frontend-eng-imp", Force: true})
-	if err == nil || reply.Code != exitUsage || !strings.Contains(err.Error(), "Kai's unsent draft") {
-		t.Fatalf("a seat's forced close over Kai's draft = %v (code %d), want a refusal naming her draft", err, reply.Code)
+	if err == nil || reply.Code != exitUsage || !strings.Contains(err.Error(), "the operator's unsent draft") {
+		t.Fatalf("a seat's forced close over the operator's draft = %v (code %d), want a refusal naming their draft", err, reply.Code)
 	}
 	stillLive(t, director, "frontend-eng-imp")
 }
@@ -113,7 +113,7 @@ func TestForceOverridesUnpushedWorkOnlyOnceKaisDraftIsGone(t *testing.T) {
 	room.until("half a thou")
 	closer := dialTest(t)
 	reply, err := closeFrame(t, closer, frame{Target: "eng-platform-beetle-ox", Force: true})
-	if err == nil || !strings.Contains(err.Error(), "Kai's unsent draft") {
+	if err == nil || !strings.Contains(err.Error(), "the operator's unsent draft") {
 		t.Fatalf("force over unpushed work and a draft = %v, want the draft refusal", err)
 	}
 	typeInto(t, room, "eng-platform-beetle-ox", "\x15")

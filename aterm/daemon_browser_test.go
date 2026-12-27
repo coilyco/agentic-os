@@ -216,7 +216,10 @@ func browserDaemon(t *testing.T) (*daemon, string, *fakeBrowser) {
 }
 
 func TestBrowserWatchStartsTheBrowserAndStreamsFrames(t *testing.T) {
-	_, address, fake := browserDaemon(t)
+	d, address, fake := browserDaemon(t)
+	// Watchers keep only the newest state, so a quick launch can replace "none" unread.
+	noneRead, launch := make(chan struct{}), d.browserLaunch
+	d.browserLaunch = func(seat string) (*browserLink, error) { <-noneRead; return launch(seat) }
 	client, welcome := dialLoopbackClient(t, address)
 	if !slices.Contains(welcome.Features, browserFeature) {
 		t.Fatalf("welcome should carry %s: %v", browserFeature, welcome.Features)
@@ -226,6 +229,7 @@ func TestBrowserWatchStartsTheBrowserAndStreamsFrames(t *testing.T) {
 	if first.ID != "w1" || first.Client == "" {
 		t.Fatalf("the first state should answer the request and name the client: %+v", first)
 	}
+	close(noneRead)
 	live := client.untilState("live", nil)
 	if live.Driver != "agent" || live.URL != "about:blank" || live.Client != first.Client {
 		t.Fatalf("a fresh browser is the agent's: %+v", live)
@@ -752,7 +756,7 @@ func TestBrowserCloseIsRefusedToAProcessInsideASession(t *testing.T) {
 	}
 	client.send(frame{Type: "browser_close", ID: "x", Session: "scientist-evie"})
 	if refused := client.refusal("x"); refused.Reason != reasonSessionDescendant {
-		t.Fatalf("an agent's own browser may not close the page as Kai: %+v", refused)
+		t.Fatalf("an agent's own browser may not close the page as the operator: %+v", refused)
 	}
 	if len(fake.called("Target.closeTarget")) != 0 {
 		t.Fatal("a refused close reached the browser")

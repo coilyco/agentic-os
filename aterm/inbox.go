@@ -17,23 +17,45 @@ const inboxFeature = "inbox"
 const maxInbox = 200
 
 // inboxMessage is one message addressed to a seat, kept beside its delivery
-// into the PTY. Text is the stamped line typed in, `[from <role> <identity>] body`.
+// into the PTY. Text is its stamped line, `[from <role> <identity>] body`, dated on read.
 type inboxMessage struct {
 	ID       string    `json:"id"`
 	From     string    `json:"from"`
 	Text     string    `json:"text"`
 	Received time.Time `json:"received"`
+	SentAt   time.Time `json:"sent_at,omitzero"`
 	Read     bool      `json:"read"`
 }
 
-// inbox is a session's received messages. It lives in the daemon's memory, so a
-// daemon restart empties it while the session itself is adopted again.
+// inbox is a session's received messages. changed, when set, keeps them over a
+// daemon restart, and runs with the lock released.
 type inbox struct {
 	mu       sync.Mutex
 	messages []inboxMessage
+	changed  func()
+}
+
+func (b *inbox) notify() {
+	if b.changed != nil {
+		b.changed()
+	}
+}
+
+func (b *inbox) all() []inboxMessage {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.messages)
+}
+
+// load puts a restart's kept messages ahead of any that arrived since.
+func (b *inbox) load(kept []inboxMessage) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.messages = append(slices.Clone(kept), b.messages...)
 }
 
 func (b *inbox) add(message inboxMessage) {
+	defer b.notify()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.messages = append(b.messages, message)
@@ -45,14 +67,18 @@ func (b *inbox) add(message inboxMessage) {
 }
 
 // take returns the unread messages, oldest first, and marks them read. With all
-// set it also returns the ones already read.
+// set it also returns the ones already read. Each carries its age as of this read.
 func (b *inbox) take(all bool) []inboxMessage {
+	defer b.notify()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	taken := []inboxMessage{}
+	taken, now := []inboxMessage{}, time.Now()
 	for index := range b.messages {
 		if all || !b.messages[index].Read {
-			taken = append(taken, b.messages[index])
+			message := b.messages[index]
+			message.SentAt = message.sentAt()
+			message.Text = stampAge(message.Text, message.SentAt, now)
+			taken = append(taken, message)
 		}
 		b.messages[index].Read = true
 	}

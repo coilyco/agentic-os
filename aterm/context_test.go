@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,100 +128,8 @@ func TestCodexContextIsNilBeforeTheFirstRequest(t *testing.T) {
 	}
 }
 
-func proxyServer(t *testing.T, handler func(w http.ResponseWriter, ids []string)) proxyFetcher {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/sessions/usage" {
-			http.NotFound(w, r)
-			return
-		}
-		handler(w, r.URL.Query()["id"])
-	}))
-	t.Cleanup(server.Close)
-	fetch, err := newProxyFetcher(server.URL + "/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fetch
-}
-
-func TestProxyFetcherAsksForEveryNameAndReadsTheAnswer(t *testing.T) {
-	var asked []string
-	fetch := proxyServer(t, func(w http.ResponseWriter, ids []string) {
-		asked = ids
-		fmt.Fprint(w, `{"format":"agent-proxy.session-usage.v1","sessions":{"goose-a":{"context_tokens":4260,"context_window":1000000,"model":"evaluation/x","last_seen":"2026-10-04T18:00:00Z"}}}`)
-	})
-	got, err := fetch([]string{"goose-a", "opencode-b"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(asked, ",") != "goose-a,opencode-b" {
-		t.Fatalf("asked %v", asked)
-	}
-	if usage, ok := got["goose-a"]; !ok || usage.ContextTokens != 4260 || *usage.ContextWindow != 1000000 || len(got) != 1 {
-		t.Fatalf("got %+v", got)
-	}
-}
-
-func TestProxyFetcherSplitsAReadAtTheIdCap(t *testing.T) {
-	var sizes []int
-	fetch := proxyServer(t, func(w http.ResponseWriter, ids []string) {
-		sizes = append(sizes, len(ids))
-		fmt.Fprint(w, `{"format":"agent-proxy.session-usage.v1","sessions":{}}`)
-	})
-	names := make([]string, proxyBatch+1)
-	for index := range names {
-		names[index] = fmt.Sprintf("s%d", index)
-	}
-	if _, err := fetch(names); err != nil {
-		t.Fatal(err)
-	}
-	if len(sizes) != 2 || sizes[0] != proxyBatch || sizes[1] != 1 {
-		t.Fatalf("batches %v", sizes)
-	}
-}
-
-func TestProxyFetcherRefusesAnAnswerItDoesNotRecognise(t *testing.T) {
-	for name, body := range map[string]string{"wrong format": `{"format":"other","sessions":{}}`, "not json": `<html>`} {
-		fetch := proxyServer(t, func(w http.ResponseWriter, _ []string) { fmt.Fprint(w, body) })
-		if _, err := fetch([]string{"a"}); err == nil {
-			t.Errorf("%s: want an error", name)
-		}
-	}
-	fetch := proxyServer(t, func(w http.ResponseWriter, _ []string) { http.Error(w, "no", http.StatusBadGateway) })
-	if _, err := fetch([]string{"a"}); err == nil || !strings.Contains(err.Error(), "502") {
-		t.Errorf("a 502 should name its status, got %v", err)
-	}
-}
-
-func TestNewProxyFetcherRefusesAnythingButAnHTTPURL(t *testing.T) {
-	for _, base := range []string{"", "proxy.example", "ftp://proxy.example", "http://"} {
-		if _, err := newProxyFetcher(base); err == nil {
-			t.Errorf("%q should be refused", base)
-		}
-	}
-}
-
-func TestProxyContextDropsTheLastHoldersOfAReusedName(t *testing.T) {
-	started := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
-	window := 200000
-	fresh := proxyUsage{ContextTokens: 900, ContextWindow: &window, Model: "m", LastSeen: started.Add(time.Minute)}
-	if got := proxyContext(fresh, started); got == nil || got.Tokens != 900 || got.Window != window || got.Source != "proxy" {
-		t.Fatalf("reading = %+v", got)
-	}
-	if proxyContext(proxyUsage{ContextTokens: 900, LastSeen: started.Add(-time.Minute)}, started) != nil {
-		t.Fatal("a reading from before the session began is another session's")
-	}
-	if got := proxyContext(proxyUsage{ContextTokens: 5, LastSeen: started.Add(time.Second)}, started); got == nil || got.Window != 0 {
-		t.Fatalf("an unknown window stays absent, got %+v", got)
-	}
-	if proxyContext(proxyUsage{LastSeen: started.Add(time.Second)}, started) != nil {
-		t.Fatal("zero tokens is no reading")
-	}
-}
-
 // contextDaemon is a daemon with three live seats and a ledger holding the two
-// whose transcripts it can read.
+// whose transcripts it can read. The goose seat has none.
 type contextDaemon struct {
 	d       *daemon
 	claude  *ptySession
@@ -269,28 +175,20 @@ func newContextDaemon(t *testing.T) contextDaemon {
 	return c
 }
 
-func TestRefreshFoldsClaudeCodexAndProxyIntoOneField(t *testing.T) {
+func TestRefreshFoldsClaudeAndCodexIntoOneField(t *testing.T) {
 	c := newContextDaemon(t)
-	window := 1000000
-	c.d.proxyFetch = func(names []string) (map[string]proxyUsage, error) {
-		if strings.Join(names, ",") != "goose-a" {
-			t.Errorf("only the proxy-backed seat is asked, got %v", names)
-		}
-		return map[string]proxyUsage{"goose-a": {ContextTokens: 4260, ContextWindow: &window, Model: "evaluation/x", LastSeen: time.Now()}}, nil
-	}
 	c.d.refreshContexts()
 	for seat, want := range map[*ptySession]contextView{
 		c.claude: {Tokens: 1050, Window: claudeWideWindow, Source: "claude"},
 		c.codex:  {Tokens: 5000, Window: 258400, Source: "codex"},
-		c.goose:  {Tokens: 4260, Window: window, Source: "proxy"},
 	} {
 		got := seat.view().Context
 		if got == nil || got.Tokens != want.Tokens || got.Window != want.Window || got.Source != want.Source {
 			t.Errorf("%s context = %+v, want %+v", seat.name, got, want)
 		}
 	}
-	if len(*c.logs) != 0 {
-		t.Fatalf("a clean round logs nothing, got %v", *c.logs)
+	if c.goose.view().Context != nil || len(*c.logs) != 0 {
+		t.Fatalf("goose has no reading and a clean round logs nothing, got %+v %v", c.goose.view().Context, *c.logs)
 	}
 }
 
@@ -331,28 +229,6 @@ func TestRefreshPushesTheRosterOnlyWhenAReadingMoved(t *testing.T) {
 	}
 }
 
-func TestRefreshKeepsTheLastReadingWhenAnAnswerFailsAndSaysSo(t *testing.T) {
-	c := newContextDaemon(t)
-	window := 0
-	answer := map[string]proxyUsage{"goose-a": {ContextTokens: 700, ContextWindow: &window, LastSeen: time.Now()}}
-	var failing bool
-	c.d.proxyFetch = func([]string) (map[string]proxyUsage, error) {
-		if failing {
-			return nil, fmt.Errorf("agent proxy answered 502 Bad Gateway")
-		}
-		return answer, nil
-	}
-	c.d.refreshContexts()
-	failing = true
-	c.d.refreshContexts()
-	if got := c.goose.view().Context; got == nil || got.Tokens != 700 || got.Window != 0 {
-		t.Fatalf("the reading survives a failed round: %+v", got)
-	}
-	if len(*c.logs) != 1 || !strings.Contains((*c.logs)[0], "502") {
-		t.Fatalf("a failed round logs once, got %v", *c.logs)
-	}
-}
-
 func TestRefreshLeavesASeatWithNoTranscriptBlankAndSilent(t *testing.T) {
 	c := newContextDaemon(t)
 	// A claude seat launched without --session-id has no conversation to find.
@@ -373,8 +249,8 @@ func TestSessionViewCarriesContextOnTheWireOnlyWhenRead(t *testing.T) {
 	if strings.Contains(string(bare), "context") {
 		t.Fatalf("an unread seat omits the field: %s", bare)
 	}
-	read, _ := json.Marshal(sessionView{Name: "a", Context: &contextView{Tokens: 12, Source: "proxy"}})
-	if !strings.Contains(string(read), `"context":{"tokens":12,"source":"proxy","updated":`) {
+	read, _ := json.Marshal(sessionView{Name: "a", Context: &contextView{Tokens: 12, Source: "codex"}})
+	if !strings.Contains(string(read), `"context":{"tokens":12,"source":"codex","updated":`) {
 		t.Fatalf("wire shape: %s", read)
 	}
 }

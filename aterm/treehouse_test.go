@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/ecdsa"
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -197,7 +199,7 @@ func (a *fakeAccounts) handleRenew(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleName reads or sets the host name on a renewal's proof, and answers with a fresh
-// certificate carrying it, as accounts does (COI-3957).
+// certificate carrying it, as accounts does.
 func (a *fakeAccounts) handleName(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Cert, Proof string
@@ -578,7 +580,14 @@ func newBrokeredRigLife(t *testing.T, life time.Duration) *brokeredRig {
 
 // start dials the broker. A test sets up its fakes between prepare and start.
 func (r *brokeredRig) start() {
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir})
+	r.d.startTreehouse(r.ctx, r.options())
+}
+
+// options points a daemon at the fakes and retries fast.
+func (r *brokeredRig) options() treehouseOptions {
+	return treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir,
+		Redial: retryPace{20 * time.Millisecond, 100 * time.Millisecond},
+		Claim:  retryPace{20 * time.Millisecond, 60 * time.Millisecond}}
 }
 
 func prepareBrokeredRig(t *testing.T, life time.Duration) *brokeredRig {
@@ -606,9 +615,6 @@ func prepareBrokeredRig(t *testing.T, life time.Duration) *brokeredRig {
 	d := newDaemon(func(format string, args ...any) { fmt.Fprintf(logs, format+"\n", args...) })
 	d.holdDir = testHoldDir(t)
 	wsSession(t, d, false)
-	prev := brokerBackoff
-	brokerBackoff = struct{ first, max time.Duration }{20 * time.Millisecond, 100 * time.Millisecond}
-	t.Cleanup(func() { brokerBackoff = prev })
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	return &brokeredRig{d: d, b: b, a: a, identity: identity, logs: logs, cancel: cancel, dir: dir, ctx: ctx, configDir: t.TempDir()}
@@ -633,13 +639,19 @@ func (r *brokeredRig) typed(t *testing.T, c *chanClient, marker string) bool {
 	return screenHolds(r.d, marker)
 }
 
-// refusedInput asserts a locked channel's typing frames get passkey_required.
+// unlock lifts a brokered channel's lock with a token minted for its nonce.
+func (r *brokeredRig) unlock(t *testing.T, c *chanClient, nonce string) {
+	t.Helper()
+	token := r.a.mint(t, unlockTokenType, r.a.unlockClaims(testDaemonID, testOwner, nonce))
+	if reply, err := c.request(frame{Type: "unlock", UnlockToken: token}); err != nil || reply.Typing == nil || !reply.Typing.Allowed {
+		t.Fatalf("a valid token unlocks the channel: %+v, %v", reply, err)
+	}
+}
+
+// refusedInput asserts a locked channel's frames all get passkey_required.
 func refusedInput(t *testing.T, c *chanClient) {
 	t.Helper()
-	if _, err := c.request(frame{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}); err != nil {
-		t.Fatalf("attach: %v", err)
-	}
-	for _, f := range []frame{{Type: "input", Session: "scientist-evie", Data: []byte("x")}, {Type: "launch", Role: "scientist"}} {
+	for _, f := range []frame{{Type: "attach", Session: "scientist-evie", Rows: 24, Cols: 80}, {Type: "input", Session: "scientist-evie", Data: []byte("x")}, {Type: "launch", Role: "scientist"}} {
 		reply, err := c.request(f)
 		if err == nil || reply.Reason != reasonPasskeyRequired {
 			t.Fatalf("%s should be refused as %s: %+v, %v", f.Type, reasonPasskeyRequired, reply, err)
@@ -1071,16 +1083,14 @@ func provisionRig(t *testing.T, secret string) (*brokeredRig, string) {
 		}
 	}
 	r.a.provisionSecret = secret
-	prev := provisionBackoff
-	provisionBackoff = struct{ first, max time.Duration }{20 * time.Millisecond, 60 * time.Millisecond}
-	t.Cleanup(func() { provisionBackoff = prev })
 	file := filepath.Join(t.TempDir(), "secret")
 	return r, file
 }
 
 func (r *brokeredRig) startProvisioned(file string) {
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir,
-		ProvisionSecretFile: file, Name: "kai-server", Substrate: "other"})
+	o := r.options()
+	o.ProvisionSecretFile, o.Name, o.Substrate = file, "kai-server", "other"
+	r.d.startTreehouse(r.ctx, o)
 }
 
 func (r *brokeredRig) haveCert() bool {
@@ -1150,5 +1160,55 @@ func TestADaemonWithACertificateNeverClaimsAgain(t *testing.T) {
 	r.b.attach(t, "c1", testOwner)
 	if len(r.a.claims) != 0 {
 		t.Fatalf("an enrolled daemon claimed %d times", len(r.a.claims))
+	}
+}
+
+// COI-3557: a notify reaches the broker only when its ready says it reads one.
+func TestANotifyGoesOnlyToABrokerThatReadsIt(t *testing.T) {
+	var logged []string
+	d := newDaemon(func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) })
+	link := &brokerLink{d: d, cur: &brokerSession{}}
+	link.emit(waitEvent{Kind: "notify", Session: "director-griffin", Title: "t", Body: "b"})
+	if len(logged) != 1 || !strings.Contains(logged[0], "does not read it") {
+		t.Fatalf("logged %q, want one refusal", logged)
+	}
+}
+
+// localWelcomeLine says hello over a direct connection and returns the welcome as sent.
+func localWelcomeLine(t *testing.T, d *daemon, format string) map[string]any {
+	t.Helper()
+	near, far := net.Pipe()
+	t.Cleanup(func() { _ = near.Close() })
+	go d.serve(far)
+	_ = near.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := fmt.Fprintf(near, `{"type":"hello","format":%q}`+"\n", format); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(near).ReadBytes('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	var welcome map[string]any
+	if err := json.Unmarshal(line, &welcome); err != nil || welcome["type"] != "welcome" {
+		t.Fatalf("not a welcome: %s, %v", line, err)
+	}
+	return welcome
+}
+
+// A client merges its routes to one daemon by daemon_id, so a direct connection has to
+// name the same one a brokered channel does, which is the one accounts lists.
+func TestEveryWelcomeNamesAnEnrolledDaemon(t *testing.T) {
+	r := newBrokeredRig(t)
+	if _, welcome := r.openLocked(t, "c1"); welcome.DaemonID != testDaemonID {
+		t.Fatalf("a brokered welcome names %q", welcome.DaemonID)
+	}
+	for _, format := range []string{daemonFormat, "aterm.daemon.v0"} {
+		if got := localWelcomeLine(t, r.d, format)["daemon_id"]; got != testDaemonID {
+			t.Errorf("a direct %s welcome names %v", format, got)
+		}
+	}
+	unenrolled := newDaemon(func(string, ...any) {})
+	if got, sent := localWelcomeLine(t, unenrolled, daemonFormat)["daemon_id"]; sent {
+		t.Errorf("an unenrolled daemon omits daemon_id, sent %v", got)
 	}
 }

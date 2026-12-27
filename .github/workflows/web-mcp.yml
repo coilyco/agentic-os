@@ -1,0 +1,73 @@
+# Test and boot the web research MCP server, and publish its images from main.
+name: web-mcp
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web-mcp/**"
+      - "scripts/ci/web-mcp-*.sh"
+      - ".github/workflows/web-mcp.yml"
+  pull_request:
+    paths:
+      - "web-mcp/**"
+      - "scripts/ci/web-mcp-*.sh"
+      - ".github/workflows/web-mcp.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-mcp-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-ci
+        with:
+          tools: just uv
+      - run: just web-mcp-test
+      - run: just web-mcp-boot
+
+  publish:
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-ci
+        with:
+          tools: just uv
+      - run: just web-mcp-test
+      - run: just web-mcp-boot
+      - run: bash scripts/ci/web-mcp-publish.sh
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+
+  alert:
+    needs: publish
+    if: ${{ always() && github.event_name == 'push' && needs.publish.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - run: python3 scripts/file_main_red.py
+        env:
+          LINEAR_ALERT_KEY: ${{ secrets.LINEAR_ALERT_KEY }}
+          COMMIT_SUBJECT: ${{ github.event.head_commit.message }}

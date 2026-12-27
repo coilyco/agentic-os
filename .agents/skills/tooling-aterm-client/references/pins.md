@@ -18,3 +18,11 @@ Pinned seats used to live in each client's own storage (`aterm.pins.v1`, COI-334
 ## On disk
 
 `pins.json` sits beside `host.json` in the daemon's state directory (`~/.local/state/aterm`), as `{format: "aterm.pins.v1", pinned, unpinned}`, at 0600, written to a temp file and renamed. A missing file is an empty set. A file in another format starts empty and is logged. Each list keeps its newest 512 names. A seat name is retired for a day after its seat ends, so a pin on a long-gone name is inert.
+
+## The sidebar fold (COI-5263)
+
+The sidebar lists, per machine, the seats a person pinned and the seat on screen. Every other seat waits behind one row, `N more`, that opens and shuts that machine's accordion. Closed is the rest state, and an open machine is remembered per device in `aterm.seat-folds.v1` (`lib/seat-fold.ts`, `SeatFold.svelte`).
+
+* **A director is a role the roster marks `pinned_by_default`**, the same attribute the daemon reads for a director's notify. No role name is in the client. This machine's seats use `pinnedNow`. Another machine's seats use their role's default alone, since only the attached daemon's own pins reach the client.
+* **A waiting seat stays counted.** The row says `N waiting` and wears the amber outline of a waiting seat while it is shut, so shutting it hides no ask.
+* **Not folded.** The overview, which folds whole machines itself, the phone's chip row of seats, and failed launches.

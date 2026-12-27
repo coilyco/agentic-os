@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /path/to/project · /rc
+
+
+❯ Use the AskUserQuestion tool exactly once with one single-select question.
+  Header: Send in blip. Question: How should Send behave while a blip is in
+  flight? Three options, each with a one-sentence description AND a preview
+  field holding a 4-line monospace sketch: Hold, then send (Recommended); Keep
+  refusing, quieter; Disable Send briefly. Then stop.
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+ ☐ Send in blip
+
+How should Send behave while a blip is in flight?
+
+  1. Hold, then send              ┌──────────────────────────────────────────┐
+    (Recommended)                 │ [ Send ]  (disabled)                     │
+  2. Keep refusing, quieter       │ [blip: in flight ]                       │
+❯ 3. Disable Send briefly         │   ...waiting...                          │
+                                  │ [ re-enables on finish ]                 │
+                                  │ [ no queue ]                             │
+                                  └──────────────────────────────────────────┘
+
+                                  Notes: press n to add notes
+
+────────────────────────────────────────────────────────────────────────────────
+❯ Chat about this
+
+Enter to select · ↑/↓ to navigate · n to add notes · Esc to cancel

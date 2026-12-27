@@ -34,13 +34,11 @@ content. The wrong default is a silent edit. Always ask.
 - **Resume model:** if invoked without a phase argument, look for
   today's checkpoint files and resume from the next phase. If invoked
   with an explicit phase number, run only that phase.
-- **Primary MCP surfaces:** SkillsMP exposes `search_skills`. Glama
-  exposes `search_server`, `get_server`, and `list_attributes`. Phase 2
-  uses these connected MCPs as its primary catalogs. The SkillsMP
-  `ai-search` endpoint was retired upstream, so the scout never calls it.
-- **Catalog availability:** SkillsMP and Glama MCPs are the scout's catalog
-  transports. If either connected MCP is unavailable, record that source as
-  unavailable rather than substituting a retired Ward or package wrapper.
+- **Catalog surfaces:** SkillsMP's documented API with the user's own key, or
+  its public pages without one, and Glama's public search pages. Phase 2 holds
+  the calls.
+- **Catalog availability:** a catalog that stays unavailable leaves its
+  candidates unhydrated. Resume phase 2 from the checkpoint later.
 - **Speculative entries are the point.** Don't be shy about listing
   things that don't exist yet. The "go bother someone" pathway is a
   primary use of this skill, not a side effect.

@@ -1,4 +1,4 @@
-// Files a seat shares with the client (COI-3458): images, video, and anything else.
+// Files a seat shares with the client: images, video, and anything else.
 // The daemon owns the frames. The client shows them and never decides what a file is.
 import { formatSize } from "./images";
 
@@ -75,7 +75,7 @@ export function mediaRefusal(reason: unknown): string {
   return (typeof reason === "string" && Object.hasOwn(REFUSALS, reason) && REFUSALS[reason]) || "The host would not send that file.";
 }
 
-/** What `aterm show` and `show_media` print, so a transcript step names its item. */
+/** What `treehouse show` and `show_media` print, so a transcript step names its item. */
 export interface Shown {
   kind: MediaKind;
   name: string;

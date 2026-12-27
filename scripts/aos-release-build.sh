@@ -71,56 +71,6 @@ download_umbra() {
     chmod 0755 "$umbra"
 }
 
-build_aosguard_skill() {
-    source="$release_build/aosguard-skill-source"
-    host_binary="$release_build/aosguard-skill-host"
-    cp -R "$repo_root/.umbra" "$source"
-    "$umbra" \
-        --project-root "$source/guardfiles" \
-        --skills-out "$release_build/aosguard-skill" \
-        build \
-        --set-version "$version" \
-        --out "$host_binary"
-    test -s "$release_build/aosguard-skill/aosguard/SKILL.md"
-    test -s "$release_build/aosguard-skill/aosguard/references/commands.yaml"
-    rm -rf "$source" "$host_binary"
-}
-
-build_bundle() {
-    target=$1
-    goos=${target%%/*}
-    goarch=${target#*/}
-    suffix=""
-    if [ "$goos" = "windows" ]; then
-        suffix=".exe"
-    fi
-
-    bundle_root="$release_build/aos-bundle-${goos}-${goarch}"
-    bundle="$dist/aos-bundle-${goos}-${goarch}.tar.gz"
-    mkdir -p \
-        "$bundle_root/bin" \
-        "$bundle_root/share/aos/python/agentic_os" \
-        "$bundle_root/share/aos/repositories"
-    cp "$dist/aos-${goos}-${goarch}${suffix}" \
-        "$bundle_root/bin/aos${suffix}"
-    cp "$dist/aosguard-${goos}-${goarch}${suffix}" \
-        "$bundle_root/bin/aosguard${suffix}"
-    cp -R "$release_build/aosguard-skill" \
-        "$bundle_root/share/aos/aosguard-skill"
-    sh "$repo_root/scripts/guardfile-python-modules.sh" "$repo_root" |
-        while IFS= read -r module; do
-            cp "$module" "$bundle_root/share/aos/python/agentic_os/"
-        done
-    cp "$repo_root/aos-cli/repositories/substrate-repos.txt" \
-        "$repo_root/aos-cli/repositories/sealed-repos.gitignore" \
-        "$bundle_root/share/aos/repositories/"
-    sh "$repo_root/scripts/stage-shim-src.sh" "$bundle_root/share/aos/shim-src"
-    printf '%s\n' "$version" > "$bundle_root/share/aos/version.txt"
-    tar -czf "$bundle" -C "$bundle_root" .
-    rm -rf "$bundle_root"
-    echo "$bundle"
-}
-
 build_aosguard() {
     target=$1
     goos=${target%%/*}
@@ -206,7 +156,7 @@ build_aterm() {
     )
     echo "$out"
     # The deploy repo's seat image fetches the old asset name, so linux keeps a
-    # copy under it for the alias window (COI-3950).
+    # copy under it for the alias window.
     if [ "$goos" = "linux" ]; then
         cp "$out" "$dist/aterm-${goos}-${goarch}"
     fi
@@ -224,7 +174,6 @@ mkdir -p "$dist"
 release_build=$(mktemp -d)
 trap 'rm -rf "$release_build"' EXIT HUP INT TERM
 download_umbra
-build_aosguard_skill
 
 while IFS= read -r target || [ -n "$target" ]; do
     target=$(printf '%s' "$target" | tr -d '\r')
@@ -264,7 +213,6 @@ while IFS= read -r target || [ -n "$target" ]; do
     cp "$out" "$compose_out"
     build_aterm "$target"
     build_aosguard "$target"
-    build_bundle "$target"
     echo "$out"
     echo "$compose_out"
 done < "$targets"

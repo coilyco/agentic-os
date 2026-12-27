@@ -32,9 +32,9 @@ describe("seatsNeedingKai", () => {
     expect(seatsNeedingKai([ask("gone")], [page("gone")], twenty)).toEqual([]);
   });
 
-  it("puts a worker's relayed question on the director that shows its card", () => {
+  it("counts a worker's relayed question on the worker, where it is answered", () => {
     const found = seatsNeedingKai([ask("role-seat-5", { relay: true, cardSeat: "role-seat-0" })], [], twenty);
-    expect(found.map((each) => each.sessionId)).toEqual(["role-seat-0"]);
+    expect(found.map((each) => each.sessionId)).toEqual(["role-seat-5"]);
   });
 
   it("counts a seat with a page card waiting, after asks and pages, once (COI-3328)", () => {

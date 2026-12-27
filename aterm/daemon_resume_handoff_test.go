@@ -106,7 +106,7 @@ func TestADaemonWithResumeOffWritesNoHandoff(t *testing.T) {
 }
 
 // A refusal says, for the log, whether the proof was spent by an earlier redial or was
-// never known, so a fingerprint after a drop names its cause (COI-3981).
+// never known, so a fingerprint after a drop names its cause.
 func TestARefusedResumeSaysWhetherItsProofWasSpentOrUnknown(t *testing.T) {
 	r := newResumeStore()
 	r.untilClose = true

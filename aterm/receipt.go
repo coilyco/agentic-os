@@ -26,18 +26,22 @@ func (p *pendingSend) armReceipt() {
 // sendReceipt types the receipt once, and only when one was armed.
 func (p *pendingSend) sendReceipt() {
 	p.mu.Lock()
-	if !p.armed || p.receiptSent || p.sender == nil {
+	if !p.armed || p.receiptSent || (p.sender == nil && p.remote == nil) {
 		p.mu.Unlock()
 		return
 	}
 	p.receiptSent = true
-	snapshot, sender := p.msg, p.sender
+	snapshot, sender, remote := p.msg, p.sender, p.remote
 	p.mu.Unlock()
+	if remote != nil {
+		go p.d.tellRemote(remote, eventReceipt, snapshot)
+		return
+	}
 	deliverReceipt(sender, snapshot)
 }
 
 // deliverReceipt files a daemon-stamped receipt in the sender's inbox, for read_messages.
-// It is never typed into the session, where it landed in dialogs and drafts (COI-3243).
+// It is never typed into the session, where it landed in dialogs and drafts.
 func deliverReceipt(sender *ptySession, message peerMessage) {
 	select {
 	case <-sender.done:

@@ -245,7 +245,7 @@ func buildLaunchPlan(opts launchOptions) (launchPlan, error) {
 		"--tmpfs", "/tmp:rw,exec,size="+runtimeTmpfsSize,
 		"--workdir", workspace,
 		"--env", "AOS_CONTAINER=1",
-		// The image's fs guard stays inert without roots (COI-2731), so a seat
+		// The image's fs guard stays inert without roots, so a seat
 		// may change its workspace mount and the scratch tmpfs and nothing else.
 		"--env", "AOS_FS_GUARD_ROOTS="+mountTarget+":/tmp",
 	)
@@ -319,29 +319,12 @@ func discoverAuthProjection(
 	layout string,
 	readKeyring codexKeyringReader,
 ) (authProjection, error) {
-	if layout == "codex" {
-		return discoverCodexAuthProjection(ctx, readKeyring)
+	for _, entry := range harnessCredentials {
+		if entry.harness == layout && entry.project != nil {
+			return entry.project(ctx, readKeyring)
+		}
 	}
-	if layout == "claude" {
-		return discoverClaudeAuthProjection(ctx, readClaudeKeyringSecret)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return authProjection{}, nil
-	}
-	var source, target string
-	switch layout {
-	case "goose":
-		source = filepath.Join(home, ".config", "goose", "config.yaml")
-		target = containerAuthRoot + "/goose.yaml"
-	default:
-		return authProjection{}, nil
-	}
-	info, err := os.Stat(source)
-	if err != nil || !info.Mode().IsRegular() {
-		return authProjection{}, nil
-	}
-	return authProjection{Mounts: []authMount{{HostPath: source, ContainerPath: target}}}, nil
+	return authProjection{}, nil
 }
 
 // claudeKeyringReader isolates the platform keyring so the discovery order is
@@ -352,18 +335,10 @@ func readClaudeKeyringSecret(ctx context.Context, service, account string) ([]by
 	return readClaudeKeyring(ctx, service, account)
 }
 
-// Accepting a key and forwarding it are one decision. A key accepted but not
-// forwarded projects nothing, so the harness starts logged out.
+// The login keys per harness live in harness_credentials.go.
 var (
-	claudeEnvironmentAuthKeys = []string{
-		"ANTHROPIC_AUTH_TOKEN",
-		"CLAUDE_CODE_OAUTH_TOKEN",
-	}
-	codexEnvironmentAuthKeys = []string{
-		"CODEX_API_KEY",
-		"CODEX_ACCESS_TOKEN",
-		"OPENAI_API_KEY",
-	}
+	claudeEnvironmentAuthKeys = environmentAuthKeys("claude")
+	codexEnvironmentAuthKeys  = environmentAuthKeys("codex")
 )
 
 // withheldAnthropicKeys never reach a harness, because an Anthropic API key is
@@ -639,15 +614,7 @@ func codexEnvironmentAuthPresent() bool {
 }
 
 func forwardedEnvironment(includeAuth bool) []string {
-	keys := []string{
-		"GOOSE_PROVIDER",
-		"GOOSE_MODEL",
-		"OLLAMA_HOST",
-	}
-	if includeAuth {
-		keys = append(keys, claudeEnvironmentAuthKeys...)
-		keys = append(keys, codexEnvironmentAuthKeys...)
-	}
+	keys := forwardedCredentialKeys(includeAuth)
 	var present []string
 	for _, key := range keys {
 		if _, ok := os.LookupEnv(key); ok {

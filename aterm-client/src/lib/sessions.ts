@@ -1,13 +1,25 @@
 // Live sessions as peers: every instance on every harness gets its own tab,
 // so two sessions of one name, or one on claude and one on codex, never fold into one.
-import { originWords } from "./idle-close";
 import type { Host, Session } from "./protocol";
 import type { Role } from "./roster";
 
+type Named = Pick<Session, "id" | "role" | "identity" | "given">;
+
 /** The pool slot after `<role>-<identity>` ("2", "3"), or "" for the bare name. */
-export function sessionCode(session: Pick<Session, "id" | "role" | "identity">): string {
-  const prefix = `${session.role}-${session.identity.toLowerCase()}-`;
+export function sessionCode(session: Named): string {
+  const prefix = `${session.role}-${(session.given ?? session.identity).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-`;
   return session.id.startsWith(prefix) ? session.id.slice(prefix.length) : "";
+}
+
+/** The seats as Kai names them: a numbered pool slot, or a name held twice, carries an
+ * ordinal, so no two live seats answer to one name (COI-4736). */
+export function nameSeats(sessions: readonly Session[]): Session[] {
+  const slot = (session: Session) => (/^\d+$/.test(sessionCode(session)) ? sessionCode(session) : "");
+  return sessions.map((session) => {
+    const twin = sessions.some((other) => other.id !== session.id && other.identity === session.identity && slot(other) !== "");
+    const ordinal = slot(session) || (twin && sessionCode(session) === "" ? "1" : "");
+    return ordinal ? { ...session, identity: `${session.identity} ${ordinal}`, given: session.identity } : session;
+  });
 }
 
 /** Pinned first, then roster order so a role's instances sit together, then name. */
@@ -38,8 +50,6 @@ export function sessionLabel(session: Session, role: Role, activity: string): st
   const parts = [`${session.identity}, ${role.displayName} on ${session.seat}`];
   if (code) parts.push(`session ${code}`);
   parts.push(activity);
-  const where = originWords(session.origin);
-  if (where) parts.push(where);
   if (session.degraded.length) parts.push(`started without ${session.degraded.join(", ")}`);
   return parts.join(", ");
 }
@@ -52,8 +62,14 @@ export function splitSessions<T extends Pick<Session, "state">>(sessions: readon
   };
 }
 
+/** Live seats against the limit, "2 of 2", or the count alone with none (COI-4110). */
+export function seatsText(running: number, limit?: number): string {
+  return limit ? `${running} of ${limit}` : `${running}`;
+}
+
 /** Attached host: count the list the Running heading lists, not the connect probe. */
 export function hostRunning(host: Host, attachedHostId: string | null, sessions: readonly Session[]): number | null {
   if (host.status.kind !== "online") return null;
-  return host.id === attachedHostId ? splitSessions(sessions).running.length : host.status.sessionCount;
+  if (host.id === attachedHostId) return splitSessions(sessions).running.length;
+  return host.seats ? splitSessions(host.seats).running.length : host.status.sessionCount;
 }

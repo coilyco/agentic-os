@@ -108,3 +108,7 @@ test-images/
 /aterm/clientdist/*
 !/aterm/clientdist/.gitkeep
 .test-scratch/
+
+# Fetched and staged by the dev container initializeCommand
+.devcontainer/features/agentic-os-agent/agent-compose/
+.devcontainer/features/agentic-os-agent/surface/

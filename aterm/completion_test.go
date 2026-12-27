@@ -240,6 +240,10 @@ func completeThrough(t *testing.T, args ...string) (string, error) {
 // list, the one `aterm agents` prints, with no new verb on the daemon.
 func TestEverySessionCommandCompletesTheLiveSessions(t *testing.T) {
 	testDaemon(t)
+	// The shell's 750ms budget is not under test here, and a loaded host misses it.
+	prev := sessionCompletionTimeout
+	t.Cleanup(func() { sessionCompletionTimeout = prev })
+	sessionCompletionTimeout = time.Minute
 	headlessSession(t, "eng-platform", "Beetle-Ox", "dj89")
 	headlessSession(t, "scientist", "Evie", "cd12")
 	for deadline := time.Now().Add(5 * time.Second); len(liveSessionViews(time.Second)) < 2; time.Sleep(50 * time.Millisecond) {
@@ -248,7 +252,7 @@ func TestEverySessionCommandCompletesTheLiveSessions(t *testing.T) {
 		}
 	}
 	want := "eng-platform-beetle-ox-dj89:eng-platform // Beetle-Ox\nscientist-evie-cd12:scientist // Evie\n"
-	for _, sub := range []string{"attach", "send", "status", "close", "clear"} {
+	for _, sub := range []string{"attach", "send", "status", "close", "clear", "drop"} {
 		got, err := completeThrough(t, sub)
 		if err != nil {
 			t.Fatalf("%s completion must not fail the shell: %v", sub, err)
@@ -271,7 +275,7 @@ func TestSessionCompletionIsSilentPastTheSessionArgument(t *testing.T) {
 
 func TestSessionCompletionStaysSilentWithoutADaemon(t *testing.T) {
 	t.Setenv(daemonSocketEnv, filepath.Join(t.TempDir(), "d.sock"))
-	for _, sub := range []string{"attach", "send", "status", "close", "clear"} {
+	for _, sub := range []string{"attach", "send", "status", "close", "clear", "drop"} {
 		got, err := completeThrough(t, sub)
 		if err != nil || got != "" {
 			t.Fatalf("%s with no daemon completed %q, %v", sub, got, err)

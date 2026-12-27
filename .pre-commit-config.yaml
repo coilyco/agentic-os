@@ -1,3 +1,5 @@
+# check-illegal-windows-names skips commit-msg: it is handed an absolute
+# $GIT_DIR/COMMIT_EDITMSG whose drive colon reads as illegal in a worktree.
 repos:
   - repo: local
     hooks:
@@ -139,8 +141,6 @@ repos:
         always_run: true
         pass_filenames: true
         stages: [pre-commit]
-      # The rollout ships it to every consumer, and this repo once ran it in
-      # neither stage while AGENTS.md said it dogfooded it (#7634).
       - id: pr-guard
         name: pre-push PR guard
         entry: scripts/pr-guard-pre-push.sh
@@ -204,8 +204,6 @@ repos:
         args: [--assume-in-merge]
       - id: check-case-conflict
       - id: check-illegal-windows-names
-        # At commit-msg it is handed an absolute $GIT_DIR/COMMIT_EDITMSG, whose
-        # drive colon reads as illegal, so every worktree commit fails.
         stages: [pre-commit]
       - id: mixed-line-ending
       - id: check-json

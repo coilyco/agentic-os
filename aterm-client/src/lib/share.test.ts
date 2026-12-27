@@ -8,20 +8,22 @@ const shared = (names: string[], text = "", notes: string[] = []): Shared => ({ 
 beforeEach(() => discard());
 
 describe("merge", () => {
-  it("starts from the first take, with at most four images and a note for the rest", () => {
-    const merged = merge(null, shared(["1", "2", "3", "4", "5"]));
-    expect(merged.files.map((each) => each.name)).toEqual(["1", "2", "3", "4"]);
+  it("starts from the first take, with at most ten images and a note for the rest", () => {
+    const names = Array.from({ length: 11 }, (_, index) => `shot${index + 1}`);
+    const merged = merge(null, shared(names));
+    expect(merged.files.map((each) => each.name)).toEqual(names.slice(0, 10));
     expect(merged.notes).toHaveLength(1);
-    expect(merged.notes[0]).toContain("5");
+    expect(merged.notes[0]).toContain("shot11");
   });
 
   it("adds a second share to the first instead of replacing it", () => {
-    const merged = merge(shared(["a", "b", "c"], "one", ["n1"]), shared(["d", "e"], "two", ["n2"]));
-    expect(merged.files.map((each) => each.name)).toEqual(["a", "b", "c", "d"]);
+    const first = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+    const merged = merge(shared(first, "one", ["n1"]), shared(["j", "k"], "two", ["n2"]));
+    expect(merged.files.map((each) => each.name)).toEqual([...first, "j"]);
     expect(merged.text).toBe("one\ntwo");
     expect(merged.notes[0]).toBe("n1");
     expect(merged.notes[1]).toBe("n2");
-    expect(merged.notes[2]).toContain("e");
+    expect(merged.notes[2]).toContain("k");
   });
 });
 

@@ -22,6 +22,22 @@ describe("groupOf", () => {
   it("keeps a failed launch out of working, so it reads as done", () => {
     expect(groupOf(seat("a", { state: "failed" }), none)).toBe("done");
   });
+
+  // COI-5394: a start past the daemon's grace waits at a screen only a person can answer.
+  it("puts a start held past its grace in needs you, and a fresh start in working", () => {
+    const now = 1_000_000_000;
+    const start = (since: number, patch: Partial<Session> = {}) => seat("s", { state: "working", starting: true, stateSince: now - since * 1000, ...patch });
+    expect(groupOf(start(20), { ...none, now })).toBe("working");
+    expect(groupOf(start(179), { ...none, now })).toBe("working");
+    expect(groupOf(start(180), { ...none, now })).toBe("needs");
+    expect(groupOf(start(21 * 3600), { ...none, now })).toBe("needs");
+  });
+
+  it("leaves a stalled start that failed in done, and a working seat that is not starting in working", () => {
+    const now = 1_000_000_000;
+    expect(groupOf(seat("a", { state: "failed", starting: true, stateSince: now - 9_999_000 }), { ...none, now })).toBe("done");
+    expect(groupOf(seat("a", { state: "working", stateSince: now - 9_999_000 }), { ...none, now })).toBe("working");
+  });
 });
 
 describe("groupSeats", () => {
@@ -34,6 +50,15 @@ describe("groupSeats", () => {
   it("leaves an empty group out, so no heading sits over nothing", () => {
     expect(keys(groupSeats([seat("w", { state: "working" })], none))).toEqual(["working"]);
     expect(groupSeats([], none)).toEqual([]);
+  });
+
+  it("lists a stalled start under needs you, ahead of working, and a pinned one stays pinned", () => {
+    const now = 1_000_000_000;
+    const parked = seat("parked", { state: "working", starting: true, stateSince: now - 3600_000 });
+    const groups = groupSeats([seat("w", { state: "working" }), parked, seat("pin", { state: "working", starting: true, stateSince: now - 3600_000 })], { ...none, now, pinned: (each) => each.id === "pin" });
+    expect(keys(groups)).toEqual(["pinned", "needs", "working"]);
+    expect(ids(groups, "needs")).toEqual(["parked"]);
+    expect(ids(groups, "pinned")).toEqual(["pin"]);
   });
 
   it("puts the seat that has waited longest first in needs you, and a seat with no reading last", () => {

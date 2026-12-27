@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,7 +28,12 @@ const pagesFeature = "pages"
 const (
 	maxPageBytes = 8 << 20
 	maxPageFiles = 64
+	// maxInlinePage leaves room under maxFrame for the frame around an inline page.
+	maxInlinePage = 2 << 20
 )
+
+// errPageMissing is the pages host holding no such page to delete.
+var errPageMissing = errors.New("A host_page page is removed on the host that hosts it")
 
 const (
 	reasonNoPages      = "no_pages"
@@ -45,6 +51,13 @@ type pageItem struct {
 	Bytes   int64  `json:"bytes"`
 	Created string `json:"created"`
 	Updated string `json:"updated"`
+	// URL opens the page in the deployment's client, empty when it names none.
+	URL string `json:"url,omitempty"`
+	// Views and LastViewed are this daemon's count of a person opening the page, set only
+	// for a page it tracks (daemon_page_views.go). Hosted marks a page this daemon hosts.
+	Views      *int   `json:"views,omitempty"`
+	LastViewed string `json:"last_viewed,omitempty"`
+	Hosted     bool   `json:"hosted,omitempty"`
 }
 
 type pageFile struct {
@@ -125,7 +138,11 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 		if e.Error == "too_large" || e.Error == "quota" {
 			reason = reasonTooLarge
 		}
-		return withReason(reason, fmt.Errorf("the pages host answered %d %s: %s", resp.StatusCode, e.Error, e.Message))
+		answered := fmt.Errorf("the pages host answered %d %s: %s", resp.StatusCode, e.Error, e.Message)
+		if method == http.MethodDelete && resp.StatusCode == http.StatusNotFound {
+			answered = fmt.Errorf("%w. %w", answered, errPageMissing)
+		}
+		return withReason(reason, answered)
 	}
 	if out == nil {
 		return nil
@@ -276,6 +293,19 @@ func readCapped(path string, room int64) ([]byte, error) {
 	return data, nil
 }
 
+// pageFiles is what one publish sends: the page given inline, else the files at path.
+func pageFiles(s *ptySession, path, html string) ([]pageFile, error) {
+	switch {
+	case (path == "") == (html == ""):
+		return nil, withExit(exitUsage, errors.New("a page is published from html or from path, so give exactly one"))
+	case len(html) > maxInlinePage:
+		return nil, withReason(reasonTooLarge, fmt.Errorf("an inline page is at most %d bytes, so publish a larger one from a file", maxInlinePage))
+	case html != "":
+		return []pageFile{{path: "index.html", data: []byte(html)}}, nil
+	}
+	return readPageFiles(s, path)
+}
+
 // leaksToken says whether any file holds a live session token. A page is served to a
 // browser, so a token pasted into one would leave the host.
 func (d *daemon) leaksToken(files []pageFile) bool {
@@ -309,7 +339,7 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if message.PageID != "" && !pageIDPattern.MatchString(message.PageID) {
 		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
 	}
-	files, err := readPageFiles(s, message.Path)
+	files, err := pageFiles(s, message.Path, message.HTML)
 	if err != nil {
 		return err
 	}
@@ -323,35 +353,76 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 		return err
 	}
 	d.logf("%s published page %s, %d files", s.name, item.Page, item.Files)
+	d.notePublished(s, item.Page, message.Title)
+	item = d.linked(item)
+	// A new page only, so a seat that keeps replacing one never pings again. COI-4648
+	if message.PageID == "" && d.mayPing(s.role) {
+		d.pingPage(s, message.Title, item.Page)
+	}
 	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item})
+}
+
+// linked gives a page the address that opens it, when this deployment names a client.
+func (d *daemon) linked(item pageItem) pageItem {
+	item.URL = pageAddress(d.pageLink, item.Page)
+	return item
+}
+
+// pageAddress is a page's own path under the client's address, `p/<id>` (COI-5509), and
+// is empty with no client. It mirrors atClient in aterm-client page-open.ts.
+func pageAddress(client *url.URL, page string) string {
+	if client == nil {
+		return ""
+	}
+	link := *client
+	link.Fragment, link.RawFragment, link.RawQuery, link.RawPath = "", "", "", ""
+	link.Path = strings.TrimRight(link.Path, "/") + "/p/" + page
+	return link.String()
 }
 
 var pageIDPattern = regexp.MustCompile(`^pg_[a-z2-7]{20}$`)
 
 func (d *daemon) pageCall(cl *client, message frame) error {
-	if d.byToken(message.Token) == nil {
+	s := d.byToken(message.Token)
+	if s == nil {
 		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
 	}
-	if d.pages == nil {
+	if message.Type == "page_remove" {
+		return d.pageRemove(cl, s, message)
+	}
+	// A durable host with no pages host still lists the pages it hosts.
+	if d.pages == nil && d.requireDurable() != nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if message.Type == "page_list" {
-		pages, err := d.pages.list(ctx)
+	pages := []pageItem{}
+	if d.pages != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		listed, err := d.pages.list(ctx)
 		if err != nil {
 			return err
 		}
-		if pages == nil {
-			pages = []pageItem{}
-		}
-		return cl.c.write(frame{Type: "page_listed", ID: message.ID, Pages: pages})
+		pages = append(pages, listed...)
 	}
-	if !pageIDPattern.MatchString(message.PageID) {
-		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
+	pages = d.withViews(pages)
+	for index := range pages {
+		pages[index] = d.linked(pages[index])
 	}
-	if err := d.pages.remove(ctx, message.PageID); err != nil {
-		return err
+	return cl.c.write(frame{Type: "page_listed", ID: message.ID, Pages: pages})
+}
+
+// removeHosted drops a page this daemon hosts. held is false when it hosts no such page.
+func (d *daemon) removeHosted(s *ptySession, id string) (held bool, err error) {
+	d.apps.mu.Lock()
+	defer d.apps.mu.Unlock()
+	entry := d.apps.artifacts[id]
+	if entry == nil || !entry.hosted() {
+		return false, nil
 	}
-	return cl.c.write(frame{Type: "page_removed", ID: message.ID, PageID: message.PageID})
+	if !entry.managedBy(s) {
+		return true, withReason(reasonArtifactOwned,
+			fmt.Errorf("%s hosted this page and is still live, so only it can remove it", entry.Owner))
+	}
+	d.dropArtifactLocked(entry)
+	return true, nil
 }

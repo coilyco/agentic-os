@@ -6,7 +6,6 @@ The window onto treehouse agent sessions, for the web, Android, and the Mac. Ses
 
 * Hosts, running sessions, and roles to start sit as tabs in a sidebar. Every session is its own tab with its harness named, so instances of one role on different harnesses sit as peers.
 * Each session's terminal renders in xterm.js, with messages from other seats marked in the sender's colour.
-* A messages panel lists what each seat sent and received, and whether it was typed in, queued, held, or bounced.
 
 It talks `aterm.daemon.v1` to the treehouse daemon's loopback websocket, so "this Mac" is the real thing. MCP Apps views and the shared browser are designed but not built yet. See [features.md](features.md).
 
@@ -22,9 +21,6 @@ From another machine on the tailnet, such as a gaming PC: open `https://<mac tai
 just aterm-client-install
 just aterm-client-dev    # http://localhost:5173
 just aterm-client-gate   # check, test, build
-just aterm-client-drive  # headless browser against the dev Mock host, 1280px and 320px
-just aterm-client-drive-hops  # a mock daemon that breaks each hop, and the connection check
-just aterm-client-badnet  # the built client and a throwaway daemon on a bad link
 just aterm-client-embed  # stage the build for the treehouse binary
 ```
 
@@ -38,3 +34,8 @@ MIT.
 
 * [SKILL.md](../SKILL.md) - the rules for changing the client.
 * [features.md](features.md) - what ships today.
+
+`just aterm-test` runs the Go side, and fails if a test reaches into a real home folder
+([go-test-homes.md](go-test-homes.md)). A slow test is read against
+[go-test-waits.md](go-test-waits.md). `ATERM_TEST_RACE=1 just aterm-test` adds the race
+detector, which CI runs as the `aterm-race` job and which takes several times a plain run.

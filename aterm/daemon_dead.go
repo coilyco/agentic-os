@@ -182,7 +182,7 @@ func (d *daemon) stampRecord(name string, started time.Time, stamp func(*ledgerE
 // `aterm resume` still finds the conversation (COI-4018). Target is `name` or `name@ref`.
 func (d *daemon) dismissSeat(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside an aterm session cannot dismiss a seat as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside an aterm session cannot dismiss a seat as the operator"); err != nil {
 			return err
 		}
 	}

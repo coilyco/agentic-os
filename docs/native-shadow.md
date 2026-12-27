@@ -16,25 +16,26 @@ Session worktrees are linked from the canonical repository, so they share its Gi
 
 The working tree has no such protection. It lives under the platform temporary root, which the operating system purges on its own schedule. macOS empties `DARWIN_USER_TEMP_DIR` through `com.apple.bsd.dirhelper`, deleting files by access time and leaving the directory skeleton behind.
 
-Committed work survives a purged shadow, uncommitted work has no second copy. That asymmetry is the mechanism behind the remote-checkpoint rule.
+Committed work survives a purged shadow. Uncommitted work survives only as of its last [snapshot](../.agents/skills/tooling-aterm-client/references/dead-seats.md#a-restart-keeps-uncommitted-work), behind the remote-checkpoint rule.
 
 ## Lifecycle verbs
 
 `aos _native-shadow` reads and reclaims as well as launching.
 
-* `--list [--json]` - every lease, whether its process is live, whether the worktree is still on disk, how many commits sit on no remote, and one line saying what holds a session that cannot be released. `aterm.roster.v1`'s sibling contract is `agentic-os.native-shadows.v1`.
+* `--list [--json]` - every lease, whether its process is live, whether the worktree is still on disk, how many commits sit on no remote, and one line saying what holds a session that cannot be released. Contract `agentic-os.native-shadows.v1`.
 * `--release [<id>]` - a session declaring itself finished. It marks the lease, never tears down a running process, and the worktree goes on the next sweep. Defaults to `$AOS_NATIVE_SESSION`.
+* `--snapshot`, `--recovery <id>` - save live shadows' edits, report a lost one's.
 * `--session-id <code>` - the code a launcher named the shadow with, from `aos _session-id`, used unless taken. The treehouse session name no longer carries it.
 * `--finished <pid>` - the treehouse daemon's call when a session ends: release and collect that lease now. `--reap --release-dead` does every dead lease. Dirty or unpushed worktrees stay. A live session's shadow is never swept (COI-3427).
 * `--reap [--dry-run]` - runs the sweep an operator would otherwise have to trigger by launching another session. The dry run reports the verdict the sweep enforces, grace included.
 
 A dead lease waits out a 24-hour grace, since a crash and a clean exit look alike. `--release` says which it was, and a released lease skips the grace once its process is gone.
 
-## Why a landed branch used to be unreapable
+## What holds a worktree, and what has landed
 
-A session branch goes once its commits exist somewhere else, which `git rev-list <branch> --not --remotes=origin` answered until the forge started squash-merging and deleting remote branches, leaving it "unpushed" forever.
+The dry run and the cleaner share one rule and print each hold (COI-4967). Uncommitted changes hold, as does any branch the worktree had checked out with commits neither pushed nor landed (COI-5567). A clone or worktree under the session root holds it the same way, if it has a network remote and a remote-tracking ref.
 
-Patch identity cannot see it either, since a two-commit squash shows both as unmerged under `git cherry`. Content can, two ways. Reaping needs a merge into origin/main that changes nothing, or an empty `git diff origin/main <branch> -- <paths it touched>` and a pruned upstream. A branch main holds whole is released even if never pushed, and one main moved past stays held and says so (agentic-os#8277). The warnings only silence a line, so they ask wider: `merge-tree --write-tree -X ours origin/main <branch>` returning main's own tree means merging changes nothing, and `-X ours` drops only the hunks main resolved itself, so a branch-only hunk still warns. Needs git 2.43 (agentic-os#7687).
+A squash leaves a branch "unpushed", and `git cherry` cannot see through it. A branch has landed when merging it into origin/main changes nothing, when its upstream is pruned and its paths match origin/main, or when its tip is origin's `refs/pull/N/head` and main has the `(#N)` commit. Main holding a branch whole releases it, pushed or not (agentic-os#8277). Warnings only silence a line, so they ask wider: a `merge-tree -X ours` that changes nothing, dropping only hunks main resolved itself (git 2.43, agentic-os#7687), and the dead-session one also a merge into an earlier main commit, for a file since deleted (COI-4620).
 
 Session branches are also the ID ledger `reserveNativeSession` reads, so one is reaped only when no lease and no worktree still names it. Recycling a live session's ID is the hazard, and the lease tells them apart.
 
@@ -62,7 +63,7 @@ Staging changes where new writes land. An entry that already exists still resolv
 
 The session already owns writable worktrees under `<session>/projects`, one per resident checkout, each on its own `aos/<harness>/<id>` branch. Linking the host projects root into the shadow home would give the canonical checkouts a second name inside the session. That name resolves past the worktrees to the shared trees on `main`.
 
-An agent that reaches for `~/projects/<owner>/<repo>` out of habit lands in the shared checkout, edits it, and commits there. Two sessions doing that at once collide over one index, and each can absorb the other's in-flight files into its commit. Both stay entirely inside their own isolation the whole time.
+An agent that reaches for `~/projects/<owner>/<repo>` out of habit lands in the shared checkout, edits it, and commits there. Two sessions doing that at once collide over one index, and each can absorb the other's in-flight files into its commit.
 
 Leaving the entry absent turns that into an immediate "no such file or directory" instead of a silent wrong answer.
 
@@ -70,7 +71,7 @@ Leaving the entry absent turns that into an immediate "no such file or directory
 
 Use the launch directory and relative paths. `pwd` at startup is the session tree, and `git rev-parse --git-dir` resolves to a `worktrees/` entry under the canonical repository, which is how a session checkout is recognized.
 
-Reaching the canonical tree on purpose is still possible through its absolute `/Users/<user>/projects` path. The guard removes the accident, not the capability.
+The canonical tree stays reachable by its absolute path.
 
 ## Scope
 

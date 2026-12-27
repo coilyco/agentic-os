@@ -18,6 +18,8 @@ self.addEventListener("install", (event) => {
         if (!response.ok || response.redirected) throw new Error(`${file} did not come back as itself`);
         await cache.put(inScope(file), response);
       }
+      // An older worker would hold every new tab until all close (COI-5226).
+      await self.skipWaiting();
     })(),
   );
 });
@@ -29,16 +31,20 @@ self.addEventListener("activate", (event) => {
         if (name.startsWith("aterm-shell-") && name !== CACHE) await caches.delete(name);
       }
       await self.clients.claim();
+      // The browser sends a launch itself: tooling-aterm-client references/page-open.md
+      await self.registration.navigationPreload?.enable();
     })(),
   );
 });
 
-// A window that opens with the daemon down gets the shell, which then draws its own
-// "not answering" state. With the daemon up, the network answers and wins.
-async function openWindow(request) {
+// A launch with the daemon down gets the shell, which draws its "not answering" state.
+// The preload keeps Sec-Fetch-Mode navigate, which our own fetch may not (COI-5226).
+async function openWindow(request, preload) {
   const timeout = new Promise((resolve) => setTimeout(resolve, SLOW_NETWORK_MS, null));
   try {
-    const network = fetch(request).catch(() => null);
+    const network = Promise.resolve(preload)
+      .then((early) => early ?? fetch(request))
+      .catch(() => null);
     const live = await Promise.race([network, timeout]);
     if (live) return live;
   } catch {
@@ -54,7 +60,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
   if (request.mode === "navigate") {
-    event.respondWith(openWindow(request));
+    event.respondWith(openWindow(request, event.preloadResponse));
     return;
   }
   event.respondWith(
@@ -79,6 +85,7 @@ function readPush(data) {
     title: text(payload?.title) || (text(payload?.identity) ? `${payload.identity} is waiting` : "A seat is waiting"),
     body: text(payload?.body),
     tag: text(payload?.tag) || (session ? `aterm-${session}` : "aterm"),
+    page: /^pg_[a-z2-7]{20}$/.test(text(payload?.page)) ? payload.page : "",
   };
 }
 
@@ -91,11 +98,14 @@ async function showPush(event) {
   // An enrollment or approval may be a key Kai did not add, so it alerts and stays.
   const alarm = note.kind === "enroll" || note.kind === "approval";
   const quiet = !alarm && (watched || note.kind === "done");
+  // A note's body is the whole text, and its tap opens the machine, no seat (COI-5213).
+  const sticky = note.kind === "note";
   await self.registration.showNotification(note.title, {
     body: note.body,
     tag: note.tag,
     icon: inScope("icon-192.png"),
-    data: { session: note.session },
+    data: sticky ? { session: "", kind: "note" } : note.page ? { session: note.session, page: note.page } : { session: note.session },
+    ...(sticky && !quiet ? { requireInteraction: true } : {}),
     // silent and renotify cannot both be true.
     silent: quiet,
     renotify: !quiet,
@@ -113,7 +123,7 @@ self.addEventListener("push", (event) => {
 });
 
 // A window already open is told which seat to show. With none, the app opens on it.
-async function openSeat(session) {
+async function openSeat(session, page) {
   const open = (await windowsOf())[0];
   if (open) {
     try {
@@ -121,13 +131,15 @@ async function openSeat(session) {
     } catch {
       // The browser may refuse to focus. The message still reaches the page.
     }
-    open.postMessage({ type: "aterm-open-seat", session });
+    open.postMessage(page ? { type: "aterm-open-page", page } : { type: "aterm-open-seat", session });
     return;
   }
-  await self.clients.openWindow(session ? inScope(`./?seat=${encodeURIComponent(session)}`) : inScope("./"));
+  const path = page ? `p/${encodeURIComponent(page)}` : session ? `?seat=${encodeURIComponent(session)}` : "";
+  await self.clients.openWindow(inScope(`./${path}`));
 }
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(openSeat(event.notification.data?.session ?? ""));
+  const { session, page } = event.notification.data ?? {};
+  event.waitUntil(openSeat(session ?? "", page ?? ""));
 });

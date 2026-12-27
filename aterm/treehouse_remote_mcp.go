@@ -125,6 +125,8 @@ func (r *remoteMCP) send(s *ptySession, body string) (bool, string) {
 	}
 	state := pending.snapshot()
 	switch {
+	case state.State == "delivered" && state.Reason != "":
+		return true, "Delivered to " + s.name + ", but " + state.Reason + "."
 	case state.State == "delivered":
 		return true, "Delivered to " + s.name + "."
 	case state.State == "failed":

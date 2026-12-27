@@ -1,4 +1,4 @@
-// Light, dark or follow the device (COI-3554). Remembered on this device, not per seat.
+// Light, dark or follow the device. Remembered on this device, not per seat.
 const KEY = "aterm.theme.v1";
 
 export type ThemeChoice = "system" | "light" | "dark";

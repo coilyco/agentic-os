@@ -48,7 +48,7 @@ func gateResult(name string, err error, finding func(error) bool) passkeyCheck {
 	case err == nil:
 		return passkeyCheck{Name: name, State: checkPass, Detail: gatePassDetail[name]}
 	case finding(err):
-		return passkeyCheck{Name: name, State: checkFinding, Detail: err.Error() + ". That refusal is about this caller, and Kai's own terminal is not refused for it"}
+		return passkeyCheck{Name: name, State: checkFinding, Detail: err.Error() + ". That refusal is about this caller, and the operator's own terminal is not refused for it"}
 	}
 	return passkeyCheck{Name: name, State: checkFail, Detail: err.Error()}
 }
@@ -81,7 +81,7 @@ var publishReady = func(name string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	// The identity stays unprinted, since it carries the account number.
-	command := exec.CommandContext(ctx, aws, "sts", "get-caller-identity", "--region", "us-east-1")
+	command := exec.CommandContext(ctx, aws, "sts", "get-caller-identity")
 	var stderr bytes.Buffer
 	command.Stdout, command.Stderr = io.Discard, &stderr
 	if err := command.Run(); err != nil {
@@ -102,7 +102,7 @@ func newPasskeyCheckCommand() *cli.Command {
 		Name:  "check",
 		Usage: "check each step `passkey enroll` takes against a daemon, minting no code and prompting for nothing",
 		Description: "Asks the daemon for the gates passkey_mint meets, from the same list, and reports each\n" +
-			"as pass, fail, unknown or finding. A finding is a refusal of this caller that Kai's own\n" +
+			"as pass, fail, unknown or finding. A finding is a refusal of this caller that the operator's own\n" +
 			"terminal would not meet, such as a browser. Exits nonzero when any other line would stop\n" +
 			"a real enroll.",
 		Flags: []cli.Flag{

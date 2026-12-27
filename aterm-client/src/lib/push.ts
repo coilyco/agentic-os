@@ -1,8 +1,9 @@
-// Opt-in Web Push for a seat that starts waiting while the app is closed (COI-2559).
+// Opt-in Web Push for a seat that starts waiting while the app is closed.
 // The frames and payload: .agents/skills/tooling-aterm-client/references/web-push.md
 import type { PushChannel } from "./protocol";
 import { fromBase64Url } from "./passkey";
 import type { Place } from "./build";
+import { deviceWords, type DeviceWords } from "./device-words";
 import { Refusal } from "./typing";
 
 /** A failure already in words for the person. */
@@ -53,10 +54,10 @@ export function pushUnavailable(globals: PushGlobals = pushGlobals()): string | 
 }
 
 /** The lock a remote device is under, worded per place as `typingNotice` is. */
-export function lockedMessage(place: Place): string {
+export function lockedMessage(place: Place, words: DeviceWords = deviceWords()): string {
   switch (place) {
     case "app-key":
-      return "This device is locked, so it cannot turn notifications on yet. Unlock it with your fingerprint or screen lock, then switch this on.";
+      return `This device is locked, so it cannot turn notifications on yet. Unlock it with ${words.unlockWith}, then switch this on.`;
     case "app":
       return "This device is locked, and the app cannot unlock it yet, so it cannot turn notifications on.";
     case "hosted":

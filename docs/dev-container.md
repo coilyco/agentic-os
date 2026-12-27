@@ -20,7 +20,8 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
   the `tools` input. The default is `just uv pre-commit`.
 - **agent-compose** - the treehouse roster guard reads it. `scripts/ci/install-agent-compose.sh`
   installs a pinned release and its roster from the directory the public fetch-release action
-  filled from the private treehouse-servers release, checked against SHA-256 values.
+  filled from the private treehouse-servers release, checked against
+  [the pin](../.devcontainer/features/agentic-os-agent/agent-compose.pin).
 - **Per-language setup stays in the workflow** - `actions/setup-go` with
   `go-version-file`, `actions/setup-node` with `node-version-file`, and so on.
   The repo owns its versions, not a fleet image.
@@ -28,7 +29,7 @@ image lacks. The live example is [`.github/workflows/ci.yml`](../.github/workflo
   `.pre-commit-config.yaml`. dev-base pre-warmed hook environments. A hosted
   runner has no such cache, so the first run builds the Go and Rust hooks.
 
-## Agent and warded containers: the devcontainer spec
+## Agent containers: the devcontainer spec
 
 [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) builds on
 `mcr.microsoft.com/devcontainers/base:ubuntu-24.04` (272 MB compressed, amd64
@@ -40,16 +41,30 @@ and arm64) and layers features on it.
 - **`agentic-os-media`** - ffmpeg and ImageMagick.
 - **`agentic-os-agent`** - `aos`, `aosguard`, agent-compose, the claude, codex,
   goose, opencode and mcporter harnesses, the Claude managed settings, and the
-  guarded `git`, `rm`, `find` and `mv` shims. The shims build in place from
-  sources the `aos` release bundle carries ([`stage-shim-src.sh`](../scripts/stage-shim-src.sh)).
+  guarded `git`, `rm`, `find` and `mv` shims and the Go `kubectl`, `helm`, `ssh`, `scp`
+  and `sftp` guard. It installs the pinned `aos` and `aosguard` release binaries, and
+  builds the shims and the AOSguard skill in place from sources staged out of the checkout.
   The feature's build fails if a shim is not first on PATH or a guarded
   `git commit --no-verify` is not refused.
+
+**agent-compose is fetched on the host.** Its release is private, so
+`initializeCommand` runs [`devcontainer-fetch-agent-compose.sh`](../scripts/devcontainer-fetch-agent-compose.sh)
+with the host's `gh` login, and no token enters the image. `devcontainer up` and
+editors run it for you. **`devcontainer build` does not**, so run it first. CI
+reads the same pin. A bump edits its version and checksums from the release's
+`SHA256SUMS`.
+
+`initializeCommand` then runs [`devcontainer-stage-agent-surface.sh`](../scripts/devcontainer-stage-agent-surface.sh),
+which copies the shim sources, the AOSguard spec, its Python modules and the substrate list
+from the checkout into the feature. The release bundle that once carried them is retired (COI-1977).
 
 The user is root because `aos` replaces the entrypoint, bootstraps as root, then
 drops to the uid it was given. Build where it will run, then point `aos` at the
 tag, which skips its pull for any image but the default:
 
 ```
+bash scripts/devcontainer-fetch-agent-compose.sh
+bash scripts/devcontainer-stage-agent-surface.sh
 devcontainer build --workspace-folder . --image-name aos-devcontainer:local
 aos --role <role> --image aos-devcontainer:local acompose -- <command>
 ```
@@ -73,10 +88,6 @@ upstream release's own checksums. A bump is one edit to the table in
 architectures without installing: `VERIFY_ONLY=1 ARCH=amd64 bash install.sh`, then
 `ARCH=arm64`. `PLAN=1` prints the table.
 
-The agent feature's `aos` bundle and agent-compose download URLs still point at
-Forgejo, which was deleted on 2026-11-01 (COI-2931). Both URLs are feature
-options, and they move with the release trains.
-
 ## Not ported yet
 
 - Composed `aos` launches, which read the baked mirror in `/opt/substrate-seed`.
@@ -88,7 +99,12 @@ options, and they move with the release trains.
 
 [`workflow_contract.json`](../agentic_os/workflow_contract.json) owns the runner
 labels. No job uses a self-hosted runner (COI-2967, COI-3042), so the hook rejects
-`kai-server` and every other label outside the hosted list.
+`kai-server` and every other label outside the hosted list. `macos-15` is the one
+hosted label for public repos only, since it bills a private repo at 10x.
+`hosted_scoped` names a label one job may use, `ubuntu-24.04-arm` for the seat guard build (COI-5693). The hook
+reads visibility from the Actions event payload when it names this repo, else from
+the GitHub REST API (a token header when `GITHUB_TOKEN` or `GH_TOKEN` is set), and
+unknown reads as private, with the reason on stderr.
 
 - **By hand** - put `actions/setup-ci` first, then `actions/setup-go` with
   `go-version-file` where the repo builds Go, a `~/.cache/pre-commit` cache, and

@@ -6,7 +6,7 @@ The structural validator and dead-link checker ship from [`coilyco/agentic-os`](
 
 ### Documentation-wide validators
 
-`catalog-trifecta`, `catalog-doc-size`, `documentation-layout`, and `code-comments` apply beyond skills. Together they enforce the doc surface shape:
+`catalog-trifecta`, `documentation-layout`, and `code-comments` apply beyond skills. Together they enforce the doc surface shape:
 
 * `README.md`, `AGENTS.md`, and `docs/FEATURES.md` exist, cross-link, and stay under the size caps in [`check_documentation_layout.py`](../../../../agentic_os/pre_commit/check_documentation_layout.py).
 * `AGENTS.md` uses the standard repo-local H2 set.

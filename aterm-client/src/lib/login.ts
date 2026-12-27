@@ -1,6 +1,6 @@
 // Reads Claude Code's logged-out screens off the terminal so the client can draw a
-// native sign-in card (COI-3678) and route the login to the device's own browser
-// with a paste-code field (COI-3679). Shapes and limits: references/login.md.
+// native sign-in card and route the login to the device's own browser
+// with a paste-code field. Shapes and limits: references/login.md.
 
 /** The login method menu. Its menu has no footer, so detectChoice never reads it. */
 export interface LoginMethod {
@@ -31,7 +31,7 @@ export type Login = LoginMethod | LoginCode | LoginError;
 const METHOD_HEAD = /Select login method/;
 const PASTE = /Paste code here if prompted/;
 const ERROR_HEAD = /^\s*OAuth error:\s*/;
-const RETRY = /Press Enter to retry/;
+const RETRY = /Press Enter to retry/i;
 const OPTION = /^\s*(❯)?\s*(\d+)\.\s+(.+?)\s*$/;
 // Hosts the card may open. A seat prints whatever it likes.
 const AUTHORIZE_HOSTS = new Set(["claude.com", "claude.ai", "platform.claude.com", "console.anthropic.com"]);

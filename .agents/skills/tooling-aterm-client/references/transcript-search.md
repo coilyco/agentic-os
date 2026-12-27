@@ -33,11 +33,11 @@
 
 * Case folds rune by rune, so `É` finds `é` and `ß` never becomes `ss`.
 * A peer message, and an item that answers only a peer (`for` without `shared`), never match, since neither shows in a seat's view.
-* Every harness the read serves (claude, codex, opencode) is searched by the same rule. The file readers parse the file once from its end, and opencode reads every part of the session in one query.
+* Every harness the read serves (claude, codex, opencode, goose) is searched by the same rule. The file readers parse the file once from its end, and opencode and goose read the whole session by query.
 
 ## The client
 
-* **Opening it** - on a desktop, Cmd+F, Ctrl+F, Ctrl+Shift+F, or the Find button in the seat's header, while a transcript view shows. A phone has a search button at the bottom right of the transcript, clear of the screen's Wrap and Aa corner. In a raw view, Find stays the terminal's own find.
+* **Opening it** - on a desktop, Cmd+F, Ctrl+F, Ctrl+Shift+F, or the Find button in the seat's header, while a transcript view shows. A phone has a search button at the bottom right of the transcript, clear of the screen's Wrap and Aa corner. The transcript ends in room for it, and for the host-silent hourglass, so the newest entry is never under either (COI-3967). In a raw view, Find stays the terminal's own find.
 * **The bar** - a field, a count such as `3 of 12`, Older and Newer buttons, and Close. It searches 300ms after typing stops. Enter steps to an older match, Shift+Enter to a newer one, and both wrap. Escape closes it and clears the marks.
 * **Where it starts** - the newest match, since the view sits at the newest line, so the count reads from there.
 * **A jump** - a match not held reads its page by `before`, which stops following the newest line, as reading far back does, until Jump to latest. The match is scrolled to the middle of the view and draws whole, as Verbose would, so a reply Focus leaves out or a line deep in a tool's output still shows.
@@ -50,6 +50,6 @@
 ## Tests
 
 * `go test -run 'TranscriptSearch|Snippet' ./aterm` - every item of each harness's fixture is paged in by its own cursor, peers never match, and a phrase at the start of a 1,401-line file is found and paged in.
-* Journey `transcript-search` at every size - no match, one match from item 3 of 1,200, and twelve with Older, Newer and wrapping.
+* jsdom journey `aterm-client/src/journeys/transcript-search.dom.test.ts` at both sizes - no match, one match from item 3 of 1,200, and twelve with Older, Newer and wrapping.
 * Journey `seat-search` at every size - two seats' matches grouped, a seat without one left out, and a tap that opens Beetle at item 5 of 606.
 * `go test -run TranscriptSearchCoversEveryLiveSeat ./aterm` - three claude seats and a goose seat in name order, the goose one naming `no_transcript`.

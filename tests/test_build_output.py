@@ -2,7 +2,7 @@
 
 A gitignored bake was being read as the consuming repository's own content, so
 `compose-bundles` followed by the commit gate failed on skills the repository
-does not own. See sirens-echo#800 and docs/build-output-is-not-content.md.
+does not own. See sirens-echo#800.
 """
 from __future__ import annotations
 
@@ -217,9 +217,7 @@ def test_every_walker_shares_one_skip_set() -> None:
         "check_code_comments",
         "check_dead_links",
         "check_documentation_layout",
-        "check_seed_skills",
         "check_source_doc_refs",
-        "check_yaml_strict",
     ):
         mod = __import__(f"agentic_os.pre_commit.{module}", fromlist=["_"])
         own = getattr(mod, "SKIP_DIR_NAMES", None)

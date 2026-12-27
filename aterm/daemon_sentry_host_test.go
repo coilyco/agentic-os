@@ -67,7 +67,7 @@ func TestSentryCheckInsSkipABatteryHostAndRunOnAnAlwaysOnOne(t *testing.T) {
 		finished := d.startSentryCheckIns(fake.dsn(), done)
 		time.Sleep(100 * time.Millisecond)
 		close(done)
-		<-finished
+		receive(t, finished, "last check-in")
 		mu.Lock()
 		defer mu.Unlock()
 		return len(fake.statuses()), seen

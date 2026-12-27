@@ -178,8 +178,6 @@ func TestForwardedWebsocketIsARemoteDeviceThatNeedsAPasskey(t *testing.T) {
 	if welcome.Typing == nil || welcome.Typing.Allowed || welcome.Typing.Reason != reasonPasskeyRequired {
 		t.Fatalf("a device behind a proxy starts locked: %+v", welcome.Typing)
 	}
-	device.send(frame{Type: "attach", ID: "a", Session: "scientist-evie", Rows: 24, Cols: 80})
-	device.next("attached", nil)
 	device.send(frame{Type: "input", ID: "i", Session: "scientist-evie", Data: []byte("typed-through-the-proxy\r")})
 	refusal := device.nextAny()
 	for refusal.Type != "error" {

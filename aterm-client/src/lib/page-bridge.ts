@@ -1,4 +1,4 @@
-// window.treehouse for a page a durable host keeps (COI-3760), as JSON-RPC 2.0 over
+// window.treehouse for a page a durable host keeps, as JSON-RPC 2.0 over
 // postMessage. Walkthrough: tooling-aterm-client references/page-store.md.
 import { pageDocument } from "./artifact-pages";
 import type { PageStoreEntry, PageStoreRead } from "./protocol";
@@ -60,6 +60,21 @@ const SCRIPT = `(() => {
     list: () => call("store.list", {}),
     onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
   });
+  // The reader cannot read a selection in this frame, so it is sent up. Sent after a
+  // pause, since a touch selection keeps changing while its handles move.
+  let settle = 0;
+  const report = () => {
+    const picked = document.getSelection();
+    const text = picked && !picked.isCollapsed ? picked.toString() : "";
+    const box = text ? picked.getRangeAt(0).getBoundingClientRect() : null;
+    parent.postMessage({ treehouse: "selection", text, box: box && { left: box.left, top: box.top, right: box.right, bottom: box.bottom } }, "*");
+  };
+  const later = () => { clearTimeout(settle); settle = setTimeout(report, 200); };
+  document.addEventListener("selectionchange", later);
+  addEventListener("scroll", later, { passive: true, capture: true });
+  addEventListener("message", (event) => {
+    if (event.source === parent && event.data && event.data.treehouse === "clear-selection") document.getSelection().removeAllRanges();
+  });
   Object.defineProperty(window, "treehouse", { value: Object.freeze({ store, page: Object.freeze(PAGE) }) });
 })();`;
 
@@ -113,9 +128,9 @@ export class PageBridge {
     void this.#answer(message as Request).then((reply) => this.#post(reply));
   };
 
-  /** A push from the host: what changed, for the page's onChange. */
+  /** A push from the host: what changed, for the page's onChange. It is not kept: only a
+   *  read moves `#rev`, or the next one would skip whatever this bridge never saw. */
   changed(rev: number, entries: readonly PageStoreEntry[]): void {
-    this.#apply(rev, entries);
     this.#post({ jsonrpc: "2.0", method: "store.changed", params: { rev, entries: entries.map(shown) } });
   }
 
@@ -131,7 +146,7 @@ export class PageBridge {
         }
         case "store.list":
           await this.#read();
-          return { jsonrpc: "2.0", id, result: [...this.#live().values()].map(shown) };
+          return { jsonrpc: "2.0", id, result: Object.fromEntries([...this.#live()].map(([key, entry]) => [key, entry.value])) };
         case "store.set": {
           if (typeof params.key !== "string" || !KEY.test(params.key)) return invalid(id, "store.set takes a key of 1 to 128 letters, digits and . _ : -.");
           if (!("value" in params)) return invalid(id, "store.set takes a value. null deletes the key.");
@@ -151,12 +166,8 @@ export class PageBridge {
   async #read(): Promise<void> {
     const read = await this.store().read(this.#rev ?? undefined);
     if (read.full) this.#entries.clear();
-    this.#apply(read.rev, read.entries);
-  }
-
-  #apply(rev: number, entries: readonly PageStoreEntry[]): void {
-    for (const entry of entries) this.#entries.set(entry.key, entry);
-    this.#rev = Math.max(this.#rev ?? 0, rev);
+    for (const entry of read.entries) this.#entries.set(entry.key, entry);
+    this.#rev = Math.max(this.#rev ?? 0, read.rev);
   }
 
   #live(): Map<string, PageStoreEntry> {

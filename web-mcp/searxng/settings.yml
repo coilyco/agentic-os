@@ -1,0 +1,19 @@
+# Only what differs from SearXNG's defaults, less two Tor engines with no proxy here.
+use_default_settings:
+  engines:
+    remove:
+      - ahmia
+      - torch
+general:
+  instance_name: web-mcp
+  enable_metrics: false
+search:
+  formats:
+    - html
+    - json
+server:
+  limiter: false
+  image_proxy: false
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 12.0

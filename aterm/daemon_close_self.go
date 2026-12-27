@@ -18,10 +18,10 @@ func (s *ptySession) kaiHold(now time.Time) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
-	case s.draft > 0:
-		return "Kai's unsent draft"
+	case s.mayHoldDraft():
+		return "the operator's unsent draft"
 	case !s.lastInput.IsZero() && now.Sub(s.lastInput) < closeTypingHold:
-		return fmt.Sprintf("Kai's draft in progress (a keystroke in the last %s)", closeTypingHold)
+		return fmt.Sprintf("the operator's draft in progress (a keystroke in the last %s)", closeTypingHold)
 	}
 	return ""
 }
@@ -29,16 +29,17 @@ func (s *ptySession) kaiHold(now time.Time) string {
 // closeHeld refuses a close or reload while Kai's draft, her recent typing or undelivered
 // messages hold the session. No --force lifts it, as a seat passes that flag (COI-3856).
 func closeHeld(s *ptySession) error {
-	held := s.kaiHold(time.Now())
+	held, way := s.kaiHold(time.Now()), ""
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)
+			way = fmt.Sprintf(". The operator or the director can read them with `treehouse queue %[1]s`, move them with `treehouse redirect %[1]s <seat>`, or discard them with `treehouse drop %[1]s`", s.name)
 		}
 	}
 	if held == "" {
 		return nil
 	}
-	return withExit(exitUsage, fmt.Errorf("%s holds %s, so it stays open, and --force does not override that", s.name, held))
+	return withExit(exitUsage, fmt.Errorf("%s holds %s, so it stays open, and --force does not override that%s", s.name, held, way))
 }
 
 // endUnlessHeld ends s for by unless a hold arrived after the request was judged.
@@ -63,15 +64,7 @@ func closeUnpushed(s *ptySession, force bool) error {
 	if force {
 		return nil
 	}
-	s.mu.Lock()
-	cwd := s.cwd
-	s.mu.Unlock()
-	// The harness works in its shadow, while the launch directory is often the shared
-	// projects root, so the live directory says which checkouts are the seat's.
-	if live := liveCwd(s.pid); live != "" {
-		cwd = live
-	}
-	work := unpushedWork(cwd)
+	work := unpushedWork(s.workingDir())
 	if work == "" {
 		return nil
 	}
@@ -90,12 +83,14 @@ func (d *daemon) closeSelf(cl *client, message frame) error {
 		return err
 	}
 	d.logf("closing session %s (pid %d) for itself", s.name, s.pid)
-	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name}); err != nil {
+	// Read before the reply, since a test restores it once it has the answer.
+	delay := selfCloseDelay
+	if err := cl.c.write(frame{Type: "closed", ID: message.ID, Session: s.name, Text: d.timersLeft(s)}); err != nil {
 		return err
 	}
 	go func() {
 		defer d.guard("close self")
-		time.Sleep(selfCloseDelay)
+		time.Sleep(delay)
 		if err := endUnlessHeld(s, endedByClose); err != nil {
 			d.logf("kept session %s open after its self close: %v", s.name, err)
 		}

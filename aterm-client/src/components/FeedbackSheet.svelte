@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   import { untrack } from "svelte";
   import { app } from "../lib/app.svelte";
-  import { FEEDBACK_TEXT_MAX, canSend, contextLine, feedbackMissing, feedbackRefusal, prepareScreenshots, sendingLine } from "../lib/feedback";
+  import { FEEDBACK_TEXT_MAX, MAX_FEEDBACK_IMAGES, canSend, contextLine, feedbackMissing, feedbackRefusal, prepareScreenshots, sendingLine } from "../lib/feedback";
   import { sheet } from "../lib/feedback.svelte";
-  import { MAX_IMAGES, chipLabel, pastedImages, pickerAccept } from "../lib/images";
+  import { chipLabel, pastedImages, pickerAccept } from "../lib/images";
   import { inAndroidApp } from "../lib/open-external";
 
   let dialog = $state<HTMLDialogElement>();
@@ -102,6 +103,7 @@
 <dialog
   bind:this={dialog}
   class="sheet"
+  use:backCloses={sheet.open && (() => (sheet.open = false))}
   aria-labelledby="feedback-title"
   onclose={dismissed}
   ondragover={(event) => event.preventDefault()}
@@ -109,18 +111,19 @@
 >
   <form method="dialog" class="body" onsubmit={(event) => { event.preventDefault(); void send(); }}>
     {#if phase === "sent"}
-      <h2 id="feedback-title">Sent</h2>
+      <h2 id="feedback-title" class="th-heading th-heading--sm">Sent</h2>
       <p class="plain" role="status">A frontend seat on the host will pick it up and file it. The record is <code class="mono">{record}</code>.</p>
       <div class="actions">
         <button class="button" type="button" onclick={again}>Send another</button>
         <button class="button primary" type="button" onclick={() => (sheet.open = false)}>Done</button>
       </div>
     {:else}
-      <h2 id="feedback-title">Send feedback</h2>
+      <h2 id="feedback-title" class="th-heading th-heading--sm">Send feedback</h2>
       {#if context}<p class="sent-with mono"><span class="visually-hidden">Sent along with it: </span>{contextLine(context)}</p>{/if}
       <label for="feedback-note">What should change on this screen?</label>
       <textarea
         id="feedback-note"
+        class="th-textarea"
         bind:this={field}
         bind:value={text}
         maxlength={FEEDBACK_TEXT_MAX}
@@ -129,7 +132,7 @@
         onpaste={pasted}
         aria-describedby="feedback-help"
       ></textarea>
-      <p id="feedback-help" class="help">Add a screenshot of it, up to {MAX_IMAGES}. On a phone, the picker lists your newest screenshots first.</p>
+      <p id="feedback-help" class="help">Add a screenshot of it, up to {MAX_FEEDBACK_IMAGES}. On a phone, the picker lists your newest screenshots first.</p>
       {#if chips.length}
         <ul class="chips" aria-label="Screenshots to send">
           {#each chips as chip, index (chip.id)}
@@ -144,7 +147,7 @@
         </ul>
       {/if}
       <input bind:this={picker} hidden type="file" accept={pickerAccept(inAndroidApp())} multiple onchange={picked} />
-      <button class="button add" type="button" disabled={phase === "sending" || preparing || chips.length >= MAX_IMAGES || !channel} onclick={() => picker?.click()}>Add screenshot</button>
+      <button class="button add" type="button" disabled={phase === "sending" || preparing || chips.length >= MAX_FEEDBACK_IMAGES || !channel} onclick={() => picker?.click()}>Add screenshot</button>
       <div class="status" role="status" aria-live="polite">
         {#if phase === "sending"}{sendingLine(progress.done, progress.total)}{:else if preparing}Getting your screenshot ready.{:else if info}{info}{/if}
       </div>
@@ -160,15 +163,14 @@
 
 <style>
   /* COI-3741: its own screen, edge to edge, with nothing of the seat behind it. */
-  .sheet { margin: 0; padding: var(--safe-top) 0 var(--bottom-clear); border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
+  .sheet { margin: 0; padding: var(--top-clear) 0 var(--bottom-clear); border: none; border-radius: 0; background: var(--ground); color: var(--text); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; overflow: auto; }
   .sheet::backdrop { background: var(--ground); }
   .body { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-width: 560px; margin: 0 auto; }
-  h2 { margin: 0; font: 600 20px/1.2 var(--font-display); }
   label { font-size: 15px; color: var(--text); }
   .sent-with { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
   .plain { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-soft); }
   .help { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
-  textarea { width: 100%; min-height: 96px; max-height: 40dvh; resize: vertical; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: 15px/1.4 var(--font-body); }
+  textarea { max-height: 40dvh; }
   .chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 6px 0 0; list-style: none; }
   .chip { position: relative; }
   .chip img { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--terminal); }
@@ -179,8 +181,8 @@
   .status { min-height: 1.4em; font-size: 14px; color: var(--text-soft); }
   .refusal { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--danger-fill); color: var(--danger-text); font-size: 14px; line-height: 1.4; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
-  .button:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (max-width: 720px) {
-    .actions .button { flex: 1; justify-content: center; }
+    .actions .button { flex: 1; }
   }
+  .sheet[open] { animation: rise-in 200ms var(--ease-arrive); }
 </style>

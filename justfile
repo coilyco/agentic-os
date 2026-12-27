@@ -1,12 +1,9 @@
 # Per-repo task manifest. Run `just` (or `just --list`) to see every verb.
 #
-# Recipes take trailing arguments directly, e.g. `just aos-role-question cloud eng-platform`,
-# where the retired form routed through `ward exec <verb> -- args`.
+# Recipes take trailing arguments directly, e.g. `just aos-role-question cloud eng-platform`.
 #
 # One line of comment per recipe on purpose: just reads only the LAST comment
 # line above a recipe, so a wrapped description silently truncates to its tail.
-#
-# `ward exec` is retired, and so is the `.ward/ward.yaml` that outlived it.
 
 set positional-arguments
 
@@ -17,7 +14,11 @@ pnpm := if `command -v pnpm || true` != "" { "pnpm" } else { "corepack pnpm" }
 default:
     @just --list --unsorted
 
-# Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive ward and umbra's Go port build against. See docs/build-output-is-not-content.md.
+# Print each repo's documentation usage against every band, from the size hook's own file selection: docs count, largest doc, largest guide, the lowest band it fits, and its ratio to the band below. `--projects DIR` names the checkouts, repo names narrow it, `--json` emits JSON. Read-only. See docs/documentation-bands.md.
+docs-band-usage *ARGS:
+    @uv run python -m agentic_os.docs_band_usage "$@"
+
+# Canonical short agent-id generator over the dictatable alphabet (lowercase 2-letter+2-digit, e.g. `ab85`). Bare invocation prints a fresh `secrets`-backed id (`-n 5` for more); `--seed <s>` prints the deterministic contract id for a seed, `--org <org>` prints the short container token, `--emit-vectors` regenerates agent_id_vectors.json. The cross-repo naming primitive umbra's Go port builds against. See docs/build-output-is-not-content.md.
 agent-id *ARGS:
     @uv run python -m agentic_os.agent_id "$@"
 
@@ -102,7 +103,7 @@ aosguard-build *ARGS:
     @umbra --project-root .umbra/guardfiles --skills-out dist/skills build --out dist/aosguard "$@"
     @uv run python -m agentic_os.generators.generate_aosguard_skills --skills-root dist/skills
 
-# Install the git, rm, find and mv guard stubs into a shim directory (an arbitrary path, never the live one unless rolling out by hand). See the tooling-aosguard skill's git-shim and fs-shims references.
+# Install the git, rm, find, mv, ssh, scp, sftp, kubectl, helm and aws guard stubs into a shim directory (an arbitrary path, never the live one unless rolling out by hand). See the tooling-aosguard skill's shim references.
 fs-shims-install DEST:
     @sh scripts/fs-shims/install.sh "{{DEST}}"
 
@@ -154,9 +155,9 @@ aterm-pane *ARGS:
 aterm-contract *ARGS:
     @ATERM_LIVE_ROSTER=1 go test -C aterm -run TestLive -v . "$@"
 
-# Run the branded session launcher tests.
+# Run the branded session launcher tests, in parallel processes when given no arguments.
 aterm-test *ARGS:
-    @go test -C aterm ./... "$@"
+    @python3 scripts/aterm_test_shards.py "$@"
 
 # Wait until no seat sits at a prompt or has a Kai draft, naming each blocker with its age, before an aterm daemon restart. Exits 0 when clear, 1 on timeout. See docs/aterm-daemon.md.
 aterm-restart-guard *ARGS:
@@ -186,18 +187,9 @@ aterm-client-check *ARGS:
 aterm-client-test *ARGS:
     @cd aterm-client && {{pnpm}} run test "$@"
 
-# Drive the real aterm client against the dev-only Mock host in a headless browser at 1280px and 320px, and assert what is on screen. Screenshots land in aterm-client/drive-*.png.
-aterm-client-drive:
-    @uv run aterm-client/scripts/drive.py
-
-# Point the real aterm client at a mock daemon that breaks one hop per scenario, on real sockets, and check the connection check names that hop. Screenshots land in aterm-client/drive-hops/.
-aterm-client-drive-hops:
-    @uv run aterm-client/scripts/hops_drive.py
-
-# Run Kai's Treehouse journeys through the built client and a throwaway real daemon on a bad link: loss, latency, outages and a network switch, at desktop and Android widths. Pass `--conditions clean,loss-5` or `--viewports android` to narrow it. Results land in aterm-client/badnet-out/. See the aterm-client skill's bad-network reference.
-aterm-client-badnet *ARGS:
-    @just aterm-client-build
-    @uv run aterm-client/scripts/badnet_drive.py "$@"
+# Re-vendor the composer's emoji shortcodes from the pinned gemoji commit, checked by sha256. Only for a deliberate bump; the client never fetches them at runtime.
+aterm-client-vendor-emoji:
+    @uv run aterm-client/scripts/vendor_emoji.py
 
 # Read only: wait for a tailnet device (`--peer <its tailnet name>`) to reach this host's aterm daemon, then log its connections every second for 10 minutes, up to 3 times in 24 hours, into ~/Library/Logs/aterm-conn-watch.log. See the aterm-client skill's bad-network reference.
 aterm-conn-watch *ARGS:
@@ -205,62 +197,37 @@ aterm-conn-watch *ARGS:
 
 # Build the aterm web client's production bundle into aterm-client/dist/. An app build (VITE_ATERM_APP set) gets the accounts, broker and pages addresses unless it sets them, empty to opt out.
 aterm-client-build *ARGS:
-    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}"; fi && {{pnpm}} run build "$@"
+    @cd aterm-client && if [ -n "${VITE_ATERM_APP:-}" ]; then export VITE_TREEHOUSE_ACCOUNTS_URL="${VITE_TREEHOUSE_ACCOUNTS_URL-https://accounts.coilyco.ai}" VITE_TREEHOUSE_BROKER_URL="${VITE_TREEHOUSE_BROKER_URL-https://broker.coilyco.ai}" VITE_TREEHOUSE_PAGES_URL="${VITE_TREEHOUSE_PAGES_URL-https://pages.coilyco.ai}" VITE_TREEHOUSE_PAGE_LINK="${VITE_TREEHOUSE_PAGE_LINK-https://treehouse.coilyco.dev/}"; fi && {{pnpm}} run build "$@"
+
+# Test the web research MCP server, without a browser. See docs/web-mcp.md.
+web-mcp-test *ARGS:
+    @cd web-mcp && uv run pytest "$@"
+
+# Move web-mcp to the newest Playwright release and SearXNG tag. --dry-run only reports. See docs/web-mcp.md.
+web-mcp-bump *ARGS:
+    @python3 scripts/web_mcp_bump.py "$@"
+
+# Build both web-mcp images and check they boot under the pod's restrictions.
+web-mcp-boot:
+    @bash scripts/ci/web-mcp-boot.sh
+
+# Run the web-mcp pod shape in local Docker and probe it against the live web.
+web-mcp-smoke *ARGS:
+    @web-mcp/smoke.sh "$@"
+
+# Test the ComfyUI MCP server against a fake ComfyUI. See docs/web-mcp.md.
+comfyui-mcp-test *ARGS:
+    @cd comfyui-mcp && uv run pytest "$@"
+
+# Build the comfyui-mcp image and check it serves its tools under the pod's restrictions.
+comfyui-mcp-boot:
+    @bash scripts/ci/comfyui-mcp-boot.sh
 
 # The aterm web client's CI gate: check, test, and build, in that order.
 aterm-client-gate:
     @just aterm-client-check
     @just aterm-client-test
     @just aterm-client-build
-
-# The aterm client test bed: build the client, its build stamp pinned to `testbed`, then drive every journey at desktop and phone sizes against a mock daemon. Writes baselines on a first run, diffs on later ones. Pass Playwright args, e.g. `--project=iphone`. See the aterm-client skill's testbed reference.
-aterm-client-testbed *ARGS:
-    @just aterm-client-install
-    @cd aterm-client && {{pnpm}} exec playwright install chromium webkit
-    @ATERM_BUILD=testbed just aterm-client-build
-    @ATERM_BUILD=testbed just aterm-client-build-testbed-treehouse
-    @cd aterm-client && {{pnpm}} run testbed "$@"
-
-# The iPhone lane (COI-3897): every journey on Playwright WebKit with the iPhone 15 profile, the closest stand-in for Mobile Safari until the Simulator lane lands. Pass Playwright args to narrow it.
-aterm-client-testbed-ios *ARGS:
-    @just aterm-client-install
-    @cd aterm-client && {{pnpm}} exec playwright install webkit
-    @ATERM_BUILD=testbed just aterm-client-build
-    @ATERM_BUILD=testbed just aterm-client-build-testbed-treehouse
-    @echo "iPhone lane: Playwright WebKit, iPhone 15 profile. Not Mobile Safari: see the aterm-client skill's ios-lane reference."
-    @cd aterm-client && {{pnpm}} exec playwright test --project iphone --project iphone-landscape "$@"
-
-# A second test bed build that names Treehouse accounts, a broker and a pages API at addresses that never resolve, so a journey answers them itself (COI-3752, COI-3897). Lands in aterm-client/dist-treehouse/.
-aterm-client-build-testbed-treehouse:
-    @cd aterm-client && VITE_TREEHOUSE_ACCOUNTS_URL=https://accounts.testbed.invalid VITE_TREEHOUSE_BROKER_URL=https://broker.testbed.invalid VITE_TREEHOUSE_PAGES_URL=https://pages.testbed.invalid VITE_TREEHOUSE_SIGNIN=hop {{pnpm}} run build --outDir dist-treehouse --emptyOutDir
-
-# Install the test bed's browsers with the OS libraries they need, on a CI runner. Needs apt, so not for a Mac.
-aterm-client-testbed-deps:
-    @cd aterm-client && {{pnpm}} exec playwright install --with-deps chromium webkit
-
-# Accept what the aterm client test bed shows now as the new baselines. Review `git diff --stat aterm-client/testbed/baselines` first.
-aterm-client-testbed-update *ARGS:
-    @ATERM_BUILD=testbed just aterm-client-build
-    @ATERM_BUILD=testbed just aterm-client-build-testbed-treehouse
-    @cd aterm-client && {{pnpm}} run testbed --update-snapshots "$@"
-
-# Open the last test bed run's report, with each failing step's baseline, new screenshot and diff.
-aterm-client-testbed-report:
-    @cd aterm-client && {{pnpm}} exec playwright show-report testbed/out/report
-
-# Measure the aterm client at growing seat counts, e.g. `just aterm-client-scale 25,100,200`. SCALE_RUNS repeats each, SCALE_LIVE=<daemon page> reads a real daemon. Not the gate.
-aterm-client-scale COUNTS="25,100":
-    @just aterm-client-build
-    @cd aterm-client && SCALE_COUNTS={{COUNTS}} {{pnpm}} exec playwright test -c testbed/scale/playwright.config.ts
-
-# Read only: the real client, built at DIST (an absolute aterm-client/dist path), through the live daemon's seats, with heap and long tasks per seat. Never types. Not the gate.
-aterm-client-scale-live DIST:
-    @cd aterm-client && SCALE_LIVE_DIST="{{DIST}}" {{pnpm}} exec playwright test -c testbed/scale/playwright.config.ts -g "through a client build"
-
-# Serve the built client from the mock daemon on a port, to look at a journey's screen by hand.
-aterm-client-testbed-serve *ARGS:
-    @just aterm-client-build
-    @cd aterm-client && {{pnpm}} run testbed:serve "$@"
 
 # Build the aterm web client and copy it into aterm/clientdist/, where the next `go build` of aterm embeds it. A release does this before the Go build. See docs/aterm-daemon.md.
 aterm-client-embed:
@@ -272,6 +239,10 @@ aterm-client-embed:
 aterm-client-install-dir:
     @just aterm-client-build
     @dir="${ATERM_CLIENT_DIR:?set ATERM_CLIENT_DIR, the daemon serves its embedded client unless it is set}"; mkdir -p "$dir" && rsync -a --delete aterm-client/dist/ "$dir/" && echo "installed to $dir"
+
+# Build the home screen's wording script into the homewidgets plugin, after the client install. See references/widgets.md.
+aterm-android-words:
+    @cd aterm-client && {{pnpm}} exec vite build --config vite.words.config.ts
 
 # Install the aterm Android app's Tauri CLI from its frozen pnpm-lock.yaml. See docs/aterm-android.md.
 aterm-android-install *ARGS:
@@ -341,6 +312,10 @@ treehouse-mac-update:
 treehouse-mac-refresh:
     @bash scripts/treehouse-mac.sh refresh
 
+# Print the installed treehouse bundle's signature, its running daemon, and a bounded ls and read of Desktop, Documents and Downloads, for the folder grant proof. Mac only. See docs/treehouse-desktop-grant.md.
+treehouse-desktop-proof:
+    @sh scripts/treehouse-desktop-proof.sh
+
 # Import the app's stable signing identity from SSM into its own keychain, once. Needs AWS access.
 treehouse-mac-sign-setup:
     @bash scripts/treehouse-mac.sh sign-setup
@@ -348,6 +323,10 @@ treehouse-mac-sign-setup:
 # Show, set (on) or undo (off) Treehouse as this Mac's login item, replacing Portfolio Director so there is one.
 treehouse-mac-login ACTION="status":
     @bash scripts/treehouse-mac.sh login "{{ACTION}}"
+
+# Show, set (on) or undo (off) the Mac app's sign-in file and Secure Enclave key, which are off by default.
+treehouse-mac-enclave-sign-in ACTION="status":
+    @bash scripts/treehouse-mac.sh enclave-sign-in "{{ACTION}}"
 
 # Build the aterm web client for a hosted deployment: ATERM_CLIENT_BASE sets the base path, hosts are added per device and none are baked in.
 aterm-client-build-hosted:
@@ -373,6 +352,14 @@ apply-git-workflow *ARGS:
 apply-base-claude-settings *ARGS:
     @python3 scripts/apply-base-claude-settings.py "$@"
 
+# Print this host's rule claims from its Claude transcripts, one JSON line each (date, sentence, cited), `--days N` to widen (COI-5144).
+rule-claims *ARGS:
+    @python3 scripts/rule_claim_audit.py "$@"
+
+# Print this host's Playwright profile lockouts, `--days N` to widen (COI-1007).
+browser-lockouts *ARGS:
+    @python3 scripts/seat_browser_lockout.py --report "$@"
+
 # Repoint this host's shell entry symlinks (~/.zshrc, ~/.bashrc, gpg-ssm) and the git settings naming them (gpg.program) at the canonical agentic-os files. Idempotent; pass -- --check to fail on drift. Refuses to run from a native-session checkout.
 apply-shell-links *ARGS:
     @uv run python scripts/apply-shell-links.py "$@"
@@ -381,7 +368,7 @@ apply-shell-links *ARGS:
 audit-pre-commit-coverage *ARGS:
     @uv run python scripts/audit-pre-commit-coverage.py "$@"
 
-# Lint ~/.aws/config (or $AWS_CONFIG_FILE) for the [profile default] trap the AWS SDK silently ignores, which surfaces later as a cryptic NoRegion from SSM/S3. No-op when the file is absent. A machine-env check, not repo content, so it is ward-fenced rather than a commit-path hook.
+# Lint ~/.aws/config (or $AWS_CONFIG_FILE) for the [profile default] trap the AWS SDK silently ignores, which surfaces later as a cryptic NoRegion from SSM/S3. No-op when the file is absent. A machine-env check, not repo content, so it is an on-demand verb rather than a commit-path hook.
 aws-config *ARGS:
     @uv run python -m agentic_os.pre_commit.check_aws_config "$@"
 
@@ -412,6 +399,10 @@ gen-repo-pointer-skill *ARGS:
 # Regenerate agentic_os/seed_skills_data.py from seed: frontmatter on the composed coding-<lang> sources. Run after editing a seed block; check-seed-skills-drift fails on staleness. See docs/skill-discipline-authoring.md.
 gen-seed-skills *ARGS:
     @uv run python -m agentic_os.generators.generate_seed_skills "$@"
+
+# Fail when this change deletes a composed source another repo's roles.kdl still selects. Reads every repo of the owner with GH_TOKEN. Pass --base REF to judge against another ref (default origin/main).
+composed-consumers *ARGS:
+    @uv run python -m agentic_os.composed_consumers "$@"
 
 # Run all pre-commit hooks against all files in the current repo.
 pre-commit-all *ARGS:
@@ -457,9 +448,13 @@ release *ARGS:
 repo-test-gate *ARGS:
     @bash scripts/ci/repo-test-gate.sh "$@"
 
-# Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is ward-fenced rather than a commit-path hook. See docs/aos-cli.md.
+# Validate SSM parameter paths against the /<org>/<repo>/<tier>/<tail> schema. `just ssm-path /coilysiren/backend/write/ts-authkey [more...]`, or `--stdin` for one path per line. A CLI validator (paths arrive as args, not repo files), so it is an on-demand verb rather than a commit-path hook. See docs/aos-cli.md.
 ssm-path *ARGS:
     @uv run python -m agentic_os.pre_commit.check_ssm_path "$@"
+
+# Compare each workspace repo's committed pointer description with GitHub's. Exit 1 on a diff, 2 on a fetch error. `--write` regenerates, and writes nothing if a fetch failed.
+sweep-repo-pointers *ARGS:
+    @uv run python -m agentic_os.repo_pointer_sweep "$@"
 
 # Read-only sweep: run the documentation-layout check across every workspace git repo and report passing/failing/disabled plus per-repo violation detail.
 sweep-documentation-layout *ARGS:
@@ -477,6 +472,6 @@ sync-actions-secrets *ARGS:
 test *ARGS:
     @uv run pytest "$@"
 
-# On Windows, update every installed app from the Flight Deck Scoop bucket. Ward self-updates through its audited path; pass -- -WhatIf to preview.
+# On Windows, update every installed app from the Flight Deck Scoop bucket. Pass -- -WhatIf to preview.
 update-flight-deck-scoop *ARGS:
     @pwsh -NoProfile -File scripts/update-flight-deck-scoop.ps1 "$@"

@@ -23,12 +23,36 @@ func idleDue(state string, sawWork bool, since time.Duration) bool {
 // promptDue is whether to tell the sender its target is held at a card, once.
 func promptDue(state string, told bool) bool { return state == statePrompt && !told }
 
+// idleText is the line a watched target's event reads as, at whichever end tells it.
+func idleText(kind, where string) string {
+	switch kind {
+	case eventEnded:
+		return where + " ended"
+	case eventExpired:
+		return fmt.Sprintf("idle watch on %s expired after %s", where, idleWatchMax)
+	case eventPrompt:
+		return where + " is held at a prompt"
+	}
+	return where + " is idle"
+}
+
 // watchIdle types a daemon-stamped line into the sender when its target next goes idle,
 // ends, or the watch runs out, and once if it stops at a card. See docs/aterm-daemon.md.
 func (p *pendingSend) watchIdle() {
-	snapshot, sender, d := p.snapshot(), p.sender, p.d
-	if sender == nil || d == nil || snapshot.Session == "" {
+	snapshot, sender, remote, d := p.snapshot(), p.sender, p.remote, p.d
+	if (sender == nil && remote == nil) || d == nil || snapshot.Session == "" {
 		return
+	}
+	var gone <-chan struct{}
+	tell := func(kind string) {
+		if remote != nil {
+			d.tellRemote(remote, kind, snapshot)
+			return
+		}
+		tellSender(sender, idleText(kind, snapshot.Session))
+	}
+	if sender != nil {
+		gone = sender.done
 	}
 	go func() {
 		start := time.Now()
@@ -37,7 +61,7 @@ func (p *pendingSend) watchIdle() {
 		defer ticker.Stop()
 		for range ticker.C {
 			select {
-			case <-sender.done:
+			case <-gone:
 				return
 			default:
 			}
@@ -45,20 +69,20 @@ func (p *pendingSend) watchIdle() {
 			since := time.Since(start)
 			switch {
 			case target == nil:
-				tellSender(sender, snapshot.Session+" ended")
+				tell(eventEnded)
 				return
 			case since > idleWatchMax:
-				tellSender(sender, fmt.Sprintf("idle watch on %s expired after %s", snapshot.Session, idleWatchMax))
+				tell(eventExpired)
 				return
 			}
 			state := target.view().State
 			sawWork = sawWork || state == stateBusy || state == statePrompt
 			if promptDue(state, toldPrompt) {
 				toldPrompt = true
-				tellSender(sender, snapshot.Session+" is held at a prompt")
+				tell(eventPrompt)
 			}
 			if idleDue(state, sawWork, since) {
-				tellSender(sender, snapshot.Session+" is idle")
+				tell(eventIdle)
 				return
 			}
 		}

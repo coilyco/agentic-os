@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -51,7 +52,7 @@ type accessPolicy struct {
 	admit  func(*http.Request) error
 	origin func(*http.Request, *url.URL) bool
 	// remote counts every peer as a remote device, whatever its source address, since a
-	// local process dialing the node's tailnet address would skip the passkey (COI-3498).
+	// local process dialing the node's tailnet address would skip the passkey.
 	remote bool
 	// device names the admitted peer for a close line, and may be nil.
 	device func(*http.Request) string
@@ -83,13 +84,21 @@ func (d *daemon) handler(policy accessPolicy) http.Handler {
 			d.refuse(w, r, policy, layerOf(err), err.Error())
 			return
 		}
-		// A sandboxed page has an opaque origin, and nothing it sends is a client (COI-3759).
+		// A sandboxed page has an opaque origin, and nothing it sends is a client.
 		if r.Header.Get("Origin") == "null" {
 			d.refuse(w, r, policy, "origin", "an opaque origin may not reach the daemon")
 			return
 		}
 		if r.URL.Path == reachPath {
 			serveReach(w, r, policy)
+			return
+		}
+		if r.URL.Path == widgetsPath {
+			d.serveWidgets(w, r)
+			return
+		}
+		if r.URL.Path == meshPath {
+			d.acceptMesh(w, r, policy)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, gatewayPrefix) {
@@ -148,9 +157,17 @@ func (d *daemon) webPeer(r *http.Request, policy accessPolicy) peerStanding {
 	return peerStanding{web: true, pids: pids}
 }
 
+// pageRoute is `/p/<page id>` with an optional slug, as page-link.ts reads it.
+var pageRoute = regexp.MustCompile(`^/p/pg_[a-z2-7]{20}(/[^/]*)?$`)
+
 // serveClient gives a browser a page whose websocket is same-origin: the
 // --client-dir build when set, else the client embedded in this binary.
 func (d *daemon) serveClient(w http.ResponseWriter, r *http.Request) {
+	// A page's own path is the client, which reads the id from the address (COI-5509).
+	if pageRoute.MatchString(r.URL.Path) {
+		r = r.Clone(r.Context())
+		r.URL.Path, r.URL.RawPath = "/", ""
+	}
 	if d.clientDir != "" {
 		if info, err := os.Stat(d.clientDir); err != nil || !info.IsDir() {
 			http.Error(w, "aterm daemon: no client is installed at "+d.clientDir, http.StatusNotFound)

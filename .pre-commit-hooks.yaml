@@ -5,7 +5,6 @@
 #     rev: aos-precommit-v0.1.0
 #     hooks:
 #       - id: catalog-trifecta
-#       - id: code-review-contract
 #       - id: documentation-placement
 #       - id: documentation-size
 #       - id: context-load-points
@@ -16,66 +15,47 @@
 #       - id: check-skills
 #       - id: check-composed-skills
 #       - id: dead-cross-links
-#       - id: outbound-link-hygiene
 #       - id: repo-pointer-skills
-#       - id: agents-pointer
 #       - id: git-workflow
 #       - id: misplaced-skills
-#       - id: yaml-strict
-#       - id: seed-skills
 #       - id: pr-guard
+#       - id: check-skills-changed          # opt-in, replaces check-skills
 #       - id: unresolved-placeholder-guard  # manual opt-in
-#       - id: issue-reference-guard         # manual opt-in
 #
 # See docs/release.md for the trifecta convention.
+# agentic-os still runs code-review-contract, github-workflow-contract,
+# outbound-link-hygiene and issue-reference-guard as `repo: local` hooks and
+# does not ship them (COI-4990, enabled in no consumer).
 # Rollout helper: agentic-os/scripts/apply-agentic-os-hooks.py.
 #
 # Intentionally NOT hooks. See docs/release.md for the
 # authoring-vs-rollout split behind these CLI-only validators.
 # Three authored validators are CLI/on-demand tools, not commit-path hooks, and
-# ship as ward verbs instead (umbra/ward fenced). Wiring them here would
+# ship as `just` verbs instead. Wiring them here would
 # need new file-discovery logic the issue forbids, and would falsely flag every
 # consumer as missing until a fleet rollout caught up:
-#   - check_ssm_path     -> ward ssm-path     (validates paths passed as args,
+#   - check_ssm_path     -> just ssm-path     (validates paths passed as args,
 #                           no repo-file trigger; no-arg invocation is an error)
-#   - check_aws_config   -> ward aws-config   (lints the ~/.aws/config machine
+#   - check_aws_config   -> just aws-config   (lints the ~/.aws/config machine
 #                           file, not repo content)
-#   - check_context_budget -> ward context-budget (on-demand by design; see
+#   - check_context_budget -> just context-budget (on-demand by design; see
 #                           docs/context-budget.md)
 #   - link_liveness      -> check-link-liveness (fetches every outbound URL,
 #                           so it needs the network a commit hook must not)
 
 - id: pr-guard
   name: pre-push PR guard
-  description: "Refuse pushes whose destination is the remote default branch, and refuse to update an already-published branch that has no open PR, naming the merged PR when one exists so a stranded push is told to branch again rather than to open another PR on a dead branch. No lane exempts a repo from the first half: merge-remote-main was the one that did and it is retired, so every repo including an undeclared one stays guarded. The PR half needs an authenticated gh and degrades to a notice without it. Client-side only; git push --no-verify bypasses it."
+  description: "Refuse pushes whose destination is the remote default branch, and refuse to update an already-published branch that has no open PR (unless it has no commits beyond the default branch, which no PR can cover), naming the merged PR when one exists so a stranded push is told to branch again rather than to open another PR on a dead branch. No lane exempts a repo from the first half: merge-remote-main was the one that did and it is retired, so every repo including an undeclared one stays guarded. The PR half needs an authenticated gh and degrades to a notice without it. Client-side only; git push --no-verify bypasses it."
   entry: scripts/pr-guard-pre-push.sh
   language: script
   always_run: true
   pass_filenames: false
   stages: [pre-push]
 
-- id: catalog-doc-size
-  name: Markdown size caps
-  description: Retired alias for documentation-layout. Manual-only so a consumer still naming it resolves and skips instead of running that check twice.
-  entry: check-catalog-doc-size
-  language: python
-  always_run: true
-  pass_filenames: false
-  stages: [manual]
-
 - id: catalog-trifecta
   name: catalog-trifecta cross-link convention
   description: Enforce that README + AGENTS + docs/FEATURES exist and cross-link.
   entry: check-catalog-trifecta
-  language: python
-  always_run: true
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-
-- id: code-review-contract
-  name: code review contract
-  description: Enforce a root CODE-REVIEW.md with localized-invariant, historical-issue, and refresh-trigger guidance.
-  entry: check-code-review-contract
   language: python
   always_run: true
   pass_filenames: false
@@ -117,6 +97,15 @@
   pass_filenames: false
   stages: [pre-commit, pre-push]
 
+- id: kit-tokens
+  name: vendored design-kit tokens match the manifest
+  description: "Compare the literal custom properties on :root in vendored CSS or HTML against a published token manifest, and the consumer's pinned hash against the manifest's. Opt in with manifest, pin and files under [tool.agentic-os.kit-tokens]. Unconfigured repos pass without any network call, and an unreachable manifest fails as UNVERIFIED rather than reading as in sync."
+  entry: check-kit-tokens
+  language: python
+  always_run: true
+  pass_filenames: false
+  stages: [pre-commit, pre-push]
+
 - id: brand-case
   name: brand name is lowercase
   description: "The brand name is set lowercase in prose, sentence-initial included, the way adidas and ebay are, or all caps where it stands alone as a title or account name. Title case and every other casing fail. Code spans, fenced blocks, URLs and link targets are exempt because a slug or hostname is not prose. A literal external identifier that genuinely carries a capital takes an entry under [tool.agentic-os.brand-case] allow."
@@ -137,20 +126,9 @@
   files: '(^|/)(\.github/workflows/.*\.ya?ml|action\.ya?ml)$'
   stages: [pre-commit, pre-push]
 
-- id: github-workflow-contract
-  name: GitHub workflows stay portable
-  description: "Reject a .github/workflows file that runs on a label outside the GitHub-hosted contract or names the Forgejo host, which a hosted runner cannot reach. See docs/dev-container.md."
-  entry: check-github-workflow-contract
-  language: python
-  additional_dependencies: [pyyaml]
-  always_run: true
-  pass_filenames: false
-  files: '(^|/)\.github/workflows/.*\.ya?ml$'
-  stages: [pre-commit, pre-push]
-
 - id: source-doc-refs
   name: source doc references
-  description: Validate path-like documentation references in source comments so doc burndowns cannot leave stale pointers behind.
+  description: Validate documentation paths in source comments, and require a commit beside a line citation of a file in the same repo.
   entry: check-source-doc-refs
   language: python
   always_run: true
@@ -165,6 +143,16 @@
   additional_dependencies: [pyyaml]
   pass_filenames: false
   always_run: true
+  stages: [pre-commit, pre-push]
+
+- id: check-skills-changed
+  name: skill conventions (changed skills only)
+  description: Opt-in narrowing of check-skills for a repo that adopts it with old violations, so a commit validates only the skills it touches. Use it instead of check-skills, never beside it, because it skips the cross-skill rename check on untouched skills. A categories.yaml edit still runs the whole tree.
+  entry: check-skills-changed
+  language: python
+  additional_dependencies: [pyyaml]
+  pass_filenames: true
+  files: ^(\.agents/skills|\.claude/skills|skills)/
   stages: [pre-commit, pre-push]
 
 - id: check-composed-skills
@@ -186,30 +174,12 @@
   always_run: true
   stages: [pre-commit, pre-push]
 
-- id: outbound-link-hygiene
-  name: outbound link hygiene (offline)
-  description: "Static checks on links that leave the repo, the half dead-cross-links skips: retired names and paths, canonical host when the repo declares one, link text disagreeing with its target, and placeholder or local URLs. Rules are data in agentic_os/outbound_link_rules.json, so a rename edits a table. Fenced and inline code are exempt, which is how a doc mentions a retired name instead of using it. Liveness is check-link-liveness, not this hook. See docs/pre-commit-hygiene.md."
-  entry: check-outbound-links
-  language: python
-  always_run: true
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-
 - id: repo-pointer-skills
   name: repo-pointer skills auto-generated
   description: Regenerate every repo-<name> pointer skill offline and fail on drift from generator output. See docs/features-agents.md.
   entry: check-repo-pointer-skills
   language: python
   additional_dependencies: [pyyaml]
-  always_run: true
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-
-- id: agents-pointer
-  name: AGENTS.md pointer block auto-generated
-  description: Regenerate the managed workspace-pointer block in AGENTS.md offline and fail on drift. No-ops for unmanaged orgs and the canonical base repos. See docs/features-agents.md.
-  entry: check-agents-pointer
-  language: python
   always_run: true
   pass_filenames: false
   stages: [pre-commit, pre-push]
@@ -232,19 +202,9 @@
   pass_filenames: false
   stages: [pre-commit, pre-push]
 
-- id: seed-skills
-  name: code present implies seed-skill references
-  description: "Assert a repo references the seed skills its code requires (always-set plus one per detected language) so qwen-opencode ingests the right context. Opt in via [tool.agentic-os.seed-skills]; no-ops otherwise. Ansible enables it fleet-wide. See docs/skill-discipline-authoring.md."
-  entry: check-seed-skills
-  language: python
-  additional_dependencies: [pyyaml]
-  always_run: true
-  pass_filenames: false
-  stages: [pre-commit, pre-push]
-
 - id: agent-compose-size
   name: agent-compose source size budget
-  description: "Cap each AGENTS.COMPOSE.md and the repo's aggregate AGENTS.COMPOSE.md size. The composed file loads every session. See docs/context-budget.md."
+  description: "Cap each AGENTS.COMPOSE.md, the repo's aggregate AGENTS.COMPOSE.md size, and the composed global plus its @ imports at Claude Code's 150,000-character limit. The composed file loads every session. See docs/context-budget.md."
   entry: check-agent-compose-size
   language: python
   always_run: true
@@ -253,21 +213,13 @@
 
 - id: agent-compose-dedup
   name: agent-compose dedup
-  description: "Reject doctrine duplicated across AGENTS.COMPOSE.md sources or already present in the repo's AGENTS.md cascade. See docs/context-budget.md."
+  description: "Reject doctrine duplicated across AGENTS.COMPOSE.md sources or already present in the repo's AGENTS.md cascade. See docs/features-agents.md."
   entry: check-agent-compose-dedup
   language: python
   always_run: true
   pass_filenames: false
   stages: [pre-commit, pre-push]
 
-- id: yaml-strict
-  name: strict canonical YAML
-  description: "Autofix YAML to a deterministic canonical form: recursive mapping-key alpha-sort, recursive sequence sort by canonical serialization, comment stripping, single trailing newline, explicit --- start, 2-space indent. Rejects (without fixing) duplicate keys and anchors/aliases/tags. Re-stage after a fix. Dials + opt-outs under [tool.agentic-os.yaml-strict] (sort_sequences, no_comments, order_significant, excludes). See docs/release.md."
-  entry: check-yaml-strict
-  language: python
-  additional_dependencies: ["ruamel.yaml>=0.18"]
-  types: [yaml]
-  stages: [pre-commit]
 
 - id: leak-guard
   name: encoded leak guard
@@ -282,15 +234,6 @@
   name: unresolved placeholder guard
   description: "Reject unresolved placeholder prose like TODO implement, stub, placeholder, lorem, and generated apology/provenance phrases. Scans the files pre-commit passes, so --all-files covers every tracked file whatever is staged. Ships manual-only so repos can opt in once they have allowlists."
   entry: check-unresolved-placeholders
-  language: python
-  always_run: true
-  pass_filenames: true
-  stages: [manual]
-
-- id: issue-reference-guard
-  name: issue reference guard
-  description: "Reject direct issue references in tracked prose so durable docs, not issue-thread anchors, carry long-lived meaning. Skips fenced code, inline code, quoted examples, and test fixtures, and leaves external upstream issue links alone. Scans the files pre-commit passes, so --all-files covers every tracked file whatever is staged. Ships manual-only pending repo-specific rollout and allowlists."
-  entry: check-issue-references
   language: python
   always_run: true
   pass_filenames: true

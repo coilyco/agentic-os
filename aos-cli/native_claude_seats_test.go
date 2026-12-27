@@ -2,9 +2,12 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -177,6 +180,77 @@ func TestSeedNativeClaudeSeatsCredentialSkipsAnUnusableHostLogin(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(nativeClaudeSeatsDir(home), ".credentials.json")); err == nil {
 		t.Fatal("a lapsed login with no refresh token was copied anyway")
+	}
+}
+
+// A host that signs in after the directory exists reaches the next seat on Linux, while a
+// Mac leaves the Keychain as the owner.
+func TestPrepareNativeClaudeSeatsRefillsAMissingLoginOnLinux(t *testing.T) {
+	t.Setenv(agentComposeClaudeConfigDirEnv, "")
+	t.Setenv(claudeAdditionalDirectoriesClaudeMdEnv, "")
+	t.Cleanup(func() { nativeClaudeSeatsGOOS = runtime.GOOS })
+	now := time.Date(2026, 10, 7, 4, 0, 0, 0, time.UTC)
+	for _, host := range []struct {
+		goos    string
+		refills bool
+	}{{"linux", true}, {"darwin", false}} {
+		nativeClaudeSeatsGOOS = host.goos
+		home := t.TempDir()
+		writeSeatsTestHost(t, home)
+		prepare := func() {
+			root := t.TempDir()
+			sessionHome := filepath.Join(root, "home")
+			if err := os.MkdirAll(filepath.Join(sessionHome, ".claude", "skills"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			launch := nativeRuntime{Home: home, Now: now, Stderr: io.Discard}
+			if _, err := prepareNativeClaudeSeats(launch, root, sessionHome); err != nil {
+				t.Fatal(err)
+			}
+		}
+		prepare()
+		if err := os.WriteFile(canonicalClaudeCredentialPath(home), seatsCredential(now, time.Hour), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		prepare()
+		_, err := os.Stat(filepath.Join(nativeClaudeSeatsDir(home), ".credentials.json"))
+		if refilled := err == nil; refilled != host.refills {
+			t.Errorf("%s: refilled = %v, want %v", host.goos, refilled, host.refills)
+		}
+	}
+}
+
+// A seats directory kept on a volume can hold its own config from before the host had
+// one. It is never relinked, so the token seed has to reach it.
+func TestPrepareNativeClaudeSeatsOnboardsAConfigItAlreadyHolds(t *testing.T) {
+	t.Setenv(agentComposeClaudeConfigDirEnv, "")
+	t.Setenv(claudeAdditionalDirectoriesClaudeMdEnv, "")
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "fixture")
+	home := t.TempDir()
+	writeSeatsTestHost(t, home)
+	own := filepath.Join(nativeClaudeSeatsDir(home), ".claude.json")
+	if err := os.MkdirAll(filepath.Dir(own), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(own, []byte(`{"theme": "kept"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	sessionHome := filepath.Join(root, "home")
+	if err := os.MkdirAll(filepath.Join(sessionHome, ".claude", "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := prepareNativeClaudeSeats(nativeRuntime{Home: home, Stderr: io.Discard}, root, sessionHome); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), `"hasCompletedOnboarding": true`) || !strings.Contains(string(got), `"theme": "kept"`) {
+		t.Fatalf("seats config %s", got)
 	}
 }
 

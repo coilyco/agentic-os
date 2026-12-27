@@ -360,7 +360,7 @@ def test_the_same_lines_unmanaged_still_fail() -> None:
 
 
 def test_a_comment_after_the_region_is_still_checked() -> None:
-    # The whole-file exclude this replaces hid these. Enforcement resumes at END.
+    # Enforcement resumes at END.
     lines = ["repos:", "  - repo: local", BEGIN, *GENERATED, END, "  # stray note"]
     violations = scan_lines(Path("v.yaml"), ".yaml", lines)
     assert len(violations) == 1

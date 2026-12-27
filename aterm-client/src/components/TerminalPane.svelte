@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
   import { onMount, tick, untrack } from "svelte";
   import Terminal from "./Terminal.svelte";
   import { startsWithBang, TERMINAL_HINT, trackLine } from "../lib/bang";
@@ -6,6 +8,7 @@
   import { clearsLine } from "../lib/staged";
   import type { Session } from "../lib/protocol";
   import { exitText, paneState, paneText, shouldOpen, terminalFor } from "../lib/terminals";
+  import Vine from "./Vine.svelte";
 
   let { session, accent }: { session: Session; accent: string } = $props();
 
@@ -28,10 +31,10 @@
     if (shouldOpen(view)) untrack(() => openTerminal(session.id));
   });
 
-  // A command this seat staged, while its line is still on the shell's input (COI-3306).
+  // A command this seat staged, while its line is still on the shell's input.
   const staged = $derived(view.kind === "live" && app.staged[session.id]?.terminal === view.entry.id ? app.staged[session.id] : undefined);
 
-  // The shell's input line from what is typed, for the "!" hint (COI-3802). A staged
+  // The shell's input line from what is typed, for the "!" hint. A staged
   // command or a new shell puts a line there that typing did not, so it starts unknown.
   let line = $state<string | null>("");
   const lineOwner = $derived(view.kind === "live" ? `${view.entry.id}\n${staged?.body ?? ""}` : "");
@@ -98,9 +101,10 @@
 <div class="pane" bind:this={pane}>
   {#if view.kind === "live" || view.kind === "exited"}
     <div class="bar">
+      <SeamVine seed={spotSeed(14)} edge="bottom" sides="end" reach={4} />
       <!-- The label says where a ! line runs. A floating line covered a fresh prompt. -->
       {#if bang}<span class="name bang" aria-hidden="true">{bang}</span>{:else}<span class="name">Shell beside {session.identity}</span>{/if}
-      <button type="button" class="quiet" onclick={dismiss}>Close</button>
+      <button type="button" class="button quiet" onclick={dismiss}>Close</button>
     </div>
     {#if staged}
       <section class="staged" aria-label={`A command ${session.identity} staged`}>
@@ -112,7 +116,7 @@
     {#key view.entry.id}
       <Terminal connection={app.connection!} sessionId={view.entry.id} label={`shell beside ${session.identity}`} {accent} messages={[]} {colorOf} locked={!app.typing.allowed || view.kind === "exited"} ontype={typedIn} />
     {/key}
-    <p class="hint mono">Ctrl+Alt+Left returns to {session.identity}</p>
+    <p class="hint mono"><SeamVine seed={spotSeed(13)} edge="top" sides="start" reach={10} />Ctrl+Alt+Left returns to {session.identity}</p>
     <p id={`bang-${session.id}`} class="visually-hidden" role="status">{bang}</p>
     <!-- Present from the first frame, since a status inserted at exit is not announced. -->
     <div role="status">
@@ -121,18 +125,19 @@
       {:else if view.kind === "exited"}
         <div class="note">
           <span>{exitText(view.code)}</span>
-          <button type="button" bind:this={primary} onclick={reopen}>Open a new terminal</button>
+          <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Open a new terminal</button>
         </div>
       {/if}
     </div>
   {:else if text}
-    <div class="empty" role={view.kind === "refused" ? "alert" : "status"} aria-busy={view.kind === "opening" || view.kind === "waiting"}>
-      <h2>{text.title}</h2>
-      <p>{text.body}</p>
+    <div class="th-empty" role={view.kind === "refused" ? "alert" : "status"} aria-busy={view.kind === "opening" || view.kind === "waiting"}>
+      <h2 class="th-empty__title">{text.title}</h2>
+      <p class="th-empty__body">{text.body}</p>
+      {#if view.kind === "opening" || view.kind === "waiting"}<Vine seed={4113} shape="sprig" growing />{/if}
       {#if view.kind === "ready" || view.kind === "closed"}
-        <button type="button" bind:this={primary} onclick={reopen}>Open terminal</button>
+        <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Open terminal</button>
       {:else if view.kind === "refused"}
-        <button type="button" bind:this={primary} onclick={reopen}>Try again</button>
+        <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Try again</button>
       {/if}
     </div>
   {/if}
@@ -148,12 +153,9 @@
   .staged code { font-size: 13px; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
   .staged .why { margin: 0; font-size: 13px; color: var(--text-soft); }
   .hint { margin: 0; padding: 4px 12px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--line); }
-  button { min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--brand); background: transparent; color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 14px; }
-  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .quiet { border-color: var(--line); color: var(--text-soft); }
+  /* A touch screen has no Ctrl to press. */
+  @media (pointer: coarse) { .hint { display: none; } }
   .note { margin: 0; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
-  .empty { padding: 20px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-  .empty h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 17px; }
-  .empty p { margin: 0 0 8px; color: var(--muted); font-size: 13px; max-width: 46ch; }
   .pane :global(.term-frame) { min-height: 200px; }
+  .pane > :global(*) { animation: fade-in 150ms var(--ease-arrive); }
 </style>

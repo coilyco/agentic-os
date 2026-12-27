@@ -15,6 +15,13 @@ import (
 // mid-turn (COI-2619), a card at the paste (COI-2653). Args: boot/drops/lag/deaf/card
 const fakeBoxCommand = "fake-claude-box"
 
+// fakeBoxStrayEnv is text the fake's box already holds when it comes up.
+const fakeBoxStrayEnv = "ATERM_FAKE_BOX_STRAY"
+
+// fakeBoxHintEnv is what the fake draws in an empty box with no style, as claude does
+// on a terminal nothing named.
+const fakeBoxHintEnv = "ATERM_FAKE_BOX_HINT"
+
 func runFakeBox() {
 	boot, _ := strconv.Atoi(os.Args[2])
 	drops, _ := strconv.Atoi(os.Args[3])
@@ -33,6 +40,9 @@ func runFakeBox() {
 	var input strings.Builder
 	var mu sync.Mutex
 	cardUntil := time.Time{}
+	input.WriteString(os.Getenv(fakeBoxStrayEnv))
+	// home is whether the cursor was sent to the start of the input.
+	home := false
 	draw := func(placeholder string) {
 		if time.Now().Before(cardUntil) {
 			return
@@ -45,10 +55,32 @@ func runFakeBox() {
 			fmt.Print("✻ Working… (12s · ↓ 1.2k tokens)\r\n")
 		}
 		rule := strings.Repeat("─", 60)
-		fmt.Printf("%s\r\n❯ %s%s\r\n%s\r\n  auto mode on\r\n", rule, input.String(), placeholder, rule)
+		if os.Getenv(fakeBoxPlainEnv) == "" {
+			rule = "\x1b[38;5;174m" + rule + "\x1b[39m"
+		} else {
+			// A claude with no TERM still colours some of its transcript.
+			fmt.Print("\x1b[38;5;34m+ added\x1b[39m\r\n")
+		}
+		mark, body := "❯", input.String()
+		if rest, shell := strings.CutPrefix(body, "!"); shell {
+			mark, body = "!", rest
+		}
+		if hint := os.Getenv(fakeBoxHintEnv); hint != "" && input.Len() == 0 {
+			placeholder = hint
+		}
+		// The cursor is saved where claude leaves it, past the typed text.
+		start, end := "\x1b7", ""
+		if !home {
+			start, end = "", "\x1b7"
+		}
+		fmt.Printf("%s\r\n%s %s%s%s%s\r\n%s\r\n  auto mode on\r\n\x1b8", rule, mark, start, body, end, placeholder, rule)
 	}
-	placeholder := ` Try "how do I log an error?"`
+	// Faint, as claude draws it, so it does not read as typed.
+	placeholder := "\x1b[2m Try \"how do I log an error?\"\x1b[22m"
 	if os.Getenv(fakeBoxPlainEnv) != "" {
+		placeholder = ""
+	}
+	if input.Len() > 0 {
 		placeholder = ""
 	}
 	draw(placeholder)
@@ -100,8 +132,16 @@ func runFakeBox() {
 				drops--
 				continue
 			}
+			home = false
 			sent = append(sent, input.String())
 			fmt.Printf("SUBMITTED %s\r\n", input.String())
+			input.Reset()
+			draw("")
+		case b == 0x01 && !inPaste:
+			home = true
+			draw("")
+		case b == 0x15 && !inPaste:
+			home = false
 			input.Reset()
 			draw("")
 		default:
@@ -178,7 +218,7 @@ func TestMessageIsNotDeliveredWhileTheSeatHasNotReadItsInput(t *testing.T) {
 		t.Fatalf("state = %+v, want delivered once the seat catches up", state)
 	}
 	target.drain(300 * time.Millisecond)
-	if !strings.Contains(target.output.String(), "SUBMITTED [from eng-platform Beetle-Ox] do the thing") {
+	if !strings.Contains(undated(target.output.String()), "SUBMITTED [from eng-platform Beetle-Ox] do the thing") {
 		t.Fatal("delivered was reported before the seat took the Enter")
 	}
 }
@@ -278,7 +318,7 @@ func TestEnterWaitsForACardThatOpenedAfterThePaste(t *testing.T) {
 		t.Fatalf("state = %+v, want delivered once the card closed", state)
 	}
 	target.drain(300 * time.Millisecond)
-	out := target.output.String()
+	out := undated(target.output.String())
 	if strings.Contains(out, "ENTER_IN_CARD") {
 		t.Fatalf("an Enter reached the open card:\n%q", out)
 	}

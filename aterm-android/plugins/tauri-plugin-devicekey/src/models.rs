@@ -20,11 +20,16 @@ pub struct Status {
 }
 
 /// `enroll`. Every string is base64url without padding, the attestation chain leaf first.
+/// A Mac key has an empty chain and the two fields below, Android neither.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Enrolled {
   pub key_id: String,
   pub public_key: String,
   pub attestation: Vec<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub attestation_kind: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub signature: Option<String>,
 }
 
 /// `sign`. `signature` is base64url DER ECDSA over SHA-256 of the assertion message.
@@ -34,7 +39,7 @@ pub struct Signed {
   pub signature: String,
 }
 
-/// `label` names the trust domain whose key a call reads or makes (COI-4006).
+/// `label` names the trust domain whose key a call reads or makes.
 #[cfg(mobile)]
 #[derive(Debug, Serialize)]
 pub(crate) struct LabelArgs {
@@ -77,10 +82,27 @@ mod tests {
 
   #[test]
   fn enrolled_and_signed_wire_shape() {
-    let enrolled = Enrolled { key_id: "k".into(), public_key: "p".into(), attestation: vec!["leaf".into(), "root".into()] };
+    let enrolled = Enrolled {
+      key_id: "k".into(),
+      public_key: "p".into(),
+      attestation: vec!["leaf".into(), "root".into()],
+      attestation_kind: None,
+      signature: None,
+    };
     assert_eq!(
       serde_json::to_value(&enrolled).unwrap(),
       json!({"key_id": "k", "public_key": "p", "attestation": ["leaf", "root"]})
+    );
+    let mac = Enrolled {
+      key_id: "k".into(),
+      public_key: "p".into(),
+      attestation: vec![],
+      attestation_kind: Some("macos-software".into()),
+      signature: Some("s".into()),
+    };
+    assert_eq!(
+      serde_json::to_value(&mac).unwrap(),
+      json!({"key_id": "k", "public_key": "p", "attestation": [], "attestation_kind": "macos-software", "signature": "s"})
     );
     let signed = Signed { key_id: "k".into(), signature: "s".into() };
     assert_eq!(serde_json::to_value(&signed).unwrap(), json!({"key_id": "k", "signature": "s"}));
@@ -92,4 +114,16 @@ mod tests {
     assert_eq!(status.biometric, Biometric::Invalidated);
     assert!(serde_json::from_value::<Status>(json!({"enrolled": true, "key_id": "k", "biometric": "soon"})).is_err());
   }
+}
+
+/// `session_read`. The refresh token resting in the secure store, or null.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Session {
+  pub value: Option<String>,
+}
+
+#[cfg(mobile)]
+#[derive(Debug, Serialize)]
+pub(crate) struct ValueArgs {
+  pub value: String,
 }

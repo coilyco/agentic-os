@@ -1,4 +1,4 @@
-// What this device saw of its own connections, kept until a daemon takes it (COI-3990).
+// What this device saw of its own connections, kept until a daemon takes it.
 // Client Sentry stays crashes-only, so this goes to the daemon log on the next welcome.
 // See .agents/skills/tooling-aterm-client/references/conn-log.md.
 
@@ -58,6 +58,30 @@ export function recordConn(entry: ConnLogEntry): void {
   list.push({ ...entry, ...(entry.reason ? { reason: entry.reason.slice(0, FIELD) } : {}), ...(entry.state ? { state: entry.state.slice(0, FIELD) } : {}) });
   if (list.length > CONN_LOG_CAP) list.splice(0, list.length - CONN_LOG_CAP);
   save();
+}
+
+const shownListeners = new Set<() => void>();
+
+/** Told when a visible state starts or ends, so a live link can post it. */
+export function onShown(listener: () => void): () => void {
+  shownListeners.add(listener);
+  return () => void shownListeners.delete(listener);
+}
+
+/** Records a state the person can see, and returns what records its end (COI-3996). */
+export function recordShown(state: string, url?: string): () => void {
+  const host = url ? hostLabel(url) : "";
+  const note = (text: string) => {
+    recordConn({ at: Date.now(), event: "state", state: text, ...(host ? { host } : {}) });
+    for (const tell of shownListeners) tell();
+  };
+  note(state);
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    note(`${state}, ended`);
+  };
 }
 
 /** What to post now, and a settle that drops exactly those once the daemon has them. */

@@ -1,4 +1,4 @@
-# Promote main to release after the same gate ci.yml runs. See docs/release.md.
+# Promote main to release on a tested tree. See docs/release.md.
 name: promote
 
 on:
@@ -13,12 +13,39 @@ permissions:
   contents: read
 
 jobs:
+  tested:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.tree.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: tree
+        name: Find the pull request run that tested this tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: bash scripts/ci/promote-tested-tree.sh
+
   gate:
+    needs: [tested]
+    if: needs.tested.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
     secrets: inherit
 
   promote-release:
-    needs: [gate]
+    needs: [tested, gate]
+    if: >-
+      always()
+      && needs.tested.result == 'success'
+      && (needs.tested.outputs.tested == 'true' || needs.gate.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

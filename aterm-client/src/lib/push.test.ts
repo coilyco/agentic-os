@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PushChannel } from "./protocol";
 import { applicationServerKey, DENIED, disablePush, enablePush, lockedMessage, parsePushHosts, pushIsOn, pushUnavailable, PushError, resolveSeat, seatFromLocation, seatTag, subscribeFailure, type PushBrowser, type PushGlobals } from "./push";
+import { MAC, PHONE } from "./device-words";
 import { Refusal } from "./typing";
 
 const READY: PushGlobals = { secure: true, production: true, worker: true, manager: true, notification: true };
@@ -68,8 +69,16 @@ describe("the lock a remote device is under", () => {
   it("sends the hosted client to unlock, a daemon-served one to coilyco.dev, and the app to its key", () => {
     expect(lockedMessage("hosted")).toMatch(/Unlock it with a passkey/);
     expect(lockedMessage("served")).toMatch(/only work from the hosted client at coilyco\.dev/);
-    expect(lockedMessage("app-key")).toMatch(/fingerprint or screen lock/);
+    expect(lockedMessage("app-key", PHONE)).toMatch(/fingerprint or screen lock/);
     expect(lockedMessage("app")).toMatch(/app cannot unlock it yet/);
+  });
+});
+
+describe("the lock on a Mac", () => {
+  it("names Touch ID and the login password, never a phone's fingerprint or screen lock", () => {
+    const line = lockedMessage("app-key", MAC);
+    expect(line).toMatch(/Touch ID or your login password/);
+    expect(line).not.toMatch(/phone|fingerprint|screen lock/i);
   });
 });
 

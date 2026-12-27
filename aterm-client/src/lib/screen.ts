@@ -19,7 +19,7 @@ export interface CellRow {
   length: number;
   isWrapped: boolean;
   translateToString(trimRight: boolean): string;
-  getCell(x: number): { isBgDefault(): boolean } | undefined;
+  getCell(x: number): { isBgDefault(): boolean; isInverse?(): number } | undefined;
 }
 
 export interface CellRowSource {
@@ -29,7 +29,7 @@ export interface CellRowSource {
 
 export interface TabBarCells {
   text: string;
-  /** Columns whose cells have a background: how Claude Code marks the current tab. */
+  /** Columns with a background or reverse video: how the current tab is marked. */
   highlighted: number[];
 }
 
@@ -37,18 +37,27 @@ export interface TabBarCells {
 export function tabBarReading(buffer: CellRowSource, rows: number): TabBarCells | null {
   for (let at = rows - 1; at >= 0; at--) {
     const line = buffer.getLine(buffer.baseY + at);
-    if (!line || line.isWrapped || !/^\s*←\s+[☐☒✔✓■□]/u.test(line.translateToString(true))) continue;
+    if (!line || line.isWrapped) continue;
+    const start = line.translateToString(true);
+    const ask = /^\s*Ask\s{2,}\S/u.test(start);
+    if (!ask && !/^\s*←\s+[☐☒✔✓■□]/u.test(start)) continue;
     // A bar wider than the terminal wraps, so its rows are read as one line.
     let text = "";
     const highlighted: number[] = [];
     let next: CellRow | undefined = line;
     for (let row = at; next; row++, next = buffer.getLine(buffer.baseY + row)) {
-      if (row > at && !next.isWrapped) break;
+      // The "Ask" bar is wrapped by the harness, so its rows run to the blank one.
+      if (row > at && !(ask ? next.translateToString(true).trim() : next.isWrapped)) break;
       const offset = text.length;
       const part = next.translateToString(false);
-      for (let x = 0; x < part.length; x++) if (next.getCell(x)?.isBgDefault() === false) highlighted.push(offset + x);
+      for (let x = 0; x < part.length; x++) {
+        const cell = next.getCell(x);
+        if (cell && (!cell.isBgDefault() || cell.isInverse?.())) highlighted.push(offset + x);
+      }
       text += part;
     }
+    // Prose can open with "Ask", so only a bar that reaches Submit counts.
+    if (ask && !/\sSubmit\s*$/u.test(text)) continue;
     return { text: text.trimEnd(), highlighted };
   }
   return null;

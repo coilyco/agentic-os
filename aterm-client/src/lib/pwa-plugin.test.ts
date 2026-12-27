@@ -34,7 +34,7 @@ describe("app shell plugin", () => {
     expect(readFileSync(join(root, "dist", "sw.js"), "utf8")).toContain("./assets/app.js");
   });
 
-  // vite build --outDir <absolute path>: the root must not be joined onto it (COI-2551).
+  // vite build --outDir <absolute path>: the root must not be joined onto it.
   it("writes sw.js into an absolute outDir outside the project root", () => {
     const outDir = join(project("out"), "out");
     const elsewhere = mkdtempSync(join(tmpdir(), "aterm-app-shell-root-"));

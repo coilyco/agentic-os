@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -63,6 +64,13 @@ printf '%s\\n' '{"Version":1,"Tier":"Standard"}'
     script.write_text(body, encoding="utf-8")
     script.chmod(0o755)
     return fake_bin, log
+
+
+def _value_uri(tmp_path: Path) -> str:
+    # aosguard reads the file, so a refusal test needs a real one to mean anything.
+    path = tmp_path / "value"
+    path.write_text("fixture-value", encoding="utf-8")
+    return path.as_uri()
 
 
 def _run_aosguard_aws(
@@ -225,6 +233,63 @@ def test_aws_put_parameter_requires_securestring(
     assert not (tmp_path / "aws-argv").exists()
 
 
+@pytest.mark.parametrize(
+    "extra", [(), ("--key-id", "alias/admin-only"), ("--key-id=alias/admin-only",)]
+)
+def test_aws_put_admin_parameter_writes_securestring_under_the_admin_key(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    extra: tuple[str, ...],
+) -> None:
+    proc = _run_aosguard_aws(
+        aosguard_binary,
+        tmp_path,
+        "put-admin-parameter",
+        "--name",
+        "/fixture/example",
+        "--value",
+        _value_uri(tmp_path),
+        *extra,
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    argv = (tmp_path / "aws-argv").read_text(encoding="utf-8")
+    assert "put-parameter" in argv
+    assert "put-admin-parameter" not in argv
+    assert "SecureString" in argv
+    assert "alias/admin-only" in argv
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("put-admin-parameter", "--key-id", "alias/aws/ssm"),
+        ("put-admin-parameter", "--key-id=alias/aws/ssm"),
+        ("put-admin-parameter", "--key-id", "alias/admin-only", "--key-id", "alias/aws/ssm"),
+        ("put-admin-parameter", "--key", "alias/aws/ssm"),
+        ("put-admin-parameter", "--type", "String"),
+        ("put-parameter", "--type", "SecureString", "--key-id", "alias/admin-only"),
+    ],
+)
+def test_aws_admin_key_is_the_only_key_a_write_can_name(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    args: tuple[str, ...],
+) -> None:
+    proc = _run_aosguard_aws(
+        aosguard_binary,
+        tmp_path,
+        *args,
+        "--name",
+        "/fixture/example",
+        "--value",
+        _value_uri(tmp_path),
+    )
+
+    assert proc.returncode != 0
+    assert not (tmp_path / "aws-argv").exists()
+
+
 def test_aws_put_parameter_preserves_failure_without_disclosing_value(
     aosguard_binary: Path,
     tmp_path: Path,
@@ -260,3 +325,164 @@ def test_aosguard_brew_update_is_sealed_and_top_level() -> None:
     assert 'embed "brew_update.py"' in text
     assert "sealed" in text
     assert (SOURCE / "brew_update.py").is_file()
+
+
+def test_aosguard_launcher_unit_tests_pass() -> None:
+    done = subprocess.run(
+        ["go", "test", "./kubectlread/"],
+        cwd=ROOT / "aosguard-release",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake payload is a shell script")
+def test_aosguard_launcher_removes_its_payload_when_the_command_fails(tmp_path: Path) -> None:
+    launcher_source = tmp_path / "launcher"
+    shutil.copytree(ROOT / "aosguard-release", launcher_source)
+    payload = launcher_source / "payload"
+    (payload / "agentic_os").mkdir(parents=True, exist_ok=True)
+    (payload / "aosguard").write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
+    (payload / "agentic_os" / "__init__.py").write_text("", encoding="utf-8")
+    launcher = tmp_path / "aosguard-launcher"
+    subprocess.run(["go", "build", "-o", str(launcher), "."], cwd=launcher_source, check=True)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+
+    done = subprocess.run([str(launcher)], env={**os.environ, "TMPDIR": str(scratch)}, check=False)
+
+    assert done.returncode == 3
+    assert list(scratch.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake kubectl is a shell script")
+def test_released_aosguard_kubectl_reads_and_writes_use_their_own_kubeconfig(
+    aosguard_binary: Path, tmp_path: Path
+) -> None:
+    launcher_source = tmp_path / "launcher"
+    shutil.copytree(ROOT / "aosguard-release", launcher_source)
+    payload = launcher_source / "payload"
+    (payload / "agentic_os").mkdir(parents=True)
+    shutil.copy(aosguard_binary, payload / "aosguard")
+    shutil.copy(ROOT / "agentic_os" / "__init__.py", payload / "agentic_os")
+    launcher = tmp_path / "aosguard-launcher"
+    subprocess.run(["go", "build", "-o", str(launcher), "."], cwd=launcher_source, check=True)
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    kubectl = fake_bin / "kubectl"
+    kubectl.write_text('#!/bin/sh\necho "config=${KUBECONFIG:-none}"\n', encoding="utf-8")
+    kubectl.chmod(0o755)
+    read_config = tmp_path / ".kube" / "aosguard-read" / "kai-server.yaml"
+    read_config.parent.mkdir(parents=True)
+    read_config.write_text("{}", encoding="utf-8")
+    env = {key: value for key, value in os.environ.items() if key != "KUBECONFIG"}
+    env.update(
+        AOS_NATIVE_CANONICAL_HOME=str(tmp_path),
+        CLIGUARD_NO_SANDBOX="1",
+        HOME=str(tmp_path),
+        PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
+    )
+
+    def run(*args: str) -> str:
+        command = [str(launcher), "ops", "kubectl", *args, "--context", "kai-server"]
+        done = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    assert run("get", "pods") == f"config={read_config}"
+    assert run("apply", "-f", "x.yml") == "config=none"
+
+
+def _run_cluster_tool(
+    aosguard_binary: Path, tmp_path: Path, *args: str
+) -> tuple[subprocess.CompletedProcess[str], bool]:
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir(exist_ok=True)
+    reached = tmp_path / "reached"
+    reached.unlink(missing_ok=True)
+    for tool in ("kubectl", "helm"):
+        (fake_bin / tool).write_text(f'#!/bin/sh\n: > "{reached}"\n', encoding="utf-8")
+        (fake_bin / tool).chmod(0o755)
+    env = os.environ.copy()
+    env.update(
+        CLIGUARD_NO_SANDBOX="1",
+        HOME=str(tmp_path),
+        KUBECONFIG=os.devnull,
+        PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
+    )
+    command = [str(aosguard_binary), "ops", *args]
+    done = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+    return done, reached.exists()
+
+
+def _granted_leaves(aosguard_binary: Path, *path: str) -> list[tuple[str, ...]]:
+    """The verbs the built binary says it grants, so a new grant is covered too."""
+    done = subprocess.run(
+        [str(aosguard_binary), "ops", *path, "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    listing = done.stdout.partition("COMMANDS:\n")[2].partition("\nOPTIONS:")[0]
+    leaves: list[tuple[str, ...]] = []
+    for name, summary in re.findall(r"^ {3}(\S+) +(.+)$", listing, flags=re.M):
+        if summary.startswith("exec:"):
+            leaves.append((*path, name))
+        elif summary.endswith("operations"):
+            leaves.extend(_granted_leaves(aosguard_binary, *path, name))
+    return leaves
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake tools are shell scripts")
+@pytest.mark.parametrize(
+    ("tool", "selector", "redirects"),
+    [
+        (
+            "kubectl",
+            "--context",
+            (("--kubeconfig=x",), ("--server=x",), ("-s", "x"), ("-sx",), ("--cluster=x",)),
+        ),
+        ("helm", "--kube-context", (("--kubeconfig=x",), ("--kube-apiserver=x",))),
+    ],
+)
+def test_no_granted_verb_lets_a_flag_redirect_a_pinned_call(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    tool: str,
+    selector: str,
+    redirects: tuple[tuple[str, ...], ...],
+) -> None:
+    leaves = _granted_leaves(aosguard_binary, tool)
+    assert leaves
+
+    got_through = []
+    for leaf in leaves:
+        for redirect in redirects:
+            args = (*leaf, selector, "kai-server", *redirect)
+            done, reached = _run_cluster_tool(aosguard_binary, tmp_path, *args)
+            if reached or done.returncode == 0:
+                got_through.append(" ".join(args))
+
+    assert got_through == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the fake tools are shell scripts")
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("kubectl", "get", "pods", "--context", "kai-server", "-n", "x", "-o", "json"),
+        ("kubectl", "apply", "--context", "kai-server", "--server-side", "-f", "x.yml"),
+        ("helm", "list", "--kube-context", "kai-server", "-A"),
+    ],
+)
+def test_the_redirect_refusals_leave_ordinary_cluster_calls_alone(
+    aosguard_binary: Path,
+    tmp_path: Path,
+    args: tuple[str, ...],
+) -> None:
+    done, reached = _run_cluster_tool(aosguard_binary, tmp_path, *args)
+
+    assert done.returncode == 0, done.stderr
+    assert reached

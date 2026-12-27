@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -97,12 +99,12 @@ func TestAPutIsRefusedLockedFromALockedDeviceAndFromInsideASession(t *testing.T)
 	page := r.host(s, cwd, "<p>x</p>", false)
 	device := pipeClient(t, r.d, peerStanding{web: true, remote: true})
 	nextFrame(t, device, "welcome")
-	if reply, err := device.request(frame{Type: "page_store_get", ArtifactID: page}); err != nil || reply.Type != "page_store" {
-		t.Fatalf("a locked device still reads: %+v, %v", reply, err)
+	if reply, err := device.request(frame{Type: "page_store_get", ArtifactID: page}); err == nil || reply.Reason != reasonPasskeyRequired {
+		t.Fatalf("a locked device reads nothing: %+v, %v", reply, err)
 	}
 	reply, err := device.request(frame{Type: "page_store_put", ArtifactID: page, Key: "k", Value: rawJSON(`1`)})
-	if err == nil || reply.Reason != reasonLocked || reply.ArtifactID != page {
-		t.Fatalf("a locked device's put = %+v, %v, want %s echoing the page", reply, err, reasonLocked)
+	if err == nil || reply.Reason != reasonPasskeyRequired || reply.ArtifactID != page {
+		t.Fatalf("a locked device's put = %+v, %v, want %s echoing the page", reply, err, reasonPasskeyRequired)
 	}
 	r.d.processes = func() ([]processEntry, error) {
 		return []processEntry{{PID: s.pid, PPID: 1}, {PID: os.Getpid(), PPID: s.pid}}, nil
@@ -224,6 +226,84 @@ func TestAStandingPagesStoreSurvivesARestartAndAClosedPagesIsDeleted(t *testing.
 	}
 }
 
+// COI-5059: page_remove reaches a hosted page, with no pages host configured.
+func TestPageRemoveDropsAHostedPageForItsSeat(t *testing.T) {
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	other, _ := r.seat("eng-platform-test")
+	page := r.host(s, cwd, "<p>kept</p>", true)
+	remove := frame{Type: "page_remove", PageID: page}
+	if reply, err := r.call(other, remove); err == nil || reply.Reason != reasonArtifactOwned {
+		t.Fatalf("another live seat's remove = %+v, %v", reply, err)
+	}
+	if reply, err := r.call(s, remove); err != nil || reply.Type != "page_removed" || reply.PageID != page {
+		t.Fatalf("the hosting seat's remove = %+v, %v", reply, err)
+	}
+	if _, err := os.Stat(r.d.storeFile(page)); !os.IsNotExist(err) {
+		t.Fatalf("its store is deleted: %v", err)
+	}
+	if reply, err := r.call(s, remove); err == nil || reply.Reason != reasonNoPages {
+		t.Fatalf("a page nobody holds = %+v, %v", reply, err)
+	}
+}
+
+// COI-5636: an old link asks page_find, which says the page was removed.
+func TestPageFindSaysAHostedPageWasRemoved(t *testing.T) {
+	r := durableRig(t)
+	r.d.artifactDir = t.TempDir()
+	s, cwd := r.seat("scientist-evie")
+	page := r.host(s, cwd, "<p>going</p>", false)
+	person := r.person()
+	find := func(id string) frame {
+		if err := person.write(frame{Type: "page_find", ID: "f", PageID: id}); err != nil {
+			t.Fatal(err)
+		}
+		return nextFrame(t, person, "page_found")
+	}
+	if got := find(page); !got.Held || got.Gone {
+		t.Fatalf("a kept page = %+v", got)
+	}
+	if reply, err := r.call(s, frame{Type: "page_remove", PageID: page}); err != nil {
+		t.Fatalf("remove = %+v, %v", reply, err)
+	}
+	if got := find(page); got.Held || !got.Gone {
+		t.Fatalf("a removed page = %+v", got)
+	}
+	if got := find("pg_aaaaaaaaaaaaaaaaaaaa"); got.Held || got.Gone {
+		t.Fatalf("a page never hosted = %+v", got)
+	}
+}
+
+// COI-5174: a seat with no way to write a file sends the hosted page in the call.
+func TestHostPageTakesAnInlinePage(t *testing.T) {
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	reply, err := r.call(s, frame{Type: "page_host", Title: "Inline", HTML: "<p>i</p>"})
+	if err != nil || !hostedPageID.MatchString(reply.PageID) {
+		t.Fatalf("host inline = %+v, %v", reply, err)
+	}
+	if f := nextFrame(t, r.watcher, "artifact"); f.Artifact.HTML != "<p>i</p>" {
+		t.Fatalf("the watcher gets the inline page: %+v", f.Artifact)
+	}
+	file := filepath.Join(cwd, "p.html")
+	if err := os.WriteFile(file, []byte("<p>f</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		request frame
+		reason  string
+	}{
+		"both":      {frame{Type: "page_host", Title: "T", Path: file, HTML: "<p>i</p>"}, ""},
+		"neither":   {frame{Type: "page_host", Title: "T"}, ""},
+		"too large": {frame{Type: "page_host", Title: "T", HTML: strings.Repeat("x", maxArtifactBytes+1)}, reasonTooLarge},
+		"a token":   {frame{Type: "page_host", Title: "T", HTML: "<p>" + s.token + "</p>"}, reasonSecretInPage},
+	} {
+		if reply, err := r.call(s, c.request); err == nil || reply.Reason != c.reason {
+			t.Fatalf("%s: %+v %v", name, reply.Reason, err)
+		}
+	}
+}
+
 func TestHostingRefusesATokenAndAPageTooBigForAFrame(t *testing.T) {
 	r := durableRig(t)
 	s, cwd := r.seat("scientist-evie")
@@ -258,6 +338,106 @@ func TestAnOpaqueOriginIsRefusedByEveryListenerPath(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		if rec.Code < 400 {
 			t.Fatalf("%s from Origin null answered %d, want a refusal", path, rec.Code)
+		}
+	}
+}
+
+// The expected strings are the ones aterm-client/src/lib/page-open.test.ts holds for
+// publishedAddress and keptAddress, so a drift on either side breaks a test on that side.
+func TestPageAddressMirrorsTheClientsAtClient(t *testing.T) {
+	const page, daemon = "pg_aaaaaaaaaaaaaaaaaaaa", "dmn_01HZX3KA4B8N"
+	client, err := url.Parse("https://client.example.test/aterm/?code=spent#top")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := pageAddress(client, page), "https://client.example.test/aterm/p/"+page; got != want {
+		t.Fatalf("under a base path = %q, want %q", got, want)
+	}
+	root, err := url.Parse("https://client.example.test/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := pageAddress(root, page), "https://client.example.test/p/"+page; got != want {
+		t.Fatalf("at the root = %q, want %q", got, want)
+	}
+	if got := pageAddress(nil, page); got != "" {
+		t.Fatalf("no client named, got %q", got)
+	}
+}
+
+// A page's address names no machine, so a client asks each one, locked or not (COI-5509).
+func TestAMachineSaysWhetherItKeepsAPageEvenToALockedDevice(t *testing.T) {
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	page := r.host(s, cwd, "<p>x</p>", false)
+	device := pipeClient(t, r.d, peerStanding{web: true, remote: true})
+	nextFrame(t, device, "welcome")
+	found, err := device.request(frame{Type: "page_find", PageID: page})
+	if err != nil || found.Type != "page_found" || !found.Held || found.PageID != page {
+		t.Fatalf("a kept page = %+v, %v", found, err)
+	}
+	gone, err := device.request(frame{Type: "page_find", PageID: "pg_bbbbbbbbbbbbbbbbbbbb"})
+	if err != nil || gone.Held {
+		t.Fatalf("an unknown page = %+v, %v", gone, err)
+	}
+	if _, err := device.request(frame{Type: "page_find", PageID: "../etc"}); err == nil {
+		t.Fatal("a malformed id was answered")
+	}
+	// The exception is only this frame: the page itself stays shut to a locked device.
+	if reply, err := device.request(frame{Type: "page_store_get", ArtifactID: page}); err == nil {
+		t.Fatalf("a locked device read the page's store: %+v", reply)
+	}
+}
+
+func TestAHostedPageReturnsTheAddressThatOpensItOnTheAccountRoute(t *testing.T) {
+	const daemon = "dmn_01HZX3KA4B8N"
+	r := durableRig(t)
+	s, cwd := r.seat("scientist-evie")
+	path := filepath.Join(cwd, "answers.html")
+	if err := os.WriteFile(path, []byte("<p>when?</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host := func() frame {
+		t.Helper()
+		reply, err := r.call(s, frame{Type: "page_host", Title: "Pick a date", Path: path})
+		if err != nil || reply.Type != "page_hosted" {
+			t.Fatalf("host = %+v, %v", reply, err)
+		}
+		return reply
+	}
+	if got := host().URL; got != "" {
+		t.Fatalf("no client and no Treehouse identity, url = %q", got)
+	}
+	client, err := url.Parse("https://client.example.test/aterm/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.d.pageLink = client
+	if got := host().URL; got != "" {
+		t.Fatalf("a client but no Treehouse identity, url = %q", got)
+	}
+	r.d.treehouse.Store(&brokerLink{identity: daemonIdentity{ID: daemon}})
+	reply := host()
+	if want := "https://client.example.test/aterm/p/" + reply.PageID; reply.URL != want {
+		t.Fatalf("url = %q, want %q", reply.URL, want)
+	}
+	if line := hostedLine(reply); !strings.HasSuffix(line, "\n"+reply.URL) || !strings.HasPrefix(line, "hosted "+reply.PageID+", shown to ") {
+		t.Fatalf("line = %q", line)
+	}
+}
+
+func TestAPagesOwnPathServesTheClient(t *testing.T) {
+	d := &daemon{clientFS: fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<title>shell</title>")}}}
+	for path, want := range map[string]int{
+		"/p/pg_aaaaaaaaaaaaaaaaaaaa":         200,
+		"/p/pg_aaaaaaaaaaaaaaaaaaaa/a-title": 200,
+		"/p/pg_short":                        404,
+		"/p/":                                404,
+	} {
+		w := httptest.NewRecorder()
+		d.serveClient(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != want || (want == 200 && w.Body.String() != "<title>shell</title>") {
+			t.Fatalf("%s answered %d %q, want %d", path, w.Code, w.Body.String(), want)
 		}
 	}
 }

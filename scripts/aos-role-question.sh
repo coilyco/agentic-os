@@ -42,8 +42,8 @@ question_for() {
 run_and_confirm() {
     role="$1"
     shift
-    transcript="$(mktemp /tmp/aos-role-question.XXXXXX)"
-    status_file="$(mktemp /tmp/aos-role-question-status.XXXXXX)"
+    transcript="$(mktemp "${TMPDIR:-/tmp}/aos-role-question.XXXXXX")"
+    status_file="$(mktemp "${TMPDIR:-/tmp}/aos-role-question-status.XXXXXX")"
     trap 'rm -f "$transcript" "$status_file"' 0 1 2 15
     (
         set +e

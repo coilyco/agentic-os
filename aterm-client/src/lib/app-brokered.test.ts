@@ -12,6 +12,9 @@ const script = {
   connectFails: null as Error | null,
   unlockForbidden: false,
   unlocked: [] as string[],
+  listed: [] as string[],
+  listRefused: false,
+  unlockAsked: [] as string[],
   ticket: "wss://broker.example/v1/channel/t_one",
   signedOut: 0,
   tickets: 0,
@@ -87,6 +90,13 @@ vi.mock("./broker", async (original) => {
 vi.mock("./daemon-host", async (original) => ({
   ...(await original<typeof import("./daemon-host")>()),
   probe: vi.fn(async () => 0),
+  listSeats: vi.fn(async (url: string, _timeout?: number, _node?: unknown, unlock?: (id: string, nonce: string) => Promise<string>) => {
+    script.listed.push(url);
+    if (unlock) script.unlockAsked.push(await unlock("dmn_01HZX3KA4B8N", "n1").catch(() => "refused"));
+    // Imported here: resetModules gives the app under test a fresh typing module.
+    if (script.listRefused) throw new (await import("./typing")).Refusal("unlock this device", "passkey_required");
+    return [{ id: "eng-platform-brisk-beetle", role: "eng-platform", identity: "Brisk Beetle", seat: "claude", state: "idle", pending: 0, drafting: false, paste: true, degraded: [] }];
+  }),
 }));
 vi.mock("./reach", () => ({ diagnose: vi.fn(async () => ({ layer: "network", message: "Nothing answered." })) }));
 vi.mock("./discovery", async (original) => ({ ...(await original<typeof import("./discovery")>()), discover: vi.fn(async () => []) }));
@@ -129,7 +139,7 @@ beforeEach(() => {
   vi.resetModules();
   stored.clear();
   StubSocket.all = [];
-  Object.assign(script, { configured: true, signIn: null, daemons: [], listFails: null, connectFails: null, unlockForbidden: false, unlocked: [], ticket: "wss://broker.example/v1/channel/t_one", signedOut: 0, tickets: 0, owned: {}, renameFails: null, renamed: [], ownedGate: null });
+  Object.assign(script, { configured: true, signIn: null, daemons: [], listFails: null, connectFails: null, unlockForbidden: false, unlocked: [], listed: [], listRefused: false, unlockAsked: [], ticket: "wss://broker.example/v1/channel/t_one", signedOut: 0, tickets: 0, owned: {}, renameFails: null, renamed: [], ownedGate: null });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -227,6 +237,59 @@ describe("signed in", () => {
   });
 });
 
+describe("seats on a machine that is not open", () => {
+  it("lists them on one ticket each refresh, and keeps them on the machine's row", async () => {
+    script.daemons = [mac, server];
+    const { app, signIn } = await boot();
+    await signIn();
+    await vi.advanceTimersByTimeAsync(0);
+    const [online, offline] = brokerHosts(app.hosts) as typeof app.hosts;
+    expect(online!.seats?.map((seat) => seat.identity)).toEqual(["Brisk Beetle"]);
+    expect(offline!.seats).toBeUndefined();
+    expect(script.tickets).toBe(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(script.tickets).toBe(2);
+  });
+
+  it("drops the old rows and says so when the ticket is refused", async () => {
+    script.daemons = [mac];
+    const { app, signIn } = await boot();
+    await signIn();
+    await vi.advanceTimersByTimeAsync(0);
+    script.connectFails = new BrokerError("rate_limited", "too many open tickets", 429);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const [only] = brokerHosts(app.hosts) as typeof app.hosts;
+    expect(only!.seats).toBeUndefined();
+    expect(only!.seatsFailed).toBe(true);
+  });
+});
+
+describe("seats on a machine that is locked", () => {
+  it("unlocks each list ask with the session, so a locked machine still lists", async () => {
+    script.daemons = [mac];
+    const { app, signIn } = await boot();
+    await signIn();
+    await vi.advanceTimersByTimeAsync(0);
+    const [online] = brokerHosts(app.hosts) as typeof app.hosts;
+    expect(script.unlocked).toEqual(["session"]);
+    expect(script.unlockAsked).toEqual(["unlock-1"]);
+    expect(online!.seatsLocked).toBeFalsy();
+  });
+
+  it("says locked, not failed, when the daemon still refuses the list", async () => {
+    script.daemons = [mac];
+    const { app, signIn } = await boot();
+    await signIn();
+    await vi.advanceTimersByTimeAsync(0);
+    script.listRefused = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    const [only] = brokerHosts(app.hosts) as typeof app.hosts;
+    expect(only!.seats).toBeUndefined();
+    expect(only!.seatsLocked).toBe(true);
+    expect(only!.seatsFailed).toBe(false);
+  });
+});
+
 describe("opening a machine through the broker", () => {
   it("fetches a ticket, dials the ticket URL, and says hello", async () => {
     script.daemons = [mac];
@@ -236,7 +299,8 @@ describe("opening a machine through the broker", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(app.attachedHostId).toBe("broker:dmn_01HZX3KA4B8N");
     expect(app.brokered).toBe(true);
-    expect(script.tickets).toBe(1);
+    // One ticket listed its seats before it was opened, and one dialed it.
+    expect(script.tickets).toBe(2);
     expect(StubSocket.all.map((socket) => socket.url)).toEqual(["wss://broker.example/v1/channel/t_one"]);
   });
 
@@ -297,7 +361,8 @@ describe("unlocking through the account", () => {
     StubSocket.all[0]!.receive(WELCOME);
     expect(app.typing).toEqual({ allowed: false, reason: "passkey_required" });
     await vi.advanceTimersByTimeAsync(0);
-    expect(script.unlocked).toEqual(["session"]);
+    // One for the seat list's ticket, one for the channel opened.
+    expect(script.unlocked).toEqual(["session", "session"]);
     const frame = JSON.parse(StubSocket.all[0]!.sent.find((line) => line.includes('"unlock"'))!);
     expect(frame).toMatchObject({ type: "unlock", unlock_token: "unlock-1" });
     StubSocket.all[0]!.receive({ type: "typing", id: frame.id, typing: { allowed: true } });

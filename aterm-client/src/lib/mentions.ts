@@ -1,7 +1,6 @@
 // `@` completion in the composer: which live sessions a typed prefix offers, and the
-// edit that inserts one. It reads the session list the sidebar already holds, so the
-// daemon has no verb for it. The shell does the same from `aterm agents`.
-import type { Session } from "./protocol";
+// edit that inserts one. This host's come from the sidebar's list, linked hosts' from a
+// mesh list. The shell does the same from `treehouse agents`.
 
 export interface Mention {
   /** Index of the `@`. */
@@ -24,7 +23,7 @@ export function findMention(text: string, caret: number): Mention | null {
 
 /** Live sessions the prefix offers, by session name or identity, in name order. A
  * session that failed to start is not live, so it is never offered. */
-export function mentionMatches(sessions: readonly Session[], query: string): Session[] {
+export function mentionMatches<T extends { id: string; identity: string; state: string }>(sessions: readonly T[], query: string): T[] {
   const prefix = query.toLowerCase();
   return sessions
     .filter((session) => session.state !== "failed")

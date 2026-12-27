@@ -18,7 +18,7 @@ func newReloadCommand() *cli.Command {
 		ArgsUsage:     "<role|identity|seat|session>",
 		Description: "Targets resolve as `treehouse close`'s do. The seat is closed and resumed headless under the\n" +
 			"identity it had, in its directory, and the verb waits for it to read idle. It refuses a seat\n" +
-			"that is not idle unless --force, and one holding Kai's draft, her recent typing, undelivered\n" +
+			"that is not idle unless --force, and one holding the operator's draft, their recent typing, undelivered\n" +
 			"messages or no conversation to resume, --force or not. It never reloads the caller. A connector added on claude.ai after the seat\n" +
 			"started is read at that restart. See docs/aterm-daemon.md.",
 		Flags: []cli.Flag{

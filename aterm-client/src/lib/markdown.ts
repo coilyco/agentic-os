@@ -1,4 +1,4 @@
-// A seat's last reply as formatted text (COI-3543). It parses to a tree the components
+// A seat's last reply as formatted text. It parses to a tree the components
 // draw node by node, so no HTML string is built and raw tags stay text.
 
 export type Inline =

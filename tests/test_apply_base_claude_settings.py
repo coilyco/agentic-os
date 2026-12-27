@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+
+import pytest
 
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "apply-base-claude-settings.py"
@@ -33,12 +36,27 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "autoMemoryEnabled",
         "tui",
         "deniedMcpServers",
+        "enabledPlugins",
         "permissions.deny",
         "permissions.allow",
         "autoMode.allow",
         "hooks.PreToolUse",
+        "hooks.PostToolUse",
+        "hooks.PostToolUseFailure",
+        "hooks.Stop",
+        "env.CLAUDE_CODE_SHELL_PREFIX",
     }
     assert MODULE.merge_base_settings(settings) == []
+
+
+def test_the_easel_builtin_goes_off_beside_a_plugin_the_operator_enabled() -> None:
+    settings = {"enabledPlugins": {"mine@local": True, "cc-plugin-easel@builtin": True}}
+
+    changed = MODULE.merge_base_settings(settings)
+
+    assert settings["enabledPlugins"] == {"mine@local": True, "cc-plugin-easel@builtin": False}
+    assert "enabledPlugins" in changed
+    assert "enabledPlugins" not in MODULE.merge_base_settings(settings)
 
 
 def test_the_retired_github_rules_come_back_off_a_converged_host() -> None:
@@ -69,6 +87,19 @@ def test_permission_rules_append_without_touching_sibling_permission_keys() -> N
     assert permissions["deny"][0] == "Bash(rm -rf /*)"
     assert permissions["deny"][1:] == MODULE.BASE_DENIED_PERMISSIONS
     assert "Edit(**/.claude/projects/**/memory/**)" in permissions["deny"]
+
+
+def test_an_old_lockdown_stops_blocking_the_pr_lane_and_ssh() -> None:
+    """A deny beats an allow and survives bypass mode, so these strand a seat."""
+    settings = {"permissions": {"deny": ["Bash(gh:*)", "Bash(ssh:*)", "Bash(kubectl:*)"]}}
+
+    MODULE.merge_base_settings(settings)
+
+    deny = settings["permissions"]["deny"]
+    assert "Bash(gh:*)" not in deny
+    assert "Bash(ssh:*)" not in deny
+    assert "Bash(kubectl:*)" not in deny
+    assert "Bash(ssh kai@kai-server:*)" in settings["permissions"]["allow"]
 
 
 def test_a_retired_deny_is_removed_from_a_converged_host() -> None:
@@ -283,3 +314,73 @@ def test_a_login_guard_wired_from_another_checkout_is_repointed_not_duplicated()
     assert MODULE.merge_login_guard_hook(settings) is True
 
     assert guard_commands(settings) == [str(MODULE.LOGIN_GUARD_SCRIPT)]
+
+
+def test_the_secret_guard_is_wired_on_both_events_once() -> None:
+    settings: dict = {}
+
+    assert MODULE.merge_secret_guard_hooks(settings) == ["hooks.PreToolUse", "hooks.PostToolUse"]
+    assert MODULE.merge_secret_guard_hooks(settings) == []
+
+    for event in ("PreToolUse", "PostToolUse"):
+        [group] = settings["hooks"][event]
+        assert group["matcher"] == "Bash"
+        assert Path(group["hooks"][0]["command"]).is_file()
+
+
+def test_the_rule_claim_guard_is_wired_once_on_stop_without_a_matcher() -> None:
+    other = {"hooks": [{"type": "command", "command": "/x/other-stop.sh"}]}
+    settings = {"hooks": {"Stop": [other]}}
+
+    assert MODULE.merge_rule_claim_hook(settings) is True
+    assert MODULE.merge_rule_claim_hook(settings) is False
+
+    assert settings["hooks"]["Stop"][0] == other
+    [wired] = settings["hooks"]["Stop"][1:]
+    assert "matcher" not in wired
+    assert wired["hooks"] == [{"type": "command", "command": str(MODULE.RULE_CLAIM_GUARD_SCRIPT)}]
+    assert Path(MODULE.RULE_CLAIM_GUARD_SCRIPT).is_file()
+
+
+def test_a_rule_claim_guard_wired_from_another_checkout_is_repointed() -> None:
+    old = "/old/checkout/scripts/seat_rule_claim_guard.py"
+    settings = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": old}]}]}}
+
+    assert MODULE.merge_rule_claim_hook(settings) is True
+    assert [h["command"] for g in settings["hooks"]["Stop"] for h in g["hooks"]] == [
+        str(MODULE.RULE_CLAIM_GUARD_SCRIPT)
+    ]
+
+
+def test_the_lockout_counter_is_wired_once_on_playwright_failures() -> None:
+    settings: dict = {}
+
+    assert "hooks.PostToolUseFailure" in MODULE.merge_base_settings(settings)
+    assert MODULE.merge_browser_lockout_hook(settings) is False
+
+    [group] = settings["hooks"]["PostToolUseFailure"]
+    assert group["matcher"] == "mcp__playwright.*"
+    assert Path(group["hooks"][0]["command"]).is_file()
+
+
+def test_the_shell_prefix_is_set_once_and_leaves_another_tools_prefix() -> None:
+    settings: dict = {"env": {"KEPT": "1"}}
+    assert "env.CLAUDE_CODE_SHELL_PREFIX" in MODULE.merge_base_settings(settings)
+    assert settings["env"] == {"KEPT": "1", "CLAUDE_CODE_SHELL_PREFIX": str(MODULE.SHELL_LAUNCHER)}
+    assert "env.CLAUDE_CODE_SHELL_PREFIX" not in MODULE.merge_base_settings(settings)
+
+    theirs = {"env": {"CLAUDE_CODE_SHELL_PREFIX": "/opt/audit.sh"}}
+    assert not MODULE.merge_shell_prefix(theirs)
+    assert theirs["env"]["CLAUDE_CODE_SHELL_PREFIX"] == "/opt/audit.sh"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="goose hooks are not written on Windows")
+def test_the_goose_plugin_is_written_once_and_repointed(tmp_path: Path) -> None:
+    hooks = tmp_path / MODULE.GOOSE_PLUGIN / "hooks" / "hooks.json"
+    assert MODULE.write_goose_plugin(tmp_path)
+    assert not MODULE.write_goose_plugin(tmp_path)
+
+    written = hooks.read_text()
+    hooks.write_text(written.replace("seat_rule_claim_guard", "moved"))
+    assert MODULE.write_goose_plugin(tmp_path)
+    assert hooks.read_text() == written

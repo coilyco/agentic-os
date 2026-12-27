@@ -107,8 +107,9 @@ func homeOf(env []string) string {
 	return home
 }
 
-// realHome is the user's home from the password database, not $HOME.
-func realHome() string {
+// realHome is the user's home from the password database, not $HOME. A variable so
+// the tests can answer with a throwaway one.
+var realHome = func() string {
 	if current, err := user.Current(); err == nil && current.HomeDir != "" {
 		return current.HomeDir
 	}
@@ -239,6 +240,8 @@ func replyOf(entry ledgerEntry, all []ledgerEntry) (replyView, error) {
 		return codexReply(entry, all)
 	case "opencode":
 		return opencodeReply(entry, all)
+	case "goose":
+		return gooseReply(entry, all)
 	}
 	return replyView{}, withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errNoTranscript))
 }
@@ -359,6 +362,9 @@ func (s *ptySession) refreshReply(entry ledgerEntry, all []ledgerEntry) bool {
 		return false
 	}
 	sig, ok := sigOf(path)
+	if s.seat == "goose" {
+		sig, ok = walSig(path)
+	}
 	if !ok || sig == seen {
 		return false
 	}

@@ -36,7 +36,7 @@ receives its own config inside `.claude` instead of a view of the host file.
 ## Folder trust
 
 Trust is keyed by absolute project path and every session mints a fresh one, so
-the launcher pre-accepts the paths it just created before the harness starts.
+the launcher pre-accepts its new paths before the harness starts.
 
 Each path is seeded raw and symlink-resolved, as macOS resolves `/var` to
 `/private/var` and the harness records either. Writers resolve the link before
@@ -44,8 +44,8 @@ an atomic rename, so the session keeps its link, not a copy.
 
 Every live claude rewrites the shared config, and a write that straddles the
 seed erases it, so a guard repairs it for 20s past the exec. The
-external-imports approval needs the readable imports to be exactly the two
-approved base files (COI-3343). A failed seed never blocks a launch.
+external-imports approval needs exactly the two approved base files (COI-3343),
+under `~/projects` or `PROJECTS_ROOT`. A failed seed never blocks a launch.
 
 ## Credentials
 
@@ -88,7 +88,7 @@ a Gatekeeper prompt nobody sees, and the path stays hung (COI-3630).
 
 `roles.<role>.harnesses` in [`harness-launch-profiles.yaml`](../.agents/harness-launch-profiles.yaml) pins a seat's model (`teable:coilyco-flight-deck/agentic-os#7835`). `claude` takes `model` and `effort`, inserted as `--model` and `--effort` after the harness. `goose` takes `provider` and `model`, both required, exported as `GOOSE_PROVIDER` and `GOOSE_MODEL`, which a container plan carries as `--env K=V` (`COI-1842`). `codex` takes `model` alone, as a root `-c model=` override. `opencode` takes `provider/model` as `--model` (`teable:coilyco/agentic-os#8439`). A typed flag or exported env (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, the goose pair) wins. A profile the loader rejects refuses the launch.
 
-A pin its source does not list launches on the harness default, with one warning. A pin whose source is unreadable within three seconds launches as pinned and says why (`teable:coilyco/agentic-os#8438`). Claude has no launch-time source, as listing needs an API key and [none reaches a launch](aos-auth.md). Goose asks `/v1/models` on its own `OPENAI_HOST` (Agent Proxy), `openai` provider only, and drops provider and model together. Codex asks `codex app-server` `model/list`. Opencode runs `opencode models <provider>`. A host without the binary launches unchecked.
+A pin its source does not list launches on the harness default, with one warning. A pin whose source is unreadable within three seconds launches as pinned and says why (`teable:coilyco/agentic-os#8438`). Claude has no launch-time source, as listing needs an API key and [none reaches a launch](aos-auth.md). Goose asks `/v1/models` on its own `OPENAI_HOST` (LiteLLM), `openai` provider only, and drops provider and model together. Codex asks `codex app-server` `model/list`. Opencode runs `opencode models <provider>`. A host without the binary launches unchecked.
 
 The loader checks shape: effort is `low` to `max`, and a claude model is an alias (`sonnet`, `opus`, `haiku`, `fable`, plus `[1m]`) or a `claude-*` id. `aos models check` (`just aos-models-check`) checks claude pins with the operational `ANTHROPIC_MODELS_API_KEY`, resolves an alias to its newest id, fails an absent id or unsupported effort, warns on a newer sibling, and refuses Bedrock, Vertex, or Foundry. `--offline` runs the loader alone.
 
@@ -96,10 +96,10 @@ A top-level `permissions.claude: skip` (`COI-2687`) puts `--dangerously-skip-per
 
 ## Claude UI
 
-`aos claude-ui` renders each role's Claude Code theme (`themes/aos-<role>.json`) and settings fragment (`settings.<role>.json`: `custom:` theme, spinner verbs, doctrine tips, subagent status line) from `agent-compose catalog snapshot`. It is byte-identical to the `agent-compose native-ui` renderer it replaces, pinned by fixtures in `aos-cli/testdata/claude-ui/`.
-`AOS_LAUNCH_SPEC=1` switches a native launch to spec mode, off until a canary passes. aos runs `agent-compose launch --spec-out <file> <role> <harness>`, which composes and projects, then stops. aos applies the spec's env and the runtime home (`HOME`, `USERPROFILE`, `CODEX_HOME`, `XDG_CONFIG_HOME`, and `CLAUDE_CONFIG_DIR` for claude), and for claude adds `--name <seat>` and `--settings`, rendered as above, the theme under the runtime home's `.claude/themes/`. It narrows the host MCP inventory (`~/.mcporter/mcporter.json`) to the role: untagged servers plus those whose `x-aos.roles` names it, as a `--strict-mcp-config --mcp-config` file for claude, `-c mcp_servers.<name>.enabled=false` overrides for codex, `session --no-profile` plus its builtins and the selected servers for goose, or `OPENCODE_CONFIG_CONTENT` for opencode. The spec's `claude_ai_connectors` swap `--strict-mcp-config` for an allowlist merged into `--settings`, unless the caller passed `--settings`. An unknown role tag refuses the launch, retired aliases do not resolve, and a caller's flag wins.
+`aos claude-ui` renders each role's Claude Code theme (`themes/aos-<role>.json`) and settings fragment (`settings.<role>.json`: `custom:` theme, spinner verbs, doctrine tips, subagent status line) from `agent-compose catalog snapshot`. It matches the `agent-compose native-ui` renderer byte for byte, pinned by fixtures in `aos-cli/testdata/claude-ui/`.
+`AOS_LAUNCH_SPEC=1` switches a native launch to spec mode (off until a canary passes). aos runs `agent-compose launch --spec-out <file> <role> <harness>`, which composes, projects, and stops. aos applies the spec's env and runtime home (`HOME`, `USERPROFILE`, `CODEX_HOME`, `XDG_CONFIG_HOME`, and `CLAUDE_CONFIG_DIR` for claude), and for claude adds `--name <seat>` and `--settings`, the theme under the runtime home's `.claude/themes/`. It narrows the host MCP inventory (`~/.mcporter/mcporter.json`) to the role: untagged servers plus those whose `x-aos.roles` names it, honoring `x-aos.harnesses`, as a `--strict-mcp-config --mcp-config` file for claude, `-c mcp_servers.<name>.enabled=false` overrides for codex, `session --no-profile` plus builtins and selected servers for goose, or `OPENCODE_CONFIG_CONTENT` for opencode. The spec's `claude_ai_connectors` swap `--strict-mcp-config` for an allowlist in `--settings`, unless the caller passed one. Its `denied_tools` join that file and `--disallowedTools=`. An unknown tag refuses the launch, retired aliases do not resolve, and a caller's flag wins.
 
-A session staged in a live seat inherits the `AGENT_COMPOSE_LAUNCH` markers agent-compose uses to skip a converged parent. A launch with its own runtime home drops them; on the canonical home it keeps them.
+A session staged in a live seat inherits the `AGENT_COMPOSE_LAUNCH` markers used to skip a converged parent. A launch with its own runtime home drops them; on the canonical home it keeps them.
 
 ## Scope
 

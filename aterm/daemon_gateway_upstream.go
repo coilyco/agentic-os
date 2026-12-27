@@ -77,7 +77,7 @@ func logLines(label string, stderr io.Reader, logf func(string, ...any)) {
 	}
 }
 
-func openUpstream(spec gatewaySpec, logf func(string, ...any), r *relay) (*upstream, error) {
+func openUpstream(spec gatewaySpec, logf func(string, ...any), r *relay, wrap ...func(http.RoundTripper) http.RoundTripper) (*upstream, error) {
 	capabilities := &mcp.ClientCapabilities{}
 	capabilities.AddExtension(uiExtension, map[string]any{"mimeTypes": []string{uiMime}})
 	options := &mcp.ClientOptions{Capabilities: capabilities}
@@ -86,9 +86,11 @@ func openUpstream(spec gatewaySpec, logf func(string, ...any), r *relay) (*upstr
 	up := &upstream{done: make(chan struct{})}
 	var transport mcp.Transport
 	if spec.URL != "" {
-		transport = &mcp.StreamableClientTransport{
-			Endpoint: spec.URL, HTTPClient: &http.Client{Transport: headerTransport{headers: spec.Headers}},
+		var round http.RoundTripper = headerTransport{headers: spec.Headers}
+		for _, each := range wrap {
+			round = each(round)
 		}
+		transport = &mcp.StreamableClientTransport{Endpoint: spec.URL, HTTPClient: &http.Client{Transport: round}}
 	} else {
 		command := exec.Command(spec.Command, spec.Args...)
 		command.Env = append(os.Environ(), spec.Env...)

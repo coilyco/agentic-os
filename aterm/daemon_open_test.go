@@ -303,8 +303,8 @@ func TestASeatIsToldTheSocketItsDaemonListensOnAndNoOtherDaemonsReplacesIt(t *te
 		t.Fatalf("a daemon that does not know its socket changes nothing: %v", got)
 	}
 	d.socket = "/run/test-daemon/d.sock"
-	got := d.withDaemonSocket([]string{"ATERM_DAEMON_SOCKET=/tmp/aterm-1/daemon.sock", "A=1"})
-	want := []string{"A=1", "ATERM_DAEMON_SOCKET=/run/test-daemon/d.sock"}
+	got := d.withDaemonSocket([]string{"ATERM_DAEMON_SOCKET=/tmp/aterm-1/daemon.sock", "ATERM_HOST_DAEMON_SOCKET=/tmp/aterm-1/daemon.sock", "A=1"})
+	want := []string{"A=1", "ATERM_DAEMON_SOCKET=/run/test-daemon/d.sock", "ATERM_HOST_DAEMON_SOCKET=/run/test-daemon/d.sock"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -393,5 +393,36 @@ func TestOpenAnImageReachesARealSubscriberFocusedOrElseNative(t *testing.T) {
 	}
 	if _, err := focusMedia("evicted-or-never"); err == nil || !strings.Contains(err.Error(), "no shared file") {
 		t.Fatalf("an unknown id is media_unknown: %v", err)
+	}
+}
+
+// A client that has read `subscribed` may ask for an open at once, so it must be
+// counted before the ack is written. The ack is held here so order is tested.
+func TestWatchOpensRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
+	d := &daemon{}
+	release := make(chan struct{})
+	c := &conn{writeLine: func([]byte) error { <-release; return nil }}
+	done := make(chan error, 1)
+	go func() { done <- d.watchOpens(&client{c: c}, frame{ID: "1", Channel: "open_url"}) }()
+	registered := func() bool {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		return d.openers[c]
+	}
+	waitFor(t, "the client to be counted while its ack is still unsent", 2*time.Second, registered)
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWatchOpensForgetsAClientWhoseAckFailed(t *testing.T) {
+	d := &daemon{}
+	c := &conn{writeLine: func([]byte) error { return errors.New("gone") }}
+	if err := d.watchOpens(&client{c: c}, frame{ID: "1", Channel: "open_url"}); err == nil {
+		t.Fatal("a failed ack should be reported")
+	}
+	if d.openers[c] {
+		t.Fatal("a client that never got its ack must not be counted as an opener")
 	}
 }

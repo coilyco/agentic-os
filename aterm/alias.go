@@ -21,5 +21,5 @@ func aliasNote(argv0 string, stderr io.Writer) {
 	if filepath.Base(argv0) != aliasName || os.Getenv(execHopEnv) != "" {
 		return
 	}
-	fmt.Fprintln(stderr, "treehouse: `aterm` is the old name of `treehouse` and stops working after one release window (COI-3950). Run `treehouse` instead.")
+	fmt.Fprintln(stderr, "treehouse: `aterm` is the old name of `treehouse` and stops working after one release window. Run `treehouse` instead.")
 }

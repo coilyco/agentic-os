@@ -98,23 +98,23 @@ neither switches nor deletes their branches, and unexpected-clone detection
 never counts them, so a direct checkout under `$PROJECTS_ROOT` survives every
 qualifying pass whether or not compiled residency names it.
 
-Unity serializes its project through an editor lock and a single asset
-database, and the Eco server state those assets drive is one mutable world. A
-second writable tree is not isolation there: both trees resolve the same lock,
-and the merge back is a corrupt scene rather than a conflict Git can show. The
-exemption therefore removes the isolation instead of tuning it, and the agent
-carries the serialization itself.
+Unity serializes its project through an editor lock and a single asset database, and the Eco server state those assets drive is one mutable world. A second writable tree is not isolation there: both trees resolve the same lock, and the merge back is a corrupt scene rather than a conflict Git can show. The exemption therefore removes the isolation instead of tuning it, and the agent carries the serialization itself.
 
-Scope is the host, not the repository. The same three identities keep ordinary
-projection everywhere else, because the lock lives on the Windows tower where
-the Unity editor and the server run. `eco-app` holds no Unity assets and earns
-the exemption by sharing their release cycle, so one agent covers all three
-rather than splitting a rule nobody can recall correctly under pressure.
+Scope is the host, not the repository. The same three identities keep ordinary projection everywhere else, because the lock lives on the Windows tower where the Unity editor and the server run. `eco-app` holds no Unity assets and earns the exemption by sharing their release cycle, so one agent covers all three rather than splitting a rule nobody can recall correctly under pressure.
+
+## Live build targets
+
+The shadow sweep takes a session's temp only after the session ends, so a launch also detaches a helper that trims Cargo targets while it runs (COI-4682). Every five minutes it looks under the session's `tmp` and `projects` for directories whose `CACHEDIR.TAG` says Cargo made them, and removes:
+
+* **Idle** - nothing written for an hour. `AOS_BUILD_TRIM_IDLE` takes a duration.
+* **Over budget** - past 5 GiB together, the least recently written first. `AOS_BUILD_TRIM_BUDGET_GB` sets it. One written in the last ten minutes stays.
+
+`0` turns a rule off. Removals are logged to `build-trim.log` beside the leases. Keep nothing you hand to a person inside a target directory.
 
 ## Local state
 
 Leases and the pass cache use the platform cache at `agentic-os/native-shadow`. AOS
 groups temporary state under platform `aos`: worktrees in `native` (the session root), requests in
 `compose`, bundles in `bundles`. `AOS_NATIVE_STATE_DIR` and `AOS_NATIVE_SESSIONS_DIR`
-override. On macOS the session root is `/private/tmp/u<uid>/aos/native`, a real directory, because a Codex control socket under the per-user temp root overran `SUN_LEN` (COI-2128). Every harness uses it, other hosts keep `$TMPDIR/aos/native`, and `aos/native` stays as the tail because treehouse, the shell startup hook, and `apply-shell-links` recognise a shadow by it. The launch creates and verifies each level, 0700 and owned by the user, and a symlink, a foreign owner, or a wider mode stops it with the path named. A Codex launch measures `<id>/home/.codex/app-server-control/app-server-control.sock` against the 103 byte darwin limit (107 elsewhere) before creating anything, and fails naming the byte count, an override included. A lease records its own `SessionRoot`, so list, release, and reap still address a session under the old root, and nothing moves a running one. See [session shadow](native-shadow.md), [shadow home](native-shadow.md),
+override. A treehouse daemon that has `AOS_NATIVE_SESSIONS_DIR` set gives it to every seat it starts, in place of the launcher's, because a seat keeps the value it started with (COI-4823). On macOS the session root is `/private/tmp/u<uid>/aos/native`, a real directory, because a Codex control socket under the per-user temp root overran `SUN_LEN` (COI-2128). Every harness uses it, other hosts keep `$TMPDIR/aos/native`, and `aos/native` stays as the tail because treehouse, the shell startup hook, and `apply-shell-links` recognise a shadow by it. The launch creates and verifies each level, 0700 and owned by the user, and a symlink, a foreign owner, or a wider mode stops it with the path named. A Codex launch measures `<id>/home/.codex/app-server-control/app-server-control.sock` against the 103 byte darwin limit (107 elsewhere) before creating anything, and fails naming the byte count, an override included. A lease records its own `SessionRoot`, so list, release, and reap still address a session under the old root, and nothing moves a running one. See [session shadow](native-shadow.md), [shadow home](native-shadow.md),
 [narration](native-session-start.md), [shell owner](install.md), and [Claude config](native-harness-config.md).

@@ -25,7 +25,7 @@ deliberately not a verb yet. Measuring a pane means `TIOCGWINSZ` against
 `/dev/tty` rather than stdout, because inside a command substitution stdout is a
 pipe and the ioctl raises `ENOTTY`, which fails as an empty measurement rather
 than an error. That belongs to whatever draws into the pane, and the recipe
-stays in the `tooling-aterm-splitscreen` skill until a caller needs it as code.
+stays unwritten as code until a caller needs it.
 Tracked as agentic-os#1434, which carries the interface question that kept it out.
 
 ## `treehouse stage`

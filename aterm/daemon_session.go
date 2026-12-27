@@ -23,9 +23,6 @@ const (
 	submitDelay = 300 * time.Millisecond
 	// Kai typing inside this window holds a message outright.
 	typingHold = 1500 * time.Millisecond
-	// An unsent draft holds a message until Kai sends it, clears it, or leaves
-	// it this long. Past that the message goes, and lands after her draft.
-	draftHold = time.Minute
 )
 
 // cardGrace is how long a card that left the screen still holds messages, since a
@@ -39,10 +36,14 @@ var terminalQuery = regexp.MustCompile("\x1b\\[(?:\\??[0-9;]*n|[>=]?[0-9;]*c|>[0
 	"|\x1bP[$+]q[^\x1b]*\x1b\\\\" +
 	"|\x1b_G[^\x1b]*a=q[^\x1b]*\x1b\\\\")
 
-// withoutQueries is the replay a late client gets. Its terminal would answer
-// every query in the history again, and the answers would land as typed input.
+// withoutQueries turns each query a late client's terminal would answer as typed input
+// into NULs, which draw nothing, so every byte keeps its stream offset.
 func withoutQueries(history []byte) []byte {
-	return terminalQuery.ReplaceAll(append([]byte(nil), history...), nil)
+	clean := append([]byte(nil), history...)
+	for _, at := range terminalQuery.FindAllIndex(clean, -1) {
+		clear(clean[at[0]:at[1]])
+	}
+	return clean
 }
 
 // decset matches a private mode set or reset. 2004 among its parameters is
@@ -84,14 +85,17 @@ type ptySession struct {
 	holder     *conn
 	finishOnce sync.Once
 
-	// writeMu serializes every write to the PTY, so a message typed in never
-	// interleaves with a person's keystrokes.
-	writeMu sync.Mutex
+	// writeMu covers one write to the PTY and never a wait, so a person's key is behind
+	// at most that write. deliverMu keeps a typed command out of a delivery.
+	writeMu   sync.Mutex
+	deliverMu sync.Mutex
 
 	// imageMu serializes uploads and the cleanup, and imagesClosed is set once the
 	// directory is gone so a late upload cannot recreate it. See daemon_image.go.
 	imageMu      sync.Mutex
 	imagesClosed bool
+	// uploads are the files still arriving, by upload id. imageMu guards them.
+	uploads map[string]*partialUpload
 
 	// mediaMu guards the seat's kept files, which are copies in its own directory. See
 	// daemon_media.go. showMu guards shown, the times it asked to show one.
@@ -110,15 +114,32 @@ type ptySession struct {
 	openMu sync.Mutex
 	opened []time.Time
 
+	// stream is held over a change to the output stream and the writes that tell the
+	// clients, so output, size and replay reach each in one order. Taken before mu.
+	stream  sync.Mutex
 	mu      sync.Mutex
 	clients map[*conn]bool
 	// size is what each client can show and the PTY size chosen from it.
 	size         sizeState
 	scrollback   []byte
 	outputOffset int64
+	// sizes is the size each part of the scrollback was drawn at, and replayEnd where
+	// the holder's replay ends, before which no size change can have happened here.
+	sizes     sizeMarks
+	replayEnd int64
 	modeTracker
 	lastOutput time.Time
 	lastInput  time.Time
+	// edits counts a person's keys that changed the box, and editedLast is the latest.
+	edits      uint64
+	editedLast time.Time
+	// blockedTold and blockedTried are the director notice's, see daemon_blocked.go.
+	blockedTold  bool
+	blockedTried time.Time
+	// alert is what the operator has heard about mail held here, see daemon_queued_alert.go.
+	alert queueAlert
+	// limitDone is what the daemon did about a usage-limit menu, see usage_limit_answer.go.
+	limitDone limitAnswered
 	// promptSeen is when the seat's promptMarks text first showed, and promptTail
 	// keeps a mark split across two chunks.
 	promptSeen time.Time
@@ -132,14 +153,26 @@ type ptySession struct {
 	// startupCard is whether a card showed before the harness's prompt mark did.
 	startupCard bool
 	// scr is the screen the output so far draws, read for the session's state.
-	scr     *screen
-	draft   int
-	keys    keyState
-	pending []*pendingSend
+	scr   *screen
+	draft int
+	// draftShown is the last draft reading pushed to clients.
+	draftShown bool
+	// leftover is a message of the daemon's own that may still sit in the box.
+	leftover string
+	keys     keyState
+	pending  []*pendingSend
 	// parked is a message typed into a busy seat's box that the seat has not taken.
 	parked *parkedSend
 	// inbox keeps what enqueue accepted, for a seat that reads over MCP.
 	inbox inbox
+	// composerSends is what the composer had typed lately, guarded by mu.
+	composerSends []typedSend
+	// echoes is typed messages that quote card words, guarded by mu (card_echo.go).
+	echoes []string
+	// mailMu orders writes of the mail file. See mail.go.
+	mailMu              sync.Mutex
+	mailFile            string
+	mailReady, mailShut bool
 	// sending is the message submit is writing. finish leaves it to submit,
 	// since a session that exited mid-write has already taken the bytes.
 	sending *pendingSend
@@ -148,10 +181,14 @@ type ptySession struct {
 	submitHeld func()
 	wake       chan struct{}
 	done       chan struct{}
+	// loops is the delivery loop, which a shutdown waits for (COI-3581).
+	loops sync.WaitGroup
 	// forgotten closes once the daemon has dropped the session's name, which is
 	// after done: a reply that the name is free waits on this one.
 	forgotten chan struct{}
 	exitCode  int
+	// finished is set once finish has drained the queue, so enqueue stops adding to it.
+	finished bool
 	// endedBy says why the session ended, when the daemon knows: endedByClose and the rest.
 	endedBy string
 	// released is a daemon letting go of a session that keeps running.
@@ -160,6 +197,8 @@ type ptySession struct {
 	context      *contextView
 	contextFile  contextSource
 	contextRetry time.Time
+	// limit is a codex seat's last turn stopped on its usage limit, read with context.
+	limit *limitReading
 	// lastReply is kept across rounds, and replySig is the transcript it was read at.
 	lastReply string
 	replySig  fileSig
@@ -174,10 +213,19 @@ type ptySession struct {
 	stateSince time.Time
 	// screenNow is the detector's finer reading, pushed when it flips. See detectScreen.
 	screenNow string
+	// notices and settings are what the harness shows its user beyond the transcript.
+	// See harness_state.go.
+	notices  noticeState
+	settings settingsState
 	// activity is the line a seat set with `treehouse activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
 	activityAt time.Time
+	// conversation is the harness conversation this seat holds, empty when unknown.
+	// A timer follows it across a relaunch. See daemon_timers.go.
+	conversation string
+	// life dates the draft in the box and holds what a stash of it needs.
+	life draftLife
 }
 
 // keyState carries a partly read escape sequence across input chunks.
@@ -187,6 +235,7 @@ type keyState struct {
 	ss3     bool
 	params  []byte
 	inPaste bool
+	paste   []byte
 	// str is an OSC, DCS, APC, PM or SOS string, which runs to BEL or ST.
 	str    bool
 	strEsc bool
@@ -196,6 +245,18 @@ type keyState struct {
 	// ESC already counted it. See references/kai-draft.md.
 	escs       int
 	escCounted bool
+	// tail is the text the counted keys add up to, partial a character still arriving,
+	// and lost that the cursor may have left its end. See draft_keys.go.
+	tail    []rune
+	partial []byte
+	lost    bool
+	// recalled is a draft no key typed, searching an open history search.
+	recalled  bool
+	searching bool
+	// kept is a count an Enter did not zero, boxRead that the empty box has been read
+	// on this seat. See draft_box.go.
+	kept    bool
+	boxRead bool
 }
 
 // startPTYSession starts a holder for the spawn and attaches to it. The
@@ -217,8 +278,9 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		suffix = randomID(3)
 	} else {
 		token = randomID(24)
-		env, suffix = d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(sessionEnv(message.Env, name, token)), token)), token[:6]
+		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token))), token[:6]
 	}
+	env = withSessionOrigin(env, message.Origin)
 	spec := frame{
 		Type: "spawn", Session: name, Role: message.Role, Identity: message.Identity, Seat: message.Seat,
 		Kind: message.Kind, Argv: message.Argv, Env: env, Cwd: message.Cwd,
@@ -238,8 +300,8 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 	return s, nil
 }
 
-// connectHolder attaches to a holder with replay. An adopted session's typing
-// state is unknown, so a message waits out the typing hold.
+// connectHolder attaches to a holder with replay, and watch then reads it. An adopted
+// session's typing state is unknown, so a message waits out the typing hold.
 func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error) {
 	raw, err := net.DialTimeout("unix", socket, 2*time.Second)
 	if err != nil {
@@ -297,7 +359,14 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 		done:         make(chan struct{}),
 		forgotten:    make(chan struct{}),
 	}
+	s.replayEnd, s.sizes = info.ReplayEnd, info.Sizes
+	// A holder from before it kept sizes says only the one the program has now.
+	if len(s.sizes) == 0 {
+		s.sizes = s.sizes.add(info.ReplayStart, clampSize(info.Rows, 24), clampSize(info.Cols, 80))
+	}
 	s.paste, s.pasteSeen, s.degraded = info.Paste, info.PasteSeen, append([]string(nil), info.Degraded...)
+	s.mailFile = mailBeside(socket)
+	s.inbox.changed, s.mailReady = s.saveMail, !adopted
 	if adopted {
 		s.lastInput = now
 	}
@@ -305,12 +374,30 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 	if s.kind != kindTerminal {
 		s.scr = newScreen(clampSize(info.Rows, 24), clampSize(info.Cols, 80))
 	}
+	return s, nil
+}
+
+// watch starts reading the holder, which is how a session learns it ended. Call it once
+// the daemon holds the name: an earlier exit is forgotten before it is held (COI-4771).
+func (s *ptySession) watch() {
 	go s.readHold()
 	go s.waitEnded(neverLimit, childPollEvery)
 	if s.kind != kindTerminal {
-		go s.deliverLoop()
+		s.loops.Go(s.deliverLoop)
 	}
-	return s, nil
+}
+
+// loopsStopped waits up to grace for the delivery loop to return after the session ends.
+func (s *ptySession) loopsStopped(grace time.Duration) {
+	stopped := make(chan struct{})
+	go func() {
+		s.loops.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(grace):
+	}
 }
 
 // readHold feeds the holder's output into the session until it exits. A
@@ -347,16 +434,37 @@ func (s *ptySession) writePTY(data []byte) error {
 	return s.holder.write(frame{Type: "input", Data: data})
 }
 
-// sessionEnv replaces rather than appends, so a window opened from inside a
-// session cannot carry the opener's token into the new one.
+// withSessionOrigin marks a headless spawn, and drops a mark inherited from one.
+func withSessionOrigin(environ []string, origin string) []string {
+	kept := make([]string, 0, len(environ)+1)
+	for _, entry := range environ {
+		if key, _, _ := strings.Cut(entry, "="); key != sessionOriginEnv {
+			kept = append(kept, entry)
+		}
+	}
+	if origin == originHeadless {
+		kept = append(kept, sessionOriginEnv+"="+originHeadless)
+	}
+	return kept
+}
+
+// sessionEnv replaces, so a window opened from inside a session cannot carry its token.
+// A missing TERM is named, or claude draws nothing faint (COI-4464).
 func sessionEnv(environ []string, name, token string) []string {
-	kept := make([]string, 0, len(environ)+2)
+	unnamed := envValue(environ, "TERM") == ""
+	kept := make([]string, 0, len(environ)+4)
 	for _, entry := range environ {
 		key, _, _ := strings.Cut(entry, "=")
-		if key == sessionTokenEnv || key == sessionNameEnv {
+		if key == sessionTokenEnv || key == sessionNameEnv || (unnamed && key == "TERM") {
 			continue
 		}
 		kept = append(kept, entry)
+	}
+	if unnamed {
+		kept = append(kept, "TERM=xterm-256color")
+		if envValue(environ, "COLORTERM") == "" {
+			kept = append(kept, "COLORTERM=truecolor")
+		}
 	}
 	return append(kept, sessionTokenEnv+"="+token, sessionNameEnv+"="+name)
 }
@@ -393,6 +501,7 @@ func clampSize(value, fallback int) int {
 }
 
 func (s *ptySession) output(chunk []byte) {
+	s.stream.Lock()
 	s.mu.Lock()
 	offset := s.outputOffset
 	s.outputOffset += int64(len(chunk))
@@ -414,13 +523,16 @@ func (s *ptySession) output(chunk []byte) {
 	}
 	promptShown := promptBefore && !s.promptSeen.IsZero()
 	if over := len(s.scrollback) - scrollbackLimit; over > 0 {
-		s.scrollback = append([]byte(nil), s.scrollback[over:]...)
+		s.scrollback = append([]byte(nil), s.scrollback[cutPoint(s.scrollback, over):]...)
+		s.sizes = s.sizes.trim(s.outputOffset - int64(len(s.scrollback)))
 	}
 	clients := s.clientList()
 	pasteChanged := pasteBefore != s.paste
 	degradedChanged := degradedBefore != len(s.degraded)
 	s.mu.Unlock()
-	s.sendTo(clients, frame{Type: "output", Session: s.name, Data: chunk, Offset: offset})
+	lost := writeTo(clients, frame{Type: "output", Session: s.name, Data: chunk, Offset: offset})
+	s.stream.Unlock()
+	s.detachAll(lost)
 	if s.kind == kindTerminal {
 		return
 	}
@@ -435,10 +547,10 @@ func (s *ptySession) output(chunk []byte) {
 // noteCard follows whether a card is on the screen, chunk by chunk, so the moment one
 // leaves is known even when nothing asks during it. Caller holds mu.
 func (s *ptySession) noteCard() {
-	if len(heldScreens[s.seat]) == 0 {
+	if len(heldScreensOf(s.seat)) == 0 {
 		return
 	}
-	up := showsCard(s.seat, strings.Join(s.scr.text(), "\n"))
+	up := showsCard(s.seat, strings.Join(s.cardLines(s.scr.text()), "\n"))
 	if s.cardUp && !up {
 		s.cardLost = s.lastOutput
 	}
@@ -502,19 +614,25 @@ func (s *ptySession) finish(code int) {
 				pending = append(pending, p)
 			}
 		}
-		s.pending = nil
+		s.pending, s.finished = nil, true
 		if s.parked != nil {
 			pending = append(pending, s.parked.p)
 			s.parked = nil
 		}
-		s.mu.Unlock()
 		s.activity, s.activityAt = "", time.Time{}
+		words := s.lastWords()
+		s.mu.Unlock()
 		close(s.done)
+		s.dropMail()
 		_ = s.holder.write(frame{Type: "release"})
 		_ = s.holder.Close()
 		s.sendTo(clients, frame{Type: "exit", Session: s.name, Code: code, EndedBy: by})
 		for _, p := range pending {
-			p.setState("failed", s.name+" ended before it was delivered")
+			why := s.neverTaken(p, code, by, words)
+			if p.launched {
+				s.d.logf("%s", why)
+			}
+			p.setState("failed", why)
 		}
 		s.d.logf("session %s (pid %d) exited %d", s.name, s.pid, code)
 		s.d.forget(s)
@@ -527,12 +645,10 @@ func (s *ptySession) letGo() {
 	s.mu.Lock()
 	s.released = true
 	s.mu.Unlock()
+	// After released, so no delivery can start between this write and the close.
+	s.shutMail()
 	_ = s.holder.Close()
 }
-
-// exitCommands is the line each harness reads as "quit cleanly", typed like a clear.
-// A seat not listed gets the signal alone. See docs/aterm-daemon.md.
-var exitCommands = map[string]string{"claude": "/exit"}
 
 // cleanExitGrace is how long a typed exit gets before the signal.
 var cleanExitGrace = 10 * time.Second
@@ -540,11 +656,14 @@ var cleanExitGrace = 10 * time.Second
 // askToExit types the harness's own exit and waits, only at an idle prompt with no
 // draft, since elsewhere the line would answer a card or join the draft.
 func (s *ptySession) askToExit() bool {
-	command, known := exitCommands[s.seat]
+	command, known := exitCommandOf(s.seat)
 	if !known {
 		return false
 	}
-	if view := s.view(); view.State != stateIdle || view.Drafted {
+	s.mu.Lock()
+	drafted := s.boxTouched()
+	s.mu.Unlock()
+	if drafted || s.view().State != stateIdle {
 		return false
 	}
 	if err := s.typeCommand(command); err != nil {
@@ -674,31 +793,78 @@ func (s *ptySession) clientList() []*conn {
 }
 
 func (s *ptySession) sendTo(clients []*conn, message frame) {
+	s.detachAll(writeTo(clients, message))
+}
+
+// writeTo is the clients a frame did not reach. detach takes the size lock, so a
+// caller holding that or stream detaches them after letting go.
+func writeTo(clients []*conn, message frame) (lost []*conn) {
 	for _, c := range clients {
 		if err := c.write(message); err != nil {
-			s.detach(c)
+			lost = append(lost, c)
 		}
+	}
+	return lost
+}
+
+func (s *ptySession) detachAll(clients []*conn) {
+	for _, c := range clients {
+		s.detach(c)
 	}
 }
 
 // attach registers a client and replays the scrollback. From is a stream offset
 // a client already drew, so a reconnecting window gets only what it missed.
-func (s *ptySession) attach(c *conn, replay bool, from int64) {
+func (s *ptySession) attach(c *conn, replay bool, from int64) (sent int, failed bool) {
+	s.stream.Lock()
 	s.mu.Lock()
 	s.clients[c] = true
-	var history []byte
-	var offset int64
+	var history []frame
 	if replay {
-		history, offset = replayFrom(s, from)
+		history = s.replayFrames(from)
 	}
 	s.mu.Unlock()
-	if len(history) > 0 {
-		s.sendTo([]*conn{c}, frame{Type: "output", Session: s.name, Data: history, Offset: offset})
+	var lost []*conn
+	for _, message := range history {
+		if lost = writeTo([]*conn{c}, message); lost != nil {
+			break
+		}
+		sent += len(message.Data)
 	}
+	s.stream.Unlock()
+	s.detachAll(lost)
+	return sent, lost != nil
+}
+
+// replayFrames is the history after from, with a `size` ahead of each part drawn at
+// one, unless all of it was drawn at the size the program has now. Caller holds mu.
+func (s *ptySession) replayFrames(from int64) []frame {
+	history, offset := replayFrom(s, from)
+	if len(history) == 0 {
+		return nil
+	}
+	runs := s.sizes.split(history, offset)
+	var now sizeMark
+	if len(s.sizes) > 0 {
+		now = s.sizes[len(s.sizes)-1]
+	}
+	sized := len(runs) > 1 || runs[0].rows != now.Rows || runs[0].cols != now.Cols
+	var frames []frame
+	for _, run := range runs {
+		if sized {
+			frames = append(frames, frame{Type: "size", Session: s.name, Rows: run.rows, Cols: run.cols})
+		}
+		frames = append(frames, frame{Type: "output", Session: s.name, Data: run.data, Offset: run.offset})
+	}
+	// A size changed since the last byte, so nothing above says it.
+	if last := runs[len(runs)-1]; sized && (last.rows != now.Rows || last.cols != now.Cols) {
+		frames = append(frames, frame{Type: "size", Session: s.name, Rows: now.Rows, Cols: now.Cols})
+	}
+	return frames
 }
 
 // replayFrom is the scrollback after offset from, without terminal queries, and
-// the stream offset it ends at. Caller holds mu.
+// the stream offset it starts at. Caller holds mu.
 func replayFrom(s *ptySession, from int64) ([]byte, int64) {
 	held := s.scrollback
 	if start := s.outputOffset - int64(len(held)); from > start {
@@ -708,8 +874,7 @@ func replayFrom(s *ptySession, from int64) ([]byte, int64) {
 			held = held[from-start:]
 		}
 	}
-	history := withoutQueries(held)
-	return history, s.outputOffset - int64(len(history))
+	return withoutQueries(held), s.outputOffset - int64(len(held))
 }
 
 func (s *ptySession) detach(c *conn) {
@@ -723,6 +888,10 @@ func (s *ptySession) detach(c *conn) {
 func (s *ptySession) typeInput(data []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// Read before the write, which may be the key that closes the card.
+	s.mu.Lock()
+	atCard := s.cardShown()
+	s.mu.Unlock()
 	err := s.writePTY(data)
 	if s.kind == kindTerminal {
 		// Only the unsent-line count, which a stage reads (daemon_stage.go).
@@ -733,9 +902,21 @@ func (s *ptySession) typeInput(data []byte) error {
 	}
 	s.mu.Lock()
 	s.lastInput = time.Now()
-	drafting := s.draft > 0
-	s.trackDraft(data)
-	flipped := drafting != (s.draft > 0)
+	drafting, counted := s.unsentDraft() != draftNone, s.draft
+	before := s.keys
+	before.tail = slices.Clone(before.tail)
+	if s.trackDraft(data) && !atCard {
+		s.edits++
+		s.editedLast = s.lastInput
+	}
+	// Keys at a card answer the card and never reach the box.
+	if atCard && (s.draft > counted || s.followed()) {
+		s.draft, s.keys.tail, s.keys.lost = counted, before.tail, before.lost
+		s.keys.recalled, s.keys.searching, s.keys.kept = before.recalled, before.searching, before.kept
+	}
+	s.draftShown = s.unsentDraft() != draftNone
+	flipped := drafting != s.draftShown
+	s.noteDraftLocked(s.lastInput)
 	s.mu.Unlock()
 	s.nudge()
 	if flipped {
@@ -747,6 +928,11 @@ func (s *ptySession) typeInput(data []byte) error {
 // typeCommand types a command and Enter into the session as a person would,
 // without counting it as Kai's typing, so it does not hold the next message.
 func (s *ptySession) typeCommand(command string) error {
+	// Refused, not waited on: a client's frame loop calls this, so its keys would wait.
+	if !s.deliverMu.TryLock() {
+		return withExit(exitUsage, fmt.Errorf("a message is being typed into %s, so %s was not typed, try again", s.name, command))
+	}
+	defer s.deliverMu.Unlock()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err := s.writePTY([]byte(command)); err != nil {
@@ -756,9 +942,9 @@ func (s *ptySession) typeCommand(command string) error {
 	return s.writePTY([]byte("\r"))
 }
 
-// trackDraft counts what Kai has typed and not sent, by the rule in
-// references/kai-draft.md. Caller holds mu.
-func (s *ptySession) trackDraft(data []byte) {
+// trackDraft counts Kai's unsent line by references/kai-draft.md, and returns
+// whether any key could have changed the box. Caller holds mu.
+func (s *ptySession) trackDraft(data []byte) (edited bool) {
 	keys := &s.keys
 	for _, b := range data {
 		switch {
@@ -772,19 +958,26 @@ func (s *ptySession) trackDraft(data []byte) {
 			if b >= 0x40 && b <= 0x7e {
 				switch string(keys.params) {
 				case "200~":
-					keys.inPaste = true
+					keys.inPaste, edited = true, true
+					keys.paste = keys.paste[:0]
 				case "201~":
 					keys.inPaste = false
+					s.notePaste(string(keys.paste))
+					keys.paste = nil
 				case "M":
 					keys.skip = 3
 				default:
-					s.csiKey(keys.params)
+					edited = s.csiKey(keys.params) || edited
 				}
 				keys.csi, keys.params = false, nil
 			}
 		case keys.ss3:
-			keys.ss3 = false
+			keys.ss3, edited = false, true
 			keys.escs = 0
+			if b == 'A' {
+				s.recall()
+			}
+			s.loseCursor()
 		case keys.escape && b == 0x1b:
 			// The ESC before this one was a key of its own.
 			if !keys.escCounted {
@@ -797,21 +990,53 @@ func (s *ptySession) trackDraft(data []byte) {
 			keys.ss3 = b == 'O'
 			keys.str = b == ']' || b == 'P' || b == '_' || b == '^' || b == 'X'
 			if !keys.csi && !keys.ss3 && !keys.str {
-				keys.escs = 0
+				keys.escs, edited = 0, true // an Alt chord
+				switch {
+				case b == 0x7f:
+					s.wordDelete(true)
+				case b == '\r' && s.draft > 0:
+					s.typed('\n') // Alt+Enter, a newline in the draft
+				default:
+					s.loseCursor()
+				}
 			}
 		case b == 0x1b:
 			keys.escape, keys.escCounted = true, false
 		case keys.inPaste:
-			s.draft++
-		default:
-			keys.escs = 0
+			if len(keys.paste) <= maxKeptPasteBytes {
+				keys.paste = append(keys.paste, b)
+			}
 			switch {
-			case b == '\r' || b == '\n' || b == 0x03 || b == 0x15:
-				s.draft = 0
+			case b >= 0x80 && b < 0xc0:
+				s.continued(b)
+			case b == '\r':
+				s.typed('\n')
+			default:
+				s.typedByte(b)
+			}
+			edited = true
+		default:
+			keys.escs, edited = 0, true
+			switch {
+			// Ctrl+J is a newline inside a followed harness's draft, not a send.
+			case b == '\n' && s.followed():
+				s.typed('\n')
+			case b == '\r' || b == '\n' || b == 0x03:
+				s.enterOrCancel()
+			case s.followed() && (b == 0x10 || b == 0x12 || b == 0x19):
+				s.chord(rune(b) + 'a' - 1)
+			case b == 0x15:
+				s.killLine()
 			case b == 0x7f || b == 0x08:
 				s.unType()
-			case b >= 0x20 && (b < 0x80 || b >= 0xc0):
-				s.draft++
+			case b == 0x17:
+				s.wordDelete(false)
+			case b >= 0x80 && b < 0xc0:
+				s.continued(b)
+			case b >= 0x20:
+				s.typedByte(b)
+			default:
+				s.loseCursor()
 			}
 		}
 	}
@@ -819,82 +1044,128 @@ func (s *ptySession) trackDraft(data []byte) {
 		s.escapeKey()
 		keys.escCounted = true
 	}
+	return edited
 }
 
-// escapeKey is one press of Escape. Claude Code clears its input line on two in
-// a row, and a shell does not, so a terminal session's draft stays.
+// escapeKey is one press of Escape. Claude Code clears its input line on two in a
+// row. A shell does not, nor does a followed harness, so their draft stays.
 func (s *ptySession) escapeKey() {
 	s.keys.escs++
-	if s.keys.escs >= 2 && s.kind != kindTerminal {
-		s.draft, s.keys.escs = 0, 0
-	}
-}
-
-func (s *ptySession) unType() {
-	if s.draft > 0 {
-		s.draft--
-	}
-}
-
-// csiKey reads a finished CSI sequence as a key. Only the kitty protocol's
-// CSI code;mods u edits the line, so Ctrl+C is CSI 99;5u, not 0x03.
-func (s *ptySession) csiKey(params []byte) {
-	fields := strings.Split(string(params[:len(params)-1]), ";")
-	if params[len(params)-1] != 'u' {
+	s.keys.searching = false
+	if s.keys.escs >= 2 && s.kind != kindTerminal && !s.followed() {
+		s.clearDraft()
 		s.keys.escs = 0
-		return
 	}
-	field := func(i int) []string {
-		if i >= len(fields) {
-			return nil
+}
+
+// csiKey reads a finished CSI sequence, returning whether it could change the box.
+// Only kitty's CSI code;mods u edits the draft count, so Ctrl+C is CSI 99;5u.
+func (s *ptySession) csiKey(params []byte) bool {
+	final := params[len(params)-1]
+	if final != 'u' {
+		s.keys.escs = 0
+		// A left click can move the cursor, though it types nothing.
+		if final == 'M' && strings.HasPrefix(string(params), "<0;") {
+			s.loseCursor()
 		}
-		return strings.Split(fields[i], ":")
+		// Focus, device, cursor, mode and SGR mouse reports are the terminal's own.
+		if strings.ContainsRune("IOcRntyMm", rune(final)) {
+			return false
+		}
+		// Up with any modifier, though not its release.
+		if final == 'A' && !strings.HasSuffix(string(params), ":3A") {
+			s.recall()
+		}
+		s.loseCursor()
+		return true
 	}
-	code, err := strconv.Atoi(field(0)[0])
-	if err != nil {
+	code, mods, event, ok := kittyKey(string(params[:len(params)-1]))
+	if !ok {
 		s.keys.escs = 0
-		return
+		return false // a flags report, CSI ?1u
 	}
-	mods, event := 0, 1
-	if m := field(1); m != nil {
+	if event == kittyRelease {
+		return false // the press already counted
+	}
+	if code == 27 && mods == 0 {
+		s.escapeKey()
+		return false
+	}
+	s.keys.escs = 0
+	const shift, alt, ctrl = 1, 2, 4
+	// A lock or modifier key alone types nothing.
+	bare := code >= 57358 && code <= 57360 || code >= 57441 && code <= 57454
+	switch {
+	case code == 13 && mods == 0, mods == ctrl && code == 'c':
+		s.enterOrCancel()
+	case mods == ctrl && (code == 'p' || code == 'r' || code == 'y') && s.followed():
+		s.chord(rune(code))
+	case mods == ctrl && code == 'u':
+		s.killLine()
+	case mods == ctrl && code == 'w':
+		s.wordDelete(false)
+	case mods == ctrl && code == 'j' && s.followed():
+		s.typed('\n')
+	case code == 127 && mods == alt && s.followed():
+		s.wordDelete(true)
+	case (code == 127 || code == 8) && (mods&^shift == 0 || !s.followed()):
+		s.unType()
+	case mods&^shift == 0 && code >= 0x20 && code != 0x7f && (code < 0xe000 || code > 0xf8ff):
+		// Text sent as a key, under the report-all-keys flag.
+		s.typed(rune(code))
+	case code == 13 && (mods == shift || mods == alt && s.draft > 0):
+		s.typed('\n') // a newline in the draft, not a send
+	case !bare:
+		s.loseCursor()
+	}
+	return !bare
+}
+
+const kittyRelease, kittyCtrl = 3, 4
+
+// kittyKey reads the code;mods:event of a kitty CSI u key. Caps lock and num lock
+// are not chords, so they are dropped from mods.
+func kittyKey(params string) (code, mods, event int, ok bool) {
+	fields := strings.Split(params, ";")
+	code, err := strconv.Atoi(strings.Split(fields[0], ":")[0])
+	if err != nil {
+		return 0, 0, 0, false
+	}
+	event = 1
+	if len(fields) > 1 {
+		m := strings.Split(fields[1], ":")
 		if n, err := strconv.Atoi(m[0]); err == nil && n > 0 {
-			mods = (n - 1) &^ (64 | 128) // caps lock and num lock are not chords
+			mods = (n - 1) &^ (64 | 128)
 		}
 		if len(m) > 1 {
 			event, _ = strconv.Atoi(m[1])
 		}
 	}
-	if event == 3 {
-		return // a release, after the press already counted
-	}
-	if code == 27 && mods == 0 {
-		s.escapeKey()
-		return
-	}
-	s.keys.escs = 0
-	const shift, ctrl = 1, 4
-	switch {
-	case code == 13 && mods == 0, mods == ctrl && (code == 'c' || code == 'u'):
-		s.draft = 0
-	case code == 127 || code == 8:
-		s.unType()
-	case mods&^shift == 0 && code >= 0x20 && code != 0x7f && (code < 0xe000 || code > 0xf8ff):
-		// Text sent as a key, under the report-all-keys flag.
-		s.draft++
-	case code == 13 && mods == shift:
-		s.draft++ // a newline in the draft, not a send
-	}
+	return code, mods, event, true
 }
 
 func (s *ptySession) enqueue(p *pendingSend) {
 	p.mu.Lock()
 	p.msg.Session = s.name
+	p.text = withReplyLine(s.seat, p.replyTo, p.text)
+	// Read here, before the delivery loop can restamp it (COI-2442).
+	text := p.text
 	p.mu.Unlock()
 	s.mu.Lock()
+	// The seat can end between the send resolving it and here (COI-4771).
+	if s.finished {
+		why := s.neverTaken(p, s.exitCode, s.endedBy, s.lastWords())
+		s.mu.Unlock()
+		p.setState("failed", why)
+		return
+	}
 	s.pending = append(s.pending, p)
 	s.mu.Unlock()
 	queued := p.snapshot()
-	s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: p.text, Received: time.Now().UTC()})
+	// Kept before the sender hears queued. The inbox's own save carries the queue.
+	if !p.human {
+		s.inbox.add(inboxMessage{ID: queued.ID, From: queued.From, Text: text, Received: time.Now().UTC(), SentAt: queued.sentAt()})
+	}
 	p.setState("queued", "")
 	s.nudge()
 	s.d.pushSessions()
@@ -920,6 +1191,7 @@ func (s *ptySession) deliverLoop() {
 		}
 		s.deliverNext(time.Now())
 		s.sampleState(time.Now())
+		s.autoStash(time.Now())
 	}
 }
 
@@ -927,7 +1199,7 @@ func (s *ptySession) deliverLoop() {
 // keeps the seat at prompt through a repaint. Caller holds mu.
 func (s *ptySession) currentState(now time.Time, lines []string, ready bool, quiet time.Duration) string {
 	held := s.screenNow
-	s.screenNow = detectScreen(s.seat, lines, ready, quiet)
+	s.screenNow = detectScreen(s.seat, s.cardLines(lines), ready, quiet)
 	state := stateOf(s.screenNow, ready)
 	if ready && state != statePrompt && s.cardReason() != "" {
 		state = statePrompt
@@ -954,9 +1226,19 @@ func (s *ptySession) sampleState(now time.Time) {
 		return
 	}
 	before, screenBefore := s.stateNow, s.screenNow
-	s.currentState(now, s.scr.text(), s.ready(now), now.Sub(s.lastOutput))
+	lines := s.scr.text()
+	s.currentState(now, lines, s.ready(now), now.Sub(s.lastOutput))
 	flipped := before != "" && (s.stateNow != before || s.screenNow != screenBefore)
+	flipped = s.observeScreen(lines, now) || flipped
+	if drafted := s.unsentDraft() != draftNone; drafted != s.draftShown {
+		s.draftShown, flipped = drafted, true
+	}
+	s.noteDraftLocked(now)
+	unsaved := s.draftUnsavedLocked(now)
 	s.mu.Unlock()
+	if unsaved {
+		s.saveMail()
+	}
 	if flipped && s.d != nil {
 		s.d.pushSessions()
 	}
@@ -972,7 +1254,7 @@ var promptMarks = map[string][]byte{"opencode": []byte("Ask anything"), "claude"
 
 // promptScreens is a seat's drawn input box, which also counts as its mark. Claude paints
 // `Try "` only some launches, and text typed before its box lands unsent (COI-3966).
-var promptScreens = map[string]*regexp.Regexp{"claude": idleScreens["claude"]}
+var promptScreens = map[string]*regexp.Regexp{"claude": claudeIdle}
 
 // promptSettle is the beat after the mark, so the input is mounted.
 const promptSettle = 250 * time.Millisecond
@@ -1021,18 +1303,27 @@ func (s *ptySession) ready(now time.Time) bool {
 	return !pasteSeats[s.seat] && age > 30*time.Second && now.Sub(s.lastOutput) > 2*time.Second
 }
 
-// holdReason is why a person at the keyboard outranks a message. Caller holds mu.
+// holdReason is why a person at the keyboard outranks a message. An unsent draft holds
+// it for as long as the draft is there. Caller holds mu.
 func (s *ptySession) holdReason(now time.Time) string {
-	since := now.Sub(s.lastInput)
-	switch {
-	case s.lastInput.IsZero():
-		return ""
-	case since < typingHold:
-		return "Kai is typing in " + s.name
-	case s.draft > 0 && since < draftHold:
-		return "Kai has an unsent draft in " + s.name
+	if !s.lastInput.IsZero() && now.Sub(s.lastInput) < typingHold {
+		return "someone is typing in " + s.name
 	}
-	return ""
+	return s.draftHold()
+}
+
+// draftHold is why the box cannot take a message whoever sends it. Caller holds mu.
+func (s *ptySession) draftHold() string {
+	if s.unsentDraft() == draftText {
+		if s.keys.kept {
+			return s.name + " may still hold text an Enter did not send, until its box is empty"
+		}
+		if s.keys.recalled {
+			return s.name + " may hold a recalled line, until Enter or Ctrl+C there"
+		}
+		return s.name + " has an unsent draft"
+	}
+	return s.shellHold()
 }
 
 // cardReason is why a message waits behind a permission or choice card, since the Enter
@@ -1043,7 +1334,7 @@ func (s *ptySession) cardReason() string {
 	}
 	// A card that left less than cardGrace ago may be mid-repaint, not closed.
 	recent := !s.cardLost.IsZero() && time.Since(s.cardLost) < cardGrace
-	if s.cardUp || recent || showsCard(s.seat, strings.Join(s.scr.text(), "\n")) {
+	if s.cardUp || recent || showsCard(s.seat, strings.Join(s.cardLines(s.scr.text()), "\n")) {
 		return s.name + " is held at a prompt card"
 	}
 	return ""
@@ -1054,6 +1345,21 @@ func (s *ptySession) cardReason() string {
 func (s *ptySession) deliveryTrace(now time.Time) string {
 	return fmt.Sprintf("age %s, prompt seen %t, startup card %t, card up %t, parked %t, pending %d",
 		now.Sub(s.started).Round(time.Second), !s.promptSeen.IsZero(), s.startupCard, s.cardUp, s.parked != nil, len(s.pending))
+}
+
+// sendHold is why p cannot be typed now. A composer send is the operator's own, so
+// their typing does not stop it, but a draft in the box does. Caller holds mu.
+func (s *ptySession) sendHold(p *pendingSend, now time.Time) string {
+	hold := ""
+	if p.human {
+		hold = s.draftHold()
+	} else {
+		hold = s.holdReason(now)
+	}
+	if hold == "" {
+		hold = s.cardReason()
+	}
+	return hold
 }
 
 // holdFollowers gives the messages queued behind a held one the same reason, so every
@@ -1072,6 +1378,11 @@ func (s *ptySession) holdFollowers(reason string) {
 
 func (s *ptySession) deliverNext(now time.Time) {
 	s.mu.Lock()
+	if s.released {
+		// The next daemon holds the mail now, and a write here could only fail.
+		s.mu.Unlock()
+		return
+	}
 	if s.parked != nil {
 		s.mu.Unlock()
 		s.settleParked(now)
@@ -1084,10 +1395,7 @@ func (s *ptySession) deliverNext(now time.Time) {
 	}
 	next := s.pending[0]
 	ready := s.ready(now) && s.pastStartupDialog(now)
-	hold := s.holdReason(now)
-	if hold == "" {
-		hold = s.cardReason()
-	}
+	hold := s.sendHold(next, now)
 	paste := s.paste
 	stuck := s.startupCard && s.cardUp && now.Sub(s.started) > startupDialogReport
 	s.mu.Unlock()
@@ -1105,39 +1413,71 @@ func (s *ptySession) deliverNext(now time.Time) {
 		s.holdFollowers(hold)
 		return
 	}
-	s.writeMu.Lock()
+	s.deliverMu.Lock()
 	s.mu.Lock()
-	// Kai may have started typing, or a card come up, while this waited for the lock.
-	hold = s.holdReason(time.Now())
-	if hold == "" {
-		hold = s.cardReason()
-	}
-	if hold != "" {
+	if s.released {
 		s.mu.Unlock()
-		s.writeMu.Unlock()
+		s.deliverMu.Unlock()
+		return
+	}
+	// A drop may have taken it while this waited for the lock.
+	if !slices.Contains(s.pending, next) {
+		s.mu.Unlock()
+		s.deliverMu.Unlock()
+		return
+	}
+	// Kai may have started typing, or a card come up, while this waited for the lock.
+	if hold = s.sendHold(next, time.Now()); hold != "" {
+		s.mu.Unlock()
+		s.deliverMu.Unlock()
 		next.setState("held", hold)
 		s.holdFollowers(hold)
 		return
 	}
 	s.sending = next
+	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
+	if next.human {
+		s.noteTyped(next, time.Now())
+	} else {
+		next.restamp(time.Now())
+		s.noteEcho(next.text)
+	}
+	s.saveMail()
+	defer s.saveMail()
 	typed := time.Now()
-	err := s.submit(next.text, paste)
+	err := s.typeSend(typing, next, paste)
 	s.d.logf("delivery to %s: %s, took %s, result %v", s.name, trace, time.Since(typed).Round(time.Millisecond), err)
 	s.mu.Lock()
+	if s.released {
+		// A stop cut the write. The kept mail marks it, so the next daemon reports it.
+		s.mu.Unlock()
+		s.deliverMu.Unlock()
+		return
+	}
 	s.sending = nil
+	if errors.Is(err, errNotTyped) {
+		s.mu.Unlock()
+		s.deliverMu.Unlock()
+		reason := "someone is typing in " + s.name
+		next.setState("held", reason)
+		s.holdFollowers(reason)
+		return
+	}
 	if len(s.pending) > 0 && s.pending[0] == next {
 		s.pending = s.pending[1:]
 	}
 	s.mu.Unlock()
-	s.writeMu.Unlock()
+	s.deliverMu.Unlock()
+	next.note = typing.note
 	var parkedAt *parkedError
 	if errors.As(err, &parkedAt) {
-		s.park(next, parkedAt.before)
+		s.park(next, parkedAt.before, typing.base)
 		return
 	}
-	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) {
+	s.noteLeftover(next.text, err)
+	if errors.Is(err, errNotSubmitted) || errors.Is(err, errNotSeen) || errors.Is(err, errTypedOver) {
 		next.setState("failed", s.name+": "+err.Error())
 		return
 	}
@@ -1145,18 +1485,18 @@ func (s *ptySession) deliverNext(now time.Time) {
 		next.setState("failed", "writing to "+s.name+": "+err.Error())
 		return
 	}
-	next.setState("delivered", "")
+	next.setState("delivered", next.note)
 	s.d.pushSessions()
 }
 
 // inject types a message and submits it. Without bracketed paste a newline
-// would submit early, so the lines join. Caller holds writeMu.
-func (s *ptySession) inject(text string, paste bool) error {
+// would submit early, so the lines join.
+func (s *ptySession) inject(t *delivery, text string, paste bool) error {
 	body := strings.Join(strings.Split(text, "\n"), " ")
 	if paste {
 		body = "\x1b[200~" + text + "\x1b[201~"
 	}
-	if err := s.writePTY([]byte(body)); err != nil {
+	if err := t.put([]byte(body)); err != nil {
 		return err
 	}
 	time.Sleep(submitDelay)
@@ -1164,11 +1504,15 @@ func (s *ptySession) inject(text string, paste bool) error {
 	if err := s.awaitNoCard(); err != nil {
 		return err
 	}
-	return s.writePTY([]byte("\r"))
+	return t.enter()
 }
 
 // status reads the session as it stands, under the lock and without touching it.
-func (s *ptySession) status(lines int) sessionStatus {
+func (s *ptySession) status(lines int) sessionStatus { return s.statusAs(lines, nil) }
+
+// statusAs is status with its screen rows passed through show, all of them and before the
+// cut to lines, so a value whose start is above the cut is still seen whole.
+func (s *ptySession) statusAs(lines int, show func([]string) []string) sessionStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -1184,12 +1528,24 @@ func (s *ptySession) status(lines int) sessionStatus {
 		input = int(now.Sub(s.lastInput) / time.Second)
 	}
 	state := s.currentState(now, text, ready, quiet)
+	if show != nil {
+		text = show(text)
+	}
 	return sessionStatus{
 		Name: s.name, State: state, TUI: s.screenNow, Ready: ready,
 		QuietSeconds: int(quiet / time.Second), InputSeconds: input,
-		Drafted: s.draft > 0, Pending: len(s.pending), Clients: len(s.clients),
-		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, text), Screen: tailLines(text, lines),
+		Drafted: s.unsentDraft() != draftNone, Pending: len(s.pending), Clients: len(s.clients),
+		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, s.cardLines(text)), Screen: tailLines(text, lines),
 	}
+}
+
+// limitNow is the usage limit a client sees: what the harness's record said, or a
+// limit menu while the seat sits on one. Caller holds mu.
+func (s *ptySession) limitNow(now time.Time, state string, lines []string) *limitView {
+	if view := s.limit.view(now); view != nil || state != statePrompt {
+		return view
+	}
+	return usageLimitsFor(s.seat).fromScreen(lines, s.stateSince).view(now)
 }
 
 func (s *ptySession) view() sessionView {
@@ -1237,15 +1593,19 @@ func (s *ptySession) view() sessionView {
 		Clients:      len(s.clients),
 		Paste:        s.paste,
 		Ready:        ready,
-		Drafted:      s.draft > 0,
+		Drafted:      s.unsentDraft() != draftNone,
 		Pending:      len(s.pending),
+		PendingFrom:  s.pendingSenders(),
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,
+		Limit:        s.limitNow(now, state, lines),
 		LastReply:    s.lastReply,
 		LastReplyAt:  repliedAt,
 		Ref:          sessionRef(s.name, s.started),
 		Activity:     s.activity,
 		ActivityAt:   activityAt,
+		Notices:      s.notices.view(),
+		Harness:      s.settings.view(),
 	}
 }
 
@@ -1254,4 +1614,16 @@ func (s *ptySession) terminalView() terminalView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return terminalView{Name: s.name, PID: s.pid, Started: s.started.UTC(), Clients: len(s.clients), Cwd: s.cwd, Label: s.label}
+}
+
+// pendingSenders is who sent the queued messages, once each, so a restart can name
+// whom to ask again (COI-3615). Caller holds mu.
+func (s *ptySession) pendingSenders() []string {
+	var from []string
+	for _, one := range s.pending {
+		if one.msg.From != "" && !slices.Contains(from, one.msg.From) {
+			from = append(from, one.msg.From)
+		}
+	}
+	return from
 }

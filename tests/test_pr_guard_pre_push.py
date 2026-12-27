@@ -31,6 +31,7 @@ def _stub_gh(
     published: bool = True,
     authenticated: bool = True,
     lookup_fails: bool = False,
+    ahead_by: int | None = 2,
 ) -> Path:
     """A `gh` that answers like GitHub does after `--head` filtered the listing.
 
@@ -49,6 +50,7 @@ def _stub_gh(
 printf '%s\\n' "$*" >> "{bin_dir}/argv.log"
 case "$1 $2" in
   "auth status") exit {0 if authenticated else 1} ;;
+  "api repos/"*"/compare/"*) [ "{ahead_by}" = None ] && exit 1; printf '%s\\n' {ahead_by}; exit 0 ;;
   "api repos/"*) exit {0 if published else 1} ;;
 esac
 [ "$1 $2" = "pr list" ] || exit 1
@@ -77,6 +79,7 @@ def _run(
     lane: str | None = None,
     remote_url: str = REMOTE_URL,
     with_gh: bool = True,
+    ahead_by: int | None = 2,
 ):
     """Run the guard against a `gh` stub serving fixed PR listings.
 
@@ -100,6 +103,7 @@ def _run(
             published=published,
             authenticated=authenticated,
             lookup_fails=lookup_fails,
+            ahead_by=ahead_by,
         )
 
     # A real checkout, so the default-branch lookup behaves as it does in anger.
@@ -323,3 +327,129 @@ def test_the_pr_half_is_untouched_on_a_merge_remote_main_repo(tmp_path: Path) ->
 
     assert got.returncode == 1
     assert "already merged as PR #1030" in got.stderr
+
+
+# COI-5384: a commit whose hook failed leaves a branch identical to main, and
+# the push that follows must not strand it.
+
+
+
+
+
+
+
+
+
+
+def test_a_published_empty_branch_with_no_pr_may_be_pushed_to(tmp_path: Path) -> None:
+    # The deadlock: remote tip equals main, GitHub refuses a PR, and rule 2 used
+    # to refuse the one push that adds the commits a PR needs.
+    got = _run(tmp_path, open_prs=[], closed_prs=[], ahead_by=0)
+
+    assert got.returncode == 0, got.stderr
+    assert "no PR can open yet" in got.stderr
+    log = (tmp_path / "bin" / "argv.log").read_text(encoding="utf-8")
+    assert "repos/coilyco/agentic-os/compare/main...aos/feature" in log
+
+
+def test_a_published_branch_with_commits_and_no_pr_is_still_refused(tmp_path: Path) -> None:
+    got = _run(tmp_path, open_prs=[], closed_prs=[], ahead_by=3)
+
+    assert got.returncode == 1
+    assert "has no open PR" in got.stderr
+
+
+def test_a_merged_branch_with_nothing_ahead_is_still_told_to_branch_again(tmp_path: Path) -> None:
+    # A merge-commit merge leaves the branch tip inside main, so ahead_by is 0
+    # there too. The merged lookup runs first and keeps its refusal.
+    got = _run(
+        tmp_path,
+        open_prs=[],
+        closed_prs=[_pr(1030, merged=True, state="closed")],
+        ahead_by=0,
+    )
+
+    assert got.returncode == 1
+    assert "already merged as PR #1030" in got.stderr
+
+
+def test_an_unreadable_compare_keeps_the_refusal(tmp_path: Path) -> None:
+    # Missing information must not relax the guard.
+    got = _run(tmp_path, open_prs=[], closed_prs=[], ahead_by=None)
+
+    assert got.returncode == 1
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    return subprocess.run(
+        ["git", *identity, *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def _push_new_ref(tmp_path: Path, *, carries_merged: bool, on_main: bool = False):
+    """Push an unpublished branch whose PR 7 merged, with a stub that lists its commit."""
+    repo = tmp_path / "work"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "base")
+    _git(repo, "switch", "-q", "-c", BRANCH)
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "merged work")
+    merged = _git(repo, "rev-parse", "HEAD")
+    if not carries_merged:
+        _git(repo, "switch", "-q", "-C", BRANCH, "main")
+    base = merged if on_main else _git(repo, "rev-parse", "main")
+    _git(repo, "update-ref", "refs/remotes/origin/main", base)
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "follow-up")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(
+        f"""#!/usr/bin/env bash
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "api repos/"*) exit 1 ;;
+  "pr list") printf '%s 7\\n' {merged} ;;
+esac
+""",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    return subprocess.run(
+        ["bash", str(GUARD)],
+        cwd=repo,
+        check=False,
+        capture_output=True,
+        text=True,
+        env=os.environ
+        | {
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "PRE_COMMIT_REMOTE_NAME": "origin",
+            "PRE_COMMIT_REMOTE_URL": REMOTE_URL,
+            "PRE_COMMIT_REMOTE_BRANCH": f"refs/heads/{BRANCH}",
+            "PRE_COMMIT_TO_REF": _git(repo, "rev-parse", "HEAD"),
+        },
+    )
+
+
+def test_a_follow_up_that_revives_a_deleted_merged_branch_is_refused(
+    tmp_path: Path,
+) -> None:
+    got = _push_new_ref(tmp_path, carries_merged=True)
+    assert got.returncode == 1
+    assert "PR #7" in got.stderr
+
+
+def test_a_fresh_branch_reusing_a_merged_name_is_allowed(tmp_path: Path) -> None:
+    got = _push_new_ref(tmp_path, carries_merged=False)
+    assert got.returncode == 0, got.stderr
+
+
+def test_merged_commits_already_on_main_do_not_refuse(tmp_path: Path) -> None:
+    got = _push_new_ref(tmp_path, carries_merged=True, on_main=True)
+    assert got.returncode == 0, got.stderr

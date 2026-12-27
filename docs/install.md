@@ -15,8 +15,8 @@ The ansible `shell` role (in the infrastructure repo) symlinks, by `ansible_syst
 
 A pre-existing regular shell, kitty, or Alacritty config is backed up to `<path>.bak`
 before linking. The `claude-hooks` role runs `install-session-name.py` for the
-provider-composed status line and SessionStart self-name hook. It is idempotent
-and never clobbers a status line you set yourself. Agent Compose owns context
+SessionStart self-name hook and to drop the retired status line. It is idempotent
+and never removes a status line you set yourself. Agent Compose owns context
 refresh through host convergence and native launch. The manual symlink fallback
 is in [the README](../README.md).
 
@@ -27,7 +27,7 @@ It refuses to run from a native-session checkout, and writes the durable host ho
 
 ## Per-host notes
 
-- **Linux (kai-server)** - Login-shell switch is on the operator: `chsh -s "$(command -v zsh)"`.
+- **Linux (kserv)** - Login-shell switch is on the operator: `chsh -s "$(command -v zsh)"`.
 - **Windows (Git Bash)** - Install zsh via MSYS first: `pacman -S zsh`. Symlinks need either an elevated Git Bash or Settings -> Privacy and Security -> For developers -> Developer Mode toggled on.
 
 ## Wire gpg-ssm into git
@@ -44,7 +44,7 @@ That links the wrapper and sets `gpg.program` to it in one step, on every OS. Ve
 
 ## Cross-platform shell
 
-One shared core (`shell/common.sh`) owns shell setup. Zsh (`shell/zshrc`) and Bash (`shell/bashrc`) source it, then add their prompt and completion. The rendered Windows PowerShell profile reads its marked blocks and derives Windows paths natively, without launching Bash: `shared-environment` carries exports and stays declarative, and `shared-environment-clear` carries bare `unset NAME` lines, so a name Unix clears is cleared on Windows too (agentic-os#849). Setup boots cleanly on Mac, Linux (kai-server), and Windows. It carries identity, history, AWS defaults, git helpers, aliases, an `rg` wrapper, and on-demand SSM reads.
+One shared core (`shell/common.sh`) owns shell setup. Zsh (`shell/zshrc`) and Bash (`shell/bashrc`) source it, then add their prompt and completion. The rendered Windows PowerShell profile reads its marked blocks and derives Windows paths natively, without launching Bash: `shared-environment` carries exports and stays declarative, and `shared-environment-clear` carries bare `unset NAME` lines, so a name Unix clears is cleared on Windows too (agentic-os#849). Setup boots cleanly on Mac, Linux (kserv), and Windows. It carries identity, history, AWS defaults, git helpers, aliases, an `rg` wrapper, and on-demand SSM reads.
 
 The core's env + PATH block runs once per terminal tree, gated by an exported `_SIREN_SHELL_ENV` guard: a nested shell inherits the env and skips re-running brew/pyenv/PATH, while still defining aliases and functions (per-shell, never inherited). Env + PATH load for non-interactive shells too (scripts, ssh exec, the Claude Code Bash tool). Prompt and completion are interactive-only. The core exports `PROJECTS_ROOT`, honoring a set value, then `~/projects`, then deriving the workspace umbrella from the AOS checkout. Fresh shells at `$HOME` or an AOS session root auto-cd to `$AOS_STARTUP_DIR` or `$PROJECTS_ROOT`. Nested and checkout shells stay put. Host-specific lines live in untracked `~/.shellrc.local` (shared) or `~/.{bash,zsh}rc.local` (per shell).
 
@@ -93,10 +93,11 @@ multiplexer.
 
 `just disk-guard-install [--load]` installs `scripts/disk-guard/disk-guard.sh` and a launchd job that runs it every 15 minutes (COI-2766, COI-3921). Below 15 GiB free on the data volume it frees space:
 
-* **Each tool's own verb first:** `docker builder prune -f`, `go clean -cache`, `uv cache prune` (a 30s `UV_LOCK_TIMEOUT`, logged `lock-held` when a `uvx` holds it), `pip cache purge` and `pre-commit gc`.
+* **Each tool's own verb first:** `docker builder prune -f`, `uv cache prune` (a 30s `UV_LOCK_TIMEOUT`, logged `lock-held` when a `uvx` holds it), `pip cache purge` and `pre-commit gc`.
+* **Go build cache entries idle two hours.** `go clean -cache` broke running builds (COI-4286).
 * **Dead session shadows** through `aos _native-shadow --reap`, which keeps a live, recent or unpushed shadow ([native shadows](native-shadow.md)).
-* **Chrome code-sign clones** (`code_sign_clone.*`) over an hour old that no running browser started within 20 minutes of. APFS clones, so this frees little.
-* **Caches no tool clears,** removed as directories: `node-gyp`, `pypoetry/artifacts` and the stale `grype/db/5` under `~/Library/Caches`. `DISK_GUARD_CACHE_DIRS` replaces the list.
+* **Chrome code-sign clones** over an hour old that no running browser started within 20 minutes of.
+* **Caches no tool clears,** removed: `node-gyp`, `pypoetry/artifacts` and the stale `grype/db/5` under `~/Library/Caches`. `DISK_GUARD_CACHE_DIRS` replaces the list.
 * **One log line per step** with the KiB it reclaimed, then `free before=N KiB after=M KiB`. A failed step does not stop the rest, and the run exits 1.
 * **One Sentry `error` per run that ends under the 8 GiB page floor** (`DISK_GUARD_ALERT_KIB`). Between the floors it prunes quietly. The fleet reporter is `DISK_GUARD_ALERT_SENTRY_BIN` with the DSN from `DISK_GUARD_SENTRY_DSN_FILE`, in the environment and never argv. A missing setting is logged.
 

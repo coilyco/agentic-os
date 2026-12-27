@@ -1,14 +1,5 @@
-# P0 content-rule net (recall stage). See target-shape.md.
-#
-# Each category is a case-insensitive regex matched against an issue's
-# title + body. A match makes the issue a P0 *candidate*. Candidates are
-# then judgment-confirmed ("active incident / live exposure, or just about
-# the topic?") - the regexes deliberately over-match (~40% topic-mentions);
-# precision comes from the confirm step, not from tighter regexes.
-#
-# Tune toward recall here. Missing a real P0 (a live credential leak, an
-# active outage) is the expensive error; a false candidate just costs one
-# confirm call.
+# P0 content-rule net (recall stage), tuned toward recall. See target-shape.md.
+# A match is a P0 candidate the confirm step judges, so over-matching is intended.
 
 categories:
 

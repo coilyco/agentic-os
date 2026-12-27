@@ -22,6 +22,10 @@ const (
 	unreadableGrace = 300 * time.Millisecond
 )
 
+// queuedHint is what claude writes in an empty box while it holds queued messages,
+// and it is not drawn faint.
+const queuedHint = "Press up to edit queued messages"
+
 var errNotSubmitted = errors.New("its prompt took the text but not Enter, so the message sits there unsent")
 
 // pastedPlaceholder is how claude shows a paste it folded out of the box, and
@@ -32,20 +36,22 @@ var (
 )
 
 // submit types a message, then presses Enter again for as long as the text is
-// still in the seat's prompt box. Caller holds writeMu.
-func (s *ptySession) submit(text string, paste bool) error {
+// still in the seat's prompt box.
+func (s *ptySession) submit(t *delivery, text string, paste bool) error {
 	before := 0
 	if s.seat == "claude" {
 		_, _, before = s.readClaude(text)
+		t.noteStray(s.strayText())
 	}
-	if err := s.inject(text, paste); err != nil {
+	// A withheld Enter is claude's screen's to judge, since a person may press their own.
+	if err := s.inject(t, text, paste); err != nil && !(s.seat == "claude" && errors.Is(err, errTypedOver)) {
 		return err
 	}
 	if s.submitHeld != nil {
 		s.submitHeld()
 	}
 	if s.seat == "claude" {
-		return s.confirmClaude(text, before)
+		return s.confirmClaude(t, text, before)
 	}
 	for retry := 0; ; retry++ {
 		if s.boxCleared(text) {
@@ -57,7 +63,7 @@ func (s *ptySession) submit(text string, paste bool) error {
 		if err := s.awaitNoCard(); err != nil {
 			return err
 		}
-		if err := s.writePTY([]byte("\r")); err != nil {
+		if err := t.enter(); err != nil {
 			return err
 		}
 	}
@@ -105,22 +111,31 @@ func (s *ptySession) boxCleared(text string) bool {
 }
 
 // readsBox is whether boxHolds knows the seat's input box.
-func readsBox(seat string) bool { return seat == "claude" || seat == "opencode" }
+func readsBox(seat string) bool {
+	_, ok := capability[boxReader](seat)
+	return ok
+}
 
 // boxHolds is whether the seat's input box can be found and still holds the end of
 // text or a folded paste. The same words above it are already sent.
 func boxHolds(seat string, lines []string, text string) (readable, holds bool) {
-	switch seat {
-	case "claude":
-		return claudeBoxHolds(lines, text)
-	case "opencode":
-		return opencodeBoxHolds(lines, text)
+	if reader, ok := capability[boxReader](seat); ok {
+		return reader.boxHolds(lines, text)
 	}
 	return false, false
 }
 
 // claudeBoxHolds reads claude's box, the rows between the last two rules.
 func claudeBoxHolds(lines []string, text string) (readable, holds bool) {
+	top, bottom, ok := claudeBox(lines)
+	if !ok {
+		return false, false
+	}
+	return true, boxTextHolds(strings.Join(lines[top:bottom], "\n"), text, pastedPlaceholder)
+}
+
+// claudeBox is the span of rows inside claude's box.
+func claudeBox(lines []string) (top, bottom int, ok bool) {
 	var rules []int
 	for index, line := range lines {
 		if isRule(line) {
@@ -128,10 +143,21 @@ func claudeBoxHolds(lines []string, text string) (readable, holds bool) {
 		}
 	}
 	if len(rules) < 2 {
-		return false, false
+		return 0, 0, false
 	}
-	box := strings.Join(lines[rules[len(rules)-2]+1:rules[len(rules)-1]], "\n")
-	return true, boxTextHolds(box, text, pastedPlaceholder)
+	return rules[len(rules)-2] + 1, rules[len(rules)-1], true
+}
+
+// strayText is what a person had typed into claude's box before a message went in, which
+// the Enter sends along. Only a composer send gets that far, since a peer's holds.
+func (s *ptySession) strayText() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.scr == nil {
+		return ""
+	}
+	text, _, _ := s.scr.claudeInput(s.draft > 0)
+	return text
 }
 
 // opencodeBoxHolds reads opencode's box, the run of "┃" rows above the last "┃ Build ·"
@@ -164,9 +190,17 @@ func boxTextHolds(box, text string, folded *regexp.Regexp) bool {
 	return len(tail) > 0 && strings.Contains(squeeze(box), string(tail))
 }
 
+// labeledRule is claude's top rule with the session's name in it, which is mostly
+// name on a narrow screen.
+var labeledRule = regexp.MustCompile(`^─{2,} [^─]+ ─+$`)
+
 // isRule is a row drawn as a horizontal rule.
 func isRule(line string) bool {
-	runes := []rune(strings.TrimSpace(line))
+	trimmed := strings.TrimSpace(line)
+	if labeledRule.MatchString(trimmed) {
+		return true
+	}
+	runes := []rune(trimmed)
 	if len(runes) < 10 {
 		return false
 	}

@@ -1,0 +1,14 @@
+─────────────────────────────────────────────────────────────────────────────
+  Ask  Colour   Rivers   Cargo   Submit
+
+  │ Which colour should the new banner use? The current one clashes with
+  │ the sidebar, and the print shop needs the final value before the end of
+  │ the week.
+  ❯ 1. Purple
+       Matches the sidebar and the logo, so nothing else has to change.
+    2. Teal
+       Stands apart from the sidebar, which makes the banner easier to
+       spot.
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

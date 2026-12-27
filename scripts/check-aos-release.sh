@@ -32,19 +32,19 @@ role_default_agent() {
     fi
 )
 
-# One family per released binary, plus the bundle, counted from the owning
+# One family per released binary, counted from the owning
 # target lists. aterm has its own, so it is counted apart. See docs/aos-cli.md.
 count_targets() {
     awk '!/^[[:space:]]*(#|$)/ { count++ } END { print count+0 }' "$1"
 }
-release_families="aos aos-bundle aoscompose aosguard"
+release_families="aos aoscompose aosguard"
 family_count=$(printf '%s\n' $release_families | wc -l | tr -d ' ')
 target_count=$(count_targets "$repo_root/aos-cli/release-targets.txt")
 aterm_target_count=$(count_targets "$repo_root/aterm/release-targets.txt")
-# Each darwin aterm also ships as a signed app bundle archive (COI-50).
+# Each darwin aterm also ships as a signed app bundle archive.
 aterm_app_count=$(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { count++ } END { print count+0 }' \
     "$repo_root/aterm/release-targets.txt")
-# Each linux treehouse also ships as aterm for the alias window (COI-3950).
+# Each linux treehouse also ships as aterm for the alias window.
 alias_count=$(awk '!/^[[:space:]]*(#|$)/ && /^linux\// { count++ } END { print count+0 }' \
     "$repo_root/aterm/release-targets.txt")
 expected_count=$((target_count * family_count + aterm_target_count + aterm_app_count + alias_count))
@@ -78,7 +78,7 @@ if grep -E '(aterm|treehouse)-windows-amd64.exe' "$dist/aos.json" >/dev/null 2>&
     exit 1
 fi
 
-# The darwin aterm ships as a signed bundle (COI-50), read back for its identifier
+# The darwin aterm ships as a signed bundle, read back for its identifier
 # and a requirement with no build hash. AOS_RELEASE_UNSIGNED=1 is never a release.
 app_identifier=dev.coilyco.treehouse
 for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
@@ -126,21 +126,11 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
     rm -rf "$app_dir"
 done
 
-for target in $(awk '!/^[[:space:]]*(#|$)/ { print }' \
-    "$repo_root/aos-cli/release-targets.txt"); do
-    goos=${target%%/*}
-    goarch=${target#*/}
-    bundle="$dist/aos-bundle-${goos}-${goarch}.tar.gz"
-    tar -tzf "$bundle" | grep -Fx './share/aos/aosguard-skill/aosguard/SKILL.md' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/aosguard-skill/aosguard/references/commands.yaml' >/dev/null
-    sh "$repo_root/scripts/guardfile-python-modules.sh" "$repo_root" |
-        while IFS= read -r module; do
-            tar -tzf "$bundle" |
-                grep -Fx "./share/aos/python/agentic_os/$(basename "$module")" >/dev/null
-        done
-    tar -tzf "$bundle" | grep -Fx './share/aos/repositories/substrate-repos.txt' >/dev/null
-    tar -tzf "$bundle" | grep -Fx './share/aos/shim-src/fs-shims/git_guard.py' >/dev/null
-done
+# The bundle tarballs are retired (COI-1977): one binary per asset is the whole surface.
+if ls "$dist"/aos-bundle-* >/dev/null 2>&1; then
+    echo "aos-bundle assets are retired but the build produced some" >&2
+    exit 1
+fi
 
 python3 -m json.tool "$dist/aos.json" >/dev/null
 if command -v ruby >/dev/null 2>&1; then
@@ -165,12 +155,6 @@ case "$(uname -s)/$(uname -m)" in
         native_aoscompose="$dist/aoscompose-linux-amd64"
         native_aosguard="$dist/aosguard-linux-amd64"
         native_treehouse="$dist/treehouse-linux-amd64"
-        ;;
-    Linux/aarch64 | Linux/arm64)
-        native_aos="$dist/aos-linux-arm64"
-        native_aoscompose="$dist/aoscompose-linux-arm64"
-        native_aosguard="$dist/aosguard-linux-arm64"
-        native_treehouse="$dist/treehouse-linux-arm64"
         ;;
     *)
         native_aos=""
@@ -240,7 +224,7 @@ if [ -n "$native_aos" ]; then
         "$native_treehouse" --help >/dev/null
         "$native_treehouse" --version |
             grep -Fx "treehouse version $version" >/dev/null
-        # The old name still runs, and says it is the old name (COI-3950).
+        # The old name still runs, and says it is the old name.
         ln -s "$native_treehouse" "$smoke_dir/aterm"
         "$smoke_dir/aterm" --version 2>alias-note.txt |
             grep -Fx "treehouse version $version" >/dev/null

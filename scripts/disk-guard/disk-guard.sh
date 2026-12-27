@@ -1,6 +1,6 @@
 #!/bin/sh
 # Free space on the data volume when it drops below a floor, and say so through Sentry.
-# Owner verbs first, never images, volumes or a person's files. COI-2766, COI-3921.
+# Owner verbs first, never images, volumes or a person's files..
 # usage: disk-guard.sh. Tunables are env vars, see docs/install.md#disk-pressure-guard.
 set -eu
 
@@ -13,8 +13,8 @@ uv=${DISK_GUARD_UV:-uv}
 pip=${DISK_GUARD_PIP:-pip3}
 pre_commit=${DISK_GUARD_PRE_COMMIT:-pre-commit}
 aos=${DISK_GUARD_AOS:-aos}
-# A killed Chrome leaves an app clone here (COI-3498). It is an APFS clonefile, so du
-# overstates it and reaping bounds the count more than it frees space (COI-3936).
+# A killed Chrome leaves an app clone here. It is an APFS clonefile, so du
+# overstates it and reaping bounds the count more than it frees space.
 clone_dir=${DISK_GUARD_CHROME_CLONE_DIR:-$(dirname "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /nonexistent/T)")/X/com.google.Chrome.code_sign_clone}
 clone_min_age=${DISK_GUARD_CHROME_CLONE_MIN_AGE:-60}
 chrome_process=${DISK_GUARD_CHROME_PROCESS:-Google Chrome}
@@ -71,8 +71,21 @@ step() {
     echo "$(stamp) step=$name $status reclaimed=${reclaimed} KiB"
 }
 
+# Never `go clean -cache`, which empties the cache under a running build. Go bumps an
+# entry's mtime when a build uses it, once it is an hour old, so two idle hours is unused.
+trim_go_cache() {
+    cache=$("$go" env GOCACHE) || return 1
+    case $cache in /*) [ -d "$cache" ] || return 0 ;; *) return 0 ;; esac
+    find "$cache" -mindepth 2 -maxdepth 2 -path "$cache/[0-9a-f][0-9a-f]/*" \
+        \( -name '*-a' -o -name '*-d' \) -mmin +120 -exec rm -rf {} +
+}
+
 step docker-build-cache "$docker" builder prune -f
-step go-build-cache "$go" clean -cache
+if command -v "$go" >/dev/null 2>&1; then
+    step go-build-cache trim_go_cache
+else
+    echo "$(stamp) step=go-build-cache skipped, no $go"
+fi
 # Never --force, which prunes beside seats reading the cache.
 step uv-cache "$uv" cache prune
 step pip-cache "$pip" cache purge
@@ -91,7 +104,7 @@ chrome_starts() {
 starts_cmd=${DISK_GUARD_CHROME_STARTS_CMD:-chrome_starts}
 
 # Keep a clone under clone_min_age minutes old, or one a browser started 20 minutes before
-# to 1 minute after. lsof cannot tell, since every clone hardlinks one binary (COI-3921).
+# to 1 minute after. lsof cannot tell, since every clone hardlinks one binary.
 if [ -d "$clone_dir" ]; then
     start=$(free_kib)
     reaped=0

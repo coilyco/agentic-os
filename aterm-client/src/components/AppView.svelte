@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
+  import { backCloses } from "../lib/back.svelte";
   import { onDestroy, onMount } from "svelte";
   import { app } from "../lib/app.svelte";
   import { openLink } from "../lib/link-notice.svelte";
@@ -86,14 +89,14 @@
 
 <svelte:window onkeydown={onKey} />
 
-<article class="view" class:fullscreen class:bordered={view.prefersBorder !== false} aria-label={`${view.tool} view`}>
+<article class="view" use:backCloses={fullscreen && (() => setMode("inline"))} class:fullscreen class:bordered={view.prefersBorder !== false} aria-label={`${view.tool} view`}>
   <header>
     <span class="tool mono">{view.tool}</span>
     <span class="server">{view.server}</span>
     <div class="actions">
-      <button type="button" class="small" aria-pressed={showText} onclick={() => (showText = !showText)}>Text</button>
-      <button type="button" class="small" onclick={() => setMode(fullscreen ? "inline" : "fullscreen")}>{fullscreen ? "Exit full screen" : "Full screen"}</button>
-      <button type="button" class="small" aria-label={`Close the ${view.tool} view`} onclick={close}>Close</button>
+      <button type="button" class="button" aria-pressed={showText} onclick={() => (showText = !showText)}>Text</button>
+      <button type="button" class="button" onclick={() => setMode(fullscreen ? "inline" : "fullscreen")}>{fullscreen ? "Exit full screen" : "Full screen"}</button>
+      <button type="button" class="icon-button outlined" aria-label={`Close the ${view.tool} view`} use:tip={`Close the ${view.tool} view`} onclick={close}><Icon name="close" /></button>
     </div>
   </header>
 
@@ -125,13 +128,12 @@
 <style>
   .view { display: flex; flex-direction: column; border-radius: 10px; background: var(--surface); overflow: hidden; }
   .view.bordered { border: 1px solid var(--line); }
-  .view.fullscreen { position: fixed; inset: 0; z-index: 20; border-radius: 0; }
+  .view.fullscreen { position: fixed; inset: 0; z-index: 20; border-radius: 0; padding-top: var(--top-clear); }
   header { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); }
   .tool { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
   .server { font-size: 12px; color: var(--muted); }
   .actions { margin-left: auto; display: flex; gap: 6px; }
-  .small { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font-size: 12px; }
-  .small[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
+  .button[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
   .strip { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
   .strip.warn { color: var(--warn-text); background: var(--warn-fill); }
   .strip.danger { color: var(--danger-text); background: var(--danger-fill); }
@@ -139,4 +141,5 @@
   iframe[hidden] { display: none; }
   .fullscreen iframe { flex: 1; }
   .text { margin: 0; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; color: var(--text-soft); border-top: 1px solid var(--line); }
+  .view.fullscreen { animation: swell-in 200ms var(--ease-arrive); }
 </style>

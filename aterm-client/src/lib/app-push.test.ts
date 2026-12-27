@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BrokerClient, BrokerError } from "./broker";
-import { DENIED, disableAppPush, enableAppPush, NOT_IN_THIS_APP, NOT_SET_UP, parseTap, refusal, reRegister, SIGNED_OUT, takeTap, type AppRegistrar } from "./app-push";
+import { DENIED, disableAppPush, enableAppPush, NOT_IN_THIS_APP, NOT_SET_UP, parseTap, refusal, reRegister, reRegisterRefusal, RETRY_WAITS_MS, SIGNED_OUT, STILL_FAILING, takeTap, type AppRegistrar } from "./app-push";
 
 // The push plugin as the page sees it. `permission` is the notification plugin's answer.
 function plugin(options: { permission?: boolean | null; allow?: boolean; register?: unknown; token?: string | null; tap?: unknown } = {}) {
@@ -90,11 +90,78 @@ describe("turning it off", () => {
 });
 
 describe("each sign-in", () => {
-  it("registers the token again without asking, and a failure is quiet", async () => {
+  const noWait = async () => {};
+
+  it("registers the token again without asking", async () => {
     const { target, seen } = registrar();
-    expect(await reRegister(plugin({ permission: null }).core, target)).toBe(true);
+    expect(await reRegister(plugin({ permission: null }).core, target, { wait: noWait })).toEqual({ ok: true });
     expect(seen.register).toHaveLength(1);
-    expect(await reRegister(plugin({ register: rejection("push_off") }).core, target)).toBe(false);
+  });
+
+  it("hands a refusal back instead of swallowing it, and does not retry one that needs a person", async () => {
+    const { target } = registrar();
+    const waits: number[] = [];
+    const result = await reRegister(plugin({ register: rejection("push_off") }).core, target, { wait: async (ms) => void waits.push(ms) });
+    expect(result).toMatchObject({ ok: false, error: { code: "push_off" } });
+    const signedOut = { ...target, register: async () => Promise.reject(new BrokerError("unauthorized", "Sign in.", 401)) };
+    expect(await reRegister(plugin().core, signedOut, { wait: async (ms) => void waits.push(ms) })).toMatchObject({ ok: false });
+    expect(waits).toEqual([]);
+  });
+
+  it("retries a broker that could not be reached, and stops once one lands", async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const flaky: AppRegistrar = {
+      register: async () => {
+        if (++calls < 3) throw new BrokerError("network", "The broker could not be reached.", 0);
+      },
+      unregister: async () => {},
+    };
+    expect(await reRegister(plugin().core, flaky, { wait: async (ms) => void waits.push(ms) })).toEqual({ ok: true });
+    expect(calls).toBe(3);
+    expect(waits).toEqual(RETRY_WAITS_MS.slice(0, 2));
+  });
+
+  it("gives up after the last wait with the last refusal", async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const down: AppRegistrar = { register: async () => {
+      calls++;
+      throw new BrokerError("bad_request", "The broker is down.", 503);
+    }, unregister: async () => {} };
+    const result = await reRegister(plugin().core, down, { wait: async (ms) => void waits.push(ms) });
+    expect(result).toMatchObject({ ok: false, error: { status: 503 } });
+    expect(calls).toBe(RETRY_WAITS_MS.length + 1);
+    expect(waits).toEqual(RETRY_WAITS_MS);
+  });
+
+  it("stops retrying once the person signed out or switched it off", async () => {
+    let calls = 0;
+    const down: AppRegistrar = {
+      register: async () => {
+        calls++;
+        throw new BrokerError("network", "The broker could not be reached.", 0);
+      },
+      unregister: async () => {},
+    };
+    const result = await reRegister(plugin().core, down, { wait: noWait, proceed: () => false });
+    expect(result.ok).toBe(false);
+    expect(calls).toBe(1);
+  });
+
+  it("retries a push service that gave no token, since the network may not be up yet", async () => {
+    const { target, seen } = registrar();
+    const core = plugin({ register: { token: "" } }).core;
+    const result = await reRegister(core, target, { wait: noWait });
+    expect(result).toMatchObject({ ok: false, error: { code: "no_token" } });
+    expect(core.invoke).toHaveBeenCalledTimes(RETRY_WAITS_MS.length + 1);
+    expect(seen.register).toEqual([]);
+  });
+
+  it("words a failure with no words of its own as still failing", () => {
+    expect(reRegisterRefusal(new Error("boom"), true)).toBe(STILL_FAILING);
+    expect(reRegisterRefusal(rejection("push_off"), true)).toBe(NOT_SET_UP);
+    expect(reRegisterRefusal(new BrokerError("network", "The broker could not be reached.", 0), true)).toBe("The broker could not be reached.");
   });
 });
 
@@ -121,10 +188,20 @@ describe("what the switch says", () => {
 
 describe("a tapped push", () => {
   it("reads a seat tap and a machine tap, and drops anything else", () => {
-    expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-tender-beetle", tag: "t" })).toEqual({ kind: "ask", daemonId: "d1", session: "eng-platform-tender-beetle" });
-    expect(parseTap({ kind: "reachable", daemon_id: "d1", session: null, tag: "t" })).toEqual({ kind: "reachable", daemonId: "d1", session: null });
+    expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-tender-beetle", tag: "t" })).toEqual({ kind: "ask", daemonId: "d1", session: "eng-platform-tender-beetle", tag: "t" });
+    expect(parseTap({ kind: "reachable", daemon_id: "d1", session: null, tag: "t" })).toEqual({ kind: "reachable", daemonId: "d1", session: null, tag: "t" });
     expect(parseTap({ kind: "ask", session: "s" })).toBeNull();
+    // An approval's button carries its choice. Anything else is no choice.
+    expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" })).toEqual({ kind: "approval", daemonId: "d1", session: null, tag: "treehouse-approval-ap1", choice: "approve" });
+    expect(parseTap({ kind: "approval", daemon_id: "d1", session: null, tag: "treehouse-approval-ap1", choice: "maybe" })).not.toHaveProperty("choice");
+    expect(parseTap({ kind: "notify", daemon_id: "d1", session: "s", tag: "t", page: "pg_abcdefghijklmnopqrst" })).toMatchObject({ page: "pg_abcdefghijklmnopqrst" });
+    expect(parseTap({ kind: "notify", daemon_id: "d1", session: "s", tag: "t", page: null })).not.toHaveProperty("page");
     expect(parseTap(null)).toBeNull();
+  });
+
+  it("reads a note's tap as a machine tap, whatever seat the push names (COI-5213)", () => {
+    expect(parseTap({ kind: "note", daemon_id: "d1", session: "eng-platform-beetle-ox", tag: "treehouse-note-abc12345" })).toEqual({ kind: "note", daemonId: "d1", session: null, tag: "treehouse-note-abc12345" });
+    expect(parseTap({ kind: "ask", daemon_id: "d1", session: "eng-platform-beetle-ox" })).toMatchObject({ session: "eng-platform-beetle-ox" });
   });
 
   it("takes the launch tap once, and a failing plugin reads as no tap", async () => {

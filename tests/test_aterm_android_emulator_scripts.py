@@ -7,9 +7,13 @@ import hashlib
 import importlib.util
 import json
 import socket
+import tempfile
 import threading
 import types
+from collections.abc import Iterator
 from pathlib import Path
+
+import pytest
 
 CI = Path(__file__).resolve().parent.parent / "scripts" / "ci"
 
@@ -70,6 +74,13 @@ def test_the_seeded_png_has_the_signature_the_daemon_reads(tmp_path: Path) -> No
     assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
+@pytest.fixture
+def sock_dir() -> Iterator[Path]:
+    """A unix socket path caps near 108 bytes, and a seat's `tmp_path` is already past it."""
+    with tempfile.TemporaryDirectory(prefix="ad", dir="/tmp") as path:
+        yield Path(path)
+
+
 def _daemon(sock_path: Path, features: list[str]) -> threading.Thread:
     """A stand-in daemon that answers one hello with a welcome listing these features."""
     server = socket.socket(socket.AF_UNIX)
@@ -88,9 +99,9 @@ def _daemon(sock_path: Path, features: list[str]) -> threading.Thread:
     return thread
 
 
-def test_open_facts_say_what_the_daemon_offered_and_whether_an_open_was_asked(tmp_path: Path) -> None:
+def test_open_facts_say_what_the_daemon_offered_and_whether_an_open_was_asked(tmp_path: Path, sock_dir: Path) -> None:
     journey = _load("aterm_android_journey")
-    sock = tmp_path / "d.sock"
+    sock = sock_dir / "d.sock"
     thread = _daemon(sock, ["image-upload", "open-url"])
     (tmp_path / "daemon.log").write_text("x asked to open an address, taken by 1 clients\n")
     me = types.SimpleNamespace(args=argparse.Namespace(socket=str(sock), out=str(tmp_path / "screens")))
@@ -100,9 +111,9 @@ def test_open_facts_say_what_the_daemon_offered_and_whether_an_open_was_asked(tm
     assert "daemon open log: x asked to open an address, taken by 1 clients" in facts
 
 
-def test_open_facts_name_an_open_that_never_reached_the_daemon(tmp_path: Path) -> None:
+def test_open_facts_name_an_open_that_never_reached_the_daemon(tmp_path: Path, sock_dir: Path) -> None:
     journey = _load("aterm_android_journey")
-    sock = tmp_path / "d.sock"
+    sock = sock_dir / "d.sock"
     thread = _daemon(sock, [])
     me = types.SimpleNamespace(args=argparse.Namespace(socket=str(sock), out=str(tmp_path)))
     facts = journey.Journey.open_facts(me)
@@ -127,3 +138,34 @@ def test_the_stub_seat_is_told_which_socket_its_daemon_listens_on(tmp_path: Path
     args = argparse.Namespace(socket=str(tmp_path / "d.sock"), seat="seat", log=str(tmp_path / "seat.log"))
     assert seat.start(args) == 0
     assert sent[0]["env"] == [f"ATERM_DAEMON_SOCKET={tmp_path / 'd.sock'}"]
+
+
+def _journey(tmp_path: Path, **stubs):
+    journey = _load("aterm_android_journey")
+    me = journey.Journey(argparse.Namespace(out=str(tmp_path)))
+    me.page = types.SimpleNamespace(tap=lambda *_a, **_k: tapped.append(1), text=lambda: "")
+    tapped: list[int] = []
+    me.tapped = tapped
+    for name, value in stubs.items():
+        setattr(me, name, value)
+    return journey, me
+
+
+def test_open_seat_in_the_seat_view_waits_for_the_box_and_never_taps_for_a_row(tmp_path: Path) -> None:
+    waited: list[float] = []
+    _, me = _journey(tmp_path, seat_view_showing=lambda: True, seat_row_present=lambda: False, wait_composer=waited.append)
+    me.open_seat()
+    assert waited == [20]
+    assert me.tapped == []
+
+
+def test_a_covered_message_box_fails_with_where_it_is_and_what_covers_it(tmp_path: Path) -> None:
+    journey, me = _journey(tmp_path, composer_visible=lambda: False, composer_cover=lambda: "top element div.toast")
+    with pytest.raises(journey.Fail, match="message box is not on top. top element div.toast"):
+        me.wait_composer(0.2)
+
+
+def test_open_seat_still_taps_the_row_when_one_is_there(tmp_path: Path) -> None:
+    _, me = _journey(tmp_path, seat_view_showing=lambda: True, seat_row_present=lambda: True, composer_visible=lambda: True)
+    me.open_seat()
+    assert me.tapped == [1]

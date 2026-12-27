@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// What a real claude showed in an untrusted directory, read off a PTY on 2026-10-02.
+// What a real claude showed in an untrusted directory, read off a PTY.
 const trustDialog = `Accessing workspace:
 /private/var/folders/x/T/clprobe-b15iu5up
 
@@ -56,7 +56,7 @@ func TestAMessageWaitsBehindACardAndLandsWhenItClears(t *testing.T) {
 }
 
 // A repaint erases a dialog before drawing it again. A message queued in that gap was
-// typed into the dialog's free-text row, so Kai's answer was a notice (COI-3243).
+// typed into the dialog's free-text row, so Kai's answer was a notice.
 func TestAMessageStaysHeldThroughACardRepaintGap(t *testing.T) {
 	card := func(row string) string {
 		return `printf 'Do you want to proceed?\r\n` + row + `\r\nEsc to cancel\r\n'`
@@ -77,7 +77,7 @@ func TestAMessageStaysHeldThroughACardRepaintGap(t *testing.T) {
 }
 
 // Claude Code 2.1.293 screens read off a PTY on 2026-10-08, one per AskUserQuestion page,
-// plus an idle control (idle-*). Recapture after a Claude Code upgrade.
+// plus an idle control (idle-*), and 2.1.332's previews (q-preview*). Recapture on bump.
 const claudeScreens = "testdata/claude-screens"
 
 func recordedScreens(t *testing.T) map[string]string {

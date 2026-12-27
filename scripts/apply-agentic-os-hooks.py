@@ -4,7 +4,7 @@
 Inserts or refreshes one managed block in each consumer's
 `.pre-commit-config.yaml`, delimited by marker comments so re-runs are
 idempotent, plus the managed `.gitattributes` block pinning the tree to LF. It
-drives off the on-disk checkout set, so it is owner-agnostic; override the root
+writes only into checkouts whose origin an estate owner holds; override the root
 with $PROJECTS_ROOT. A repo carrying `.agentic-os-ignore` is skipped fail-closed.
 See docs/pre-commit-hygiene.md.
 """
@@ -84,7 +84,7 @@ GITATTRIBUTES_RULES = [
 ]
 
 # Hook source. GitHub, because Forgejo is deleted and a hosted runner could never clone
-# it (COI-2943). A rev must be a tag on GitHub.
+# it. A rev must be a tag on GitHub.
 AGENTIC_OS_REPO_URL = "https://github.com/coilyco/agentic-os"
 
 # Upstream check-merge-conflict, displaced from the agentic-os catalog
@@ -116,7 +116,7 @@ GITHUB_WORKFLOW_FILES = r"^\.github/workflows/.*\.(ya?ml)$"
 ACTIONLINT_CONFIG_REL = ".github/actionlint.yaml"
 
 # No longer emitted. Still stripped so a consumer's old pin on the deleted Forgejo host
-# goes away on the next apply (COI-3127).
+# goes away on the next apply.
 RETIRED_REPO_URLS = ["https://code.forgejo.org/forgejo/runner"]
 
 SHELLCHECK_REPO_URL = "https://github.com/shellcheck-py/shellcheck-py"
@@ -509,7 +509,7 @@ def apply_to_repo(repo_dir: Path, rev: str, dry_run: bool) -> tuple[str, str]:
     if not (repo_dir / ".git").exists():
         return ("skipped", "not a git working tree")
     # The source repo dogfoods through `repo: local`, so writing the managed
-    # block would duplicate every hook id. Its git hooks still install (#1192).
+    # block would duplicate every hook id. Its git hooks still install.
     if repo == hook_catalog.SOURCE_REPO:
         if dry_run:
             return ("dryrun", "install hooks only, config is hand-maintained")

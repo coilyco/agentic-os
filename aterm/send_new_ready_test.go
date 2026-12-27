@@ -9,7 +9,7 @@ import (
 )
 
 // fakeBoxPlainEnv makes the fake claude draw its box without the `Try "` placeholder,
-// as a claude launch often does (COI-3966).
+// as a claude launch often does.
 const fakeBoxPlainEnv = "ATERM_FAKE_BOX_PLAIN"
 
 // spawnPlainBox opens a claude seat behind a launcher that runs in a cooked terminal for

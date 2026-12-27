@@ -75,15 +75,20 @@ func (d *daemon) openURL(cl *client, message frame) error {
 // watchOpens subscribes a client that can show an address. A client that cannot
 // never subscribes, so it is never counted as having taken one.
 func (d *daemon) watchOpens(cl *client, message frame) error {
-	if err := cl.c.write(frame{Type: "subscribed", ID: message.ID, Channel: "open_url"}); err != nil {
-		return err
-	}
+	// Registered before the ack: a client that sees `subscribed` may ask another
+	// connection to open an address at once, and must be counted (COI-4156).
 	d.mu.Lock()
 	if d.openers == nil {
 		d.openers = map[*conn]bool{}
 	}
 	d.openers[cl.c] = true
 	d.mu.Unlock()
+	if err := cl.c.write(frame{Type: "subscribed", ID: message.ID, Channel: "open_url"}); err != nil {
+		d.mu.Lock()
+		delete(d.openers, cl.c)
+		d.mu.Unlock()
+		return err
+	}
 	return nil
 }
 
@@ -134,7 +139,8 @@ func writeShims(dir, executable string) error {
 func (d *daemon) installShims(dir string) {
 	executable, err := os.Executable()
 	if err == nil {
-		err = writeShims(dir, executable)
+		// The shim outlives an upgrade, so it names the path brew repoints (COI-5056).
+		err = writeShims(dir, stableBrewFile(executable))
 	}
 	if err != nil {
 		d.logf("no open shims, so a seat's browser requests open the native browser: %v", err)
@@ -151,11 +157,15 @@ func (d *daemon) withDaemonSocket(environ []string) []string {
 	}
 	kept := make([]string, 0, len(environ)+1)
 	for _, entry := range environ {
-		if key, _, _ := strings.Cut(entry, "="); key != daemonSocketEnv {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != daemonSocketEnv && key != daemonHostSocketEnv && key != daemonHostStateEnv {
 			kept = append(kept, entry)
 		}
 	}
-	return append(kept, daemonSocketEnv+"="+d.socket)
+	if d.ledgerDir != "" {
+		kept = append(kept, daemonHostStateEnv+"="+d.ledgerDir)
+	}
+	return append(kept, daemonSocketEnv+"="+d.socket, daemonHostSocketEnv+"="+d.socket)
 }
 
 // withOpenShims sets BROWSER and leads PATH with the shims, so a seat's page-opening

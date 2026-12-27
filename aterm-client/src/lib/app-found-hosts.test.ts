@@ -79,6 +79,18 @@ describe("refreshing found hosts", () => {
     expect(labels(app.hosts)).toContain("tower");
   });
 
+  it("logs a host going quiet, and its end once it answers", async () => {
+    replies.found = [ghost];
+    await boot();
+    const { takeConnLog } = await import("./conn-log");
+    const states = () => takeConnLog().entries.flatMap((entry) => (entry.host === "ghost" && entry.event === "state" ? [entry.state] : []));
+    expect(states()).toEqual(["host not answering"]);
+
+    replies.answers = {};
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(states()).toEqual(["host not answering", "host not answering, ended"]);
+  });
+
   it("drops nothing when no daemon replied", async () => {
     replies.found = [ghost];
     const { app } = await boot();

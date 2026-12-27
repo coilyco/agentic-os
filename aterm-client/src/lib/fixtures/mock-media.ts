@@ -1,5 +1,5 @@
 // Files the mock host shares when `aterm.mock-media` is set in localStorage, so a person
-// or a phone can see the viewer with no daemon that shares files yet (COI-3458).
+// or a phone can see the viewer with no daemon that shares files yet.
 // Synthetic: drawn frames and a test pattern clip. Nothing here came from a seat.
 export interface MockFile {
   id: string;

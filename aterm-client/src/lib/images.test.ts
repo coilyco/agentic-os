@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMAGE_UPLOAD_MAX_BYTES, MAX_IMAGES, attachNote, chipLabel, fitAttempts, formatSize, imagePrefix, imageRefusal, pastedImages, pasteSteps, pickerAccept, screenImages, typedPath, withImagePaths } from "./images";
+import { IMAGE_UPLOAD_MAX_BYTES, MAX_IMAGES, attachNote, chipLabel, fitAttempts, formatSize, attachedPrefix, imageRefusal, pastedImages, pasteSteps, pickerAccept, screenImages, typedPath, withImagePaths } from "./images";
 
 function file(name: string, type: string, size = 100): File {
   return new File([new Uint8Array(size)], name, { type });
@@ -136,7 +136,7 @@ describe("imageRefusal", () => {
   it("puts each reason the daemon names in words", () => {
     expect(imageRefusal("not_an_image")).toBe("The host did not read that as a PNG, JPEG, GIF or WebP image.");
     expect(imageRefusal("too_large")).toBe("The host took that as over 3 MB.");
-    expect(imageRefusal("too_many")).toMatch(/16 images/);
+    expect(imageRefusal("too_many")).toMatch(/older Treehouse/);
     expect(imageRefusal("session_unknown")).toMatch(/not attached to this seat/);
   });
 
@@ -199,14 +199,18 @@ describe("attachNote", () => {
   });
 });
 
-describe("imagePrefix", () => {
+describe("attachedPrefix", () => {
+  it("calls anything that is not a picture a file, numbering them all together", () => {
+    expect(attachedPrefix(["/t/a.png", "/t/b.pdf"])).toBe("[Attached image 1 of 2: /t/a.png] [Attached file 2 of 2: /t/b.pdf]");
+  });
+
   it("is nothing without an image", () => {
-    expect(imagePrefix([])).toBe("");
+    expect(attachedPrefix([])).toBe("");
   });
 
   it("names one image plainly and several by their place, each with its absolute path in brackets", () => {
-    expect(imagePrefix(["/tmp/a b/x.png"])).toBe("[Attached image: /tmp/a b/x.png]");
-    expect(imagePrefix(["/t/a.png", "/t/b.png"])).toBe("[Attached image 1 of 2: /t/a.png] [Attached image 2 of 2: /t/b.png]");
+    expect(attachedPrefix(["/tmp/a b/x.png"])).toBe("[Attached image: /tmp/a b/x.png]");
+    expect(attachedPrefix(["/t/a.png", "/t/b.png"])).toBe("[Attached image 1 of 2: /t/a.png] [Attached image 2 of 2: /t/b.png]");
   });
 });
 

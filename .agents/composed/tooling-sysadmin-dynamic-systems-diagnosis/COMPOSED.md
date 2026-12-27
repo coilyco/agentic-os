@@ -53,7 +53,7 @@ symptom relief, causal evidence, or confirmed correction.
 The diagnosis brief contains the system wall, timeline, competing models,
 predictions, discriminating evidence, current confidence, and next safe probe.
 Any live mutation still follows `tooling-sysadmin-live-remediation` and the active
-Ward authority.
+role's authority.
 
 ## Method provenance
 

@@ -1,4 +1,4 @@
-// A second copy of a draft's words in IndexedDB (COI-3619). The WebView commits local
+// A second copy of a draft's words in IndexedDB. The WebView commits local
 // storage on a delay, so a force-stop soon after typing can lose words draft-store.ts
 // already wrote. IndexedDB commits within milliseconds. Load takes the newer copy.
 import { KEEP_MS, MAX_CHARS, MAX_DRAFTS } from "./draft-store";
@@ -73,6 +73,8 @@ function open(): Promise<IDBDatabase> {
 
 // One write at a time, so an earlier put never lands over a later one.
 let queue: Promise<unknown> = Promise.resolve();
+/** Settles when every write so far has landed. A journey waits on it as a test ends. */
+export const mirrorIdle = (): Promise<unknown> => queue;
 
 /** Mirror a seat's words. Empty or over the cap removes the copy, as draft-store does. */
 export function mirrorDraft(key: string, text: string, now = Date.now()): Promise<void> {

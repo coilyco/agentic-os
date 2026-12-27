@@ -122,7 +122,7 @@ func TestKeepAwakeRunSettlesOnNudgeAndReleasesAtStop(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	close(done)
-	<-stopped
+	receive(t, stopped, "stop")
 	if f.held() != 0 {
 		t.Fatal("stopping the daemon should release the lock")
 	}

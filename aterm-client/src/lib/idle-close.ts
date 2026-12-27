@@ -1,4 +1,4 @@
-// When a seat is idle enough to offer Close (COI-3488). One mistaken tap ends a seat, so
+// When a seat is idle enough to offer Close. One mistaken tap ends a seat, so
 // every signal must say idle, and a signal the daemon does not send reads as not idle.
 import type { Session } from "./protocol";
 
@@ -25,11 +25,4 @@ export function closedWords(identity: string, roleName: string, canReopen: boole
   return canReopen
     ? `Closed ${identity}. Reopen it to pick its conversation up again, or start ${roleName} fresh from Start.`
     : `Closed ${identity}. It does not reopen from here. Start ${roleName} again from Start.`;
-}
-
-/** Where a seat started, in the words a screen reader and the icon's tooltip share. */
-export function originWords(origin: Session["origin"]): string {
-  if (origin === "window") return "started in a terminal window";
-  if (origin === "headless") return "started with no window";
-  return "";
 }

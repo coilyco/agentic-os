@@ -2,8 +2,8 @@
 
 `check-context-budget` reports the eager startup context per harness, measuring
 token cost without assigning a threshold or changing what Agent Compose selects.
-The on-demand `ward context-budget` verb stays outside the universal commit
-path, and its [role snapshot mode](context-budget-roles.md) measures any role
+The on-demand `just context-budget` verb stays outside the universal commit
+path, and its role snapshot mode measures any role
 without requiring a harness executable.
 
 ## What it measures
@@ -23,7 +23,7 @@ axes, each with a different growth lever:
 These axes form the **proactive** tier. The `immediate_walk` and
 `peripheral_walk` primitives, plus the repeatable `--immediate` and
 `--peripheral` flags, measure reachable working-directory and reference-repo
-tiers. See [context tiers](agents-context-inventory.md).
+tiers.
 
 ### Skill scope follows the CWD
 
@@ -65,7 +65,7 @@ directly and fetches no context over the network.
 
 * **AOS** - owns ordinary skills, role-scoped skills, and role bindings.
 * **agent-compose** - owns roles, personality compatibility, seats, identity, colors, the personality invariant and definitions, selection, and materialization.
-* **Ward and AOSguard** - Ward owns fixed workflow lifecycle and its broker. AOSguard owns the separately selected operator permissions and credentials.
+* **AOSguard** - owns the separately selected operator permissions and credentials.
 
 Shared role and skill names join the first two layers without moving authority
 into knowledge content.
@@ -79,7 +79,6 @@ only the current role's sources from `.agents/composed/`.
 Composed sources use `COMPOSED.md`, never `SKILL.md`. Agent-compose renames the
 selected entrypoint to `SKILL.md` while building the role's isolated bundle.
 Unselected role sources leave no catalog metadata or trace in that bundle.
-See [role-composed skills](role-composed-skills.md) for the complete contract.
 
 The compose request supplies the stable source id `aos`, so adding an
 ordinary skill or role binding needs no parallel provider inventory. AOS does

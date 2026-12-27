@@ -90,7 +90,8 @@ func TestAnOrphanOfASessionCannotMintOnAPersonalHostWithoutTouchID(t *testing.T)
 	d.mu.Lock()
 	d.sessions[s.name] = s
 	d.mu.Unlock()
-	t.Cleanup(s.end)
+	s.watch()
+	endOnCleanup(t, s)
 	orphan := 0
 	for range 100 {
 		raw, _ := os.ReadFile(orphanFile)
@@ -165,7 +166,7 @@ func TestTheTouchIDScriptReachesLocalAuthenticationWithoutAPrompt(t *testing.T) 
 }
 
 // Nothing is published unless a parameter is named, on every host kind, since SSM
-// replication is cut (COI-4032).
+// replication is cut.
 func TestAnEnrollPublishesOnlyWhenTheParameterIsNamed(t *testing.T) {
 	t.Setenv("ATERM_PASSKEYS_SSM", "")
 	os.Unsetenv("ATERM_PASSKEYS_SSM")

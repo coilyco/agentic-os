@@ -45,16 +45,17 @@ agent-compose exec and aos's own spec-mode exec both honor and then drop.
 
 ## The host login
 
-The seats directory is seeded once, when it is created, with the host
-`~/.claude/.credentials.json` if that file is usable, so the first seat refreshes
-the host login instead of prompting. After that the file is the harness's to
-migrate into the Keychain and delete, and no launch reseeds it.
+A new seats directory is seeded with the host `~/.claude/.credentials.json` if that
+file is usable, so the first seat refreshes the host login instead of prompting. On
+a Mac the harness then moves it to the Keychain and no launch reseeds it. Linux has
+no Keychain, so every launch there refills a missing file (COI-4755).
 
 The host file itself is still seeded at launch from the bare Keychain item when
 it cannot carry a launch, never over a usable one (`#7234`, `#7258`): usable
 means a token to present, unlapsed or backed by a live refresh token, and `aos
 _native-shadow --credential` calls a stamped file with neither token **hollow**.
-Container launches under `--auth` read that file.
+Container launches under `--auth` read that file. A role launch with
+`CLAUDE_CODE_OAUTH_TOKEN` set also marks onboarding complete, in the host and seats configs, never the bypass warning (COI-4758, COI-4749).
 
 ## Reaping older sessions
 
@@ -73,7 +74,7 @@ Keychain paths are macOS only; Linux keeps the login in the file.
 Back to [features-agents.md](features-agents.md).
 
 The fleet guardrails that live in `~/.claude/settings.json`. Both are authored
-here and converged by the `claude-hooks` ansible role in `infrastructure`, per
+here and converged by `infrastructure`'s `claude-hooks` role (`treehouse-linux` on seat hosts), per
 the authoring-vs-rollout rule in [AGENTS.md](../AGENTS.md).
 
 ## Fleet permission rules
@@ -86,16 +87,16 @@ One shut, two open:
 
 The live-infrastructure CLI denies (`gcloud`, `kubectl`, `helm`, `terraform`,
 `gsutil`, `mongosh`, `mongo`) are **retired**, Kai's call 2026-09-14: a deny
-matched the command string, missing `just <verb>` while blocking the direct call. A per-role launch `--settings` deny that brought bare `kubectl` and `helm` back (`teable:coilyco/agentic-os#8282`) was removed too.
+matched the command string, missing `just <verb>` while blocking the direct call. A per-role deny on bare `kubectl` and `helm` went the same way. COI-2006 binds the credential instead: a role that does not own `modify-live-backend` gets a read-only `KUBECONFIG` (`aos-cli/claude_ui_kube.go`), so the old lockdown's `kubectl:*` is retired with them. So are bare `gh:*` and `ssh:*` (COI-4774): a deny holds in bypass mode, and they stopped a seat host opening its own pull request.
 
 * **Harness memory directory** - `Edit` against
   `**/.claude/projects/**/memory/**`, one rule that binds Write, Edit,
   MultiEdit, and NotebookEdit. `autoMemoryEnabled: false` stops the harness
   writing memory files, and the deny stops an agent authoring one by hand.
 
-`BASE_ALLOWED_PERMISSIONS` carries three ssh host rules, the first two Kai's call 2026-09-20 and `kai@kai-server` added under COI-2723, that each miss a flagged `ssh -o ...`: `teable:coilyco-flight-deck/agentic-os#7992`. A `sudo -n` on kai-server matches its sudoers entry by absolute path and exact arguments, so `autoMode.allow` names those forms.
+`BASE_ALLOWED_PERMISSIONS` carries three ssh host rules, the first two Kai's call 2026-09-20 and `kai@kai-server` added under COI-2723, that each miss a flagged `ssh -o ...`: `teable:coilyco-flight-deck/agentic-os#7992`. A `sudo -n` on kserv matches its sudoers entry by absolute path and exact arguments, so `autoMode.allow` names those forms.
 Its `aosguard` rules (COI-2659, COI-2662) are exact `describe` for `aws`, then `*`, `ops *`, `update *`, and `ops <area> *` per area in `aosguard ops --help`.
-`autoMode.allow` merges beside `$defaults` the same way, never `Bash(*)`.
+`autoMode.allow` merges beside `$defaults` the same way, never `Bash(*)`. `enabledPlugins` gets `cc-plugin-easel@builtin: false` from the policy row `disabled_plugins` (COI-5614): the unused chart tool ships inside the claude binary, so settings are its only switch, and the merge keeps the operator's other entries.
 Whether these rules skip the classifier is unverified until a host converges.
 
 `effortLevel` is deliberately not a fleet key. It tunes latency and spend per

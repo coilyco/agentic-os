@@ -21,12 +21,12 @@ var (
 // connectors again. Every check runs before anything ends. See references/seat-state.md.
 func (d *daemon) reloadSession(cl *client, message frame) error {
 	if cl.web {
-		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reload a seat as Kai"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reload a seat as the operator"); err != nil {
 			return err
 		}
 	}
 	target, ref := splitRef(message.Target)
-	s, err := d.oneTarget(target)
+	s, err := d.oneNamed(target, ref != "")
 	if err != nil {
 		return err
 	}
@@ -59,6 +59,8 @@ func (d *daemon) reloadSession(cl *client, message frame) error {
 		by = caller.name
 	}
 	d.logf("reloading session %s (pid %d) for %s", s.name, s.pid, by)
+	// The role stands empty until the reopen, which the seat keeper must not fill.
+	defer d.keeper.hold(s.role)()
 	if err := endUnlessHeld(s, endedByReload); err != nil {
 		return err
 	}

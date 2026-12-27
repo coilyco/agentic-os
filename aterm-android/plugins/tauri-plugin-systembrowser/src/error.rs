@@ -16,7 +16,13 @@ impl Error {
     Self { code: "refused".into(), message: message.into() }
   }
 
-  #[cfg(not(any(target_os = "macos", mobile)))]
+  /// `message` is fixed, as above.
+  #[cfg(windows)]
+  pub fn failed(message: &str) -> Self {
+    Self { code: "other".into(), message: message.into() }
+  }
+
+  #[cfg(not(any(target_os = "macos", windows, mobile)))]
   pub fn unsupported() -> Self {
     Self { code: "unsupported".into(), message: "this platform has no system browser session".into() }
   }

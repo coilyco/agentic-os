@@ -18,11 +18,34 @@ wrap aosguard ops aws {
         allow-flag --overwrite
         allow-flag --no-overwrite
         allow-flag --description
+        // Read file:// and env:// here, so a stored secret is trimmed (COI-1009).
+        resolve-flag "--value"
+        // No provider reads fileb://, so it would be stored as the path text.
+        deny-when value matches "fileb://*"
     }
-    can run ssm delete-parameter {
-        when name matches "/*"
+    // A second verb because no clause says "optional, but only this key". A plain
+    // put-parameter overwrite takes the default key, so rotate through this one.
+    can run ssm put-admin-parameter {
+        argv ssm put-parameter
+        pin "--type" "SecureString"
+        pin "--key-id" "alias/admin-only"
         allow-flag --name
-        describe "delete one explicitly named SSM parameter"
+        allow-flag --value
+        allow-flag --type
+        allow-flag --key-id
+        allow-flag --overwrite
+        allow-flag --no-overwrite
+        allow-flag --description
+        resolve-flag "--value"
+        deny-when value matches "fileb://*"
+        describe "write one SecureString that only KMS admins can decrypt"
+    }
+    // A deleted parameter cannot be brought back, so no agent deletes one (COI-5072).
+    withhold ssm delete-parameter {
+        reason "A deleted parameter cannot be brought back. A person can run aws ssm delete-parameter outside a seat."
+    }
+    withhold ssm delete-parameters {
+        reason "A deleted parameter cannot be brought back. A person can run aws ssm delete-parameters outside a seat."
     }
     can run s3 ls
     can run s3 cp

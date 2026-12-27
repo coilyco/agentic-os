@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backCloses } from "../lib/back.svelte";
   // A machine's name at accounts, the same on every device (COI-3970, references/host-name.md).
   import { tick } from "svelte";
   import { app, renameHost } from "../lib/app.svelte";
@@ -56,11 +57,12 @@
 </script>
 
 {#if editing}
-  <form class="rename" onsubmit={save}>
+  <form class="rename" use:backCloses={() => !saving && void close()} onsubmit={save}>
     <label for="host-name">Name for this machine</label>
     <div class="row">
       <input
         id="host-name"
+        class="th-input"
         bind:this={field}
         bind:value={draft}
         maxlength={HOST_NAME_MAX * 2}
@@ -79,16 +81,17 @@
     </p>
   </form>
 {:else}
-  <button class="button rename-open" type="button" bind:this={opener} onclick={() => open()} aria-label={`Rename ${host.label}`}>Rename</button>
+  <button class="button primary rename-open" type="button" bind:this={opener} onclick={() => open()} aria-label={`Rename ${host.label}`}>Rename</button>
 {/if}
 
 <style>
   .rename { display: flex; flex-direction: column; gap: 8px; }
   label { font-weight: 600; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  .row input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text); font: inherit; }
+  .row input { flex: 1 1 220px; width: auto; min-width: 0; }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .hint.error { color: var(--danger-text); }
   .rename-open { align-self: flex-start; }
   button:disabled { opacity: 0.6; cursor: progress; }
+  .rename { animation: fade-in 150ms var(--ease-arrive); }
 </style>

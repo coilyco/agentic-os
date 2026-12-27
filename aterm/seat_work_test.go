@@ -186,6 +186,60 @@ func TestUnpushedWorkCountsOnlyTheCurrentBranchAndNotWhatLanded(t *testing.T) {
 	}
 }
 
+// writeAndCommit writes body to name and commits it on the current branch.
+func writeAndCommit(t *testing.T, dir, name, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", name)
+	runGit(t, dir, "commit", "-q", "-m", name)
+}
+
+// squashedThenMoved is a checkout on a task branch whose two files main took as one
+// commit, after which main took each of later in turn as the content of "one".
+func squashedThenMoved(t *testing.T, later ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	pushedRepo(t, root)
+	writeAndCommit(t, root, "one", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")
+	runGit(t, root, "push", "-q", "origin", "main")
+	runGit(t, root, "switch", "-q", "-c", "task")
+	writeAndCommit(t, root, "one", "task\n2\n3\n4\n5\n6\n7\n8\n9\n")
+	writeAndCommit(t, root, "two", "task\n")
+	runGit(t, root, "switch", "-q", "main")
+	runGit(t, root, "checkout", "task", "--", "one", "two")
+	runGit(t, root, "commit", "-q", "-m", "task (#1)")
+	for _, body := range later {
+		writeAndCommit(t, root, "one", body)
+	}
+	runGit(t, root, "push", "-q", "origin", "main")
+	runGit(t, root, "switch", "-q", "task")
+	return root
+}
+
+// COI-4824: main moving on after a squash merge does not make the branch unpushed.
+func TestUnpushedWorkStaysEmptyWhenMainMovesPastASquashMerge(t *testing.T) {
+	for name, later := range map[string]string{
+		"another line of a shared file": "task\n2\n3\n4\n5\n6\n7\n8\nmain\n",
+		"the same line":                 "main\n2\n3\n4\n5\n6\n7\n8\n9\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if work := unpushedWork(squashedThenMoved(t, later)); work != "" {
+				t.Fatalf("a merged branch read as holding %q", work)
+			}
+		})
+	}
+}
+
+func TestUnpushedWorkStillNamesWhatNeverMerged(t *testing.T) {
+	root := squashedThenMoved(t, "main\n2\n3\n4\n5\n6\n7\n8\n9\n")
+	writeAndCommit(t, root, "three", "after the merge\n")
+	if work := unpushedWork(root); !strings.Contains(work, "3 commit(s) on no remote") {
+		t.Fatalf("a commit that never merged read as %q", work)
+	}
+}
+
 func TestUnpushedWorkRefusesNothingFromARootOrAnEmptyDirectory(t *testing.T) {
 	if work := unpushedWork("/"); work != "" {
 		t.Fatalf("a seat started at / read as holding %q", work)

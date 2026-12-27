@@ -49,6 +49,28 @@ func readUpdateState(t *testing.T, runtime nativeRuntime) nativeUpdateState {
 	return state
 }
 
+// A daemon-spawned seat has a PTY and nobody at it. Asking hangs it, and every
+// later launch queues on its lock.
+func TestUpdateGateNeverAsksAHeadlessSeat(t *testing.T) {
+	runtime, stderr := updateTestRuntime(t)
+	gate, applied := updateTestGate([]nativeUpdate{{
+		Formula: "aos", Installed: "0.313.0", Available: "0.314.0",
+	}}, nil)
+	t.Setenv(atermSessionOriginEnv, "headless")
+	gate.TTY, gate.Headless = true, defaultNativeUpdateGate().Headless
+	gate.Stdin = strings.NewReader("y\n")
+
+	if err := gateNativeUpdate(context.Background(), runtime, gate); err != nil {
+		t.Fatalf("a headless seat should launch, got %v", err)
+	}
+	if len(*applied) != 0 {
+		t.Fatalf("upgraded unattended: %v", *applied)
+	}
+	if got := stderr.String(); !strings.Contains(got, "0.313.0 -> 0.314.0") || strings.Contains(got, "[y/N]") {
+		t.Fatalf("want the drift and no question:\n%s", got)
+	}
+}
+
 // A warning with no reader is not loud, and this gate exists because a stale
 // binary ran unnoticed for 8.6 days.
 func TestUpdateGateRefusesOffTTY(t *testing.T) {
@@ -78,6 +100,13 @@ func TestUpdateGateAppliesOnAcceptThenStops(t *testing.T) {
 	}}, nil)
 	gate.TTY = true
 	gate.Stdin = strings.NewReader("y\n")
+	apply := gate.Apply
+	gate.Apply = func(ctx context.Context, formulae []string) error {
+		if _, err := os.Stat(nativeStatePath(runtime, "update-gate.lock")); err != nil {
+			t.Errorf("the upgrade must hold the update-gate lock: %v", err)
+		}
+		return apply(ctx, formulae)
+	}
 	err := gateNativeUpdate(context.Background(), runtime, gate)
 	if err == nil {
 		t.Fatal("want the launch stopped for a restart after applying")
@@ -213,7 +242,7 @@ func TestUpdateGateSkipsInsideTheCooldownAndNarratesTheAge(t *testing.T) {
 	}
 }
 
-// COI-2148: the gate ran before any lock, so two seats launched together each
+// the gate ran before any lock, so two seats launched together each
 // saw the check as due and each asked the same question.
 func TestUpdateGateAsksOnceForTwoSimultaneousLaunches(t *testing.T) {
 	first, firstErr := updateTestRuntime(t)
@@ -243,7 +272,7 @@ func TestUpdateGateAsksOnceForTwoSimultaneousLaunches(t *testing.T) {
 	errs := make([]error, 2)
 	launch := func(index int, runtime nativeRuntime) {
 		defer launches.Done()
-		errs[index] = gateNativeUpdateOnce(context.Background(), runtime, newGate())
+		errs[index] = gateNativeUpdate(context.Background(), runtime, newGate())
 	}
 	launches.Add(2)
 	go launch(0, first)
@@ -264,6 +293,69 @@ func TestUpdateGateAsksOnceForTwoSimultaneousLaunches(t *testing.T) {
 	if prompts != 1 {
 		t.Errorf("want exactly one update prompt, got %d:\nfirst:\n%s\nsecond:\n%s",
 			prompts, firstErr.String(), secondErr.String())
+	}
+}
+
+// heldPrompt is a person who has not answered: the first read reports the
+// question was asked, then blocks until the test answers it.
+type heldPrompt struct {
+	asked  chan struct{}
+	answer chan string
+	once   sync.Once
+}
+
+func (p *heldPrompt) Read(buffer []byte) (int, error) {
+	p.once.Do(func() { close(p.asked) })
+	line, open := <-p.answer
+	if !open {
+		return 0, io.EOF
+	}
+	return copy(buffer, line), nil
+}
+
+// the gate held its lock across the question, so one unanswered
+// prompt failed every other launch on the host, headless seats included.
+func TestUpdateGateUnansweredPromptHoldsNoOtherLaunch(t *testing.T) {
+	outdated := func(context.Context) ([]nativeUpdate, error) {
+		return []nativeUpdate{{Formula: "aos", Installed: "0.313.0", Available: "0.314.0"}}, nil
+	}
+	for name, headless := range map[string]bool{"headless seat": true, "second terminal": false} {
+		t.Run(name, func(t *testing.T) {
+			first, _ := updateTestRuntime(t)
+			second := first
+			second.Stderr = &bytes.Buffer{}
+			person := &heldPrompt{asked: make(chan struct{}), answer: make(chan string, 1)}
+			apply := func(context.Context, []string) error { return nil }
+
+			asked := make(chan error, 1)
+			go func() {
+				asked <- gateNativeUpdate(context.Background(), first,
+					nativeUpdateGate{Check: outdated, Apply: apply, Stdin: person, TTY: true})
+			}()
+			<-person.asked
+			defer func() {
+				person.answer <- "n\n"
+				if err := <-asked; err != nil {
+					t.Errorf("the prompted launch declined and should start: %v", err)
+				}
+			}()
+
+			other := make(chan error, 1)
+			go func() {
+				other <- gateNativeUpdate(context.Background(), second, nativeUpdateGate{
+					Check: outdated, Apply: apply, Stdin: strings.NewReader(""),
+					TTY: true, Headless: headless,
+				})
+			}()
+			select {
+			case err := <-other:
+				if err != nil {
+					t.Fatalf("want the other launch to start, got %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("the other launch is waiting on a prompt nobody has answered")
+			}
+		})
 	}
 }
 

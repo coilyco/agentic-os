@@ -40,6 +40,8 @@ type pushPayload struct {
 	Title    string `json:"title"`
 	Body     string `json:"body"`
 	Tag      string `json:"tag"`
+	// Page is the Treehouse page a tap opens, in place of the seat.
+	Page string `json:"page,omitempty"`
 }
 
 // pushStore keeps subscriptions across a restart, since a browser subscribes
@@ -153,7 +155,7 @@ func (u *localUsers) setupPush(encoded string, store *pushStore) error {
 }
 
 // pushFrame answers the push_* frames. The key is public, but subscribing aims
-// alerts at a device, so a remote one needs its passkey (remoteLocked).
+// alerts at a device, so a remote one needs its passkey (lockedOut).
 func (u *localUsers) pushFrame(cl *client, message frame) error {
 	if !u.push.enabled() {
 		return withExit(exitUsage, errors.New("this daemon has no VAPID key, so it sends no push"))
@@ -192,6 +194,8 @@ type waitEvent struct {
 	Identity string
 	// Question is an ask's text. Only the broker event reads it, and only by a setting.
 	Question string
+	// Title, Body and Page are set for a notify alone.
+	Title, Body, Page string
 }
 
 type watchedSeat struct {

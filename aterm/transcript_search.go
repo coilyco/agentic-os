@@ -97,6 +97,8 @@ func allTranscriptItems(entry ledgerEntry, all []ledgerEntry) (keyedItems, error
 		}
 	case "opencode":
 		keyed, err = opencodeAllItems(entry, all)
+	case "goose":
+		keyed, err = gooseAllItems(entry, all)
 	default:
 		err = withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errUnsupportedHarness))
 	}

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/urfave/cli/v3"
 )
@@ -46,6 +47,8 @@ type commandDeps struct {
 	// claim settles a launch's pool name, peek without holding it. An unreachable
 	// daemon answers base, so the spawn's refusal of a live name is the backstop.
 	claim func(base string, peek bool) string
+	// ledger is the resume records a new seat's name must not collide with, nil for none.
+	ledger func() []ledgerEntry
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -80,6 +83,7 @@ func systemDeps() commandDeps {
 		pick:   pickRoleAndSeat,
 		tty:    func() bool { return interactiveTTY(os.Stdin, os.Stdout) },
 		claim:  claimPoolName,
+		ledger: func() []ledgerEntry { return readLedger(ledgerDir()) },
 		notice: os.Stderr,
 	}
 }
@@ -248,11 +252,21 @@ func newCommand(deps commandDeps) *cli.Command {
 			newStageCommand(),
 			newStatusCommand(),
 			newReplyCommand(),
+			newTranscriptCommand(),
 			newClearCommand(),
+			newDropCommand(),
+			newDraftCommand(),
+			newQueueCommand(),
+			newRedirectCommand(),
 			newReloadCommand(),
 			newActivityCommand(),
+			newProcsCommand(),
+			newTimerCommand(),
+			newWidgetCommand(),
+			newSessionSizeCommand(),
 			newHostCommand(),
 			newOpenCommand(),
+			newLoginCommand(),
 			newArtifactCommand(),
 			newPageCommand(),
 			newShowCommand(),
@@ -260,7 +274,9 @@ func newCommand(deps commandDeps) *cli.Command {
 			newTreehouseCommand(),
 			newAskCommand(),
 			newGrantCommand(),
+			newGrantFoldersCommand(),
 			newAgentsCommand(),
+			newBrowserCommand(),
 			newGithubTokenCommand(),
 			newMCPCommand(),
 		},
@@ -285,7 +301,8 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	if cmd.Bool("list") {
 		if cmd.Bool("json") {
-			return writeRosterJSON(stdout, roster)
+			listed := listRosterWithProfiles(ctx, deps, cmd.String("aos-bin"), roster, cmd.Root().ErrWriter)
+			return writeRosterJSON(stdout, listed)
 		}
 		return writeRoster(stdout, roster)
 	}
@@ -294,6 +311,13 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	if !cmd.Bool("dry-run") {
 		if err := refuseNestedLaunch(); err != nil {
 			return err
+		}
+		if err := refuseDroppedOverrides(os.Environ()); err != nil {
+			return err
+		}
+		for _, standIn := range droppedStandIns(os.Getenv("PATH"), readCanonicalLaunch()) {
+			fmt.Fprintf(cmd.Root().ErrWriter,
+				"treehouse: %s is under this session's shadow, so the launch drops it from PATH\n", standIn)
 		}
 	}
 	cwd, err := launchWorkingDirectory(cmd.IsSet("working-directory"), cmd.String("working-directory"))
@@ -305,6 +329,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	)
 	if err != nil {
 		return err
+	}
+	if !cmd.Bool("dry-run") {
+		if err := seatRoomOnDaemon(role); err != nil {
+			return err
+		}
 	}
 	if err := validateWindow(cmd.String("start-as"), cmd.String("font-size")); err != nil {
 		return err
@@ -364,7 +393,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	}
 	// Two seats of a role differ by an adjective, so a stamp says which sent it. An
 	// agent-compose too old to honor the name falls back to a slot.
-	chosen, err := chooseIdentity(identityPoolOf(roster, role), role, cmd.String("identity"), cmd.String("prefer-identity"), deps.claim)
+	var held func(string) (time.Time, bool)
+	if deps.ledger != nil {
+		held = resumableHeld(deps.ledger)
+	}
+	chosen, err := chooseIdentity(identityPoolOf(roster, role), role, cmd.String("identity"), cmd.String("prefer-identity"), deps.claim, held)
 	if err != nil {
 		return err
 	}
@@ -405,7 +438,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 		}
 		return announce(stdout, plan)
 	}
-	terminal, err := requireBinary(deps.lookPath, request.TerminalBin)
+	terminal, err := requireTerminal(deps.lookPath, request.TerminalBin)
 	if err != nil {
 		return fmt.Errorf("terminal binary: %w", err)
 	}
@@ -508,6 +541,19 @@ func validateWindow(startAs, fontSize string) error {
 		return withExit(exitUsage, fmt.Errorf("--font-size %q is not a positive number", fontSize))
 	}
 	return nil
+}
+
+// requireTerminal falls back to the default terminal when an inherited
+// ATERM_TERMINAL_BIN is gone, since a prune can delete the launching bundle.
+func requireTerminal(lookPath func(string) (string, error), name string) (string, error) {
+	resolved, err := requireBinary(lookPath, name)
+	if err == nil || strings.TrimSpace(name) != os.Getenv(terminalBinEnv) || name == defaultTerminalBin {
+		return resolved, err
+	}
+	if fallback, fallbackErr := requireBinary(lookPath, defaultTerminalBin); fallbackErr == nil {
+		return fallback, nil
+	}
+	return "", err
 }
 
 func requireBinary(lookPath func(string) (string, error), name string) (string, error) {

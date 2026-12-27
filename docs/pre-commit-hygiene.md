@@ -9,7 +9,7 @@ text hygiene that are too disruptive to flip on everywhere at once.
 - the pre-push stage: a commit-only hook never runs on a rebase, so main can go red unseen (COI-1052). The cheap whole-repo validators, each about 2s or less (`documentation-size` near 2.5s), also declare `pre-push`, listed as `PRE_PUSH_HOOK_IDS` in [`hook_catalog.py`](../agentic_os/hook_catalog.py) and held by a test. Heavy hooks stay commit-only
 - `actionlint` on `.github/workflows/*.yml` and `.yaml`
 - `actions-run-one-line` rejects block, folded, escaped-newline, and physically split `run:` commands in GitHub workflows plus composite actions, and rejects a program body inlined into one line. A tracked script, composite action, or `just` verb owns the implementation while YAML invokes it from one line. See [one line, and no inlined body](#one-line-and-no-inlined-body)
-- `github-workflow-contract` rejects a `.github/workflows` file that runs on a label outside the GitHub-hosted contract or names the Forgejo host. See [the porting kit](dev-container.md#porting-a-workflow)
+- `github-workflow-contract` rejects a `.github/workflows` file that runs on a label outside the GitHub-hosted contract or names the Forgejo host. Local-only in agentic-os (COI-4990). See [the porting kit](dev-container.md#porting-a-workflow)
 - `shellcheck` on shell scripts
 - `typos` with repo-specific words in [`.typos.toml`](../.typos.toml)
 
@@ -35,7 +35,7 @@ tracked script or a composite action under `actions/`, pass inputs through
 ## Outbound link hygiene
 
 `dead-cross-links` returns early on anything carrying a scheme, so every link
-leaving the repo was unchecked. `outbound-link-hygiene` takes that half, offline
+leaving the repo was unchecked. `outbound-link-hygiene` (local-only, COI-4990) takes that half, offline
 because pre-commit must not depend on the network. Two renames earned it:
 `ward-mcp` became `mcp-beaver` and `cli-guard` became `umbra` while the profile
 README kept naming and linking both. Three `coilysiren.me/orgs/<org>/` links in
@@ -49,9 +49,10 @@ stripped first, so a doc narrating a rename backticks the retired name and one
 still **using** it does not. That exemption is why paths keeping a pre-rename
 spelling, such as SSM parameters, pass with no allowlist. Liveness is
 `check-link-liveness`, a report-only CLI rather than a hook, and its scheduled
-job is not built yet. Page-shape validation is deferred until the format has
+job is not built yet. `check-composed-consumers` is a second network CLI, run by
+CI on pull requests: it fails a deleted composed source another repo's `roles.kdl` still selects. Page-shape validation is deferred until the format has
 more than one instance: its only draft is
-coilysiren/inbox#417.
+a record in the inbox repo.
 
 ## Manual opt-ins
 
@@ -59,10 +60,9 @@ coilysiren/inbox#417.
   lower drama for the current shell style.
 - `unresolved-placeholder-guard` - manual stage only. Use it once the repo has
   enough allowlists for examples and quoted snippets.
-- `issue-reference-guard` - manual stage only. It skips fenced code, inline
-  code, quoted command examples, and test fixtures, and it leaves external
-  upstream issue links alone. Use it once the repo has a staged rollout plan
-  and local allowlists for historical references.
+- `issue-reference-guard` - manual stage, local-only in agentic-os since COI-4990.
+  It skips fenced code, inline code, quoted command examples, and test
+  fixtures, and it leaves external upstream issue links alone.
 
 Opting one in means adding it at `stages: [manual]` and supplying repo-local
 config under `[tool.agentic-os.<hook>]` in `pyproject.toml`: `enabled = true`

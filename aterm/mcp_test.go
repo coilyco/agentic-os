@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "notify_kai", "publish_page", "read_messages", "read_page_store", "remove_artifact", "remove_page", "send_message", "send_user_question", "session_status", "set_artifact_waiting", "show_media", "stage_command", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "stash_draft", "typed_page", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -38,11 +39,17 @@ func fakeBackend() mcpBackend {
 			}
 			return sessionStatus{Name: target}, nil
 		},
+		stashDraft: func(target string) (string, string, error) {
+			return target, "stashed", nil
+		},
 		clear: func(target string, force bool) (string, string, error) {
 			return target, "/clear", nil
 		},
-		close: func(target string, force bool) (string, int, error) {
-			return target, 0, nil
+		close: func(target string, force bool) (string, int, string, error) {
+			return target, 0, "", nil
+		},
+		closeSelf: func(force bool) (string, string, error) {
+			return "eng-platform-beetle-ox", "", nil
 		},
 		stage: func(command, note string) (stageResult, error) {
 			if strings.Contains(command, "\n") {
@@ -80,11 +87,17 @@ func fakeBackend() mcpBackend {
 			}
 			return frame{}, nil
 		},
-		notify: func(title, body string) (notifyResult, error) {
+		notify: func(title, body, page string) (notifyResult, error) {
 			if title == "refused" {
 				return notifyResult{}, errors.New("not_coordinator: only a coordinator role may notify Kai")
 			}
 			return notifyResult{ID: "n1", Session: "prod-director-griffin-goose", Delivered: 2}, nil
+		},
+		note: func(text string) (noteResult, error) {
+			if len(text) > maxNoteUnits {
+				return noteResult{}, errors.New("bad_text: a note is at most 1024 characters")
+			}
+			return noteResult{ID: "note1", Session: "scientist-evie", Delivered: 0, Cap: maxNoteUnits}, nil
 		},
 		inbox: func(all bool) ([]inboxMessage, error) {
 			if all {
@@ -92,9 +105,14 @@ func fakeBackend() mcpBackend {
 			}
 			return []inboxMessage{{ID: "m9", From: "eng-platform Beetle-Ox", Text: "[from eng-platform Beetle-Ox] hi"}}, nil
 		},
-		ask: func(ask choiceAsk) (choiceAnswer, error) {
+		withdraw: func(id string) (string, error) { return "withdrew 1", nil },
+		ask: func(_ context.Context, asks []choiceAsk) (choiceAnswer, error) {
+			ask := asks[0]
 			if ask.Question == "cancel" {
 				return choiceAnswer{State: "cancelled", Reason: "a client dismissed it"}, nil
+			}
+			if ask.Question == "later" {
+				return choiceAnswer{State: "waiting", Reason: "still up", AskID: "abc"}, nil
 			}
 			seat := ""
 			if ask.Relay {
@@ -104,6 +122,9 @@ func fakeBackend() mcpBackend {
 		},
 	}
 }
+
+// yesNo is the least an ask tool takes.
+var yesNo = []map[string]any{{"label": "yes", "description": "ship it"}, {"label": "no", "description": "hold"}}
 
 // mcpClient connects the SDK's own client to newMCPServer over in-memory
 // transports, so what a harness would see is what the test asserts.
@@ -163,7 +184,7 @@ func TestMCPListsEveryToolWithTypedSchemas(t *testing.T) {
 		}
 		required[tool.Name] = decoded.Required
 		if tool.Name == "ask_choice" || tool.Name == "send_user_question" {
-			for _, field := range []string{"question", "questions", "options", "header", "allow_other", "multi"} {
+			for _, field := range []string{"question", "questions", "options", "header", "allow_other", "multiSelect"} {
 				if _, ok := decoded.Properties[field]; !ok {
 					t.Errorf("%s schema lacks %q: %s", tool.Name, field, schema)
 				}
@@ -192,8 +213,11 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"read_messages", map[string]any{}, `"text": "[from eng-platform Beetle-Ox] hi"`},
 		{"clear_session", map[string]any{"to": "ox"}, "typed /clear into ox"},
 		{"close_session", map[string]any{"to": "ox", "force": true}, "closed ox (exit 0)"},
+		{"close_session", map[string]any{"self": true}, "closing eng-platform-beetle-ox"},
 		{"stage_command", map[string]any{"command": "ls", "note": "check"}, "staged in terminal-abc. Nothing ran"},
+		{"stash_draft", map[string]any{"to": "ox"}, "ox: stashed"},
 		{"notify_kai", map[string]any{"title": "Decision", "body": "Ship it?"}, `"id": "n1"`},
+		{"send_note", map[string]any{"text": "Please rotate the eco password."}, `"cap": 1024`},
 		{"add_artifact", map[string]any{"url": "https://claude.ai/artifact/abc", "title": "T", "source": "/x/y.html"}, "added abc, shown to 2 clients"},
 		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients, id m1`},
 		{"show_media", map[string]any{"path": "/work/frame.png", "focus": true}, `shown to 1 clients, id m2`},
@@ -201,9 +225,11 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"set_artifact_waiting", map[string]any{"artifact": "abc", "waiting": true}, "waiting true"},
 		{"remove_artifact", map[string]any{"artifact": "abc"}, "removed"},
 		{"focus_artifact", map[string]any{"artifact": "abc"}, "focused abc, taken by 1 clients"},
-		{"ask_choice", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
+		{"ask_choice", map[string]any{"question": "Ship?", "options": yesNo},
 			`{"labels":["yes"],"picks":[0],"text":""}`},
-		{"send_user_question", map[string]any{"question": "Ship?", "options": []map[string]any{{"label": "yes"}}},
+		{"ask_choice", map[string]any{"question": "later", "options": yesNo}, `"state":"waiting"`},
+		{"withdraw_question", map[string]any{"ask_id": "abc"}, "withdrew 1"},
+		{"send_user_question", map[string]any{"question": "Ship?", "options": yesNo},
 			`"shown_on":"prod-director-griffin-goose"`},
 	}
 	for _, c := range cases {
@@ -223,14 +249,17 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		want      string
 	}{
 		{"a refusal keeps its reason", "notify_kai", map[string]any{"title": "refused", "body": "x"}, "not_coordinator: only a coordinator"},
+		{"a note over the cap names it", "send_note", map[string]any{"text": strings.Repeat("a", 1025)}, "at most 1024 characters"},
 		{"backend error", "send_message", map[string]any{"to": "nobody", "message": "hi"}, "no live session answers to nobody"},
 		{"failed delivery", "send_message", map[string]any{"to": "ox", "message": "fail"}, "failed m1 to ox"},
 		{"inbox error", "read_messages", map[string]any{"all": true}, "inbox of all"},
 		{"status error", "session_status", map[string]any{"to": "ox"}, "status of ox"},
-		{"cancelled ask", "ask_choice", map[string]any{"question": "cancel", "options": []map[string]any{{"label": "a"}}},
+		{"close self and a name", "close_session", map[string]any{"self": true, "to": "ox"}, "give either self or to, not both"},
+		{"close with no target", "close_session", map[string]any{}, "close_session needs to, or self"},
+		{"cancelled ask", "ask_choice", map[string]any{"question": "cancel", "options": yesNo},
 			"the ask was cancelled: a client dismissed it"},
-		{"both ask shapes", "ask_choice", map[string]any{"question": "x", "options": []map[string]any{{"label": "a"}},
-			"questions": []map[string]any{{"question": "y", "options": []map[string]any{{"label": "b"}}}}},
+		{"both ask shapes", "ask_choice", map[string]any{"question": "x", "options": yesNo,
+			"questions": []map[string]any{{"question": "y", "options": yesNo}}},
 			"give either question or questions, not both"},
 		{"bad artifact address", "add_artifact", map[string]any{"url": "https://example.com/x", "title": "T", "source": "/x"}, "an artifact address is exactly"},
 		{"show outside the roots", "show_media", map[string]any{"path": "/outside/x.png"}, "the file must be under this seat's working directory"},
@@ -314,5 +343,30 @@ func TestServeMCPSpeaksNewlineDelimitedJSONOnStdio(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("serveMCP did not return after its input closed")
+	}
+}
+
+// COI-4677: the tool takes a page with no path, and hands it on as written.
+func TestPublishPageToolAcceptsInlineHTML(t *testing.T) {
+	var got []string
+	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string) (frame, error) {
+		got = []string{title, path, html, page}
+		return frame{Page: &pageItem{Page: "pg_abcdefghijklmnopqrst", Files: 1}}, nil
+	}})
+	text, failed := callTool(t, session, "publish_page", map[string]any{"title": "T", "html": "<p>i</p>"})
+	if failed || !strings.HasPrefix(text, "published pg_abcdefghijklmnopqrst") || !slices.Equal(got, []string{"T", "", "<p>i</p>", ""}) {
+		t.Fatalf("inline publish: %q %v %v", text, failed, got)
+	}
+}
+
+func TestHostPagePassesAnInlinePage(t *testing.T) {
+	var got []string
+	session := mcpClient(t, mcpBackend{hostPage: func(title, source, html, page string, _, _ bool) (frame, error) {
+		got = []string{title, source, html, page}
+		return frame{PageID: "pg_abcdefghijklmnopqrst"}, nil
+	}})
+	text, failed := callTool(t, session, "host_page", map[string]any{"title": "T", "html": "<p>i</p>"})
+	if failed || !slices.Equal(got, []string{"T", "", "<p>i</p>", ""}) {
+		t.Fatalf("inline host: %q %v %v", text, failed, got)
 	}
 }

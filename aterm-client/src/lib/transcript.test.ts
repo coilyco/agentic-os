@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeItem, decodeReply, mayClear, mergeItems, refusalText, rowsFor, withoutPeers, withoutThinking, type TranscriptItem } from "./transcript";
+import { decodeItem, decodeReply, mayClear, mergeItems, parseBash, peerMessage, refusalText, rowsFor, withoutThinking, type TranscriptItem } from "./transcript";
 
 const turn: TranscriptItem[] = [
   { id: "1", kind: "prompt", text: "Why does the wrapped row hide the stripe?" },
@@ -43,7 +43,7 @@ describe("what each level shows", () => {
     expect(rowsFor([], "focus")).toEqual([]);
   });
 
-  it("starts a shell row at the command after its cd, and Verbose shows the cd too (COI-3738)", () => {
+  it("reads a shell step as Shell at every level, and Verbose keeps the whole command with its cd (COI-4093, COI-3738)", () => {
     const wire = [
       { id: "a", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran python3 -c x", full_summary: "Ran cd /tmp/s; python3 -c x" } },
       { id: "b", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran just test", full_summary: "Ran cd /tmp/s && just test" } },
@@ -53,10 +53,17 @@ describe("what each level shows", () => {
     ];
     const items = wire.map(decodeItem).filter((item): item is TranscriptItem => item !== null);
     const summaries = (level: "focus" | "default" | "verbose") => rowsFor(items, level).map((row) => row.kind === "tool" && row.summary);
-    const short = ["Ran python3 -c x", "Ran just test", "Ran go test", "Ran cd /tmp/s", "Ran just gate"];
-    expect(summaries("focus")).toEqual(short);
-    expect(summaries("default")).toEqual(short);
-    expect(summaries("verbose")).toEqual(["Ran cd /tmp/s; python3 -c x", "Ran cd /tmp/s && just test", 'Ran cd "/a b" && cd c && go test', "Ran cd /tmp/s", "Ran just gate"]);
+    for (const level of ["focus", "default", "verbose"] as const) expect(summaries(level), level).toEqual(Array(5).fill("Shell"));
+    const commands = (level: "focus" | "default" | "verbose") => rowsFor(items, level).map((row) => row.kind === "tool" && row.command);
+    expect(commands("focus"), "no command on a Focus line").toEqual(Array(5).fill(undefined));
+    expect(commands("default")).toEqual(Array(5).fill(undefined));
+    expect(commands("verbose")).toEqual(["cd /tmp/s; python3 -c x", "cd /tmp/s && just test", 'cd "/a b" && cd c && go test', "cd /tmp/s", "just gate"]);
+  });
+
+  it("leaves every other tool step's label as the daemon wrote it", () => {
+    const read = decodeItem({ id: "r", kind: "tool", tool: { name: "Read", class: "read", summary: "Read Terminal.svelte" } })!;
+    const skill = decodeItem({ id: "s", kind: "tool", tool: { name: "Skill", class: "other", summary: "Skill" } })!;
+    expect(rowsFor([read, skill], "focus").map((row) => row.kind === "tool" && row.summary)).toEqual(["Read Terminal.svelte", "Skill"]);
   });
 });
 
@@ -113,32 +120,25 @@ describe("peer messages", () => {
     { id: "7", kind: "reply", text: "Welcome.", complete: true },
   ];
 
-  it("leaves a peer message out at every level, with the replies and steps tagged to it", () => {
-    for (const level of ["focus", "default", "verbose"] as const) {
-      expect(rowsFor(peer, level).map((row) => row.key), level).toEqual(["1", "2", "6", "7"]);
-    }
+  it("shows another seat's message at every level, without its stamp, and the turn that answers it (COI-4091)", () => {
+    expect(rowsFor(peer, "focus").map((row) => row.key)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    for (const level of ["default", "verbose"] as const) expect(rowsFor(peer, level).map((row) => row.key), level).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    const row = rowsFor(peer, "focus").find((each) => each.key === "3");
+    expect(row).toMatchObject({ kind: "peer", text: "Is the frame fixed?", from: { role: "eng-platform", identity: "Beetle-Ox" } });
   });
 
-  it("never drops the person's own turns", () => {
-    expect(withoutPeers(peer).filter((item) => item.kind === "prompt").map((item) => item.id)).toEqual(["1", "6"]);
-  });
-
-  it("reads an item with no `for` as answering nobody, whatever the harness, so it shows", () => {
-    const untagged: TranscriptItem[] = [{ id: "1", kind: "prompt", text: "Go." }, { id: "2", kind: "peer", text: "[from x y] hi" }, { id: "3", kind: "reply", text: "Working on it." }];
-    expect(withoutPeers(untagged).map((item) => item.id)).toEqual(["1", "3"]);
-  });
-
-  it("keeps an item the daemon calls shared and marks it, since it may be the person's own work", () => {
-    const mid: TranscriptItem[] = [
-      { id: "1", kind: "prompt", text: "Refactor it." },
-      { id: "2", kind: "tool", tool: { name: "Edit", class: "edit", summary: "Edited a.ts +3 -1" } },
-      { id: "3", kind: "peer", text: "[from eng-platform Beetle-Ox] ping" },
-      { id: "4", kind: "reply", text: "Refactor done.", complete: true, for: "3", shared: true },
+  it("opens a turn on a peer message, so Focus keeps only that turn's last reply", () => {
+    const busy: TranscriptItem[] = [
+      { id: "1", kind: "peer", text: "[from eng-platform Beetle-Ox] Check the frame." },
+      { id: "2", kind: "reply", text: "Looking.", complete: true, for: "1" },
+      { id: "3", kind: "reply", text: "The frame is fixed.", complete: true, for: "1" },
     ];
-    const rows = rowsFor(mid, "focus");
-    expect(rows.map((row) => row.key)).toEqual(["1", "2", "4"]);
-    expect(rows.map((row) => row.peer?.id)).toEqual([undefined, undefined, "3"]);
-    expect(rows[2]!.peer).toEqual({ id: "3", text: "[from eng-platform Beetle-Ox] ping" });
+    expect(rowsFor(busy, "focus").map((row) => row.key)).toEqual(["1", "3"]);
+  });
+
+  it("names the sender the daemon gave over the stamp's", () => {
+    expect(peerMessage({ id: "1", kind: "peer", text: "[from x y] hi", from: { role: "eng-platform", identity: "Beetle-Ox" } })).toEqual({ from: { role: "eng-platform", identity: "Beetle-Ox" }, text: "hi" });
+    expect(peerMessage({ id: "1", kind: "peer", text: "no stamp" })).toEqual({ text: "no stamp" });
   });
 
   it("decodes the peer kind, the answer link and the shared mark", () => {
@@ -186,7 +186,7 @@ describe("mayClear", () => {
 describe("a step that shared a file", () => {
   const turn: TranscriptItem[] = [
     { id: "p1", kind: "prompt", text: "Show me the banner." },
-    { id: "t1", kind: "tool", at: 1000, tool: { name: "mcp__local_coilyco_aterm__show_media", class: "mcp", summary: "Called local_coilyco_aterm.show_media", output: 'image "banner.png", 51234 bytes, shown to 2 clients', ok: true } },
+    { id: "t1", kind: "tool", at: 1000, tool: { name: "mcp__treehouse__show_media", class: "mcp", summary: "Called treehouse.show_media", output: 'image "banner.png", 51234 bytes, shown to 2 clients', ok: true } },
     { id: "t2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran ls", output: "banner.png", ok: true } },
   ];
 
@@ -196,5 +196,41 @@ describe("a step that shared a file", () => {
       expect(rows.find((row) => row.key === "t1")).toMatchObject({ shown: { kind: "image", name: "banner.png", size: 51234 }, at: 1000 });
       expect(rows.find((row) => row.key === "t2")).not.toHaveProperty("shown");
     }
+  });
+});
+
+// COI-4149: the shape a real Claude Code transcript holds for a line Kai starts with "!".
+describe("a shell line Kai ran", () => {
+  const input = { id: "b1", kind: "prompt", text: "<bash-input> gcloud projects list</bash-input>", at: 1 } as const;
+  const output = { id: "b2", kind: "prompt", text: "<bash-stdout>PROJECT_ID  NAME\ncoilyco  coilyco\na\nb\nc</bash-stdout><bash-stderr>warn one</bash-stderr>", at: 2 } as const;
+
+  it("reads the command, the output and the errors, and nothing in words a person typed", () => {
+    expect(parseBash(input.text)).toEqual({ command: "gcloud projects list" });
+    expect(parseBash(output.text)).toEqual({ stdout: "PROJECT_ID  NAME\ncoilyco  coilyco\na\nb\nc", stderr: "warn one" });
+    expect(parseBash(`${input.text}\n${output.text}`)).toMatchObject({ command: "gcloud projects list", stderr: "warn one" });
+    expect(parseBash("run <bash-input>ls</bash-input> for me")).toBeUndefined();
+    expect(parseBash("! gcloud projects list")).toBeUndefined();
+  });
+
+  it("draws the command and its output as one entry, without the tags", () => {
+    const rows = rowsFor([input, output], "default");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ key: "b1", kind: "shell", command: "gcloud projects list", lines: ["PROJECT_ID  NAME", "coilyco  coilyco", "a"], errors: ["warn one"], hidden: 2 });
+    expect(JSON.stringify(rows)).not.toContain("bash-");
+  });
+
+  it("keeps the command alone in Focus and every line in Verbose", () => {
+    expect(rowsFor([input, output], "focus")[0]).toMatchObject({ kind: "shell", command: "gcloud projects list", lines: [], errors: [], hidden: 0 });
+    expect(rowsFor([input, output], "verbose")[0]).toMatchObject({ lines: ["PROJECT_ID  NAME", "coilyco  coilyco", "a", "b", "c"], hidden: 0 });
+  });
+
+  it("shows a command whose output has not arrived, and an output with no command before it", () => {
+    expect(rowsFor([input], "default")).toMatchObject([{ kind: "shell", command: "gcloud projects list", lines: [] }]);
+    expect(rowsFor([output], "default")).toMatchObject([{ key: "b2", kind: "shell", lines: ["PROJECT_ID  NAME", "coilyco  coilyco", "a"] }]);
+  });
+
+  it("does not open a turn for the output, so the reply after it still ends the turn in Focus", () => {
+    const reply: TranscriptItem = { id: "r1", kind: "reply", text: "Two projects.", complete: true };
+    expect(rowsFor([input, output, reply], "focus").map((row) => row.key)).toEqual(["b1", "r1"]);
   });
 });

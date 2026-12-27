@@ -113,8 +113,10 @@ func inspectNativeShadow(
 	if _, err := os.Stat(lease.SessionRoot); err == nil {
 		session.RootExists = true
 	}
+	// A running session is held whatever its commits say, so they are not judged.
+	judge := !session.Live || session.Released
 	for _, artifact := range lease.Artifacts {
-		session.Artifacts = append(session.Artifacts, inspectNativeArtifact(artifact))
+		session.Artifacts = append(session.Artifacts, inspectNativeArtifact(artifact, judge))
 	}
 	if session.Live && !session.Released {
 		session.Held = "the session process is still running"
@@ -144,11 +146,14 @@ func inspectNativeShadow(
 		session.Held = strings.Join(blocked, "; ")
 		return session
 	}
+	if session.Held = nativeSessionRootHold(lease.SessionRoot, lease.Artifacts); session.Held != "" {
+		return session
+	}
 	session.Releasable = true
 	return session
 }
 
-func inspectNativeArtifact(artifact nativeArtifact) nativeShadowArtifact {
+func inspectNativeArtifact(artifact nativeArtifact, judge bool) nativeShadowArtifact {
 	reading := nativeShadowArtifact{
 		Repository: artifact.Repository,
 		Worktree:   artifact.Worktree,
@@ -174,13 +179,10 @@ func inspectNativeArtifact(artifact nativeArtifact) nativeShadowArtifact {
 		}
 	}
 	reading.Unpushed = nativeUnpushedCommits(artifact)
-	if reading.Unpushed > 0 && !nativeBranchLanded(artifact.Repository, artifact.Branch) {
-		reading.Held = fmt.Sprintf("%d commit(s) exist on no remote", reading.Unpushed)
-		// Landed-only is the release rule, so a branch whose hunks main
-		// rewrote waits for a person, who is told that much. #8277
-		if nativeBranchSubsumed(artifact.Repository, artifact.Branch) {
-			reading.Held += "; main has them except hunks it rewrote, so a person decides whether to delete the branch"
-		}
+	if !judge {
+		return reading
+	}
+	if reading.Held = nativeCommitHold(artifact); reading.Held != "" {
 		return reading
 	}
 	reading.Releasable = true
@@ -292,7 +294,7 @@ func releaseNativeShadow(runtime nativeRuntime, id string) error {
 }
 
 // finishNativeShadows releases every dead lease pick accepts, skipping the crash grace,
-// and collects them unless dryRun. Unpushed or dirty worktrees stay (COI-3427).
+// and collects them unless dryRun. Unpushed or dirty worktrees stay.
 func finishNativeShadows(runtime nativeRuntime, pick func(nativeLease) bool, dryRun bool) error {
 	leaseDir := nativeStatePath(runtime, "leases")
 	entries, err := os.ReadDir(leaseDir)
@@ -413,10 +415,20 @@ func nativeShadowLifecycleVerb(cmd *cli.Command) (func(nativeRuntime) error, boo
 			Paths: strings.Split(cmd.String("trust-paths"), "\n"),
 		}
 		return func(runtime nativeRuntime) error { return runNativeTrustGuard(runtime, plan) }, true
+	case cmd.String("build-guard") != "":
+		id := cmd.String("build-guard")
+		return func(runtime nativeRuntime) error { return runNativeBuildGuard(runtime, id) }, true
 	case cmd.Int("finished") > 0:
 		pid := int(cmd.Int("finished"))
 		return func(runtime nativeRuntime) error {
 			return finishNativeShadows(runtime, func(lease nativeLease) bool { return lease.PID == pid }, false)
+		}, true
+	case cmd.Bool("snapshot"):
+		return func(runtime nativeRuntime) error { return snapshotNativeShadows(runtime, os.Stdout) }, true
+	case cmd.String("recovery") != "":
+		old, successor, harness := cmd.String("recovery"), cmd.String("successor"), cmd.String("harness")
+		return func(runtime nativeRuntime) error {
+			return writeNativeRecovery(runtime, old, successor, harness, os.Stdout)
 		}, true
 	case cmd.Bool("reap"):
 		dryRun, releaseDead := cmd.Bool("dry-run"), cmd.Bool("release-dead")

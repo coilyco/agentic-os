@@ -38,7 +38,7 @@ func TestBroadcastDoesNotWaitOnAStalledSubscriber(t *testing.T) {
 }
 
 // send --new reads its watch during the launch. Unread, the watch fills and is
-// dropped, and the sender hears "launching" with no session (COI-2300).
+// dropped, and the sender hears "launching" with no session.
 func TestSendNewNamesTheInstanceWhenTheLaunchFloodsTheWatch(t *testing.T) {
 	token := busyHost(t)
 	t.Setenv(sessionTokenEnv, token)

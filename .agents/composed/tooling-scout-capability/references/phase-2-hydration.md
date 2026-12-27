@@ -1,23 +1,36 @@
 # Phase 2 - Hydration
 
-For each candidate from phase 1, query the native MCP catalogs first:
+For each candidate from phase 1, search the two public catalogs over the web
+first. Neither search needs an MCP server.
 
-- **Skills:** call the SkillsMP MCP's `search_skills` tool. Try the bare
-  name and one or two intent-oriented query variants, using category,
-  occupation, and language filters when they narrow the result. Take the
-  top result when it is a strong match and record multiple results when
-  the name is ambiguous.
-- **MCP servers:** call the Glama MCP's `search_server` tool, paginating
-  with `after` and `first` when the result set warrants it. Call
-  `get_server` for an exact namespace/slug match. Use `list_attributes`
-  when Glama attributes can narrow a broad category before searching.
+- **Skills:** search SkillsMP through its documented API, with the user's own
+  SkillsMP API key in `SKILLSMP_API_KEY`. Pass the key on stdin so it stays out
+  of the process list, and never print it:
 
-SkillsMP and Glama are the primary data sources for this phase. Tool
-namespaces vary by harness, so select these tools from the connected
-SkillsMP and Glama MCP servers rather than assuming a shell wrapper.
-Do not skip the MCP pass because a category looks familiar.
+  ```sh
+  printf 'header = "Authorization: Bearer %s"\n' "$SKILLSMP_API_KEY" |
+    curl -sS -K - 'https://skillsmp.com/api/v1/skills/search?q=<query>&limit=20'
+  ```
 
-After the MCP pass, cross-check:
+  **Never call `/api/` search without that key.** The site's `robots.txt` closes
+  `/api/` to automated fetches, and the user's key on the documented API is what
+  makes the call legitimate. With no key, use only SkillsMP's public pages,
+  found with a web search limited to skillsmp.com.
+
+  Try the bare name and one or two intent-oriented query variants. Take the top
+  result when it is a strong match and record several when the name is
+  ambiguous. The key's plan sets a daily or monthly allowance, so give every
+  candidate one query before spending variants.
+  <https://skillsmp.com/api/llms.txt> holds the current contract.
+- **MCP servers:** web fetch `https://glama.ai/mcp/servers?query=<query>`. Each
+  result links to `https://glama.ai/mcp/servers/<namespace>/<slug>`, so fetch
+  that listing for an exact match. Narrow a broad result set with a more
+  specific query rather than paging through it.
+
+URL-encode each query. SkillsMP and Glama are the primary data sources for this
+phase, so do not skip a catalog because a category looks familiar.
+
+After the catalog pass, cross-check:
 
 - The obvious first-party repository (`<vendor>/mcp-server-<vendor>`,
   `<vendor>labs/mcp`, and similar) for provenance and current support.
@@ -26,18 +39,19 @@ After the MCP pass, cross-check:
   claudefa.st's MCP list) as a gap-filling backstop.
 
 These backstops verify registry results and fill holes. They never replace
-the primary SkillsMP or Glama query.
+the primary SkillsMP or Glama search.
 
 For well-trodden infra and vendor categories such as Prometheus, Grafana,
 Cloudflare, AWS, and Chrome DevTools, always perform the first-party
-cross-check after querying Glama. Glama free-text results can be
+cross-check after searching Glama. Glama free-text results can be
 recency- or spam-polluted and can miss an established first-party server.
 For niche and long-tail servers, Glama is often the strongest discovery
 surface, while the backstops may have no entry at all.
 
-If either MCP is unavailable, record `source_status: unavailable` for that
-catalog before using the configured CLI or API wrapper as a transport
-fallback. A fallback does not become the primary source by substitution.
+If a catalog refuses the request, is over quota, or returns a page you cannot
+read, record `source_status: unavailable` for it and stop querying it. Do not
+work around a refusal. A backstop or a general web search does not become the
+primary source by substitution.
 
 Hydrate each into: `Org / Name / Url / Description (1 sentence)`. Keep
 the original bare name in a `bare_name` field for traceability.

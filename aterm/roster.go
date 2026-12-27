@@ -45,6 +45,16 @@ type rosterSeat struct {
 	Name     string `json:"name"`
 	Pronouns string `json:"pronouns"`
 	Tier     string `json:"tier"`
+	// Embedded by pointer so both keys appear or neither does: "" is the harness
+	// default, and a missing key means nobody could say.
+	*LaunchSetting
+}
+
+// LaunchSetting is what the launch profile pins. It comes from aos, never the
+// catalogue. Exported because JSON cannot fill an unexported embedded pointer.
+type LaunchSetting struct {
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
 }
 
 type rosterIdentity struct {

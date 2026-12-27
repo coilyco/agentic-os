@@ -24,7 +24,7 @@ A host's disk holds the files, so no bucket or credential reaches a phone. A sea
 
 ## Test
 
-`just aterm-client-drive` opens the sheet at 1280 and 320px: the icon with no menu, the 44px target, a refused screenshot keeping the draft, the sheet fitting the screen, a kept draft, and a named record. The test bed's `feedback-send` journey drives the daemon's wire at desktop and phone sizes: a send with a screenshot, a refused note then a retry, an older host and a current host with no state directory.
+`feedback-send.dom.test.ts` drives the daemon's wire at desktop and phone sizes: a send with a screenshot, a refused note then a retry, an older host and a current host with no state directory.
 
 ## The daemon half
 
@@ -51,3 +51,11 @@ A host's disk holds the files, so no bucket or credential reaches a phone. A sea
 * **Delivered** puts `handed` and `seat` into `report.json`. Delivered means typed into the seat's input, which is not the same as filed.
 
 **No note text and no image bytes reach a log or Sentry.** The log holds the record id, the note's size in bytes, and the image count.
+
+## When the host is down (COI-5810)
+
+Each report is also an entry of the `feedback` [replica set](replica.md), key `report/<record>`, so every linked daemon holds its note and screen line. A peer keeps the report and the screenshots it fetches from the host that took it (`mesh_feedback_file`, one image a frame, only that host's own reports) under `feedback-peers/<host>/<record>/` beside the state directory.
+
+* **A peer hands it over** when no seat has taken it, its host has been unlinked, and it is older than ten minutes. The seat reads the peer's own paths. Two peers that both wait it out can each hand it once, and the first to mark it taken stops the rest.
+* **The host that took it** learns on its next link that a peer handed it, and does not hand it again.
+* **A screenshot** the host never sent before it went down is missing on the peer, and the hand-off names the ones it has.

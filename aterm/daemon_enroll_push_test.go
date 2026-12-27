@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -90,10 +91,17 @@ func TestMintThenEnrollPushesTwiceAndLogsBothSendsWithoutTheCode(t *testing.T) {
 	if len(r.payloads) != 2 {
 		t.Fatalf("mint and enroll should push twice: %+v", r.payloads)
 	}
-	for i, want := range []string{"an enrollment code was minted", "a passkey was enrolled"} {
+	// The two pushes are sent concurrently, so each is found by its words, in any order.
+	for _, want := range []string{"an enrollment code was minted", "a passkey was enrolled"} {
+		i := slices.IndexFunc(r.payloads, func(p pushPayload) bool { return strings.Contains(p.Title, want) })
+		logged := slices.ContainsFunc(sends, func(line string) bool { return strings.Contains(line, want) })
+		if i < 0 || !logged {
+			t.Errorf("no push and log for %q: %+v, logs %q", want, r.payloads, sends)
+			continue
+		}
 		got := r.payloads[i]
-		if got.Kind != "enroll" || !strings.Contains(got.Title, "test-host") || !strings.Contains(got.Title, want) || !strings.Contains(sends[i], want) {
-			t.Errorf("push %d: %+v, log %q, want %q on test-host", i, got, sends[i], want)
+		if got.Kind != "enroll" || !strings.Contains(got.Title, "test-host") {
+			t.Errorf("push %d: %+v, want %q on test-host", i, got, want)
 		}
 		bare := strings.ReplaceAll(code, "-", "")
 		if raw, _ := json.Marshal(got); strings.Contains(string(raw), code) || strings.Contains(string(raw), bare) {

@@ -22,7 +22,7 @@ Pick a machine of the account in the host list, and Rename sits under its headin
 * **Refused** - a bad name is caught before accounts is asked (`host-name.ts`, the contract's `host_name`, counted in characters). A refusal from accounts shows its reason under the field, and the field goes back to the old name. A session accounts ends signs the window out.
 * **Which name shows** - each list refresh, every half minute, reads accounts' `GET /v1/daemons` beside the broker's list and shows accounts' name by daemon id. The broker learns a name only at the daemon's next renewal, within the hour, so a rename on the phone shows on the Mac at its next refresh, not an hour later. A list read that started before a rename landed cannot put the old name back. When accounts' list fails, the last names it gave stay, else the broker's.
 * **Not here** - a direct host, reached by its tailnet name, has no account name and no Rename.
-* **Checked** - `app-brokered.test.ts`, and `just aterm-client-drive` at 1280px and 320px against routed accounts and broker with a virtual passkey.
+* **Checked** - `app-brokered.test.ts`, and `sign-out.dom.test.ts` against a stand-in accounts and broker.
 
 ## For daemon code
 

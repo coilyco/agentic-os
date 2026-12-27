@@ -348,6 +348,9 @@ func TestBundleInfoPlistCarriesTheDisplayNameAndAPlainExecutable(t *testing.T) {
 // A generating session's scratch directories must not outlive it inside seven
 // bundles, and a duplicate entry is noise in a file a person may read.
 func TestLivePathEntriesKeepsOnlyRealDirectoriesAndDropsRepeats(t *testing.T) {
+	// A live run keeps the seat's own session, whose shadow holds this temp directory.
+	t.Setenv(nativeSessionRootEnv, "")
+	t.Setenv(nativeSessionProjectsEnv, "")
 	real := t.TempDir()
 	file := filepath.Join(real, "not-a-dir")
 	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {

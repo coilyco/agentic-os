@@ -1,11 +1,21 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import PageReply from "./PageReply.svelte";
+  import PageMenu from "./PageMenu.svelte";
+  import { tip } from "../lib/tip";
+  import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
-  import { app, closePage, showHost, unlockAgain } from "../lib/app.svelte";
+  import { app, closePage, keptPageAddress, showHost, unlockAgain } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
+  import { focusComposer } from "../lib/page-ref.svelte";
+  import PageFormNotice from "./PageFormNotice.svelte";
+  import PageLinks from "./PageLinks.svelte";
+  import QuoteButton from "./QuoteButton.svelte";
+  import { PAGE_REMOVED } from "../lib/treehouse-pages";
 
-  // A page this host keeps opens live, answering through window.treehouse (COI-3760). A
+  // A page this host keeps opens live, answering through window.treehouse. A
   // claude.ai page shows the source it was published from, with a link out to the real one.
   const page = $derived(app.pageOpen ? app.artifacts[app.pageOpen] : undefined);
   const row = $derived(page ? pageRows([page], app.sessions)[0] : undefined);
@@ -14,6 +24,13 @@
   let frame = $state<HTMLIFrameElement>();
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
+  // Kept while offline, so the box and its draft do not vanish with the socket.
+  const reply = $derived.by(() => {
+    void app.welcomes;
+    return row?.hosted ? app.connection?.pageReply : undefined;
+  });
+
+  let replyBox = $state<{ quote(text: string): Promise<void> }>();
 
   // One bridge per hosted page, so a store read for one page never answers another.
   const bridge = $derived(page && row?.hosted ? bridgeFor(page.id) : null);
@@ -56,18 +73,24 @@
   let dialog = $state<HTMLDivElement>();
   let back = $state<HTMLButtonElement>();
   let failed = $state("");
+  let menuFailed = $state({ message: "", address: "" });
+  const address = $derived(!page || !row ? null : row.hosted ? keptPageAddress(page.id) : row.openable ? page.url : null);
   let returnTo: Element | null = null;
 
-  // Focus moves in when it opens and back to where it came from when it closes.
+  // Focus moves in when it opens. On close it goes to the message box, else back where it came from.
   $effect(() => {
     if (app.pageOpen === null) return;
     failed = "";
+    menuFailed = { message: "", address: "" };
     refusedLocked = false;
     returnTo = document.activeElement;
     void tick().then(() => back?.focus());
-    return () => {
-      if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
-    };
+    // After a tick, since the shell behind is inert until the reader is gone.
+    return () =>
+      void tick().then(() => {
+        if (app.pageOpen === null && focusComposer()) return;
+        if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+      });
   });
 
   async function openOutside(): Promise<void> {
@@ -86,7 +109,7 @@
   function keys(event: KeyboardEvent): void {
     if (event.key !== "Tab" || !dialog) return;
     // The page behind stays out of the tab order while this is open.
-    const items = [...dialog.querySelectorAll<HTMLElement>("button, iframe, [href]")].filter((item) => !item.hasAttribute("disabled"));
+    const items = [...dialog.querySelectorAll<HTMLElement>("button, iframe, textarea, [href]")].filter((item) => !item.hasAttribute("disabled"));
     const first = items[0];
     const last = items[items.length - 1];
     if (!first || !last) return;
@@ -104,18 +127,25 @@
 
 {#if app.pageOpen !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="reader" role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
+  <div class="reader" use:backCloses={closePage} role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
-      <button type="button" class="back" bind:this={back} onclick={closePage}>Back</button>
+      <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closePage}><Icon name="back" /></button>
       <div class="who">
-        <h2 id="reader-title">{row?.title ?? "This page is gone"}</h2>
+        <h2 id="reader-title" class="th-heading th-heading--sm">{row?.title ?? "This page is gone"}</h2>
         {#if row}<p class="from">{fromText(row)}</p>{/if}
       </div>
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
+      {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
+    <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
+    <PageFormNotice {frame} replyBelow={!!reply} />
+    {#if menuFailed.message}
+      <p class="warn" role="alert">{menuFailed.message}</p>
+      <p class="address"><code>{menuFailed.address}</code></p>
+    {/if}
 
     {#if !page || !row}
-      <p class="note" role="status">The seat closed this page, so there is nothing left to show. Go Back to the list.</p>
+      <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else if row.hosted}
       {#if offline}
         <p class="warn" role="status">The machine that keeps this page is offline. The page shows, and its answers are back once the machine reconnects.</p>
@@ -123,10 +153,10 @@
         <div class="locked" role="status">
           {#if app.brokered}
             <p class="warn">This device is locked, so answers on this page are not saved. Unlock it to answer.</p>
-            <button type="button" class="back" onclick={() => unlockAgain()}>Unlock</button>
+            <button type="button" class="button primary leave" onclick={() => unlockAgain()}>Unlock</button>
           {:else}
             <p class="warn">This device is locked, so answers on this page are not saved. Unlock it on the host page, then answer again.</p>
-            <button type="button" class="back" onclick={() => { closePage(); showHost(); }}>Go to the host page</button>
+            <button type="button" class="button primary leave" onclick={() => { closePage(); showHost(); }}>Go to the host page</button>
           {/if}
         </div>
       {:else}
@@ -136,6 +166,12 @@
         <iframe bind:this={frame} title={row.title} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
+      {/if}
+      <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
+      {#if reply}
+        {#key page.id}
+          <PageReply bind:this={replyBox} page={page.id} from={row.from} disabled={offline || locked} send={(text) => reply(page.id, text)} onlocked={() => (refusedLocked = true)} />
+        {/key}
       {/if}
     {:else}
       <p class="note" role="status">
@@ -156,7 +192,7 @@
         <p class="address">Copy this address instead: <code>{page.url}</code></p>
       {/if}
       {#if doc}
-        <iframe title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
+        <iframe bind:this={frame} title={`${row.title}, a copy of its source`} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
       {/if}
@@ -167,14 +203,14 @@
 <style>
   .reader {
     position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
-    padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
+    padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
   }
   header { display: flex; align-items: center; gap: 10px; }
   .who { flex: 1; min-width: 0; }
-  h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+  h2 { overflow-wrap: anywhere; }
   .from { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .back { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .back:focus-visible, iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .leave { min-width: 44px; font-size: 14px; }
+  iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip { flex: none; padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-ink); background: var(--brand); }
   .locked { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
   .out { color: var(--brand); text-underline-offset: 3px; white-space: nowrap; }
@@ -183,5 +219,6 @@
   .warn { margin: 0; font-size: 14px; color: var(--warn-text); }
   .address { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   code { font-family: var(--font-mono); user-select: all; }
-  iframe { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  iframe { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
+  .reader { animation: swell-in 200ms var(--ease-arrive); }
 </style>

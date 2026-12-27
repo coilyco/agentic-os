@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -24,8 +25,8 @@ const enterCeiling = 8 * time.Second
 var errNotSeen = errors.New("its screen never showed the message, in the prompt box or the transcript, so it may not have arrived")
 
 // confirmClaude returns once claude's transcript shows the typed message, pressing Enter
-// again while the text sits in the box. Caller holds writeMu.
-func (s *ptySession) confirmClaude(text string, before int) error {
+// again while the text sits in the box.
+func (s *ptySession) confirmClaude(t *delivery, text string, before int) error {
 	start := time.Now()
 	lastEnter, holdsSince := start, time.Time{}
 	retries, clean, seen := 0, 0, false
@@ -42,9 +43,19 @@ func (s *ptySession) confirmClaude(text string, before int) error {
 		case !readable:
 			clean = 0
 			if !seen && now.Sub(start) > boxGrace {
+				if !t.entered {
+					return errTypedOver
+				}
 				// A layout this cannot read is unknown, and costs a send no more than the grace.
+				t.note = fmt.Sprintf("its input box could not be read for %s, so nothing confirms the message was submitted", boxGrace)
 				s.d.logf("delivery to %s: box unreadable for %s, counted as delivered", s.name, boxGrace)
 				return nil
+			}
+		case holds && t.edited():
+			// Their keys are in the box, so Enter is theirs. Waited on while they type.
+			clean, holdsSince = 0, time.Time{}
+			if now.Sub(t.editedAt()) >= submitWindow {
+				return errTypedOver
 			}
 		case holds:
 			clean = 0
@@ -58,7 +69,7 @@ func (s *ptySession) confirmClaude(text string, before int) error {
 				}
 				retries++
 				s.d.logf("delivery to %s: text still in the box, Enter %d", s.name, retries)
-				if err := s.writePTY([]byte("\r")); err != nil {
+				if err := t.enter(); err != nil && !errors.Is(err, errTypedOver) {
 					return err
 				}
 				lastEnter = now
@@ -72,6 +83,9 @@ func (s *ptySession) confirmClaude(text string, before int) error {
 			holdsSince, clean = time.Time{}, 0
 		}
 		if now.Sub(start) > arrivalWindow {
+			if holds && t.edited() {
+				return errTypedOver
+			}
 			if holds {
 				return s.unsent(before)
 			}

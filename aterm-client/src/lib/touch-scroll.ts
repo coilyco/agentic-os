@@ -1,4 +1,4 @@
-// A finger's vertical drag as whole terminal rows (COI-3253). xterm has no touch
+// A finger's vertical drag as whole terminal rows. xterm has no touch
 // scrolling and the pan box swallows a vertical drag, so the client reads it.
 
 /** Adds a drag to the carry and returns its whole rows. Dragging up is positive. */

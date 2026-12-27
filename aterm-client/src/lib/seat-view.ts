@@ -1,4 +1,4 @@
-// The view of a seat this device shows: a level, and whether the screen is up (COI-3532).
+// The view of a seat this device shows: a level, and whether the screen is up.
 // Kept per seat on the device. Nothing here reaches the host.
 import { LEVELS, type Level } from "./transcript";
 
@@ -54,6 +54,11 @@ function read(): [string, SeatView][] {
   } catch {
     return [];
   }
+}
+
+/** The seat has a view picked for it on this device, rather than the default. */
+export function viewPicked(session: string): boolean {
+  return read().some(([name]) => name === session);
 }
 
 export function loadView(session: string, phone: boolean): SeatView {

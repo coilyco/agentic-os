@@ -59,6 +59,10 @@ Do not bypass the spec by silently adding a skill with an unrecognized name.
 Every SKILL.md begins with YAML frontmatter. Two fields required:
 
 ```yaml
+---
+name: coding-typescript
+description: TypeScript conventions for this repo. Use when writing or reviewing .ts files. Triggers - typescript, tsc, tsconfig.
+---
 ```
 
 Rules (validator-enforced):

@@ -26,7 +26,7 @@ func TestProjectNativeMCPConvergesRegistriesAndAbsorbsLegacyBlock(t *testing.T) 
 	writeNativeMCPTestFile(t, inventoryPath, `{
   "imports": [],
   "mcpServers": {
-    "reader": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"X-Test": "${HOME}/token"}, "x-codex": {"defaultToolsApprovalMode": "approve"}},
+    "reader": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"X-Test": "${HOME}/token"}, "x-codex": {"defaultToolsApprovalMode": "approve"}, "x-claude": {"toolTimeoutSec": 3600}},
     "local": {"command": "${HOME}/bin/server", "args": ["--stdio"], "env": {"CACHE": "${HOME}/cache"}, "x-codex": {"envVars": ["SESSION_TOKEN"], "toolTimeoutSec": 960}}
   }
 }
@@ -86,6 +86,12 @@ enabled = false
 	}
 	if got := servers["local"].(map[string]any)["command"]; got != filepath.Join(home, "bin", "server") {
 		t.Fatalf("Claude home expansion = %v", got)
+	}
+	if got := servers["reader"].(map[string]any)["timeout"]; got != float64(3600000) {
+		t.Fatalf("Claude timeout = %v, want it in milliseconds", got)
+	}
+	if got, ok := servers["local"].(map[string]any)["timeout"]; ok {
+		t.Fatalf("Claude timeout = %v on a server that declared none", got)
 	}
 	codexRaw, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
 	if err != nil {
@@ -332,7 +338,7 @@ func TestLoadNativeMCPInventoryRefusesAMalformedEnvHeaderMapping(t *testing.T) {
 const linearHeaderInventory = `{
   "imports": [],
   "mcpServers": {
-    "public_coilyco_linear": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"Authorization": "${LINEAR_MCP_AUTHORIZATION:-}", "X-Static": "fixed"}, "x-codex": {"envHttpHeaders": {"Authorization": "LINEAR_MCP_AUTHORIZATION"}}},
+    "linear": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"Authorization": "${LINEAR_MCP_AUTHORIZATION:-}", "X-Static": "fixed"}, "x-codex": {"envHttpHeaders": {"Authorization": "LINEAR_MCP_AUTHORIZATION"}}},
     "defaulted": {"baseUrl": "https://mcp.example.test/d", "headers": {"X-Mode": "${MODE:-ro}", "X-Home": "${HOME}/token"}}
   }
 }
@@ -374,7 +380,7 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 
 	for name, env := range map[string]map[string]string{"unset": {}, "blank": {"LINEAR_MCP_AUTHORIZATION": " \n"}} {
 		servers, result := projectLinearHeaders(t, home, inventoryPath, false, env)
-		headers, _ := servers["public_coilyco_linear"]["headers"].(map[string]any)
+		headers, _ := servers["linear"]["headers"].(map[string]any)
 		if _, present := headers["Authorization"]; present || headers["X-Static"] != "fixed" {
 			t.Fatalf("%s: headers = %v, want X-Static alone", name, headers)
 		}
@@ -383,7 +389,7 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 			t.Fatalf("%s: a header with a default or ${HOME} was judged unreadable: %v", name, defaulted)
 		}
 		omitted := strings.Join(result.HeaderOmissions, "\n")
-		for _, want := range []string{"public_coilyco_linear", "Authorization", "LINEAR_MCP_AUTHORIZATION", "aws sso login"} {
+		for _, want := range []string{"linear", "Authorization", "LINEAR_MCP_AUTHORIZATION", "aws sso login"} {
 			if !strings.Contains(omitted, want) {
 				t.Fatalf("%s: omission line lacks %q: %q", name, want, omitted)
 			}
@@ -393,7 +399,7 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 		}
 		if name == "unset" {
 			again, second := projectLinearHeaders(t, home, inventoryPath, true, env)
-			if second.Changed || len(again["public_coilyco_linear"]) == 0 {
+			if second.Changed || len(again["linear"]) == 0 {
 				t.Fatalf("a second projection against the same environment drifted: %+v", second)
 			}
 		}
@@ -406,7 +412,7 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 
 	readable := map[string]string{"LINEAR_MCP_AUTHORIZATION": "Bearer s3cret"}
 	servers, result := projectLinearHeaders(t, home, inventoryPath, false, readable)
-	headers, _ := servers["public_coilyco_linear"]["headers"].(map[string]any)
+	headers, _ := servers["linear"]["headers"].(map[string]any)
 	if headers["Authorization"] != "${LINEAR_MCP_AUTHORIZATION:-}" || len(result.HeaderOmissions) != 0 {
 		t.Fatalf("a readable credential changed the entry: %v %q", headers, result.HeaderOmissions)
 	}

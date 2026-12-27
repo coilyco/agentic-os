@@ -587,7 +587,7 @@ func TestAViewCallFromInsideASessionTakesTheTypingGuard(t *testing.T) {
 	}
 	reply := h.client.reply(frame{Type: "view_call", ViewID: view.ID, Method: "resources/read", Params: json.RawMessage(`{"uri":"ui://fake/chart"}`)})
 	if reply.Type != "error" || reply.Reason != reasonSessionDescendant {
-		t.Fatalf("a client under a session must not use a view as Kai: %+v", reply)
+		t.Fatalf("a client under a session must not use a view as the operator: %+v", reply)
 	}
 }
 

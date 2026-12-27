@@ -63,7 +63,7 @@ func (r *clearRig) settle(name string) {
 }
 
 func (r *clearRig) clear(token, target string, force bool) (frame, error) {
-	// A seat clears a name it has listed, since names are reused (COI-3403).
+	// A seat clears a name it has listed, since names are reused.
 	if token != "" {
 		if _, err := r.tc.c.request(frame{Type: "list", Token: token}); err != nil {
 			r.t.Fatalf("list as the caller: %v", err)
@@ -74,7 +74,7 @@ func (r *clearRig) clear(token, target string, force bool) (frame, error) {
 
 func TestClearTypesAnUnstampedCommandForKaiAndForTheDirector(t *testing.T) {
 	rig := newClearRig(t)
-	for _, caller := range []struct{ who, token string }{{"Kai's client", ""}, {"the director", rig.director}} {
+	for _, caller := range []struct{ who, token string }{{"the operator's client", ""}, {"the director", rig.director}} {
 		target := rig.target("clear-target", "claude", rawEcho)
 		rig.settle("clear-target")
 		reply, err := rig.clear(caller.token, "clear-target", false)

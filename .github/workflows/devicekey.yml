@@ -1,0 +1,31 @@
+# The device key plugin's tests, Mac logic included. Steps: scripts/ci/devicekey-test.sh.
+name: devicekey
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aterm-android/plugins/tauri-plugin-devicekey/**"
+      - "scripts/ci/devicekey-test.sh"
+      - ".github/workflows/devicekey.yml"
+  pull_request:
+    paths:
+      - "aterm-android/plugins/tauri-plugin-devicekey/**"
+      - "scripts/ci/devicekey-test.sh"
+      - ".github/workflows/devicekey.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: devicekey-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash "$GITHUB_WORKSPACE/scripts/ci/devicekey-test.sh"

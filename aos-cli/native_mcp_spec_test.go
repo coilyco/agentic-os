@@ -11,7 +11,7 @@ import (
 )
 
 // An unscoped seat loads the whole user-level MCP set, so the spec path refuses
-// without an inventory, as agent-compose's own launch does (#8260).
+// without an inventory, as agent-compose's own launch does.
 func TestNativeSpecMCPArgsRefusesWithoutAnInventory(t *testing.T) {
 	stubRoleCatalog(t)
 	t.Setenv(openCodeConfigEnv, "")
@@ -45,7 +45,7 @@ func scopeInventoryHome(t *testing.T) string {
 	inventory := `{"mcpServers": {
   "remote": {"url": "https://example.invalid/mcp"},
   "script": {"command": "sh", "args": ["-c", "PATH=${HOME}/bin:$PATH exec tool"]},
-  "pw_sysadmin": {"command": "npx", "x-aos": {"roles": ["sysadmin-senior"]}}
+  "pw_sysadmin": {"command": "npx", "x-aos": {"seat_profile": "sysadmin-senior"}}
 }}`
 	if err := os.MkdirAll(filepath.Join(home, ".mcporter"), 0o700); err != nil {
 		t.Fatal(err)
@@ -112,14 +112,14 @@ func TestSpecOpenCodeScopeSetsTheInlineConfig(t *testing.T) {
 // set the entry is unchanged and the value never reaches the file.
 func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	servers := map[string]mcpScopeServer{
-		"public_coilyco_linear": {URL: "https://example.invalid/mcp", Headers: map[string]string{
+		"linear": {URL: "https://example.invalid/mcp", Headers: map[string]string{
 			"Authorization": "${LINEAR_MCP_AUTHORIZATION:-}", "X-Static": "fixed",
 		}},
 		"defaulted": {URL: "https://example.invalid/d", Headers: map[string]string{"X-Mode": "${MODE:-ro}"}},
 	}
 	write := func(env map[string]string) (map[string]map[string]any, string) {
 		t.Helper()
-		selection := selectMCPScope(servers, "eng-platform")
+		selection := selectMCPScope(servers, "eng-platform", "claude")
 		selection.lookup = func(name string) (string, bool) { value, ok := env[name]; return value, ok }
 		path, err := selection.writeClaudeConfig(t.TempDir(), t.TempDir())
 		if err != nil {
@@ -140,14 +140,14 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 
 	for name, env := range map[string]map[string]string{"unset": {}, "blank": {"LINEAR_MCP_AUTHORIZATION": " \n"}} {
 		got, omitted := write(env)
-		headers, _ := got["public_coilyco_linear"]["headers"].(map[string]any)
+		headers, _ := got["linear"]["headers"].(map[string]any)
 		if _, present := headers["Authorization"]; present {
 			t.Fatalf("%s: Authorization still in the config: %v", name, headers)
 		}
 		if headers["X-Static"] != "fixed" {
 			t.Fatalf("%s: a static header was dropped: %v", name, headers)
 		}
-		if !strings.Contains(omitted, "public_coilyco_linear") || !strings.Contains(omitted, "LINEAR_MCP_AUTHORIZATION") {
+		if !strings.Contains(omitted, "linear") || !strings.Contains(omitted, "LINEAR_MCP_AUTHORIZATION") {
 			t.Fatalf("%s: the launch does not name the cause: %q", name, omitted)
 		}
 		if strings.Contains(omitted, "X-Mode") || got["defaulted"]["headers"] == nil {
@@ -156,7 +156,7 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	}
 
 	got, omitted := write(map[string]string{"LINEAR_MCP_AUTHORIZATION": "Bearer s3cret"})
-	headers, _ := got["public_coilyco_linear"]["headers"].(map[string]any)
+	headers, _ := got["linear"]["headers"].(map[string]any)
 	if headers["Authorization"] != "${LINEAR_MCP_AUTHORIZATION:-}" || omitted != "" {
 		t.Fatalf("a readable secret changed the entry: %v %q", headers, omitted)
 	}

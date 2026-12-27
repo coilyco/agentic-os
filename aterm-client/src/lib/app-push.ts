@@ -1,8 +1,10 @@
-// The app's half of a notification with the app closed (COI-3752): the push plugin's FCM
+// The app's half of a notification with the app closed: the push plugin's FCM
 // token, registered with the broker. A browser keeps Web Push (push.ts). The plugin's
 // commands and the broker's shapes: the aterm-client skill's android-push reference.
+import { pageId } from "./page-link";
 import { BrokerError } from "./broker";
 import { askPermission, permissionOf, rememberAsked, type Core } from "./native-notify";
+import { parseChoice, type Choice } from "./approvals";
 
 /** Where the token goes: the broker's push app-register.v1 and app-unregister.v1. */
 export interface AppRegistrar {
@@ -15,6 +17,12 @@ export interface PushTap {
   kind: string;
   daemonId: string;
   session: string | null;
+  /** The push's tag, which names an approval (COI-3960). */
+  tag?: string;
+  /** Approve or Deny, when an approval's button was pressed rather than its body. */
+  choice?: Choice | null;
+  /** The Treehouse page the push is about, opened in place of the seat. */
+  page?: string;
 }
 
 /** A failure already in words for the person. */
@@ -25,8 +33,8 @@ const KEY = "aterm.app-push.v1";
 export const NOT_SET_UP = "Notifications with the app closed are not set up on this server. Notifications while the app is open still work.";
 export const NOT_IN_THIS_APP = "This app cannot show notifications while it is closed. Notifications while it is open still work.";
 export const SIGNED_OUT = "Sign in to your Treehouse account to turn this on.";
-export const DENIED = "Notifications are off for Treehouse in this phone's settings. Allow them there, then switch this on again.";
-const NO_TOKEN = "The phone's push service gave no token, so nothing was turned on. Check the connection and try again.";
+export const DENIED = "Notifications are off for Treehouse in this device's settings. Allow them there, then switch this on again.";
+const NO_TOKEN = "The push service gave no token, so nothing was turned on. Check the connection and try again.";
 const FAILED = "Notifications with the app closed could not be turned on. Try again.";
 
 export function loadAppPushOn(): boolean {
@@ -90,23 +98,63 @@ export async function disableAppPush(core: Core, registrar: AppRegistrar): Promi
   if (typeof token === "string" && token) await registrar.unregister(token);
 }
 
-/** At every sign-in with the switch on: the broker wants the token on each launch. */
-export async function reRegister(core: Core, registrar: AppRegistrar): Promise<boolean> {
-  try {
-    const { token, device } = await registered(core);
-    await registrar.register(token, device);
-    return true;
-  } catch {
-    return false;
+/** Words for a re-registration that kept failing with none of its own. */
+export const STILL_FAILING = "This device could not register for notifications with the app closed, so none will arrive yet. It tries again when you reopen the app.";
+
+/** How long each retry of a failed re-registration waits. The count is the retries. */
+export const RETRY_WAITS_MS = [2000, 10000, 30000, 120000];
+
+export type Registered = { ok: true } | { ok: false; error: unknown };
+
+/** Whether another try could change the answer. A refusal needing a person does not. */
+function worthRetrying(error: unknown): boolean {
+  if (error instanceof BrokerError) return error.status === 0 || error.status === 429 || error.status >= 500;
+  const code = codeOf(error);
+  return code !== "push_off" && code !== "unauthorized";
+}
+
+export interface ReRegisterOptions {
+  /** Pauses between tries. A test hands in its own. */
+  wait?: (ms: number) => Promise<void>;
+  /** False once the person signed out or switched it off, which ends the retries. */
+  proceed?: () => boolean;
+}
+
+/** At every sign-in with the switch on: the broker wants the token on each launch. A cold
+ * start often has no network yet, so a transient failure retries before it shows. */
+export async function reRegister(core: Core, registrar: AppRegistrar, options: ReRegisterOptions = {}): Promise<Registered> {
+  const wait = options.wait ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let failure: unknown;
+  for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt++) {
+    if (attempt > 0) {
+      await wait(RETRY_WAITS_MS[attempt - 1]!);
+      if (options.proceed && !options.proceed()) return { ok: false, error: failure };
+    }
+    try {
+      const { token, device } = await registered(core);
+      await registrar.register(token, device);
+      return { ok: true };
+    } catch (error) {
+      failure = error;
+      if (!worthRetrying(error)) break;
+    }
   }
+  return { ok: false, error: failure };
+}
+
+/** What a person reads when re-registering failed for good. */
+export function reRegisterRefusal(error: unknown, android: boolean): string {
+  const words = refusal(error, android);
+  return words === FAILED ? STILL_FAILING : words;
 }
 
 /** The plugin's tap, or null for anything that is not one. */
 export function parseTap(value: unknown): PushTap | null {
-  const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown } | null;
+  const tap = value as { kind?: unknown; daemon_id?: unknown; session?: unknown; tag?: unknown; choice?: unknown; page?: unknown } | null;
   if (!tap || typeof tap.daemon_id !== "string" || !tap.daemon_id) return null;
-  const session = typeof tap.session === "string" && tap.session ? tap.session : null;
-  return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session };
+  // A note tap opens the machine like `reachable`, not its sender's seat (COI-5213).
+  const session = typeof tap.session === "string" && tap.session && tap.kind !== "note" ? tap.session : null;
+  return { kind: typeof tap.kind === "string" ? tap.kind : "", daemonId: tap.daemon_id, session, ...(typeof tap.tag === "string" && tap.tag ? { tag: tap.tag } : {}), ...(parseChoice(tap.choice) ? { choice: parseChoice(tap.choice) } : {}), ...(pageId(tap.page) ? { page: pageId(tap.page)! } : {}) };
 }
 
 /** The tap that started or woke the app, once. */

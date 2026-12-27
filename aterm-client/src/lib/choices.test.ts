@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, keysFor, keysForPicks, nextRowIndex } from "./choices";
+import { advanceIndex, askAnswer, choiceFromAsk, type Choice, choiceKey, detectChoice, echoIndex, followReading, keysFor, keysForPicks, keysToPreview, nextRowIndex, sameCard, takesNote } from "./choices";
 
 // Captured from Claude Code's workspace trust prompt in an aterm daemon session.
 const trust = [
@@ -26,7 +26,7 @@ const trust = [
   "",
 ];
 
-// Claude Code 2.1.327 at 100 columns, run with a made-up API key (COI-3680).
+// Claude Code 2.1.327 at 100 columns, run with a made-up API key.
 // No real sign-in was made. Blank rows were not kept.
 const securityNotes = [
   "       █████████                                        *",
@@ -395,8 +395,8 @@ describe("choiceKey", () => {
   });
 });
 
-// Real Claude Code 2.1.318 at 34 by 20 (COI-3259): the top of the dialog scrolls away.
-const capture = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-2.1.318-34x20-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+// Real Claude Code 2.1.318 at 34 by 20: the top of the dialog scrolls away.
+const capture = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.318-34x20-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
 describe("a dialog taller than the screen", () => {
   it("reads the options it can see and counts the ones above when the highlight is off screen", () => {
@@ -489,13 +489,210 @@ describe("a screen that waits on Enter alone (COI-3680)", () => {
   });
 });
 
-// The card shows a Type something row as Something else (COI-3689).
+// The card shows a Type something row as Something else.
 describe("a captured multi-select with its free-text row and footer", () => {
-  const shot = (name: string): string[] => readFileSync(new URL(`../../testbed/fixtures/captures/claude-2.1.318-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+  const shot = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.318-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
   it.each(["72-03-after-enter-q2", "72-05-q2-cursor-on-next", "134-01-q2"])("reads %s as a card of checkboxes with one typed row", (name) => {
     const found = detectChoice(shot(name));
     expect(found?.multi).toBe(true);
     expect(found?.options.filter((option) => option.freeText)).toHaveLength(1);
+  });
+});
+
+// Claude Code 2.1.332's AskUserQuestion with previews: a boxed preview of the highlighted
+// option shares the options' rows.
+describe("a question with previews", () => {
+  const shot = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-${name.startsWith("120-notes") ? "2.1.334" : "2.1.332"}-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+
+  it("reads the options off the left of the box, with the wrapped Recommended label kept", () => {
+    const found = detectChoice(shot("120-preview-q"));
+    expect(found).toMatchObject({ header: "Send in blip", question: "How should Send behave while a blip is in flight?", cursor: 1, cancellable: true, multi: false, notes: true });
+    expect(found?.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found?.options.map((option) => option.description)).toEqual(["", "", "", ""]);
+  });
+
+  it("gives the highlighted option the box's text and no other option any", () => {
+    const found = detectChoice(shot("120-preview-q"));
+    expect(found?.options.map((option) => option.preview)).toEqual([
+      undefined,
+      "[ Send ]  idle\n[ Send ]  blip in flight, dimmed\n[ Send ]  click ignored, no message\n[ Send ]  idle again after blip",
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("walks from the highlight to the pick, as the footer's arrows do", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysFor(found, 0)).toEqual(["\x1b[A", "\r"]);
+    expect(keysFor(found, 3)).toEqual(["\x1b[B\x1b[B", "\r"]);
+  });
+
+  it("keeps the preview on the list's option while the focus is on Chat about this", () => {
+    const found = detectChoice(shot("80-preview-chat-row"))!;
+    expect(found.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found.cursor).toBe(3);
+    expect(found.options[2]?.preview?.split("\n")).toEqual(["[ Send ]  (disabled)", "[blip: in flight ]", "  ...waiting...", "[ re-enables on finish ]", "[ no queue ]"]);
+    expect(keysFor(found, 0)).toEqual(["\x1b[A\x1b[A\x1b[A", "\r"]);
+  });
+
+  // Authored after a 44 column capture, whose own rows came out shifted.
+  it("joins wrapped labels and reads the wrapped notes line at a narrow terminal", () => {
+    const narrow = [
+      " ☐ Send in blip", "", "How should Send behave?", "",
+      "  1. Hold, then send     ┌────────┐",
+      "    (Recommended)        │ [ Send │",
+      "❯ 2. Keep refusing,      │  ]     │",
+      "    quieter              │ idle   │",
+      "  3. Disable Send        │ [ Sent │",
+      "    briefly              │  ✓ ]   │",
+      "                         │ done   │",
+      "                         └────────┘",
+      "",
+      "                         Notes: press n to",
+      "                                add notes",
+      "",
+      "────────────────────────────────────────────",
+      "  Chat about this",
+      "",
+      "Enter to select · ↑/↓ to navigate · n to add",
+      "notes · Esc to cancel",
+    ];
+    const found = detectChoice(narrow);
+    expect(found).toMatchObject({ header: "Send in blip", cursor: 1, notes: true, cancellable: true });
+    expect(found?.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found?.options[1]?.preview).toBe("[ Send\n ]\nidle\n[ Sent\n ✓ ]\ndone");
+  });
+
+  // `n` turns the notes line into a text box (real 2.1.334, COI-4045).
+  it("still reads the dialog while the note's text box is open, though its footer no longer offers a note", () => {
+    const found = detectChoice(shot("120-notes-open"))!;
+    expect(found).toMatchObject({ cursor: 0, cancellable: true, multi: false });
+    expect(found.options.map((option) => option.label)).toEqual(["Hold, then send (Recommended)", "Keep refusing, quieter", "Disable Send briefly", "Chat about this"]);
+    expect(found.options[0]?.preview?.split("\n")[0]).toBe("[ Send ]  idle");
+    expect(found.notes).toBeUndefined();
+  });
+
+  // Real 2.1.334: the note rides with the highlighted row only
+  // once the highlight has moved, and answers "notes only" when it never did.
+  it("types a note with the pick, nudging a pick already under the highlight so it counts", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysFor(found, 0, "", "quiet")).toEqual(["\x1b[A", "n", "quiet", "\r"]);
+    expect(keysFor(found, 1, "", "quiet")).toEqual(["\x1b[B\x1b[A", "n", "quiet", "\r"]);
+    expect(keysFor({ ...found, cursor: 2 }, 2, "", "quiet")).toEqual(["\x1b[B\x1b[A", "n", "quiet", "\r"]);
+  });
+
+  it("sends no note with Chat about this, with no note typed, or without the dialog's notes", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysFor(found, 3, "", "quiet")).toEqual(["\x1b[B\x1b[B", "\r"]);
+    expect(keysFor(found, 0, "", "")).toEqual(["\x1b[A", "\r"]);
+    expect(keysFor({ ...found, notes: undefined }, 0, "", "quiet")).toEqual(["\x1b[A", "\r"]);
+    expect(takesNote(found, 3)).toBe(false);
+    expect(takesNote(found, 0)).toBe(true);
+  });
+
+  it("moves the highlight onto an option for its preview and answers nothing", () => {
+    const found = detectChoice(shot("120-preview-q"))!;
+    expect(keysToPreview(found, 2)).toEqual(["\x1b[B"]);
+    expect(keysToPreview(found, 0)).toEqual(["\x1b[A"]);
+    expect(keysToPreview(found, 1)).toEqual([]);
+    expect(keysToPreview({ ...found, cursor: -1 }, 2)).toEqual([]);
+  });
+
+  it("is the same card when the highlight and so the preview move", () => {
+    const second = detectChoice(shot("120-preview-q"))!;
+    const moved = { ...second, cursor: 2, options: second.options.map((option, at) => ({ ...option, preview: at === 2 ? "[ Send ]  (disabled)" : undefined })) };
+    expect(choiceKey(moved)).toBe(choiceKey(second));
+  });
+
+  it("leaves a dialog with no box as it was, with no preview and no notes", () => {
+    const found = detectChoice(["Which?", "", "❯ 1. Black", "  2. Gold", "", "Enter to select · Esc to cancel"]);
+    expect(found?.notes).toBeUndefined();
+    expect(found?.options.every((option) => option.preview === undefined)).toBe(true);
+  });
+});
+
+describe("sameCard, a dialog taller than the screen (COI-4190)", () => {
+  const card = (header: string, question: string, labels = ["Hold", "Keep"]) => ({
+    header,
+    question,
+    options: labels.map((label) => ({ label, description: "", freeText: false })),
+    cursor: 0,
+    cancellable: true,
+    multi: false,
+  });
+  const whole = card("Send in blip", "How should Send behave while a blip is in flight?");
+
+  it("is the same card when the header scrolled off the top and back", () => {
+    expect(sameCard(whole, card("", whole.question))).toBe(true);
+    expect(sameCard(card("", whole.question), whole)).toBe(true);
+  });
+
+  it("is the same card when the start of the question went with the header", () => {
+    expect(sameCard(whole, card("", "behave while a blip is in flight?"))).toBe(true);
+  });
+
+  it("is a new card for another header, another question or other options", () => {
+    expect(sameCard(whole, card("Other", whole.question))).toBe(false);
+    expect(sameCard(card("", "Which route?"), card("", whole.question))).toBe(false);
+    expect(sameCard(whole, card("", "Which route?"))).toBe(false);
+    expect(sameCard(whole, card("", whole.question, ["Hold", "Gold"]))).toBe(false);
+  });
+
+  it("keeps the header and the whole question the screen has lost", () => {
+    const shown = { ...whole };
+    followReading(shown, { ...card("", "in flight?"), cursor: 1 });
+    expect([shown.header, shown.question, shown.cursor]).toEqual([whole.header, whole.question, 1]);
+    followReading(shown, card("Send in blip", "How should Send behave while a blip is in flight?"));
+    expect(shown.header).toBe("Send in blip");
+  });
+
+  it("reads the real 120 column capture, with its top cut off, as the same card", () => {
+    const rows = readFileSync(new URL("../testing/fixtures/captures/claude-2.1.332-120-preview-q.txt", import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
+    const found = detectChoice(rows)!;
+    const cut = detectChoice(["", ...rows.slice(rows.findIndex((row: string) => /☐/.test(row)) + 1)])!;
+    expect(cut.header).toBe("");
+    expect(sameCard(found, cut)).toBe(true);
+  });
+});
+
+// 2.1.341 renamed the typed row and redrew the title and long questions.
+describe("Claude Code 2.1.341 captures", () => {
+  const read = (name: string) => detectChoice(readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.341-${name}.txt`, import.meta.url), "utf8").split("\n"))!;
+
+  it("reads the renamed row as one that takes typing, in either kind of dialog", () => {
+    for (const name of ["77-ask-q1", "77-ask-q2-typed-row", "34-ask-q3", "80-single", "44-multi-select"]) {
+      expect(read(name).options.filter((option) => option.freeText).map((option) => option.label), name).toEqual(["Type something else"]);
+    }
+  });
+
+  it("types the answer before Enter, so the dialog moves on", () => {
+    const choice = read("77-ask-q1");
+    expect(keysFor(choice, 2, "both")).toEqual(["\x1b[B\x1b[B", "both", "\r"]);
+  });
+
+  it("keeps the tab bar and the quote bars out of the question", () => {
+    expect(read("77-ask-q1").question).toBe("Which colour should the new banner use? The current one clashes with the sidebar, and the print shop needs the final value before the end of the week.");
+    expect(read("34-ask-q3").question).toBe("Raise how much the airship can carry before launch?");
+  });
+
+  it("takes a single question's header off its title line", () => {
+    expect(read("80-single")).toMatchObject({ header: "Store", question: "Which store?" });
+  });
+
+  it("lists the review's answers one per line", () => {
+    expect(read("77-ask-review").question).toBe("Colour:  Purple\nRivers:  Fix before Friday\nCargo:   After launch");
+  });
+
+  it("leaves the review's Cancel row to the card's own Cancel, and keeps a question's", () => {
+    expect(echoIndex(read("77-ask-review"))).toBe(1);
+    expect(echoIndex(read("80-single"))).toBe(-1);
+  });
+
+  it("reads a barred question past eight rows", () => {
+    const rows = Array.from({ length: 12 }, (_, at) => `  │ part ${String.fromCharCode(97 + at)}`);
+    const choice = detectChoice(["────────────", "  Ask · Long", "", ...rows, "  ❯ 1. Yes", "    2. No", "", "  enter to select · esc to cancel"])!;
+    expect(choice.header).toBe("Long");
+    expect(choice.question.split(" ")).toHaveLength(24);
   });
 });

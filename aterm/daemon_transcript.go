@@ -21,6 +21,8 @@ func transcriptOf(entry ledgerEntry, all []ledgerEntry, req transcriptRequest) (
 		reply, err = codexTranscript(entry, all, req)
 	case "opencode":
 		reply, err = opencodeTranscript(entry, all, req)
+	case "goose":
+		reply, err = gooseTranscript(entry, all, req)
 	default:
 		err = withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errUnsupportedHarness))
 	}
@@ -47,7 +49,7 @@ func transcriptRefusal(err error) error {
 }
 
 // transcript answers a transcript request: the seat's conversation, oldest first. It is
-// gated like typing, since tool output can hold secrets (remoteLocked).
+// gated like typing, since tool output can hold secrets (lockedOut).
 func (d *daemon) transcript(cl *client, message frame) error {
 	s, err := d.oneTarget(firstNonEmpty(message.Session, message.Target))
 	if err != nil {
@@ -68,6 +70,9 @@ func (d *daemon) transcript(cl *client, message frame) error {
 	reply, err := transcriptOf(entry, recorded, transcriptRequest{Limit: message.Limit, Before: message.Before, Since: message.Since})
 	if err != nil {
 		return err
+	}
+	if s.markSent(reply.Items) {
+		s.saveMail()
 	}
 	return cl.c.write(frame{
 		Type: "transcript", ID: message.ID, Session: s.name, Reader: reply.Reader, Items: reply.Items,

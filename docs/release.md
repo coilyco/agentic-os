@@ -1,11 +1,11 @@
 # Release pipeline
 
-`.github/workflows/promote.yml` gates every `main` push through `ci.yml` and fast-forwards `release` with a coilyco-ops App token. Two artifact workflows filter on that diff. `aos-cli-release.yml` cuts the versioned CLI bundle and `aos-precommit-release.yml` cuts the hook package. Manual dispatch overrides the path filter and runs only against `release`, the last-known-good branch. The dev-base train (`dev-base-publish.yml` and `release.yml`, publishing draft images under `draft-${sha}` only when the promoted diff changes `docker/`) publishes to `ghcr.io/coilyco/agentic-os` from `.github/workflows` on `ubuntu-latest` (COI-3096).
+`.github/workflows/promote.yml` fast-forwards `release` with a coilyco-ops App token once the `main` tree has passed `ci.yml`, on the merged pull request's run when it tested the same tree, else by running the suite again (COI-4048). Two artifact workflows filter on that diff. `aos-cli-release.yml` cuts the versioned CLI bundle and `aos-precommit-release.yml` cuts the hook package. Manual dispatch overrides the path filter and runs only against `release`, the last-known-good branch. The dev-base train (`dev-base-publish.yml` and `release.yml`, publishing draft images under `draft-${sha}` only when the promoted diff changes `docker/`) publishes to `ghcr.io/coilyco/agentic-os` from `.github/workflows` on `ubuntu-latest` (COI-3096).
 
 Promotion only gates and advances the branch. Non-artifact merges produce no
 package tag or draft image. One gate runs at a time and a merge waits behind it,
 keeping only the newest waiting merge, so `release` moves at the gate's pace
-(about 6 minutes) however fast merges arrive. Every merge still ships, since a
+(under a minute on a tested tree, about 6 when the suite runs again) however fast merges arrive. Every merge still ships, since a
 promoted commit carries the ones before it.
 `release.yml` runs as a reusable workflow after the full draft is verified and
 as the manual retry path. Its retag job promotes only that full manifest.
@@ -19,7 +19,8 @@ Language drafts and stable language cache refs are build-only artifacts.
 
 The root `v*` train serves the dev-base image, the independent `aos-precommit-v*`
 the hooks, and `aos-v*` the standalone CLI binaries and packages. See
-[aos-cli.md](aos-cli.md).
+[aos-cli.md](aos-cli.md). An `aos-v*` release also dispatches
+`aos-released` to deploy, which bumps its aterm seat pin.
 
 ## Version bump
 
@@ -81,14 +82,14 @@ cross-link. It requires no AOS citation.
 
 qwen-opencode's per-repo context management wants a little language context living inside each target repo (for a Python repo, a pointer to how Kai writes Python). The composed `coding-<lang>` sources declare how they propagate with a `seed:` frontmatter block: `kind: always` (the `coding-core-git` baseline, seeded into every repo) or `kind: language` with `language` + `extensions` (seeded into repos containing those files). Target repos reference the delivered path, e.g. `.agents/skills/coding-python/SKILL.md`, or the canonical `.agents/composed/coding-python/COMPOSED.md` source.
 
-The composed frontmatter is the source of truth. `generate-seed-skills` renders it into `agentic_os/seed_skills_data.py`, shipped in the package so consumer repos enforce the `seed-skills` hook offline, and `check-seed-skills-drift` (dogfooded in `agentic-os` only) fails if that table goes stale. This repo ships the validator half only: the actual copying and `COMPOSED.md` to `SKILL.md` promotion in target repos is Ansible's job.
+The composed frontmatter is the source of truth. `generate-seed-skills` renders it into `agentic_os/seed_skills_data.py`, shipped in the package, and `check-seed-skills-drift` (dogfooded in `agentic-os` only) fails if that table goes stale. The `seed-skills` hook was removed (COI-4990), so no consumer reads the table. The actual copying and `COMPOSED.md` to `SKILL.md` promotion in target repos is Ansible's job.
 
 ## Diagnostic + utility helpers
 
-Single-purpose validators for cryptic failure modes. These plus [`ward context-budget`](context-budget.md) are CLI/on-demand tools, not repo-content hooks, so they ship as ward verbs (agentic-os#233):
+Single-purpose validators for cryptic failure modes. These plus [`just context-budget`](context-budget.md) are CLI/on-demand tools, not repo-content hooks, so they ship as `just` verbs (agentic-os#233):
 
-- `ward aws-config` - catches the `[profile default]` trap (SDKs read `[default]`, and a misplaced region surfaces later as a useless `NoRegion`).
-- `ward ssm-path` - checks parameter paths against the `/<org>/<repo>/<tier>/<tail>` schema before IAM/KMS, where a malformed path silently misses every tier policy.
+- `just aws-config` - catches the `[profile default]` trap (SDKs read `[default]`, and a misplaced region surfaces later as a useless `NoRegion`).
+- `just ssm-path` - checks parameter paths against the `/<org>/<repo>/<tier>/<tail>` schema before IAM/KMS, where a malformed path silently misses every tier policy.
 - `just prod-install-ref guard|umbra|aos` - returns the immutable
   generated product tag attached to the promoted `release` branch. It exits
   non-zero, printing nothing, when the branch head carries no matching tag.
@@ -99,7 +100,7 @@ Single-purpose validators for cryptic failure modes. These plus [`ward context-b
 `actions/tag-bump`, `create-release`, `upload-release-asset` and `bump-formula`
 run against the GitHub API. Each input is described in its `action.yml`.
 
-* **Token** - `token` defaults to the job token. A `GITHUB_TOKEN` tag starts no workflow and cannot write a tap, so those take an App token from `actions/app-token`: it decodes the base64 `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` with `COILYCO_OPS_APP_ID`, masks it, and mints a `contents:write` token for `repositories`, plus `workflows:write` when `workflows: write` is set, as `promote.yml` needs to push workflow edits (COI-2935).
+* **Token** - `token` defaults to the job token. A `GITHUB_TOKEN` tag starts no workflow and cannot write a tap, so those take an App token from `actions/app-token`: it decodes the base64 `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` with `COILYCO_OPS_APP_ID`, masks it, and mints a `contents:write` token for `repositories`, plus `workflows:write` when `workflows: write` is set, as `promote.yml` needs to push workflow edits (COI-2935). A reader narrows it with `contents: ""` and `actions: read`.
 * **Calls** - tag: `POST /git/refs`. An existing tag or release (422) is reused. Asset: raw body to `uploads.github.com`. Formula: Contents API, and an empty `url_template` writes the GitHub clone URL.
 * **Latest** - `make_latest` sets GitHub's one-per-repo latest flag on create and on reuse. `aos-cli-release` passes true and `aos-precommit-release` false. `release-latest.yml` re-marks a named release by hand.
 * **Proof** - `.github/workflows/release-actions-proof.yml` (manual) runs a real tag, release and asset on GitHub, reads them back, and deletes them. `tests/test_release_actions_api.py` runs each action against a fake API.

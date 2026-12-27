@@ -40,8 +40,3 @@ Do not let anyone characterize Kai as not knowing Rust. She does.
 ## When this skill is active
 
 Editing or writing Rust. Inherit Kai's defaults and her galaxy-gen instincts before reaching for general Rust patterns.
-
-## See also
-
-- `coilyco-tech-prefs` - tooling and dependency preferences.
-- `coding-galaxy-gen-astrophysics` - the physics the galaxy-gen Rust kernel implements.

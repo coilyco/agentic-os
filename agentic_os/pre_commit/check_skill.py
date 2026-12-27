@@ -28,12 +28,11 @@ HOOK_ID = "check-skills"
 
 # cwd is the consumer repo root under pre-commit, same as direct dev runs.
 REPO_ROOT = Path.cwd()
-SKILLS_DIR = REPO_ROOT / ".claude" / "skills"
-SPEC_PATH = SKILLS_DIR / "categories.yaml"
-ENTRYPOINT_NAME = "SKILL.md"
-
 # Skill directory layout, canonical first. .agents/skills is the current home.
 SKILLS_DIR_CANDIDATES = (".agents/skills", ".claude/skills", "skills")
+SKILLS_DIR = REPO_ROOT / SKILLS_DIR_CANDIDATES[0]
+SPEC_PATH = SKILLS_DIR / "categories.yaml"
+ENTRYPOINT_NAME = "SKILL.md"
 
 
 def detect_skills_dir() -> str:
@@ -58,6 +57,9 @@ MD_LINK_RE = re.compile(r"\[(?P<text>[^\]\n]+)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)"
 
 # Backticked references like `<prefix>-<topic>`.
 # Prefix list is built dynamically from categories.yaml at validate-time.
+
+# What precedes a backticked name that leads a list item, the pointer form.
+LIST_LEAD_RE = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+")
 
 
 @dataclass
@@ -95,6 +97,12 @@ class Spec:
         Default empty (no exemption). Example: ['results']."""
         v = self.raw.get("archive_path_components") or []
         return [str(p) for p in v]
+
+    @property
+    def retired_skill_names(self) -> set[str]:
+        """Skill names a pointer may mention because they are gone on purpose,
+        for example a merge note saying `tooling-x` became `tooling-y`."""
+        return {str(n) for n in self.raw.get("retired_skill_names") or []}
 
     @property
     def prefixes(self) -> list[str]:
@@ -235,6 +243,19 @@ def check_forbidden_body_strings(
             )
 
 
+def fenced_line_numbers(body: str) -> set[int]:
+    """1-based numbers of the lines inside a fenced code block, fences included."""
+    inside: set[int] = set()
+    open_fence = False
+    for number, line in enumerate(body.splitlines(), start=1):
+        if line.lstrip().startswith("```"):
+            open_fence = not open_fence
+            inside.add(number)
+        elif open_fence:
+            inside.add(number)
+    return inside
+
+
 def check_stale_skill_refs(
     md_path: Path,
     body: str,
@@ -245,11 +266,13 @@ def check_stale_skill_refs(
     """Flag backticked references to non-existent skills under any known prefix.
 
     Prefix space can overlap natural language (e.g. `home-page` is a noun,
-    `daily-driver` is an idiom), so this check only fires when the bare-backtick
-    reference also appears in markdown-link form (`[text](path)`) elsewhere in
-    the file. The markdown-link form is the intent signal that the author meant
-    to cross-link a skill. The dead-link checker covers the navigable-link case
-    directly; this catches the bare-backtick mention that drifts after a rename.
+    `daily-driver` is an idiom), so this check only fires on an intent signal.
+    One is the same name appearing in markdown-link form (`[text](path)`)
+    elsewhere in the file. The other is the pointer form, a backticked name that
+    leads a list item outside a code fence, which tells a reader to go open that
+    skill. A name in `retired_skill_names` is a deliberate absence and passes.
+    The dead-link checker covers navigable links; this catches the bare mention
+    that drifts after a rename.
     """
     prefixes = spec.prefixes
     if not prefixes:
@@ -282,15 +305,19 @@ def check_stale_skill_refs(
         e["string"]: set(e.get("allowed_in") or [])
         for e in spec.forbidden_body_strings
     }
+    fenced = fenced_line_numbers(body)
     for m in backtick_pattern.finditer(body):
         ref = m.group(1)
-        if ref in current_skills:
-            continue
-        if ref not in link_targets:
-            continue  # only fire when the same name is also used as a link target
-        if ref in forbidden_allow_index and rel in forbidden_allow_index[ref]:
+        if ref in current_skills or ref in spec.retired_skill_names:
             continue
         line_no = body.count("\n", 0, m.start()) + 1
+        line_start = body.rfind("\n", 0, m.start()) + 1
+        leads_item = bool(LIST_LEAD_RE.fullmatch(body[line_start : m.start()]))
+        pointer = leads_item and line_no not in fenced
+        if ref not in link_targets and not pointer:
+            continue  # prose may name a prefixed noun, so only links or pointers count
+        if ref in forbidden_allow_index and rel in forbidden_allow_index[ref]:
+            continue
         report.fail(
             f"{md_path.relative_to(REPO_ROOT)}:{line_no}: stale skill reference "
             f"`{ref}`. No such skill in the skills directory."
@@ -536,6 +563,25 @@ def run_global_checks(
         check_size_caps(skill_md, spec, report, role=role)
 
 
+def skills_for_paths(paths: list[str]) -> set[str] | None:
+    """Skill names the given repo paths sit under, or None when the spec changed.
+
+    A spec edit moves every cap, so it widens the run to the whole tree.
+    """
+    names: set[str] = set()
+    for raw in paths:
+        path = (REPO_ROOT / raw).resolve()
+        if path == SPEC_PATH:
+            return None
+        try:
+            parts = path.relative_to(SKILLS_DIR).parts
+        except ValueError:
+            continue
+        if len(parts) >= 2 and not parts[0].startswith("."):
+            names.add(parts[0])
+    return names
+
+
 def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
     if not is_enabled(hook_id):
         print(f"{hook_id}: disabled by repo config")
@@ -576,10 +622,17 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
         help="Exit 0 even if there are failures (the report still prints).",
     )
     parser.add_argument(
+        "--only-changed",
+        action="store_true",
+        help="Treat the positional arguments as changed file paths and validate "
+        "only the skills they sit under, so a repo with old violations can land "
+        "fixes one skill at a time. Opt-in: the full tree stays the default.",
+    )
+    parser.add_argument(
         "names",
         nargs="*",
         help="Optional list of skill names to validate. When empty, all "
-        "skills are validated.",
+        "skills are validated. With --only-changed these are file paths.",
     )
     ns = parser.parse_args(argv[1:])
 
@@ -599,7 +652,7 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
         return 0
     if not SPEC_PATH.is_file():
         # The one no-op that greps as enforcement: the id sits in the hook list
-        # and every cap goes unevaluated. Name it (teable:coilyco-bridge/lore#7753).
+        # and every cap goes unevaluated.
         try:
             where = SPEC_PATH.relative_to(REPO_ROOT)
         except ValueError:
@@ -620,7 +673,15 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
     ]
     current_skills = gather_current_skills(reference_dirs)
 
-    selected = set(args) if args else None
+    narrowed = False
+    if ns.only_changed:
+        selected = skills_for_paths(args)
+        if selected is not None and not selected:
+            print(f"{hook_id}: --only-changed, no skill changed, nothing checked")
+            return 0
+        narrowed = selected is not None
+    else:
+        selected = set(args) if args else None
 
     for entry in iter_skill_dirs():
         if selected is not None and entry.name not in selected:
@@ -629,12 +690,22 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
 
     run_global_checks(spec, current_skills, selected, report)
 
+    scope = (
+        f" (--only-changed: {len(selected or ())} skill(s), not the full tree)"
+        if narrowed
+        else ""
+    )
     if report.ok():
-        print("skill conventions: OK")
+        print(f"skill conventions: OK{scope}")
         return 0
     report.emit()
-    sys.stderr.write(f"\n{len(report.failures)} violation(s).\n")
+    sys.stderr.write(f"\n{len(report.failures)} violation(s){scope}.\n")
     return 0 if report_only else 1
+
+
+def main_changed() -> int:
+    """The check-skills-changed console script, which a hook entry needs as one name."""
+    return main([sys.argv[0], "--only-changed", *sys.argv[1:]])
 
 
 if __name__ == "__main__":

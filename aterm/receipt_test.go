@@ -102,7 +102,7 @@ func receiptIn(t *testing.T, token, want string) inboxMessage {
 }
 
 // A receipt is read with read_messages and never typed into the sender, where it landed
-// in dialogs and drafts (COI-3243).
+// in dialogs and drafts.
 func TestAHeldMessageEarnsTheSenderAReceiptInItsInboxWhenItLands(t *testing.T) {
 	token, sender, target := spawnPair(t, pasteCat)
 	time.Sleep(1600 * time.Millisecond)

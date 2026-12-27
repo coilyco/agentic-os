@@ -1,4 +1,4 @@
-// A tap on a match in the every-seat search opens that seat at the match (COI-3797).
+// A tap on a match in the every-seat search opens that seat at the match.
 // The seat's view takes the jump once, when it mounts.
 import type { TranscriptMatch } from "./transcript";
 

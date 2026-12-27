@@ -191,6 +191,15 @@ bat() {
   command bat --no-pager "$@"
 }
 
+# A hand-run upgrade resolves against stale tap metadata and reports success (COI-955).
+brew() {
+  if [ "${1:-}" = upgrade ] && ! command brew update; then
+    echo "brew: update failed, not upgrading against stale tap metadata" >&2
+    return 1
+  fi
+  command brew "$@"
+}
+
 # AOS gives native agents one leased, fleet-shaped worktree workspace and cleans
 # dead predecessors before agent-compose converges the real harness.
 siren_native_shadow_available() {
@@ -265,7 +274,7 @@ acompose() {
 }
 
 # treehouse completes slugs and seats from the live roster. zsh calls this after
-# compinit. A host not yet on treehouse falls back to aterm, its old name (COI-3950).
+# compinit. A host not yet on treehouse falls back to aterm, its old name.
 _siren_aterm_completion() {
   local shell_name="${1:-}"
   case "$shell_name" in

@@ -116,6 +116,7 @@ func (d *daemon) spawnTerminal(message frame) (*ptySession, error) {
 	d.terminals[name] = s
 	d.lastActive = time.Now()
 	d.mu.Unlock()
+	s.watch()
 	d.logf("opened terminal %s as pid %d in %s", name, s.pid, cwd)
 	return s, nil
 }

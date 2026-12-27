@@ -1,0 +1,11 @@
+─────────────────────────────────────────────────────────────────────────────
+  Ask  Colour ✔   Rivers ✔   Cargo ✔   Submit
+
+  Colour:  Purple
+  Rivers:  Fix before Friday
+  Cargo:   After launch
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

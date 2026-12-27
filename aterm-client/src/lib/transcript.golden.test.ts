@@ -2,7 +2,7 @@
 // The files belong to the daemon's tests. This skips where they are not checked out.
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decodeReply, rowsFor, withoutPeers } from "./transcript";
+import { decodeReply, rowsFor } from "./transcript";
 
 const dir = process.env.ATERM_TRANSCRIPT_GOLDEN ?? new URL("../../../aterm/testdata/transcript/", import.meta.url).pathname;
 
@@ -27,28 +27,19 @@ describe.skipIf(!present)("the daemon's golden replies", () => {
       expect(tools.some((tool) => tool.tool?.class === "edit" && tool.tool.diff), "an edit with a diffstat").toBe(true);
     });
 
-    it(`${reader}: no level shows a peer message or a reply tagged to it, and Kai's prompts stay`, () => {
+    it(`${reader}: every level shows another seat's message with its sender, and Kai's prompts stay (COI-4091)`, () => {
       const peers = reply.items.filter((item) => item.kind === "peer");
       expect(peers.length, "a peer in the fixture").toBeGreaterThan(0);
       for (const peer of peers) expect(peer.from?.identity, peer.id).toBeTruthy();
-      const prompts = reply.items.filter((item) => item.kind === "prompt").map((item) => item.id);
-      const kept = withoutPeers(reply.items);
-      expect(kept.some((item) => item.kind === "peer")).toBe(false);
-      expect(kept.filter((item) => item.kind === "prompt").map((item) => item.id)).toEqual(prompts);
-      const unshared = reply.items.filter((item) => item.for !== undefined && !item.shared);
-      for (const item of unshared) expect(kept.map((each) => each.id), item.id).not.toContain(item.id);
+      const prompts = reply.items.filter((item) => item.kind === "prompt" && item.text).map((item) => item.id);
       for (const level of ["focus", "default", "verbose"] as const) {
-        const text = rowsFor(reply.items, level).flatMap((row) => (row.kind === "tool" ? row.summary : row.text));
-        for (const peer of peers) if (peer.text) expect(text.join("\n"), `${level} shows no peer text`).not.toContain(peer.text);
-      }
-    });
-
-    it(`${reader}: a shared item stays and is marked, since it may be Kai's own work`, () => {
-      const shared = reply.items.filter((item) => item.shared);
-      const rows = rowsFor(reply.items, "verbose");
-      for (const item of shared) {
-        const row = rows.find((each) => each.key === item.id);
-        if (row) expect(row.peer?.id, item.id).toBe(item.for);
+        const rows = rowsFor(reply.items, level);
+        expect(rows.filter((row) => row.kind === "prompt").map((row) => row.key), level).toEqual(prompts);
+        for (const peer of peers) {
+          const row = rows.find((each) => each.key === peer.id);
+          if (row?.kind === "peer") expect(row.from?.identity, `${level} names the sender`).toBe(peer.from?.identity);
+        }
+        expect(rows.some((row) => row.kind === "peer"), `${level} shows a peer`).toBe(true);
       }
     });
   }

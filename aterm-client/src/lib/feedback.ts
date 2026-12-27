@@ -6,6 +6,9 @@ import type { FeedbackContext, FeedbackChannel } from "./protocol";
 /** The daemon's limit on a note, in characters. */
 export const FEEDBACK_TEXT_MAX = 8000;
 
+/** The daemon's limit on screenshots in one report, lower than a message's. */
+export const MAX_FEEDBACK_IMAGES = 4;
+
 /** What the client knows about the screen at the moment the sheet opens. */
 export interface Scene {
   host: string;
@@ -47,7 +50,7 @@ export function feedbackRefusal(reason: unknown): string | null {
     case "too_large":
       return `The host took a screenshot as over ${formatSize(IMAGE_UPLOAD_MAX_BYTES)}.`;
     case "too_many":
-      return "The host takes 4 screenshots in one report and keeps 8 waiting at a time. Remove one and send again.";
+      return `The host takes ${MAX_FEEDBACK_IMAGES} screenshots in one report and keeps ${2 * MAX_FEEDBACK_IMAGES} waiting at a time. Remove one and send again.`;
     case "image_expired":
       return "The host let a screenshot go after ten minutes. Add it again and send.";
     default:
@@ -85,7 +88,7 @@ export interface Prepared {
 
 /** Screens files against the host's limit and shrinks a still image that is over it. */
 export async function prepareScreenshots(files: readonly File[], waiting: number, channel: Pick<FeedbackChannel, "maxBytes">): Promise<Prepared> {
-  const screened = screenImages(files, waiting, channel);
+  const screened = screenImages(files, waiting, channel, MAX_FEEDBACK_IMAGES);
   const ready: File[] = [];
   const shrunk: string[] = [];
   let refusal = screened.refusal;

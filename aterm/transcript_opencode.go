@@ -140,9 +140,10 @@ ORDER BY p.time_created %s, p.id %s LIMIT %d`, opencodePartColumns, session, whe
 		items, keys = items[dropped:], keys[dropped:]
 		more = true
 	}
-	reply.Items, reply.More = boundItems(items), more
-	if more && len(keys) > 0 {
-		reply.Older = keys[0]
+	bounded := boundItems(items)
+	reply.Items, reply.More = bounded, more || len(bounded) < len(items)
+	if kept := keys[len(items)-len(bounded):]; reply.More && len(kept) > 0 {
+		reply.Older = kept[0]
 	}
 	reply.Cursor = opencodeHeldCursor(keys, openKey)
 	if len(rows) > 0 {
@@ -195,8 +196,8 @@ func opencodeItems(rows []opencodePartRow, assistants []opencodeAssistant) ([]tr
 				continue
 			}
 			item := transcriptItem{ID: row.Message, Kind: transcriptKindPrompt, At: at}
-			if from, body, ok := peerOf(text); ok {
-				item.Kind, item.From, text = transcriptKindPeer, &from, body
+			if body, ok := item.takeStamp(text); ok {
+				text = body
 				peers[row.Message] = true
 				shared[row.Message] = opencodeQueued(row.Created, assistants)
 			}

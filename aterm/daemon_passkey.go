@@ -7,13 +7,36 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// remoteLocked are the frames a remote device needs a passkey for, besides the ones
-// that type (see typingRefusal). The rest only read, or resize a view.
-var remoteLocked = map[string]bool{
-	"spawn": true, "close": true, "send": true, "stage": true, "claim": true, "ask": true, "cancel_ask": true,
-	"grant_request": true, "grant_check": true,
-	"gateway_add": true, "view_call": true, "view_close": true, "push_subscribe": true, "push_unsubscribe": true,
-	"image_upload": true, "feedback_image": true, "feedback": true, "transcript": true, "transcript_search": true, "media_read": true, "image_thumb": true,
+// lockedOpen are a locked remote device's frames besides d.users' own. All else is shut
+// (COI-5387). page_find is one bit about an id the caller already holds (COI-5509).
+var lockedOpen = map[string]bool{"conn_log": true, "ping": true, "page_find": true}
+
+// lockedShut are d.users frames that aim alerts at a device, refused while locked.
+var lockedShut = map[string]bool{"push_subscribe": true, "push_unsubscribe": true}
+
+// lockedHeld are the channels a locked device's subscribe is kept for, so a client
+// built before the gate need not ask again once it unlocks.
+var lockedHeld = map[string]bool{"sessions": true, "views": true, "open_url": true, "media": true}
+
+// hold keeps a refused roster or subscribe to run on unlock. One of each kind at most.
+func (cl *client) hold(message frame) {
+	if message.Type != "roster" && (message.Type != "subscribe" || !lockedHeld[message.Channel]) {
+		return
+	}
+	for _, held := range cl.held {
+		if held.Type == message.Type && held.Channel == message.Channel {
+			return
+		}
+	}
+	cl.held = append(cl.held, message)
+}
+
+// lockedOut reports whether a locked remote device is refused frameType.
+func (d *daemon) lockedOut(frameType string) bool {
+	if lockedOpen[frameType] {
+		return false
+	}
+	return lockedShut[frameType] || !d.users.Handles(frameType)
 }
 
 // passkeyCeremony is the one challenge a connection has open, spent by the

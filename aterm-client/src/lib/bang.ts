@@ -1,4 +1,4 @@
-// Where a line that starts with "!" runs, said while it is being typed (COI-3802).
+// Where a line that starts with "!" runs, said while it is being typed.
 // Which harness does what was observed by pasting "! echo" as the composer does:
 // the skill's references/bang-hint.md.
 
@@ -12,6 +12,11 @@ export const TERMINAL_HINT = "Runs in a plain terminal. No agent sees it.";
 /** Whether a draft starts with "!" once the spaces a send trims are gone. */
 export function startsWithBang(text: string): boolean {
   return text.trimStart().startsWith("!");
+}
+
+/** The command a "!" line carries, without the bang, or undefined for any other words. */
+export function bangCommand(text: string): string | undefined {
+  return startsWithBang(text) ? text.trimStart().slice(1).trim() : undefined;
 }
 
 /** The seat composer's line for a "!" draft, in the harness's own terms. */

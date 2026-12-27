@@ -1,5 +1,5 @@
 // Saves a file the page holds into the device's Downloads, through the app's savefile
-// plugin (COI-3593). A WebView drops a blob download, so the bytes go over in pieces.
+// plugin. A WebView drops a blob download, so the bytes go over in pieces.
 // Shapes: models.rs in the savefile plugin. Design: references/save-file.md.
 import { bridge, type Invoke } from "./device-key";
 import { formatSize } from "./images";

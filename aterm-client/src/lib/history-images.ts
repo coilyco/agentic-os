@@ -1,4 +1,4 @@
-// The images of past sends, so a send can be resent as it was (COI-3705). Words live in
+// The images of past sends, so a send can be resent as it was. Words live in
 // send-history.ts. A File cannot sit in local storage, so the bytes sit in IndexedDB.
 import { KEEP_MS } from "./send-history";
 

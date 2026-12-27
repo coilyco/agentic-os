@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -165,8 +166,8 @@ func writeMCPInventory(t *testing.T, body string) string {
 
 const scopedInventory = `{"mcpServers":{
  "shared":{"command":"${HOME}/bin/shared"},
- "mine":{"url":"https://x.invalid/${HOME}","x-aos":{"roles":["eng-platform"]}},
- "theirs":{"command":"t","x-aos":{"roles":["scientist"]}}}}`
+ "mine":{"url":"https://x.invalid/${HOME}","x-aos":{"seat_profile":"eng-platform"}},
+ "theirs":{"command":"t","x-aos":{"seat_profile":"scientist"}}}}`
 
 func TestSpecLaunchScopesClaudeMCPToTheRole(t *testing.T) {
 	spec := specFixture(t, "claude")
@@ -210,12 +211,12 @@ func TestSpecLaunchDisablesOtherRolesServersForCodex(t *testing.T) {
 	}
 }
 
-func TestSpecLaunchRefusesAnUnknownRoleTag(t *testing.T) {
+func TestSpecLaunchRefusesAnUnknownSeatProfile(t *testing.T) {
 	spec := specFixture(t, "codex")
 	fakeSpecComposer(t, spec)
-	writeMCPInventory(t, `{"mcpServers":{"x":{"command":"x","x-aos":{"roles":["ghost"]}}}}`)
+	writeMCPInventory(t, `{"mcpServers":{"x":{"command":"x","x-aos":{"seat_profile":"ghost"}}}}`)
 	if _, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "codex"}); err == nil {
-		t.Fatal("a tag naming no roster role must refuse the launch")
+		t.Fatal("a profile naming no roster role must refuse the launch")
 	}
 }
 
@@ -264,5 +265,47 @@ func TestSpecLaunchUsesTheSharedSeatsConfigDir(t *testing.T) {
 	}
 	if got := os.Getenv("HOME"); got != spec.RuntimeHome {
 		t.Errorf("HOME = %q, want the runtime home", got)
+	}
+}
+
+// The generated settings carry the deny too, with or without a connector grant.
+func TestSpecLaunchWritesDeniedToolsIntoTheGeneratedSettings(t *testing.T) {
+	spec := specFixture(t, "claude")
+	spec.DeniedTools = []string{"One", "mcp__two"}
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(got[indexOf(t, got, "--settings")+1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if _, set := settings["allowedMcpServers"]; set {
+		t.Errorf("a launch with no connector grant must name no allowlist: %s", raw)
+	}
+	permissions, _ := settings["permissions"].(map[string]any)
+	if want := []any{"One", "mcp__two"}; !reflect.DeepEqual(permissions["deny"], want) {
+		t.Errorf("permissions.deny = %v, want %v", permissions["deny"], want)
+	}
+}
+
+// A caller --settings replaces the role's fragment, so the deny cannot ride in it.
+func TestSpecLaunchDeniesTheRolesToolsBesideACallerSettings(t *testing.T) {
+	spec := specFixture(t, "claude")
+	spec.DeniedTools = []string{"One", "mcp__two"}
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude", "--settings=/mine.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools=One,mcp__two") {
+		t.Fatalf("the role's denied tools are missing from %q", got)
 	}
 }

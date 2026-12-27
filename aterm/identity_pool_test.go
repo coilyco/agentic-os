@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 // liveNames answers claim the way the daemon does: a name that is live gets the
@@ -42,7 +43,7 @@ func TestChooseIdentityDrawsAFreeAdjective(t *testing.T) {
 		{"the bare base name does not hold an adjective", []string{"eng-platform-angie"}, "Fast Angie"},
 		{"every adjective live falls back to the slot suffix", []string{"eng-platform-fast-angie", "eng-platform-calm-angie", "eng-platform-warm-angie"}, ""},
 	} {
-		got, err := chooseIdentity(angie, "eng-platform", "", "", liveNames(test.live...))
+		got, err := chooseIdentity(angie, "eng-platform", "", "", liveNames(test.live...), nil)
 		if err != nil || got != test.want {
 			t.Errorf("%s: got %q, %v, want %q", test.name, got, err, test.want)
 		}
@@ -53,30 +54,61 @@ func TestChooseIdentityDrawsAFreeAdjective(t *testing.T) {
 func TestAnUnfixedDrawNeverTakesALiveName(t *testing.T) {
 	live := liveNames("eng-platform-fast-angie", "eng-platform-calm-angie")
 	for range 200 {
-		if got, err := chooseIdentity(angie, "eng-platform", "", "", live); err != nil || got != "Warm Angie" {
+		if got, err := chooseIdentity(angie, "eng-platform", "", "", live, nil); err != nil || got != "Warm Angie" {
 			t.Fatalf("got %q, %v, want the only free adjective", got, err)
 		}
 	}
 }
 
+// Records pile up until every name is held, and a new seat must still differ.
+func TestChooseIdentityReusesTheOldestHeldNameRatherThanTheBareOne(t *testing.T) {
+	inOrder(t)
+	ran := map[string]time.Time{
+		"eng-platform-fast-angie": time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
+		"eng-platform-calm-angie": time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		"eng-platform-warm-angie": time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+	}
+	held := func(session string) (time.Time, bool) {
+		at, ok := ran[session]
+		return at, ok
+	}
+	for _, test := range []struct {
+		name string
+		live []string
+		want string
+	}{
+		{"the oldest hold is reused", nil, "Calm Angie"},
+		{"a live name is never reused", []string{"eng-platform-calm-angie"}, "Warm Angie"},
+	} {
+		got, err := chooseIdentity(angie, "eng-platform", "", "", liveNames(test.live...), held)
+		if err != nil || got != test.want {
+			t.Errorf("%s: got %q, %v, want %q", test.name, got, err, test.want)
+		}
+	}
+	delete(ran, "eng-platform-warm-angie")
+	if got, _ := chooseIdentity(angie, "eng-platform", "", "", liveNames(), held); got != "Warm Angie" {
+		t.Errorf("an unheld name comes before any held one: got %q", got)
+	}
+}
+
 func TestChooseIdentityWithNothingToChooseFrom(t *testing.T) {
-	if got, err := chooseIdentity(identityPool{Base: "Angie"}, "eng-platform", "", "", liveNames()); err != nil || got != "" {
+	if got, err := chooseIdentity(identityPool{Base: "Angie"}, "eng-platform", "", "", liveNames(), nil); err != nil || got != "" {
 		t.Errorf("a roster with no adjectives: got %q, %v", got, err)
 	}
-	if got, err := chooseIdentity(angie, "eng-platform", "", "", nil); err != nil || got != "" {
+	if got, err := chooseIdentity(angie, "eng-platform", "", "", nil, nil); err != nil || got != "" {
 		t.Errorf("no daemon to ask: got %q, %v", got, err)
 	}
 }
 
 func TestChooseIdentityHonorsARequestedNameAndRefusesTheRest(t *testing.T) {
-	if got, err := chooseIdentity(angie, "eng-platform", "Calm Angie", "", liveNames()); err != nil || got != "Calm Angie" {
+	if got, err := chooseIdentity(angie, "eng-platform", "Calm Angie", "", liveNames(), nil); err != nil || got != "Calm Angie" {
 		t.Errorf("got %q, %v", got, err)
 	}
-	if got, err := chooseIdentity(angie, "eng-platform", "Angie", "", liveNames()); err != nil || got != "" {
+	if got, err := chooseIdentity(angie, "eng-platform", "Angie", "", liveNames(), nil); err != nil || got != "" {
 		t.Errorf("the base name needs no rename: got %q, %v", got, err)
 	}
 	for _, name := range []string{"Vera", "Fast Vera", "fast Angie", "Fast Calm Angie", "Angie Fast", "Fast  Angie", "Brisk Angie"} {
-		_, err := chooseIdentity(angie, "eng-platform", name, "", liveNames())
+		_, err := chooseIdentity(angie, "eng-platform", name, "", liveNames(), nil)
 		if err == nil || !strings.Contains(err.Error(), `not one of eng-platform's names ("Angie", or an adjective`) {
 			t.Errorf("%q: got %v, want a refusal", name, err)
 		}
@@ -98,7 +130,7 @@ func TestChooseIdentityPrefersAResumedNameOnlyWhileItIsAllowedAndFree(t *testing
 		{"a retired alternate is dropped for a draw", "Bea", nil, "Fast Angie"},
 		{"a retired adjective is dropped for a draw", "Brisk Angie", nil, "Fast Angie"},
 	} {
-		got, err := chooseIdentity(angie, "eng-platform", "", test.preferred, liveNames(test.live...))
+		got, err := chooseIdentity(angie, "eng-platform", "", test.preferred, liveNames(test.live...), nil)
 		if err != nil || got != test.want {
 			t.Errorf("%s: got %q, %v, want %q", test.name, got, err, test.want)
 		}
@@ -151,6 +183,12 @@ func TestTheChildCarriesTheChosenNameOnlyWhenThereIsOne(t *testing.T) {
 // plan back as a client would.
 func dryRunPlan(t *testing.T, live []string, argv ...string) launchPlan {
 	t.Helper()
+	return dryRunPlanWithLedger(t, live, nil, argv...)
+}
+
+// dryRunPlanWithLedger is dryRunPlan with resume records on disk, nil for none.
+func dryRunPlanWithLedger(t *testing.T, live []string, ledger []ledgerEntry, argv ...string) launchPlan {
+	t.Helper()
 	var spawns []recordedSpawn
 	deps := stubDeps(t, &spawns, true)
 	inner := deps.output
@@ -178,6 +216,9 @@ func dryRunPlan(t *testing.T, live []string, argv ...string) launchPlan {
 		return inner(ctx, name, args...)
 	}
 	deps.claim = liveNames(live...)
+	if ledger != nil {
+		deps.ledger = func() []ledgerEntry { return ledger }
+	}
 	out, err := runAterm(t, deps, append([]string{"--dry-run", "--json"}, argv...)...)
 	if err != nil {
 		t.Fatalf("dry run: %v", err)

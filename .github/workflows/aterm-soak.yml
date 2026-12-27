@@ -1,0 +1,62 @@
+# Manual aterm soak under -race (COI-2442), all of it or what `run` matches (COI-4400).
+# Run with `gh workflow run aterm-soak.yml`. Hosted runners, so it costs no seat host.
+name: aterm-soak
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many times each test runs
+        default: "20"
+      run:
+        description: A go test -run pattern, empty for the whole package
+        default: ""
+      cpu:
+        description: A go test -cpu list for a run pattern, such as 1,8
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.run != '' && '[1]' || '[1, 2, 3, 4]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: aos-cli/go.mod
+          cache-dependency-path: aterm/go.sum
+      - uses: ./actions/setup-ci
+        with:
+          tools: just
+      - name: Name the pinned agent-compose release
+        id: acompose
+        run: echo "tag=$(bash scripts/ci/install-agent-compose.sh tag)" >> "$GITHUB_OUTPUT"
+      - name: Fetch the private agent-compose release
+        uses: coilyco/.github/actions/fetch-release@f45ce248324c000f311419e5d39d96b16c57c266
+        with:
+          app_id: ${{ secrets.COILYCO_TREEHOUSE_READ_APP_ID }}
+          private_key_base64: ${{ secrets.COILYCO_TREEHOUSE_READ_APP_PRIVATE_KEY_BASE64 }}
+          tag: ${{ steps.acompose.outputs.tag }}
+          assets: agent-compose-linux-amd64 agent-compose-roster.tar.gz
+          dest: ${{ runner.temp }}/agent-compose-release
+      - name: Install the pinned agent-compose for the roster guard
+        env:
+          AGENT_COMPOSE_BASE: ${{ runner.temp }}/agent-compose-release
+        run: bash scripts/ci/install-agent-compose.sh
+      - name: Repeat one shard of the tests under the race detector
+        env:
+          ATERM_TEST_RACE: "1"
+          ATERM_LIVE_ROSTER: "1"
+          ATERM_TEST_SHARDS: ${{ strategy.job-total }}
+          ATERM_TEST_SHARD: ${{ matrix.shard }}
+          ATERM_TEST_COUNT: ${{ inputs.count }}
+          SOAK_RUN: ${{ inputs.run }}
+          SOAK_CPU: ${{ inputs.cpu }}
+        run: bash scripts/ci/aterm-soak.sh

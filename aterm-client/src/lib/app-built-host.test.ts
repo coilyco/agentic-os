@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DIRECT_GRACE_MS } from "./direct-path";
 
-// COI-3476: an app build names its own host, so the shell seeds no storage. The page
+// an app build names its own host, so the shell seeds no storage. The page
 // boots with a stubbed environment and store, on a fresh and on a used profile.
 class Dial {
   static all: Dial[] = [];

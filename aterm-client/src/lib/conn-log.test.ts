@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONN_LOG_CAP, closeAs, hostLabel, recordClose, recordConn, resetConnLog, takeConnLog } from "./conn-log";
+import { CONN_LOG_CAP, closeAs, hostLabel, recordClose, recordConn, recordShown, resetConnLog, takeConnLog } from "./conn-log";
 import { DaemonHost } from "./daemon-host";
 
 const stored = new Map<string, string>();
@@ -121,6 +121,25 @@ describe("DaemonHost and the connection log", () => {
     });
   });
 
+  it("names its page on every dial, counting up, so the daemon can drop the dead one (COI-3994)", () => {
+    const host = new DaemonHost("ws://kai-server:7419");
+    const first = last();
+    first.welcome([]);
+    first.fire("close", { code: 1006, reason: "", wasClean: false });
+    vi.advanceTimersByTime(2_000);
+    const second = last();
+    second.welcome([]);
+    const hello = first.sent[0]!;
+    expect(hello.client).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(second.sent[0]).toMatchObject({ client: hello.client, seq: (hello.seq as number) + 1 });
+
+    const other = new DaemonHost("ws://kai-server:7419");
+    last().welcome([]);
+    expect(last().sent[0]!.client).not.toBe(hello.client);
+    other.close();
+    host.close();
+  });
+
   it("names itself the closer when its link watchdog gives up", () => {
     const host = new DaemonHost("ws://kai-server:7419");
     const first = last();
@@ -161,6 +180,50 @@ describe("DaemonHost and the connection log", () => {
     last().welcome([]);
     expect(connLogs(last())).toHaveLength(0);
     expect(takeConnLog().entries.length).toBeGreaterThan(0);
+    host.close();
+  });
+});
+
+describe("a state the person sees", () => {
+  const states = (entries: unknown) => (entries as { state?: string }[]).map((entry) => entry.state).filter(Boolean);
+
+  it("records its start and its end once, naming the host", () => {
+    const end = recordShown("stale transcript", "ws://kai-server:7419");
+    end();
+    end();
+    const { entries } = takeConnLog();
+    expect(states(entries)).toEqual(["stale transcript", "stale transcript, ended"]);
+    expect(entries.map((entry) => entry.host)).toEqual(["kai-server", "kai-server"]);
+  });
+
+  it("posts on a live link, without waiting for a reconnect, and one post at a time", async () => {
+    const host = new DaemonHost("ws://kai-server:7419");
+    const socket = last();
+    socket.welcome(["conn-log"]);
+    const end = recordShown("stale transcript");
+    vi.advanceTimersByTime(500);
+    expect(states(connLogs(socket)[0]!.conn_log)).toEqual(["stale transcript"]);
+
+    end();
+    vi.advanceTimersByTime(500);
+    expect(connLogs(socket)).toHaveLength(1);
+
+    socket.reply({ type: "conn_logged", id: connLogs(socket)[0]!.id });
+    await Promise.resolve();
+    recordShown("host not answering")();
+    vi.advanceTimersByTime(500);
+    expect(states(connLogs(socket)[1]!.conn_log)).toEqual(["stale transcript, ended", "host not answering", "host not answering, ended"]);
+    host.close();
+  });
+
+  it("holds them while the link is down", () => {
+    const host = new DaemonHost("ws://kai-server:7419");
+    const first = last();
+    first.welcome(["conn-log"]);
+    first.fire("close", { code: 1006 });
+    recordShown("stale transcript");
+    vi.advanceTimersByTime(500);
+    expect(connLogs(first)).toHaveLength(0);
     host.close();
   });
 });

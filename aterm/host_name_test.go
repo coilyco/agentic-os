@@ -11,12 +11,12 @@ import (
 )
 
 func TestCheckHostNameMatchesTheContractShape(t *testing.T) {
-	for _, good := range []string{"kai-server", "Kai's Mac", "x", strings.Repeat("x", hostNameMax)} {
+	for _, good := range []string{"kai-server", "Kai's Mac", "x", strings.Repeat("x", hostNameMax), strings.Repeat("é", hostNameMax)} {
 		if err := checkHostName(good); err != nil {
 			t.Errorf("%q refused: %v", good, err)
 		}
 	}
-	for _, bad := range []string{"", " padded", "padded ", "two\nlines", "tab\there", strings.Repeat("x", hostNameMax+1)} {
+	for _, bad := range []string{"", " padded", "padded ", "two\nlines", "tab\there", strings.Repeat("x", hostNameMax+1), strings.Repeat("é", hostNameMax+1)} {
 		if checkHostName(bad) == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -34,11 +34,21 @@ func TestARenameOnTheHostReachesAccountsTheCertificateAndTheBroker(t *testing.T)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// The broker hears a certificate only over a session the link already holds.
+	waitFor(t, "the broker session", 10*time.Second, func() bool {
+		link.mu.Lock()
+		defer link.mu.Unlock()
+		return link.cur != nil
+	})
 
 	if got, err := link.hostName(ctx, ""); err != nil || got != "test" {
 		t.Fatalf("read: %q, %v", got, err)
 	}
-	<-r.b.certs // a read reissues too, and the broker is told
+	select { // a read reissues too, and the broker is told
+	case <-r.b.certs:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the broker never heard of the reissued certificate")
+	}
 	got, err := link.hostName(ctx, "kai-server")
 	if err != nil || got != "kai-server" {
 		t.Fatalf("set: %q, %v", got, err)
@@ -64,7 +74,8 @@ func TestARenameOnTheHostReachesAccountsTheCertificateAndTheBroker(t *testing.T)
 // A brokered or browser client renames through accounts, not the daemon.
 func TestABrokeredClientCannotRenameThroughTheDaemon(t *testing.T) {
 	r := newBrokeredRig(t)
-	c, _ := r.openLocked(t, "c1")
+	c, welcome := r.openLocked(t, "c1")
+	r.unlock(t, c, welcome.Unlock.Nonce)
 	c.send(frame{Type: "host_name", ID: "n1", HostName: "stolen"})
 	if reply := c.next("error"); !strings.Contains(reply.Error, "host list") {
 		t.Fatalf("a brokered rename is refused with where to rename: %+v", reply)

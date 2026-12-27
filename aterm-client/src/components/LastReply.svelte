@@ -1,4 +1,9 @@
 <script lang="ts">
+  import Icon from "./Icon.svelte";
+  import { tip } from "../lib/tip";
+  import SeamVine from "./SeamVine.svelte";
+  import { spotSeed } from "../lib/vine";
+  import { backCloses } from "../lib/back.svelte";
   import { onMount, tick } from "svelte";
   import { pinnedLine, replyAge, replyKey } from "../lib/last-reply";
   import { parseLine } from "../lib/markdown";
@@ -6,6 +11,7 @@
   import type { HostConnection, Session } from "../lib/protocol";
   import InlineText from "./InlineText.svelte";
   import Markdown from "./Markdown.svelte";
+  import Vine from "./Vine.svelte";
 
   let { session, connection, hidden = false }: { session: Session; connection: HostConnection; hidden?: boolean } = $props();
 
@@ -64,25 +70,27 @@
 {#if line && session.lastReplyAt !== undefined && !hidden}
   <button type="button" class="pin" bind:this={pin} onclick={show} aria-haspopup="dialog" aria-label={`Last reply from ${session.identity}${age ? `, ${age}` : ""}. Opens the whole reply.`}>
     <span class="label">Last reply{#if age}<span class="age">{age}</span>{/if}</span>
-    <span class="line"><InlineText nodes={parseLine(line)} /></span>
+    <span class="line"><InlineText nodes={parseLine(line)} at={session.lastReplyAt} /></span>
   </button>
 {/if}
 
 {#if open}
-  <div class="sheet" role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
+  <div class="sheet" use:backCloses={() => void hide()} role="dialog" aria-modal="true" aria-label={`Last reply from ${session.identity}`}>
     <header>
-      <h2>Last reply{#if age}<span class="age">{age}</span>{/if}</h2>
-      <button type="button" class="close" bind:this={close} onclick={() => void hide()}>Close</button>
+      <SeamVine seed={spotSeed(19)} edge="bottom" sides="end" reach={8} />
+      <h2 class="th-heading th-heading--sm">Last reply{#if age}<span class="age">{age}</span>{/if}</h2>
+      <button type="button" class="icon-button outlined" bind:this={close} aria-label="Close" use:tip={"Close"} onclick={() => void hide()}><Icon name="close" /></button>
     </header>
     <div class="body">
       {#if whole}
         <!-- Focusable so a long reply scrolls by keyboard. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div class="text" tabindex="0" role="region" aria-label="Full text of the last reply"><Markdown source={whole.text} onlink={(href) => void follow(href)} /></div>
+        <div class="text" tabindex="0" role="region" aria-label="Full text of the last reply"><Markdown source={whole.text} onlink={(href) => void follow(href)} at={session.lastReplyAt} /></div>
         {#if whole.truncated}<p class="note">The host sent only the first 8 KiB of this reply.</p>{/if}
       {:else}
-        <p class="text first"><InlineText nodes={parseLine(line)} /></p>
+        <p class="text first"><InlineText nodes={parseLine(line)} at={session.lastReplyAt} /></p>
         <p class="note" role="status">{failed ? "The host would not send the whole reply, so only its first line shows." : connection.lastReplies ? "Loading the whole reply." : "This host sends only the first line of a reply."}</p>
+        {#if !failed && connection.lastReplies}<Vine seed={4121} shape="sprig" growing />{/if}
       {/if}
       {#if linkNote}<p class="note" role="status">{linkNote}</p>{/if}
     </div>
@@ -96,14 +104,13 @@
   .age { font-weight: 500; letter-spacing: 0; text-transform: none; }
   .line { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   /* COI-3741: the whole reply is its own screen, with nothing of the seat behind it. */
-  .sheet { position: fixed; z-index: 41; inset: 0; display: flex; flex-direction: column; background: var(--ground); padding: var(--safe-top) var(--safe-right) var(--bottom-clear) var(--safe-left); }
+  .sheet { position: fixed; z-index: 41; inset: 0; display: flex; flex-direction: column; background: var(--ground); padding: var(--top-clear) var(--safe-right) var(--bottom-clear) var(--safe-left); }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 4px 16px; border-bottom: 1px solid var(--line); }
-  h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 600 16px var(--font-display); }
+  h2 { display: flex; align-items: baseline; gap: 8px; }
   h2 .age { font: 400 13px var(--font-body); color: var(--muted); }
-  .close { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--control-line); background: transparent; color: var(--text); font: 600 14px var(--font-body); }
-  .close:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px; }
   .text { margin: 0; font: 14px/1.5 var(--font-body); overflow-wrap: anywhere; }
   .text:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  .sheet { animation: rise-in 180ms var(--ease-arrive); }
 </style>

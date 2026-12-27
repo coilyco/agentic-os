@@ -175,7 +175,7 @@ def test_published_python_hook_entries_have_console_scripts() -> None:
     )
 
 
-# --- which files each guard scans, through the real pre-commit (COI-2460) ----
+# --- which files each guard scans, through the real pre-commit ----
 
 # hook id -> (entry module, a line it rejects, the rule id that rejects it)
 _GUARDS = {
@@ -195,7 +195,11 @@ _GUARDS = {
 def _wire(repo: Path, hook_id: str, module: str, monkeypatch) -> None:
     """Point pre-commit in `repo` at the shipped definition of `hook_id`."""
     hooks = yaml.safe_load((REPO_ROOT / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
-    shipped = next(h for h in hooks if h["id"] == hook_id)
+    shipped = next((h for h in hooks if h["id"] == hook_id), None)
+    if shipped is None:
+        # A hook this repo runs but no longer ships (COI-4990) is defined only locally.
+        own = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+        shipped = next(h for r in own["repos"] for h in r["hooks"] if h["id"] == hook_id)
     # Only the entry and language change. The file selection fields come from the
     # shipped definition, which is the thing under test.
     local = {k: shipped[k] for k in ("id", "name", "always_run", "pass_filenames", "stages")}

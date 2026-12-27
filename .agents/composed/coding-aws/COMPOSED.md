@@ -17,7 +17,7 @@ Umbrella for any AWS work.
 
 ## Conventions
 
-- Parameter naming: vendor-scoped, kebab-case leaf, SecureString. `/<vendor>/<key>` (e.g. `/elevenlabs/api-key`, `/ward/discord-webhook-url`).
+- Parameter naming: vendor-scoped, kebab-case leaf, SecureString. `/<vendor>/<key>` (e.g. `/elevenlabs/api-key`).
 - Region in code: read `AWS_REGION` env var, fall back to `us-east-1`. Don't hardcode in business logic.
 - IAM: prefer policies + roles over users. Inline policies for one-off, managed policies for shared.
 

@@ -91,7 +91,7 @@ describe("what the person reads when the browser ends the ceremony", () => {
     const words = ["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "NotSupportedError", "Other"].map((name) => passkeyFailure(named(name), "coilyco.dev"));
     expect(new Set(words).size).toBe(6);
     expect(words[3]).toContain("coilyco.dev");
-    expect(words[0]).toMatch(/fingerprint, a face or a PIN/);
+    expect(words[0]).toMatch(/fingerprint, a face, or a PIN/);
   });
 
   it("passes a message already in words straight through", () => {
@@ -145,7 +145,7 @@ describe("running the ceremony in the browser", () => {
   });
 
   it("says the code is used up in the one sentence the enroll path appends", () => {
-    expect(CODE_SPENT).toMatch(/aterm passkey enroll/);
+    expect(CODE_SPENT).toMatch(/treehouse passkey enroll/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { imagePrefix } from "./images";
-import { forgetSent, hostThumb, ImageReadRefused, localCopy, parseSent, rememberSent, sniffType } from "./sent-images";
+import { attachedPrefix } from "./images";
+import { forgetSent, hostThumb, ImageReadRefused, localCopy, parseSent, rememberSent, sentName, sniffType } from "./sent-images";
 
 const A = "/tmp/aterm-501/images/frontend-eng-imp-1700000000/9f393b42a47a664e944f3c97.png";
 const B = "/tmp/aterm-501/images/frontend-eng-imp-1700000000/bc1b489c1ca571d84222a915.jpg";
@@ -11,22 +11,22 @@ describe("parseSent", () => {
   it("takes the paths out of a claude prompt and keeps the words", () => {
     // The shape a claude transcript holds, read from live seat files on 2026-11-27.
     expect(parseSent(`[Image #7][Attached image: ${A}] focus screen is broken?`)).toEqual({ words: "focus screen is broken?", paths: [A] });
-    expect(parseSent(`[Image #14] [Image #15]${imagePrefix([A, B])} look at \`both\``)).toEqual({ words: "look at `both`", paths: [A, B] });
+    expect(parseSent(`[Image #14] [Image #15]${attachedPrefix([A, B])} look at \`both\``)).toEqual({ words: "look at `both`", paths: [A, B] });
   });
 
   it("reads what the composer writes, whatever it writes", () => {
-    expect(parseSent(`${imagePrefix([A])} hi`).paths).toEqual([A]);
-    expect(parseSent(imagePrefix([A, B]))).toEqual({ words: "", paths: [A, B] });
+    expect(parseSent(`${attachedPrefix([A])} hi`).paths).toEqual([A]);
+    expect(parseSent(attachedPrefix([A, B]))).toEqual({ words: "", paths: [A, B] });
   });
 
   it("leaves markdown and its indentation as the person typed it", () => {
     const words = "Fix these:\n\n- `one`\n  - nested\n- [two](https://example.com)\n\n    code";
-    expect(parseSent(`[Image #1]${imagePrefix([A])} ${words}`).words).toBe(words);
+    expect(parseSent(`[Image #1]${attachedPrefix([A])} ${words}`).words).toBe(words);
     expect(parseSent(words)).toEqual({ words, paths: [] });
   });
 
   it("drops opencode markers and claude's paste wrapper", () => {
-    expect(parseSent(`[Image 1] <pasted_content id="85ad">${imagePrefix([A])} long words</pasted_content id="85ad">`)).toEqual({ words: "long words", paths: [A] });
+    expect(parseSent(`[Image 1] <pasted_content id="85ad">${attachedPrefix([A])} long words</pasted_content id="85ad">`)).toEqual({ words: "long words", paths: [A] });
   });
 
   it("reads a leading bare path from a seat with no bracketed paste, never one among the words", () => {
@@ -35,7 +35,7 @@ describe("parseSent", () => {
   });
 
   it("names each path once", () => {
-    expect(parseSent(`${A} ${imagePrefix([A])} hi`).paths).toEqual([A]);
+    expect(parseSent(`${A} ${attachedPrefix([A])} hi`).paths).toEqual([A]);
   });
 });
 
@@ -77,5 +77,22 @@ describe("hostThumb", () => {
     await Promise.resolve();
     await expect(hostThumb(read, "seat", A)).resolves.toBeInstanceOf(Blob);
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a message carrying a file that is not a picture", () => {
+  it("reads both markers, and keeps the words apart from them", () => {
+    expect(parseSent("[Attached image 1 of 2: /h/images/s-1/ab12.png] [Attached file 2 of 2: /h/images/s-1/cd34-screen-1.mp4] watch this")).toEqual({
+      words: "watch this",
+      paths: ["/h/images/s-1/ab12.png", "/h/images/s-1/cd34-screen-1.mp4"],
+    });
+  });
+
+  it("lifts a bare uploaded file a seat without bracketed paste was typed", () => {
+    expect(parseSent("/h/images/s-1/cd34-notes.pdf read this")).toEqual({ words: "read this", paths: ["/h/images/s-1/cd34-notes.pdf"] });
+  });
+
+  it("shows the name it was sent under", () => {
+    expect(sentName("/h/images/s-1/cd34-my-notes.pdf")).toBe("my-notes.pdf");
   });
 });

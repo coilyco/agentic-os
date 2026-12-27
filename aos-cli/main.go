@@ -14,7 +14,7 @@ import (
 var version = "dev"
 
 const (
-	defaultImage    = "forgejo.coilysiren.me/coilyco/agentic-os:release"
+	defaultImage    = "ghcr.io/coilyco/agentic-os:release"
 	defaultDelivery = "native-skills"
 )
 
@@ -126,7 +126,8 @@ func rootFlagTakesValue(name string) bool {
 func isRootSubcommand(value string) bool {
 	switch value {
 	case "repositories", "version", "converge", "models", "claude-ui", "acompose", "acompose-checkin",
-		"_native-shadow", "_session-id", "_launch-agent", "_container-acompose",
+		"_native-shadow", "_session-id", "_launch-agent", "_launch-profiles",
+		"_container-acompose",
 		"_container-socks-forward":
 		return true
 	default:
@@ -308,6 +309,11 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 				Action:    runLaunchAgent,
 			},
 			{
+				Name:   "_launch-profiles",
+				Hidden: true,
+				Action: runLaunchProfiles,
+			},
+			{
 				Name:   "_native-shadow",
 				Hidden: true,
 				Flags: []cli.Flag{
@@ -324,9 +330,13 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					&cli.StringFlag{Name: "release"},
 					&cli.IntFlag{Name: "finished"},
 					&cli.BoolFlag{Name: "release-dead"},
+					&cli.BoolFlag{Name: "snapshot"},
+					&cli.StringFlag{Name: "recovery"},
+					&cli.StringFlag{Name: "successor"},
 					&cli.StringFlag{Name: "trust-guard"},
 					&cli.StringFlag{Name: "trust-paths"},
 					&cli.BoolFlag{Name: "trust-external"},
+					&cli.StringFlag{Name: "build-guard"},
 				},
 				Action: runNativeShadow,
 			},

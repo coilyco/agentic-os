@@ -174,6 +174,15 @@ func (r *resumeStore) drop(cl *client) {
 	}
 }
 
+// revoke ends the proof cl holds, so its redial cannot resume.
+func (r *resumeStore) revoke(cl *client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cl.resumeHeld {
+		delete(r.grants, cl.resumeKey)
+	}
+}
+
 // clear ends every grant, which a passkey revoke does along with the keys.
 func (r *resumeStore) clear() {
 	r.mu.Lock()

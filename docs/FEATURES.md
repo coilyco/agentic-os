@@ -5,14 +5,13 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treehouse`, once `aterm`, opens a seat in kitty, with a macOS `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). `treehouse pane` [splits it](aterm-pane.md). [`treehouse stage`](aterm-pane.md#aterm-stage) types beside a seat. A [host daemon](aterm-daemon.md) keeps seats across restarts, routes `treehouse send`. A [web client and Android app](../aterm-android/README.md) attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM to a closed client. Mac and Linux.
-- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator` drives the real Treehouse app on one locked emulator, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
-- [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-dictation.md) - a composer mic, and [read aloud](../.agents/skills/tooling-aterm-client/references/android-speak.md), on Android.
-- [Signed macOS treehouse](aos-cli.md#signed-macos-aterm) - one stable certificate, so privacy grants survive upgrades.
-- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) - a Tauri app around the treehouse client, via `just treehouse-mac-*`.
-- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` hands a client a file, `treehouse page` publishes a page, or [hosts one with answers](../.agents/skills/tooling-aterm-client/references/page-store.md) on a durable host.
-- [treehouse client test bed](../.agents/skills/tooling-aterm-client/references/testbed.md) - Playwright journeys against a mock daemon.
-- [treehouse screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - the daemon keeps a client's screenshot and note for a frontend-eng seat.
+- [Branded agent terminal](aterm.md) - `treehouse` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md) and a [creature](aterm-creature.md). [Host daemons](aterm-daemon.md) outlive restarts, [hold timers](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs](../.agents/skills/tooling-aterm-client/references/link-resolve.md), [take](../.agents/skills/tooling-aterm-client/references/file-upload.md) and [show files](../.agents/skills/tooling-aterm-client/references/seat-files.md), [preview links](../.agents/skills/tooling-aterm-client/references/link-preview.md), [flag stuck mail](../.agents/skills/tooling-aterm-client/references/seat-state.md#mail-queued-behind-a-card-coi-4917) and [send/read/close across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). It [keeps chosen roles up](../.agents/skills/tooling-aterm-client/references/seat-limit.md#kept-seats). A [web and Android client](../aterm-android/README.md) starts a seat on [any host](../.agents/skills/tooling-aterm-client/references/placement.md) and attaches with [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md) and FCM. Mac, Linux.
+- [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
+- [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - read a reply aloud, on Android.
+- [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md).
+- [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treehouse show` sends a file, `page` publishes one, [hosts answers](../.agents/skills/tooling-aterm-client/references/page-store.md), asks [questions](../.agents/skills/tooling-aterm-client/references/page-ask.md), [typed ones](../.agents/skills/tooling-aterm-client/references/page-typed.md), keeps a [widget](../.agents/skills/tooling-aterm-client/references/widgets.md), or [note](../.agents/skills/tooling-aterm-client/references/notes.md). Drafts [stash](../.agents/skills/tooling-aterm-client/references/draft-stash.md).
+- [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treehouse login` from a phone.
+- [screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
 - [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition
@@ -20,65 +19,60 @@ Major shipped capabilities, not files.
   [settings guardrails](native-claude-credentials.md).
 - [Native agent workspaces](native-agent-workspaces.md) - role-scoped worktrees,
   leases, cleanup, the `aos` temp namespace, and standalone launches.
-  [Shadow lifecycle](native-shadow.md) verbs list, release, and reap them.
+  [Shadow lifecycle](native-shadow.md) verbs reap and [recover](../.agents/skills/tooling-aterm-client/references/dead-seats.md) them.
+  A [session size mark](../.agents/skills/tooling-aterm-client/references/seat-limit.md#session-size-mark) warns.
 - [Fail-closed launch provenance](native-session-start.md) - native startup
-  fetches each policy source, verifies the digest Agent Compose sealed into the
-  repository plan, regenerates once on a mismatch, and stops before any worktree
-  exists when that cannot converge.
+  verifies each policy source against the digest Agent Compose sealed into the
+  plan, regenerates once on a mismatch, else stops before any worktree exists.
 - [Toolchain update gate](native-session-start.md) - startup blocks daily on a
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
-  personality, and deployed roles of the Agent Compose v3 roster, via the AOS provider contract.
-- [Agent tool evaluation](../.agents/skills/tooling-agent-tool-evaluation/SKILL.md) - cross-harness tool evals.
-- [Role-composed skills](role-composed-skills.md) - v2 Core Roster method slices.
+  personality, and deployed roles of the Agent Compose v3 roster.
+- Role-composed skills - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
-  [convergence](aos-convergence.md), [connectivity](aos-connectivity.md),
-  [kubeconfig](aos-cluster-access.md), and [check-ins](aos-issue-flow.md).
-- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to the resident repository
-  declaring it, reports how far that checkout trails its upstream, and `--handoff` prints the
-  absolute-path line to run outside a session shadow.
-- [aosguard](../.agents/skills/tooling-aosguard/references/aosguard.md) - guarded CLI with PR
-  merge, a
-  [guarded `git`](../.agents/skills/tooling-aosguard/references/git-shim.md) refusing hook-skips
-  and force-pushes, and an [fs guard](../.agents/skills/tooling-aosguard/references/fs-shims.md).
-- [Guarded helm releases](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned upgrade, install, and rollback with release destruction unexposed.
-- [Code review skill](../.agents/composed/tooling-code-review/COMPOSED.md) - Portfolio Director gate-decision review stance.
+  [convergence](aos-convergence.md), [connectivity and
+  kubeconfig](aos-connectivity.md), and check-ins.
+- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its resident repository,
+  reports how far that checkout trails upstream, and `--handoff` prints the
+  line to run outside a session shadow.
+- [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
+  `git`, filesystem, secret, SSM delete and role-gated `ssh`/`kubectl` guards on seats.
+  Each refusal is a [Honeycomb span](../.agents/skills/tooling-aosguard/references/refusal-telemetry.md).
+- [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
-- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, then the rest, and fails on anything left behind.
-- [Ward record](ward-specs.md) - the archived Ward schema, kept as a record, and no role-derived authority.
+- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
+- [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
-- [dev-base image](dev-base-image.md) - parallel cached language payloads feeding one automatically released full development surface.
-- [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI are baked so no build downloads them.
+- [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp) (images).
+- [dev-base image](dev-base-image.md) - parallel cached language payloads into one auto-released image.
+- [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, baked into the image.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
 - [AGENTS git-workflow block](build-file-headers.md) - generated per-lane standing authorization to commit, branch, push, and open a PR. One fleet lane, `pull-request-and-merge`.
-- **Brand case** - the brand name is lowercase in prose, or all caps
-  (`COILYCO`) as a standalone title. Code, URLs and link targets are exempt, and
-  a literal external identifier takes an `allow` entry.
+- **Brand case** - the brand name lowercase in prose, or all caps
+  (`COILYCO`) as a title. Code, URLs and `allow` entries are exempt.
+- [Kit token drift](../agentic_os/pre_commit/check_kit_tokens.py).
 - [Encoded leak guard](pre-commit-hygiene.md) - hex-encoded leak-term detector.
 - [Outbound link hygiene](pre-commit-hygiene.md) - offline validator for links
   leaving the repo, driven by a retired-name and retired-path table, plus a
-  report-only liveness CLI for a scheduled job.
+  report-only liveness CLI.
 - [Managed line endings](pre-commit-hygiene.md) - generated `.gitattributes`
-  block pinning the working tree to LF, with vendored trees and vendor orgs
+  block pinning the working tree to LF, with vendored trees and other owners
   left alone.
-- [Context measurement](context-budget.md) - reusable harness-neutral role
+- [Context measurement](context-budget.md) - harness-neutral role
   capture, multi-provider attribution, and deterministic component diffs.
-- [AGENTS inventory](agents-context-inventory.md) - fleet corpus and clipping candidates.
+- AGENTS inventory - fleet corpus and clipping candidates.
 - [Repository residency](repo-layout.md) - Agent Compose native-workspace adapter and status tracking.
 - [Catalog caps reference](catalog-caps-reference.md) - generated numeric caps for validators.
 - [TLS trust-store fallback](../.agents/skills/tooling-aosguard/references/tls-trust-store.md) -
   operator verbs and repo modules load a system CA bundle when the interpreter
-  ships without one, instead of failing every HTTPS call closed.
-  Verification is never weakened.
+  ships without one.
 - [Narrative guides shelf](documentation-bands.md) - `guides/*.md` as a second
-  structural documentation type beside `docs/*.md`, with its own roomier size
-  caps and no count cap, for end-to-end walkthroughs.
-- [Centrally ratified documentation exclusions](ratifying-an-exclusion.md) -
+  documentation type beside `docs/*.md`, for end-to-end walkthroughs.
+- Centrally ratified documentation exclusions -
   a `documentation-layout` exclusion applies only when the repo's own config and
-  agentic-os both name it, so adding one costs two pull requests, a release and
-  a pin bump, while removing one costs one. An unratified pattern fails the hook by name.
-- [Canonical agent-id generator](build-output-is-not-content.md) - short lowercase agent IDs.
+  agentic-os both name it.
+- Canonical agent-id generator - short lowercase agent IDs.
 - Skill mounts - `aos skills mount`.
 
 ## See also

@@ -1,4 +1,4 @@
-// What a host is for, the contract's `host_kind` (COI-3767). Named machine kind here
+// What a host is for, the contract's `host_kind`. Named machine kind here
 // because `Host.kind` already says daemon or mock. See references/host-kind.md.
 
 export type MachineKind = "personal" | "ephemeral" | "durable";

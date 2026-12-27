@@ -17,13 +17,13 @@ Five questions to pin down before writing:
 2. When should this skill trigger? (user phrasings, contexts, scheduled routines)
 3. What's the expected output format? (tracker record, in-session report, terminal command, files on disk)
 4. Which prefix fits (see `categories.yaml` for the canonical list)? Or do we need a new category (require justification)?
-5. Will it touch live systems (kubectl, AWS writes, Trello, Discord, Bluesky)? If yes, route through `ward` and design test prompts that stay read-only or dry-run by default.
+5. Will it touch live systems (kubectl, AWS writes, Trello, Discord, Bluesky)? If yes, route through `aosguard ops <area>` and design test prompts that stay read-only or dry-run by default.
 
 ## Interview and research
 
 Ask about edge cases, input/output, example artifacts, success criteria, dependencies. Don't write test prompts until this part is settled.
 
-If research helps (existing similar skills, related docs, prior investigations), use the Agent tool with `subagent_type=Explore` for read-only codebase exploration. Reference existing skills before authoring a new one. There's almost always prior art worth cross-linking.
+If research helps (existing similar skills, related docs, prior investigations), use your harness's read-only helper (Claude's `Agent` with `subagent_type=Explore`, goose's `delegate`) or a `treehouse send --new` seat for read-only codebase exploration. Reference existing skills before authoring a new one. There's almost always prior art worth cross-linking.
 
 ## Write the SKILL.md
 
