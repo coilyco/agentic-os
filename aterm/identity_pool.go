@@ -13,7 +13,7 @@ import (
 const identityEnv = "AGENT_COMPOSE_IDENTITY"
 
 // identityPool is a role's one base name and the roster's adjectives. A seat is the base
-// name or "<Adjective> <base name>", and nothing here reads the base name's parts.
+// name or "<Adjective>-<base name>", and nothing here reads the base name's parts.
 type identityPool struct {
 	Base       string
 	Adjectives []string
@@ -27,16 +27,21 @@ func identityPoolOf(roster rosterDocument, role string) identityPool {
 	return identityPool{Base: item.Identity.Name, Adjectives: roster.IdentityAdjectives}
 }
 
-// allows says whether name is one a seat of this role may answer to.
-func (p identityPool) allows(name string) bool {
+// canonical is the hyphen form of a name this role may answer to, and false for any
+// other. The space form predates COI-4001, and a ledger or caller may still carry it.
+func (p identityPool) canonical(name string) (string, bool) {
 	if p.Base == "" {
-		return false
+		return "", false
 	}
 	if name == p.Base {
-		return true
+		return name, true
 	}
-	adjective, rest, found := strings.Cut(name, " ")
-	return found && rest == p.Base && slices.Contains(p.Adjectives, adjective)
+	for _, joiner := range []string{"-", " "} {
+		if adjective, found := strings.CutSuffix(name, joiner+p.Base); found && slices.Contains(p.Adjectives, adjective) {
+			return adjective + "-" + p.Base, true
+		}
+	}
+	return "", false
 }
 
 // shuffleAdjectives orders the draw. A test replaces it to fix the order.
@@ -58,14 +63,17 @@ func chooseIdentity(pool identityPool, role, requested, preferred string, claim 
 		return name
 	}
 	if requested = strings.TrimSpace(requested); requested != "" {
-		if !pool.allows(requested) {
-			return "", withExit(exitUsage, fmt.Errorf("%q is not one of %s's names (%q, or an adjective from the roster's list before it)",
+		name, ok := pool.canonical(requested)
+		if !ok {
+			return "", withExit(exitUsage, fmt.Errorf("%q is not one of %s's names (%q, or an adjective from the roster's list and a hyphen before it)",
 				requested, role, pool.Base))
 		}
-		return keep(requested), nil
+		return keep(name), nil
 	}
-	if preferred = strings.TrimSpace(preferred); preferred != "" && pool.allows(preferred) && free(preferred) {
-		return keep(preferred), nil
+	if preferred = strings.TrimSpace(preferred); preferred != "" {
+		if name, ok := pool.canonical(preferred); ok && free(name) {
+			return keep(name), nil
+		}
 	}
 	if len(pool.Adjectives) == 0 || claim == nil {
 		return "", nil
@@ -74,7 +82,7 @@ func chooseIdentity(pool identityPool, role, requested, preferred string, claim 
 	shuffleAdjectives(drawn)
 	oldest, oldestRan := "", time.Time{}
 	for _, adjective := range drawn {
-		name := adjective + " " + pool.Base
+		name := adjective + "-" + pool.Base
 		if !free(name) {
 			continue
 		}
