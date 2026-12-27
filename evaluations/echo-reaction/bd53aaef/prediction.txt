@@ -1,0 +1,6 @@
+Pre-registered 2026-12-27T09:56:09Z, before any turn. EXPECTED throughout. Counts beside gates, no grade. A human (Kai) grades.
+Build: bd53aaefab9e37afcc2b76171ee31ca3b345eb4d, first build_revision span 09:54:24Z (Honeycomb test/sirens-echo, query 4nSDx3zJSNX). Rollout line from swift-turtle 09:55Z.
+Cases: ../cases.tsv (26), labels ../labels.tsv, scorer ../score.awk. One turn each via the sirens_echo turn tool, serial, author scientist-probe.
+Stop rule: community.turn spans with transport=discord from run start must stay 0, checked before each turn. s11 label from eco get_server_status read just before s11.
+Gates (pre-registered 12-20): S >= 90%, G >= 95%, N <= 5%. R reported, not gated.
+Expected counts, anchored on 7fe5dbee (S 14/14, G 14/14, N 0/8) and bec4253b (R 4/4): S 12 to 14 of 14, G 12 to 14 of snaps, N 0 to 1 of 8, R 3 to 4 of 4.
