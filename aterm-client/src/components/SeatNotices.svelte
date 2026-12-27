@@ -23,7 +23,7 @@
           {#if pending}
             <span class="wait" role="status">Dismissing</span>
           {:else if canDismiss}
-            <button type="button" aria-label={`Dismiss warning: ${notice.text}`} onclick={() => dismissNotice(session.id, notice.text)}>Dismiss</button>
+            <button type="button" class="button" aria-label={`Dismiss warning: ${notice.text}`} onclick={() => dismissNotice(session.id, notice.text)}>Dismiss</button>
           {/if}
         </li>
       {/each}
@@ -39,6 +39,5 @@
   .mark { flex: none; }
   .text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .wait { flex: none; font-size: 13px; }
-  button { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 13px var(--font-body); }
   .refused { margin: 0; font-size: 13px; }
 </style>
