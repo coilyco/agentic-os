@@ -402,7 +402,7 @@ func (s *linkSource) linear(ctx context.Context, key string, logf func(string, .
 			result.State = failedState(err.Error())
 			return result, linkMiss{said: err.Error(), down: true}
 		}
-		reply, err := up.session.CallTool(ctx, &mcp.CallToolParams{Name: "get_issue", Arguments: map[string]any{"id": key}})
+		reply, err := up.session.CallTool(ctx, &mcp.CallToolParams{Name: "RetrieveEntities", Arguments: linearRetrieve(key)})
 		if err != nil {
 			// A session turned away for volume is kept: closing and reopening are charged too.
 			if _, limited := rateLimit(err.Error()); !limited && s.throttled.Load() == 0 {
@@ -438,24 +438,52 @@ func replyText(reply *mcp.CallToolResult) string {
 	return text.String()
 }
 
+// linearRetrieve asks for one issue by identifier, selecting only what a link shows.
+// The gateway serves RetrieveEntities and not get_issue.
+func linearRetrieve(key string) map[string]any {
+	return map[string]any{
+		"entities": []any{map[string]any{"type": "Issue", "id": key}},
+		"selectByType": map[string]any{"Issue": map[string]any{
+			"identifier": true, "title": true, "url": true,
+			"status": true, "statusType": true, "assignee": true,
+		}},
+	}
+}
+
 func linearIssue(result linkResult, reply *mcp.CallToolResult, logf func(string, ...any)) linkResult {
 	text := replyText(reply)
 	if reply.IsError {
 		result.State = failedState(text)
 		return result
 	}
-	var issue struct {
-		ID, Title, URL, Status, StatusType, Assignee string
+	var answer struct {
+		Entities []struct {
+			Identifier, Title, URL, Status, StatusType string
+			Assignee                                   *struct{ Name string }
+		}
 	}
-	if err := json.Unmarshal([]byte(text), &issue); err != nil || issue.Title == "" {
+	if err := json.Unmarshal([]byte(text), &answer); err != nil || answer.Entities == nil {
 		logf("links: %s answered %s in a shape this daemon does not read", result.Source, result.Key)
 		return result
 	}
-	if linearBareKey.MatchString(issue.ID) {
-		result.Key = strings.ToUpper(issue.ID)
+	// An issue the sign-in cannot find is left out of the list rather than refused.
+	if len(answer.Entities) == 0 {
+		result.State = linkNotFound
+		return result
+	}
+	issue := answer.Entities[0]
+	if issue.Title == "" {
+		logf("links: %s answered %s in a shape this daemon does not read", result.Source, result.Key)
+		return result
+	}
+	if linearBareKey.MatchString(issue.Identifier) {
+		result.Key = strings.ToUpper(issue.Identifier)
 	}
 	result.State, result.URL = linkOK, httpsURL(issue.URL)
-	result.Title, result.Assignee = linkText(issue.Title, 300), linkText(issue.Assignee, 100)
+	result.Title = linkText(issue.Title, 300)
+	if issue.Assignee != nil {
+		result.Assignee = linkText(issue.Assignee.Name, 100)
+	}
 	if name := linkText(issue.Status, 60); name != "" {
 		result.Status = &linkStatus{Name: name, Type: linkText(issue.StatusType, 60)}
 	}
