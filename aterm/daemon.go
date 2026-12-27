@@ -1745,8 +1745,8 @@ func (d *daemon) closeSession(cl *client, message frame) error {
 	if shell := d.terminal(message.Target); shell != nil {
 		return d.closeTerminal(cl, message, shell)
 	}
-	target, ref := splitRef(message.Target)
-	s, err := d.oneNamed(target, onHost != "" || ref != "")
+	target, ref, qualified := d.localTarget(message.Target)
+	s, err := d.oneNamed(target, onHost != "" || qualified)
 	if err != nil {
 		return err
 	}
@@ -1811,8 +1811,8 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 			return err
 		}
 	}
-	target, ref := splitRef(message.Target)
-	s, err := d.oneNamed(target, ref != "")
+	target, ref, qualified := d.localTarget(message.Target)
+	s, err := d.oneNamed(target, qualified)
 	if err != nil {
 		return err
 	}
