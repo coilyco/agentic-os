@@ -1,7 +1,7 @@
 // The journeys the bad-network lane runs: the real app in jsdom, dialling a real daemon
 // through the bad link, and what a person would feel recorded for each one.
 import { randomUUID } from "node:crypto";
-import { composer, fireEvent, openCard, pause, pressSend, screen, screenText, typeInto, until, within, type Bed } from "../journeys/bed.ts";
+import { composer, fireEvent, openCard, pause, pressSend, screen, screenText, typeInto, until, within, type Bed, type Seat } from "../journeys/bed.ts";
 import { type Link } from "./link.ts";
 import { alpha, beta, cards, load1m, type Rig, type SeatSpec } from "./rig.ts";
 
@@ -28,7 +28,8 @@ export interface Ctx {
   states: string[];
 }
 
-const seatOf = (spec: SeatSpec) => ({ id: spec.session, name: spec.identity });
+// The bed types its seats as the mock roster's, which a throwaway daemon's are not.
+const seatOf = (spec: SeatSpec) => ({ id: spec.session, name: spec.identity }) as unknown as Seat;
 const ALPHA = seatOf(alpha);
 const BETA = seatOf(beta);
 const CARDS = seatOf(cards);
