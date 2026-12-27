@@ -3,31 +3,116 @@
   "start": "seat",
   "menu": "claude-2.1.341-77-ask-q2-typed-row",
   "steps": [
-    {"op": "eval", "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Menu.'))h.click();return h?h.getAttribute('aria-label'):'none'})()", "save": "header"},
-    {"op": "sleep", "seconds": 1},
-    {"op": "eval", "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Menu.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Menu'));if(t)t.click();return t?'tapped':'no tab'})()", "save": "switch"},
-    {"op": "wait", "pattern": "Fix before Friday", "timeout": 30},
-    {"op": "keyboard", "action": "close"},
-    {"op": "assert", "js": "!!document.querySelector('[data-sheet=\"true\"]')", "message": "the card is a full-screen sheet on the phone"},
-    {"op": "eval", "js": "JSON.stringify({sheet:!!document.querySelector('[data-sheet=\"true\"]'),role:document.querySelector('[data-sheet=\"true\"]')?.getAttribute('role'),field:!!document.querySelector('#choice-text'),inner:innerHeight,visual:Math.round(visualViewport.height),sheetHeight:Math.round(document.querySelector('[data-sheet=\"true\"]').getBoundingClientRect().height)})"},
-    {"op": "shot", "name": "sheet-keyboard-closed"},
-    {"op": "eval", "js": "(()=>{if(document.querySelector('#choice-text'))return 'field';const b=[...document.querySelectorAll('button')].find(e=>/Type something else/.test(e.textContent));if(b){b.click();return 'tapped'}return 'none'})()", "save": "reach"},
-    {"op": "sleep", "seconds": 1},
-    {"op": "tap", "selector": "#choice-text"},
-    {"op": "wait-keyboard", "state": "shown", "timeout": 30},
-    {"op": "sleep", "seconds": 2},
-    {"op": "shot", "name": "sheet-keyboard-open-empty"},
-    {"op": "fill", "selector": "#choice-text", "text": "Fix it, and test the map twice"},
-    {"op": "repeat", "times": 6, "save": "held", "steps": [
-      {"op": "sleep", "seconds": 1},
-      {"op": "assert", "js": "!!document.querySelector('[data-sheet=\"true\"]') && document.activeElement === document.querySelector('#choice-text') && document.querySelector('#choice-text').value === 'Fix it, and test the map twice'", "message": "the sheet is up, the box has focus and keeps its words"}
-    ]},
-    {"op": "eval", "js": "JSON.stringify({sheet:!!document.querySelector('[data-sheet=\"true\"]'),focused:document.activeElement===document.querySelector('#choice-text'),value:document.querySelector('#choice-text').value,visual:Math.round(visualViewport.height),sheetHeight:Math.round(document.querySelector('[data-sheet=\"true\"]').getBoundingClientRect().height),boxBottom:Math.round(document.querySelector('#choice-text').getBoundingClientRect().bottom)})"},
-    {"op": "assert", "js": "document.querySelector('#choice-text').getBoundingClientRect().bottom <= visualViewport.height", "message": "the answer box is above the keyboard"},
-    {"op": "shot", "name": "sheet-keyboard-open-typed"},
-    {"op": "keyboard", "action": "close"},
-    {"op": "sleep", "seconds": 2},
-    {"op": "assert", "js": "!!document.querySelector('[data-sheet=\"true\"]')", "message": "the sheet is still up after the keyboard closes"},
-    {"op": "shot", "name": "sheet-keyboard-closed-after"}
+    {
+      "op": "tap-text",
+      "text": "more seat"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap-text",
+      "text": "emulator-menu"
+    },
+    {
+      "op": "wait",
+      "pattern": "Fix before Friday",
+      "timeout": 30
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('[data-sheet=\"true\"]')",
+      "message": "the card is a full-screen sheet on the phone"
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify({sheet:!!document.querySelector('[data-sheet=\"true\"]'),role:document.querySelector('[data-sheet=\"true\"]')?.getAttribute('role'),field:!!document.querySelector('#choice-text'),inner:innerHeight,visual:Math.round(visualViewport.height),sheetHeight:Math.round(document.querySelector('[data-sheet=\"true\"]').getBoundingClientRect().height)})"
+    },
+    {
+      "op": "shot",
+      "name": "sheet-keyboard-closed"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{if(document.querySelector('#choice-text'))return 'field';const b=[...document.querySelectorAll('button')].find(e=>/Type something else/.test(e.textContent));if(b){b.click();return 'tapped'}return 'none'})()",
+      "save": "reach"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "tap",
+      "selector": "#choice-text"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "shown",
+      "timeout": 30
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "shot",
+      "name": "sheet-keyboard-open-empty"
+    },
+    {
+      "op": "fill",
+      "selector": "#choice-text",
+      "text": "Fix it, and test the map twice"
+    },
+    {
+      "op": "repeat",
+      "times": 6,
+      "save": "held",
+      "steps": [
+        {
+          "op": "sleep",
+          "seconds": 1
+        },
+        {
+          "op": "assert",
+          "js": "!!document.querySelector('[data-sheet=\"true\"]') && document.activeElement === document.querySelector('#choice-text') && document.querySelector('#choice-text').value === 'Fix it, and test the map twice'",
+          "message": "the sheet is up, the box has focus and keeps its words"
+        }
+      ]
+    },
+    {
+      "op": "eval",
+      "js": "JSON.stringify({sheet:!!document.querySelector('[data-sheet=\"true\"]'),focused:document.activeElement===document.querySelector('#choice-text'),value:document.querySelector('#choice-text').value,visual:Math.round(visualViewport.height),sheetHeight:Math.round(document.querySelector('[data-sheet=\"true\"]').getBoundingClientRect().height),boxBottom:Math.round(document.querySelector('#choice-text').getBoundingClientRect().bottom)})"
+    },
+    {
+      "op": "assert",
+      "js": "document.querySelector('#choice-text').getBoundingClientRect().bottom <= visualViewport.height",
+      "message": "the answer box is above the keyboard"
+    },
+    {
+      "op": "shot",
+      "name": "sheet-keyboard-open-typed"
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('[data-sheet=\"true\"]')",
+      "message": "the sheet is still up after the keyboard closes"
+    },
+    {
+      "op": "shot",
+      "name": "sheet-keyboard-closed-after"
+    }
   ]
 }
