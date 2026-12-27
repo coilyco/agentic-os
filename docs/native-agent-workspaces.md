@@ -1,6 +1,6 @@
 # Native agent workspaces
 
-The shared shell shadows `claude`, `codex`, `goose`, and `opencode`. A supported
+`treehouse` launches every native agent. A supported
 AOS binary first cleans recoverable predecessors and creates an isolated,
 fleet-shaped workspace. No timer, daemon, exit hook, or operator command runs.
 
@@ -14,8 +14,8 @@ Legacy JSON remains a rollout fallback. No embedded roster exists. Exact
 ### Role scope
 
 The plan carries a per-role selection beside residency, and an assigned-role
-launch links only its own role's selection. `treehouse gamedev` and `acompose
-gamedev claude` link the game checkouts, a `platform` launch does
+launch links only its own role's selection. A `treehouse gamedev`
+launch links the game checkouts, a `platform` launch does
 not, and neither pays for worktrees it will never open.
 
 Residency stays the full set, and everything except projection reads it: the
