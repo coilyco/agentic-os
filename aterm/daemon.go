@@ -171,7 +171,9 @@ type daemon struct {
 	// treehouse is the broker link once the daemon holds a Treehouse certificate, which
 	// host_name reissues through. A provisioned daemon sets it late, from a goroutine.
 	treehouse atomic.Pointer[brokerLink]
-	feedback  feedbackState
+	// identityLock holds the one broker dial of this identity directory (COI-6015).
+	identityLock atomic.Pointer[os.File]
+	feedback     feedbackState
 	// shimDir holds the `open` shims a seat's PATH leads with, empty for none.
 	shimDir string
 	// openers are the clients subscribed to open_url, guarded by mu.
