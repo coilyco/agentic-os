@@ -100,9 +100,9 @@ Single-purpose validators for cryptic failure modes. These plus [`just context-b
 `actions/tag-bump`, `create-release`, `upload-release-asset` and `bump-formula`
 run against the GitHub API. Each input is described in its `action.yml`.
 
-* **Token** - `token` defaults to the job token. A `GITHUB_TOKEN` tag starts no workflow and cannot write a tap, so those take an App token from `actions/app-token`: it decodes the base64 `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` with `COILYCO_OPS_APP_ID`, masks it, and mints a `contents:write` token for `repositories`, plus `workflows:write` when `workflows: write` is set, as `promote.yml` needs to push workflow edits (COI-2935). A reader narrows it with `contents: ""` and `actions: read`.
+* **Token** - `token` defaults to the job token. A `GITHUB_TOKEN` tag starts no workflow and cannot write a tap, so those take an App token from `actions/app-token`, which decodes the base64 `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` with `COILYCO_OPS_APP_ID`, masks it, and mints a `contents:write` token for `repositories`, plus `workflows:write` when `workflows: write` is set, as `promote.yml` needs to push workflow edits (COI-2935), and `pull_requests: write` for a pull request elsewhere. A reader narrows it with `contents: ""` and `actions: read`.
 * **Calls** - tag: `POST /git/refs`. An existing tag or release (422) is reused. Asset: raw body to `uploads.github.com`. Formula: Contents API, and an empty `url_template` writes the GitHub clone URL.
-* **Latest** - `make_latest` sets GitHub's one-per-repo latest flag on create and on reuse. `aos-cli-release` passes true and `aos-precommit-release` false. `release-latest.yml` re-marks a named release by hand.
-* **Proof** - `.github/workflows/release-actions-proof.yml` (manual) runs a real tag, release and asset on GitHub, reads them back, and deletes them. `tests/test_release_actions_api.py` runs each action against a fake API.
+* **Latest** - `make_latest` sets GitHub's one-per-repo latest flag on create and on reuse. `aos-cli-release` passes true and `aos-precommit-release` false. `release-latest.yml` re-marks one by hand.
+* **Proof** - `.github/workflows/release-actions-proof.yml` (manual) runs a real tag, release and asset, reads them back, and deletes them. `tests/test_release_actions_api.py` runs each action against a fake API.
 
 Callers pin a ref: `uses: coilyco/agentic-os/actions/<name>@<sha>`.
