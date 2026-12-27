@@ -19,6 +19,7 @@ What they learned does not leave with them. This skill is the inventory.
 ## The patterns
 
 * [Auto-mode denials and dispatch](references/classifier-denials.md) - who can authorize a gated step, the dispatch and shell rules, what to do with work behind a denied commit, and the session-wide "safety check" denial.
+* [Asking the human](references/asking-the-human.md) - the question tool, note and page routes, gate defaults and deadlines, the crunch-window freeze, and the provenance line for a brief that names infrastructure.
 
 ## Seven rules that bind every use of the current surface
 

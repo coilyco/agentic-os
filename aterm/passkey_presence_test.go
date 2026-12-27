@@ -125,16 +125,25 @@ func TestAnOrphanOfASessionCannotMintOnAPersonalHostWithoutTouchID(t *testing.T)
 	}
 }
 
-func TestAServerHostKeepsTheProcessWalkAndRaisesNoPrompt(t *testing.T) {
-	d, stub := personalDaemon(t, nil)
-	d.host.kind = hostDurable
-	terminal := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
-	nextFrame(t, terminal, "welcome")
-	if reply, err := terminal.request(frame{Type: "passkey_mint"}); err != nil || reply.Type != "passkey_minted" {
-		t.Fatalf("a terminal outside every session mints on a server: %+v, %v", reply, err)
-	}
-	if asked := stub.asked(); len(asked) != 0 {
-		t.Fatalf("a server should raise no Touch ID prompt: %q", asked)
+func TestAServerMintsNoCodeAndKeepsTheProcessWalkForRevoke(t *testing.T) {
+	for _, kind := range []hostKind{hostDurable, hostEphemeral} {
+		d, stub := personalDaemon(t, nil)
+		d.host.kind = kind
+		terminal := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
+		nextFrame(t, terminal, "welcome")
+		reply, err := terminal.request(frame{Type: "passkey_mint"})
+		if err == nil || reply.Reason != reasonMintOff || reply.Type == "passkey_minted" {
+			t.Fatalf("%s: a terminal outside every session mints no code on a server: %+v, %v", kind, reply, err)
+		}
+		if d.local().passkeys.code != "" {
+			t.Fatalf("%s: a refused mint left a code", kind)
+		}
+		if reply, err := terminal.request(frame{Type: "passkey_revoke"}); err != nil {
+			t.Fatalf("%s: revoke keeps the process walk on a server: %+v, %v", kind, reply, err)
+		}
+		if asked := stub.asked(); len(asked) != 0 {
+			t.Fatalf("%s: a server should raise no Touch ID prompt: %q", kind, asked)
+		}
 	}
 }
 

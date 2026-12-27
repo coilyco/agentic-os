@@ -28,7 +28,7 @@ type launchRequest struct {
 	// Conversation is the claude conversation id minted for this launch, so a
 	// later `treectl resume` can name it. Empty leaves the harness to pick.
 	Conversation string
-	// Identity is "<Adjective> <base name>" for a drawn adjective, "" for the base
+	// Identity is "<Adjective>-<base name>" for a drawn adjective, "" for the base
 	// name alone. See identity_pool.go.
 	Identity string
 	// Instance is the pool slot the daemon granted, "" for the bare name and "2"

@@ -2253,7 +2253,7 @@ export function refreshMachines(): Promise<void> {
 
 /** The broker's half of app push, or null in a build with no Treehouse addresses. */
 export const appRegistrar = brokerClient
-  ? { register: (token: string, device: string) => brokerClient.registerApp(token, device), unregister: (token: string) => brokerClient.unregisterApp(token) }
+  ? { register: (token: string, device: string, version?: string) => brokerClient.registerApp(token, device, version), unregister: (token: string) => brokerClient.unregisterApp(token) }
   : null;
 
 const signOutHooks: (() => Promise<void>)[] = [];

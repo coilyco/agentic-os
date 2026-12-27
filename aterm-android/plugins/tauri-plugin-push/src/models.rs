@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 pub struct Registered {
   pub token: String,
   pub device: String,
+  /// The installed app build. Old plugin answers carry none.
+  #[serde(default)]
+  pub version: String,
 }
 
 /// Kotlin's `token` answer, null before the first `register`.
@@ -55,7 +58,7 @@ mod tests {
     let token = "fGc0:APA91bSecretTokenValue";
     let shown = format!(
       "{:?} {:?}",
-      Registered { token: token.into(), device: "Pixel 8".into() },
+      Registered { token: token.into(), device: "Pixel 8".into(), version: "0.74.0".into() },
       Token { token: Some(token.into()) }
     );
     assert!(!shown.contains("APA91b") && shown.contains("Pixel 8"), "{shown}");
@@ -63,8 +66,11 @@ mod tests {
 
   #[test]
   fn kotlin_answers_decode() {
-    let registered: Registered = serde_json::from_value(serde_json::json!({"token": "t:1", "device": "Pixel 8"})).unwrap();
+    let registered: Registered = serde_json::from_value(serde_json::json!({"token": "t:1", "device": "Pixel 8", "version": "0.74.0"})).unwrap();
     assert_eq!(registered.token, "t:1");
+    assert_eq!(registered.version, "0.74.0");
+    let old: Registered = serde_json::from_value(serde_json::json!({"token": "t:1", "device": "Pixel 8"})).unwrap();
+    assert_eq!(old.version, "");
     let none: Token = serde_json::from_value(serde_json::json!({"token": null})).unwrap();
     assert_eq!(none, Token::default());
   }
