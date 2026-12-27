@@ -288,13 +288,10 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 			return err
 		}
 	}
-	credentialsApplied := false
 	if nativeLaunchSpecEnabled() {
 		if command, err = resolveSpecLaunch(ctx, command); err != nil {
 			return err
 		}
-		// resolveSpecLaunch exported them before it wrote the MCP config.
-		credentialsApplied = true
 	}
 	if command, err = applyConfiguredPermissionMode(command, harness); err != nil {
 		return err
@@ -314,9 +311,6 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 		if strings.TrimSpace(os.Getenv(key)) != "" {
 			fmt.Fprintf(runtime.Stderr, "aos: withheld %s from %s: an Anthropic API key is for operational checks only\n", key, harness)
 		}
-	}
-	if !credentialsApplied {
-		applyNativeLaunchCredentials(ctx, runtime.Stderr, role)
 	}
 	runtime.Progress.Ready()
 	recheckNativeClaudeTrust(runtime, workspace.Trust)

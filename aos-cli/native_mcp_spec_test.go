@@ -113,7 +113,7 @@ func TestSpecOpenCodeScopeSetsTheInlineConfig(t *testing.T) {
 func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	servers := map[string]mcpScopeServer{
 		"linear": {URL: "https://example.invalid/mcp", Headers: map[string]string{
-			"Authorization": "${LINEAR_MCP_AUTHORIZATION:-}", "X-Static": "fixed",
+			"Authorization": "${EXAMPLE_MCP_AUTHORIZATION:-}", "X-Static": "fixed",
 		}},
 		"defaulted": {URL: "https://example.invalid/d", Headers: map[string]string{"X-Mode": "${MODE:-ro}"}},
 	}
@@ -138,7 +138,7 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 		return config.Servers, strings.Join(selection.headerOmissions(), "\n")
 	}
 
-	for name, env := range map[string]map[string]string{"unset": {}, "blank": {"LINEAR_MCP_AUTHORIZATION": " \n"}} {
+	for name, env := range map[string]map[string]string{"unset": {}, "blank": {"EXAMPLE_MCP_AUTHORIZATION": " \n"}} {
 		got, omitted := write(env)
 		headers, _ := got["linear"]["headers"].(map[string]any)
 		if _, present := headers["Authorization"]; present {
@@ -147,7 +147,7 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 		if headers["X-Static"] != "fixed" {
 			t.Fatalf("%s: a static header was dropped: %v", name, headers)
 		}
-		if !strings.Contains(omitted, "linear") || !strings.Contains(omitted, "LINEAR_MCP_AUTHORIZATION") {
+		if !strings.Contains(omitted, "linear") || !strings.Contains(omitted, "EXAMPLE_MCP_AUTHORIZATION") {
 			t.Fatalf("%s: the launch does not name the cause: %q", name, omitted)
 		}
 		if strings.Contains(omitted, "X-Mode") || got["defaulted"]["headers"] == nil {
@@ -155,9 +155,9 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 		}
 	}
 
-	got, omitted := write(map[string]string{"LINEAR_MCP_AUTHORIZATION": "Bearer s3cret"})
+	got, omitted := write(map[string]string{"EXAMPLE_MCP_AUTHORIZATION": "Bearer s3cret"})
 	headers, _ := got["linear"]["headers"].(map[string]any)
-	if headers["Authorization"] != "${LINEAR_MCP_AUTHORIZATION:-}" || omitted != "" {
+	if headers["Authorization"] != "${EXAMPLE_MCP_AUTHORIZATION:-}" || omitted != "" {
 		t.Fatalf("a readable secret changed the entry: %v %q", headers, omitted)
 	}
 }
