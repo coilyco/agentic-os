@@ -452,6 +452,10 @@ repo-test-gate *ARGS:
 ssm-path *ARGS:
     @uv run python -m agentic_os.pre_commit.check_ssm_path "$@"
 
+# Compare each workspace repo's committed pointer description with GitHub's. Exit 1 on a diff, 2 on a fetch error. `--write` regenerates, and writes nothing if a fetch failed.
+sweep-repo-pointers *ARGS:
+    @uv run python -m agentic_os.repo_pointer_sweep "$@"
+
 # Read-only sweep: run the documentation-layout check across every workspace git repo and report passing/failing/disabled plus per-repo violation detail.
 sweep-documentation-layout *ARGS:
     @uv run python scripts/sweep-documentation-layout.py "$@"
