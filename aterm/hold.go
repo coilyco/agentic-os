@@ -175,6 +175,13 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return replyHold(out, exitMissing, fmt.Errorf("start %s: %w", spec.Argv[0], err))
 	}
+	seat, err := parseSeatUser(spec.SeatUser)
+	if err == nil && seat != nil {
+		err = seatUserSupported()
+	}
+	if err != nil {
+		return replyHold(out, 0, err)
+	}
 	_ = os.Remove(socket)
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
@@ -188,6 +195,10 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 	command.Args[0] = spec.Argv[0]
 	command.Env = spec.Env
 	command.Dir = spec.Cwd
+	if seat != nil {
+		command.Env = seat.env(command.Env)
+		command.SysProcAttr = seat.attr(nil)
+	}
 	size := &pty.Winsize{Rows: uint16(clampSize(spec.Rows, 24)), Cols: uint16(clampSize(spec.Cols, 80))}
 	ptmx, err := pty.StartWithSize(command, size)
 	if err != nil {

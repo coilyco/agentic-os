@@ -88,6 +88,16 @@ func newDaemonCommand() *cli.Command {
 			},
 			&cli.StringFlag{Name: "client-dir", Value: defaultClientDir(), Usage: "built treehouse client served at /"},
 			&cli.DurationFlag{Name: "idle", Value: daemonIdle, Usage: "exit after this long with no session and no client, 0 for never"},
+			&cli.StringFlag{
+				Name:    "seat-user",
+				Usage:   "uid:gid to run seats as, so a seat cannot read the daemon's files. Linux only, the daemon must be root",
+				Sources: cli.EnvVars("ATERM_SEAT_USER"),
+			},
+			&cli.StringFlag{
+				Name:    "seat-proof",
+				Usage:   "one command to run as the seat user at start, its output logged, to show what a seat sees",
+				Sources: cli.EnvVars("ATERM_SEAT_PROOF"),
+			},
 			&cli.BoolFlag{Name: "end-sessions", Usage: "end every session when the daemon stops, instead of leaving them for the next daemon"},
 			&cli.StringFlag{
 				Name:    "sentry-dsn",
@@ -349,6 +359,8 @@ func newDaemonCommand() *cli.Command {
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),
 				EndSessions:        cmd.Bool("end-sessions"),
+				SeatUser:           cmd.String("seat-user"),
+				SeatProof:          cmd.String("seat-proof"),
 				SentryDSN:          cmd.String("sentry-dsn"),
 				VAPIDKey:           cmd.String("vapid-key"),
 				ApproveEnrollments: cmd.Bool("approve-enrollments"),
