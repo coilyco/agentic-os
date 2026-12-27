@@ -2,10 +2,10 @@
   "name": "a seat's /login and an accounts page open in the device browser, and a Turnstile iframe trips the pane's check (COI-3812). Not covered: a real Cloudflare challenge",
   "start": "seat",
   "opens": [
-    "https://claude.ai/oauth/authorize?client_id=fixture&response_type=code&state=fixture",
-    "https://accounts.google.com/o/oauth2/v2/auth?client_id=fixture",
+    "{fixture}/turnstile.html",
     "https://example.com/plain",
-    "{fixture}/turnstile.html"
+    "https://accounts.google.com/o/oauth2/v2/auth?client_id=fixture",
+    "https://claude.ai/oauth/authorize?client_id=fixture&response_type=code&state=fixture"
   ],
   "steps": [
     {
@@ -18,69 +18,13 @@
     },
     {
       "op": "eval",
-      "js": "String(document.querySelectorAll('section[aria-label=\\\"A seat opened a page\\\"]').length)",
-      "save": "cards"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
-      "save": "lead_fixture"
-    },
-    {
-      "op": "assert",
-      "js": "'$lead_fixture'.includes('Show here')",
-      "message": "a plain http page on the runner's loopback is shown in the seat's browser pane, so the control page is not sent outside"
-    },
-    {
-      "op": "tap",
-      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
-    },
-    {
-      "op": "wait",
-      "pattern": "Cloudflare check, which can't pass",
-      "timeout": 60
-    },
-    {
-      "op": "shot",
-      "name": "turnstile-in-pane"
-    },
-    {
-      "op": "assert",
-      "js": "!!document.querySelector('[aria-label=\"Cloudflare check\"] button')",
-      "message": "a challenges.cloudflare.com iframe on the followed page trips cloudflare_check and the pane offers the device browser"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
-      "save": "lead_plain"
-    },
-    {
-      "op": "tap-text",
-      "text": "Not now"
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
-      "save": "lead_google"
-    },
-    {
-      "op": "assert",
-      "js": "'$lead_google'.includes('Open in browser')",
-      "message": "an accounts.google.com sign-in page is offered the device browser, never the streamed pane"
-    },
-    {
-      "op": "tap-text",
-      "text": "Not now"
-    },
-    {
-      "op": "eval",
       "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
       "save": "lead_claude"
     },
     {
       "op": "assert",
-      "js": "'$lead_claude'.includes('Open in browser')",
-      "message": "a seat's /login (claude.ai oauth authorize) is offered the device browser, never the streamed pane"
+      "js": "'$lead_claude'.includes('Open in browser')&&!'$lead_claude'.includes('Show here')",
+      "message": "a seat's /login (claude.ai oauth authorize) is offered the device browser and never Show here"
     },
     {
       "op": "adb",
@@ -137,6 +81,84 @@
     {
       "op": "shot",
       "name": "login-opened-in-chrome"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
+      "save": "lead_google"
+    },
+    {
+      "op": "assert",
+      "js": "'$lead_google'.includes('Open in browser')&&!'$lead_google'.includes('Show here')",
+      "message": "an accounts.google.com sign-in page is offered the device browser and never Show here"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');const b=c&&[...c.querySelectorAll('button')].find(x=>x.textContent.includes('Not now'));if(b)b.click();return b?'dismissed':'none'})()",
+      "expect": "dismissed"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
+      "save": "lead_plain"
+    },
+    {
+      "op": "assert",
+      "js": "'$lead_plain'.includes('Show here')",
+      "message": "a plain page is shown in the seat's browser pane, so the control is not sent outside"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');const b=c&&[...c.querySelectorAll('button')].find(x=>x.textContent.includes('Not now'));if(b)b.click();return b?'dismissed':'none'})()",
+      "expect": "dismissed"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const c=document.querySelector('section[aria-label=\\\"A seat opened a page\\\"]');return c?c.querySelector('button.primary').getAttribute('aria-label')+' | '+c.querySelector('.url').textContent:'none'})()",
+      "save": "lead_fixture"
+    },
+    {
+      "op": "assert",
+      "js": "'$lead_fixture'.includes('Show here')",
+      "message": "the fixture page is shown in the pane"
+    },
+    {
+      "op": "tap",
+      "selector": "section[aria-label=\"A seat opened a page\"] button.primary"
+    },
+    {
+      "op": "wait",
+      "pattern": "Cloudflare check, which can't pass",
+      "timeout": 60
+    },
+    {
+      "op": "shot",
+      "name": "turnstile-in-pane"
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('[aria-label=\"Cloudflare check\"] button')",
+      "message": "a challenges.cloudflare.com iframe on the followed page trips cloudflare_check and the pane offers the device browser"
     }
   ]
 }
