@@ -218,21 +218,27 @@ export async function dropAndRecover(ctx: Ctx, kind: string, seconds: number, ca
   const words = `typed during the drop ${randomUUID().slice(0, 6)}`;
   const taken0 = ctx.rig.received(alpha).length;
   const states0 = ctx.states.length;
-  // A disabled Send is an answer too.
+  // A Send that never enables is an answer too, so say whether it was pressed.
+  let clicked = false;
   try {
     typeInto(composer(), words);
-    const send = document.querySelector<HTMLButtonElement>("form.composer button.primary");
-    if (send && !send.disabled) fireEvent.click(send);
+    for (let wait = 0; wait < 30 && !clicked; wait++) {
+      await pause(100);
+      const send = document.querySelector<HTMLButtonElement>("form.composer button.primary:enabled");
+      if (send) fireEvent.click(send);
+      clicked = Boolean(send);
+    }
   } catch {
     // The page refused it, which the notice below records.
   }
   await pause(1000);
-  const during = document.body.textContent ?? "";
+  let during = document.body.textContent ?? "";
   // A switch has no end: the old path is gone at once, a new one up in seconds.
   const until_ = dropped + (seconds ? seconds * 1000 : 40_000);
   const noticed = await waitFor(() => !usable(), Math.max(0, until_ - now()));
   const noticedAfter = noticed === null ? null : Math.round(((now() - dropped) / 1000) * 100) / 100;
   await pause(Math.max(0, until_ - now()));
+  during += document.body.textContent ?? "";
   if (!kind.startsWith("switch")) ctx.link.restore();
   const up = now();
   const back = await waitFor(usable, capMs);
@@ -250,6 +256,8 @@ export async function dropAndRecover(ctx: Ctx, kind: string, seconds: number, ca
   const arrived = await waitFor(() => ctx.rig.received(alpha).slice(taken0).some((line) => line.text.includes(words)), 45_000);
   const taken = ctx.rig.received(alpha).slice(taken0).filter((line) => line.text.includes(words));
   const draft = composer()?.value ?? "";
+  // The client's notice can come after the link is back, so read the end state too.
+  during += document.body.textContent ?? "";
   const false_states = ctx.states.slice(states0);
   record(ctx, `recover-${kind}`, back !== null, back, before, {
     outage_seconds: seconds,
@@ -259,6 +267,7 @@ export async function dropAndRecover(ctx: Ctx, kind: string, seconds: number, ca
     stuck_screen: stuck,
     false_states,
     send_during_drop: {
+      send_pressed: clicked,
       seat_received: taken.length,
       arrived_after_back: arrived === null ? null : Math.round((looked + arrived) * 10) / 10,
       not_sent_notice: during.includes("Not sent") || during.includes("Not confirmed"),
