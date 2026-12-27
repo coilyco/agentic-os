@@ -338,7 +338,7 @@ func TestLoadNativeMCPInventoryRefusesAMalformedEnvHeaderMapping(t *testing.T) {
 const linearHeaderInventory = `{
   "imports": [],
   "mcpServers": {
-    "linear": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"Authorization": "${LINEAR_MCP_AUTHORIZATION:-}", "X-Static": "fixed"}, "x-codex": {"envHttpHeaders": {"Authorization": "LINEAR_MCP_AUTHORIZATION"}}},
+    "linear": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"Authorization": "${EXAMPLE_MCP_AUTHORIZATION:-}", "X-Static": "fixed"}, "x-codex": {"envHttpHeaders": {"Authorization": "EXAMPLE_MCP_AUTHORIZATION"}}},
     "defaulted": {"baseUrl": "https://mcp.example.test/d", "headers": {"X-Mode": "${MODE:-ro}", "X-Home": "${HOME}/token"}}
   }
 }
@@ -369,7 +369,7 @@ func projectLinearHeaders(t *testing.T, home, inventoryPath string, check bool, 
 	return claude.Servers, result
 }
 
-// An unset or blank LINEAR_MCP_AUTHORIZATION leaves the header off the Claude registry
+// An unset or blank EXAMPLE_MCP_AUTHORIZATION leaves the header off the Claude registry
 // and the projection names the cause. A readable value leaves the entry as it was.
 func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	root := t.TempDir()
@@ -378,7 +378,7 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	writeNativeMCPTestFile(t, inventoryPath, linearHeaderInventory)
 	writeNativeMCPTestFile(t, filepath.Join(home, ".claude.json"), `{"theme":"dark"}`+"\n")
 
-	for name, env := range map[string]map[string]string{"unset": {}, "blank": {"LINEAR_MCP_AUTHORIZATION": " \n"}} {
+	for name, env := range map[string]map[string]string{"unset": {}, "blank": {"EXAMPLE_MCP_AUTHORIZATION": " \n"}} {
 		servers, result := projectLinearHeaders(t, home, inventoryPath, false, env)
 		headers, _ := servers["linear"]["headers"].(map[string]any)
 		if _, present := headers["Authorization"]; present || headers["X-Static"] != "fixed" {
@@ -389,7 +389,7 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 			t.Fatalf("%s: a header with a default or ${HOME} was judged unreadable: %v", name, defaulted)
 		}
 		omitted := strings.Join(result.HeaderOmissions, "\n")
-		for _, want := range []string{"linear", "Authorization", "LINEAR_MCP_AUTHORIZATION", "aws sso login"} {
+		for _, want := range []string{"linear", "Authorization", "EXAMPLE_MCP_AUTHORIZATION", "aws sso login"} {
 			if !strings.Contains(omitted, want) {
 				t.Fatalf("%s: omission line lacks %q: %q", name, want, omitted)
 			}
@@ -410,10 +410,10 @@ func TestProjectNativeMCPLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 		t.Fatalf("foreign Claude state was not preserved: %v\n%s", err, raw)
 	}
 
-	readable := map[string]string{"LINEAR_MCP_AUTHORIZATION": "Bearer s3cret"}
+	readable := map[string]string{"EXAMPLE_MCP_AUTHORIZATION": "Bearer s3cret"}
 	servers, result := projectLinearHeaders(t, home, inventoryPath, false, readable)
 	headers, _ := servers["linear"]["headers"].(map[string]any)
-	if headers["Authorization"] != "${LINEAR_MCP_AUTHORIZATION:-}" || len(result.HeaderOmissions) != 0 {
+	if headers["Authorization"] != "${EXAMPLE_MCP_AUTHORIZATION:-}" || len(result.HeaderOmissions) != 0 {
 		t.Fatalf("a readable credential changed the entry: %v %q", headers, result.HeaderOmissions)
 	}
 	raw, err = os.ReadFile(filepath.Join(home, ".claude.json"))
@@ -437,7 +437,7 @@ func TestProjectNativeMCPWithoutAnEnvironmentKeepsEveryHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(home, ".claude.json"))
-	if err != nil || !strings.Contains(string(raw), "${LINEAR_MCP_AUTHORIZATION:-}") || len(result.HeaderOmissions) != 0 {
+	if err != nil || !strings.Contains(string(raw), "${EXAMPLE_MCP_AUTHORIZATION:-}") || len(result.HeaderOmissions) != 0 {
 		t.Fatalf("a nil Environment judged a header: %v %q\n%s", err, result.HeaderOmissions, raw)
 	}
 }
