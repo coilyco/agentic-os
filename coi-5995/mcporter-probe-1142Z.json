@@ -1,0 +1,9 @@
+{
+  "server": "linear",
+  "tool": "QueryIssueActivity",
+  "error": "Tool 'QueryIssueActivity' is not accessible on server 'linear' (blocked by configuration).",
+  "issue": {
+    "kind": "other",
+    "rawMessage": "Tool 'QueryIssueActivity' is not accessible on server 'linear' (blocked by configuration)."
+  }
+}

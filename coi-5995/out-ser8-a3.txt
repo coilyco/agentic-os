@@ -1,0 +1,69 @@
+{
+ "table": {
+  "GATE": {
+   "n": 434,
+   "n_wait": 434,
+   "median_min": 119.8169,
+   "p90_min": 1381.6335666666666
+  },
+  "KAI": {
+   "n": 12,
+   "n_wait": 12,
+   "median_min": 4.45965,
+   "p90_min": 1135.1619833333332
+  },
+  "KAI-unstamped": {
+   "n": 2,
+   "n_wait": 2,
+   "median_min": 51.3359,
+   "p90_min": 53.631883333333334
+  },
+  "KAI-unstamped-unprompted": {
+   "n": 3,
+   "n_wait": 0,
+   "median_min": null,
+   "p90_min": null
+  },
+  "OTHER": {
+   "n": 51,
+   "n_wait": 0,
+   "median_min": null,
+   "p90_min": null
+  },
+  "SEAT": {
+   "n": 2430,
+   "n_wait": 2430,
+   "median_min": 0.5952666666666667,
+   "p90_min": 1.01065
+  },
+  "SEAT-role-unknown": {
+   "n": 9,
+   "n_wait": 9,
+   "median_min": 0.58045,
+   "p90_min": 1.0778166666666666
+  },
+  "SEAT-same-role": {
+   "n": 516,
+   "n_wait": 0,
+   "median_min": null,
+   "p90_min": null
+  }
+ },
+ "coverage": {
+  "stores": 237,
+  "stores_with_window_time": 68,
+  "seat_hours": 6053.2,
+  "stores_per_role": {
+   "game-dev": 10,
+   "unknown": 5,
+   "eng-platform": 40,
+   "frontend-eng": 6,
+   "sysadmin-senior": 4,
+   "scientist": 1,
+   "dev-advocate": 1,
+   "prod-director": 1
+  },
+  "excluded_sessions": {}
+ }
+}
+coi_refs 585
