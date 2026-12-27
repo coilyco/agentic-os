@@ -34,4 +34,4 @@ For these, look at the screen yourself with a browser tool against the dev Mock 
 
 ## The network is shut
 
-`bed.ts` refuses every websocket and fetch except to a mock the test file started. A test that plays accounts or a broker replaces `fetch` itself (`sign-out.dom.test.ts`).
+`bed.ts` refuses every websocket and fetch except to a mock the test file started. `startBedAt(url)` opens it to one real daemon for the bad-network lane ([bad-network.md](bad-network.md)). A test that plays accounts or a broker replaces `fetch` itself (`sign-out.dom.test.ts`).
