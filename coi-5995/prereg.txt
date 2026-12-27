@@ -57,3 +57,22 @@ the source becomes the transcript directories on both hosts. Class rules and wai
   files, per host.
 * B4. ser8 is re-run in directory mode as well, so both hosts use one input rule. The ledger-mode
   outputs stay as records.
+
+Amendment 3, 2026-12-27T11:39:21Z, written before any Linear dwell data is read. Ruling: (b), from merry-griffin
+via calm-griffin at 11:38Z. Their reasoning, quoted: "Merry's case against is that amending after seeing counts
+invites a biased cut. The ruling stands because the amendment is written before any dwell data is read and cuts
+on input type, not outcome. It reverses if the after-table needs dwell on all records, in which case (a) runs
+overnight at the same pace."
+* C1. Record set: every COI-<n> named in a SEAT or SEAT-role-unknown input, in a transcript file that
+  also holds at least one KAI-class input (KAI, KAI-unstamped, or either one -unprompted) in the window.
+  To make this computable, each output row gains "file": the first 12 hex digits of sha256 of the file's
+  real path, with no path text. Both hosts re-run with this blob. Waits and classes don't change.
+* C2. Linear pulls run through a committed script that calls mcporter linear.QueryIssueActivity with
+  10 records per call, include ["history"], the window as dateRange, and limit 100. Each page with hasMore
+  is fetched with skip, and each page counts as a call. Calls are at least 120 s apart. The raw responses
+  are saved to files, and no model reads or transcribes the data path.
+* C3. Dwell: a status_change described as 'Changed status from "X" to "Y"' with Y = In Review opens
+  an interval, and one with X = In Review closes it. If the first in-window change has X = In Review,
+  its interval starts at the window start. An interval still open closes at the window end. Report
+  per-record In Review minutes, plus: number of records, number with 0, and the median and p90 (nearest-rank)
+  among records with more than 0. A record whose pull errors is counted as errored, with no dwell.

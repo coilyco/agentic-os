@@ -6,6 +6,7 @@ STORES_JSON is the output of `treehouse transcript --stores` on this host.
 """
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -85,6 +86,7 @@ def classify(text, my_role):
 
 
 def scan(path, role):
+    fid = hashlib.sha256(os.path.realpath(path).encode()).hexdigest()[:12]
     rows = []
     entries = []
     for line in open(path, errors="replace"):
@@ -135,7 +137,7 @@ def scan(path, role):
                     sent -= dt.timedelta(days=1)
                 wait = (ack - sent).total_seconds() / 60
             rows.append({"t": t.isoformat(), "cls": cls, "wait_min": wait,
-                         "embedded": embedded, "role": role,
+                         "embedded": embedded, "role": role, "file": fid,
                          "coi": sorted(set(COI.findall(s))) if cls.startswith("SEAT") and cls != "SEAT-same-role" else []})
     return rows, span
 
