@@ -53,8 +53,8 @@ def test_render_skill_default_org_is_the_fleet_home_org():
 
 
 def test_render_skill_org_overrides_pointer_path():
-    text = render_skill("deploy", "A monorepo. Triggers - deploy", "coilyco-bridge")
-    assert "Repository `coilyco-bridge/deploy`. Checkout at `~/projects/coilyco-bridge/deploy/` when resident." in text
+    text = render_skill("deploy", "A monorepo. Triggers - deploy", "example-org")
+    assert "Repository `example-org/deploy`. Checkout at `~/projects/example-org/deploy/` when resident." in text
     assert "coilysiren" not in text
 
 
@@ -77,13 +77,13 @@ def test_dot_repository_render_and_drift_check_preserve_real_path():
     text = render_skill(
         ".github",
         "Organization profile. Triggers - .github",
-        "coilyco-bridge",
+        "example-org",
     )
-    skill_name = repo_skill_name(".github", "coilyco-bridge")
+    skill_name = repo_skill_name(".github", "example-org")
 
     assert f"name: {skill_name}" in text
-    assert "Repository `coilyco-bridge/.github`. Checkout at `~/projects/coilyco-bridge/.github/` when resident." in text
-    assert check_drift(skill_name, text, "coilyco-bridge") == []
+    assert "Repository `example-org/.github`. Checkout at `~/projects/example-org/.github/` when resident." in text
+    assert check_drift(skill_name, text, "example-org") == []
 
 
 def test_check_drift_uses_org_for_byte_match():

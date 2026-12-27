@@ -15,10 +15,8 @@ _siren_aos_root=${AOS_REPO_ROOT:-${GITHUB_WORKSPACE:-/workspace/agentic-os}}
 if ! git -C "$_siren_aos_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   for _siren_aos_root in \
     /workspace/coilyco/agentic-os \
-    /workspace/coilyco-flight-deck/agentic-os \
     /workspace/agentic-os \
-    "$HOME/projects/coilyco/agentic-os" \
-    "$HOME/projects/coilyco-flight-deck/agentic-os"; do
+    "$HOME/projects/coilyco/agentic-os"; do
     if git -C "$_siren_aos_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
       break
     fi

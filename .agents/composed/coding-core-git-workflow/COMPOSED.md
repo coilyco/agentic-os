@@ -5,7 +5,7 @@ description: Git workflow for Kai's repositories. Covers GitHub for git, the Lin
 
 # Git workflow
 
-Default across `~/projects/coilyco-*/*` and `~/projects/coilysiren/*`:
+Default across `~/projects/coilyco/*` and `~/projects/coilysiren/*`:
 
 <!-- TODO: a different ruleset for bridge -->
 
