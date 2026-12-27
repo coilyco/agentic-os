@@ -1616,6 +1616,9 @@ func (d *daemon) send(c *conn, message frame) error {
 			return d.sendLocal(c, message, sender)
 		}
 	}
+	if !message.New && !message.Launch && !strings.Contains(message.Target, "@") {
+		message.Target = d.coordinatorTarget(message.Target, sender)
+	}
 	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
 		if name == "" || host == "" {
 			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))

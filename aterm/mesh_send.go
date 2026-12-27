@@ -38,6 +38,8 @@ type meshSeat struct {
 	State    string `json:"state,omitempty"`
 	// Ref is what a seat's close or drop over the mesh is checked against.
 	Ref string `json:"ref,omitempty"`
+	// Activity is the seat's own lane note, so a director on another host reads it.
+	Activity string `json:"activity,omitempty"`
 	// SameNode says this daemon's machine runs it too. The asking daemon sets it.
 	SameNode bool `json:"same_node,omitempty"`
 }
@@ -85,7 +87,7 @@ func (d *daemon) meshSeats(target string) []meshSeat {
 	seats := []meshSeat{}
 	for _, view := range d.views() {
 		if target == "" || wanted[view.Name] {
-			seats = append(seats, meshSeat{Name: view.Name, Role: view.Role, Identity: view.Identity, Seat: view.Seat, State: view.State, Ref: view.Ref})
+			seats = append(seats, meshSeat{Name: view.Name, Role: view.Role, Identity: view.Identity, Seat: view.Seat, State: view.State, Ref: view.Ref, Activity: view.Activity})
 		}
 	}
 	return seats
@@ -129,6 +131,7 @@ func (d *daemon) meshPeersOf(links []*meshLink) []meshPeer {
 				if seat.State != "" && !safeWord(seat.State) {
 					seat.State = ""
 				}
+				seat.Activity = cleanLine(seat.Activity, maxActivityRunes)
 				peer.seats = append(peer.seats, seat)
 			}
 			found[index] = peer
@@ -151,6 +154,57 @@ func (d *daemon) remoteSeats() []meshSeat {
 		seats = append(seats, peer.seats...)
 	}
 	return seats
+}
+
+// coordinatorRoles are the roles a send by role alone resolves by rule when several
+// seats hold it, the first by name taking the message (COI-5070).
+var coordinatorRoles = map[string]bool{"prod-director": true}
+
+// pickCoordinator is the seat a role send goes to by rule, or "" when fewer than two
+// hold the role. Remote seats carry name@host in To.
+func pickCoordinator(local []string, remote []meshSeat) string {
+	type candidate struct{ name, to string }
+	var all []candidate
+	for _, name := range local {
+		all = append(all, candidate{name, name})
+	}
+	for _, seat := range remote {
+		all = append(all, candidate{seat.Name, seat.To})
+	}
+	if len(all) < 2 {
+		return ""
+	}
+	best := all[0]
+	for _, each := range all[1:] {
+		if each.name < best.name || (each.name == best.name && each.to < best.to) {
+			best = each
+		}
+	}
+	return best.to
+}
+
+// coordinatorTarget is where a send to a coordinator role goes, or the target unchanged.
+func (d *daemon) coordinatorTarget(target string, sender *ptySession) string {
+	role := strings.TrimSpace(target)
+	if !coordinatorRoles[role] {
+		return target
+	}
+	var local []string
+	for _, s := range d.resolve(role) {
+		if s != sender && s.role == role {
+			local = append(local, s.name)
+		}
+	}
+	var remote []meshSeat
+	for _, seat := range matchRemote(d.remoteSeats(), role) {
+		if seat.Role == role {
+			remote = append(remote, seat)
+		}
+	}
+	if picked := pickCoordinator(local, remote); picked != "" {
+		return picked
+	}
+	return target
 }
 
 // matchRemote applies resolve's tiers across every linked host's seats.
@@ -191,7 +245,35 @@ func (d *daemon) linkTo(host string) *meshLink {
 		return link
 	}
 	d.sweepMesh(func(string, string) {})
-	return d.mesh.link(host)
+	if link := d.mesh.link(host); link != nil {
+		return link
+	}
+	if alias := d.hostAlias(host); alias != "" {
+		return d.mesh.link(alias)
+	}
+	return nil
+}
+
+// hostAlias is the tailnet name of the one peer whose machine hostname is host, so
+// `seat@kserv` reaches a daemon the tailnet calls something else (COI-5070).
+func (d *daemon) hostAlias(host string) string {
+	if d.discovery.peers == nil {
+		return ""
+	}
+	_, peers, err := d.discovery.peers()
+	if err != nil {
+		return ""
+	}
+	var found []string
+	for _, peer := range peers {
+		if strings.EqualFold(peer.HostName, host) && !strings.EqualFold(shortName(peer.FQDN), host) {
+			found = append(found, shortName(peer.FQDN))
+		}
+	}
+	if len(found) != 1 {
+		return ""
+	}
+	return found[0]
 }
 
 // noLink is the refusal for a host this daemon holds no link with.
