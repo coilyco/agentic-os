@@ -1,0 +1,22 @@
+{"type":"attachment","timestamp":"2026-12-21T00:00:00Z","attachment":{"type":"instructions","files":[{"content":"Agent-compose assigned you the `eng-platform` role from the caller"}]}}
+{"type": "user", "timestamp": "2026-12-21T10:05:30Z", "message": {"content": "[from prod-director Calm Griffin@kai-server, sent 10:00Z, <1m ago] do COI-12"}}
+{"type": "assistant", "timestamp": "2026-12-21T10:06:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-21T10:10:00Z", "message": {"content": "[from eng-platform Brisk Beetle, sent 10:09Z] same role"}}
+{"type": "assistant", "timestamp": "2026-12-21T10:11:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "assistant", "timestamp": "2026-12-21T11:00:00Z", "message": {"content": [{"type": "tool_use", "name": "mcp__treehouse__publish_page"}]}}
+{"type": "user", "timestamp": "2026-12-21T12:30:00Z", "message": {"content": "[from treehouse answer-abc, sent 12:30Z] The operator answered"}}
+{"type": "assistant", "timestamp": "2026-12-21T12:31:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-21T13:00:00Z", "message": {"content": "[from treehouse timer-1, sent 13:00Z] Your own timer, armed 2026-12-21T12:40:00Z, due x"}}
+{"type": "assistant", "timestamp": "2026-12-21T13:01:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-21T14:00:00Z", "message": {"content": "plain kai words"}}
+{"type": "assistant", "timestamp": "2026-12-21T14:01:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-21T14:30:00Z", "message": {"content": [{"type": "tool_result", "content": "out\nThe user sent a new message while you were working:\n[from scientist Resolute Frog, sent 14:29Z] hi COI-7\n\nThis is how Claude Code surfaces"}]}}
+{"type": "assistant", "timestamp": "2026-12-21T14:33:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-21T15:00:00Z", "message": {"content": "<system-reminder>x"}}
+{"type": "user", "timestamp": "2026-12-28T00:00:00Z", "message": {"content": "[from prod-director Calm Griffin, sent 00:00Z] outside window"}}
+{"type": "user", "timestamp": "2026-12-21T00:10:00Z", "message": {"content": "[from prod-director Calm Griffin, sent 23:58Z] across midnight"}}
+{"type": "assistant", "timestamp": "2026-12-21T00:12:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "attachment", "timestamp": "2026-12-22T09:00:30Z", "attachment": {"type": "queued_command", "prompt": "[from sysadmin-senior Swift Turtle@kai-server, sent 09:00Z] queued COI-9", "commandMode": "prompt"}}
+{"type": "assistant", "timestamp": "2026-12-22T09:02:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "timestamp": "2026-12-22T09:10:00Z", "message": {"content": "<pasted_content id=\"ab\">\n[from game-dev Kind Otter, sent 09:05Z] pasted\n</pasted_content id=\"ab\">"}}
+{"type": "assistant", "timestamp": "2026-12-22T09:11:00Z", "message": {"content": [{"type": "text", "text": "ok"}]}}

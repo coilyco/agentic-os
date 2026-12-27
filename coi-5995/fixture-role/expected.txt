@@ -1,0 +1,1 @@
+Same rows as fixture/ plus an instructions entry naming eng-platform. Directory mode must give the ledger-mode rows of fixture/ exactly.

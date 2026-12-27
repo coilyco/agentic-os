@@ -43,3 +43,17 @@ which the "<" skip rule dropped. Changes, input detection only, with class rules
 The 7b2ff7532 output is kept as the record of the pre-amendment rule.
 Order note: out-ser8-a1 ran at 11:28:49Z from the working tree, 27s before amendment 1 was committed in
 fdb250a8e at 11:29:16Z. The blob that ran, e4c16326, is the committed blob (git hash-object, matched).
+
+Amendment 2, 2026-12-27T11:31:58Z, made after the kai-server ledger run came back empty (calm-griffin, 11:31Z):
+kai-server's store ledger lists no session started 12-20 to 12-26 (daemon restarts), although 86 of its
+128 transcript files were modified in the window. The ledger is not a complete index on either host, so
+the source becomes the transcript directories on both hosts. Class rules and waits are unchanged.
+* B1. Input set: every *.jsonl under the given roots, links followed, deduplicated by real path. Paths
+  containing /subagents/ are skipped. The window still applies per input, by entry timestamp.
+* B2. Receiving role: the first match of "assigned you the `<role>` role" in the file. With no match, the
+  role is "unknown", and peer messages to that seat are classed SEAT-role-unknown, with the same wait
+  rule, reported apart from SEAT.
+* B3. Coverage: files scanned, files with input in the window, seat-hours, files per role, and unknown-role
+  files, per host.
+* B4. ser8 is re-run in directory mode as well, so both hosts use one input rule. The ledger-mode
+  outputs stay as records.

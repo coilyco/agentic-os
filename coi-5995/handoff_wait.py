@@ -1,11 +1,13 @@
 """COI-5995 handoff wait times from local seat transcripts, per prereg.txt.
 
 Usage: python3 -I handoff_wait.py STORES_JSON OUT_JSON
+       python3 -I handoff_wait.py --dir OUT_JSON ROOT [ROOT ...]   (amendment 2)
 STORES_JSON is the output of `treehouse transcript --stores` on this host.
 """
 
 import datetime as dt
 import json
+import os
 import re
 import sys
 
@@ -27,6 +29,7 @@ EMBED = "The user sent a new message while you were working:"
 PEER = re.compile(r"\[from ([a-z]+(?:-[a-z]+)*) [A-Z][a-z]+ [A-Z][a-z]+[^,\]]*, sent (\d\d):(\d\d)Z")
 ARMED = re.compile(r"armed (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)")
 COI = re.compile(r"\bCOI-(\d+)\b")
+ROLE_IN_FILE = re.compile(r"assigned you the `([a-z-]+)` role")
 
 
 def ts(s):
@@ -74,6 +77,8 @@ def classify(text, my_role):
     if t.startswith("[from "):
         m = PEER.match(t)
         if m and m.group(1) in ROLES:
+            if my_role == "unknown":
+                return "SEAT-role-unknown", m
             return ("SEAT" if m.group(1) != my_role else "SEAT-same-role"), m
         return "OTHER", None
     return "KAI-unstamped", None
@@ -123,7 +128,7 @@ def scan(path, role):
                     wait = (t - last_kai_call).total_seconds() / 60
                 else:
                     cls += "-unprompted"
-            elif cls == "SEAT" and ack is not None:
+            elif cls in ("SEAT", "SEAT-role-unknown") and ack is not None:
                 sent = t.replace(hour=int(m.group(2)), minute=int(m.group(3)),
                                  second=0, microsecond=0)
                 if sent > t:
@@ -131,7 +136,7 @@ def scan(path, role):
                 wait = (ack - sent).total_seconds() / 60
             rows.append({"t": t.isoformat(), "cls": cls, "wait_min": wait,
                          "embedded": embedded, "role": role,
-                         "coi": sorted(set(COI.findall(s))) if cls == "SEAT" else []})
+                         "coi": sorted(set(COI.findall(s))) if cls.startswith("SEAT") and cls != "SEAT-same-role" else []})
     return rows, span
 
 
@@ -140,7 +145,26 @@ def p(vals, q):
     return v[max(0, -(-len(v) * q // 100) - 1)] if v else None
 
 
+def from_dirs(roots):
+    seen = {}
+    for root in roots:
+        for d, _, files in os.walk(root, followlinks=True):
+            if "/subagents" in d:
+                continue
+            for f in files:
+                if f.endswith(".jsonl"):
+                    real = os.path.realpath(os.path.join(d, f))
+                    if real not in seen:
+                        m = ROLE_IN_FILE.search(open(real, errors="replace").read())
+                        seen[real] = {"role": m.group(1) if m else "unknown"}
+    return seen, {}
+
+
 def main():
+    if sys.argv[1] == "--dir":
+        sys.argv = [sys.argv[0], None, sys.argv[2], *sys.argv[3:]]
+        seen, excluded = from_dirs(sys.argv[3:])
+        return report(seen, excluded)
     stores = json.load(open(sys.argv[1]))
     seen = {}
     excluded = {}
@@ -153,6 +177,10 @@ def main():
             excluded[k] = excluded.get(k, 0) + 1
             continue
         seen.setdefault(x["path"], x)
+    return report(seen, excluded)
+
+
+def report(seen, excluded):
     rows, hours, roles = [], 0.0, {}
     for path, x in seen.items():
         r, span = scan(path, x.get("role"))
