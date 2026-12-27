@@ -4,7 +4,7 @@
   import { noticeKey } from "../lib/harness-state";
 
   // The warnings a seat's harness printed for Kai, held until she dismisses one or the
-  // daemon sees it clear (COI-4116). Shown on a phone too, where the header folds away.
+  // daemon sees it clear (COI-4116). Phones get it too.
   let { session }: { session: Session } = $props();
 
   const notices = $derived(session.notices ?? []);
@@ -33,7 +33,7 @@
 {/if}
 
 <style>
-  .notices { flex: 1 1 100%; align-self: stretch; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); }
+  .notices { flex: none; display: flex; flex-direction: column; gap: 4px; margin: 6px 12px 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); }
   ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; line-height: 1.35; }
   .mark { flex: none; }

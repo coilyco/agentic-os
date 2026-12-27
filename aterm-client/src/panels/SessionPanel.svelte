@@ -760,8 +760,9 @@
         {#if session.degraded.length}
           <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
         {/if}
-        <SeatNotices {session} />
       </header>
+      <!-- Outside the band, which ask cards fill and cover, so Dismiss is never under one (COI-4116). -->
+      <SeatNotices {session} />
       <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
       {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}
