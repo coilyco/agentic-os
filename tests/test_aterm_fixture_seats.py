@@ -55,6 +55,11 @@ def daemon():
     root.chmod(0o700)
     path = str(root / "d.sock")
     env = os.environ | {"ATERM_DAEMON_WS": "127.0.0.1:0"}
+    if shutil.which("treectl") is None:
+        # The seats type `treectl ask`. A host on an older aos has only treehouse.
+        (root / "bin").mkdir()
+        (root / "bin" / "treectl").symlink_to(shutil.which("treehouse") or "treehouse")
+        env["PATH"] = f"{root / 'bin'}:{env['PATH']}"
     with throwaway_daemon(root, env) as proc:
         for _ in range(50):
             if Path(path).exists():
