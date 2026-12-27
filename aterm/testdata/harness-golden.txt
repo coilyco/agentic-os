@@ -19,6 +19,7 @@ claude claude-screens/mcp-menu.txt detect=mcp_menu/mcp_menu/mcp_menu held="mcp_m
 claude claude-screens/mcp-server.txt detect=mcp_menu/mcp_menu/mcp_menu held="mcp_menu" prompt=16 notices=[]/true settings={Mode: Model:Fable 5.2 Effort:} background=0/false box=true/false/false
 claude claude-screens/permission-create.txt detect=permission/permission/permission held="permission" prompt=12 notices=[]/false settings={Mode: Model:Fable 5.2 Effort:} background=0/false box=true/false/false
 claude claude-screens/q-preview-chat-row.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
+claude claude-screens/q-preview-narrow.txt detect=choice/choice/choice held="choice" prompt=7 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/true/false
 claude claude-screens/q-preview.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
 claude claude-screens/q1-free-text-row.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
 claude claude-screens/q1-typing-other.txt detect=choice/choice/choice held="choice" prompt=6 notices=[]/true settings={Mode: Model:Haiku 5.5 Effort:} background=0/false box=true/true/false
@@ -55,6 +56,7 @@ codex claude-screens/mcp-menu.txt detect=unknown/busy/starting held="" prompt=0 
 codex claude-screens/mcp-server.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 codex claude-screens/permission-create.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 codex claude-screens/q-preview-chat-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+codex claude-screens/q-preview-narrow.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 codex claude-screens/q-preview.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 codex claude-screens/q1-free-text-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 codex claude-screens/q1-typing-other.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
@@ -91,6 +93,7 @@ goose claude-screens/mcp-menu.txt detect=unknown/busy/starting held="" prompt=0 
 goose claude-screens/mcp-server.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 goose claude-screens/permission-create.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 goose claude-screens/q-preview-chat-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
+goose claude-screens/q-preview-narrow.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 goose claude-screens/q-preview.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 goose claude-screens/q1-free-text-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
 goose claude-screens/q1-typing-other.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=false/false/false
@@ -127,6 +130,7 @@ opencode claude-screens/mcp-menu.txt detect=unknown/busy/starting held="" prompt
 opencode claude-screens/mcp-server.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
 opencode claude-screens/permission-create.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
 opencode claude-screens/q-preview-chat-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
+opencode claude-screens/q-preview-narrow.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
 opencode claude-screens/q-preview.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
 opencode claude-screens/q1-free-text-row.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
 opencode claude-screens/q1-typing-other.txt detect=unknown/busy/starting held="" prompt=0 notices=[]/false settings={Mode: Model: Effort:} background=0/false box=true/false/false
