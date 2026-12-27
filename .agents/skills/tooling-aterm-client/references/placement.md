@@ -6,7 +6,7 @@ A seat started with no host picked lands on a host that can run it (COI-4101). T
 
 The client ranks every listed host, then tries them in order.
 
-1. **Hosts that cannot take the seat are passed, with the reason.** That covers a host that is not answering, one still being checked, the attached host while its link is down, a brokered host other than the attached one (accounts unlocks only that connection), the dev mock, and any host whose weight is 0.
+1. **Hosts that cannot take the seat are passed, with the reason.** That covers a host that is not answering, one still being checked, the attached host while its link is down, a brokered host other than the attached one (accounts unlocks only that connection), the dev mock, any host whose weight is 0, and, for a send from a seat, any host whose [role list](seat-limit.md#role-list) leaves the role out (COI-6103).
 2. **A higher weight goes first.** Each daemon sets its own weight.
 3. **Then the host with the fewest running seats.** The attached host counts its live seats. Any other host counts the sessions its probe saw.
 4. **Then the host name**, so the order is the same every time.

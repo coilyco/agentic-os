@@ -26,7 +26,7 @@ A host can cap how many seats it runs at once (COI-4110). More seats than a host
 seats of, comma-separated (COI-4764). Unset means any role, and no role ships in the code.
 
 * **Every seat start refuses an unlisted role** with exit code 3 and a message naming the list.
-* **A send with no host skips this one** for a role it does not run. A peer's refusal moves on.
+* **A send with no host skips a host** whose list leaves the role out, this one and a linked one, since the `welcome` and the mesh list carry `seat_roles` (COI-6103). A peer that does not say refuses by itself, and the send moves on.
 * **The web client's own host pick does not read the list yet,** so it can pick a host that refuses.
 * **It is a launch filter, not a security boundary.** A seat on the host can edit `daemon.env`.
 
