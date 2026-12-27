@@ -39,7 +39,7 @@ JSON: `{"name", "start", "steps": [...]}`. `start` is `seat` (install, open, add
 * `shot` - `name`. A named screenshot.
 * `keyboard` - `action: close`. Hides the soft keyboard, which covers the composer.
 * `kill-app`, `clear-app`, `launch`, `reopen` - the app's life. `reopen` launches, attaches and re-opens the host and seat.
-* `adb` - `args`. Any adb call, output kept in the result file.
+* `adb` - `args`, optional `expect` (a regex the output must match). Any adb call, output kept in the result file.
 * `logcat` - `name`, `pattern`. Matching logcat lines into `logcat-<name>.txt`.
 * `ui-dump` - `name`. The system UI's uiautomator tree as `ui-<name>.xml` and a text list `ui-<name>.txt`, for Android's own screens.
 * `tap-ui` - `pattern`, `timeout`. Taps the first system UI node whose text or description matches the regex.

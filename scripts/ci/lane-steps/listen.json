@@ -41,11 +41,18 @@
     },
     {
       "op": "adb",
-      "args": ["shell", "dumpsys notification --noredact | grep -A12 -m1 'pkg=dev.coilyco.treehouse.*id=3466' | grep -E 'title|text|Stop listening'"]
+      "args": ["shell", "dumpsys notification --noredact | grep -F 'Treehouse is listening'"],
+      "expect": "Treehouse is listening"
     },
     {
       "op": "adb",
-      "args": ["shell", "dumpsys activity services dev.coilyco.treehouse | grep -E 'ListenService|isForeground|foregroundServiceType' | head -6"]
+      "args": ["shell", "dumpsys notification --noredact | grep -F 'Stop listening'"],
+      "expect": "Stop listening"
+    },
+    {
+      "op": "adb",
+      "args": ["shell", "dumpsys activity services dev.coilyco.treehouse | grep -E 'isForeground|foregroundServiceType|types='"],
+      "expect": "isForeground=true"
     },
     {
       "op": "shot",

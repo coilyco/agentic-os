@@ -72,6 +72,14 @@ def test_a_saved_value_reaches_an_adb_argument(tmp_path: Path, monkeypatch: pyte
     assert calls == [("shell", "am start -d 'x:/y?state=abc_1-2'")]
 
 
+def test_an_adb_step_can_expect_its_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane_mod, lane = _lane(tmp_path, FakePage())
+    monkeypatch.setattr(lane_mod, "adb", lambda *args, check=False: "isForeground=true")
+    assert lane.op_adb({"args": ["shell", "x"], "expect": "isForeground=true"}) == "isForeground=true"
+    with pytest.raises(lane_mod.Fail, match="expected"):
+        lane.op_adb({"args": ["shell", "x"], "expect": "Stop listening"})
+
+
 def test_an_assert_that_is_false_fails_with_its_reason(tmp_path: Path) -> None:
     lane_mod, lane = _lane(tmp_path, FakePage(["False"]))
     with pytest.raises(lane_mod.Fail, match="the page did not shrink"):
