@@ -5,11 +5,16 @@
   "steps": [
     {
       "op": "tap-text",
-      "text": "more seat"
+      "text": "Home",
+      "within": "nav"
     },
     {
       "op": "sleep",
-      "seconds": 1
+      "seconds": 2
+    },
+    {
+      "op": "shot",
+      "name": "overview"
     },
     {
       "op": "tap-text",
