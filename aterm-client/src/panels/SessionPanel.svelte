@@ -58,6 +58,7 @@
   import { wantsFind } from "../lib/terminal-extras";
   import { wantsTranscriptFind } from "../lib/transcript-search";
   import { searchJump } from "../lib/search-jump.svelte";
+  import SeatNotices from "../components/SeatNotices.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
   // Every loading vine below this seat counts here, so the header's rule can echo them.
@@ -759,6 +760,7 @@
         {#if session.degraded.length}
           <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
         {/if}
+        <SeatNotices {session} />
       </header>
       <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
       {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}

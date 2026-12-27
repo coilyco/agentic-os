@@ -8,7 +8,7 @@ import { unlockClientKind } from "./open-external";
 import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
-import { toHarness } from "./harness-state";
+import { toHarness, toNotices } from "./harness-state";
 import { toTimers } from "./seat-timers";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
@@ -142,6 +142,7 @@ interface SessionView {
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  notices?: { text: string; since: string }[];
   harness?: { mode?: string; model?: string; effort?: string };
   timers?: { id?: string; due?: string; note?: string }[];
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
@@ -556,6 +557,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.ref ? { ref: view.ref } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
+    ...(Array.isArray(view.notices) && view.notices.length ? { notices: toNotices(view.notices) } : {}),
     ...(view.harness ? { harness: toHarness(view.harness) } : {}),
     ...(view.timers ? { timers: toTimers(view.timers) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
@@ -651,6 +653,7 @@ export class DaemonHost implements HostConnection {
   private widgetWrites = new Set<string>();
   private reopens = new Map<string, string>();
   private dismisses = new Map<string, string>();
+  private noticeDismisses = new Map<string, { session: string; notice: string }>();
   private reloads = new Map<string, string>();
   private features = new Set<string>();
   private stopShown: () => void;
@@ -870,6 +873,7 @@ export class DaemonHost implements HostConnection {
     this.secretWrites.clear();
     this.reopens.clear();
     this.dismisses.clear();
+    this.noticeDismisses.clear();
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
@@ -1607,6 +1611,14 @@ export class DaemonHost implements HostConnection {
     return this.features.has("reopen");
   }
 
+  dismissNotice(session: string, notice: string): void {
+    this.noticeDismisses.set(this.request({ type: "dismiss_notice", session, text: notice }), { session, notice });
+  }
+
+  get canDismissNotice(): boolean {
+    return this.features.has("notices");
+  }
+
   dismissSeat(session: string, ref: string): void {
     this.dismisses.set(this.request({ type: "dismiss", target: `${session}@${ref}` }), session);
   }
@@ -2171,6 +2183,14 @@ export class DaemonHost implements HostConnection {
         }
         return;
       }
+      case "notice_dismissed": {
+        const asked = frame.id ? this.noticeDismisses.get(frame.id) : undefined;
+        if (asked && frame.id) {
+          this.noticeDismisses.delete(frame.id);
+          this.emit({ type: "notice_dismissed", ...asked });
+        }
+        return;
+      }
       case "dismissed": {
         const seat = frame.id ? this.dismisses.get(frame.id) : undefined;
         if (seat !== undefined && frame.id) {
@@ -2233,6 +2253,12 @@ export class DaemonHost implements HostConnection {
         if (reopening !== undefined && frame.id) {
           this.reopens.delete(frame.id);
           this.emit({ type: "seat_reopen_refused", session: reopening, text: refused ? typingNotice(refused) : `Not reopened. ${frame.error ?? "The daemon would not reopen it."}` });
+          return;
+        }
+        const noticeAsked = frame.id ? this.noticeDismisses.get(frame.id) : undefined;
+        if (noticeAsked && frame.id) {
+          this.noticeDismisses.delete(frame.id);
+          this.emit({ type: "notice_dismiss_refused", ...noticeAsked, text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not close that warning."}` });
           return;
         }
         const dismissing = frame.id ? this.dismisses.get(frame.id) : undefined;

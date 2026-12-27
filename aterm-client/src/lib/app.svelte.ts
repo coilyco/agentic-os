@@ -31,7 +31,8 @@ import { upsertMessage } from "./messages";
 import { askerLine, pointerSeatOf } from "./relay";
 import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
-import { deadSeatsFrom, MockHost, terminalModeFrom } from "./mock-host";
+import { deadSeatsFrom, MockHost, noticesFrom, terminalModeFrom } from "./mock-host";
+import { noticeKey } from "./harness-state";
 import { diagnose } from "./reach";
 import { PAGE_REMOVED, type PageEntry, type PageFinding, PagesClient, PagesError, type PublicLink } from "./treehouse-pages";
 import { Recheck } from "./recheck";
@@ -174,6 +175,9 @@ export const app = $state({
   closeNote: "",
   /** What the note offers: close it anyway, or reopen what was closed. */
   closeAction: null as { kind: "force" | "reopen"; session: string; ref: string } | null,
+  /** Dismisses out, by noticeKey, and the last refusal per seat (COI-4116). */
+  noticeDismissing: {} as Record<string, boolean>,
+  noticeRefusal: {} as Record<string, string>,
   /** Each seat's last reload and its result in words, by session (COI-3787). */
   reloads: {} as Record<string, { state: ReloadState; text: string }>,
   // Settings replaces the main panel until a seat, host or role is picked (COI-3521).
@@ -777,7 +781,7 @@ export function selectHost(host: Host): void {
   keepCount();
   resetAttached();
   // DEV first, so a production build folds the branch away and ships no mock.
-  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined, appProofs);
+  const connection = host.brokered ? new DaemonHost(host.address, brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId)) : import.meta.env.DEV && host.kind === "mock" ? new MockHost(undefined, terminalModeFrom(typeof location === "undefined" ? "" : location.search), deadSeatsFrom(typeof location === "undefined" ? "" : location.search), noticesFrom(typeof location === "undefined" ? "" : location.search)) : new DaemonHost(host.dial ?? host.address, undefined, host.dial ? host.address : undefined, appProofs);
   attach(host, connection);
 }
 
@@ -1183,6 +1187,11 @@ function attach(host: Host, connection: HostConnection): void {
       launching = beginLaunch(event.role, app.sessions, Date.now());
     }
     else if (event.type === "seat_reload") app.reloads[event.session] = { state: event.state, text: event.text };
+    else if (event.type === "notice_dismissed") delete app.noticeDismissing[noticeKey(event.session, event.notice)];
+    else if (event.type === "notice_dismiss_refused") {
+      delete app.noticeDismissing[noticeKey(event.session, event.notice)];
+      app.noticeRefusal[event.session] = event.text;
+    }
     else if (event.type === "seat_reopen_refused") {
       app.closeNote = event.text;
       app.closeAction = null;
@@ -1365,6 +1374,14 @@ export function reopenClosed(): void {
   const again = app.closeAction;
   app.closeAction = null;
   if (again?.kind === "reopen") app.connection?.reopenSeat?.(again.session, again.ref);
+}
+
+/** Closes one harness warning on a seat. The sessions push drops it (COI-4116). */
+export function dismissNotice(session: string, notice: string): void {
+  if (!app.connection?.dismissNotice) return;
+  delete app.noticeRefusal[session];
+  app.noticeDismissing[noticeKey(session, notice)] = true;
+  app.connection.dismissNotice(session, notice);
 }
 
 /** Puts the note away: the seat stays open, or the closed one stays closed. */
