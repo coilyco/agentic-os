@@ -22,11 +22,24 @@ CLAUDE = {
     "denied_permissions": ["Edit(**/.claude/projects/**/memory/**)"],
 }
 
+# Keys as the infrastructure codex-config role writes them to ~/.codex/config.toml.
+# Memories default off, so the pin holds if a release flips it.
+CODEX = {
+    "settings": {"features": {"memories": False}},
+    "disabled_mcp_tools": {},
+}
+
+# The permission object the infrastructure opencode role renders into opencode.json.
+# No memory store in OpenCode's docs, so only the Claude memory path is denied.
+OPENCODE = {
+    "permission": {"edit": {"**/.claude/projects/**/memory/**": "deny"}},
+}
+
 FLEET_POLICY: dict[str, dict] = {
     "claude": CLAUDE,
     "goose": {},
-    "codex": {},
-    "opencode": {},
+    "codex": CODEX,
+    "opencode": OPENCODE,
 }
 
 
