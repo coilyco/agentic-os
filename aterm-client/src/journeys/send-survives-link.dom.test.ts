@@ -69,6 +69,9 @@ async function toSeat(compose = false, inputId = false): Promise<void> {
   bed.mock.setTranscript(imp, [{ id: "r1", kind: "reply", text: "Ready.", complete: true, at: "2026-12-09T18:00:00Z" }]);
   plugin();
   await bed.load();
+  // These journeys drop the link after nearly every send, so each redial must be the
+  // short first wait. The bed reloads the modules, so the live instance is imported here.
+  (await import("../lib/daemon-host.ts")).redialTuning.stableLinkMs = 0;
   fireEvent.click(await bed.host());
   fireEvent.click(await until(() => bed.entry(SEATS.imp), "the seat"));
   await until(readOnly, "the seat's own lock");

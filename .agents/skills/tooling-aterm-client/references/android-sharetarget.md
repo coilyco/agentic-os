@@ -22,6 +22,8 @@ The send itself goes as the composer's does (COI-4415): one `compose` frame wher
 
 **The plugin also sends.** `share` hands an address to the system share sheet, for a page's [More menu](page-open.md).
 
+**The plugin also picks.** `pick_images` opens the Photo Picker (up to 4) and reads each pick's bytes in Kotlin at once, because Android 16's picker address fails in the WebView with `NotReadableError` (COI-3791). It answers `{images: [{name, mime, data}], skipped: [{name, reason}]}` with `data` in base64. A cancel answers two empty lists. A pick past four, or a HEIC or video, is named in `skipped` as `too_many` or `not_image`. No bytes reach a log. Step file: `scripts/ci/lane-steps/native-photo-pick.json`. The page still uses the file input, and switching Add image to this command is its own record.
+
 ## Checked and not checked
 
 * **Checked in the test bed** against the mock daemon with the app's bridge faked: a video in pieces byte for byte, the size cap, a seat on a second host, an image-only host, Discard.

@@ -118,7 +118,7 @@ def test_opted_out_covers_the_ignore_marker(tmp_path: Path) -> None:
 # Merging the two predicates would silence a real finding: the source repo takes
 # no block and still owes coverage, which is how #7634 surfaced.
 def test_source_repo_takes_no_block_but_is_not_exempt() -> None:
-    source = Path("/p/coilyco-flight-deck/agentic-os")
+    source = Path("/p/coilyco/agentic-os")
     assert not hook_catalog.ships_to(source)
     assert not hook_catalog.opted_out(source)[0]
 

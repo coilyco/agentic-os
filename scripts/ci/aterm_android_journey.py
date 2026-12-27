@@ -81,7 +81,9 @@ def by_text(text: str, selector: str = "button,[role=tab],[role=button],a,li,[ar
     return f"()=>[...document.querySelectorAll({json.dumps(selector)})].find(e=>(e.textContent+' '+(e.getAttribute('aria-label')||'')).includes({json.dumps(text)}))"
 
 
-SEAT_ROW = by_text("frontend-eng", ".overview button.open, nav button")
+# The row's label opens with the seat's identity. Its role reads as a display name once
+# the catalog knows it, so the role slug is not a stable thing to find the row by.
+SEAT_ROW = by_text("emulator-seat", ".overview button.open, nav button")
 
 
 class Journey:
@@ -245,11 +247,13 @@ class Journey:
             print("open_seat: the seat did not open, tapping its row again")
         raise Fail("the seat never opened from its overview row")
 
-    def open_picker(self) -> None:
+    def open_picker(self, tap: bool = True) -> None:
         page = self.page
         assert page
         # "Attach file" on a host that takes any file, "Add image" on an older one.
-        page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
+        # A native command opens the picker itself, so it is only waited for.
+        if tap:
+            page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             # Android 13 and later answers GET_CONTENT for images with its Photo Picker.
@@ -450,7 +454,7 @@ class Journey:
         page = self.page
         assert page
         # The page may already be on a seat view with the nav collapsed, so try briefly.
-        for finder in ("()=>document.querySelector('[id^=tab-host-]')", by_text("frontend-eng", ".overview button.open, nav button")):
+        for finder in ("()=>document.querySelector('[id^=tab-host-]')", SEAT_ROW):
             try:
                 page.tap(finder, wait=5)
             except Fail:

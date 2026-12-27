@@ -113,15 +113,13 @@ func checkAgentCompose(
 	cmd *cli.Command,
 	report *doctorReport,
 ) rosterDocument {
-	agentCompose, err := requireBinary(deps.lookPath, cmd.String("agent-compose-bin"))
-	if err != nil {
-		report.add("agent-compose", doctorFail, "%v", err)
-		report.add("roster", doctorFail, "not read, agent-compose is missing")
-		report.add("overlay", doctorFail, "not read, agent-compose is missing")
-		return rosterDocument{}
+	agentCompose, composeErr := requireBinary(deps.lookPath, cmd.String("agent-compose-bin"))
+	if composeErr != nil {
+		report.add("agent-compose", doctorFail, "%v", composeErr)
+	} else {
+		report.add("agent-compose", doctorOK, "%s", agentCompose)
 	}
-	report.add("agent-compose", doctorOK, "%s", agentCompose)
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		report.add("roster", doctorFail, "%v", err)
 		report.add("overlay", doctorFail, "not read, the roster failed")
@@ -139,6 +137,10 @@ func checkAgentCompose(
 	}
 	report.add("roster", status, "%s, %d role(s), %d with a launchable native seat",
 		roster.Format, len(roster.Items), launchable)
+	if composeErr != nil {
+		report.add("overlay", doctorFail, "not read, agent-compose is missing")
+		return roster
+	}
 	checkOverlay(ctx, deps, cmd, report, agentCompose, roster)
 	return roster
 }

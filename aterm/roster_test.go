@@ -1,79 +1,84 @@
 package main
 
 import (
-	"encoding/json"
-	"maps"
-	"os"
-	"path/filepath"
-	"regexp"
-	"slices"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 func loadRosterFixture(t *testing.T) rosterDocument {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "roster.json"))
+	return rosterFrom(t, fixture(t, "roster.json"))
+}
+
+// fixtureRoles parses a roles.json shaped fixture through the one loader.
+func fixtureRoles(t *testing.T, raw []byte) roles.Document {
+	t.Helper()
+	document, err := roles.Parse(raw)
 	if err != nil {
-		t.Fatalf("read roster fixture: %v", err)
-	}
-	document, err := parseRoster(raw)
-	if err != nil {
-		t.Fatalf("parse roster fixture: %v", err)
+		t.Fatalf("parse the role fixture: %v", err)
 	}
 	return document
 }
 
-func TestParseRosterRejectsDriftedContracts(t *testing.T) {
-	cases := map[string]string{
-		"wrong format": `{"format":"agent-compose.catalog.v2","items":[{"slug":"eng-platform"}]}`,
-		"no items":     `{"format":"agent-compose.catalog.v1","items":[]}`,
-		"unsafe slug":  `{"format":"agent-compose.catalog.v1","items":[{"slug":"../etc"}]}`,
-		"not json":     `{`,
+func rosterFrom(t *testing.T, raw []byte) rosterDocument {
+	t.Helper()
+	return rosterFromRoles(fixtureRoles(t, raw))
+}
+
+// rolesDeps makes a test's deps read this role list instead of the embedded one.
+func rolesDeps(deps commandDeps, document roles.Document) commandDeps {
+	deps.roles = func() (roles.Document, error) { return document, nil }
+	return deps
+}
+
+func TestRosterFromRolesCarriesEveryFieldTheReadersUse(t *testing.T) {
+	document := rosterFromRoles(fixtureRoles(t, []byte(`{"format":"aos.roles.v2","identity_adjectives":["Calm"],"roles":[
+		{"slug":"b-role","display_name":"B Role","color":"#0a0b0c","purpose":"Does b.",
+		 "identity":{"name":"Otter","pronouns":"they"},"pinned_by_default":true,
+		 "seats":[{"key":"claude","harness":"claude","name":"Otter","pronouns":"they","tier":"frontier"},
+		          {"key":"holmesgpt","harness":"holmesgpt","name":"Otter"}]}]}`)))
+	role, ok := document.role("b-role")
+	if !ok {
+		t.Fatal("the role should resolve")
 	}
-	for name, raw := range cases {
-		t.Run(name, func(t *testing.T) {
-			if _, err := parseRoster([]byte(raw)); err == nil {
-				t.Fatal("expected the roster to be rejected")
-			}
-		})
+	if role.DisplayName != "B Role" || role.FavoriteColor != "#0a0b0c" || role.Purpose != "Does b." ||
+		role.Identity != (rosterIdentity{Name: "Otter", Pronouns: "they"}) || !role.PinnedByDefault {
+		t.Fatalf("role = %+v", role)
+	}
+	if len(role.Seats) != 2 || role.Seats[0].Tier != "frontier" || role.Seats[0].Pronouns != "they" || role.Seats[0].Name != "Otter" {
+		t.Fatalf("seats = %+v, want both kept in order with their fields", role.Seats)
+	}
+	if got := role.nativeSeats(); len(got) != 1 || got[0].Harness != "claude" {
+		t.Fatalf("native seats = %+v, want the claude seat only", got)
+	}
+	if len(document.IdentityAdjectives) != 1 || document.IdentityAdjectives[0] != "Calm" {
+		t.Fatalf("adjectives = %v", document.IdentityAdjectives)
 	}
 }
 
-// Archiving is how a seat retires, and an archived role still ships its native
-// seats, so nothing downstream can tell it apart once the flag is dropped.
-func TestParseRosterDropsArchivedRoles(t *testing.T) {
-	raw := `{"format":"agent-compose.catalog.v1","items":[
-		{"slug":"eng-platform","seats":[{"harness":"claude"}]},
-		{"slug":"analyst","archived":true,"seats":[{"harness":"claude"},{"harness":"codex"}]}
-	]}`
-	document, err := parseRoster([]byte(raw))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
+// A role file the loader refuses stops every reader, so no surface runs on half a list.
+func TestLoadRosterRefusesARoleListTheLoaderRejects(t *testing.T) {
+	deps := commandDeps{roles: func() (roles.Document, error) { return roles.Document{}, fmt.Errorf("empty") }}
+	if _, err := loadRoster(deps); err == nil || !strings.Contains(err.Error(), "load the role list") {
+		t.Fatalf("err = %v, want the load failure named", err)
 	}
-	if got := document.slugs(); len(got) != 1 || got[0] != "eng-platform" {
-		t.Fatalf("slugs = %v, want only the live role", got)
+}
+
+// A role the list does not name is in no surface, so a named launch cannot reach it.
+func TestLoadRosterListsOnlyTheRolesTheListNames(t *testing.T) {
+	deps := rolesDeps(commandDeps{}, fixtureRoles(t, fixture(t, "roster.json")))
+	document, err := loadRoster(deps)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, ok := document.role("analyst"); ok {
-		t.Fatal("an archived role must not resolve, or a named launch still reaches it")
+		t.Fatal("a role outside the list must not resolve")
 	}
-	for _, role := range listRoster(document).Roles {
-		if role.Slug == "analyst" {
-			t.Fatal("an archived role must not be listed or completed")
-		}
-	}
-}
-
-// A roster where every role retired is not the same failure as an empty one,
-// and an operator reading "empty" would go looking at the wrong end.
-func TestParseRosterSeparatesAllArchivedFromEmpty(t *testing.T) {
-	raw := `{"format":"agent-compose.catalog.v1","items":[{"slug":"analyst","archived":true}]}`
-	_, err := parseRoster([]byte(raw))
-	if err == nil {
-		t.Fatal("expected an all-archived roster to be rejected")
-	}
-	if !strings.Contains(err.Error(), "archived") {
-		t.Fatalf("the refusal should name archiving: %v", err)
+	if got := document.slugs(); len(got) == 0 || got[0] != "eng-platform" {
+		t.Fatalf("slugs = %v, want the list's roles in its order", got)
 	}
 }
 
@@ -84,7 +89,7 @@ func TestNativeSeatsDropsSeatsWithNoNativeHarness(t *testing.T) {
 		t.Fatal("fixture is missing the frontend role")
 	}
 	if !seatInRole("penpot", frontend) {
-		t.Fatal("fixture should carry the penpot catalogue seat")
+		t.Fatal("fixture should carry the penpot seat")
 	}
 	for _, seat := range frontend.nativeSeats() {
 		if seat.Harness == "penpot" {
@@ -109,7 +114,7 @@ func TestUnknownRoleErrorNamesEveryLiveRole(t *testing.T) {
 }
 
 func TestSuggestKeepsNearMissesAndDropsShortCollisions(t *testing.T) {
-	roles := []string{"eng-platform", "sysadmin", "scientist", "frontend-eng", "game-dev", "prod-director", "dev-advocate", "analyst"}
+	candidates := []string{"eng-platform", "sysadmin", "scientist", "frontend-eng", "game-dev", "prod-director", "dev-advocate", "analyst"}
 	// The near misses are built rather than spelled, so the repo's spell-check
 	// does not read a deliberate typo fixture as a real one.
 	cases := []struct {
@@ -124,14 +129,14 @@ func TestSuggestKeepsNearMissesAndDropsShortCollisions(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.value, func(t *testing.T) {
-			suggestions := suggest(testCase.value, roles)
+			suggestions := suggest(testCase.value, candidates)
 			if len(suggestions) == 0 || suggestions[0] != testCase.want {
 				t.Fatalf("suggest(%q) = %v, want %q first", testCase.value, suggestions, testCase.want)
 			}
 		})
 	}
 	// "ops" and "prod-director" are two edits apart, which is most of a three-letter word.
-	if suggestions := suggest("ops", roles); len(suggestions) != 0 {
+	if suggestions := suggest("ops", candidates); len(suggestions) != 0 {
 		t.Fatalf("suggest(\"ops\") = %v, want no suggestion", suggestions)
 	}
 }
@@ -198,50 +203,4 @@ func transpose(value string, index int) string {
 func drop(value string, index int) string {
 	runes := []rune(value)
 	return string(append(runes[:index:index], runes[index+1:]...))
-}
-
-// Catalogue fields aterm reads nowhere, each with why. A new field fails the round trip
-// until rosterRole declares it or it earns a line here.
-var rosterWaived = map[string]string{
-	"items[].background":         "the window paints from the overlay's background",
-	"items[].derives":            "each catalogue role already arrives complete",
-	"items[].model_tiers[]":      "a launch reads the tier on each seat",
-	"items[].seats[].legal_name": "no aterm surface shows a seat's legal name",
-	"items[].skill":              "agent-compose installs the role skill at launch",
-	"items[].skill_digest":       "agent-compose installs the role skill at launch",
-	"items[].skill_source":       "agent-compose installs the role skill at launch",
-}
-
-var listIndex = regexp.MustCompile(`\[\d+\]`)
-
-// droppedRosterFields decodes past parseRoster, which would hide the archived roles.
-func droppedRosterFields(t *testing.T, raw []byte) []string {
-	t.Helper()
-	var document rosterDocument
-	if err := json.Unmarshal(raw, &document); err != nil {
-		t.Fatalf("decode the catalogue: %v", err)
-	}
-	encoded, err := json.Marshal(document)
-	if err != nil {
-		t.Fatalf("re-encode the catalogue: %v", err)
-	}
-	decoded := leaves(t, encoded)
-	dropped := map[string]bool{}
-	for path, want := range leaves(t, raw) {
-		field := listIndex.ReplaceAllString(path, "[]")
-		if _, excused := rosterWaived[field]; excused {
-			continue
-		}
-		if got, present := decoded[path]; !present || got != want {
-			dropped[field] = true
-		}
-	}
-	return slices.Sorted(maps.Keys(dropped))
-}
-
-// Runs without agent-compose. contract_test.go walks the live catalogue for new fields.
-func TestRosterFixtureDiscardsNoField(t *testing.T) {
-	for _, field := range droppedRosterFields(t, fixture(t, "roster.json")) {
-		t.Errorf("the catalogue fixture ships %s and aterm does not keep it", field)
-	}
 }

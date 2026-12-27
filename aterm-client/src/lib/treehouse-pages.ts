@@ -39,6 +39,23 @@ export interface PublicLink {
   findings?: PageFinding[];
 }
 
+/** A seat's request for a public link (treehouse.pages.share.v1). */
+export interface ShareRequest {
+  id: string;
+  page: string;
+  title: string;
+  digest: string;
+  /** How long the link lives once approved: 7d, another number of days, or never. */
+  expires: string;
+  paths: string[];
+  files: number;
+  bytes: number;
+  state: "pending" | "approved" | "denied" | "withdrawn" | "superseded" | "lapsed" | "revoked" | "expired";
+  created: number;
+  decided: number | null;
+  findings: PageFinding[];
+}
+
 /** A treehouse.error.v1 reply, or a network failure with status 0. */
 export class PagesError extends Error {
   constructor(
@@ -112,6 +129,21 @@ export class PagesClient {
   /** Copies the page and returns its link. A refusal carries the scan's findings. */
   makePublic(page: string, body: { expires?: string; acknowledge?: boolean } = {}): Promise<PublicLink> {
     return this.#request<PublicLink>("POST", this.#public(page), body, this.#shareToken ?? null);
+  }
+
+  /** The account's pending link requests, newest first. A 403 means links are off. */
+  async shareRequests(): Promise<ShareRequest[]> {
+    return (await this.#request<{ requests: ShareRequest[] }>("GET", "/v1/share-requests?state=pending", undefined, this.#readToken)).requests;
+  }
+
+  /** Approves a request and returns the link. The request fixes the digest and expiry. */
+  approveShare(page: string, request: string, options: { acknowledge?: boolean } = {}): Promise<PublicLink> {
+    return this.#request<PublicLink>("POST", this.#public(page), { request, acknowledge: options.acknowledge }, this.#shareToken ?? null);
+  }
+
+  /** Declines a request. The seat reads that it was refused. */
+  async denyShare(request: string): Promise<void> {
+    await this.#request("POST", `/v1/share-requests/${encodeURIComponent(request)}/deny`, {}, this.#shareToken ?? null);
   }
 
   /** Ends a link. The copy is gone on the next request to it. */

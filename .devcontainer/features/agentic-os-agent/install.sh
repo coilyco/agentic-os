@@ -113,6 +113,7 @@ verify_guards() {
   for tool in git rm find mv; do
     [ "$(PATH="/opt/agentic-os/shims:$PATH" command -v "$tool")" = "/opt/agentic-os/shims/$tool" ] \
       || { echo "$tool is not the guarded shim" >&2; exit 1; }
+    case "$(command -v "$tool")" in /opt/agentic-os/shims/*) echo "plain $tool is a shim" >&2; exit 1 ;; esac
   done
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/guard-check.XXXXXX")
   (

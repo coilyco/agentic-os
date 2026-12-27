@@ -43,7 +43,8 @@
   import { readScreenMenu, screenChoiceAllowed, type ScreenMenu } from "../lib/screen-menu";
   import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
-  import { choiceOf, loadView, loadViewDefault, storeView, viewPicked, type ViewPick } from "../lib/seat-view";
+  import { choiceOf, loadPlain, loadView, loadViewDefault, storePlain, storeView, viewPicked, type ViewPick } from "../lib/seat-view";
+  import { plainTerminal } from "../lib/plain-terminal.svelte";
   import { mayClear, refusalText, type Level } from "../lib/transcript";
   import { cacheKey } from "../lib/transcript-cache";
   import { cancelPending, notePending } from "../lib/pending-sends.svelte";
@@ -57,6 +58,8 @@
   import { wantsFind } from "../lib/terminal-extras";
   import { wantsTranscriptFind } from "../lib/transcript-search";
   import { searchJump } from "../lib/search-jump.svelte";
+  import ReadAloud from "../components/ReadAloud.svelte";
+  import SeatNotices from "../components/SeatNotices.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
   // Every loading vine below this seat counts here, so the header's rule can echo them.
@@ -134,7 +137,10 @@
   let auto = $state(!viewPicked(session.id) && loadViewDefault() === "auto");
   let rowCount = $state<number | null>(null);
   const emptyFocus = $derived(auto && !view.raw && rowCount === 0);
-  const showRaw = $derived(!transcripts || view.raw || fallback !== null || emptyFocus);
+  // The plain terminal (COI-2839): the screen with no cards over it. A view that is not the screen puts it away.
+  // svelte-ignore state_referenced_locally
+  let plain = $state(loadPlain(session.id));
+  const showRaw = $derived(!transcripts || view.raw || fallback !== null || emptyFocus || plain);
   // The raw view coming up in front of someone is a look at the seat (COI-4197). Seeing it from the start is not.
   let rawWas: boolean | undefined;
   $effect(() => {
@@ -167,12 +173,25 @@
   let wrapping = $state(false);
   function pickChoice(choice: ViewPick): void {
     const raw = choice === "raw-wrapped" || choice === "raw-unwrapped";
+    if (!raw && plain) setPlain(false);
     view = raw ? { level: view.level, raw: true } : { level: choice, raw: false };
     fallback = null;
     auto = false;
     storeView(session.id, view);
     if (raw) seatTerminal?.wrap(choice === "raw-wrapped");
   }
+  function setPlain(on: boolean): void {
+    plain = on;
+    storePlain(session.id, on);
+  }
+  $effect(() => {
+    plainTerminal.on = plain;
+    plainTerminal.set = setPlain;
+    return () => {
+      plainTerminal.set = null;
+      plainTerminal.on = false;
+    };
+  });
   $effect(() => {
     viewChoice.current = choiceOf(view, showRaw, wrapping);
     viewChoice.pick = pickChoice;
@@ -238,7 +257,7 @@
   // The panel is keyed by session, so the role it starts with is the role it keeps.
   // svelte-ignore state_referenced_locally
   // A browser nobody has opened a page in is an empty state, so it is not what a seat opens on.
-  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
+  let side = $state<SideTab>(sideTabFor(role, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
   // Null is the panel's own width, which the browser widens to half.
   let sideWidth = $state<number | null>(loadSide());
   function resize(width: number | null): void {
@@ -445,7 +464,7 @@
   let openWhenLinked = $state(false);
   // The composer holds its send, and focus no longer hides the strip: leaving the field would bring it back and move the card under a tap.
   // The seat's own dialog on screen, which blocks it now. A daemon ask does not (COI-5008).
-  const native = $derived(!!(choice || login || screenMenu));
+  const native = $derived(!plain && !!(choice || login || screenMenu));
   const dialogOpen = $derived(!!ask || native);
   // A menu is on the screen, card or not. The composer never types into it (COI-3689).
   let menuUp = $state(false);
@@ -617,7 +636,7 @@
   const questionMemo = $derived.by(() => {
     if (!phone) return null;
     if (ask && !askInPanel && !native) return cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []);
-    if (!login && !screenMenu && choice) return cardMemo(memoKey(screenScope(session.id), choice.options), tickedRows(choice.options));
+    if (!plain && !login && !screenMenu && choice) return cardMemo(memoKey(screenScope(session.id), choice.options), tickedRows(choice.options));
     return null;
   });
   const sheet = $derived(questionMemo !== null && !questionMemo.collapsed);
@@ -743,6 +762,9 @@
           <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
         {/if}
       </header>
+      <!-- Outside the band, which ask cards fill and cover, so Dismiss is never under one (COI-4116). -->
+      <SeatNotices {session} />
+      {#if app.connection}<ReadAloud {session} connection={app.connection} />{/if}
       <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
       {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}
@@ -782,7 +804,7 @@
                   {@render askCard(ask)}
                 </div>
               {/key}
-            {:else if login}
+            {:else if login && !plain}
               {@const current = login}
               {#key current.kind}
                 <div class="overlay" data-card="login">
@@ -810,7 +832,7 @@
                   />
                 </div>
               {/key}
-            {:else if screenMenu}
+            {:else if screenMenu && !plain}
               {@const current = screenMenu}
               <div class="overlay" data-card="menu">
                 <MenuCard menu={current} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onkey={(key) => {
@@ -818,7 +840,7 @@
                   app.connection?.input(session.id, key);
                 }} />
               </div>
-            {:else if choice}
+            {:else if choice && !plain}
               {@const current = choice}
               {#key shownKey}
                 <div class="overlay" data-card="screen" data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>

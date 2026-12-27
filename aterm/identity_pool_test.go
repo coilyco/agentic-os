@@ -191,16 +191,11 @@ func dryRunPlanWithLedger(t *testing.T, live []string, ledger []ledgerEntry, arg
 	t.Helper()
 	var spawns []recordedSpawn
 	deps := stubDeps(t, &spawns, true)
+	table := fixtureRoles(t, fixture(t, "roster.json"))
+	table.IdentityAdjectives = []string{"Fast", "Calm", "Warm"}
+	deps = rolesDeps(deps, table)
 	inner := deps.output
 	deps.output = func(ctx context.Context, name string, args ...string) ([]byte, error) {
-		if len(args) > 0 && args[0] == "catalog" {
-			var document map[string]any
-			if err := json.Unmarshal(fixture(t, "roster.json"), &document); err != nil {
-				return nil, err
-			}
-			document["identity_adjectives"] = []string{"Fast", "Calm", "Warm"}
-			return json.Marshal(document)
-		}
 		if name == "/usr/bin/env" && len(args) > 2 && strings.HasPrefix(args[0], identityEnv+"=") {
 			raw, err := inner(ctx, args[1], args[2:]...)
 			if err != nil {
@@ -271,18 +266,13 @@ func TestAnOldAgentComposeFallsBackToTheSlotSuffix(t *testing.T) {
 	inOrder(t)
 	var spawns []recordedSpawn
 	deps := stubDeps(t, &spawns, true)
+	table := fixtureRoles(t, fixture(t, "roster.json"))
+	table.IdentityAdjectives = []string{"Fast"}
+	deps = rolesDeps(deps, table)
 	inner := deps.output
 	deps.output = func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		if name == "/usr/bin/env" && len(args) > 2 {
 			return inner(ctx, args[1], args[2:]...)
-		}
-		if len(args) > 0 && args[0] == "catalog" {
-			var document map[string]any
-			if err := json.Unmarshal(fixture(t, "roster.json"), &document); err != nil {
-				return nil, err
-			}
-			document["identity_adjectives"] = []string{"Fast"}
-			return json.Marshal(document)
 		}
 		return inner(ctx, name, args...)
 	}

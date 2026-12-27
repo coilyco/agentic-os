@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 	"github.com/urfave/cli/v3"
 )
 
@@ -49,6 +50,8 @@ type commandDeps struct {
 	claim func(base string, peek bool) string
 	// ledger is the resume records a new seat's name must not collide with, nil for none.
 	ledger func() []ledgerEntry
+	// roles is the role list. Nil reads the embedded roles.json.
+	roles func() (roles.Document, error)
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -65,6 +68,9 @@ func systemDeps() commandDeps {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
 				if detail := strings.TrimSpace(string(exitErr.Stderr)); detail != "" {
+					if exitErr.ExitCode() == exitCrossRole {
+						return nil, withExit(exitCrossRole, fmt.Errorf("%s", detail))
+					}
 					return nil, fmt.Errorf("%s", detail)
 				}
 			}
@@ -263,6 +269,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newActivityCommand(),
 			newProcsCommand(),
 			newTimerCommand(),
+			newWatchCommand(),
 			newWidgetCommand(),
 			newSessionSizeCommand(),
 			newHostCommand(),
@@ -277,6 +284,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newGrantCommand(),
 			newGrantFoldersCommand(),
 			newAgentsCommand(),
+			newSweepCommand(),
 			newBrowserCommand(),
 			newGithubTokenCommand(),
 			newMCPCommand(),
@@ -293,7 +301,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("agent-compose binary: %w", err)
 	}
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		return err
 	}
@@ -501,7 +509,11 @@ func resolveInvocation(
 		return "", "", nil, withExit(exitOffRoster, fmt.Errorf("role %s has no launchable native seat", role))
 	}
 	if seat == "" {
-		return role, defaultSeat(ctx, deps, aosBin, selected), args, nil
+		picked, err := defaultSeat(ctx, deps, aosBin, selected)
+		if err != nil {
+			return "", "", nil, err
+		}
+		return role, picked, args, nil
 	}
 	if !isNativeHarness(seat) || !seatInRole(seat, selected) {
 		return "", "", nil, unknownSeatError(seat, selected)
@@ -509,9 +521,9 @@ func resolveInvocation(
 	return role, seat, args, nil
 }
 
-// defaultSeat asks aos, which owns the launch profiles, so this binary carries
-// no second parser of them. See docs/aterm.md.
-func defaultSeat(ctx context.Context, deps commandDeps, aosBin string, role rosterRole) string {
+// defaultSeat asks aos, which owns the launch profiles, so this binary carries no
+// second parser of them. Its cross-role refusal is the one answer not fallen back on.
+func defaultSeat(ctx context.Context, deps commandDeps, aosBin string, role rosterRole) (string, error) {
 	if aos, err := requireBinary(deps.lookPath, aosBin); err == nil {
 		command := []string{aos, "_launch-agent", role.Slug}
 		raw, err := whileWaiting2(deps.notice, command, func() ([]byte, error) {
@@ -520,13 +532,15 @@ func defaultSeat(ctx context.Context, deps commandDeps, aosBin string, role rost
 		if err == nil {
 			seat := strings.TrimSpace(string(raw))
 			if isNativeHarness(seat) && seatInRole(seat, role) {
-				return seat
+				return seat, nil
 			}
+		} else if exitCodeFor(err) == exitCrossRole {
+			return "", err
 		}
 	}
-	// An aos too old for the verb still launches, on the catalogue's own order
+	// An aos too old for the verb still launches, on roles.json's own order
 	// whose first native entry is the frontier seat.
-	return role.nativeSeats()[0].Harness
+	return role.nativeSeats()[0].Harness, nil
 }
 
 // validateWindow refuses a bad window option here, where the message can name

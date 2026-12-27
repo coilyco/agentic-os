@@ -147,9 +147,17 @@ export interface Session {
   origin?: "window" | "headless";
   /** Background tasks the seat has running. Absent from a daemon without the field. */
   background?: number;
+  /** Warnings its harness printed, open until dismissed or cleared (COI-4107). */
+  notices?: HarnessNotice[];
   /** Names this session and not its name, which is reused. Close takes `name@ref`. */
   ref?: string;
   failure?: string;
+}
+
+/** One warning a harness printed, and when the daemon first saw it, in ms. */
+export interface HarnessNotice {
+  text: string;
+  since: number;
 }
 
 export type LaunchState = "starting" | "started" | "failed";
@@ -226,6 +234,16 @@ export interface Note {
   role: string;
   identity: string;
   text: string;
+  at: number;
+}
+
+/** A seat's request for a secret, which the daemon stores and never shows the seat. */
+export interface SecretAsk {
+  id: string;
+  session: string;
+  from: string;
+  path: string;
+  note: string;
   at: number;
 }
 
@@ -333,6 +351,9 @@ export type HostEvent =
   // The daemon's whole set of notes, newest first.
   | { type: "notes"; notes: Note[] }
   | { type: "note_refused"; text: string }
+  | { type: "secret_ask"; ask: SecretAsk }
+  | { type: "secret_settled"; id: string }
+  | { type: "secret_refused"; id: string; text: string }
   // The daemon's whole stash, newest first.
   | { type: "drafts"; drafts: StashedDraft[] }
   | { type: "draft_refused"; text: string }
@@ -352,6 +373,9 @@ export type HostEvent =
   // A dead seat taken off the list for good, or refused (COI-4008).
   | { type: "seat_dismissed"; session: string }
   | { type: "seat_dismiss_refused"; session: string; text: string }
+  // A harness warning closed, or the refusal in the daemon's words (COI-4116).
+  | { type: "notice_dismissed"; session: string; notice: string }
+  | { type: "notice_dismiss_refused"; session: string; notice: string; text: string }
   // A reload asked for, done, or refused, in the daemon's words (COI-3787).
   | { type: "seat_reload"; session: string; state: ReloadState; text: string }
   | { type: "launch"; role: string; state: LaunchState; text: string }
@@ -650,6 +674,9 @@ export interface HostConnection {
   mergeDismissals?(decisions: PageDecision[]): void;
   /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
+  /** Types a secret into a form, which the daemon stores and never echoes (COI-5710). */
+  answerSecret?(askId: string, value: string): void;
+  cancelSecret?(askId: string): void;
   /** Types a stashed draft back into its seat's box, unsent (`draft-stash`). */
   restoreDraft?(draftId: string): void;
   discardDraft?(draftId: string): void;
@@ -663,6 +690,10 @@ export interface HostConnection {
   readonly canType?: boolean;
   /** Takes a dead seat off the Dead list. `aterm resume` can still resume it. */
   dismissSeat?(session: string, ref: string): void;
+  /** The daemon answers `dismiss_notice`, COI-4107. */
+  readonly canDismissNotice?: boolean;
+  /** Closes one of a seat's harness warnings. The next sessions push drops it. */
+  dismissNotice?(session: string, notice: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */
   reloadSeat?(session: string, ref: string): void;
   attach(sessionId: string, rows: number, cols: number): void;

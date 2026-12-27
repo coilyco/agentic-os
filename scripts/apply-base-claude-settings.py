@@ -125,6 +125,9 @@ LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
 SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
 # Seat key guard. tooling-aosguard references/key-guard.md
 KEY_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_key_guard.py"
+# Seat native tool guard, steering SendUserFile to show_media. Its rule is the
+# REPLACEMENTS table in the script (COI-4299).
+NATIVE_TOOL_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_native_tool_guard.py"
 # Browser lockout counter. tooling-aterm-client references/browser-lockouts.md
 BROWSER_LOCKOUT_SCRIPT = Path(__file__).resolve().parent / "seat_browser_lockout.py"
 # Rule-claim Stop guard. tooling-aosguard references/rule-claim-guard.md
@@ -164,6 +167,10 @@ def merge_login_guard_hook(settings: dict) -> bool:
 
 def merge_key_guard_hook(settings: dict) -> bool:
     return merge_guard_hook(settings, "PreToolUse", KEY_GUARD_SCRIPT, "Bash|Read|Grep")
+
+
+def merge_native_tool_guard_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "PreToolUse", NATIVE_TOOL_GUARD_SCRIPT, "SendUserFile")
 
 
 def merge_secret_guard_hooks(settings: dict) -> list[str]:
@@ -217,11 +224,12 @@ def write_goose_plugin(home: Path) -> bool:
     if os.name == "nt":
         return False
     hooks = {
+        "PreToolUse": goose_hook(LOGIN_GUARD_SCRIPT, "^shell$"),
         "PostToolUseFailure": goose_hook(BROWSER_LOCKOUT_SCRIPT, "^playwright"),
         "Stop": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
         "UserPromptSubmit": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
     }
-    about = "agentic-os seat hooks: browser lockouts and uncited rule claims"
+    about = "agentic-os seat hooks: fresh logins, browser lockouts and uncited rule claims"
     manifest = {"name": GOOSE_PLUGIN.name, "version": "1.0.0", "description": about}
     changed = False
     for name, body in (("plugin.json", manifest), ("hooks/hooks.json", {"hooks": hooks})):
@@ -375,6 +383,8 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
         changed.append("hooks.PreToolUse")
     changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
     if merge_key_guard_hook(settings) and "hooks.PreToolUse" not in changed:
+        changed.append("hooks.PreToolUse")
+    if merge_native_tool_guard_hook(settings) and "hooks.PreToolUse" not in changed:
         changed.append("hooks.PreToolUse")
     if merge_browser_lockout_hook(settings):
         changed.append("hooks.PostToolUseFailure")

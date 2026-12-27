@@ -101,8 +101,10 @@ func (r *remoteMCP) answer(ctx context.Context, m brokerMsg) (bool, string) {
 		return r.send(s, m.Message)
 	case "session_status":
 		return true, statusSentence(s.status(defaultStatusLines))
+	case "read_transcript":
+		return r.readTranscript(m.To, m.Offset, m.Limit)
 	}
-	return false, "Only send_message and session_status are served."
+	return false, "Only send_message, session_status and read_transcript are served."
 }
 
 // send queues the message as a stamped peer message, as treehouse send does, and reports
@@ -188,7 +190,7 @@ func (s *brokerSession) mcpCall(ctx context.Context, m brokerMsg) {
 // open to it, so a broker never relays to a daemon that would refuse every call.
 func (l *brokerLink) helloFeatures() []string {
 	if l.remote != nil && len(l.remote.seats) > 0 {
-		return []string{remoteMCPFeature}
+		return []string{remoteMCPFeature, remoteResourcesFeature}
 	}
 	return []string{}
 }

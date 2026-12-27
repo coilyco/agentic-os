@@ -330,9 +330,22 @@ func claudeSettingsOf(lines [][]byte) fileSettings {
 // observeScreen folds one screen into the seat's notices and settings, under s.mu, and
 // says whether the view moved.
 func (s *ptySession) observeScreen(lines []string, now time.Time) bool {
-	found, whole := harnessNotices(s.seat, lines)
-	changed := s.notices.observe(found, whole, now)
-	return s.settings.observe(screenSettings(s.seat, lines), now) || changed
+	text := strings.Join(lines, "\n")
+	if !s.observed.set || s.observed.text != text {
+		found, whole := harnessNotices(s.seat, lines)
+		s.observed = observedMemo{text: text, found: found, whole: whole, view: screenSettings(s.seat, lines), set: true}
+	}
+	changed := s.notices.observe(s.observed.found, s.observed.whole, now)
+	return s.settings.observe(s.observed.view, now) || changed
+}
+
+// observedMemo is what the harness readers found on one screen text.
+type observedMemo struct {
+	text  string
+	found []string
+	whole bool
+	view  harnessView
+	set   bool
 }
 
 // setFileSettings keeps a transcript's settings and says whether they moved.

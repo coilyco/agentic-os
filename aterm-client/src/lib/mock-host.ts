@@ -17,6 +17,7 @@ import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
 import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
+import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
 import type { ListedTerminal } from "./terminals";
@@ -40,6 +41,10 @@ const TURN_TOKENS = 3000;
 const MOCK_CODE = "demo-code#demo-state";
 const LOGIN_SEAT = "scientist-heron-ox-lg01";
 
+// The warnings Kai saw a terminal print on 2026-11-30, on the mock's first claude seat.
+const NOTICE_SEAT = "frontend-eng-imp-dragonfly-dj99";
+const MOCK_NOTICES = ["1 MCP server needs authentication · run /mcp", "3 instruction files add up to 157.7k chars, over the 150.0k-char total limit"];
+
 function session(id: string, role: string, seat: string, identity: string, state: Session["state"], pending = 0, context?: ContextReading): Session {
   return { id, role, seat, identity, state, pending, drafting: false, paste: true, degraded: [], ...(context ? { context } : {}) };
 }
@@ -57,6 +62,11 @@ const TERMINAL_MODES: readonly TerminalMode[] = ["ok", "early", "off", "refuse",
 export function terminalModeFrom(search: string): TerminalMode {
   const asked = new URLSearchParams(search).get("terminals");
   return TERMINAL_MODES.find((mode) => mode === asked) ?? "ok";
+}
+
+/** `?notices=1` gives one claude seat the two harness warnings Kai saw (COI-4116). */
+export function noticesFrom(search: string): boolean {
+  return new URLSearchParams(search).get("notices") === "1";
 }
 
 /** `?dead=1` lists one seat whose holder died, as the daemon does (COI-3799). */
@@ -135,6 +145,7 @@ export class MockHost implements HostConnection {
   };
   readonly canReopen: boolean;
   readonly canDismiss: boolean;
+  readonly canDismissNotice: boolean;
   private dead: DeadSeat[] = [];
   private kind: MachineKind = "personal";
   // The daemon judges a set as typing, so the locked mock refuses it the same way.
@@ -276,7 +287,10 @@ export class MockHost implements HostConnection {
     private readonly delayMs = 1200,
     private readonly terminalMode: TerminalMode = "ok",
     withDead = false,
+    withNotices = false,
   ) {
+    this.canDismissNotice = withNotices;
+    if (withNotices) this.sessions = this.sessions.map((each) => (each.id === NOTICE_SEAT ? { ...each, notices: MOCK_NOTICES.map((text) => ({ text, since: Date.now() - 60_000 })), harness: { mode: "bypassPermissions", model: "Opus 5.5", effort: "high" } } : each));
     this.canReopen = withDead;
     this.canDismiss = withDead;
     if (withDead) this.dead = [{ name: "eng-platform-sturdy-imp-ox", ref: "5e1f0a2b", role: "eng-platform", identity: "Sturdy-Imp", seat: "claude", endedAt: Date.now() - 3 * 3600_000 - 300_000 }];
@@ -379,6 +393,12 @@ export class MockHost implements HostConnection {
     this.drafts.see(draftId);
   }
 
+  private readonly noteBook = mockNotes(typeof location === "undefined" ? "" : location.search);
+
+  dismissNote(noteId: string): void {
+    this.emit({ type: "notes", notes: this.noteBook.dismiss(noteId) });
+  }
+
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
 
   /** One page with a picture, so a card has something to draw. */
@@ -416,7 +436,8 @@ export class MockHost implements HostConnection {
     for (const message of this.messages) listener({ type: "message", message });
     for (const ask of this.asks) listener({ type: "ask", ask });
     if (this.terminalMode === "locked") listener({ type: "typing", typing: { allowed: false, reason: "peer_unread" } });
-    listener({ type: "features", terminals: this.terminals !== undefined, feedback: true });
+    listener({ type: "features", terminals: this.terminals !== undefined, feedback: true, ...(this.noteBook.on ? { notes: true as const } : {}) });
+    if (this.noteBook.on) listener({ type: "notes", notes: this.noteBook.list() });
     listener({ type: "machine_kind", kind: this.kind });
     const stash = this.drafts.current();
     if (stash) listener(stash);
@@ -494,6 +515,19 @@ export class MockHost implements HostConnection {
     this.buffers.set(id, `${DIM}${seat} started for ${identity}${RESET}${PROMPT}`);
     this.emit({ type: "launch", role, state: "started", text: `${role} launched on the mock host.` });
     this.emit({ type: "sessions", sessions: this.sessions });
+  }
+
+  // Like the daemon, a dismissed warning leaves the seat's view on the next push.
+  dismissNotice(sessionId: string, notice: string): void {
+    const seat = this.sessions.find((each) => each.id === sessionId);
+    if (!seat?.notices?.some((each) => each.text === notice)) {
+      this.emit({ type: "notice_dismiss_refused", session: sessionId, notice, text: "Not dismissed. That warning is no longer open." });
+      return;
+    }
+    const left = seat.notices.filter((each) => each.text !== notice);
+    this.sessions = this.sessions.map((each) => (each === seat ? { ...each, notices: left.length ? left : undefined } : each));
+    this.emit({ type: "sessions", sessions: this.sessions });
+    this.emit({ type: "notice_dismissed", session: sessionId, notice });
   }
 
   // Like the daemon, a dismiss takes the seat off the dead list and resumes nothing.

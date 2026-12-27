@@ -326,11 +326,13 @@ type fakeBroker struct {
 	// hellos gets each reg.hello, and mcpResults the bytes of each reg.mcp-result.
 	hellos     chan brokerMsg
 	mcpResults chan []byte
+	// mcpEvents gets the bytes of each reg.mcp-event.
+	mcpEvents chan []byte
 }
 
 func newFakeBroker(t *testing.T, a *fakeAccounts, identity daemonIdentity) *fakeBroker {
 	b := &fakeBroker{t: t, accounts: a, identity: identity, up: make(chan *websocket.Conn, 4), inbox: map[string]chan brokerMsg{}, rejected: make(chan string, 8),
-		events: make(chan brokerMsg, 16), certs: make(chan brokerMsg, 16), rawEvents: make(chan []byte, 16), hosts: make(chan brokerMsg, 16), enrolls: make(chan []byte, 16), hellos: make(chan brokerMsg, 8), mcpResults: make(chan []byte, 16)}
+		events: make(chan brokerMsg, 16), certs: make(chan brokerMsg, 16), rawEvents: make(chan []byte, 16), hosts: make(chan brokerMsg, 16), enrolls: make(chan []byte, 16), hellos: make(chan brokerMsg, 8), mcpResults: make(chan []byte, 16), mcpEvents: make(chan []byte, 64)}
 	b.server = httptest.NewServer(http.HandlerFunc(b.handle))
 	t.Cleanup(b.server.Close)
 	return b
@@ -415,6 +417,8 @@ func (b *fakeBroker) handle(w http.ResponseWriter, r *http.Request) {
 			b.enrolls <- append([]byte(nil), data...)
 		case m.Type == "treehouse.reg.mcp-result.v1":
 			b.mcpResults <- append([]byte(nil), data...)
+		case m.Type == "treehouse.reg.mcp-event.v1":
+			b.mcpEvents <- append([]byte(nil), data...)
 		case m.Type == "treehouse.reg.cert.v1":
 			b.certs <- m
 			_ = b.write(ws, brokerMsg{Type: "treehouse.reg.ready.v1", DaemonID: b.identity.ID, HeartbeatS: 5, CertExpires: time.Now().Add(time.Hour).Unix(), Features: b.features})
@@ -683,6 +687,28 @@ func TestBrokeredChannelStartsLockedAndTypesOnlyAfterAnAccountsToken(t *testing.
 	}
 	if again, err := c.request(frame{Type: "unlock", UnlockToken: token}); err == nil {
 		t.Fatalf("an unlocked channel takes no second unlock: %+v", again)
+	}
+}
+
+func TestAnUnlockLogsWhatKindOfClientUnlockedAndNothingItClaimsBeyondThat(t *testing.T) {
+	r := newBrokeredRig(t)
+	for i, tc := range []struct{ sent, want string }{
+		{"android-app", "(client android-app)"},
+		{"web", "(client web)"},
+		{"", "(client unknown)"},
+		{"evil\nforged line", "(client unknown)"},
+	} {
+		c, welcome := r.openLocked(t, fmt.Sprintf("k%d", i))
+		token := r.a.mint(t, unlockTokenType, r.a.unlockClaims(testDaemonID, testOwner, welcome.Unlock.Nonce))
+		if reply, err := c.request(frame{Type: "unlock", UnlockToken: token, ClientKind: tc.sent}); err != nil || reply.Typing == nil || !reply.Typing.Allowed {
+			t.Fatalf("unlock %q: %+v, %v", tc.sent, reply, err)
+		}
+		if !strings.Contains(r.logs.String(), "unlocked with an accounts token "+tc.want) {
+			t.Errorf("a %q client should log %s:\n%s", tc.sent, tc.want, r.logs.String())
+		}
+	}
+	if strings.Contains(r.logs.String(), "forged line") {
+		t.Errorf("a client wrote its own log line:\n%s", r.logs.String())
 	}
 }
 

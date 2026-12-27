@@ -185,3 +185,11 @@ agentic_os = [
     "outbound_link_rules.json",
     "workflow_contract.json",
 ]
+
+# The Treehouse controls take the core kit scale (COI-5575). The hook reads the
+# live /kit.json (COI-6062). kit-manifest.json is the scale test's offline copy:
+# refresh it with curl on a pin move.
+[tool.agentic-os.kit-tokens]
+manifest = "https://www.coilysiren.me/kit.json"
+pin = "60b182a3b2f1fca3"
+files = ["aterm-client/src/brand/controls.css"]

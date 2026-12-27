@@ -21,6 +21,8 @@ pub enum Reason {
   TooMany,
   /// The phone had no room for the copy.
   NoSpace,
+  /// A picked item that is not a PNG, JPEG, GIF or WebP, such as a HEIC or a video.
+  NotImage,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -45,6 +47,21 @@ pub struct Shared {
   pub text: Option<String>,
 }
 
+/// One picture `pick_images` read in Kotlin, bytes and all.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PickedImage {
+  pub name: String,
+  pub mime: String,
+  pub data: String,
+}
+
+/// `pick_images`. What the Photo Picker handed back, two empty lists on a cancel.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Picked {
+  pub images: Vec<PickedImage>,
+  pub skipped: Vec<Skipped>,
+}
+
 /// `read`. Base64 of the bytes asked for.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Piece {
@@ -65,7 +82,7 @@ mod tests {
 
   #[test]
   fn every_reason_the_page_switches_on_round_trips() {
-    for name in ["too_big", "unreadable", "too_many", "no_space"] {
+    for name in ["too_big", "unreadable", "too_many", "no_space", "not_image"] {
       let reason: Reason = serde_json::from_value(serde_json::json!(name)).unwrap();
       assert_eq!(serde_json::to_value(reason).unwrap(), serde_json::json!(name));
     }
@@ -82,5 +99,18 @@ mod tests {
     assert_eq!(shared.files[0].size, 80_000_000);
     assert_eq!(shared.skipped[0].reason, Reason::TooBig);
     assert_eq!(shared.text.as_deref(), Some("look at this"));
+  }
+
+  #[test]
+  fn a_cancelled_pick_is_two_empty_lists_and_a_heic_is_named_not_image() {
+    assert_eq!(serde_json::to_value(Picked::default()).unwrap(), serde_json::json!({"images": [], "skipped": []}));
+    let wire = serde_json::json!({
+      "images": [{"name": "a.png", "mime": "image/png", "data": "AAEC"}],
+      "skipped": [{"name": "b.heic", "reason": "not_image"}, {"name": "e.png", "reason": "too_many"}]
+    });
+    let picked: Picked = serde_json::from_value(wire).unwrap();
+    assert_eq!(picked.images[0].data, "AAEC");
+    assert_eq!(picked.skipped[0].reason, Reason::NotImage);
+    assert_eq!(picked.skipped[1].reason, Reason::TooMany);
   }
 }

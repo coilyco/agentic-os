@@ -58,7 +58,12 @@ type seatTimer struct {
 	// Answer is the ask id on a late answer to a question, which the daemon arms
 	// itself and no listing shows. See daemon_ask_store.go.
 	Answer string `json:"answer,omitempty"`
+	// Event is the watch id when the daemon arms this timer for a fired watch.
+	Event string `json:"event,omitempty"`
 }
+
+// internal is a timer the daemon arms for itself, which no listing shows.
+func (t seatTimer) internal() bool { return t.Answer != "" || t.Event != "" }
 
 // seatRef is where something kept for s belongs, across a relaunch and a restart.
 func seatRef(s *ptySession) seatTimer {
@@ -300,7 +305,7 @@ func (d *daemon) attachTimers(views []sessionView) {
 	seats := d.liveSeats()
 	for _, t := range timers {
 		s := timerSeat(t, seats)
-		if s == nil || t.Answer != "" {
+		if s == nil || t.internal() {
 			continue
 		}
 		for i := range views {
@@ -313,6 +318,9 @@ func (d *daemon) attachTimers(views []sessionView) {
 
 // timerMessage is what the seat reads, stamped so it cannot pass for Kai or a peer.
 func timerMessage(t seatTimer, now time.Time) string {
+	if t.Event != "" {
+		return envelope("treehouse", t.Event, t.Prompt)
+	}
 	if t.Answer != "" {
 		return envelope("treehouse", "answer-"+t.Answer, t.Prompt)
 	}
@@ -359,6 +367,9 @@ func (d *daemon) fireTimers(now time.Time) {
 		from := "treehouse timer"
 		if t.Answer != "" {
 			from = "treehouse answer"
+		}
+		if t.Event != "" {
+			from = "treehouse watch"
 		}
 		p := &pendingSend{
 			msg:   peerMessage{ID: t.ID, From: from, Target: s.name, Accepted: now.UTC(), SentAt: t.Due.UTC()},
@@ -492,7 +503,7 @@ func (d *daemon) addTimer(cl *client, message frame) error {
 	}
 	held := 0
 	for _, t := range d.timers.snapshot() {
-		if t.follows(s) && t.Answer == "" {
+		if t.follows(s) && !t.internal() {
 			held++
 		}
 	}
@@ -515,7 +526,7 @@ func (d *daemon) listTimers(cl *client, message frame) error {
 	seats := d.liveSeats()
 	views := []timerView{}
 	for _, t := range d.timers.snapshot() {
-		if t.Answer != "" {
+		if t.internal() {
 			continue
 		}
 		session := ""

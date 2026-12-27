@@ -18,13 +18,22 @@ func TestAOneShotTimerTheSeatNeverConfirmedIsTypedOnce(t *testing.T) {
 	enterGap, claudeEnters, timerRetry = 100*time.Millisecond, 1, 0
 	d, c, _ := reopenRig(t, nil)
 	var mu sync.Mutex
-	sends, over := 0, false
+	due, settled := 0, 0
 	d.logf = func(format string, args ...any) {
+		line := fmt.Sprintf(format, args...)
 		mu.Lock()
 		defer mu.Unlock()
-		if !over && strings.Contains(fmt.Sprintf(format, args...), "is due, sending it to") {
-			sends++
+		if strings.Contains(line, "is due, sending it to") {
+			due++
 		}
+		if strings.Contains(line, "was typed into") {
+			settled++
+		}
+	}
+	counts := func() (int, int) {
+		mu.Lock()
+		defer mu.Unlock()
+		return due, settled
 	}
 	const name = "eng-platform-beetle-ox"
 	// The fake drops every Enter, so the seat's screen never confirms the text.
@@ -42,13 +51,18 @@ func TestAOneShotTimerTheSeatNeverConfirmedIsTypedOnce(t *testing.T) {
 	if err := d.timers.add(armed); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+	// A send that fails before any text reaches the box may retry, so due counts prove
+	// nothing. The first unconfirmed typing must settle the timer out of the store.
+	waitFor(t, "the typed timer to settle", 60*time.Second, func() bool {
 		d.fireTimers(time.Now())
+		return d.timers.count() == 0
+	})
+	sent, told := counts()
+	for range 20 {
+		d.fireTimers(time.Now())
+		time.Sleep(25 * time.Millisecond)
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	over = true
-	if sends != 1 {
-		t.Fatalf("the timer was typed into the seat %d times, want once", sends)
+	if again, _ := counts(); again != sent || told != 1 {
+		t.Fatalf("the timer came due %d times after it settled, and Kai was told %d times, want 0 and 1", again-sent, told)
 	}
 }

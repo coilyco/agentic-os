@@ -40,6 +40,7 @@ type fakePages struct {
 	pages  map[string]map[string]string
 	titles map[string]string
 	pinned map[string]bool
+	share  fakeShares
 }
 
 func newFakePages(t *testing.T) *fakePages {
@@ -56,6 +57,9 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.share.handle(w, r) {
+		return
+	}
 	id, _ := strings.CutPrefix(r.URL.Path, "/v1/pages/")
 	if page, ok := strings.CutSuffix(id, "/pin"); ok {
 		if p.pages[page] == nil {

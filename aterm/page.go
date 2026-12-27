@@ -29,13 +29,19 @@ func newPageCommand() *cli.Command {
 					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown in the page list"},
 					&cli.StringFlag{Name: "path", Required: true, Usage: "an .html file, or a directory holding index.html"},
 					&cli.StringFlag{Name: "page", Usage: "the id of a page to replace, kept across republishes"},
+					&cli.BoolFlag{Name: "public", Usage: "also ask the owner for a public link. The page stays private until the owner approves"},
+					&cli.StringFlag{Name: "expires", Usage: "with --public, how long the link lives: 7d (the default), another number of days, or never"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					reply, err := publishPage(cmd.String("title"), cmd.String("path"), "", cmd.String("page"))
+					ask, err := publicAskFlags(cmd.Bool("public"), cmd.String("expires"))
 					if err != nil {
 						return err
 					}
-					_, err = fmt.Fprintln(cmd.Root().Writer, publishedLine(*reply.Page))
+					reply, err := publishPage(cmd.String("title"), cmd.String("path"), "", cmd.String("page"), ask)
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintln(cmd.Root().Writer, publishedLine(*reply.Page, reply.Text))
 					return err
 				},
 			},
@@ -202,6 +208,22 @@ func newPageCommand() *cli.Command {
 			pageKeepVerb("pin", "keep a published page past the host's retention", "page_pin"),
 			pageKeepVerb("unpin", "let a pinned page expire again, a fresh retention window from now", "page_unpin"),
 			{
+				Name:      "unshare",
+				Usage:     "end a published page's public links and withdraw its pending requests",
+				ArgsUsage: "<page id>",
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					if cmd.Args().Len() != 1 {
+						return withExit(exitUsage, fmt.Errorf("treehouse page unshare needs one page id"))
+					}
+					reply, err := pageCall(frame{Type: "page_unshare", PageID: cmd.Args().First()})
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintln(cmd.Root().Writer, reply.Text)
+					return err
+				},
+			},
+			{
 				Name:      "remove",
 				Usage:     "remove a published page, or one this host or a linked one hosts",
 				ArgsUsage: "<page id>[@host]",
@@ -260,7 +282,10 @@ func readPageJSON(cmd *cli.Command, path string, into any) error {
 
 // publishPage is the one path the CLI and the MCP tool share. A page on disk travels as
 // an absolute path the daemon reads. Only the MCP tool sends html inline.
-func publishPage(title, path, html, page string) (frame, error) {
+func publishPage(title, path, html, page string, public *publicAsk) (frame, error) {
+	if err := public.validate(); err != nil {
+		return frame{}, err
+	}
 	if path != "" {
 		abs, err := filepath.Abs(path)
 		if err != nil {
@@ -268,7 +293,7 @@ func publishPage(title, path, html, page string) (frame, error) {
 		}
 		path = abs
 	}
-	return pageCall(frame{Type: "page_publish", Title: title, Path: path, HTML: html, PageID: page})
+	return pageCall(frame{Type: "page_publish", Title: title, Path: path, HTML: html, PageID: page, PublicAsk: public})
 }
 
 // hostPage is the path the CLI and host_page share. The daemon reads a named file.
@@ -328,17 +353,20 @@ func pageStoreCall(request frame) (frame, error) {
 }
 
 // pageCall sends one page request as the seat the token names.
-func publishedLine(page pageItem) string {
+func publishedLine(page pageItem, note string) string {
 	line := fmt.Sprintf("published %s, %d files, %d bytes", page.Page, page.Files, page.Bytes)
 	if page.URL != "" {
 		line += "\n" + page.URL
+	}
+	if note != "" {
+		line += "\n" + note
 	}
 	return line
 }
 
 // hostedLine is what host reports on the CLI and MCP: the id, then its address.
 func hostedLine(reply frame) string {
-	line := fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered)
+	line := fmt.Sprintf("hosted %s, shown to %d clients%s", reply.PageID, reply.Delivered, displacedNote(reply.Text))
 	if reply.URL != "" {
 		line += "\n" + reply.URL
 	}
