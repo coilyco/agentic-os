@@ -426,7 +426,7 @@ type frame struct {
 	Told bool `json:"told,omitempty"`
 	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
 	SeatLimit int `json:"seat_limit,omitempty"`
-	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
+	// SeatRoles names the only roles this host runs, on a welcome and a list (COI-4764).
 	SeatRoles []string `json:"seat_roles,omitempty"`
 	// Kept answers host_keep, one entry per role this host keeps (COI-5052).
 	Kept []keptSeat `json:"kept,omitempty"`

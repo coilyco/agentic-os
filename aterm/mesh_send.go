@@ -22,6 +22,7 @@ const (
 	eventExpired = "expired"
 
 	maxMeshIdentity = 64
+	maxPeerRoles    = 64
 	// owedFor is how long a sender's daemon waits for a peer's receipt or notice.
 	owedFor      = idleWatchMax + launchWait
 	meshListWait = 3 * time.Second
@@ -97,7 +98,9 @@ func (d *daemon) meshSeats(target string) []meshSeat {
 type meshPeer struct {
 	host   string
 	weight int
-	seats  []meshSeat
+	// roles is the only roles the host says it runs, empty for any.
+	roles []string
+	seats []meshSeat
 }
 
 // meshPeers asks every linked host for its seats. One that does not answer is absent.
@@ -118,6 +121,11 @@ func (d *daemon) meshPeersOf(links []*meshLink) []meshPeer {
 			peer := &meshPeer{host: link.host, weight: 1}
 			if reply.Placement != nil {
 				peer.weight = min(max(*reply.Placement, 0), maxPlacement)
+			}
+			for _, role := range reply.SeatRoles {
+				if safeRoleSlug(role) && len(peer.roles) < maxPeerRoles {
+					peer.roles = append(peer.roles, role)
+				}
 			}
 			for _, seat := range reply.Remote {
 				if seat.Ref != "" && !safeWord(seat.Ref) {
