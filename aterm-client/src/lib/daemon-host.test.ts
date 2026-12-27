@@ -621,8 +621,9 @@ describe("riding out a daemon restart", () => {
     };
     socket.drop();
     for (let flap = 0; flap < 4; flap++) {
-      waits.push(wait());
-      vi.advanceTimersByTime(waits[flap]);
+      const next = wait();
+      waits.push(next);
+      vi.advanceTimersByTime(next);
       StubSocket.last.opened();
       StubSocket.last.receive({ ...WELCOME, version: "0.443.0" });
       vi.advanceTimersByTime(500);
