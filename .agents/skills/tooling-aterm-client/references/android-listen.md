@@ -1,6 +1,6 @@
 # Listening on Android
 
-COI-3466's second slice (COI-6043). `aterm-android/plugins/tauri-plugin-listen` hears phrases continuously in a foreground service of type microphone, so listening survives the screen turning off. The page calls it with `window.__TAURI__.core.invoke('plugin:listen|<command>')` and polls, like [speak](android-speak.md). No page uses it yet. The hands-free turn loop is slice 3 (COI-6045), and the composer mic stays removed (#886).
+COI-3466's second slice (COI-6043). `aterm-android/plugins/tauri-plugin-listen` hears phrases continuously in a foreground service of type microphone, so listening survives the screen turning off. The page calls it with `window.__TAURI__.core.invoke('plugin:listen|<command>')` and polls, like [speak](android-speak.md). No page uses it yet. The hands-free turn loop is slice 3 (COI-6045), and the composer mic stays removed.
 
 ## The shape
 
@@ -20,7 +20,7 @@ Desktop answers `available:false` and rejects `start` with `unavailable`.
 
 ## The debug recognizer
 
-Debug builds carry `VoskRecognitionService` and `FakeRecognitionService`, recognizers a lane names as the phone's default, restored from #404 (COI-3591) after #886 removed them. The release APK carries neither, and `aterm-android.sh verify` fails a release whose dex, native libraries or manifest name one. The Vosk model is pushed by the lane and never bundled.
+Debug builds carry `VoskRecognitionService` and `FakeRecognitionService`, recognizers a lane names as the phone's default, restored from the COI-3591 rig after the composer mic removal took them out. The release APK carries neither, and `aterm-android.sh verify` fails a release whose dex, native libraries or manifest name one. The Vosk model is pushed by the lane and never bundled.
 
 ## The lane
 
