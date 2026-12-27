@@ -49,6 +49,8 @@ type commandDeps struct {
 	claim func(base string, peek bool) string
 	// ledger is the resume records a new seat's name must not collide with, nil for none.
 	ledger func() []ledgerEntry
+	// roles is the role list. Nil reads the embedded roles.json.
+	roles func() ([]registryRole, error)
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer

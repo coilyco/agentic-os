@@ -31,10 +31,10 @@ Major shipped capabilities, not files.
 - Role-composed skills - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
-  kubeconfig](aos-connectivity.md), and check-ins.
-- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its resident repository,
-  reports how far that checkout trails upstream, and `--handoff` prints the
-  line to run outside a session shadow.
+  kubeconfig](aos-connectivity.md), check-ins, [MCP bridge](mcp-bridge.md).
+- [aos run](aos-cli.md) - `aos run <verb>` resolves a just verb to its repository,
+  reports how far it trails upstream, and `--handoff` prints the line to
+  run outside a shadow.
 - [aosguard](../.agents/skills/tooling-aosguard/SKILL.md) - guarded CLI with PR merge, plus
   `git`, filesystem, secret, SSM delete and role-gated `ssh`/`kubectl` guards on seats.
   Each refusal is a [Honeycomb span](../.agents/skills/tooling-aosguard/references/refusal-telemetry.md).
