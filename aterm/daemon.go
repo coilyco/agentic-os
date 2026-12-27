@@ -48,6 +48,8 @@ type daemon struct {
 	pageLinks map[string]*client
 	// links resolves transcript refs, nil with no connector configured.
 	links *linkResolver
+	// linear lists, reads, comments on and moves records, nil with no connector.
+	linear *linearRecords
 	// discord lists channels for `#` completion, nil with no connector configured.
 	discord *discordSource
 	// previews reads web addresses' cards, nil when turned off.
@@ -408,6 +410,8 @@ type daemonOptions struct {
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
 	LinksFile string
+	// LinearFile names the connector for Linear records, empty for none (COI-5988).
+	LinearFile string
 	// DiscordFile names the Discord connector, empty for none (COI-4811).
 	DiscordFile string
 	// LinkPreviews fetches cards for web addresses, never from LinkPreviewSkip (COI-4809).
@@ -608,6 +612,17 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 			links.keep(filepath.Join(filepath.Dir(d.ledgerDir), linkStoreFile))
 		}
 		defer links.close()
+	}
+	if options.LinearFile != "" {
+		linear, err := loadLinear(options.LinearFile, logf)
+		if err != nil {
+			logf("Linear records stay in the Linear app: %v", err)
+		}
+		if linear != nil {
+			linear.links = d.links
+		}
+		d.linear = linear
+		defer linear.close()
 	}
 	if options.DiscordFile != "" {
 		discord, err := loadDiscord(options.DiscordFile, logf)
@@ -928,6 +943,9 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 	if d.links != nil {
 		welcome.Features, welcome.LinkPatterns = append(welcome.Features, linkResolveFeature), d.links.patterns
 	}
+	if d.linear != nil {
+		welcome.Features = append(welcome.Features, d.linear.features()...)
+	}
 	if d.discord != nil {
 		welcome.Features = append(welcome.Features, discordChannelsFeature)
 	}
@@ -1219,6 +1237,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.transcript(cl, message)
 	case "link_resolve":
 		return d.resolveLinks(cl, message)
+	case "linear_list", "linear_record", "linear_comment", "linear_status":
+		return d.linearFrame(cl, message)
 	case "discord_channels":
 		return d.discordChannels(cl, message)
 	case "seat_hints":
