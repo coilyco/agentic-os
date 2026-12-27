@@ -43,7 +43,7 @@ type mcpBackend struct {
 	showMedia   func(path, title string, focus bool) (frame, error)
 	focusMedia  func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
-	publishPage func(title, path, html, page string) (frame, error)
+	publishPage func(title, path, html, page string, public *publicAsk) (frame, error)
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, html, page string, waiting, standing bool) (frame, error)
@@ -170,10 +170,11 @@ type focusMediaInput struct {
 }
 
 type publishPageInput struct {
-	Title string `json:"title" jsonschema:"the name shown in the page list, one line"`
-	HTML  string `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
-	Path  string `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
-	Page  string `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
+	Title  string     `json:"title" jsonschema:"the name shown in the page list, one line"`
+	HTML   string     `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
+	Path   string     `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
+	Page   string     `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
+	Public *publicAsk `json:"public,omitempty" jsonschema:"also ask the owner for a public link, {expires: 7d, another number of days, or never}. The page stays private and the publish succeeds, and the link exists only if the owner approves on a card"`
 }
 
 type hostPageInput struct {
@@ -588,11 +589,11 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
 			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page pings the owner by itself.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page)
+		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page, input.Public)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(publishedLine(*reply.Page), false)
+		return textResult(publishedLine(*reply.Page, reply.Text), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -626,6 +627,18 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 				return textResult(pageListLine(*reply.Page), false)
 			})
 	}
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "unshare_page",
+		Description: "End a published page's public links and withdraw any request for one still waiting on the owner. " +
+			"The page itself stays, private. Takes the page id publish_page returned.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input pageRefInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.page(frame{Type: "page_unshare", PageID: input.Page})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(reply.Text, false)
+	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "remove_page",

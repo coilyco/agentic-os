@@ -364,6 +364,9 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	if err := message.PublicAsk.validate(); err != nil {
+		return err
+	}
 	item, err := d.pages.publish(ctx, message.Title, message.PageID, files)
 	if err != nil {
 		return err
@@ -375,7 +378,11 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if message.PageID == "" && d.mayPing(s.role) {
 		d.pingPage(s, message.Title, item.Page)
 	}
-	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item})
+	note := ""
+	if message.PublicAsk != nil {
+		note = d.askPublic(s, item.Page, message.Title, files, message.PublicAsk)
+	}
+	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item, Text: note})
 }
 
 // linked gives a page the address that opens it, when this deployment names a client.

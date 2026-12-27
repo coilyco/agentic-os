@@ -108,6 +108,8 @@ type frame struct {
 	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
+	// PublicAsk rides a page_publish that also asks for a public link (COI-5733).
+	PublicAsk *publicAsk `json:"public,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
 	Full bool `json:"full,omitempty"`
 	// feedback: Image and Images are screenshot tokens, Screen the client's display text

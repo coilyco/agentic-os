@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "withdraw_question", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -352,7 +352,7 @@ func TestServeMCPSpeaksNewlineDelimitedJSONOnStdio(t *testing.T) {
 // COI-4677: the tool takes a page with no path, and hands it on as written.
 func TestPublishPageToolAcceptsInlineHTML(t *testing.T) {
 	var got []string
-	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string) (frame, error) {
+	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string, _ *publicAsk) (frame, error) {
 		got = []string{title, path, html, page}
 		return frame{Page: &pageItem{Page: "pg_abcdefghijklmnopqrst", Files: 1}}, nil
 	}})
