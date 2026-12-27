@@ -1,6 +1,7 @@
 import { AccountsClient, AccountsError, type PasskeyInfo } from "./accounts";
 import { nextUnseen } from "./activity";
 import { BrokerClient, type BrokerDaemon } from "./broker";
+import { PageStoreRefused } from "./page-bridge";
 import { hostNameProblem } from "./host-name";
 import { BUILT_HOST, EXTERNAL, IN_APP, PLACE, type Place } from "./build";
 import { SEAT_MARK } from "./brand";
@@ -37,7 +38,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, SeatArtifact, Session, StashedDraft } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, ReplyReceipt, SeatArtifact, Session, StashedDraft } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -787,6 +788,38 @@ export function attachForReply(): void {
   const pick = online.find((host) => host.machineKind === "durable") ?? online[0];
   if (pick) selectHost(pick);
 }
+
+/** Online machines to try for a reply, a durable one first, then the rest as listed. */
+function replyMachines(): Host[] {
+  const online = app.hosts.filter((host) => host.kind === "daemon" && host.status.kind === "online");
+  return [...online.filter((host) => host.machineKind === "durable"), ...online.filter((host) => host.machineKind !== "durable")];
+}
+
+/** The reply, from the attached machine. One that cannot find the publisher may not be
+ * linked to it, so each online machine is tried before the refusal shows. */
+export async function sendPublishedReply(page: string, text: string): Promise<ReplyReceipt> {
+  const tried = new Set<string | null>();
+  for (;;) {
+    tried.add(app.attachedHostId);
+    try {
+      const send = app.connection?.publishedReply;
+      if (!send) throw new PageStoreRefused("offline", "The machine is not connected, so the reply was not sent.");
+      return await send(page, text);
+    } catch (error) {
+      const lost = error instanceof PageStoreRefused && (error.reason === "no_publisher" || error.reason === "not_published_here");
+      const next = lost ? replyMachines().find((host) => !tried.has(host.id)) : undefined;
+      if (!next) throw error;
+      selectHost(next);
+      // Its welcome lists what it can do, so the reply waits for it.
+      for (let waited = 0; !(app.attachedHostId === next.id && app.connection?.publishedReply); waited += 50) {
+        if (waited >= REPLY_ATTACH_MS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+  }
+}
+
+const REPLY_ATTACH_MS = 8_000;
 
 /** Whether a machine is on its way, which the reply box's note says. */
 export function replyMachineNear(): boolean {
